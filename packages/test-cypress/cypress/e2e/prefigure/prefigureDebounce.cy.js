@@ -2,8 +2,12 @@ import {
     PREFIGURE_BUILD_DEBOUNCE_MS,
     REQUEST_SETTLE_BUFFER_MS,
     expectBuildRequestCount,
+    holdDebouncedBuilds,
     installPrefigureBuildIntercept,
+    loadDebounceTestDocument,
     postDebounceTestDoenetML,
+    visitWithPrefigureRuntimeNeverReady,
+    waitForBuildRequestCount,
     waitPastDebounceWindow,
 } from "../../support/prefigure";
 
@@ -15,17 +19,19 @@ describe(
 
         beforeEach(() => {
             cy.clearIndexedDB();
-            cy.visit("/");
+            visitWithPrefigureRuntimeNeverReady();
         });
 
         it("sends initial PreFigure build request immediately", () => {
             requestTracker = installPrefigureBuildIntercept();
+            holdDebouncedBuilds();
             postDebounceTestDoenetML();
 
-            cy.wait(250);
-            expectBuildRequestCount(requestTracker, 1);
+            waitForBuildRequestCount(requestTracker, 1);
 
-            cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS - 100);
+            // nor does a second one come when the debounce window has passed
+            cy.tick(PREFIGURE_BUILD_DEBOUNCE_MS);
+            cy.wait(REQUEST_SETTLE_BUFFER_MS);
             expectBuildRequestCount(requestTracker, 1);
         });
 
@@ -33,9 +39,11 @@ describe(
             requestTracker = installPrefigureBuildIntercept();
             postDebounceTestDoenetML();
 
+            waitForBuildRequestCount(requestTracker, 1);
             waitPastDebounceWindow();
             expectBuildRequestCount(requestTracker, 1);
 
+            holdDebouncedBuilds();
             cy.window().then(async (win) => {
                 const pointIdx = await win.resolvePath1("P");
                 const actions = [];
@@ -57,20 +65,23 @@ describe(
                 await Promise.all(actions);
             });
 
-            cy.wait(REQUEST_SETTLE_BUFFER_MS + 400);
+            cy.get("#Px").should("have.text", "3.5");
+            cy.wait(REQUEST_SETTLE_BUFFER_MS);
             expectBuildRequestCount(requestTracker, 1);
 
-            cy.wait(
-                PREFIGURE_BUILD_DEBOUNCE_MS - 650 + REQUEST_SETTLE_BUFFER_MS,
-            );
-            expectBuildRequestCount(requestTracker, 2);
+            cy.tick(PREFIGURE_BUILD_DEBOUNCE_MS);
+            waitForBuildRequestCount(requestTracker, 2);
         });
 
         it("renders only the latest build when an older response arrives later", () => {
+            let sendOlderResponse;
+            const olderResponseReleased = new Promise((resolve) => {
+                sendOlderResponse = resolve;
+            });
             requestTracker = installPrefigureBuildIntercept((requestNumber) => {
                 if (requestNumber === 1) {
                     return {
-                        delay: 1800,
+                        sendAfter: olderResponseReleased,
                         svg: `<svg xmlns=\"http://www.w3.org/2000/svg\"><text>older-response</text></svg>`,
                     };
                 }
@@ -83,8 +94,7 @@ describe(
 
             postDebounceTestDoenetML();
 
-            waitPastDebounceWindow();
-            expectBuildRequestCount(requestTracker, 1);
+            waitForBuildRequestCount(requestTracker, 1);
 
             cy.window().then(async (win) => {
                 await win.callAction1({
@@ -94,9 +104,12 @@ describe(
                 });
             });
 
-            waitPastDebounceWindow();
-            expectBuildRequestCount(requestTracker, 2);
+            waitForBuildRequestCount(requestTracker, 2);
 
+            cy.get("#prefig").should("contain.text", "latest-response");
+            cy.then(() => sendOlderResponse());
+            // time for the older response to arrive and be drawn, if it were
+            cy.wait(1000);
             cy.get("#prefig").should("contain.text", "latest-response");
             cy.get("#prefig").should("not.contain.text", "older-response");
         });
@@ -104,46 +117,19 @@ describe(
         it("reintroduced prefigure graph builds immediately after being absent", () => {
             requestTracker = installPrefigureBuildIntercept();
 
-            postDebounceTestDoenetML();
-            cy.wait(250);
+            loadDebounceTestDocument({ marker: "first" });
+            waitForBuildRequestCount(requestTracker, 1);
+
+            loadDebounceTestDocument({
+                marker: "second",
+                withPrefigure: false,
+            });
+            waitPastDebounceWindow();
             expectBuildRequestCount(requestTracker, 1);
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        doenetML: `
-<text name="ready">ready</text>
-<graph name="g">
-  <point name="P">(0,0)</point>
-</graph>
-`,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#ready").should("have.text", "ready");
-            cy.wait(PREFIGURE_BUILD_DEBOUNCE_MS + REQUEST_SETTLE_BUFFER_MS);
-            expectBuildRequestCount(requestTracker, 1);
-
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        doenetML: `
-<text name="ready">ready</text>
-<graph name="g">
-  <point name="P">(0,0)</point>
-</graph>
-<graph name="prefig" renderer="prefigure" extend="$g" />
-`,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get("#ready").should("have.text", "ready");
-            cy.wait(250);
-            expectBuildRequestCount(requestTracker, 2);
+            holdDebouncedBuilds();
+            loadDebounceTestDocument({ marker: "third" });
+            waitForBuildRequestCount(requestTracker, 2);
         });
     },
 );

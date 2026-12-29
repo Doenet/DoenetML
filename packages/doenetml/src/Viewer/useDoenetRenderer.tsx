@@ -28,6 +28,7 @@ export type UseDoenetRendererProps = {
         componentIdx: number;
         effectiveIdx: number;
         id: string;
+        rootName?: string;
         componentType: string;
         rendererType: string;
     };
@@ -44,6 +45,12 @@ export type UseDoenetRendererProps = {
 export interface DoenetRendererResult<SVs = Record<string, any>> {
     componentIdx: number;
     id: string;
+    /**
+     * The name the core reports the component by on events (its root name,
+     * or else its `stateId`), which a host records an answer's submissions
+     * under. Unlike `id`, it is the same on every load.
+     */
+    rootName: string;
     SVs: SVs;
     docId: string;
     activityId: string;
@@ -191,6 +198,7 @@ export default function useDoenetRenderer<SVs = Record<string, any>>(
     return {
         componentIdx: effectiveIdx,
         id: prefixForIds + id,
+        rootName: props.componentInstructions.rootName ?? id,
         SVs: stateValues as SVs,
         docId: props.docId,
         activityId: props.activityId,

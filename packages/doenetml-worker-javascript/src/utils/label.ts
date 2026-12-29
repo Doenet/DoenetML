@@ -32,7 +32,7 @@ export function returnWrapNonLabelsDescriptionsSugarFunction({
     ) => { newChildren: (SerializedComponent | string)[]; nComponents: number };
     wrapSingleIfNotWrappingComponentType?: boolean;
 }) {
-    return function ({
+    const sugarFunction = function ({
         matchedChildren,
         componentInfoObjects,
         nComponents,
@@ -211,6 +211,84 @@ export function returnWrapNonLabelsDescriptionsSugarFunction({
             };
         }
     };
+    // The type every child but a label or description is read as, made an
+    // attribute or a child of the tag (a `<line>`'s children are the math of
+    // its `equation`, a `<textInput>`'s a text), which a `copy` given
+    // children reads (`Copy.js`, `isNotTakenByCopy`)
+    return Object.assign(sugarFunction, {
+        wrapsContentAs:
+            (createAttributeOfType || wrapSingleIfNotWrappingComponentType) &&
+            !onlyStringOrMacros &&
+            !customWrappingFunction
+                ? wrappingComponentType
+                : undefined,
+    });
+}
+
+/**
+ * Return the definition of `labelChildInd`: the index, among all children,
+ * of the `<label>` child whose value becomes the component's `label`, or -1
+ * if there is none. A component whose renderer shows its label outside a
+ * graph includes this child in `childIndicesToRender`, so the renderer can
+ * show the label's markup (e.g., `<em>` or `<delete>`), which the `label`
+ * string drops.
+ */
+export function returnLabelChildIndDefinition() {
+    return {
+        labelChildInd: {
+            forRenderer: true,
+            returnDependencies: () => ({
+                allChildren: {
+                    dependencyType: "child",
+                    includeAllChildren: true,
+                },
+            }),
+            definition({
+                dependencyValues,
+            }: {
+                dependencyValues: { allChildren: { componentType: string }[] };
+            }) {
+                const labelChildInd = dependencyValues.allChildren
+                    .map((child) => child.componentType)
+                    .lastIndexOf("label");
+                return { setValue: { labelChildInd } };
+            },
+        },
+    };
+}
+
+/**
+ * For a component (with `renderChildren` set) whose only child to render is
+ * its `<label>`: return the definitions of `labelChildInd` and of
+ * `childIndicesToRender`, which renders just that child.
+ */
+export function returnRenderOnlyLabelChildDefinitions() {
+    return {
+        ...returnLabelChildIndDefinition(),
+        childIndicesToRender: {
+            returnDependencies: () => ({
+                labelChildInd: {
+                    dependencyType: "stateVariable",
+                    variableName: "labelChildInd",
+                },
+            }),
+            definition({
+                dependencyValues,
+            }: {
+                dependencyValues: { labelChildInd: number };
+            }) {
+                return {
+                    setValue: {
+                        childIndicesToRender:
+                            dependencyValues.labelChildInd === -1
+                                ? []
+                                : [dependencyValues.labelChildInd],
+                    },
+                };
+            },
+            markStale: () => ({ updateRenderedChildren: true }),
+        },
+    };
 }
 
 // TODO: lots of work if want to convert state variable definitions to Typescript
@@ -276,6 +354,10 @@ export function returnLabelStateVariableDefinitions({
         groupName: "labels",
         shadowingInstructions: {
             createComponentOfType: "label",
+            // A reference to `label` copies the `<label>` child it comes
+            // from, keeping its markup, rather than making a label from the
+            // string (`labelComponentToCopy`).
+            componentToCopyVariable: "labelComponentToCopy",
             addStateVariablesShadowingStateVariables: {
                 hasLatex: {
                     stateVariableToShadow: "labelHasLatex",
@@ -291,13 +373,28 @@ export function returnLabelStateVariableDefinitions({
                 variableName: "labelHasLatex",
                 forRenderer: true,
             },
+            {
+                // Whether `label` was taken from the parent that created this
+                // component from sugar (e.g., an `<answer>` that created its
+                // input). The parent holds the `<label>` child then, so it is
+                // the one that can render the label's markup.
+                variableName: "labelFromParent",
+                forRenderer: true,
+            },
+            {
+                // Whether `label` was taken from the shadow source (a copy of
+                // an input with no `<label>` of its own), whose `<label>`
+                // child a reference to `label` then copies
+                // (`labelComponentToCopy`).
+                variableName: "labelFromShadowSource",
+            },
         ],
-        returnDependencies: () => {
+        returnDependencies: function (this: any) {
             const dependencies: Record<string, any> = {
                 labelChild: {
                     dependencyType: "child",
                     childGroups: ["labels"],
-                    variableNames: ["value", "hasLatex", "hidden"],
+                    variableNames: ["value", "hasLatex", "hide"],
                     dontRecurseToShadows: true,
                 },
                 // Note: assuming component has a labelIsName attribute
@@ -329,10 +426,42 @@ export function returnLabelStateVariableDefinitions({
                 },
             };
 
+            // A component made from an entry of a list of points or vectors
+            // (`$c[1]` in a graph) is labeled as the entry's source is
+            // (`listEntrySourceDoenetAttributes` in `Copy.js`).
+            const listEntrySource =
+                this.svComponent?.doenetAttributes?.listEntrySource;
+            if (listEntrySource?.variables.label) {
+                dependencies.listEntryLabel = {
+                    dependencyType: "stateVariable",
+                    componentIdx: listEntrySource.componentIdx,
+                    variableName: listEntrySource.variables.label,
+                    variablesOptional: true,
+                };
+                dependencies.listEntryLabelHasLatex = {
+                    dependencyType: "stateVariable",
+                    componentIdx: listEntrySource.componentIdx,
+                    variableName: listEntrySource.variables.labelHasLatex,
+                    variablesOptional: true,
+                };
+                dependencies.listEntryIndex = {
+                    dependencyType: "value",
+                    value: listEntrySource.index,
+                };
+            }
+
             if (getLabelFromParentIfSugared) {
                 dependencies.createdFromSugar = {
                     dependencyType: "doenetAttribute",
                     attributeName: "createdFromSugar",
+                };
+                // An input written as the one input of an `<answer>` with a
+                // `<label>`, and no label of its own, is labeled by the
+                // answer's, as one the answer adds is (ANSWERS-1.7,
+                // `answerTypesAtLoad.ts`).
+                dependencies.labelFromAnswer = {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "labelFromAnswer",
                 };
                 dependencies.parentLabel = {
                     dependencyType: "parentStateVariable",
@@ -359,11 +488,20 @@ export function returnLabelStateVariableDefinitions({
                 ];
 
             if (labelChild) {
-                if (labelChild.stateValues.hidden) {
+                // A `<label hide>` leaves the object unlabeled. The label's
+                // own `hide` is read, not its `hidden`: a label hidden only
+                // with the object it labels still labels it, so a reference
+                // or a copy that shows the object shows the label (INHERITANCE-1.9,
+                // #571). Reading `hidden` would also ask where the object is
+                // drawn, a cycle while a `<section>` still wraps loose text
+                // holding `$x.label` into a paragraph (#1463).
+                if (labelChild.stateValues.hide) {
                     return {
                         setValue: {
                             label: "",
                             labelHasLatex: false,
+                            labelFromParent: false,
+                            labelFromShadowSource: false,
                         },
                     };
                 } else if (labelChild.stateValues.hasLatex) {
@@ -372,6 +510,8 @@ export function returnLabelStateVariableDefinitions({
                             setValue: {
                                 label: "",
                                 labelHasLatex: false,
+                                labelFromParent: false,
+                                labelFromShadowSource: false,
                             },
                         };
                     } else {
@@ -379,6 +519,8 @@ export function returnLabelStateVariableDefinitions({
                             setValue: {
                                 label: labelChild.stateValues.value,
                                 labelHasLatex: true,
+                                labelFromParent: false,
+                                labelFromShadowSource: false,
                             },
                         };
                     }
@@ -387,6 +529,8 @@ export function returnLabelStateVariableDefinitions({
                         setValue: {
                             label: labelChild.stateValues.value.trim(),
                             labelHasLatex: false,
+                            labelFromParent: false,
+                            labelFromShadowSource: false,
                         },
                     };
                 }
@@ -395,7 +539,11 @@ export function returnLabelStateVariableDefinitions({
                     useEssentialOrDefaultValue: {
                         label: true,
                     },
-                    setValue: { labelHasLatex: false },
+                    setValue: {
+                        labelHasLatex: false,
+                        labelFromParent: false,
+                        labelFromShadowSource: false,
+                    },
                 };
             } else if (
                 dependencyValues.labelIsName &&
@@ -423,6 +571,8 @@ export function returnLabelStateVariableDefinitions({
                         setValue: {
                             label: "",
                             labelHasLatex: false,
+                            labelFromParent: false,
+                            labelFromShadowSource: false,
                         },
                     };
                 }
@@ -450,6 +600,50 @@ export function returnLabelStateVariableDefinitions({
                     setValue: {
                         label,
                         labelHasLatex: false,
+                        labelFromParent: false,
+                        labelFromShadowSource: false,
+                    },
+                };
+            } else if (
+                typeof dependencyValues.listEntryLabel?.[
+                    dependencyValues.listEntryIndex
+                ] === "string"
+            ) {
+                return {
+                    setValue: {
+                        label: dependencyValues.listEntryLabel[
+                            dependencyValues.listEntryIndex
+                        ],
+                        labelHasLatex: Boolean(
+                            dependencyValues.listEntryLabelHasLatex?.[
+                                dependencyValues.listEntryIndex
+                            ],
+                        ),
+                        labelFromParent: false,
+                        labelFromShadowSource: false,
+                    },
+                };
+            } else if (
+                // Before the shadow source: an input that an `<answer>` made
+                // from sugar, or the answer's one written input with no label
+                // of its own (`labelFromAnswer`), is labeled by the answer it
+                // is in. In a copy or extend of the answer, the input is a
+                // copy of the source answer's input, but the answer's label
+                // can differ from the source's (a `<label>` of its own, where
+                // the source's is hidden or different), and the renderer shows
+                // the answer's `<label>` child only when `labelFromParent` is
+                // set.
+                dependencyValues.getLabelFromParentIfSugared &&
+                (dependencyValues.createdFromSugar ||
+                    dependencyValues.labelFromAnswer) &&
+                dependencyValues.parentLabel
+            ) {
+                return {
+                    setValue: {
+                        label: dependencyValues.parentLabel,
+                        labelHasLatex: dependencyValues.parentLabelHasLatex,
+                        labelFromParent: true,
+                        labelFromShadowSource: false,
                     },
                 };
             } else if (
@@ -463,6 +657,8 @@ export function returnLabelStateVariableDefinitions({
                             dependencyValues.shadowSource.stateValues
                                 .labelHasLatex,
                         ),
+                        labelFromParent: false,
+                        labelFromShadowSource: true,
                     },
                 };
             } else if (
@@ -477,23 +673,18 @@ export function returnLabelStateVariableDefinitions({
                             dependencyValues.unlinkedCopySource.stateValues
                                 .labelHasLatex,
                         ),
-                    },
-                };
-            } else if (
-                dependencyValues.getLabelFromParentIfSugared &&
-                dependencyValues.createdFromSugar &&
-                dependencyValues.parentLabel
-            ) {
-                return {
-                    setValue: {
-                        label: dependencyValues.parentLabel,
-                        labelHasLatex: dependencyValues.parentLabelHasLatex,
+                        labelFromParent: false,
+                        labelFromShadowSource: false,
                     },
                 };
             } else {
                 return {
                     useEssentialOrDefaultValue: { label: true },
-                    setValue: { labelHasLatex: false },
+                    setValue: {
+                        labelHasLatex: false,
+                        labelFromParent: false,
+                        labelFromShadowSource: false,
+                    },
                 };
             }
         },
@@ -537,6 +728,22 @@ export function returnLabelStateVariableDefinitions({
                     ],
                 };
             } else if (
+                typeof dependencyValues.listEntryLabel?.[
+                    dependencyValues.listEntryIndex
+                ] === "string"
+            ) {
+                // the entry's label is not written; the component takes
+                // the label as its own
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setEssentialValue: "label",
+                            value: desiredStateVariableValues.label,
+                        },
+                    ],
+                };
+            } else if (
                 typeof dependencyValues.shadowSource?.stateValues.label ===
                 "string"
             ) {
@@ -561,6 +768,68 @@ export function returnLabelStateVariableDefinitions({
                     ],
                 };
             }
+        },
+    };
+
+    /**
+     * The `<label>` child that `label` is taken from, for a reference to
+     * `label` to copy (`componentToCopyVariable`), so the reference keeps the
+     * child's markup (`<em>`, `<delete>`, math), which the `label` string
+     * drops. `null` when `label` is not the value of a `<label>` child: when
+     * it comes from `labelIsName`, an essential value or the parent, or when
+     * the child has a `hide` of its own or holds only an empty `\(\)` (where `label` is
+     * `""`). A reference then makes a label from the string. When `label`
+     * comes from the shadow source (`$ti2` of `$ti`, which has no `<label>`
+     * child of its own), it is the source's `<label>` child, so `$ti2.label`
+     * keeps the markup `$ti.label` does (#2537).
+     */
+    stateVariableDefinitions.labelComponentToCopy = {
+        returnDependencies: () => ({
+            labelChild: {
+                dependencyType: "child",
+                childGroups: ["labels"],
+                variableNames: ["value", "hasLatex", "hide"],
+                dontRecurseToShadows: true,
+            },
+            labelFromShadowSource: {
+                dependencyType: "stateVariable",
+                variableName: "labelFromShadowSource",
+            },
+            shadowSource: {
+                dependencyType: "shadowSource",
+                variableNames: ["labelComponentToCopy"],
+                variablesOptional: true,
+            },
+        }),
+        definition({
+            dependencyValues,
+        }: {
+            dependencyValues: Record<string, any>;
+        }) {
+            if (dependencyValues.labelFromShadowSource) {
+                return {
+                    setValue: {
+                        labelComponentToCopy:
+                            dependencyValues.shadowSource?.stateValues
+                                .labelComponentToCopy ?? null,
+                    },
+                };
+            }
+            const labelChild =
+                dependencyValues.labelChild[
+                    dependencyValues.labelChild.length - 1
+                ];
+            if (
+                !labelChild ||
+                labelChild.stateValues.hide ||
+                (labelChild.stateValues.hasLatex &&
+                    labelChild.stateValues.value === "\\(\\)")
+            ) {
+                return { setValue: { labelComponentToCopy: null } };
+            }
+            return {
+                setValue: { labelComponentToCopy: labelChild.componentIdx },
+            };
         },
     };
 

@@ -63,11 +63,11 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("psv")].stateValues
                     .text,
-            ).eq(`Selected value: ${selectedValue ?? ""}`);
+            ).eq(`Selected value: ${selectedValue ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
-            ).eq(`Selected index: ${selectedIndex ?? ""}`);
+            ).eq(`Selected index: ${selectedIndex ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("pCat")].stateValues
                     .text,
@@ -404,13 +404,17 @@ describe("ChoiceInput tag tests @group4", async () => {
                 stateVariables[await resolvePathToNodeIdx("psv")].stateValues
                     .text,
             ).eq(
-                `Selected values: ${selectedValue ? Array(4).fill(selectedValue).join(", ") : ""}`,
+                `Selected values: ${Array(4)
+                    .fill(selectedValue ?? "＿")
+                    .join(", ")}`,
             );
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
             ).eq(
-                `Selected indices: ${selectedIndex ? Array(4).fill(selectedIndex).join(", ") : ""}`,
+                `Selected indices: ${Array(4)
+                    .fill(selectedIndex ?? "＿")
+                    .join(", ")}`,
             );
 
             for (let i = 1; i <= 4; i++) {
@@ -518,13 +522,17 @@ describe("ChoiceInput tag tests @group4", async () => {
                 stateVariables[await resolvePathToNodeIdx("psv")].stateValues
                     .text,
             ).eq(
-                `Selected values: ${selectedValue ? Array(2).fill(selectedValue).join(", ") : ""}`,
+                `Selected values: ${Array(2)
+                    .fill(selectedValue ?? "＿")
+                    .join(", ")}`,
             );
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
             ).eq(
-                `Selected indices: ${selectedIndex ? Array(2).fill(selectedIndex).join(", ") : ""}`,
+                `Selected indices: ${Array(2)
+                    .fill(selectedIndex ?? "＿")
+                    .join(", ")}`,
             );
 
             for (let i = 1; i <= 2; i++) {
@@ -629,13 +637,17 @@ describe("ChoiceInput tag tests @group4", async () => {
                 stateVariables[await resolvePathToNodeIdx("psv")].stateValues
                     .text,
             ).eq(
-                `Selected values: ${selectedValue ? Array(2).fill(selectedValue).join(", ") : ""}`,
+                `Selected values: ${Array(2)
+                    .fill(selectedValue ?? "＿")
+                    .join(", ")}`,
             );
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
             ).eq(
-                `Selected indices: ${selectedIndex ? Array(2).fill(selectedIndex).join(", ") : ""}`,
+                `Selected indices: ${Array(2)
+                    .fill(selectedIndex ?? "＿")
+                    .join(", ")}`,
             );
 
             for (let i = 1; i <= 2; i++) {
@@ -1147,7 +1159,7 @@ describe("ChoiceInput tag tests @group4", async () => {
       <choice><m>y</m></choice>
       <choice><math format="latex">\\frac{\\partial f}{\\partial x}</math></choice>
       <choice>3</choice>
-      <choice><text>1/(e^x)</text></choice>
+      <choice><text>1/e^x</text></choice>
     </choiceInput>
     
     <p>Select by typing: <mathInput name="mi" prefill="y" /></p>
@@ -1166,7 +1178,20 @@ describe("ChoiceInput tag tests @group4", async () => {
     `,
         });
 
-        let originalChoices = ["(x²)/2", "y", "∂f/∂x", "3", "1/(e^x)"];
+        // Two of these moved with the text printer, which no longer
+        // parenthesizes a quotient's operands when precedence does not require
+        // it: `(x²)/2` is now `x²/2` and `1/(e^x)` is now `1/e^x`. Both
+        // re-parse to the same expression.
+        //
+        // The `1/(e^x)` choice is *authored* as `<text>`, and a `<text>` choice
+        // is compared literally when selecting by typing (below), so its source
+        // had to move with the printer or choice 5 would no longer be
+        // selectable — that is the one source edit in this document.
+        //
+        // `∂f/∂x` is unchanged: the printer emits a space after a differential
+        // symbol only where the following symbol is multi-character and would
+        // otherwise re-lex as one token (`∂ hello`, not `∂hello`).
+        let originalChoices = ["x²/2", "y", "∂f/∂x", "3", "1/e^x"];
 
         const stateVariables = await core.returnAllStateVariables(false, true);
         const choiceTexts: string[][] = [
@@ -1210,13 +1235,17 @@ describe("ChoiceInput tag tests @group4", async () => {
                 stateVariables[await resolvePathToNodeIdx("psv")].stateValues
                     .text,
             ).eq(
-                `Selected values: ${selectedValue ? Array(2).fill(selectedValue).join(", ") : ""}`,
+                `Selected values: ${Array(2)
+                    .fill(selectedValue ?? "＿")
+                    .join(", ")}`,
             );
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
             ).eq(
-                `Selected indices: ${selectedIndex ? Array(2).fill(selectedIndex).join(", ") : ""}`,
+                `Selected indices: ${Array(2)
+                    .fill(selectedIndex ?? "＿")
+                    .join(", ")}`,
             );
 
             for (let i = 1; i <= 2; i++) {
@@ -1339,7 +1368,7 @@ describe("ChoiceInput tag tests @group4", async () => {
       <choice>cat</choice>
       <choice>dog</choice>
       <choice>monkey</choice>
-      <choice preselect>mouse</choice>
+      <choice preSelect>mouse</choice>
       <choice>rabbit</choice>
       <choice>emu</choice>
       <choice>giraffe</choice>
@@ -1351,7 +1380,7 @@ describe("ChoiceInput tag tests @group4", async () => {
       <choice>cat</choice>
       <choice>dog</choice>
       <choice>monkey</choice>
-      <choice preselect>mouse</choice>
+      <choice preSelect>mouse</choice>
       <choice>rabbit</choice>
       <choice>emu</choice>
       <choice>giraffe</choice>
@@ -1360,9 +1389,9 @@ describe("ChoiceInput tag tests @group4", async () => {
 
     <choiceInput name="c5" inline>
       <choice>cat</choice>
-      <choice preselect>dog</choice>
+      <choice preSelect>dog</choice>
       <choice>monkey</choice>
-      <choice preselect>mouse</choice>
+      <choice preSelect>mouse</choice>
       <choice>rabbit</choice>
       <choice>emu</choice>
       <choice>giraffe</choice>
@@ -1372,9 +1401,9 @@ describe("ChoiceInput tag tests @group4", async () => {
 
     <choiceInput name="c6" shuffleOrder>
       <choice>cat</choice>
-      <choice preselect>dog</choice>
+      <choice preSelect>dog</choice>
       <choice>monkey</choice>
-      <choice preselect>mouse</choice>
+      <choice preSelect>mouse</choice>
       <choice>rabbit</choice>
       <choice>emu</choice>
       <choice>giraffe</choice>
@@ -1386,7 +1415,7 @@ describe("ChoiceInput tag tests @group4", async () => {
       <choice>cat</choice>
       <choice>dog</choice>
       <choice>monkey</choice>
-      <choice preselect>mouse</choice>
+      <choice preSelect>mouse</choice>
       <choice>rabbit</choice>
       <choice>emu</choice>
       <choice>giraffe</choice>
@@ -1398,7 +1427,7 @@ describe("ChoiceInput tag tests @group4", async () => {
       <choice>cat</choice>
       <choice>dog</choice>
       <choice>monkey</choice>
-      <choice preselect>mouse</choice>
+      <choice preSelect>mouse</choice>
       <choice>rabbit</choice>
       <choice>emu</choice>
       <choice>giraffe</choice>
@@ -1457,7 +1486,7 @@ describe("ChoiceInput tag tests @group4", async () => {
     it("disabled choice", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <choiceInput inline placeholder="Choose animal" name="ci">
+    <choiceInput inline placeHolder="Choose animal" name="ci">
       <choice name="choice1">cat</choice>
       <choice name="choice2">dog</choice>
       <choice name="choice3" disabled>monkey</choice>
@@ -1490,11 +1519,11 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("psv")].stateValues
                     .text,
-            ).eq(`Selected value: ${selectedValue ?? ""}`);
+            ).eq(`Selected value: ${selectedValue ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
-            ).eq(`Selected index: ${selectedIndex ?? ""}`);
+            ).eq(`Selected index: ${selectedIndex ?? "＿"}`);
 
             expect(
                 stateVariables[await resolvePathToNodeIdx(`ci`)].stateValues
@@ -1676,9 +1705,12 @@ describe("ChoiceInput tag tests @group4", async () => {
 
     // verify fixed bug where shuffle order was recalculated
     // causing a copy with no link to have a different shuffle order
-    it("shuffleOrder is not recalculated when copy with no link", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "shuffleOrder is not recalculated when copy with no link",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <variantControl uniqueVariants="false" />
 
     <group name="g">
@@ -1691,21 +1723,25 @@ describe("ChoiceInput tag tests @group4", async () => {
       </choiceInput>
     </group>
     
-    <graph copy="$g" name="g2" />
+    <group copyWithState="$g" name="g2" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("g.ci")].stateValues
-                .choiceOrder;
-        let choiceOrder2 =
-            stateVariables[await resolvePathToNodeIdx("g2.ci")].stateValues
-                .choiceOrder;
+            let choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("g.ci")].stateValues
+                    .choiceOrder;
+            let choiceOrder2 =
+                stateVariables[await resolvePathToNodeIdx("g2.ci")].stateValues
+                    .choiceOrder;
 
-        expect(choiceOrder2).eqls(choiceOrder);
-    });
+            expect(choiceOrder2).eqls(choiceOrder);
+        },
+    );
 
     it("math choices", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1732,7 +1768,9 @@ describe("ChoiceInput tag tests @group4", async () => {
         let choicesSimp = ["x", "y", "z", "u"].map((v) => `2 ${v}`);
 
         async function check_items(selectedIndex?: number) {
-            let selectedValue = selectedIndex ? choices[selectedIndex - 1] : "";
+            let selectedValue = selectedIndex
+                ? choices[selectedIndex - 1]
+                : "＿";
             let selectedValueSimp = selectedIndex
                 ? choicesSimp[selectedIndex - 1]
                 : "\uff3f";
@@ -1749,7 +1787,7 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
-            ).eq(`Selected index: ${selectedIndex ?? ""}`);
+            ).eq(`Selected index: ${selectedIndex ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("psv2")].stateValues
                     .text,
@@ -1772,8 +1810,11 @@ describe("ChoiceInput tag tests @group4", async () => {
         }
     });
 
-    it("consistent order for n elements for given variant", async () => {
-        const doenetML = `
+    it(
+        "consistent order for n elements for given variant",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
   <p>m: <mathInput prefill="1" name="m" /></p>
   <p>n: <mathInput prefill="6" name="n" /></p>
   <choiceInput name="ci" shuffleOrder>
@@ -1783,175 +1824,179 @@ describe("ChoiceInput tag tests @group4", async () => {
   </choiceInput>
   `;
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            requestedVariantIndex: 1,
-        });
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: 1,
+            });
 
-        let orders: Record<string, any> = {};
+            let orders: Record<string, any> = {};
 
-        let m = 1,
+            let m = 1,
+                n = 6;
+
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+
+            expect([...choiceOrder].sort((a, b) => a - b)).eqls(
+                [...Array(n - m + 1).keys()].map((x) => x + m),
+            );
+
+            orders[`${m},${n}`] = choiceOrder;
+
+            // switch n to 8
+
+            await updateMathInputValue({
+                latex: "8",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+
+            m = 1;
+            n = 8;
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+
+            expect([...choiceOrder].sort((a, b) => a - b)).eqls(
+                [...Array(n - m + 1).keys()].map((x) => x + m),
+            );
+
+            orders[`${m},${n}`] = choiceOrder;
+
+            // get another list of length 6 by setting m to 3
+
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
+
+            m = 3;
+            n = 8;
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+
+            expect(choiceOrder).eqls(orders[`1,6`]);
+
+            orders[`${m},${n}`] = choiceOrder;
+
+            // get another list of length 8 by setting n to 10
+
+            await updateMathInputValue({
+                latex: "10",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+
+            m = 3;
+            n = 10;
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+
+            expect(choiceOrder).eqls(orders[`1,8`]);
+
+            orders[`${m},${n}`] = choiceOrder;
+
+            // values change with another variant
+
+            ({ resolvePathToNodeIdx, core } = await createTestCore({
+                doenetML,
+                requestedVariantIndex: 2,
+            }));
+
+            m = 1;
             n = 6;
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
 
-        expect([...choiceOrder].sort((a, b) => a - b)).eqls(
-            [...Array(n - m + 1).keys()].map((x) => x + m),
-        );
+            expect(choiceOrder).not.eqls(orders[`${m},${n}`]);
 
-        orders[`${m},${n}`] = choiceOrder;
+            expect([...choiceOrder].sort((a, b) => a - b)).eqls(
+                [...Array(n - m + 1).keys()].map((x) => x + m),
+            );
 
-        // switch n to 8
+            orders[`${m},${n}`] = choiceOrder;
 
-        await updateMathInputValue({
-            latex: "8",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            // switch n to 8
 
-        m = 1;
-        n = 8;
+            await updateMathInputValue({
+                latex: "8",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
+            m = 1;
+            n = 8;
 
-        expect([...choiceOrder].sort((a, b) => a - b)).eqls(
-            [...Array(n - m + 1).keys()].map((x) => x + m),
-        );
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
+            expect(choiceOrder).not.eqls(orders[`${m},${n}`]);
 
-        orders[`${m},${n}`] = choiceOrder;
+            expect([...choiceOrder].sort((a, b) => a - b)).eqls(
+                [...Array(n - m + 1).keys()].map((x) => x + m),
+            );
 
-        // get another list of length 6 by setting m to 3
+            orders[`${m},${n}`] = choiceOrder;
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
+            // get another list of length 6 by setting m to 3
 
-        m = 3;
-        n = 8;
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("m"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
+            m = 3;
+            n = 8;
 
-        expect(choiceOrder).eqls(orders[`1,6`]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
 
-        orders[`${m},${n}`] = choiceOrder;
+            expect(choiceOrder).eqls(orders[`1,6`]);
 
-        // get another list of length 8 by setting n to 10
+            orders[`${m},${n}`] = choiceOrder;
 
-        await updateMathInputValue({
-            latex: "10",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            // get another list of length 8 by setting n to 10
 
-        m = 3;
-        n = 10;
+            await updateMathInputValue({
+                latex: "10",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
+            m = 3;
+            n = 10;
 
-        expect(choiceOrder).eqls(orders[`1,8`]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            choiceOrder =
+                stateVariables[await resolvePathToNodeIdx("ci")].stateValues
+                    .choiceOrder;
 
-        orders[`${m},${n}`] = choiceOrder;
+            expect(choiceOrder).eqls(orders[`1,8`]);
 
-        // values change with another variant
-
-        ({ resolvePathToNodeIdx, core } = await createTestCore({
-            doenetML,
-            requestedVariantIndex: 2,
-        }));
-
-        m = 1;
-        n = 6;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
-
-        expect(choiceOrder).not.eqls(orders[`${m},${n}`]);
-
-        expect([...choiceOrder].sort((a, b) => a - b)).eqls(
-            [...Array(n - m + 1).keys()].map((x) => x + m),
-        );
-
-        orders[`${m},${n}`] = choiceOrder;
-
-        // switch n to 8
-
-        await updateMathInputValue({
-            latex: "8",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-
-        m = 1;
-        n = 8;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
-        expect(choiceOrder).not.eqls(orders[`${m},${n}`]);
-
-        expect([...choiceOrder].sort((a, b) => a - b)).eqls(
-            [...Array(n - m + 1).keys()].map((x) => x + m),
-        );
-
-        orders[`${m},${n}`] = choiceOrder;
-
-        // get another list of length 6 by setting m to 3
-
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("m"),
-            core,
-        });
-
-        m = 3;
-        n = 8;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
-
-        expect(choiceOrder).eqls(orders[`1,6`]);
-
-        orders[`${m},${n}`] = choiceOrder;
-
-        // get another list of length 8 by setting n to 10
-
-        await updateMathInputValue({
-            latex: "10",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-
-        m = 3;
-        n = 10;
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        choiceOrder =
-            stateVariables[await resolvePathToNodeIdx("ci")].stateValues
-                .choiceOrder;
-
-        expect(choiceOrder).eqls(orders[`1,8`]);
-
-        orders[`${m},${n}`] = choiceOrder;
-    });
+            orders[`${m},${n}`] = choiceOrder;
+        },
+    );
 
     it("shuffle all but last choice", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1997,11 +2042,11 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("psv")].stateValues
                     .text,
-            ).eq(`Selected value: ${selectedValue ?? ""}`);
+            ).eq(`Selected value: ${selectedValue ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
-            ).eq(`Selected index: ${selectedIndex ?? ""}`);
+            ).eq(`Selected index: ${selectedIndex ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("pCat")].stateValues
                     .text,
@@ -2105,11 +2150,11 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("psv")].stateValues
                     .text,
-            ).eq(`Selected value: ${selectedValue ?? ""}`);
+            ).eq(`Selected value: ${selectedValue ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi")].stateValues
                     .text,
-            ).eq(`Selected index: ${selectedIndex ?? ""}`);
+            ).eq(`Selected index: ${selectedIndex ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("pCat")].stateValues
                     .text,
@@ -2176,14 +2221,14 @@ describe("ChoiceInput tag tests @group4", async () => {
       <choice name="cat0">cat</choice>
     </setup>
     <choiceInput name="ci1">
-      <choice extend="$cat0" name="cat1" />
+      <choice copy="$cat0" name="cat1" />
       <choice name="dog1">dog</choice>
       <choice name="monkey1">monkey</choice>
     </choiceInput>
 
     <choiceInput name="ci2">
-      <choice extend="$cat1" name="cat2" />
-      <choice extend="$dog1" name="dog2" />
+      <choice copy="$cat1" name="cat2" />
+      <choice copy="$dog1" name="dog2" />
       <choice name="monkey2">monkey</choice>
     </choiceInput>
 
@@ -2214,10 +2259,10 @@ describe("ChoiceInput tag tests @group4", async () => {
         ) {
             let selectedValue1 = selectedIndex1
                 ? choices[selectedIndex1 - 1]
-                : "";
+                : "＿";
             let selectedValue2 = selectedIndex2
                 ? choices[selectedIndex2 - 1]
-                : "";
+                : "＿";
 
             const stateVariables = await core.returnAllStateVariables(
                 false,
@@ -2231,7 +2276,7 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi1")].stateValues
                     .text,
-            ).eq(`Selected index 1: ${selectedIndex1 ?? ""}`);
+            ).eq(`Selected index 1: ${selectedIndex1 ?? "＿"}`);
             expect(
                 stateVariables[await resolvePathToNodeIdx("psv2")].stateValues
                     .text,
@@ -2239,7 +2284,7 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("psi2")].stateValues
                     .text,
-            ).eq(`Selected index 2: ${selectedIndex2 ?? ""}`);
+            ).eq(`Selected index 2: ${selectedIndex2 ?? "＿"}`);
 
             expect(
                 stateVariables[await resolvePathToNodeIdx("pCat0")].stateValues
@@ -2273,7 +2318,7 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("ci1")].stateValues
                     .selectedValues,
-            ).eqls(selectedValue1 ? [selectedValue1] : []);
+            ).eqls(selectedIndex1 ? [selectedValue1] : []);
             expect(
                 stateVariables[await resolvePathToNodeIdx("ci1")].stateValues
                     .selectedIndices,
@@ -2281,7 +2326,7 @@ describe("ChoiceInput tag tests @group4", async () => {
             expect(
                 stateVariables[await resolvePathToNodeIdx("ci2")].stateValues
                     .selectedValues,
-            ).eqls(selectedValue2 ? [selectedValue2] : []);
+            ).eqls(selectedIndex2 ? [selectedValue2] : []);
             expect(
                 stateVariables[await resolvePathToNodeIdx("ci2")].stateValues
                     .selectedIndices,
@@ -2671,7 +2716,7 @@ describe("ChoiceInput tag tests @group4", async () => {
   <p>Change from macro of &dollar;ci.selectedValue: <textInput name="fromMacroSelectedValue">$ci.selectedValue</textInput></p>
   <p>Change from math of ci.selectedIndices: <mathInput name="fromMathSelectedIndices"><math extend="$ci.selectedIndices" /></mathInput></p>
   <p>Change from math of ci.selectedIndex: <mathInput name="fromMathSelectedIndex"><math extend="$ci.selectedIndex" /></mathInput></p>
-  <p>Change from macro of &dollar;ci.selectedIndices: <mathInput name="fromMacroSelectedIndices">$ci.selectedIndices</mathInput></p>
+  <p>Change from macro of &dollar;ci.selectedIndices: <mathInput list name="fromMacroSelectedIndices">$ci.selectedIndices</mathInput></p>
   <p>Change from macro of &dollar;ci.selectedIndex: <mathInput name="fromMacroSelectedIndex">$ci.selectedIndex</mathInput></p>
 
   <p name="p">Selected value: <text extend="$ci" name="selectedValue" /></p>
@@ -3302,7 +3347,7 @@ describe("ChoiceInput tag tests @group4", async () => {
   <p>Change from macro of &dollar;ci.selectedValue: <mathInput name="fromMacroSelectedValue">$ci.selectedValue</mathInput></p>
   <p>Change from math of ci.selectedIndices: <mathInput name="fromMathSelectedIndices"><math extend="$ci.selectedIndices" /></mathInput></p>
   <p>Change from math of ci.selectedIndex: <mathInput name="fromMathSelectedIndex"><math extend="$ci.selectedIndex" /></mathInput></p>
-  <p>Change from macro of &dollar;ci.selectedIndices: <mathInput name="fromMacroSelectedIndices">$ci.selectedIndices</mathInput></p>
+  <p>Change from macro of &dollar;ci.selectedIndices: <mathInput list name="fromMacroSelectedIndices">$ci.selectedIndices</mathInput></p>
   <p>Change from macro of &dollar;ci.selectedIndex: <mathInput name="fromMacroSelectedIndex">$ci.selectedIndex</mathInput></p>
 
   <p name="p">Selected value: $ci.selectedValue</p>
@@ -3315,7 +3360,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // typing in wrong value doesn't do anything
         await updateMathInputValue({
@@ -3326,7 +3371,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // Select value from math ci
         await updateMathInputValue({
@@ -3369,7 +3414,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // Can change value from one macro after starting afresh
         await updateMathInputValue({
@@ -3390,7 +3435,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // Can change value from other macro after starting afresh
         await updateMathInputValue({
@@ -3411,7 +3456,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // Change value from math ci.selectedValue works after starting afresh
         await updateMathInputValue({
@@ -3453,7 +3498,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // Change value from math ci.selectedIndices works after starting afresh
         await updateMathInputValue({
@@ -3475,7 +3520,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // Enter valid value into from math ci.selectedIndex
         await updateMathInputValue({
@@ -3520,7 +3565,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // Can change value from macros ci.selectedIndices after starting afresh
         await updateMathInputValue({
@@ -3543,7 +3588,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // Can change value from macro ci.selectedIndex after starting afresh
         await updateMathInputValue({
@@ -3564,7 +3609,7 @@ describe("ChoiceInput tag tests @group4", async () => {
         stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("Selected value: ");
+        ).eq("Selected value: ＿");
 
         // can add value into from math ci.selectedIndex even after starting afresh
         await updateMathInputValue({
@@ -3972,7 +4017,7 @@ describe("ChoiceInput tag tests @group4", async () => {
     });
 
     it("warning if labelPosition is used on non-inline choiceInput, with attribute-level position", async () => {
-        const tagLine = `    <choiceInput name="ci" labelPosition="left">`;
+        const tagLine = `    <choiceInput name="ci" labelPosition="start">`;
 
         let { core } = await createTestCore({
             doenetML: `
@@ -4004,7 +4049,7 @@ ${tagLine}
         );
     });
 
-    it("with description", async () => {
+    it("with description", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><choiceInput name="ci">
@@ -4024,7 +4069,7 @@ ${tagLine}
         expect(
             stateVariables[await resolvePathToNodeIdx("ci")].stateValues
                 .childIndicesToRender,
-        ).eqls([1, 2, 3]);
+        ).eqls([1, 2, 3, 0]);
         expect(
             stateVariables[await resolvePathToNodeIdx("ci")].activeChildren
                 .length,
@@ -4036,7 +4081,7 @@ ${tagLine}
         ).eq("description");
     });
 
-    it("with description, inline", async () => {
+    it("with description, inline", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><choiceInput name="ci" inline>
@@ -4056,7 +4101,7 @@ ${tagLine}
         expect(
             stateVariables[await resolvePathToNodeIdx("ci")].stateValues
                 .childIndicesToRender,
-        ).eqls([1, 2, 3]);
+        ).eqls([1, 2, 3, 0]);
         expect(
             stateVariables[await resolvePathToNodeIdx("ci")].activeChildren
                 .length,
@@ -4118,5 +4163,100 @@ ${tagLine}
         expect(
             stateVariables[await resolvePathToNodeIdx("f")].stateValues.value,
         ).eq(false);
+    });
+
+    it("$c1.selected inside c1 does not cause circular dependency (issue #1399)", async () => {
+        // Referencing a choice's own `selected` property inside its content
+        // used to cause a circular resolve-blocker cycle.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<choiceInput name="ci">
+  <choice name="c1">$c1.selected</choice>
+  <choice name="c2">cat</choice>
+</choiceInput>
+`,
+        });
+
+        const diagnostics = getDiagnosticsByType(core);
+        expect(diagnostics.errors.length).eq(0);
+
+        const c1Idx = await resolvePathToNodeIdx("c1");
+        const c2Idx = await resolvePathToNodeIdx("c2");
+        const ciIdx = await resolvePathToNodeIdx("ci");
+
+        let sv = await core.returnAllStateVariables(false, true);
+        // Initially nothing selected
+        expect(sv[c1Idx].stateValues.selected).eq(false);
+        expect(sv[c2Idx].stateValues.selected).eq(false);
+        // c1's text renders $c1.selected = false
+        expect(sv[ciIdx].stateValues.choiceTexts[0].trim()).eq("false");
+
+        // Select c1 (display index 1)
+        await updateSelectedIndices({
+            componentIdx: ciIdx,
+            selectedIndices: [1],
+            core,
+        });
+        sv = await core.returnAllStateVariables(false, true);
+        expect(sv[c1Idx].stateValues.selected).eq(true);
+        expect(sv[c2Idx].stateValues.selected).eq(false);
+        // c1's text now renders $c1.selected = true
+        expect(sv[ciIdx].stateValues.choiceTexts[0].trim()).eq("true");
+
+        // Deselect c1
+        await updateSelectedIndices({
+            componentIdx: ciIdx,
+            selectedIndices: [],
+            core,
+        });
+        sv = await core.returnAllStateVariables(false, true);
+        expect(sv[c1Idx].stateValues.selected).eq(false);
+        expect(sv[ciIdx].stateValues.choiceTexts[0].trim()).eq("false");
+    });
+
+    it("conditionalContent depending on choice.selected inside choice does not cause circular dependency (issue #1399)", async () => {
+        // The discussion post linked from issue #1399 shows conditionalContent
+        // inside a choice whose condition references the choice's own `selected`.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<choiceInput name="ci">
+  <choice name="c1">
+    The expression can be factored
+    <conditionalContent>
+      <case condition="$c1.selected">
+        and it factors further
+      </case>
+      <else>.</else>
+    </conditionalContent>
+  </choice>
+  <choice name="c2">Other choice</choice>
+</choiceInput>
+`,
+        });
+
+        const diagnostics = getDiagnosticsByType(core);
+        expect(diagnostics.errors.length).eq(0);
+
+        const c1Idx = await resolvePathToNodeIdx("c1");
+        const ciIdx = await resolvePathToNodeIdx("ci");
+
+        let sv = await core.returnAllStateVariables(false, true);
+        expect(sv[c1Idx].stateValues.selected).eq(false);
+        // When not selected the else branch renders "."
+        expect(sv[ciIdx].stateValues.choiceTexts[0]).contain(".");
+        expect(sv[ciIdx].stateValues.choiceTexts[0]).not.contain(
+            "factors further",
+        );
+
+        // Select c1
+        await updateSelectedIndices({
+            componentIdx: ciIdx,
+            selectedIndices: [1],
+            core,
+        });
+        sv = await core.returnAllStateVariables(false, true);
+        expect(sv[c1Idx].stateValues.selected).eq(true);
+        // When selected the case branch renders "and it factors further"
+        expect(sv[ciIdx].stateValues.choiceTexts[0]).contain("factors further");
     });
 });

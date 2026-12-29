@@ -1,0 +1,58 @@
+name: Cells markers
+
+# How many spec cases the cells core fails, once a day: the `cells`
+# expected-failure markers of docs/principles and docs/tags, by kind (to do,
+# or an accepted divergence) and by cause, and what changed since the day
+# before (`scripts/cells-markers.mjs`). The summary is the job summary.
+#
+# The history, one JSON line a day, is kept in the Actions cache, as the fuzz
+# corpus is: each run restores the last one and saves it with today's line.
+# When there is none (the first run, or an evicted cache), it is written
+# afresh from main's commits of the last 30 days. It is also an artifact of
+# each run.
+
+on:
+    schedule:
+        - cron: "17 5 * * *"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    count:
+        name: Count the cells markers
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  # The backfill reads main's earlier commits.
+                  fetch-depth: 0
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: 24.x
+            - name: Install the YAML parser
+              run: npm install --no-save --ignore-scripts --no-package-lock yaml@2
+            - name: Restore the history
+              uses: actions/cache/restore@v5
+              with:
+                  path: cells-markers-history.jsonl
+                  key: cells-markers-history-${{ github.run_id }}
+                  restore-keys: cells-markers-history-
+            - name: Backfill a missing history
+              run: |
+                  if [ ! -s cells-markers-history.jsonl ]; then
+                      node scripts/cells-markers.mjs --backfill 30 --history cells-markers-history.jsonl > /dev/null
+                  fi
+            - name: Count
+              run: node scripts/cells-markers.mjs --history cells-markers-history.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+            - name: Save the history
+              uses: actions/cache/save@v5
+              with:
+                  path: cells-markers-history.jsonl
+                  key: cells-markers-history-${{ github.run_id }}
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: cells-markers-history
+                  path: cells-markers-history.jsonl

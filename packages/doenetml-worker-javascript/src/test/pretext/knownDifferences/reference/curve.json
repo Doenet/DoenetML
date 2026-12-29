@@ -1,0 +1,66 @@
+{
+    "reference/curve.mdx#0eafa2ba1f": {
+        "first": "<image>",
+        "cause": "PreFigure converter: a spline's extrapolations aren't drawn (#5167); numbers differ only in rounding"
+    },
+    "reference/curve.mdx#3fab32715d": {
+        "first": "<image>"
+    },
+    "reference/curve.mdx#414e5f79a4": {
+        "first": "<image>"
+    },
+    "reference/curve.mdx#4655ab4c12": {
+        "first": "<image>"
+    },
+    "reference/curve.mdx#4d7e6393ed": {
+        "first": "<image>",
+        "cause": "PreFigure: handle numbering (and rounding) only (oracle reference/curve.mdx:705)"
+    },
+    "reference/curve.mdx#548f1912a0": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
+    "reference/curve.mdx#5865fc9a27": {
+        "first": "<image>"
+    },
+    "reference/curve.mdx#6a0c0fa618": {
+        "first": "<image>"
+    },
+    "reference/curve.mdx#78401246ba": {
+        "first": "<p>"
+    },
+    "reference/curve.mdx#84a304c151": {
+        "first": "<image>",
+        "cause": "tags/curve.md curve.function-range (#4778): an unwritten range is the function's domain cut to the graph's, with nothing added; the JS core's PreFigure domain is the graph's widened a tenth each side (cells is right)"
+    },
+    "reference/curve.mdx#8c276bb0d8": {
+        "first": "<image>"
+    },
+    "reference/curve.mdx#90d75cc2a8": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
+    "reference/curve.mdx#b17b44c96b": {
+        "first": "<image>"
+    },
+    "reference/curve.mdx#b60c9257a0": {
+        "first": "<image>",
+        "cause": "PreFigure converter: a spline's extrapolations aren't drawn (#5167); numbers differ only in rounding"
+    },
+    "reference/curve.mdx#bd3eeda750": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
+    "reference/curve.mdx#c78832cfa9": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/curve.mdx:159): xml: <graph> extra; xml: <parametric-curve> missing; xml: <line> attributes"
+    },
+    "reference/curve.mdx#cc82144dc3": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
+    "reference/curve.mdx#cf948b1098": {
+        "first": "<image>",
+        "cause": "PreFigure: handle numbering (and rounding) only (oracle reference/curve.mdx:755)"
+    }
+}

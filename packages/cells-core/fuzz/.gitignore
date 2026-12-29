@@ -1,0 +1,6 @@
+target/
+# What a run finds: new inputs and crashes. A crash worth keeping is
+# minimized and copied to `regressions/<target>/`.
+corpus/
+artifacts/
+coverage/

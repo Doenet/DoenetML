@@ -1,0 +1,14 @@
+{
+    "reference/odeSystem.mdx#205ffc96aa": {
+        "ref": "#2996",
+        "reason": "cells-unsupported: unsupported: allowedErrorInNumbers written with a reference: only a literal number is modelled"
+    },
+    "reference/odeSystem.mdx#a7b26bc8a9": {
+        "ref": "#2996",
+        "reason": "cells-unsupported: unsupported: allowedErrorInNumbers written with a reference: only a literal number is modelled"
+    },
+    "reference/odeSystem.mdx#eb3c87e597": {
+        "ref": "#2996",
+        "reason": "cells-unsupported: unsupported: allowedErrorInNumbers written with a reference: only a literal number is modelled"
+    }
+}

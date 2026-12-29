@@ -1,3 +1,4 @@
+import { literalAttributeValue } from "../utils/literalAttribute";
 import { deepClone } from "@doenet/utils";
 import {
     moveGraphicalObjectWithAnchorAction,
@@ -7,6 +8,7 @@ import {
 import {
     returnLabelAttributes,
     returnLabelStateVariableDefinitions,
+    returnRenderOnlyLabelChildDefinitions,
 } from "../utils/label";
 import {
     addStandardTriggeringStateVariableDefinitions,
@@ -14,6 +16,9 @@ import {
 } from "../utils/triggering";
 import InlineComponent from "./abstract/InlineComponent";
 import { returnSelectedStyleStateVariableDefinition } from "@doenet/utils";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { targetIdxOfRefResolution } from "../utils/refTargets";
+import { targetsNotWithheld } from "../utils/triggering";
 
 export default class CallAction extends InlineComponent {
     constructor(args) {
@@ -27,12 +32,23 @@ export default class CallAction extends InlineComponent {
         });
     }
     static componentType = "callAction";
+    // A button is drawn in its style's color, so with no style it is style
+    // 1, as a graphical object is (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
 
     static componentDocs = {
         summary:
             "Triggers an action when clicked or in response to a specified user interaction",
     };
     static rendererType = "button";
+    static renderChildren = true;
+
+    // The children of a `<callAction>` are kept serialized (see
+    // `keepChildrenSerialized`) and passed to the invoked action — e.g. as the
+    // components to insert for an `addChildren` action — rather than being matched
+    // to child groups. Since those children can be any component, declare `_base`
+    // as an additional schema child so the schema accepts arbitrary children.
+    static additionalSchemaChildren = ["_base"];
 
     static keepChildrenSerialized({
         serializedComponent,
@@ -133,6 +149,10 @@ export default class CallAction extends InlineComponent {
 
         let labelDefinitions = returnLabelStateVariableDefinitions();
         Object.assign(stateVariableDefinitions, labelDefinitions);
+        Object.assign(
+            stateVariableDefinitions,
+            returnRenderOnlyLabelChildDefinitions(),
+        );
 
         let anchorDefinition = returnAnchorStateVariableDefinition();
         Object.assign(stateVariableDefinitions, anchorDefinition);
@@ -144,7 +164,14 @@ export default class CallAction extends InlineComponent {
         };
 
         stateVariableDefinitions.targetComponentIdx = {
-            additionalStateVariablesDefined: ["unresolvedPath"],
+            // `targetOriginalPath` is the resolved path of the `target`
+            // reference, kept so that a failure can quote back the `$…` the
+            // author typed. The component index alone is no use for that:
+            // it never appeared in the document.
+            additionalStateVariablesDefined: [
+                "unresolvedPath",
+                "targetOriginalPath",
+            ],
             returnDependencies: () => ({
                 target: {
                     dependencyType: "attributeRefResolutions",
@@ -155,11 +182,16 @@ export default class CallAction extends InlineComponent {
                 if (dependencyValues.target?.length === 1) {
                     const target = dependencyValues.target[0];
 
-                    if (target.unresolvedPath == null) {
+                    // One entry of a list component (`$pl[2]`) is the index
+                    // reserved for it, to which an action for the entry goes
+                    // (`targetIdxOfRefResolution`).
+                    const targetComponentIdx = targetIdxOfRefResolution(target);
+                    if (targetComponentIdx !== null) {
                         return {
                             setValue: {
-                                targetComponentIdx: target.componentIdx,
-                                unresolvedPath: target.unresolvedPath,
+                                targetComponentIdx,
+                                unresolvedPath: null,
+                                targetOriginalPath: target.originalPath,
                             },
                         };
                     }
@@ -168,6 +200,7 @@ export default class CallAction extends InlineComponent {
                     setValue: {
                         targetComponentIdx: null,
                         unresolvedPath: null,
+                        targetOriginalPath: null,
                     },
                 };
             },
@@ -180,17 +213,47 @@ export default class CallAction extends InlineComponent {
         actionId,
         sourceInformation = {},
         skipRendererUpdate = false,
+        disabledCheckedByTriggerSet = false,
     }) {
+        // A disabled action does nothing, whether its button was clicked or
+        // it was triggered, and so triggers none of the actions chained to it.
+        // A parent `<triggerSet>` checks before running any of its children
+        // (see `triggerActions` there). In read-only mode, where everything is
+        // disabled, the action still runs as before: updates are blocked
+        // there anyway, and the actions read-only mode allows, such as
+        // revealing a hint or changing a page, still go through.
+        if (
+            !disabledCheckedByTriggerSet &&
+            !this.flags.readOnly &&
+            (await this.stateValues.disabled)
+        ) {
+            return;
+        }
         let targetIdx = await this.stateValues.targetComponentIdx;
         let actionName = await this.stateValues.actionName;
-        if (targetIdx != null && actionName != null) {
+        if (
+            targetIdx != null &&
+            actionName != null &&
+            (
+                await targetsNotWithheld({
+                    component: this,
+                    targetIndices: [targetIdx],
+                })
+            ).length > 0
+        ) {
             let args = { sourceInformation, skipRendererUpdate: true };
             if (this.serializedChildren.length > 0) {
                 args.serializedComponents = deepClone(this.serializedChildren);
             }
             if (this.attributes.number) {
                 args.number =
-                    await this.attributes.number.component.stateValues.value;
+                    this.attributes.number.type === "literal"
+                        ? literalAttributeValue(
+                              this.attributes.number,
+                              this.componentInfoObjects,
+                          )
+                        : await this.attributes.number.component.stateValues
+                              .value;
             }
             if (this.attributes.numbers) {
                 args.numbers =
@@ -201,7 +264,7 @@ export default class CallAction extends InlineComponent {
                 args.actionId = actionId;
             }
 
-            await this.coreFunctions.performAction({
+            const result = await this.coreFunctions.performAction({
                 componentIdx: targetIdx,
                 actionName,
                 args,
@@ -215,6 +278,16 @@ export default class CallAction extends InlineComponent {
                 caseInsensitiveMatch: true,
             });
 
+            if (result?.actionUnavailable) {
+                // The target resolved but has no action by this name — a
+                // misspelled `actionName`, or one that belongs to a different
+                // component type. Raised here rather than where the lookup
+                // failed because this is the only place that still knows what
+                // the author wrote: `performAction` has a component index, and
+                // an author has never seen one of those.
+                await this.warnActionUnavailable(actionName);
+            }
+
             await this.coreFunctions.triggerChainedActions({
                 componentIdx: this.componentIdx,
                 actionId,
@@ -222,6 +295,33 @@ export default class CallAction extends InlineComponent {
                 skipRendererUpdate,
             });
         }
+    }
+
+    /**
+     * Warn that `actionName` is not an action of the component `target`
+     * names, quoting the reference as the author wrote it.
+     *
+     * Says nothing when the reference has no source behind it — a `target`
+     * a composite built rather than a document supplied. There is no text to
+     * quote then, and a warning that names an empty reference tells an author
+     * less than the console line `performAction` has already written.
+     */
+    async warnActionUnavailable(actionName) {
+        const referenceText = this.coreFunctions.doenetMLStringForReference(
+            await this.stateValues.targetOriginalPath,
+        );
+        if (!referenceText) {
+            return;
+        }
+        this.coreFunctions.addDiagnostic(
+            codedDiagnostic({
+                type: "warning",
+                code: "doenet-w0102",
+                args: { action: actionName, reference: `$${referenceText}` },
+                position: this.position,
+                sourceDoc: this.sourceDoc,
+            }),
+        );
     }
 
     async callActionIfTriggerNewlyTrue({
@@ -258,6 +358,7 @@ export default class CallAction extends InlineComponent {
             sourceInformation,
             skipRendererUpdate,
             componentIdx: this.componentIdx,
+            component: this,
             componentType: this.componentType,
             coreFunctions: this.coreFunctions,
         });

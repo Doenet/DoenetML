@@ -1,8 +1,15 @@
+import {
+    makeCollectionSettingsOwn,
+    numItemsDefinition,
+} from "../utils/numItems";
+import { iterationAliasNames, iterationDummies } from "../utils/repeatAliases";
 import CompositeComponent from "./abstract/CompositeComponent";
+import { instanceOfAttribute } from "../utils/indexInstances";
 import { deepClone } from "@doenet/utils";
 import {
     gatherVariantComponents,
     setUpVariantSeedAndRng,
+    variantDescendantComponentTypes,
 } from "../utils/variants";
 import {
     returnSequenceValues,
@@ -11,9 +18,23 @@ import {
 } from "../utils/sequence";
 import { convertUnresolvedAttributesForComponentType } from "../utils/dast/convertNormalizedDast";
 import { createNewComponentIndices } from "../utils/componentIndices";
-import { copyStateFromUnlinkedSource, remapExtendIndices } from "./Repeat";
+import {
+    copyStateFromUnlinkedSource,
+    hasIterationList,
+    iterationEntryMapping,
+    remapExtendIndices,
+    templateChildIndices,
+} from "./Repeat";
 export default class RepeatForSequence extends CompositeComponent {
     static componentType = "repeatForSequence";
+
+    // A collection: its attributes are not properties (LISTS-2.3).
+    static attributesAreProperties = false;
+
+    // Its replacements are a list, whatever its `asList`, which says only
+    // how they are shown: in a `<math>` its iterations are separate entries
+    // (LISTS-2.9, LISTS-1.1).
+    static replacementsAreAList = true;
 
     static componentDocs = {
         summary:
@@ -21,7 +42,7 @@ export default class RepeatForSequence extends CompositeComponent {
     };
     static takesIndex = true;
 
-    static allowInSchemaAsComponent = ["_inline", "_block", "_graphical"];
+    static allowInSchemaAnywhere = true;
 
     static createsVariants = true;
 
@@ -31,11 +52,7 @@ export default class RepeatForSequence extends CompositeComponent {
         "readyToExpandWhenResolved";
 
     static keepChildrenSerialized({ serializedComponent }) {
-        if (serializedComponent.children === undefined) {
-            return [];
-        } else {
-            return Object.keys(serializedComponent.children);
-        }
+        return templateChildIndices(serializedComponent);
     }
 
     // since don't have child groups, tell schema about children here
@@ -87,6 +104,9 @@ export default class RepeatForSequence extends CompositeComponent {
     static returnStateVariableDefinitions() {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        // A collection's settings are its own (LISTS-2.3).
+        makeCollectionSettingsOwn(stateVariableDefinitions);
+
         const sequenceDefs = returnStandardSequenceStateVariableDefinitions();
         Object.assign(stateVariableDefinitions, sequenceDefs);
 
@@ -108,6 +128,10 @@ export default class RepeatForSequence extends CompositeComponent {
                 step: {
                     dependencyType: "stateVariable",
                     variableName: "step",
+                },
+                last: {
+                    dependencyType: "stateVariable",
+                    variableName: "last",
                 },
                 exclude: {
                     dependencyType: "stateVariable",
@@ -131,7 +155,7 @@ export default class RepeatForSequence extends CompositeComponent {
         };
 
         stateVariableDefinitions.serializedChildren = {
-            additionalStateVariablesDefined: ["valueDummyIdx", "indexDummyIdx"],
+            additionalStateVariablesDefined: ["valueDummies", "indexDummies"],
             returnDependencies: () => ({
                 serializedChildren: {
                     dependencyType: "serializedChildren",
@@ -139,22 +163,11 @@ export default class RepeatForSequence extends CompositeComponent {
                 },
             }),
             definition: function ({ dependencyValues }) {
-                let valueDummyIdx = null;
-                let indexDummyIdx = null;
-
-                const repeatSetup = dependencyValues.serializedChildren.find(
-                    (child) => child.componentType === "_repeatSetup",
+                // the placeholders of every `_repeatSetup`, the source's and a
+                // copy's (#2211)
+                const { valueDummies, indexDummies } = iterationDummies(
+                    dependencyValues.serializedChildren,
                 );
-
-                if (repeatSetup != undefined) {
-                    for (const child of repeatSetup.children) {
-                        if (child.componentType === "_placeholder") {
-                            valueDummyIdx = child.componentIdx;
-                        } else if (child.componentType === "integer") {
-                            indexDummyIdx = child.componentIdx;
-                        }
-                    }
-                }
 
                 const serializedChildren =
                     dependencyValues.serializedChildren.filter(
@@ -188,8 +201,8 @@ export default class RepeatForSequence extends CompositeComponent {
                 return {
                     setValue: {
                         serializedChildren,
-                        valueDummyIdx,
-                        indexDummyIdx,
+                        valueDummies,
+                        indexDummies,
                     },
                 };
             },
@@ -228,9 +241,8 @@ export default class RepeatForSequence extends CompositeComponent {
                 },
                 variantDescendants: {
                     dependencyType: "descendant",
-                    componentTypes: Object.keys(
-                        componentInfoObjects.componentTypesCreatingVariants,
-                    ),
+                    componentTypes:
+                        variantDescendantComponentTypes(componentInfoObjects),
                     variableNames: [
                         "isVariantComponent",
                         "generatedVariantInfo",
@@ -272,6 +284,12 @@ export default class RepeatForSequence extends CompositeComponent {
             },
         };
 
+        // The number of items, its iterations (LISTS-2.3).
+        stateVariableDefinitions.numItems = numItemsDefinition({
+            variableName: "numIterates",
+            count: (numIterates) => numIterates ?? 0,
+        });
+
         return stateVariableDefinitions;
     }
 
@@ -295,8 +313,10 @@ export default class RepeatForSequence extends CompositeComponent {
                 from: null,
                 length: null,
                 step: null,
+                last: null,
                 type: null,
                 exclude: null,
+                lowercase: null,
             };
             return { replacements: [], diagnostics, nComponents };
         }
@@ -304,15 +324,19 @@ export default class RepeatForSequence extends CompositeComponent {
         let from = await component.stateValues.from;
         let length = await component.stateValues.length;
         let step = await component.stateValues.step;
+        let last = await component.stateValues.last;
         let type = await component.stateValues.type;
         let exclude = await component.stateValues.exclude;
+        let lowercase = await component.stateValues.lowercase;
 
         workspace.lastReplacementParameters = {
             from,
             length,
             step,
+            last,
             type,
             exclude,
+            lowercase,
         };
 
         const numIterates = await component.stateValues.numIterates;
@@ -333,7 +357,7 @@ export default class RepeatForSequence extends CompositeComponent {
             replacements.push(...res.replacements);
             diagnostics.push(...res.diagnostics);
             nComponents = res.nComponents;
-            workspace.valueComponentIndices.push(res.valueComponentIdx);
+            workspace.valueComponentIndices.push(res.valueComponentIndices);
         }
 
         return { replacements, diagnostics, nComponents };
@@ -405,15 +429,30 @@ export default class RepeatForSequence extends CompositeComponent {
         );
 
         replacements[0] = aliasResult.replacement;
-        nComponents = aliasResult.nComponents;
-        const valueComponentIdx = aliasResult.valueComponentIdx;
 
-        if (component.unlinkedCopySource && !isUpdate) {
+        // What made the iteration, for the warning of an index after it. An
+        // index after the iteration passes to its content when that is one
+        // component, and otherwise names nothing, as the resolver decides
+        // from its children (NAMES-1.3, `IndexKind::of_content`).
+        replacements[0].attributes._instanceOf = instanceOfAttribute(
+            component.componentType,
+        );
+        nComponents = aliasResult.nComponents;
+        const valueComponentIndices = aliasResult.valueComponentIndices;
+
+        // only for a `copyWithState`: a `copy` makes its iterations as
+        // written, with its own random choices (COPIES-1.1)
+        if (
+            component.unlinkedCopySource &&
+            !component.unlinkedCopyWithoutReaderState &&
+            !isUpdate
+        ) {
             await copyStateFromUnlinkedSource({
                 components,
                 component,
                 iterateNumber: iter,
                 replacement: replacements[0],
+                componentInfoObjects,
             });
         }
 
@@ -423,7 +462,7 @@ export default class RepeatForSequence extends CompositeComponent {
             replacements,
             diagnostics,
             nComponents,
-            valueComponentIdx,
+            valueComponentIndices,
         };
     }
 
@@ -473,8 +512,36 @@ export default class RepeatForSequence extends CompositeComponent {
         let from = await component.stateValues.from;
         let length = await component.stateValues.length;
         let step = await component.stateValues.step;
+        // the last value, when it isn't computed from `from` and `step`
+        let last = await component.stateValues.last;
         let type = await component.stateValues.type;
         let exclude = await component.stateValues.exclude;
+        // letters are numbered from 1 whatever their case, so `from` alone
+        // does not show that `a` became `A`
+        let lowercase = await component.stateValues.lowercase;
+
+        // Nothing to change. Without this check, a sequence with excluded
+        // elements would be made again on every call. Making it again changes
+        // its parent's children, which can mark the excluded values, and so
+        // this sequence, for another update, without end.
+        // (An exclude value that is not a number, such as a blank input,
+        // is NaN for a number sequence, so NaN must match NaN.)
+        const sameValue = (a, b) =>
+            a === b ||
+            (Number.isNaN(a) && Number.isNaN(b)) ||
+            (typeof a?.equals === "function" && b != null && a.equals(b));
+        if (
+            lrp.type === type &&
+            sameValue(lrp.from, from) &&
+            lrp.length === length &&
+            sameValue(lrp.step, step) &&
+            sameValue(lrp.last ?? null, last) &&
+            lrp.exclude?.length === exclude.length &&
+            exclude.every((x, i) => sameValue(lrp.exclude[i], x)) &&
+            lrp.lowercase === lowercase
+        ) {
+            return { replacementChanges, diagnostics, nComponents };
+        }
 
         // check if changed type
         // or have excluded elements
@@ -509,9 +576,18 @@ export default class RepeatForSequence extends CompositeComponent {
                     modifyExistingValues = true;
                 }
             } else {
-                if (from !== lrp.from || step !== lrp.step) {
+                if (
+                    from !== lrp.from ||
+                    step !== lrp.step ||
+                    lowercase !== lrp.lowercase
+                ) {
                     modifyExistingValues = true;
                 }
+            }
+            // a last value that isn't computed from `from` and `step`, now
+            // or before, is another value, or is one no longer
+            if ((last ?? null) !== null || (lrp.last ?? null) !== null) {
+                modifyExistingValues = true;
             }
 
             let prevLength = lrp.length;
@@ -577,21 +653,17 @@ export default class RepeatForSequence extends CompositeComponent {
                     ind < firstToModify + numToModify;
                     ind++
                 ) {
-                    if (workspace.valueComponentIndices[ind] != undefined) {
-                        const componentValue = (
-                            await component.stateValues.forValues
-                        )[ind];
-
-                        const replacementInstruction = {
+                    const componentValue = (
+                        await component.stateValues.forValues
+                    )[ind];
+                    for (const componentIdx of workspace.valueComponentIndices[
+                        ind
+                    ] ?? []) {
+                        replacementChanges.push({
                             changeType: "updateStateVariables",
-                            component: {
-                                componentIdx:
-                                    workspace.valueComponentIndices[ind],
-                            },
+                            component: { componentIdx },
                             stateChanges: { value: componentValue },
-                        };
-
-                        replacementChanges.push(replacementInstruction);
+                        });
                     }
                 }
             }
@@ -618,7 +690,7 @@ export default class RepeatForSequence extends CompositeComponent {
                     diagnostics.push(...res.diagnostics);
                     nComponents = res.nComponents;
                     workspace.valueComponentIndices[ind] =
-                        res.valueComponentIdx;
+                        res.valueComponentIndices;
                 }
 
                 let replacementInstruction = {
@@ -636,22 +708,24 @@ export default class RepeatForSequence extends CompositeComponent {
         lrp.from = from;
         lrp.length = length;
         lrp.step = step;
+        lrp.last = last;
         lrp.exclude = exclude;
+        lrp.lowercase = lowercase;
 
         workspace.lastReplacementParameters = lrp;
 
         return { replacementChanges, diagnostics, nComponents };
     }
 
-    static setUpVariant({
-        serializedComponent,
-        sharedParameters,
-        descendantVariantComponents,
-    }) {
+    static setUpVariant({ serializedComponent, sharedParameters }) {
+        // The subvariants of a repeat's variant are those of its iteration
+        // groups, which its template does not hold, so they are not handed
+        // to the template's random components: its first one would be given
+        // the variant of the first iteration's group, in every iteration.
+        // The seed alone makes the iterations again, as it made them.
         setUpVariantSeedAndRng({
             serializedComponent,
             sharedParameters,
-            descendantVariantComponents,
             useSubpartVariantRng: true,
         });
     }
@@ -728,20 +802,10 @@ export default class RepeatForSequence extends CompositeComponent {
         return { success: true, desiredVariant };
     }
 
-    get allPotentialRendererTypes() {
-        let allPotentialRendererTypes = super.allPotentialRendererTypes;
+    addOwnPotentialRendererTypes(rendererTypes, visited) {
+        super.addOwnPotentialRendererTypes(rendererTypes, visited);
 
-        let additionalRendererTypes =
-            this.potentialRendererTypesFromSerializedComponents(
-                this.serializedChildren,
-            );
-        for (let rendererType of additionalRendererTypes) {
-            if (!allPotentialRendererTypes.includes(rendererType)) {
-                allPotentialRendererTypes.push(rendererType);
-            }
-        }
-
-        return allPotentialRendererTypes;
+        this.addPotentialRendererTypesFromSerializedChildren(rendererTypes);
     }
 }
 
@@ -758,31 +822,35 @@ async function addAndLinkAliasComponents(
         componentIdx: nComponents++,
         stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
         attributes: {},
-        doenetAttributes: {},
+        // Not written by the author (NAMES-1.4), so an index never reaches it:
+        // the resolver is told so (`_iterationAliases`, `addNodesToFlatFragment`)
+        doenetAttributes: { iterationAliases: true },
         state: {},
         children: [],
     };
 
-    const valueName = await component.stateValues.valueName;
-
     // a mapping from the dummy or value component indices to the new alias components we're creating
     const extendIdxMapping = {};
 
-    let valueComponentIdx;
+    // One component per name the iteration's value is read by: the
+    // repeat's `valueName`, and that of each placeholder, of a copy's as of
+    // its source's (`iterationAliasNames`, #2211). Each is given the value
+    // again when it changes (`valueComponentIndices`).
+    const values = iterationAliasNames({
+        ownName: await component.stateValues.valueName,
+        holdsList: hasIterationList(component, "_repeatValues"),
+        dummies: await component.stateValues.valueDummies,
+    });
+    let type = await component.stateValues.type;
+    if (type === "letters") {
+        type = "text";
+    }
+    const valueComponentIdxByName = {};
+    for (const name of values.names) {
+        const valueComponentIdx = nComponents++;
+        valueComponentIdxByName[name] = valueComponentIdx;
 
-    if (valueName) {
-        valueComponentIdx = nComponents++;
-        const valueDummyIdx = await component.stateValues.valueDummyIdx;
-        if (valueDummyIdx != null) {
-            extendIdxMapping[valueDummyIdx] = valueComponentIdx;
-        }
-
-        let type = await component.stateValues.type;
-        if (type === "letters") {
-            type = "text";
-        }
-
-        // Create reference with name `valueName` that will link to sources
+        // Create reference with name `name` that will link to sources
         setupComponent.children.push({
             type: "serialized",
             componentType: type,
@@ -792,7 +860,7 @@ async function addAndLinkAliasComponents(
                 name: {
                     type: "primitive",
                     name: "name",
-                    primitive: { type: "string", value: valueName },
+                    primitive: { type: "string", value: name },
                 },
             },
             doenetAttributes: {},
@@ -803,15 +871,19 @@ async function addAndLinkAliasComponents(
             },
         });
     }
+    for (const [dummyIdx, name] of Object.entries(values.nameOfDummy)) {
+        extendIdxMapping[dummyIdx] = valueComponentIdxByName[name];
+    }
 
-    const indexName = await component.stateValues.indexName;
-
-    if (indexName) {
+    const indices = iterationAliasNames({
+        ownName: await component.stateValues.indexName,
+        holdsList: hasIterationList(component, "_repeatIndices"),
+        dummies: await component.stateValues.indexDummies,
+    });
+    const indexComponentIdxByName = {};
+    for (const name of indices.names) {
         const indexComponentIdx = nComponents++;
-        const indexDummyIdx = await component.stateValues.indexDummyIdx;
-        if (indexDummyIdx != null) {
-            extendIdxMapping[indexDummyIdx] = indexComponentIdx;
-        }
+        indexComponentIdxByName[name] = indexComponentIdx;
 
         setupComponent.children.push({
             type: "serialized",
@@ -822,7 +894,7 @@ async function addAndLinkAliasComponents(
                 name: {
                     type: "primitive",
                     name: "name",
-                    primitive: { type: "string", value: indexName },
+                    primitive: { type: "string", value: name },
                 },
             },
             doenetAttributes: {},
@@ -830,17 +902,36 @@ async function addAndLinkAliasComponents(
             state: { value: iter + 1, fixed: true },
         });
     }
+    for (const [dummyIdx, name] of Object.entries(indices.nameOfDummy)) {
+        extendIdxMapping[dummyIdx] = indexComponentIdxByName[name];
+    }
 
     const newRepl = { ...thisRepl };
 
-    if (Object.keys(extendIdxMapping).length > 0) {
+    // The value and index that are lists of the repeat's own
+    // (`_repeatValues`, `_repeatIndices`) are read at this iteration's entry.
+    const entryIdxMapping = iterationEntryMapping(component, iter);
+
+    if (
+        Object.keys(extendIdxMapping).length > 0 ||
+        Object.keys(entryIdxMapping).length > 0
+    ) {
         newRepl.children = remapExtendIndices(
             thisRepl.children,
             extendIdxMapping,
+            entryIdxMapping,
         );
     }
 
-    newRepl.children.push(setupComponent);
+    // A `<setup>` only for the components named after the value and index
+    // that are not lists of the repeat's.
+    if (setupComponent.children.length > 0) {
+        newRepl.children.push(setupComponent);
+    }
 
-    return { replacement: newRepl, nComponents, valueComponentIdx };
+    return {
+        replacement: newRepl,
+        nComponents,
+        valueComponentIndices: Object.values(valueComponentIdxByName),
+    };
 }

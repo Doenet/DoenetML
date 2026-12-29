@@ -1,0 +1,170 @@
+//! `<subsetOfReals>`: a subset of the real numbers, written as intervals
+//! and points or as inequalities.
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::components::operators::over_math;
+use crate::error::{Error, Result};
+use crate::program::{Post, SymKind};
+use crate::sym::SubsetPart;
+
+component! {
+    /// `<subsetOfReals>`: the subset of the reals its math names (ADR
+    /// 0041, decision 8): intervals and points (`(4, 5] union {7}`), set
+    /// operations (`union`, `intersect`, `^c`), inequalities and
+    /// memberships in its `variable` (`x > 1`, `x in [0, 1)`, `{t | t >
+    /// 0}`). Its `expr` is that subset as the JavaScript core writes it,
+    /// merged into intervals and points, or as inequalities with
+    /// `displayMode="inequalities"`; no subset is the blank. A write to it
+    /// writes the subset, as it is written, to what it reads.
+    tags: ["subsetOfReals"],
+    flags: [copyable],
+    text: Math(expr, value),
+    settle: FromMathText(settled_type),
+    // As one with the value written in it, read in its own `variable` and
+    // shown in its own `displayMode`.
+    extend_value: Children,
+    default_prop: value,
+    props {
+        expr: by_planner { rendered, expr_of: expr },
+        value: by_planner { rendered, expr_of: expr },
+        // The math cell holding its variable's symbol.
+        variable: by_planner,
+        // Its parts, each a math cell holding a list (one entry alone,
+        // none empty): the ends of its intervals and its points, whether
+        // each is in it, its intervals, its points that end no interval.
+        points: by_planner { rendered },
+        pointsClosed: by_planner { rendered },
+        intervals: by_planner { rendered },
+        isolatedPoints: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        format: echo_choice(&["text", "latex"]),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
+        expand: echo("false"),
+        renderMode: echo_choice(&["inline", "display"]),
+        createVectors: echo("false"),
+        createIntervals: echo("true"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        displayBlanks: echo("true"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        displayMode: echo_choice(&["intervals", "inequalities"]),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        // Whether its value is compared in any order, as a `<math>`'s: as
+        // written, else not given (#2866).
+        unordered: display,
+        // Its `assumptions` as written, else the blank; made only where
+        // read (ADR 0127).
+        assumptions: by_planner { derived, expr_of: assumptions },
+        ..anchor
+    }
+    // How it is typeset, inline or display: its view's, as a `<math>`'s
+    // (#2866).
+    presentation { renderMode }
+    attributes {
+        variable: Content,
+        displayMode: Content,
+        unordered: Flag(false),
+        // A `<math>`'s, read back: a subset is written merged into
+        // intervals and points whatever they say.
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
+        assumptions: Math,
+    }
+    children: Math,
+    planner: Plan(plan),
+}
+
+/// A subset is one expression whatever its text.
+fn settled_type(_: &[Token]) -> ComponentType {
+    ComponentType::SubsetOfReals
+}
+
+/// Its wiring over math `id` and the variable `variable`, written as
+/// inequalities or not.
+fn wiring_of(id: ExprId, variable: Source, inequalities: bool) -> ElemWiring {
+    let mut wiring = ElemWiring::of(ComponentType::SubsetOfReals);
+    // The math as written: its pairs are read as intervals by the subset
+    // operator, so one reference is an alias a write reaches.
+    let raw = wiring.hidden(Source::sym_expr(id, Post::None));
+    let at = Props::PORTS;
+    let part = |part: SubsetPart| -> Wire {
+        Source::computed(
+            OpSpec::Sym(SymKind::Subset { part, inequalities }),
+            vec![raw, at.variable],
+        )
+        .into()
+    };
+    wiring.set_planned(Planned {
+        expr: part(SubsetPart::Value),
+        value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
+        variable: variable.into(),
+        points: part(SubsetPart::Points),
+        pointsClosed: part(SubsetPart::PointsClosed),
+        intervals: part(SubsetPart::Intervals),
+        isolatedPoints: part(SubsetPart::IsolatedPoints),
+        assumptions: Wire::absent(),
+    });
+    wiring
+}
+
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let ParsedMath::Expr(id) = ctx.parsed_math()? else {
+        return Err(Error::Internal("a subset is one expression".into()));
+    };
+    let attrs = Attrs::of(ctx.record());
+    let variable = match attrs.variable.as_ref().map(|v| &v.value) {
+        Some(ChildValue::Text { text, .. }) if !text.trim().is_empty() => ctx.symbol(text.trim()),
+        // A reference: the expression it stands for (a math input's).
+        Some(ChildValue::Reference(p)) => {
+            let source = Source::reference(*p);
+            match ctx.operand_expr(&source) {
+                Some(leaf) => Source::Flow(Flow::MathHandle(leaf, Post::None)),
+                None => ctx.symbol("x"),
+            }
+        }
+        _ => ctx.symbol("x"),
+    };
+    let inequalities = match attrs.displayMode.as_ref().map(|v| &v.value) {
+        Some(ChildValue::Text { text, .. }) => match text.trim().to_ascii_lowercase().as_str() {
+            "inequalities" => true,
+            "intervals" => false,
+            other => {
+                ctx.error_not_boxing(&crate::error::Error::BadKeyword {
+                    attr: "displayMode".into(),
+                    text: other.to_string(),
+                    allowed: "intervals, inequalities".into(),
+                });
+                false
+            }
+        },
+        None | Some(ChildValue::Blank) => false,
+        Some(_) => {
+            ctx.warn_with(
+                "cells-unsupported-attribute",
+                "a displayMode that follows a value is not supported yet; shown as intervals",
+                &crate::diagnostics::given_by_reference("displayMode", "subsetOfReals"),
+            );
+            false
+        }
+    };
+    let mut wiring = wiring_of(id, variable, inequalities);
+    crate::components::values::math::told_simplify(ctx, attrs.simplify.as_deref());
+    let assumptions = attrs.assumptions.as_deref();
+    let (_, prop) =
+        over_math::assuming(ctx, &mut wiring, assumptions, None, false, Wire::absent())?;
+    wiring.set_planned([(Props::PORTS.assumptions, prop)]);
+    Ok(wiring)
+}
+
+#[cfg(test)]
+#[path = "subset_of_reals.spec.rs"]
+mod spec;

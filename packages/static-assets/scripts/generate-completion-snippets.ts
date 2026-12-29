@@ -1,5 +1,6 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // `completion-snippets` provides snippet catalog shape.
 import type { CompletionSnippet } from "../src/completion-snippets.js";
@@ -40,7 +41,7 @@ function processMarkerTokens(snippet: string): {
     let selectionStartTokenCount = 0;
     let selectionEndTokenCount = 0;
 
-    for (let index = 0; index < snippet.length; ) {
+    for (let index = 0; index < snippet.length;) {
         if (snippet.startsWith(SELECTION_START_TOKEN, index)) {
             selectionStartTokenCount += 1;
             selectionStartOffset = output.length;
@@ -663,7 +664,7 @@ const COMPLETION_SNIPPETS: Record<string, CompletionSnippet> =
         ]),
     );
 
-const __dirname = path.dirname(new URL(import.meta.url).pathname);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const file = path.join(
     __dirname,

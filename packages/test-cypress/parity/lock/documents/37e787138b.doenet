@@ -1,0 +1,4 @@
+<!-- from cypress/accessibility/listItemParagraphRoles.cy.js:57 -->
+<ol>
+  <li><p name="firstPara">Apples</p><p name="secondPara">More about apples</p></li>
+</ol>

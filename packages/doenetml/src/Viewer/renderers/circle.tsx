@@ -18,10 +18,12 @@ import {
     normalizePointStyle,
 } from "./utils/graph";
 import { DocContext } from "../DocViewer";
-import { JXGCircle, JXGPoint } from "./jsxgraph-distrib/types";
+import { useSourceNavigation } from "./utils/useSourceNavigation";
+import { JXGBoard, JXGCircle, JXGPoint } from "./jsxgraph-distrib/types";
 import { DraggableGraphicalSVs } from "./utils/graphicalSVs";
 import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
+import { useRerenderOnBoundingBoxChange } from "./utils/useRerenderOnBoundingBoxChange";
 import { pointerEventToUserCoords } from "./utils/pointerToBoardCoords";
 import {
     DragCoordinationState,
@@ -31,16 +33,24 @@ import {
     resolveLineColor,
     resolveFillColor,
     resolveMarkerColor,
+    resolveCanvasColor,
+    resolveLabelTextColor,
 } from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import {
     removeJXGEventHandlers,
+    syncLabelMaskCssStyle,
     syncLabelStrokeColor,
     syncLayer,
     syncLineStrokeStyle,
     syncWithLabelToggle,
 } from "./utils/jsxgraph";
+import {
+    attachLabelHoverHighlight,
+    computeLabelMaskCssStyle,
+} from "./utils/labelMaskStyle";
 import { buildFilledShapeAttributes } from "./utils/buildGraphicalAttributes";
+import { getPatternFillAttributes } from "./utils/fillPatterns";
 import { useDraggableRefs } from "./utils/useDraggableRefs";
 import { useJSXGraphCleanup } from "./utils/useJSXGraphCleanup";
 
@@ -92,8 +102,35 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
     let offGraphIndicatorOffsetAtDown = useRef([0, 0]);
 
     const { darkMode } = useContext(DocContext) || {};
+    const sourceNavigation = useSourceNavigation(id);
 
     useBoardPointerTracking(board, dragState);
+
+    // Whether and where the off-graph indicator is drawn depends on the
+    // graph's bounding box. Re-render whenever a new bounding box changes
+    // that: when the graph's limits change, the graph applies them only after
+    // this has rendered for the same update.
+    useRerenderOnBoundingBoxChange(board, () => {
+        if (!board) {
+            return false;
+        }
+        const placement = placeCircleOffGraphIndicator(
+            SVs.numericalCenter,
+            SVs.numericalRadius,
+            board,
+            SVs.hideOffGraphIndicator,
+        );
+        return (
+            placement.displayOffGraphIndicator !==
+                displayOffGraphIndicator.current ||
+            placement.offGraphIndicatorOrientation.some(
+                (v, i) => v !== offGraphIndicatorOrientation.current?.[i],
+            ) ||
+            placement.offGraphIndicatorCoords.some(
+                (v, i) => !Object.is(v, offGraphIndicatorCoords.current?.[i]),
+            )
+        );
+    });
 
     useJSXGraphCleanup({
         objectRef: circleJXG,
@@ -104,13 +141,11 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
         if (board === null) {
             return null;
         }
-        if (
-            !(
-                Number.isFinite(SVs.numericalCenter[0]) &&
-                Number.isFinite(SVs.numericalCenter[1]) &&
-                SVs.numericalRadius > 0
-            )
-        ) {
+        if (!(
+            Number.isFinite(SVs.numericalCenter[0]) &&
+            Number.isFinite(SVs.numericalCenter[1]) &&
+            SVs.numericalRadius > 0
+        )) {
             return null;
         }
 
@@ -131,6 +166,20 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
         if (!SVs.filled) {
             jsxCircleAttributes.fillColor = "none";
             jsxCircleAttributes.highlightFillColor = "none";
+        } else if (board) {
+            Object.assign(
+                jsxCircleAttributes,
+                getPatternFillAttributes({
+                    defsEl: board.renderer.defs as SVGDefsElement | null,
+                    boardId: board.container.id,
+                    fillStyle: SVs.selectedStyle.fillStyle ?? "solid",
+                    fillColor: jsxCircleAttributes.fillColor,
+                    fillOpacity: SVs.selectedStyle.fillOpacity,
+                    canvasColor: resolveCanvasColor(darkMode),
+                    fillPatternOpacity: SVs.selectedStyle.fillPatternOpacity,
+                    highlightFillOpacity: SVs.selectedStyle.fillOpacity * 0.5,
+                }),
+            );
         }
 
         if (SVs.filled) {
@@ -139,6 +188,11 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
 
         jsxCircleAttributes.label = {
             highlight: false,
+            ...computeLabelMaskCssStyle({
+                layer: SVs.layer,
+                masked: SVs.maskLabel,
+            }),
+            highlightStrokeOpacity: 1,
         };
         if (SVs.labelHasLatex) {
             jsxCircleAttributes.label.useMathJax = true;
@@ -148,7 +202,10 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
             if (SVs.applyStyleToLabel) {
                 jsxCircleAttributes.label.strokeColor = lineColor;
             } else {
-                jsxCircleAttributes.label.strokeColor = "var(--canvasText)";
+                jsxCircleAttributes.label.strokeColor = resolveLabelTextColor(
+                    SVs.labelTextStyle,
+                    darkMode,
+                );
             }
         }
 
@@ -159,6 +216,19 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
         );
 
         circleJXG.current!.isDraggable = !fixLocation.current;
+
+        attachLabelHoverHighlight({
+            // Non-null by construction: the `createCircle` call above just
+            // assigned it, and the line before this dereferences it the same
+            // way.
+            hoverTargetJXG: circleJXG.current!,
+            getLabelJXG: () => circleJXG.current?.label,
+            ...computeLabelMaskCssStyle({
+                layer: SVs.layer,
+                masked: SVs.maskLabel,
+            }),
+            board,
+        });
 
         let jsxPointAttributes: Record<string, any> = {
             name: SVs.labelForGraph,
@@ -198,6 +268,11 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
                 anchorx,
                 anchory,
                 highlight: false,
+                ...computeLabelMaskCssStyle({
+                    layer: SVs.layer,
+                    masked: SVs.maskLabel,
+                }),
+                highlightStrokeOpacity: 1,
             };
 
             if (SVs.labelHasLatex) {
@@ -207,11 +282,19 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
             if (SVs.applyStyleToLabel) {
                 jsxPointAttributes.label.strokeColor = markerColor;
             } else {
-                jsxPointAttributes.label.strokeColor = "var(--canvasText)";
+                jsxPointAttributes.label.strokeColor = resolveLabelTextColor(
+                    SVs.labelTextStyle,
+                    darkMode,
+                );
             }
         } else {
             jsxPointAttributes.label = {
                 highlight: false,
+                ...computeLabelMaskCssStyle({
+                    layer: SVs.layer,
+                    masked: SVs.maskLabel,
+                }),
+                highlightStrokeOpacity: 1,
             };
             if (SVs.labelHasLatex) {
                 jsxPointAttributes.label.useMathJax = true;
@@ -229,6 +312,16 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
         }
 
         indicatorJXG.current.isDraggable = !fixLocation.current;
+
+        attachLabelHoverHighlight({
+            hoverTargetJXG: indicatorJXG.current,
+            getLabelJXG: () => indicatorJXG.current?.label,
+            ...computeLabelMaskCssStyle({
+                layer: SVs.layer,
+                masked: SVs.maskLabel,
+            }),
+            board,
+        });
 
         function buildCircleCommitArgs() {
             if (
@@ -259,6 +352,7 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
         }
 
         attachLineFamilyDragHandlers({
+            sourceNavigation,
             jxg: circleJXG.current,
             tag: 0,
             dragState,
@@ -306,6 +400,7 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
         });
 
         attachLineFamilyDragHandlers({
+            sourceNavigation,
             jxg: indicatorJXG.current,
             tag: 1,
             dragState,
@@ -392,254 +487,26 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
     if (board) {
         lastCenterFromCore.current = [...SVs.numericalCenter];
 
-        displayOffGraphIndicator.current = false;
-        offGraphIndicatorOrientation.current = [0, 0];
-        offGraphIndicatorCoords.current = [0, 0];
-
-        if (!SVs.hideOffGraphIndicator) {
-            let centerOffResults = characterizeOffGraphPoint(
-                lastCenterFromCore.current,
-                board,
-            );
-
-            if (centerOffResults.needIndicator) {
-                // center is off graph
-                if (!offGraphIndicatorCoords.current) {
-                    return;
-                }
-
-                let centerSides = centerOffResults.indicatorSides;
-                let { flippedX, flippedY } = getEffectiveBoundingBox(board);
-                let xSign = flippedX ? -1 : 1;
-                let ySign = flippedY ? -1 : 1;
-
-                if (centerSides[0] === 1) {
-                    if (centerSides[1] === 1) {
-                        // off to the upper right
-
-                        // first check if lower left point is off graph
-                        let lowerLeftPoint = [...lastCenterFromCore.current];
-                        lowerLeftPoint[0] -= SVs.numericalRadius * xSign;
-                        lowerLeftPoint[1] -= SVs.numericalRadius * ySign;
-                        let lowerLeftOffResults = characterizeOffGraphPoint(
-                            lowerLeftPoint,
-                            board,
-                        );
-
-                        if (lowerLeftOffResults.needIndicator) {
-                            displayOffGraphIndicator.current = true;
-                            offGraphIndicatorOrientation.current = [1, 1];
-                            offGraphIndicatorCoords.current =
-                                getGraphCornerWithBuffer(board, [1, 1]);
-                        } else {
-                            // check if a point in lower left quadrant is visible
-
-                            let arcResults = characterizeOffGraphCircleArc({
-                                center: SVs.numericalCenter,
-                                radius: SVs.numericalRadius,
-                                directionToCheck: [1, 1],
-                                board,
-                            });
-
-                            if (arcResults.needIndicator) {
-                                displayOffGraphIndicator.current = true;
-                                offGraphIndicatorOrientation.current =
-                                    arcResults.indicatorSides!;
-                                offGraphIndicatorCoords.current =
-                                    arcResults.indicatorCoords!;
-                            }
-                        }
-                    } else if (centerSides[1] === -1) {
-                        // off to the lower right
-
-                        // first check if upper left point is off graph
-                        let upperLeftPoint = [...lastCenterFromCore.current];
-                        upperLeftPoint[0] -= SVs.numericalRadius * xSign;
-                        upperLeftPoint[1] += SVs.numericalRadius * ySign;
-                        let upperLeftOffResults = characterizeOffGraphPoint(
-                            upperLeftPoint,
-                            board,
-                        );
-
-                        if (upperLeftOffResults.needIndicator) {
-                            displayOffGraphIndicator.current = true;
-                            offGraphIndicatorOrientation.current = [1, -1];
-                            offGraphIndicatorCoords.current =
-                                getGraphCornerWithBuffer(board, [1, -1]);
-                        } else {
-                            // check if a point in upper left quadrant is visible
-
-                            let arcResults = characterizeOffGraphCircleArc({
-                                center: SVs.numericalCenter,
-                                radius: SVs.numericalRadius,
-                                directionToCheck: [1, -1],
-                                board,
-                            });
-
-                            if (arcResults.needIndicator) {
-                                displayOffGraphIndicator.current = true;
-                                offGraphIndicatorOrientation.current =
-                                    arcResults.indicatorSides!;
-                                offGraphIndicatorCoords.current =
-                                    arcResults.indicatorCoords!;
-                            }
-                        }
-                    } else {
-                        // off to the right
-                        // check if left most point is off graph
-                        let leftPoint = [...lastCenterFromCore.current];
-                        leftPoint[0] -= SVs.numericalRadius * xSign;
-                        let leftOffResults = characterizeOffGraphPoint(
-                            leftPoint,
-                            board,
-                        );
-
-                        if (leftOffResults.needIndicator) {
-                            displayOffGraphIndicator.current = true;
-                            offGraphIndicatorOrientation.current =
-                                leftOffResults.indicatorSides;
-                            offGraphIndicatorCoords.current =
-                                leftOffResults.indicatorCoords;
-                        }
-                    }
-                } else if (centerSides[0] === -1) {
-                    if (centerSides[1] === 1) {
-                        // off to the upper left
-
-                        // first check if lower right point is off graph
-                        let lowerRightPoint = [...lastCenterFromCore.current];
-                        lowerRightPoint[0] += SVs.numericalRadius * xSign;
-                        lowerRightPoint[1] -= SVs.numericalRadius * ySign;
-                        let lowerRightOffResults = characterizeOffGraphPoint(
-                            lowerRightPoint,
-                            board,
-                        );
-
-                        if (lowerRightOffResults.needIndicator) {
-                            displayOffGraphIndicator.current = true;
-                            offGraphIndicatorOrientation.current = [-1, 1];
-                            offGraphIndicatorCoords.current =
-                                getGraphCornerWithBuffer(board, [-1, 1]);
-                        } else {
-                            // check if a point in lower right quadrant is visible
-
-                            let arcResults = characterizeOffGraphCircleArc({
-                                center: SVs.numericalCenter,
-                                radius: SVs.numericalRadius,
-                                directionToCheck: [-1, 1],
-                                board,
-                            });
-
-                            if (arcResults.needIndicator) {
-                                displayOffGraphIndicator.current = true;
-                                offGraphIndicatorOrientation.current =
-                                    arcResults.indicatorSides!;
-                                offGraphIndicatorCoords.current =
-                                    arcResults.indicatorCoords!;
-                            }
-                        }
-                    } else if (centerSides[1] === -1) {
-                        // off to the lower left
-
-                        // first check if upper right point is off graph
-                        let upperRightPoint = [...lastCenterFromCore.current];
-                        upperRightPoint[0] += SVs.numericalRadius * xSign;
-                        upperRightPoint[1] += SVs.numericalRadius * ySign;
-                        let upperRightOffResults = characterizeOffGraphPoint(
-                            upperRightPoint,
-                            board,
-                        );
-
-                        if (upperRightOffResults.needIndicator) {
-                            displayOffGraphIndicator.current = true;
-                            offGraphIndicatorOrientation.current = [-1, -1];
-                            offGraphIndicatorCoords.current =
-                                getGraphCornerWithBuffer(board, [-1, -1]);
-                        } else {
-                            // check if a point in upper right quadrant is visible
-
-                            let arcResults = characterizeOffGraphCircleArc({
-                                center: SVs.numericalCenter,
-                                radius: SVs.numericalRadius,
-                                directionToCheck: [-1, -1],
-                                board,
-                            });
-
-                            if (arcResults.needIndicator) {
-                                displayOffGraphIndicator.current = true;
-                                offGraphIndicatorOrientation.current =
-                                    arcResults.indicatorSides!;
-                                offGraphIndicatorCoords.current =
-                                    arcResults.indicatorCoords!;
-                            }
-                        }
-                    } else {
-                        // off to the left
-                        // check if right most point is off graph
-                        let rightPoint = [...lastCenterFromCore.current];
-                        rightPoint[0] += SVs.numericalRadius * xSign;
-                        let rightOffResults = characterizeOffGraphPoint(
-                            rightPoint,
-                            board,
-                        );
-
-                        if (rightOffResults.needIndicator) {
-                            displayOffGraphIndicator.current = true;
-                            offGraphIndicatorOrientation.current! =
-                                rightOffResults.indicatorSides;
-                            offGraphIndicatorCoords.current =
-                                rightOffResults.indicatorCoords;
-                        }
-                    }
-                } else if (centerSides[1] === 1) {
-                    // off to the top
-                    // check if bottom point is off graph
-                    let bottomPoint = [...lastCenterFromCore.current];
-                    bottomPoint[1] -= SVs.numericalRadius * xSign;
-                    let bottomOffResults = characterizeOffGraphPoint(
-                        bottomPoint,
-                        board,
-                    );
-
-                    if (bottomOffResults.needIndicator) {
-                        displayOffGraphIndicator.current = true;
-                        offGraphIndicatorOrientation.current! =
-                            bottomOffResults.indicatorSides;
-                        offGraphIndicatorCoords.current =
-                            bottomOffResults.indicatorCoords;
-                    }
-                } else {
-                    // off to the bottom
-                    // check if top point is off graph
-                    let topPoint = [...lastCenterFromCore.current];
-                    topPoint[1] += SVs.numericalRadius * xSign;
-                    let topOffResults = characterizeOffGraphPoint(
-                        topPoint,
-                        board,
-                    );
-
-                    if (topOffResults.needIndicator) {
-                        displayOffGraphIndicator.current = true;
-                        offGraphIndicatorOrientation.current! =
-                            topOffResults.indicatorSides;
-                        offGraphIndicatorCoords.current =
-                            topOffResults.indicatorCoords;
-                    }
-                }
-            }
-        }
+        const placement = placeCircleOffGraphIndicator(
+            SVs.numericalCenter,
+            SVs.numericalRadius,
+            board,
+            SVs.hideOffGraphIndicator,
+        );
+        displayOffGraphIndicator.current = placement.displayOffGraphIndicator;
+        offGraphIndicatorOrientation.current =
+            placement.offGraphIndicatorOrientation;
+        offGraphIndicatorCoords.current = placement.offGraphIndicatorCoords;
 
         if (!circleJXG.current) {
             // attempt to create circleJXG.current if it doesn't exist yet
 
             createCircleJXG();
-        } else if (
-            !(
-                Number.isFinite(SVs.numericalCenter[0]) &&
-                Number.isFinite(SVs.numericalCenter[1]) &&
-                SVs.numericalRadius > 0
-            )
-        ) {
+        } else if (!(
+            Number.isFinite(SVs.numericalCenter[0]) &&
+            Number.isFinite(SVs.numericalCenter[1]) &&
+            SVs.numericalRadius > 0
+        )) {
             // can't render circle
 
             deleteCircleJXG();
@@ -676,9 +543,30 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
             syncLayer(circleJXG.current, SVs.layer, LINE_LAYER_OFFSET);
 
             const lineColor = resolveLineColor(SVs.selectedStyle, darkMode);
-            const fillColor = SVs.filled
+            const resolvedFillColor = SVs.filled
                 ? resolveFillColor(SVs.selectedStyle, darkMode)
                 : "none";
+            const fillAttributes =
+                SVs.filled && board
+                    ? getPatternFillAttributes({
+                          defsEl: board.renderer.defs as SVGDefsElement | null,
+                          boardId: board.container.id,
+                          fillStyle: SVs.selectedStyle.fillStyle ?? "solid",
+                          fillColor: resolvedFillColor,
+                          fillOpacity: SVs.selectedStyle.fillOpacity,
+                          canvasColor: resolveCanvasColor(darkMode),
+                          fillPatternOpacity:
+                              SVs.selectedStyle.fillPatternOpacity,
+                          highlightFillOpacity:
+                              SVs.selectedStyle.fillOpacity * 0.5,
+                      })
+                    : {
+                          fillColor: resolvedFillColor,
+                          fillOpacity: SVs.selectedStyle.fillOpacity,
+                          highlightFillColor: resolvedFillColor,
+                          highlightFillOpacity:
+                              SVs.selectedStyle.fillOpacity * 0.5,
+                      };
 
             syncLineStrokeStyle(circleJXG.current, {
                 lineColor,
@@ -687,19 +575,22 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
                 dash: styleToDash(SVs.selectedStyle.lineStyle),
             });
 
-            if (circleJXG.current.visProp.fillcolor !== fillColor) {
-                circleJXG.current.visProp.fillcolor = fillColor;
-                circleJXG.current.visProp.highlightfillcolor = fillColor;
+            if (
+                circleJXG.current.visProp.fillcolor !== fillAttributes.fillColor
+            ) {
+                circleJXG.current.visProp.fillcolor = fillAttributes.fillColor;
+                circleJXG.current.visProp.highlightfillcolor =
+                    fillAttributes.highlightFillColor;
                 circleJXG.current.visProp.hasinnerpoints = SVs.filled;
             }
             if (
                 circleJXG.current.visProp.fillopacity !==
-                SVs.selectedStyle.fillOpacity
+                fillAttributes.fillOpacity
             ) {
                 circleJXG.current.visProp.fillopacity =
-                    SVs.selectedStyle.fillOpacity;
+                    fillAttributes.fillOpacity;
                 circleJXG.current.visProp.highlightfillopacity =
-                    SVs.selectedStyle.fillOpacity * 0.5;
+                    fillAttributes.highlightFillOpacity;
             }
 
             circleJXG.current.name = SVs.labelForGraph;
@@ -715,7 +606,15 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
 
             if (circleJXG.current.hasLabel && circleJXG.current.label) {
                 const label = circleJXG.current.label;
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, lineColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
+                syncLabelMaskCssStyle(label, SVs.layer, {
+                    maskLabel: SVs.maskLabel,
+                });
                 label.needsUpdate = true;
                 label.update();
             }
@@ -788,7 +687,11 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
                         label,
                         SVs.applyStyleToLabel,
                         markerColor,
+                        resolveLabelTextColor(SVs.labelTextStyle, darkMode),
                     );
+                    syncLabelMaskCssStyle(label, SVs.layer, {
+                        maskLabel: SVs.maskLabel,
+                    });
 
                     let labelPosition = adjustPointLabelPosition(
                         "upperright",
@@ -826,3 +729,93 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
 
     return <span id={id} />;
 });
+
+/**
+ * Whether and where to draw the off-graph indicator of a circle with `center`
+ * and `radius` on `board`.
+ *
+ * The indicator is shown (unless `hideOffGraphIndicator`) when no part of the
+ * circle is on the graph. `offGraphIndicatorOrientation` gives, for each
+ * coordinate, the side of the graph the circle went off, else 0, as drawn: -1
+ * for left or bottom and 1 for right or top, even when an axis is flipped.
+ * `offGraphIndicatorCoords` is where the indicator is drawn, at the edge of
+ * the graph.
+ */
+function placeCircleOffGraphIndicator(
+    center: [number, number],
+    radius: number,
+    board: JXGBoard,
+    hideOffGraphIndicator: boolean,
+) {
+    const noIndicator = {
+        displayOffGraphIndicator: false,
+        offGraphIndicatorOrientation: [0, 0] as [number, number],
+        offGraphIndicatorCoords: [0, 0] as [number, number],
+    };
+
+    if (hideOffGraphIndicator) {
+        return noIndicator;
+    }
+
+    const centerOffResults = characterizeOffGraphPoint(center, board);
+    if (!centerOffResults.needIndicator) {
+        return noIndicator;
+    }
+
+    const centerSides = centerOffResults.indicatorSides;
+    const { flippedX, flippedY } = getEffectiveBoundingBox(board);
+    const xSign = flippedX ? -1 : 1;
+    const ySign = flippedY ? -1 : 1;
+
+    // Step back from the center toward the graph by the radius in each
+    // direction the center went off. Past one edge, this is the point of the
+    // circle nearest the graph. Past a corner, it is the corner of the
+    // circle's bounding square nearest the graph.
+    const nearestPoint: [number, number] = [
+        center[0] - centerSides[0] * xSign * radius,
+        center[1] - centerSides[1] * ySign * radius,
+    ];
+    const nearestOffResults = characterizeOffGraphPoint(nearestPoint, board);
+
+    if (centerSides[0] === 0 || centerSides[1] === 0) {
+        // Off past one edge.
+        if (!nearestOffResults.needIndicator) {
+            return noIndicator;
+        }
+        return {
+            displayOffGraphIndicator: true,
+            offGraphIndicatorOrientation: nearestOffResults.indicatorSides,
+            offGraphIndicatorCoords: nearestOffResults.indicatorCoords,
+        };
+    }
+
+    // Off past a corner.
+    if (nearestOffResults.needIndicator) {
+        return {
+            displayOffGraphIndicator: true,
+            offGraphIndicatorOrientation: centerSides,
+            offGraphIndicatorCoords: getGraphCornerWithBuffer(
+                board,
+                centerSides,
+            ),
+        };
+    }
+
+    // The bounding square reaches the graph, but the circle may still miss
+    // the graph's corner: check whether its arc facing the graph crosses
+    // into it.
+    const arcResults = characterizeOffGraphCircleArc({
+        center,
+        radius,
+        directionToCheck: centerSides,
+        board,
+    });
+    if (!arcResults.needIndicator) {
+        return noIndicator;
+    }
+    return {
+        displayOffGraphIndicator: true,
+        offGraphIndicatorOrientation: arcResults.indicatorSides!,
+        offGraphIndicatorCoords: arcResults.indicatorCoords!,
+    };
+}

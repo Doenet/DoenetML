@@ -1,0 +1,14 @@
+{
+    "reference/clampFunction.mdx#3bd9ad2754": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/clampFunction.mdx:54): xml: <graph> extra (the JS core draws no curve for it; cells is right)"
+    },
+    "reference/clampFunction.mdx#8fe2578a17": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/clampFunction.mdx:31): xml: <graph> extra (the JS core draws no curve for it; cells is right)"
+    },
+    "reference/clampFunction.mdx#ad0fd358b8": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/clampFunction.mdx:104): xml: <graph> extra (the JS core draws no curve for it; cells is right)"
+    }
+}

@@ -1,6 +1,16 @@
+import { returnGraphicalStyleDescriptionDefinitions } from "@doenet/utils";
 import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberDisplay";
+// Vertices and centers are read through `evaluateToNumber`, never a bare
+// `evaluate_to_constant()` — it can answer a math.js `Complex`, which the
+// averaging below would carry rather than reject. The engine briefly answered
+// `null` for a still-symbolic coordinate too, and `null` is `0` to every
+// arithmetic operator here, so a polygon on symbolic vertices came out centered
+// on the origin; that is `NaN` at the source now. The two `?.` reads below are
+// the exception: `Number.isFinite` rejects a non-number on its own.
+import { evaluateToNumber } from "../utils/math";
 import Polygon from "./Polygon";
 import me from "math-expressions";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class RegularPolygon extends Polygon {
     constructor(args) {
@@ -14,6 +24,10 @@ export default class RegularPolygon extends Polygon {
     }
 
     static componentType = "regularPolygon";
+
+    // Missing while its center is a missing point (VALUES-2.3, VALUES-1.2;
+    // `BaseComponent.missingWhenPointsMissing`).
+    static missingWhenPointsMissing = ["center"];
 
     static componentDocs = {
         summary: "A regular polygon with a given number of sides",
@@ -47,44 +61,44 @@ export default class RegularPolygon extends Polygon {
         // if center and vertex or two vertices are specified
         // then the following size attributes are ignored
 
-        // circumradius and radius are the same thing and either attribute can be used
-        // If both specified, circumradius is used
-        attributes.circumradius = {
+        // circumRadius and radius are the same thing and either attribute can be used
+        // If both specified, circumRadius is used
+        attributes.circumRadius = {
             createComponentOfType: "number",
             description:
                 "Distance from center to a vertex (circumscribed-circle radius).",
         };
         attributes.radius = {
             createComponentOfType: "number",
-            description: "Alias for circumradius.",
+            description: "Alias for circumRadius.",
         };
 
-        // inradius and apothem are the same thing and either attribute can be used
-        // If both specified, inradius is used.
-        // If circumradius is specified, inradius is ignored
-        attributes.inradius = {
+        // inRadius and apothem are the same thing and either attribute can be used
+        // If both specified, inRadius is used.
+        // If circumRadius is specified, inRadius is ignored
+        attributes.inRadius = {
             createComponentOfType: "number",
             description:
                 "Distance from center to the midpoint of a side (inscribed-circle radius).",
         };
         attributes.apothem = {
             createComponentOfType: "number",
-            description: "Alias for inradius.",
+            description: "Alias for inRadius.",
         };
 
-        // if circumradius or inradius is specified, sideLength is ignored
+        // if circumRadius or inRadius is specified, sideLength is ignored
         attributes.sideLength = {
             createComponentOfType: "number",
             description: "Length of each side of the regular polygon.",
         };
 
-        // if circumradius, inradius, or sideLength is specified, perimeter is ignored
+        // if circumRadius, inRadius, or sideLength is specified, perimeter is ignored
         attributes.perimeter = {
             createComponentOfType: "number",
             description: "Total perimeter of the regular polygon.",
         };
 
-        // if circumradius, inradius, sideLength, or perimeter is specified, area is ignored
+        // if circumRadius, inRadius, sideLength, or perimeter is specified, area is ignored
         attributes.area = {
             createComponentOfType: "number",
             description: "Total area enclosed by the regular polygon.",
@@ -129,32 +143,13 @@ export default class RegularPolygon extends Polygon {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        let styleDescriptionWithNounDeps =
-            stateVariableDefinitions.styleDescriptionWithNoun.returnDependencies();
-        styleDescriptionWithNounDeps.numSides = {
-            dependencyType: "stateVariable",
-            variableName: "numSides",
-        };
-
-        stateVariableDefinitions.styleDescriptionWithNoun.returnDependencies =
-            () => styleDescriptionWithNounDeps;
-
-        let styleDescriptionWithNounDef =
-            stateVariableDefinitions.styleDescriptionWithNoun.definition;
-
-        stateVariableDefinitions.styleDescriptionWithNoun.definition =
-            function ({ dependencyValues }) {
-                let styleDescriptionWithNoun = styleDescriptionWithNounDef({
-                    dependencyValues,
-                }).setValue.styleDescriptionWithNoun;
-
-                styleDescriptionWithNoun = styleDescriptionWithNoun.replaceAll(
-                    "polygon",
-                    `${dependencyValues.numSides}-sided regular polygon`,
-                );
-
-                return { setValue: { styleDescriptionWithNoun } };
-            };
+        Object.assign(
+            stateVariableDefinitions,
+            returnGraphicalStyleDescriptionDefinitions({
+                kind: "closedShape",
+                noun: "regular-polygon",
+            }),
+        );
 
         // preserveSimilarity is always true for regular polygons
         stateVariableDefinitions.preserveSimilarity = {
@@ -402,12 +397,15 @@ export default class RegularPolygon extends Polygon {
                     let varEnding = Number(arrayKey) + 1;
 
                     if (dependencyValuesByKey[arrayKey].centerAttr !== null) {
+                        // a missing center has no coordinates: the polygon
+                        // is missing (`missingWhenPointsMissing`)
+                        const coordinate =
+                            dependencyValuesByKey[arrayKey].centerAttr
+                                .stateValues["x" + varEnding];
                         specifiedCenter[arrayKey] =
-                            dependencyValuesByKey[
-                                arrayKey
-                            ].centerAttr.stateValues[
-                                "x" + varEnding
-                            ].evaluate_to_constant();
+                            coordinate === undefined
+                                ? NaN
+                                : evaluateToNumber(coordinate);
                     }
                 }
 
@@ -421,7 +419,11 @@ export default class RegularPolygon extends Polygon {
             }) {
                 let instructions = [];
 
-                for (let arrayKey in desiredStateVariableValues.specifiedCenter) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.specifiedCenter,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].centerAttr &&
                         dependencyValuesByKey[arrayKey].centerAttr !== null
@@ -503,7 +505,7 @@ export default class RegularPolygon extends Polygon {
                 return {
                     circumradiusAttr: {
                         dependencyType: "attributeComponent",
-                        attributeName: "circumradius",
+                        attributeName: "circumRadius",
                         variableNames: ["value"],
                     },
                     radiusAttr: {
@@ -585,7 +587,7 @@ export default class RegularPolygon extends Polygon {
                 return {
                     inradiusAttr: {
                         dependencyType: "attributeComponent",
-                        attributeName: "inradius",
+                        attributeName: "inRadius",
                         variableNames: ["value"],
                     },
                     apothemAttr: {
@@ -902,35 +904,35 @@ export default class RegularPolygon extends Polygon {
                         center = dependencyValues.essentialCenter;
                     }
 
-                    let circumradius;
+                    let circumRadius;
 
                     if (dependencyValues.specifiedCircumradius !== null) {
-                        circumradius = dependencyValues.specifiedCircumradius;
+                        circumRadius = dependencyValues.specifiedCircumradius;
                     } else if (dependencyValues.specifiedInradius !== null) {
-                        circumradius =
+                        circumRadius =
                             dependencyValues.specifiedInradius /
                             Math.cos(Math.PI / numVertices);
                     } else if (dependencyValues.specifiedSideLength !== null) {
-                        circumradius =
+                        circumRadius =
                             dependencyValues.specifiedSideLength /
                             (2 * Math.sin(Math.PI / numVertices));
                     } else if (dependencyValues.specifiedPerimeter !== null) {
-                        circumradius =
+                        circumRadius =
                             dependencyValues.specifiedPerimeter /
                             (2 * numVertices * Math.sin(Math.PI / numVertices));
                     } else if (dependencyValues.specifiedArea !== null) {
-                        circumradius = Math.sqrt(
+                        circumRadius = Math.sqrt(
                             dependencyValues.specifiedArea /
                                 ((numVertices / 2) *
                                     Math.sin((2 * Math.PI) / numVertices)),
                         );
                     } else {
-                        circumradius = dependencyValues.essentialCircumradius;
+                        circumRadius = dependencyValues.essentialCircumradius;
                     }
 
                     unconstrainedDirectionWithRadius =
                         dependencyValues.essentialDirection.map(
-                            (x) => x * circumradius,
+                            (x) => x * circumRadius,
                         );
                 } else if (dependencyValues.haveSpecifiedCenter) {
                     // base polygon on center and first vertex
@@ -939,7 +941,7 @@ export default class RegularPolygon extends Polygon {
 
                     let vertex =
                         dependencyValues.verticesAttr.stateValues.points[0].map(
-                            (x) => x.evaluate_to_constant(),
+                            (x) => evaluateToNumber(x),
                         );
 
                     unconstrainedDirectionWithRadius = [
@@ -950,40 +952,40 @@ export default class RegularPolygon extends Polygon {
                     // one vertex, no center
                     // use vertex, direction, and a measure of size
 
-                    let circumradius;
+                    let circumRadius;
 
                     if (dependencyValues.specifiedCircumradius !== null) {
-                        circumradius = dependencyValues.specifiedCircumradius;
+                        circumRadius = dependencyValues.specifiedCircumradius;
                     } else if (dependencyValues.specifiedInradius !== null) {
-                        circumradius =
+                        circumRadius =
                             dependencyValues.specifiedInradius /
                             Math.cos(Math.PI / numVertices);
                     } else if (dependencyValues.specifiedSideLength !== null) {
-                        circumradius =
+                        circumRadius =
                             dependencyValues.specifiedSideLength /
                             (2 * Math.sin(Math.PI / numVertices));
                     } else if (dependencyValues.specifiedPerimeter !== null) {
-                        circumradius =
+                        circumRadius =
                             dependencyValues.specifiedPerimeter /
                             (2 * numVertices * Math.sin(Math.PI / numVertices));
                     } else if (dependencyValues.specifiedArea !== null) {
-                        circumradius = Math.sqrt(
+                        circumRadius = Math.sqrt(
                             dependencyValues.specifiedArea /
                                 ((numVertices / 2) *
                                     Math.sin((2 * Math.PI) / numVertices)),
                         );
                     } else {
-                        circumradius = dependencyValues.essentialCircumradius;
+                        circumRadius = dependencyValues.essentialCircumradius;
                     }
 
                     unconstrainedDirectionWithRadius =
                         dependencyValues.essentialDirection.map(
-                            (x) => x * circumradius,
+                            (x) => x * circumRadius,
                         );
 
                     let vertex =
                         dependencyValues.verticesAttr.stateValues.points[0].map(
-                            (x) => x.evaluate_to_constant(),
+                            (x) => evaluateToNumber(x),
                         );
 
                     center = [
@@ -996,11 +998,11 @@ export default class RegularPolygon extends Polygon {
 
                     let vertex1 =
                         dependencyValues.verticesAttr.stateValues.points[0].map(
-                            (x) => x.evaluate_to_constant(),
+                            (x) => evaluateToNumber(x),
                         );
                     let vertex2 =
                         dependencyValues.verticesAttr.stateValues.points[1].map(
-                            (x) => x.evaluate_to_constant(),
+                            (x) => evaluateToNumber(x),
                         );
 
                     let sideVector = [
@@ -1014,7 +1016,7 @@ export default class RegularPolygon extends Polygon {
                     let sideLength = Math.sqrt(
                         sideVector[0] ** 2 + sideVector[1] ** 2,
                     );
-                    let inradius =
+                    let inRadius =
                         sideLength / (2 * Math.tan(Math.PI / numVertices));
 
                     let inradiusDirection = [
@@ -1023,8 +1025,8 @@ export default class RegularPolygon extends Polygon {
                     ];
 
                     center = [
-                        midpoint[0] + inradiusDirection[0] * inradius,
-                        midpoint[1] + inradiusDirection[1] * inradius,
+                        midpoint[0] + inradiusDirection[0] * inRadius,
+                        midpoint[1] + inradiusDirection[1] * inRadius,
                     ];
 
                     unconstrainedDirectionWithRadius = [
@@ -1057,7 +1059,7 @@ export default class RegularPolygon extends Polygon {
                 }
                 if (!desiredCenter) {
                     desiredCenter = (await stateValues.center).map((x) =>
-                        x.evaluate_to_constant(),
+                        evaluateToNumber(x),
                     );
                 }
 
@@ -1069,10 +1071,10 @@ export default class RegularPolygon extends Polygon {
                 }
                 if (!desiredDirectionWithRadius) {
                     let center = (await stateValues.center).map((x) =>
-                        x.evaluate_to_constant(),
+                        evaluateToNumber(x),
                     );
                     let vertex1 = (await stateValues.vertices)[0].map((x) =>
-                        x.evaluate_to_constant(),
+                        evaluateToNumber(x),
                     );
                     desiredDirectionWithRadius = [
                         vertex1[0] - center[0],
@@ -1571,7 +1573,7 @@ export default class RegularPolygon extends Polygon {
                     // if change one vertex, then make sure that center stays the same
 
                     desiredCenter = (await stateValues.center).map((x) =>
-                        x.evaluate_to_constant(),
+                        evaluateToNumber(x),
                     );
                 } else {
                     // if change multiple vertices, then calculate center as average of all vertices
@@ -1587,8 +1589,8 @@ export default class RegularPolygon extends Polygon {
                         let v_x = workspace.allVertices[vertexInd + ",0"];
                         let v_y = workspace.allVertices[vertexInd + ",1"];
 
-                        center_x += v_x.evaluate_to_constant();
-                        center_y += v_y.evaluate_to_constant();
+                        center_x += evaluateToNumber(v_x);
+                        center_y += evaluateToNumber(v_y);
                     }
 
                     center_x /= numVertices;
@@ -1617,8 +1619,8 @@ export default class RegularPolygon extends Polygon {
                 }
 
                 let desiredVertex = [
-                    desiredVertex_x.evaluate_to_constant(),
-                    desiredVertex_y.evaluate_to_constant(),
+                    evaluateToNumber(desiredVertex_x),
+                    evaluateToNumber(desiredVertex_y),
                 ];
 
                 let centerToVertex = [
@@ -1710,8 +1712,8 @@ export default class RegularPolygon extends Polygon {
                 let centerComponents = [0, 0];
 
                 for (let vertex of globalDependencyValues.vertices) {
-                    centerComponents[0] += vertex[0].evaluate_to_constant();
-                    centerComponents[1] += vertex[1].evaluate_to_constant();
+                    centerComponents[0] += evaluateToNumber(vertex[0]);
+                    centerComponents[1] += evaluateToNumber(vertex[1]);
                 }
 
                 let numVertices = globalDependencyValues.vertices.length;
@@ -1731,7 +1733,7 @@ export default class RegularPolygon extends Polygon {
                 workspace,
             }) {
                 let previous_center = (await stateValues.center).map((v) =>
-                    v.evaluate_to_constant(),
+                    evaluateToNumber(v),
                 );
 
                 let desired_center_x =
@@ -1779,7 +1781,7 @@ export default class RegularPolygon extends Polygon {
             },
         };
 
-        stateVariableDefinitions.circumradius = {
+        stateVariableDefinitions.circumRadius = {
             description: "The radius of the circumscribed circle.",
             isLocation: true,
             public: true,
@@ -1800,30 +1802,30 @@ export default class RegularPolygon extends Polygon {
             }),
             definition({ dependencyValues }) {
                 let center = dependencyValues.center.map((x) =>
-                    x.evaluate_to_constant(),
+                    evaluateToNumber(x),
                 );
 
                 let vertex1 = dependencyValues.vertex1.map((x) =>
-                    x.evaluate_to_constant(),
+                    evaluateToNumber(x),
                 );
 
-                let circumradius = Math.sqrt(
+                let circumRadius = Math.sqrt(
                     (vertex1[0] - center[0]) ** 2 +
                         (vertex1[1] - center[1]) ** 2,
                 );
 
-                return { setValue: { circumradius } };
+                return { setValue: { circumRadius } };
             },
             inverseDefinition({
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
                 let center = dependencyValues.center.map((x) =>
-                    x.evaluate_to_constant(),
+                    evaluateToNumber(x),
                 );
 
                 let vertex1 = dependencyValues.vertex1.map((x) =>
-                    x.evaluate_to_constant(),
+                    evaluateToNumber(x),
                 );
 
                 let directionWithRadius = [
@@ -1835,7 +1837,7 @@ export default class RegularPolygon extends Polygon {
                     directionWithRadius[0] ** 2 + directionWithRadius[1] ** 2,
                 );
 
-                let desiredRadius = desiredStateVariableValues.circumradius;
+                let desiredRadius = desiredStateVariableValues.circumRadius;
 
                 let desiredDirectionWithRadius = directionWithRadius.map(
                     (x) => (x / previousRadius) * desiredRadius,
@@ -1860,12 +1862,12 @@ export default class RegularPolygon extends Polygon {
 
         stateVariableDefinitions.radius = {
             isAlias: true,
-            targetVariableName: "circumradius",
+            targetVariableName: "circumRadius",
             description:
-                "Distance from center to a vertex (alias for circumradius).",
+                "Distance from center to a vertex (alias for circumRadius).",
         };
 
-        stateVariableDefinitions.inradius = {
+        stateVariableDefinitions.inRadius = {
             description: "The radius of the inscribed circle.",
             isLocation: true,
             public: true,
@@ -1875,9 +1877,9 @@ export default class RegularPolygon extends Polygon {
                     returnNumberDisplayAttributeComponentShadowing(),
             },
             returnDependencies: () => ({
-                circumradius: {
+                circumRadius: {
                     dependencyType: "stateVariable",
-                    variableName: "circumradius",
+                    variableName: "circumRadius",
                 },
                 numVertices: {
                     dependencyType: "stateVariable",
@@ -1885,18 +1887,18 @@ export default class RegularPolygon extends Polygon {
                 },
             }),
             definition({ dependencyValues }) {
-                let circumradius = dependencyValues.circumradius;
+                let circumRadius = dependencyValues.circumRadius;
                 let numVertices = dependencyValues.numVertices;
 
-                let inradius = circumradius * Math.cos(Math.PI / numVertices);
+                let inRadius = circumRadius * Math.cos(Math.PI / numVertices);
 
-                return { setValue: { inradius } };
+                return { setValue: { inRadius } };
             },
             inverseDefinition({
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
-                let desiredInradius = desiredStateVariableValues.inradius;
+                let desiredInradius = desiredStateVariableValues.inRadius;
                 let numVertices = dependencyValues.numVertices;
 
                 let desiredCircumradius =
@@ -1906,7 +1908,7 @@ export default class RegularPolygon extends Polygon {
                     success: true,
                     instructions: [
                         {
-                            setDependency: "circumradius",
+                            setDependency: "circumRadius",
                             desiredValue: desiredCircumradius,
                         },
                     ],
@@ -1916,9 +1918,9 @@ export default class RegularPolygon extends Polygon {
 
         stateVariableDefinitions.apothem = {
             isAlias: true,
-            targetVariableName: "inradius",
+            targetVariableName: "inRadius",
             description:
-                "Distance from center to the midpoint of a side (alias for inradius).",
+                "Distance from center to the midpoint of a side (alias for inRadius).",
         };
 
         stateVariableDefinitions.sideLength = {
@@ -1931,9 +1933,9 @@ export default class RegularPolygon extends Polygon {
                     returnNumberDisplayAttributeComponentShadowing(),
             },
             returnDependencies: () => ({
-                circumradius: {
+                circumRadius: {
                     dependencyType: "stateVariable",
-                    variableName: "circumradius",
+                    variableName: "circumRadius",
                 },
                 numVertices: {
                     dependencyType: "stateVariable",
@@ -1941,11 +1943,11 @@ export default class RegularPolygon extends Polygon {
                 },
             }),
             definition({ dependencyValues }) {
-                let circumradius = dependencyValues.circumradius;
+                let circumRadius = dependencyValues.circumRadius;
                 let numVertices = dependencyValues.numVertices;
 
                 let sideLength =
-                    circumradius * (2 * Math.sin(Math.PI / numVertices));
+                    circumRadius * (2 * Math.sin(Math.PI / numVertices));
 
                 return { setValue: { sideLength } };
             },
@@ -1963,7 +1965,7 @@ export default class RegularPolygon extends Polygon {
                     success: true,
                     instructions: [
                         {
-                            setDependency: "circumradius",
+                            setDependency: "circumRadius",
                             desiredValue: desiredCircumradius,
                         },
                     ],
@@ -1981,9 +1983,9 @@ export default class RegularPolygon extends Polygon {
                     returnNumberDisplayAttributeComponentShadowing(),
             },
             returnDependencies: () => ({
-                circumradius: {
+                circumRadius: {
                     dependencyType: "stateVariable",
-                    variableName: "circumradius",
+                    variableName: "circumRadius",
                 },
                 numVertices: {
                     dependencyType: "stateVariable",
@@ -1991,11 +1993,11 @@ export default class RegularPolygon extends Polygon {
                 },
             }),
             definition({ dependencyValues }) {
-                let circumradius = dependencyValues.circumradius;
+                let circumRadius = dependencyValues.circumRadius;
                 let numVertices = dependencyValues.numVertices;
 
                 let perimeter =
-                    circumradius *
+                    circumRadius *
                     (2 * numVertices * Math.sin(Math.PI / numVertices));
 
                 return { setValue: { perimeter } };
@@ -2015,7 +2017,7 @@ export default class RegularPolygon extends Polygon {
                     success: true,
                     instructions: [
                         {
-                            setDependency: "circumradius",
+                            setDependency: "circumRadius",
                             desiredValue: desiredCircumradius,
                         },
                     ],
@@ -2033,9 +2035,9 @@ export default class RegularPolygon extends Polygon {
                     returnNumberDisplayAttributeComponentShadowing(),
             },
             returnDependencies: () => ({
-                circumradius: {
+                circumRadius: {
                     dependencyType: "stateVariable",
-                    variableName: "circumradius",
+                    variableName: "circumRadius",
                 },
                 numVertices: {
                     dependencyType: "stateVariable",
@@ -2043,11 +2045,11 @@ export default class RegularPolygon extends Polygon {
                 },
             }),
             definition({ dependencyValues }) {
-                let circumradius = dependencyValues.circumradius;
+                let circumRadius = dependencyValues.circumRadius;
                 let numVertices = dependencyValues.numVertices;
 
                 let area =
-                    circumradius ** 2 *
+                    circumRadius ** 2 *
                     ((numVertices / 2) * Math.sin((2 * Math.PI) / numVertices));
 
                 return { setValue: { area } };
@@ -2069,7 +2071,7 @@ export default class RegularPolygon extends Polygon {
                     success: true,
                     instructions: [
                         {
-                            setDependency: "circumradius",
+                            setDependency: "circumRadius",
                             desiredValue: desiredCircumradius,
                         },
                     ],
@@ -2178,7 +2180,7 @@ export default class RegularPolygon extends Polygon {
             {
                 updateType: "updateValue",
                 componentIdx: this.componentIdx,
-                stateVariable: "circumradius",
+                stateVariable: "circumRadius",
                 value: Math.max(1e-15, radius),
                 sourceDetails,
             },
@@ -2360,6 +2362,9 @@ export default class RegularPolygon extends Polygon {
                                 actionId,
                                 sourceInformation,
                                 skipRendererUpdate,
+                                // a follow-up whose writes disagree can't make the move rigid,
+                                // so the object keeps what the drag's writes gave (#2781 decision 5)
+                                cancelIfWritesDisagree: true,
                             });
                         }
                     } else if (vertex1Changed) {
@@ -2395,6 +2400,9 @@ export default class RegularPolygon extends Polygon {
                             actionId,
                             sourceInformation,
                             skipRendererUpdate,
+                            // a follow-up whose writes disagree can't make the move rigid,
+                            // so the object keeps what the drag's writes gave (#2781 decision 5)
+                            cancelIfWritesDisagree: true,
                         });
                     }
                 }
@@ -2423,10 +2431,10 @@ export default class RegularPolygon extends Polygon {
                 let resultingVertices =
                     await this.stateValues.unconstrainedVertices;
                 let resultingVertex1 = resultingVertices[0].map((x) =>
-                    x.evaluate_to_constant(),
+                    evaluateToNumber(x),
                 );
                 let resultingVertex2 = resultingVertices[1].map((x) =>
-                    x.evaluate_to_constant(),
+                    evaluateToNumber(x),
                 );
 
                 let tol = 1e-6;
@@ -2472,6 +2480,9 @@ export default class RegularPolygon extends Polygon {
                             actionId,
                             sourceInformation,
                             skipRendererUpdate,
+                            // a follow-up whose writes disagree can't make the move rigid,
+                            // so the object keeps what the drag's writes gave (#2781 decision 5)
+                            cancelIfWritesDisagree: true,
                         });
                     }
                 } else if (vertex2Changed) {
@@ -2504,6 +2515,9 @@ export default class RegularPolygon extends Polygon {
                         actionId,
                         sourceInformation,
                         skipRendererUpdate,
+                        // a follow-up whose writes disagree can't make the move rigid,
+                        // so the object keeps what the drag's writes gave (#2781 decision 5)
+                        cancelIfWritesDisagree: true,
                     });
                 }
             }

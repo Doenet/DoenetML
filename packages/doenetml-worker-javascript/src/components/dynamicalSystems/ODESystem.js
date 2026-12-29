@@ -1,6 +1,7 @@
 import InlineComponent from "../abstract/InlineComponent";
-import me from "math-expressions";
+import me, { dopri } from "math-expressions";
 import {
+    convertValueToMathExpression,
     returnSelectedStyleStateVariableDefinition,
     returnTextStyleDescriptionDefinitions,
 } from "@doenet/utils";
@@ -11,6 +12,11 @@ import {
     returnNumberDisplayStateVariableDefinitions,
 } from "../../utils/numberDisplay";
 import { returnNVariables, roundForDisplay } from "../../utils/math";
+import { codedDiagnostic } from "../../utils/diagnostics";
+import {
+    levelFromSource,
+    withLevelsFromSource,
+} from "../../utils/decidedByDoenetML";
 
 export default class ODESystem extends InlineComponent {
     static componentType = "odeSystem";
@@ -42,16 +48,6 @@ export default class ODESystem extends InlineComponent {
         };
 
         Object.assign(attributes, returnNumberDisplayAttributes());
-
-        attributes.renderMode = {
-            createComponentOfType: "text",
-            createStateVariable: "renderMode",
-            defaultValue: "align",
-            public: true,
-            forRenderer: true,
-            description:
-                'How to format the rendered system of equations (e.g. "align").',
-        };
 
         attributes.chunkSize = {
             createComponentOfType: "number",
@@ -216,11 +212,19 @@ export default class ODESystem extends InlineComponent {
                         dependencyType: "stateVariable",
                         variableName: "independentVariable",
                     },
+                    // whether the variables are written in the DoenetML, so
+                    // one that is the independent variable is a warning, or
+                    // come from values that can change, so it is an info
+                    // (DIAGNOSTICS-2.2)
+                    variablesDecidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["variables", "independentVariable"],
+                    },
                 };
 
                 return { globalDependencies };
             },
-            arrayDefinitionByKey({ globalDependencyValues }) {
+            arrayDefinitionByKey({ globalDependencyValues, arrayKeys }) {
                 let diagnostics = [];
 
                 let variablesSpecified = [];
@@ -242,17 +246,17 @@ export default class ODESystem extends InlineComponent {
                         x.equals(globalDependencyValues.independentVariable),
                     )
                 ) {
-                    const warning = {
-                        type: "warning",
-                        message:
-                            "Variables of `<odeSystem>` must be different than independent variable.",
-                    };
-                    if (globalDependencyValues.variables?.position) {
-                        warning.position =
-                            globalDependencyValues.variables.position;
-                    }
-
-                    diagnostics.push(warning);
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: levelFromSource(
+                                globalDependencyValues.variablesDecidedByDoenetML,
+                            ),
+                            code: "doenet-w0045",
+                            position:
+                                globalDependencyValues.variables?.position ||
+                                undefined,
+                        }),
+                    );
                 }
 
                 if (validVariables.length < numDims) {
@@ -261,9 +265,13 @@ export default class ODESystem extends InlineComponent {
                     );
                 }
 
+                // reported while a variable is the independent variable,
+                // under each key recalculated, as all are set
                 return {
                     setValue: { variables, validVariables },
-                    sendDiagnostics: diagnostics,
+                    conditionDiagnosticsByKey: Object.fromEntries(
+                        arrayKeys.map((arrayKey) => [arrayKey, diagnostics]),
+                    ),
                 };
             },
         };
@@ -278,7 +286,7 @@ export default class ODESystem extends InlineComponent {
                 addAttributeComponentsShadowingStateVariables:
                     returnNumberDisplayAttributeComponentShadowing(),
             },
-            entryPrefixes: ["rhs", "righthandside"],
+            entryPrefixes: ["rhs", "rightHandSide"],
             returnArraySizeDependencies: () => ({
                 numDimensions: {
                     dependencyType: "stateVariable",
@@ -326,13 +334,13 @@ export default class ODESystem extends InlineComponent {
             description:
                 "The right-hand-side expression of the first ODE in the system.",
         };
-        stateVariableDefinitions.righthandside = {
+        stateVariableDefinitions.rightHandSide = {
             isAlias: true,
             targetVariableName: "rhs1",
             description:
                 "The right-hand-side expression of the first ODE in the system.",
         };
-        stateVariableDefinitions.righthandsides = {
+        stateVariableDefinitions.rightHandSides = {
             isAlias: true,
             targetVariableName: "rhss",
             description:
@@ -352,6 +360,9 @@ export default class ODESystem extends InlineComponent {
             },
             entryPrefixes: ["initialCondition"],
             defaultValueByArrayKey: () => me.fromAst(0),
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             returnArraySizeDependencies: () => ({
                 numDimensions: {
                     dependencyType: "stateVariable",
@@ -416,6 +427,17 @@ export default class ODESystem extends InlineComponent {
             targetVariableName: "initialCondition1",
             description:
                 "The initial value of the first dependent variable at the initial independent-variable value.",
+        };
+
+        // Fixed, not author-settable: the `latex` state variable below always
+        // builds an aligned environment, so this is the only mode that renders
+        // it correctly. There used to be a `renderMode` attribute, now
+        // deprecated and dropped during DAST normalization — see
+        // `attributeRemovals` in `parser/src/dast-normalize/deprecations.ts`.
+        stateVariableDefinitions.renderMode = {
+            forRenderer: true,
+            returnDependencies: () => ({}),
+            definition: () => ({ setValue: { renderMode: "align" } }),
         };
 
         stateVariableDefinitions.equationTag = {
@@ -605,6 +627,19 @@ export default class ODESystem extends InlineComponent {
                     dependencyType: "stateVariable",
                     variableName: `rhss`,
                 },
+                // whether the variables and the right-hand sides are written
+                // in the DoenetML, so ones that give no function are a
+                // warning, or come from values that can change, so they are
+                // an info (DIAGNOSTICS-2.2)
+                variablesDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["variables", "independentVariable"],
+                },
+                rhssDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["variables"],
+                    childGroups: ["rightHandSides"],
+                },
             }),
             definition({ dependencyValues }) {
                 // console.log(dependencyValues);
@@ -630,11 +665,12 @@ export default class ODESystem extends InlineComponent {
                 }
 
                 if ([...new Set(varNames)].length !== varNames.length) {
-                    diagnostics.push({
-                        message:
-                            "Can't define ODE RHS functions with duplicate dependent variable names.",
-                        type: "warning",
-                    });
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0046",
+                        }),
+                    );
                     valid = false;
                 }
 
@@ -644,11 +680,12 @@ export default class ODESystem extends InlineComponent {
                         x.subscripts_to_strings().f(),
                     );
                 } catch (e) {
-                    diagnostics.push({
-                        message:
-                            "Cannot define ODE RHS function.  Error creating mathjs function.",
-                        type: "warning",
-                    });
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0047",
+                        }),
+                    );
                     valid = false;
                 }
 
@@ -659,7 +696,16 @@ export default class ODESystem extends InlineComponent {
                             numericalRHSf: () => NaN,
                             numericalRHSfDefinitions: Array(n).fill({}),
                         },
-                        sendDiagnostics: diagnostics,
+                        // reported while the system gives no function (B33)
+                        conditionDiagnostics: withLevelsFromSource(
+                            diagnostics,
+                            {
+                                "doenet-w0046":
+                                    dependencyValues.variablesDecidedByDoenetML,
+                                "doenet-w0047":
+                                    dependencyValues.rhssDecidedByDoenetML,
+                            },
+                        ),
                     };
                 }
 
@@ -863,7 +909,7 @@ export default class ODESystem extends InlineComponent {
                                     x0 = x0s;
                                 }
                                 let t0shifted = t0 + tind * chunkSize;
-                                let result = me.math.dopri(
+                                let result = dopri(
                                     t0shifted,
                                     t0shifted + chunkSize,
                                     x0,

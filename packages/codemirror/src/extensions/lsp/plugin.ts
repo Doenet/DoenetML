@@ -43,6 +43,7 @@ import {
 } from "vscode-languageserver-protocol/browser";
 import { Text, Transaction } from "@codemirror/state";
 import {
+    linter,
     setDiagnostics,
     Diagnostic as CodeMirrorDiagnostic,
 } from "@codemirror/lint";
@@ -52,6 +53,7 @@ import {
     Completion,
     CompletionResult,
     completionStatus,
+    closeCompletion,
     startCompletion,
 } from "@codemirror/autocomplete";
 import {
@@ -91,6 +93,102 @@ const MACRO_IDENTIFIER_SEGMENT_REGEX = /[A-Za-z0-9_-]+$/;
 // `"`, no `>`). Used by the live-preview wrap-in-quotes hint to decide
 // whether the user is still inside an unquoted attribute value.
 const MACRO_IDENTIFIER_BARE_VALUE_REGEX = /^[A-Za-z0-9_-]+$/;
+// What a reference path is made of once past its `$`: identifier characters,
+// the `.` joining segments, and `[…]` index brackets.
+const MACRO_PATH_CHAR_REGEX = /[A-Za-z0-9_.[\]-]/;
+
+/**
+ * Where the reference path `text` ends in starts, or `-1` when `text` does not
+ * end inside a reference at all.
+ *
+ * The two rootings are the two macro forms the grammar has (see
+ * `packages/parser/src/macros/macros.peggy`): a bare `$name`, whose path runs
+ * to the first character that can't be part of it, and a parenthesized
+ * `$(name`, whose path runs to the closing `)`. So `$P`, `$P.coords` and
+ * `$(P.` end inside a path, while `$(P)` is a finished macro and `the end` is
+ * prose.
+ *
+ * The path may be empty: a `$` or `$(` with nothing after it yet is a
+ * reference whose name is still to come, which is exactly the state the name
+ * list opens in. Callers that need a segment to have been typed compare the
+ * returned offset against `text.length`.
+ */
+function referencePathStart(text: string): number {
+    // Walk back over the path characters; the character in front of that run
+    // says what, if anything, the path is rooted in.
+    let pathStart = text.length;
+    while (pathStart > 0 && MACRO_PATH_CHAR_REGEX.test(text[pathStart - 1])) {
+        pathStart--;
+    }
+    const beforePath = text[pathStart - 1];
+    if (
+        // `$`, `$name`, `$name.prop`, `$name[1]`
+        beforePath === "$" ||
+        // `$(`, `$(name`, `$(name.prop` — still inside the parenthesized form
+        (beforePath === "(" && text[pathStart - 2] === "$")
+    ) {
+        return pathStart;
+    }
+    return -1;
+}
+
+/**
+ * Whether the text up to `column` in `lineText` ends in a reference property
+ * accessor — the `.` of `$name.`, as opposed to a period ending a sentence.
+ *
+ * A `.` needs a segment in front of it: no reference has an empty segment, so
+ * neither the `.` of `$.` nor the second one of `$P..` opens a member list.
+ */
+function endsWithReferencePropertyDot(lineText: string, column: number) {
+    if (lineText[column - 1] !== ".") {
+        return false;
+    }
+    const beforeDot = lineText.slice(0, column - 1);
+    const pathStart = referencePathStart(beforeDot);
+    if (pathStart < 0) {
+        return false;
+    }
+    const path = beforeDot.slice(pathStart);
+    return path.length > 0 && !path.endsWith(".");
+}
+
+/**
+ * Whether the character just typed at `column` moved the cursor out of the
+ * name the open suggestion list is a list of names for.
+ *
+ * Most such characters end the reference outright — `$P.(`, `$P."`, `$P. ` —
+ * as does a `.` with no segment in front of it, which is the second one of
+ * `$P..` or the only one of `$.`. A `[` and its `]` do not: they open and
+ * close an index, which is part of the path. But an index holds no name to
+ * complete — only a macro of its own, whose `$` opens a fresh list — and
+ * closing one lands the cursor on a position where nothing but a `.` can
+ * follow. So the list has to come down for those too.
+ *
+ * The name may be empty, since the list opens on the bare `$`: `$ ` and `$"`
+ * end that reference just as `$P. ` ends a longer one. The one character that
+ * does not is the `(` opening the parenthesized form.
+ */
+function typedCharacterEndsReferenceName(lineText: string, column: number) {
+    const typedChar = lineText[column - 1];
+    if (typedChar === undefined) {
+        return false;
+    }
+    const beforeChar = lineText.slice(0, column - 1);
+    const pathStart = referencePathStart(beforeChar);
+    if (pathStart < 0) {
+        return false;
+    }
+    const path = beforeChar.slice(pathStart);
+    if (typedChar === "(" && path.length === 0 && beforeChar.endsWith("$")) {
+        return false;
+    }
+    return (
+        !MACRO_PATH_CHAR_REGEX.test(typedChar) ||
+        typedChar === "[" ||
+        typedChar === "]" ||
+        (typedChar === "." && (path.length === 0 || path.endsWith(".")))
+    );
+}
 
 /** Escape a string for safe interpolation into an HTML context. */
 function escapeHtml(str: string): string {
@@ -102,12 +200,72 @@ function escapeHtml(str: string): string {
         .replace(/'/g, "&#39;");
 }
 
-const lspDiagnosticToName = {
-    [LSPDiagnosticSeverity.Error]: "Error",
-    [LSPDiagnosticSeverity.Warning]: "Warning",
-    [LSPDiagnosticSeverity.Information]: "Info",
-    [LSPDiagnosticSeverity.Hint]: "Hint",
+/**
+ * How the host wants a diagnostic said, for the tooltip this plugin draws.
+ *
+ * Everything the reader sees in that tooltip arrives already in their
+ * language, or not at all: this package renders it and does not translate it.
+ * That is deliberate. `@doenet/codemirror` embeds the built language server as
+ * a string and starts it as a blob worker, and pulling a message catalog and
+ * the Fluent runtime in here to answer a question the viewer has already
+ * answered would put both on the editor's critical path — the growth
+ * `packages/lsp/scripts/check-server-bundle.mjs` exists to catch. So the seam
+ * is two questions the host answers, and `@doenet/doenetml` answers them from
+ * the same translator its Diagnostics panel renders with.
+ *
+ * Both are optional, and omitting them leaves the tooltip exactly as it was:
+ * the English the producer wrote, under an English severity heading.
+ *
+ * A host whose reader's language changes hands over a new one. `CodeMirror`
+ * keeps this out of the extension set and reads it through a ref, so a
+ * replacement leaves the language server's copy of the document open and
+ * redraws the diagnostics already on screen through the new answers
+ * ({@link redrawDiagnostics}).
+ */
+export type DiagnosticPresentation = {
+    /**
+     * Render a diagnostic's message.
+     *
+     * A diagnostic that has migrated to the catalogs carries a stable `code`
+     * and the arguments filling its message in; `message` is the producer's
+     * English, which is the fallback and what an unmigrated diagnostic has
+     * instead. Returning `message` unchanged is always valid.
+     */
+    formatMessage?: (diagnostic: {
+        message: string;
+        code?: string | number;
+        args?: unknown;
+    }) => string;
+    /**
+     * The tooltip heading for a diagnostic that names no `source` of its own,
+     * or `undefined` to keep the English one.
+     *
+     * Asked by LSP severity rather than by the CodeMirror severity the tooltip
+     * is styled with, because those are not the same set — `Hint` and
+     * `Information` both style as `info` and are two different words.
+     */
+    severityHeading?: (severity: SeverityHeadingKey) => string | undefined;
 };
+
+/** The heading a diagnostic is filed under when it names no `source`. */
+export type SeverityHeadingKey = "error" | "warning" | "information" | "hint";
+
+/** The {@link SeverityHeadingKey} an LSP severity is asked for under. */
+const lspSeverityToHeadingKey = {
+    [LSPDiagnosticSeverity.Error]: "error",
+    [LSPDiagnosticSeverity.Warning]: "warning",
+    [LSPDiagnosticSeverity.Information]: "information",
+    [LSPDiagnosticSeverity.Hint]: "hint",
+} as const satisfies Record<LSPDiagnosticSeverity, SeverityHeadingKey>;
+
+/** Shown when the host offers no translation of a heading. */
+const EN_SEVERITY_HEADINGS: Record<SeverityHeadingKey, string> = {
+    error: "Error",
+    warning: "Warning",
+    information: "Info",
+    hint: "Hint",
+};
+
 const lspSeverityToCmSeverity = {
     [LSPDiagnosticSeverity.Error]: "error",
     [LSPDiagnosticSeverity.Warning]: "warning",
@@ -115,6 +273,16 @@ const lspSeverityToCmSeverity = {
     [LSPDiagnosticSeverity.Hint]: "info",
 } as const;
 
+/**
+ * Which style the tooltip heading takes: an accessibility level, or the
+ * diagnostic's severity.
+ *
+ * `code` and `markClass` are what actually classify a diagnostic, and
+ * `toAdditionalDiagnosticsForLsp` in `@doenet/doenetml` sets both at the call
+ * site that sets `source`. Matching the English `source` as well is what
+ * classifies a diagnostic from a host that sets only that; a translated
+ * heading no longer matches there and does not need to.
+ */
 function getDiagnosticHeadingClass({
     code,
     source,
@@ -146,8 +314,7 @@ function getDiagnosticHeadingClass({
 }
 
 type PositionLike =
-    | { line: number; character: number }
-    | { line: number; column: number };
+    { line: number; character: number } | { line: number; column: number };
 
 type RangeLike = {
     start: PositionLike;
@@ -155,7 +322,6 @@ type RangeLike = {
 };
 
 type ExtendedCompletion = Completion & {
-    filterText: string;
     sortText?: string;
     _lspTextEditRange?: {
         start: { line: number; character: number };
@@ -167,6 +333,27 @@ type ExtendedCompletion = Completion & {
 // One language server is shared across all plugin instances
 export const uniqueLanguageServerInstance = new LSP();
 
+/**
+ * The plugin drawing diagnostics in a given editor, so
+ * {@link redrawDiagnostics} can reach it. An editor with no language server
+ * (a read-only one) has no entry, and an entry drops with its view.
+ */
+const lspPluginsByView = new WeakMap<EditorView, LSPPlugin>();
+
+/**
+ * Render the diagnostics already on screen again, through whatever the
+ * editor's {@link DiagnosticPresentation} now answers.
+ *
+ * Nothing is re-fetched: the last batch the language server published is
+ * still held, and only the words are built from it again. This is what makes
+ * a language change reach messages and headings that were drawn in the
+ * previous one — they were rendered when their batch arrived, so without it
+ * they would keep reading in that language until the next edit.
+ */
+export function redrawDiagnostics(view: EditorView) {
+    lspPluginsByView.get(view)?.redrawDiagnostics();
+}
+
 export class LSPPlugin implements PluginValue {
     documentId: string;
     uri: string = "";
@@ -176,10 +363,12 @@ export class LSPPlugin implements PluginValue {
     reopenLatch: ReopenLatch | null = null;
     view?: EditorView;
     unsubscribeDiagnostics?: () => void;
+    presentation: DiagnosticPresentation;
 
-    constructor(documentId: string) {
+    constructor(documentId: string, presentation: DiagnosticPresentation = {}) {
         this.documentId = documentId;
         this.uri = `file:///${documentId}.doenet`;
+        this.presentation = presentation;
     }
 
     update(update: ViewUpdate): void {
@@ -209,12 +398,20 @@ export class LSPPlugin implements PluginValue {
 
             this.reopenLatch = reopenState.reopenLatch;
 
-            if (reopenState.shouldRestartCompletion) {
+            if (
+                reopenState.shouldRestartCompletion ||
+                reopenState.shouldCloseCompletion
+            ) {
+                const close = reopenState.shouldCloseCompletion;
                 setTimeout(() => {
                     if (!this.view || this.view !== update.view) {
                         return;
                     }
-                    startCompletion(update.view);
+                    if (close) {
+                        closeCompletion(update.view);
+                    } else {
+                        startCompletion(update.view);
+                    }
                 }, 0);
             }
 
@@ -236,8 +433,26 @@ export class LSPPlugin implements PluginValue {
     }
 
     destroy() {
+        // Only if this plugin is still the one registered, so that a
+        // replacement which has already claimed the view keeps its
+        // registration.
+        if (this.view && lspPluginsByView.get(this.view) === this) {
+            lspPluginsByView.delete(this.view);
+        }
         this.unsubscribeDiagnostics?.();
         uniqueLanguageServerInstance.closeDocument(this.uri).catch(() => {});
+    }
+
+    /**
+     * Say the last published batch again. A no-op before one has arrived,
+     * so a host that hands over its presentation at mount doesn't clear the
+     * (empty) diagnostic set for nothing.
+     */
+    redrawDiagnostics() {
+        if (this.diagnostics.length === 0) {
+            return;
+        }
+        this.processDiagnostics();
     }
 
     processDiagnostics() {
@@ -248,7 +463,7 @@ export class LSPPlugin implements PluginValue {
         for (const diagnostic of this.diagnostics as Array<
             LSPDiagnostic & { markClass?: string }
         >) {
-            const { range, message, severity, source, markClass, code } =
+            const { range, message, severity, source, markClass, code, data } =
                 diagnostic;
             const cmSeverity = lspSeverityToCmSeverity[severity!] ?? "info";
             const offsets = getValidDiagnosticOffsets(
@@ -260,16 +475,37 @@ export class LSPPlugin implements PluginValue {
             }
             const { from, to } = offsets;
 
+            // Rendered once here rather than inside `renderMessage`, because
+            // the same text is also the `message` CodeMirror puts in the lint
+            // panel and reads out to a screen reader. The tooltip and the
+            // panel showing one diagnostic in two languages would be the same
+            // bug in a smaller place.
+            const shownMessage =
+                this.presentation.formatMessage?.({
+                    message,
+                    code,
+                    args: (data as { args?: unknown } | undefined)?.args,
+                }) ?? message;
+
             diagnostics.push({
                 from,
                 to,
                 severity: cmSeverity,
-                message,
+                message: shownMessage,
                 ...(markClass ? { markClass } : {}),
                 renderMessage: () => {
                     const div = document.createElement("div");
+                    // A `source` is the producer's own label for the kind of
+                    // diagnostic — the accessibility levels use it — and wins
+                    // over the severity word, as it always has. It arrives
+                    // already translated, because the host that set it is the
+                    // one that knows the reader's language.
+                    const headingKey =
+                        lspSeverityToHeadingKey[severity!] ?? "information";
                     const heading =
-                        source ?? lspDiagnosticToName[severity!] ?? "Info";
+                        source ??
+                        this.presentation.severityHeading?.(headingKey) ??
+                        EN_SEVERITY_HEADINGS[headingKey];
                     const headingClass = getDiagnosticHeadingClass({
                         code,
                         source,
@@ -282,7 +518,7 @@ export class LSPPlugin implements PluginValue {
                         "heading " + headingClass
                     }">${escapeHtml(
                         heading,
-                    )}</h4><div class="cm-lint-body">${renderDiagnosticMarkdownHtml(message)}</div>
+                    )}</h4><div class="cm-lint-body">${renderDiagnosticMarkdownHtml(shownMessage)}</div>
                             </div>`;
                     return div.firstChild as HTMLElement;
                 },
@@ -343,16 +579,24 @@ export class LSPPlugin implements PluginValue {
             }
             isClosingQuoteTrigger = quoteCount % 2 === 1;
         }
+        // A `.` is only a trigger when it continues a reference path
+        // (`$name.`, `$name.prop.`); a `.` in prose ends a sentence and must
+        // not open the popup.
+        const isReferencePropertyDot = endsWithReferencePropertyDot(
+            line.text,
+            pos - line.from,
+        );
+        const isProseDot = charBeforeCursor === "." && !isReferencePropertyDot;
         const precedingServerTriggerCharacter =
             !isClosingQuoteTrigger &&
+            !isProseDot &&
             uniqueLanguageServerInstance.completionTriggers.includes(
                 charBeforeCursor,
             );
         const precedingLocalRefTriggerCharacter =
             charBeforeCursor === "$" ||
-            charBeforeCursor === "." ||
-            (charBeforeCursor === "(" &&
-                (charBeforeParen === "$" || charBeforeParen === "."));
+            (charBeforeCursor === "(" && charBeforeParen === "$") ||
+            isReferencePropertyDot;
 
         // `<math simplify= ` and similar: when the cursor sits on whitespace
         // that immediately follows `=`, we still want the LSP to suggest
@@ -423,6 +667,10 @@ export class LSPPlugin implements PluginValue {
             "items" in result ? result.items : result
         ) as LSPCompletionItemWithDisplayLabel[];
 
+        // An item's `filterText` is deliberately dropped: CodeMirror matches an
+        // option by its `label` (and renders `displayLabel`), so a filter text
+        // is only meaningful to clients that read it, and one may be spelled
+        // for a wider edit range than the label covers.
         let options = items.map((rawItem) => {
             const {
                 detail,
@@ -431,7 +679,6 @@ export class LSPPlugin implements PluginValue {
                 textEdit,
                 documentation,
                 sortText,
-                filterText,
                 data,
                 displayLabel,
             } = rawItem;
@@ -441,7 +688,6 @@ export class LSPPlugin implements PluginValue {
                 apply: textEdit?.newText ?? label,
                 type: deriveCompletionType(rawItem),
                 sortText: sortText ?? label,
-                filterText: filterText ?? label,
             };
             if (displayLabel) {
                 completion.displayLabel = displayLabel;
@@ -460,45 +706,76 @@ export class LSPPlugin implements PluginValue {
             return completion;
         });
 
-        const [span, match] = prefixMatch(options);
-        const token = context.matchBefore(match);
+        // Element/tag-name completions match the typed text as a *substring*
+        // (e.g. `<num` offers `isNumber`), while every other completion type
+        // keeps prefix matching. Prefix-first ordering is left to CodeMirror's
+        // matcher/default `sortText` comparison; the client-side pass only
+        // applies the stricter element-vs-other filtering policy.
+        const isElementNameMenu =
+            options.length > 0 &&
+            options.every(
+                (option) =>
+                    option.type === COMPLETION_TYPES.component ||
+                    option.type === COMPLETION_TYPES.snippet ||
+                    option.type === COMPLETION_TYPES.closeTag,
+            );
+
+        const token = context.matchBefore(
+            prefixMatch(
+                options.map((option) => option.label),
+                // An element menu is anchored on the tag being typed, so its
+                // token has to reach across the `<` (and the `/` and `>` of
+                // neighbouring tags) that the block below trims back off. No
+                // label carries them.
+                isElementNameMenu ? "</>" : "",
+            ),
+        );
+
+        function filterOptionsForWord(wordLower: string) {
+            options = options.filter(({ label }) => {
+                const labelLower = label.toLowerCase();
+                return isElementNameMenu
+                    ? labelLower.includes(wordLower)
+                    : labelLower.startsWith(wordLower);
+            });
+        }
 
         if (token) {
             let word = token.text;
             let fromOffset = 0;
-            // Find the last '<' to handle cases where user types after a closing tag (e.g., "></doc>|<")
+            // Find where the completion word starts within the matched token
+            // (the run of text immediately before the cursor). When the token's
+            // last `<` comes after its last `>`, the cursor is inside an
+            // unterminated tag whose name is being typed, so start just after
+            // that `<`: e.g. `<nu|`, or `</doc><|` right after a freshly typed
+            // `<`. Otherwise the cursor sits just past a complete tag's `>`
+            // (e.g. `<math>|`), so start after that `>`.
             const lastLt = word.lastIndexOf("<");
-            if (lastLt >= 0) {
+            const lastGt = word.lastIndexOf(">");
+            if (lastLt > lastGt) {
                 fromOffset = lastLt + 1;
-                word = word.slice(fromOffset);
+            } else if (lastGt >= 0) {
+                fromOffset = lastGt + 1;
             }
+            word = word.slice(fromOffset);
             pos = token.from + fromOffset;
             const wordLower = word.toLowerCase();
             if (wordLower && MACRO_IDENTIFIER_SEGMENT_REGEX.test(wordLower)) {
-                options = options
-                    .filter(({ filterText }) =>
-                        filterText.toLowerCase().startsWith(wordLower),
-                    )
-                    .sort((optionA, optionB) => {
-                        // Use original apply text for comparison (important for snippets with custom apply functions)
-                        const aStr =
-                            typeof optionA.apply === "string"
-                                ? optionA.apply
-                                : "";
-                        const bStr =
-                            typeof optionB.apply === "string"
-                                ? optionB.apply
-                                : "";
-                        switch (true) {
-                            case aStr.startsWith(word) &&
-                                !bStr.startsWith(word):
-                                return -1;
-                            case !aStr.startsWith(word) &&
-                                bStr.startsWith(word):
-                                return 1;
-                        }
-                        return 0;
-                    });
+                filterOptionsForWord(wordLower);
+            }
+        } else if (isElementNameMenu) {
+            const bareElementToken = context.matchBefore(
+                MACRO_IDENTIFIER_SEGMENT_REGEX,
+            );
+            if (bareElementToken) {
+                // Explicit Ctrl+Space can open an element menu before any `<`
+                // has been typed. `prefixMatch` anchors on the characters the
+                // labels are made of, so it finds no token when none of them
+                // starts with the first letter of a bare word like `num`.
+                // Anchor and filter it here so accepting `<number>` replaces
+                // `num` instead of appending after it.
+                pos = bareElementToken.from;
+                filterOptionsForWord(bareElementToken.text.toLowerCase());
             }
         }
 
@@ -563,13 +840,10 @@ export class LSPPlugin implements PluginValue {
         // the option synchronously on every transaction via `update`.
         //
         // We also override `from` with the bare-value start offset supplied
-        // by the LSP. The plugin's default `pos` comes from `prefixMatch`,
-        // which builds its regex from `option.apply`. Since our apply text
-        // starts with a literal `"` and the user has not typed one, the
-        // regex match fails and `pos` defaults to `context.pos` -- which
-        // sits one past the first typed character. Anchoring `from` there
-        // would shift the result's view of the bare value by one slot, so
-        // subsequent typing reads "ello" instead of "hello".
+        // by the LSP, which knows where the value began -- back at the `=`,
+        // across any whitespace the edit swallows. The token `prefixMatch`
+        // finds stops at the first character a word cannot contain, so it
+        // cannot see that far back on its own.
         //
         // The mixed case -- a result that contains both a live-preview
         // option and ordinary options -- doesn't occur today; the LSP
@@ -586,10 +860,37 @@ export class LSPPlugin implements PluginValue {
             };
         }
 
+        const elementMenuHasTypedLt =
+            isElementNameMenu &&
+            pos > 0 &&
+            state.sliceDoc(pos - 1, pos) === "<";
+
+        // Element/tag-name completions anchored after an actual `<` omit
+        // `validFor`. With `validFor`, CodeMirror keeps the originally returned
+        // options and re-filters them locally instead of re-querying, so the
+        // suggestions would depend on what was cached when the menu first
+        // opened. Omitting it makes CodeMirror re-query on every edit, so the
+        // suggestions are the same however the menu was reached (#1328).
+        //
+        // Bare explicit element menus (Ctrl+Space before typing `<`) keep
+        // `validFor`: the server deliberately returned the broad element set,
+        // and local filtering is what lets a subsequently typed bare word
+        // replace cleanly with `<tag`.
+        //
+        // Reference, attribute-name, and attribute-value completions keep
+        // `validFor`: their stability (e.g. the ref reopen latch) depends on the
+        // result staying open across edits. `isElementNameMenu` (computed above)
+        // distinguishes them via the `deriveCompletionType` classification.
         return {
             from: pos,
             options: finalOptions,
-            validFor: new RegExp(`^${MACRO_IDENTIFIER_CHAR_REGEX.source}*$`),
+            ...(elementMenuHasTypedLt
+                ? {}
+                : {
+                      validFor: new RegExp(
+                          `^${MACRO_IDENTIFIER_CHAR_REGEX.source}*$`,
+                      ),
+                  }),
         };
     }
 
@@ -664,16 +965,35 @@ export class LSPPlugin implements PluginValue {
     };
 }
 
-export const lspPlugin = (documentId: string, doenetWorkerUrl?: string) => {
+export const lspPlugin = (
+    documentId: string,
+    doenetWorkerUrl?: string,
+    presentation?: DiagnosticPresentation,
+    cellsWasmUrl?: string,
+) => {
     // The LSP is a process-wide singleton.  The first plugin instance to fire
     // the worker locks in `doenetWorkerUrl`; later instances pass theirs but
     // the singleton ignores subsequent values.  In practice every editor on a
     // page reads the URL from the same `doenetGlobalConfig`, so this is fine.
     uniqueLanguageServerInstance.setDoenetWorkerUrl(doenetWorkerUrl);
-    const plugin = new LSPPlugin(documentId);
+    uniqueLanguageServerInstance.setCellsWasmUrl(cellsWasmUrl);
+    const plugin = new LSPPlugin(documentId, presentation);
     return [
+        // Hold the lint state — the squiggles, the panel and the tooltip over
+        // them — in the editor's own configuration. `setDiagnostics` will
+        // otherwise append it the first time it is called, and appended
+        // configuration is discarded by the next `StateEffect.reconfigure`,
+        // which `@uiw/react-codemirror` dispatches whenever `<CodeMirror>`
+        // re-renders. Every diagnostic on screen would vanish there, with
+        // nothing to bring it back until the language server next published.
+        //
+        // `null` as the source is how `@codemirror/lint` spells "configure
+        // linting, but I supply the diagnostics myself" — which the LSP
+        // plugin below does, out of what the server publishes.
+        linter(null),
         ViewPlugin.define((view) => {
             plugin.view = view;
+            lspPluginsByView.set(view, plugin);
             plugin.unsubscribeDiagnostics =
                 uniqueLanguageServerInstance.onDiagnostics(
                     plugin.uri,
@@ -745,6 +1065,7 @@ type AutocompleteReopenState = {
     reopenLatch: ReopenLatch | null;
     keepReopenLatchForNextChange: boolean;
     shouldRestartCompletion: boolean;
+    shouldCloseCompletion: boolean;
 };
 
 /**
@@ -822,8 +1143,29 @@ function getAutocompleteReopenState({
     const charBefore = line.text.charAt(head - line.from - 1);
     const charBeforeParen =
         charBefore === "(" ? line.text.charAt(head - line.from - 2) : "";
+    // Same rule as in `getCompletions`: only a `.` continuing a reference
+    // path restarts completion; a sentence-ending `.` does not.
+    const isReferencePropertyDot = endsWithReferencePropertyDot(
+        line.text,
+        head - line.from,
+    );
     const { isDeleteEvent, deletedCount, insertedCount } =
         getTransactionChangeSummary(update);
+    // A popup opened on a reference is started explicitly (below), and an
+    // explicit completion keeps re-querying whatever the author types next —
+    // the trigger rules in `getCompletions` no longer gate it. So the
+    // character that leaves the name being completed is where the list has to
+    // go: none of `$P.(`, `$P."`, `$P. ` or `$rep[` is a name the suggestions
+    // could still apply to.
+    //
+    // Unless that character opens a menu of its own. `<` starts an element,
+    // and the running query for it is what closing here would cancel; `$` and
+    // `$(` start another reference — `$a$b`, or the index of `$rep[$i]` — and
+    // are handled by giving the restart rules below priority over the close.
+    const leftReferenceName =
+        !isDeleteEvent &&
+        charBefore !== "<" &&
+        typedCharacterEndsReferenceName(line.text, head - line.from);
     const currentToken = getCurrentWordToken(update.state.doc, head);
     const tokenPrefixChar = currentToken
         ? (() => {
@@ -834,7 +1176,8 @@ function getAutocompleteReopenState({
               if (immediatePrefix !== "(") {
                   return immediatePrefix;
               }
-              // Treat `$(name` and `.(` member forms as ref-prefix contexts.
+              // The name inside `$(name` is a ref token like any other, so
+              // read the `$` in front of the paren as its prefix.
               return update.state.doc.sliceString(
                   Math.max(0, currentToken.from - 2),
                   Math.max(0, currentToken.from - 1),
@@ -892,15 +1235,20 @@ function getAutocompleteReopenState({
         keepReopenLatchForNextChange = true;
     }
 
+    const shouldRestartCompletion =
+        charBefore === "$" ||
+        (charBefore === "(" && charBeforeParen === "$") ||
+        isReferencePropertyDot ||
+        latchEvaluation.shouldReopenFromLatch;
+
     return {
         reopenLatch: nextReopenLatch,
         keepReopenLatchForNextChange,
-        shouldRestartCompletion:
-            charBefore === "$" ||
-            charBefore === "." ||
-            (charBefore === "(" &&
-                (charBeforeParen === "$" || charBeforeParen === ".")) ||
-            latchEvaluation.shouldReopenFromLatch,
+        shouldRestartCompletion,
+        // Ending one reference and starting another is a single keystroke:
+        // the `$` that ends the path it sits in opens a name list for the new
+        // reference, and that list is the one to keep.
+        shouldCloseCompletion: leftReferenceName && !shouldRestartCompletion,
     };
 }
 
@@ -963,22 +1311,41 @@ function setToRegex(chars: Set<string>) {
     return `[${preamble}${flat.replace(/[^\w\s]/g, "\\$&")}]`;
 }
 
-function prefixMatch(options: Completion[]) {
-    const first: string[] = [];
-    const rest: string[] = [];
+/**
+ * Build the regex that locates the token the completion list is anchored to —
+ * the run of text before the cursor that the options are matched against.
+ *
+ * The strings to pass are the options' *labels*, which is what CodeMirror
+ * matches an option by. Neither of the other two texts an option carries will
+ * do:
+ * - its insert text may be something other than a continuation of what was
+ *   typed, since accepting a hyphenated member rewrites the whole macro
+ *   (`$base.my` → `$(base.my-p)`);
+ * - its `filterText` is an LSP field CodeMirror never reads, and a rewriting
+ *   item spells it from the start of its edit (`$base.my-p`) so that clients
+ *   which do read it keep the item in the menu.
+ *
+ * Either would widen the token to cover `$`, `(` and `.`, dragging the anchor
+ * back over `$base.` — and every option would then be matched against text
+ * none of them start with.
+ *
+ * `extraChars` are characters the token may span that no label contains.
+ */
+function prefixMatch(matchTexts: string[], extraChars = "") {
+    const first: string[] = [...extraChars];
+    const rest: string[] = [...extraChars];
 
-    for (const completion of options) {
-        const textToAnalyze = completion.apply;
-        if (typeof textToAnalyze !== "string" || textToAnalyze.length === 0) {
+    for (const matchText of matchTexts) {
+        if (matchText.length === 0) {
             continue;
         }
-        first.push(textToAnalyze.charAt(0));
-        rest.push(...textToAnalyze.slice(1).split(""));
+        first.push(matchText.charAt(0));
+        rest.push(...matchText.slice(1).split(""));
     }
 
-    const source =
-        setToRegex(new Set(first)) + setToRegex(new Set(rest)) + "*$";
-    return [new RegExp("^" + source), new RegExp(source)];
+    return new RegExp(
+        setToRegex(new Set(first)) + setToRegex(new Set(rest)) + "*$",
+    );
 }
 
 /**

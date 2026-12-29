@@ -1,0 +1,12 @@
+# `<numberList>{:dn}`
+
+`<numberList>{:dn}` is deprecated. Write [`<list type="number">{:dn}`](list.mdx)
+instead: it is the same list of numbers, with the same attributes, and its
+number of entries is `numItems`.
+
+A `<numberList>{:dn}` still works for now: it is read as
+`<list type="number">{:dn}`, with a warning. One that extends another list
+(`<numberList extend="$l"/>{:dn}`) is read as `<list extend="$l"/>{:dn}`, with no
+`type`, since an extend takes its type from the list it extends.
+
+See [`<list>{:dn}`](list.mdx) for how a list is written and what it does.

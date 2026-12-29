@@ -149,7 +149,7 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         }
     }
 
-    it("heaviside function", async () => {
+    it("heaviside function", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -192,9 +192,12 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         await check_heaviside(core, resolvePathToNodeIdx);
     });
 
-    it("heaviside function, ignore extra pieces", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "heaviside function, ignore extra pieces",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <piecewiseFunction name="f">
       <function domain="(0,Infinity)">1</function>
@@ -238,12 +241,13 @@ describe("Piecewise Function Tag Tests @group2", async () => {
     <me name="meh">h(x)=$h</me>
     <me name="meh2">h_2(x)=$h2</me>
     `,
-        });
+            });
 
-        await check_heaviside(core, resolvePathToNodeIdx);
-    });
+            await check_heaviside(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("different variables", async () => {
+    it("different variables", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -585,11 +589,11 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("pgmin")].stateValues
                 .text,
-        ).eq("Minima of g: ( 0.1, -0.01 )");
+        ).eq("Minima of g: (0.1, -0.01)");
         expect(
             stateVariables[await resolvePathToNodeIdx("pgmax")].stateValues
                 .text,
-        ).eq("Maxima of g: ( 0, 0 )");
+        ).eq("Maxima of g: (0, 0)");
         expect(
             stateVariables[await resolvePathToNodeIdx("pg2min")].stateValues
                 .text,
@@ -597,7 +601,7 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("pg2max")].stateValues
                 .text,
-        ).eq("Maxima of g_2: ( 0, 0 )");
+        ).eq("Maxima of g_2: (0, 0)");
 
         expect(
             stateVariables[await resolvePathToNodeIdx("g")].stateValues.minima
@@ -687,7 +691,7 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("phmin")].stateValues
                 .text,
-        ).eq("Minima of h: ( 0, 0 )");
+        ).eq("Minima of h: (0, 0)");
         expect(
             stateVariables[await resolvePathToNodeIdx("phmax")].stateValues
                 .text,
@@ -695,11 +699,11 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("ph2min")].stateValues
                 .text,
-        ).eq("Minima of h_2: ( 0, 0 )");
+        ).eq("Minima of h_2: (0, 0)");
         expect(
             stateVariables[await resolvePathToNodeIdx("ph2max")].stateValues
                 .text,
-        ).eq("Maxima of h_2: ( -0.1, 0.01 )");
+        ).eq("Maxima of h_2: (-0.1, 0.01)");
 
         expect(
             stateVariables[await resolvePathToNodeIdx("h")].stateValues.minima
@@ -791,19 +795,19 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("pkmin")].stateValues
                 .text,
-        ).eq("Minima of k: ( -2, 0 ), ( -1, 0 ), ( 1, 0 ), ( 2, 0 )");
+        ).eq("Minima of k: (-2, 0), (-1, 0), (1, 0), (2, 0)");
         expect(
             stateVariables[await resolvePathToNodeIdx("pkmax")].stateValues
                 .text,
-        ).eq("Maxima of k: ( 0, 1 )");
+        ).eq("Maxima of k: (0, 1)");
         expect(
             stateVariables[await resolvePathToNodeIdx("pk2min")].stateValues
                 .text,
-        ).eq("Minima of k_2: ( -2, 0 ), ( 2, 0 )");
+        ).eq("Minima of k_2: (-2, 0), (2, 0)");
         expect(
             stateVariables[await resolvePathToNodeIdx("pk2max")].stateValues
                 .text,
-        ).eq("Maxima of k_2: ( -1, 1 ), ( 0, 1 ), ( 1, 1 )");
+        ).eq("Maxima of k_2: (-1, 1), (0, 1), (1, 1)");
 
         expect(
             stateVariables[await resolvePathToNodeIdx("k")].stateValues.minima
@@ -1442,9 +1446,12 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         ).eqls([-203, 203]);
     });
 
-    it("ignore function pieces with non-numerical domain when evaluating numerically", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "ignore function pieces with non-numerical domain when evaluating numerically",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <piecewiseFunction name="f" symbolic="false">
       <function domain="[a,a]">1</function>
@@ -1462,13 +1469,17 @@ describe("Piecewise Function Tag Tests @group2", async () => {
     <p name="p10">$$f(10)</p>
     <p name="p11">$$f(11)</p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mef")].stateValues.latex,
-        ).eq(`f(x)= \\begin{cases}
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mef")].stateValues
+                    .latex,
+            ).eq(`f(x)= \\begin{cases}
     1 & \\text{if } x = a\\\\
     x & \\text{if } {s} < x < t\\\\
     \\frac{x^{2}}{10} & \\text{if } {1} \\le x < q\\\\
@@ -1476,52 +1487,58 @@ describe("Piecewise Function Tag Tests @group2", async () => {
     \\frac{x^{4}}{1000} & \\text{if } 8 \\le x \\le 10
 \\end{cases}`);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p7")].stateValues.text,
-        ).eq("NaN");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p8")].stateValues.text,
-        ).eq("4.1");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p9")].stateValues.text,
-        ).eq("6.56");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p10")].stateValues.text,
-        ).eq("10");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p11")].stateValues.text,
-        ).eq("NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p7")].stateValues
+                    .text,
+            ).eq("NaN");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p8")].stateValues
+                    .text,
+            ).eq("4.1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p9")].stateValues
+                    .text,
+            ).eq("6.56");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p10")].stateValues
+                    .text,
+            ).eq("10");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p11")].stateValues
+                    .text,
+            ).eq("NaN");
 
-        let f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        for (let i = -10; i <= 15; i++) {
-            if (i >= 8 && i <= 10) {
-                expect(f(i)).closeTo(i ** 4 / 1000, 1e-14);
-            } else {
-                expect(f(i)).eqls(NaN);
+            let f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            for (let i = -10; i <= 15; i++) {
+                if (i >= 8 && i <= 10) {
+                    expect(f(i)).closeTo(i ** 4 / 1000, 1e-14);
+                } else {
+                    expect(f(i)).eqls(NaN);
+                }
             }
-        }
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalMinimum,
-        ).eqls([8, f(8)]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalInfimum,
-        ).eqls([8, f(8)]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalMaximum,
-        ).eqls([10, f(10)]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalSupremum,
-        ).eqls([10, f(10)]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalMinimum,
+            ).eqls([8, f(8)]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalInfimum,
+            ).eqls([8, f(8)]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalMaximum,
+            ).eqls([10, f(10)]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalSupremum,
+            ).eqls([10, f(10)]);
+        },
+    );
 
-    it("use single point notation", async () => {
+    it("use single point notation", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -1531,8 +1548,8 @@ describe("Piecewise Function Tag Tests @group2", async () => {
       <function domain="(sin(5pi/2),3)">x^3/100</function>
     </piecewiseFunction>
     $f.extrema
-    $f.globalMaximum{styleNumber="2"}
-    $f.globalInfimum{styleNumber="3"}
+    $f.globalMaximum
+    $f.globalInfimum
     </graph>
     <me name="mef">f(x)=$f</me>
     `,
@@ -1586,9 +1603,12 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         ).eqls([1, 1 / 100]);
     });
 
-    it("global extrema, find single points from gaps", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "global extrema, find single points from gaps",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <piecewiseFunction name="f" domain="(-5,5)">
       <function domain="(-1,0.1)">3</function>
@@ -1597,71 +1617,78 @@ describe("Piecewise Function Tag Tests @group2", async () => {
       <function domain="(-6,Infinity)">-2-(x+4)^2</function>
     </piecewiseFunction>
     $f.extrema
-    $f.globalMaximum{styleNumber="2"}
-    $f.globalInfimum{styleNumber="3"}
+    $f.globalMaximum
+    $f.globalInfimum
     </graph>
     <me name="mef">f(x)=$f</me>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mef")].stateValues.latex,
-        ).eq(`f(x)= \\begin{cases}
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mef")].stateValues
+                    .latex,
+            ).eq(`f(x)= \\begin{cases}
     3 & \\text{if } -1 < x < 0.1\\\\
     \\frac{1}{x} - 1 & \\text{if } 3 < x < 4 \\text{ or }4 < x < 5\\\\
     -2 - \\left(x + 4\\right)^{2} & \\text{if } -6 < x \\le -1 \\text{ or }0.1 \\le x \\le 3 \\text{ or }x = 4 \\text{ or }x \\ge 5
 \\end{cases}`);
 
-        let f =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .numericalfs[0];
-        expect(f(-5)).eqls(NaN);
-        expect(f(-4.999)).closeTo(-2 - 0.999 ** 2, 1e-14);
-        expect(f(-1)).eq(-2 - 3 ** 2);
-        expect(f(-0.999)).eq(3);
-        expect(f(0.0999)).eq(3);
-        expect(f(0.1)).eq(-2 - 4.1 ** 2);
-        expect(f(3)).eq(-2 - 7 ** 2);
-        expect(f(3.001)).eq(1 / 3.001 - 1);
-        expect(f(3.999)).eq(1 / 3.999 - 1);
-        expect(f(4)).eq(-2 - 8 ** 2);
-        expect(f(4.001)).eq(1 / 4.001 - 1);
-        expect(f(4.999)).eq(1 / 4.999 - 1);
-        expect(f(5)).eqls(NaN);
+            let f =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .numericalfs[0];
+            expect(f(-5)).eqls(NaN);
+            expect(f(-4.999)).closeTo(-2 - 0.999 ** 2, 1e-14);
+            expect(f(-1)).eq(-2 - 3 ** 2);
+            expect(f(-0.999)).eq(3);
+            expect(f(0.0999)).eq(3);
+            expect(f(0.1)).eq(-2 - 4.1 ** 2);
+            expect(f(3)).eq(-2 - 7 ** 2);
+            expect(f(3.001)).eq(1 / 3.001 - 1);
+            expect(f(3.999)).eq(1 / 3.999 - 1);
+            expect(f(4)).eq(-2 - 8 ** 2);
+            expect(f(4.001)).eq(1 / 4.001 - 1);
+            expect(f(4.999)).eq(1 / 4.999 - 1);
+            expect(f(5)).eqls(NaN);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.maxima,
-        ).eqls([[-4, -2]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues.minima,
-        ).eqls([
-            [-1, -2 - 3 ** 2],
-            [3, -2 - 7 ** 2],
-            [4, -2 - 8 ** 2],
-        ]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalMaximum[0],
-        ).within(-1, -0.9);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalMaximum[1],
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalSupremum,
-        ).eqls([-1, 3]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalMinimum,
-        ).eqls([4, -2 - 8 ** 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                .globalInfimum,
-        ).eqls([4, -2 - 8 ** 2]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .maxima,
+            ).eqls([[-4, -2]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .minima,
+            ).eqls([
+                [-1, -2 - 3 ** 2],
+                [3, -2 - 7 ** 2],
+                [4, -2 - 8 ** 2],
+            ]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalMaximum[0],
+            ).within(-1, -0.9);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalMaximum[1],
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalSupremum,
+            ).eqls([-1, 3]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalMinimum,
+            ).eqls([4, -2 - 8 ** 2]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                    .globalInfimum,
+            ).eqls([4, -2 - 8 ** 2]);
+        },
+    );
 
     it("latex combines pieces", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1694,7 +1721,7 @@ describe("Piecewise Function Tag Tests @group2", async () => {
 \\end{cases}`);
     });
 
-    it("latex is marked forRenderer", async () => {
+    it("latex is marked forRenderer", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <piecewiseFunction name="f">
@@ -1723,10 +1750,10 @@ describe("Piecewise Function Tag Tests @group2", async () => {
     </piecewiseFunction>
     </function>
     $f.extrema
-    $f.globalSupremum{styleNumber="2"}
-    $f.globalMaximum{styleNumber="3"}
-    $f.globalInfimum{styleNumber="4"}
-    $f.globalMinimum{styleNumber="5"}
+    $f.globalSupremum
+    $f.globalMaximum
+    $f.globalInfimum
+    $f.globalMinimum
     </graph>
     <me name="mef">f(x)=$f</me>
     `,
@@ -1776,9 +1803,12 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         ).eqls([-4, -3]);
     });
 
-    it("extrema of piecewise functions with piecewise function children", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extrema of piecewise functions with piecewise function children",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <piecewiseFunction name="f1">
         <function domain="(-Infinity,0)">0</function>
@@ -1804,86 +1834,94 @@ describe("Piecewise Function Tag Tests @group2", async () => {
       $f3.extrema
     </graph>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let f2 =
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues
-                .numericalfs[0];
+            let f2 =
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .numericalfs[0];
 
-        expect(f2(-4)).eq(-1 / 4);
-        expect(f2(-3)).eq(-1 / 3);
-        expect(f2(-2)).eq(0);
-        expect(f2(-1)).eq(0);
-        expect(f2(0)).eq(0);
-        expect(f2(1)).eq(1);
-        expect(f2(2)).eq(4);
-        expect(f2(3)).eq(1 / 3);
-        expect(f2(4)).eq(1 / 4);
+            expect(f2(-4)).eq(-1 / 4);
+            expect(f2(-3)).eq(-1 / 3);
+            expect(f2(-2)).eq(0);
+            expect(f2(-1)).eq(0);
+            expect(f2(0)).eq(0);
+            expect(f2(1)).eq(1);
+            expect(f2(2)).eq(4);
+            expect(f2(3)).eq(1 / 3);
+            expect(f2(4)).eq(1 / 4);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues.maxima,
-        ).eqls([[2, 4]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues.minima,
-        ).eqls([[-3, -1 / 3]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues
-                .globalMaximum,
-        ).eqls([2, 4]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues
-                .globalSupremum,
-        ).eqls([2, 4]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues
-                .globalMinimum,
-        ).eqls([-3, -1 / 3]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f2")].stateValues
-                .globalInfimum,
-        ).eqls([-3, -1 / 3]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .maxima,
+            ).eqls([[2, 4]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .minima,
+            ).eqls([[-3, -1 / 3]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .globalMaximum,
+            ).eqls([2, 4]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .globalSupremum,
+            ).eqls([2, 4]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .globalMinimum,
+            ).eqls([-3, -1 / 3]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f2")].stateValues
+                    .globalInfimum,
+            ).eqls([-3, -1 / 3]);
 
-        let f3 =
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues
-                .numericalfs[0];
+            let f3 =
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .numericalfs[0];
 
-        expect(f3(-4)).eq(0);
-        expect(f3(0)).eq(0);
-        expect(f3(0.5)).eq(0.25);
-        expect(f3(1)).eq(7);
-        expect(f3(1.5)).eq(6.5);
-        expect(f3(2)).eq(4);
-        expect(f3(3)).eq(9);
-        expect(f3(4)).eq(9 * Math.exp(-1));
+            expect(f3(-4)).eq(0);
+            expect(f3(0)).eq(0);
+            expect(f3(0.5)).eq(0.25);
+            expect(f3(1)).eq(7);
+            expect(f3(1.5)).eq(6.5);
+            expect(f3(2)).eq(4);
+            expect(f3(3)).eq(9);
+            expect(f3(4)).eq(9 * Math.exp(-1));
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues.maxima,
-        ).eqls([
-            [1, 7],
-            [3, 9],
-        ]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues.minima,
-        ).eqls([[2, 4]]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues
-                .globalMaximum,
-        ).eqls([3, 9]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues
-                .globalSupremum,
-        ).eqls([3, 9]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues
-                .globalMinimum[1],
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("f3")].stateValues
-                .globalInfimum[1],
-        ).eq(0);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .maxima,
+            ).eqls([
+                [1, 7],
+                [3, 9],
+            ]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .minima,
+            ).eqls([[2, 4]]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .globalMaximum,
+            ).eqls([3, 9]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .globalSupremum,
+            ).eqls([3, 9]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .globalMinimum[1],
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("f3")].stateValues
+                    .globalInfimum[1],
+            ).eq(0);
+        },
+    );
 
     it("avoidScientificNotation in piecewise function latex", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1915,5 +1953,101 @@ describe("Piecewise Function Tag Tests @group2", async () => {
         expect(f1Latex).match(/10\^{-12}|10\^{21}/);
         expect(f2Latex).contain("0.000000000007");
         expect(f2Latex).contain("2000000000000000000000");
+    });
+
+    it("a piece's maxima are as exact as its minima", async () => {
+        // The maximum hunt is the minimum hunt on a negated formula, and each
+        // piece of a piecewise function is negated separately. Rebuilding the
+        // negation from `.tree` sends every non-integer coefficient through an
+        // f64 — the engine holds `5.1` exactly, as `51/10` — and
+        // `critical_points` declines a formula with one inexact coefficient,
+        // so the piece's maxima fell back to bracketing while its minima kept
+        // the exact roots. Measured: `9.731226447456773` against the exact
+        // `9.731224303522758`, an error of 2e-6.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <piecewiseFunction name="f">
+      <function domain="(-20,20)">(x+8)(x-8)/((x-2)(x+4)(x-5.1)^2)</function>
+    </piecewiseFunction>
+    `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+        let fState =
+            stateVariables[await resolvePathToNodeIdx("f")].stateValues;
+
+        // From `critical_points` on the piece's formula.
+        expect(fState.minima.map((p: number[]) => p[0])).toEqual([
+            -2.28205595296559,
+        ]);
+        let maximaLocations = [
+            -11.681167550861327, 3.2319992003041587, 9.731224303522758,
+        ];
+        expect(fState.maxima.length).eq(maximaLocations.length);
+        for (let [i, loc] of maximaLocations.entries()) {
+            expect(fState.maxima[i][0]).closeTo(loc, 1e-12);
+        }
+    });
+
+    it("evaluates numerically by default", async () => {
+        // A piecewise function has no symbolic form (its `symbolicfs` return
+        // a blank), so it must not be symbolic unless the author asks.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <piecewiseFunction name="f">
+      <function domain="[0,34.9]">0</function>
+      <function domain="[0,36.7]">1</function>
+      <function domain="[0,100]">5</function>
+    </piecewiseFunction>
+
+    <!-- Same function, with domain endpoints computed from a sort -->
+    <sort name="sorted">
+      <number>36.7</number><number>34.9</number><number>100</number>
+    </sort>
+    <piecewiseFunction name="fc">
+      <function domain="[0,$sorted[1]]">0</function>
+      <function domain="[0,$sorted[2]]">1</function>
+      <function domain="[0,$sorted[3]]">5</function>
+    </piecewiseFunction>
+
+    <piecewiseFunction name="fs" symbolic="true">
+      <function domain="[0,34.9]">0</function>
+      <function domain="[0,100]">5</function>
+    </piecewiseFunction>
+
+    <p name="p1">$$f(50)</p>
+    <p name="p2"><evaluate function="$f" input="50"/></p>
+    <number name="n">$$f(50)</number>
+    <function name="g">5-$$f(100-x)</function>
+    <p name="pg">$$g(50)</p>
+
+    <p name="pc1">$$fc(35)</p>
+    <p name="pc2"><evaluate function="$fc" input="50"/></p>
+    <number name="nc">$$fc(10)</number>
+
+    <p name="ps">$$fs(50)</p>
+    <boolean name="fSymbolic">$f.symbolic</boolean>
+    <boolean name="fsSymbolic">$fs.symbolic</boolean>
+    `,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        async function sv(name: string) {
+            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+        }
+
+        expect((await sv("p1")).text).eq("5");
+        expect((await sv("p2")).text).eq("5");
+        expect((await sv("n")).value).eq(5);
+        expect((await sv("pg")).text).eq("0");
+
+        expect((await sv("pc1")).text).eq("1");
+        expect((await sv("pc2")).text).eq("5");
+        expect((await sv("nc")).value).eq(0);
+
+        // An explicit `symbolic="true"` keeps the blank symbolic evaluation.
+        expect((await sv("ps")).text).eq("＿");
+        expect((await sv("fSymbolic")).value).eq(false);
+        expect((await sv("fsSymbolic")).value).eq(true);
     });
 });

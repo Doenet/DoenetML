@@ -16,6 +16,13 @@
         },
         "./style.css": {
             "import": "./dist/style.css"
+        },
+        "./mathquill": {
+            "import": "./dist/mathquill.js",
+            "types": "./dist/mathquill.d.ts"
+        },
+        "./mathquill.css": {
+            "import": "./dist/mathquill/mathquill.css"
         }
     },
     "scripts": {
@@ -35,6 +42,7 @@
                 "src/**/*.tsx",
                 "src/**/*.jsx",
                 "src/**/*.css",
+                "src/mathquill/fonts/**",
                 "tsconfig.json"
             ],
             "output": [
@@ -42,7 +50,8 @@
                 "dist/**/*.map",
                 "dist/**/*.d.ts",
                 "dist/**/*.css",
-                "dist/**/*.json"
+                "dist/**/*.json",
+                "dist/mathquill/**"
             ]
         }
     },

@@ -5,13 +5,16 @@ import {
     appliedFunctionSymbolsDefault,
     textToMathFactory,
     numberToMathExpression,
+    isNumericConstant,
 } from "./math";
 import { createInputStringFromChildren } from "./parseMath";
+import { MISSING_TEXT, textIsBlank, textIsMissing } from "./missing";
 
 const appliedFunctionSymbolsWithBooleanOperators = [
     ...appliedFunctionSymbolsDefault,
     "isnumber",
     "isinteger",
+    "isblank",
 ];
 
 var fromTextUnsplit = textToMathFactory({
@@ -64,18 +67,16 @@ export function buildParsedExpression({
     for (let child of dependencyValues.allChildren) {
         if (typeof child !== "string") {
             let code = codePre + subnum;
-            if (
-                !(
-                    componentInfoObjects.isInheritedComponentType({
-                        inheritedComponentType: child.componentType,
-                        baseComponentType: "math",
-                    }) ||
-                    componentInfoObjects.isInheritedComponentType({
-                        inheritedComponentType: child.componentType,
-                        baseComponentType: "number",
-                    })
-                )
-            ) {
+            if (!(
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: child.componentType,
+                    baseComponentType: "math",
+                }) ||
+                componentInfoObjects.isInheritedComponentType({
+                    inheritedComponentType: child.componentType,
+                    baseComponentType: "number",
+                })
+            )) {
                 nonMathCodes.push(code);
             }
 
@@ -129,6 +130,7 @@ export function returnChildrenByCodeStateVariableDefinitions() {
                     "fractionSatisfied",
                     "unordered",
                     "inUnorderedList",
+                    "valueMissing",
                 ],
                 variablesOptional: true,
             },
@@ -151,7 +153,21 @@ export function returnChildrenByCodeStateVariableDefinitions() {
                 // a math, text, or boolean
                 let code = codePre + subnum;
 
-                if (
+                if (child.stateValues.valueMissing) {
+                    // A value reference with nothing to read (an index past
+                    // the end of a list, a `<choiceInput>`'s `selectedIndex`
+                    // before a choice) is a blank math, whatever type it
+                    // presents as, as the copy it replaced made one here. Its
+                    // own empty value (`NaN`, `""`, `false`) would compare
+                    // equal to another missing value and to a blank input.
+                    mathChildrenByCode[code] = {
+                        componentType: "math",
+                        stateValues: {
+                            value: me.fromAst("\uff3f"),
+                            valueMissing: true,
+                        },
+                    };
+                } else if (
                     componentInfoObjects.isInheritedComponentType({
                         inheritedComponentType: child.componentType,
                         baseComponentType: "math",
@@ -198,6 +214,165 @@ export function returnChildrenByCodeStateVariableDefinitions() {
     };
 
     return stateVariableDefinitions;
+}
+
+/** The operators that compare two values, a chain (`lts`, `gts`) included. */
+export const COMPARISON_OPERATORS = new Set([
+    "=",
+    "ne",
+    "<",
+    ">",
+    "le",
+    "ge",
+    "lts",
+    "gts",
+    "in",
+    "notin",
+    "subset",
+    "notsubset",
+    "superset",
+    "notsuperset",
+]);
+
+/**
+ * The negated relations, each the negation of its relation (VALUES-1.3):
+ * `≠` is `not =`, `notin` `not (in)`, `notsubset` `not (subset)`,
+ * `notsuperset` `not (superset)`.
+ */
+const NEGATED_RELATIONS = new Set(["ne", "notin", "notsubset", "notsuperset"]);
+
+/**
+ * Whether the operand `tree` of a comparison holds a blank (VALUES-1.3, VALUES-1.2): a
+ * child that is missing (a reference that names nothing, which
+ * `returnChildrenByCodeStateVariableDefinitions` makes a blank math), a math
+ * or text that is `＿` (an input left blank, a response not yet given, a
+ * math that doesn't parse), or `＿` written. An empty text is the empty
+ * string, not a blank (VALUES-2.4): `"" = ""` is true. A math or text
+ * holding a blank part (`x + ＿`, `x ＿ y`) is not blank (VALUES-1.2): it is
+ * compared by its value, in which the blank equals nothing. A blank equals
+ * nothing, and a comparison with it is otherwise `false` (`evaluateLogic`),
+ * so `＿ = 1`, `＿ < 1` and `＿ in A` are `false`, while a negated relation
+ * is the negation of its relation (VALUES-1.3): `＿ != 1` is `true`, as
+ * `not (＿ = 1)` is, and so is `＿ notin A`.
+ */
+function operandHoldsBlank(tree, dependencyValues) {
+    if (typeof tree === "string") {
+        const mathChild = dependencyValues.mathChildrenByCode?.[tree];
+        if (mathChild) {
+            // a math holding a blank part (`x + ＿`) is compared by its
+            // value, in which the blank equals nothing (VALUES-1.2), so one with
+            // other parts can match in part (`matchPartial`)
+            return (
+                Boolean(mathChild.stateValues.valueMissing) ||
+                mathChild.stateValues.value?.tree === MISSING_TEXT
+            );
+        }
+        const numberChild = dependencyValues.numberChildrenByCode?.[tree];
+        if (numberChild) {
+            return Boolean(numberChild.stateValues.valueMissing);
+        }
+        const textChild = dependencyValues.textChildrenByCode?.[tree];
+        if (textChild) {
+            // a text holding a blank part (`x ＿ y`) is compared by its
+            // value, in which the blank equals nothing (the text branch of
+            // `evaluateLogic`), as a math holding one is
+            // an empty text is the empty string, a value that equals
+            // itself, not a blank (VALUES-2.4)
+            return (
+                Boolean(textChild.stateValues.valueMissing) ||
+                textIsMissing(textChild.stateValues.value)
+            );
+        }
+        if (
+            dependencyValues.booleanChildrenByCode?.[tree] ||
+            dependencyValues.otherChildrenByCode?.[tree]
+        ) {
+            // a boolean is never blank (VALUES-1.3)
+            return false;
+        }
+        return tree === MISSING_TEXT;
+    }
+    if (!Array.isArray(tree) || isLogicTree(tree) || isContainerTree(tree)) {
+        // logic in an operand (`$bi = ($b = 1)`) is true or false, never
+        // blank (VALUES-1.3); the entries of a list, tuple, vector, set, interval or
+        // matrix are compared one by one, a blank one equal to nothing, so
+        // one with a blank entry (`($p1, $p2)` with `p2` empty) is a math
+        // holding a blank part, and can match in part (`matchPartial`)
+        return false;
+    }
+    return tree.slice(1).some((x) => operandHoldsBlank(x, dependencyValues));
+}
+
+const CONTAINER_OPERATORS = new Set([
+    "list",
+    "tuple",
+    "vector",
+    "altvector",
+    "set",
+    "interval",
+    "array",
+    "matrix",
+]);
+
+/**
+ * Whether `tree` is a container (`["list", …]`, `["tuple", …]`, …),
+ * compared entry by entry.
+ */
+function isContainerTree(tree) {
+    return Array.isArray(tree) && CONTAINER_OPERATORS.has(tree[0]);
+}
+
+/**
+ * Whether `tree` is logic, whose value is true or false: a comparison, a
+ * connective, or a test (`isnumber`, `isinteger`, `isblank`).
+ */
+function isLogicTree(tree) {
+    const [operator, ...operands] = tree;
+    return (
+        COMPARISON_OPERATORS.has(operator) ||
+        operator === "and" ||
+        operator === "or" ||
+        operator === "not" ||
+        (operator === "apply" &&
+            ["isnumber", "isinteger", "isblank"].includes(operands[0]))
+    );
+}
+
+/**
+ * Whether the operand `tree` of `isblank()` is wholly blank (VALUES-2.5): a child that is missing, a math that is `＿`, a number with no value
+ * because it is computed from a blank (`valueMissing`), an empty text or one
+ * that is `＿`, or `＿` written. A math or text holding a blank part
+ * (`x + ＿`, `x ＿ y`) is not blank, and a boolean never is.
+ */
+function operandIsBlank(tree, dependencyValues) {
+    if (typeof tree !== "string") {
+        return false;
+    }
+    const mathChild = dependencyValues.mathChildrenByCode?.[tree];
+    if (mathChild) {
+        return (
+            Boolean(mathChild.stateValues.valueMissing) ||
+            mathChild.stateValues.value?.tree === MISSING_TEXT
+        );
+    }
+    const numberChild = dependencyValues.numberChildrenByCode?.[tree];
+    if (numberChild) {
+        return Boolean(numberChild.stateValues.valueMissing);
+    }
+    const textChild = dependencyValues.textChildrenByCode?.[tree];
+    if (textChild) {
+        return (
+            Boolean(textChild.stateValues.valueMissing) ||
+            textIsBlank(textChild.stateValues.value)
+        );
+    }
+    if (
+        dependencyValues.booleanChildrenByCode?.[tree] ||
+        dependencyValues.otherChildrenByCode?.[tree]
+    ) {
+        return false;
+    }
+    return tree === MISSING_TEXT;
 }
 
 export function evaluateLogic({
@@ -270,7 +445,10 @@ export function evaluateLogic({
                 }
             }
         } else if (typeof logicTree === "number") {
-            return logicTree === 0 ? 0 : 1;
+            // A number where logic is wanted (`<boolean>not 1</boolean>`,
+            // `hide="1"`) is a type mix, a blank in its place (VALUES-1.4, `doenet-w0203` at load, `booleanNumberMixAtLoad.ts`), which
+            // is not true (VALUES-1.3): `not 1` is `true`, `1 or true` `true`.
+            return 0;
         }
 
         return valueOnInvalid;
@@ -333,6 +511,29 @@ export function evaluateLogic({
     }
 
     findTypes(operands);
+
+    // `isblank(x)`: whether `x` is wholly blank, never blank itself (VALUES-2.5).
+    if (operator === "apply" && operands[0] === "isblank") {
+        return operands.length === 2 &&
+            operandIsBlank(operands[1], dependencyValues)
+            ? 1
+            : 0;
+    }
+
+    // A blank equals nothing (VALUES-1.2), so a comparison with a blank operand is
+    // false (VALUES-1.3: logic over a blank is two-valued), and a negated relation
+    // (`≠`, `notin`, `notsubset`, `notsuperset`), the negation of its
+    // relation, is true (VALUES-1.3), unless blanks are matched
+    // (`matchBlanks`), when a blank equals a blank and is compared by value.
+    // The answer, not the condition, keeps an answer with nothing entered
+    // from earning credit (`Award`, ANSWERS-1.9).
+    if (
+        COMPARISON_OPERATORS.has(operator) &&
+        !dependencyValues.matchBlanks &&
+        operands.some((operand) => operandHoldsBlank(operand, dependencyValues))
+    ) {
+        return NEGATED_RELATIONS.has(operator) ? 1 : 0;
+    }
 
     let replaceMath = function (tree) {
         if (typeof tree === "string") {
@@ -521,14 +722,12 @@ export function evaluateLogic({
             return fraction_equal === 0 ? 1 : 0;
         } else if (operator === "in" || operator === "notin") {
             let boolean1 = operands[0];
-            if (
-                !(
-                    operands.length === 2 &&
-                    typeof boolean1 === "boolean" &&
-                    Array.isArray(operands[1]) &&
-                    operands[1].every((b) => typeof b === "boolean")
-                )
-            ) {
+            if (!(
+                operands.length === 2 &&
+                typeof boolean1 === "boolean" &&
+                Array.isArray(operands[1]) &&
+                operands[1].every((b) => typeof b === "boolean")
+            )) {
                 return valueOnInvalid;
             }
 
@@ -558,15 +757,13 @@ export function evaluateLogic({
                 booleanList2 = [booleanList2];
             }
 
-            if (
-                !(
-                    operands.length === 2 &&
-                    Array.isArray(booleanList1) &&
-                    booleanList1.every((b) => typeof b === "boolean") &&
-                    Array.isArray(booleanList2) &&
-                    booleanList2.every((b) => typeof b === "boolean")
-                )
-            ) {
+            if (!(
+                operands.length === 2 &&
+                Array.isArray(booleanList1) &&
+                booleanList1.every((b) => typeof b === "boolean") &&
+                Array.isArray(booleanList2) &&
+                booleanList2.every((b) => typeof b === "boolean")
+            )) {
                 return valueOnInvalid;
             }
 
@@ -636,6 +833,20 @@ export function evaluateLogic({
             operands = operands.map((x) => replaceTextAndFindUnordered(x));
         } catch (e) {
             return valueOnInvalid;
+        }
+
+        if (!dependencyValues.matchBlanks) {
+            // A blank part of a text (`x ＿ y`) equals nothing (VALUES-1.2, VALUES-1.3),
+            // not even a blank in another text: each operand's blanks are
+            // made its own, so the rest of the text is still compared
+            // (`matchPartial`) and `x ＿ y != hello` is true.
+            const ownBlanks = (x, ind) =>
+                Array.isArray(x)
+                    ? x.map((y) => ownBlanks(y, ind))
+                    : typeof x === "string"
+                      ? x.replaceAll(MISSING_TEXT, `${MISSING_TEXT}${ind}`)
+                      : x;
+            operands = operands.map(ownBlanks);
         }
 
         let unorderedCompare = dependencyValues.unorderedCompare;
@@ -758,15 +969,13 @@ export function evaluateLogic({
                 textList2 = [textList2];
             }
 
-            if (
-                !(
-                    operands.length === 2 &&
-                    Array.isArray(textList1) &&
-                    textList1.every((b) => typeof b === "string") &&
-                    Array.isArray(textList2) &&
-                    textList2.every((b) => typeof b === "string")
-                )
-            ) {
+            if (!(
+                operands.length === 2 &&
+                Array.isArray(textList1) &&
+                textList1.every((b) => typeof b === "string") &&
+                Array.isArray(textList2) &&
+                textList2.every((b) => typeof b === "string")
+            )) {
                 return valueOnInvalid;
             }
 
@@ -1017,9 +1226,9 @@ export function evaluateLogic({
 
         // since single lists are indistinguishable from singletons,
         // turn single values into lists
-        if (
-            !(Array.isArray(set_tree) && ["set", "list"].includes(set_tree[0]))
-        ) {
+        if (!(
+            Array.isArray(set_tree) && ["set", "list"].includes(set_tree[0])
+        )) {
             set_tree = ["list", set_tree];
         }
 
@@ -1140,20 +1349,14 @@ export function evaluateLogic({
         // since single lists are indistinguishable from singletons,
         // turn single values into lists
 
-        if (
-            !(
-                Array.isArray(set1_tree) &&
-                ["set", "list"].includes(set1_tree[0])
-            )
-        ) {
+        if (!(
+            Array.isArray(set1_tree) && ["set", "list"].includes(set1_tree[0])
+        )) {
             set1_tree = ["list", set1_tree];
         }
-        if (
-            !(
-                Array.isArray(set2_tree) &&
-                ["set", "list"].includes(set2_tree[0])
-            )
-        ) {
+        if (!(
+            Array.isArray(set2_tree) && ["set", "list"].includes(set2_tree[0])
+        )) {
             set2_tree = ["list", set2_tree];
         }
 
@@ -1199,7 +1402,7 @@ export function evaluateLogic({
     let numberOperands = mathOperands.map((x) =>
         x.simplify().evaluate_to_constant(),
     );
-    if (numberOperands.some((x) => Number.isNaN(x))) {
+    if (!numberOperands.every(isNumericConstant)) {
         return 0;
     }
 

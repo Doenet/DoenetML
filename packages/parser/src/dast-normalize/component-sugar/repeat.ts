@@ -1,5 +1,9 @@
 import { DastElement, DastElementContent } from "../../types";
-import { groupTextAndReferencesBySpacesOutsideParens } from "./utils/lists";
+import {
+    groupTextAndReferencesIntoListEntries,
+    listBracketsUnmatchedError,
+} from "./utils/lists";
+import { isWrittenWithExtend } from "./utils/extend";
 
 /**
  * Two transformations to the repeat children are made
@@ -23,6 +27,10 @@ import { groupTextAndReferencesBySpacesOutsideParens } from "./utils/lists";
  *   </_repeatSetup>
  * </repeat>
  * ```
+ *
+ * A `<repeat extend>` is left as written, so that a `valueName` or
+ * `indexName` written on it is reported as an attribute it cannot change,
+ * not also as a child (`isWrittenWithExtend`).
  */
 export function repeatSugar(node: DastElement) {
     if (node.name !== "repeat" && node.name !== "repeatForSequence") {
@@ -30,6 +38,10 @@ export function repeatSugar(node: DastElement) {
         throw Error(
             "Repeat sugar can only be applied to a `<repeat>` or a `<repeatForSequence>`",
         );
+    }
+
+    if (isWrittenWithExtend(node)) {
+        return;
     }
 
     let setupChildren: DastElementContent[] = [];
@@ -77,16 +89,6 @@ export function repeatSugar(node: DastElement) {
         }
     }
 
-    if (setupChildren.length > 0) {
-        node.children.push({
-            type: "element",
-            name: "_repeatSetup",
-            children: setupChildren,
-            attributes: {},
-            source_doc: node.source_doc,
-        });
-    }
-
     if (node.name === "repeat") {
         let type = "math";
         if (node.attributes.type) {
@@ -101,7 +103,7 @@ export function repeatSugar(node: DastElement) {
 
         if (node.attributes.for) {
             const attrChildren = node.attributes.for.children;
-            const groupResult = groupTextAndReferencesBySpacesOutsideParens({
+            const groupResult = groupTextAndReferencesIntoListEntries({
                 children: attrChildren,
                 componentType: type,
                 wrapSingleNonTextNodes: false,
@@ -109,7 +111,27 @@ export function repeatSugar(node: DastElement) {
 
             if (groupResult.success) {
                 node.attributes.for.children = groupResult.newChildren;
+                if (groupResult.unmatchedBrackets) {
+                    // reported from the setup, which is not repeated
+                    setupChildren.push(
+                        listBracketsUnmatchedError(
+                            node,
+                            type === "text",
+                            node.attributes.for.position,
+                        ),
+                    );
+                }
             }
         }
+    }
+
+    if (setupChildren.length > 0) {
+        node.children.push({
+            type: "element",
+            name: "_repeatSetup",
+            children: setupChildren,
+            attributes: {},
+            source_doc: node.source_doc,
+        });
     }
 }

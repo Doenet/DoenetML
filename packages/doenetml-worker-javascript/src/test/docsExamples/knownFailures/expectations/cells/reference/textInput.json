@@ -1,0 +1,7 @@
+{
+    "reference/textInput.mdx#089a6f3eb8": {
+        "ref": "#5180",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"anchor=\\\"$userAnchor\\\"\""]
+    }
+}

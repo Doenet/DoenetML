@@ -1,4 +1,5 @@
 import TextComponent from "./Text";
+import { MISSING_TEXT } from "../utils/missing";
 
 export default class Latex extends TextComponent {
     static componentType = "latex";
@@ -31,7 +32,9 @@ export default class Latex extends TextComponent {
             mathTextLikeChildren: {
                 dependencyType: "child",
                 childGroups: ["textLike"],
-                variableNames: ["text", "latex"],
+                // a missing child reads as a blank, `＿`, as in a `<text>`
+                // (VALUES-1.2)
+                variableNames: ["text", "latex", "valueMissing"],
                 variablesOptional: true,
             },
         });
@@ -54,6 +57,8 @@ export default class Latex extends TextComponent {
                     if (comptrim) {
                         pieces.push(comptrim);
                     }
+                } else if (comp.stateValues.valueMissing) {
+                    pieces.push(MISSING_TEXT);
                 } else if (comp.stateValues.latex !== undefined) {
                     let latex = comp.stateValues.latex.trim();
                     if (latex) {
@@ -83,12 +88,12 @@ export default class Latex extends TextComponent {
                     success: true,
                     instructions: [
                         {
-                            setDependency: "textLikeChildren",
+                            setDependency: "mathTextLikeChildren",
                             desiredValue: desiredStateVariableValues.value,
                             childIndex: 0,
                             variableIndex:
-                                dependencyValues.textLikeChildren[0].stateValues
-                                    ?.latex === undefined
+                                dependencyValues.mathTextLikeChildren[0]
+                                    .stateValues?.latex === undefined
                                     ? 0
                                     : 1,
                         },

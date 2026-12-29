@@ -1,13 +1,26 @@
 import InlineComponent from "./abstract/InlineComponent";
 import {
-    evaluateLogic,
     buildParsedExpression,
     returnChildrenByCodeStateVariableDefinitions,
 } from "../utils/booleanLogic";
 import { returnSimplifyExpandOnCompareWarning } from "../utils/answer";
+import { booleanValueFromCodes } from "../utils/valueFunctions/boolean";
+import { booleanFromWord, booleanWord } from "../utils/booleanWords";
+import {
+    contentTranslator,
+    returnContentLocaleDependencies,
+} from "../utils/contentLocale";
 
 export default class BooleanComponent extends InlineComponent {
     static componentType = "boolean";
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
+    static isValue = true;
+
+    // never blank: true or false, whatever it is computed from (VALUES-1.3,
+    // `BaseComponent.neverBlank`), here and in every tag that extends this
+    // one. A blank operand of its logic is not true (`not ＿` is `true`), and
+    // a comparison with one is `false` (`evaluateLogic`).
+    static neverBlank = true;
 
     static componentDocs = {
         summary: "A boolean value",
@@ -231,7 +244,6 @@ export default class BooleanComponent extends InlineComponent {
             public: true,
             shadowingInstructions: {
                 createComponentOfType: this.componentType,
-                attributesToShadow: ["fixed"],
             },
             forRenderer: true,
             hasEssential: true,
@@ -329,27 +341,17 @@ export default class BooleanComponent extends InlineComponent {
                             value: true,
                         },
                     };
-                } else if (dependencyValues.parsedExpression === null) {
-                    // if don't have parsed expression
-                    // (which could occur if have invalid form)
-                    // return false
-                    return {
-                        setValue: { value: false },
-                    };
                 }
 
-                // evaluate logic in parsedExpression
-
-                let canOverrideUnorderedCompare = usedDefault.unorderedCompare;
-
-                let fractionSatisfied = evaluateLogic({
-                    logicTree: dependencyValues.parsedExpression.tree,
-                    canOverrideUnorderedCompare,
-                    dependencyValues,
-                });
-
                 return {
-                    setValue: { value: fractionSatisfied === 1 },
+                    setValue: {
+                        value: booleanValueFromCodes({
+                            parsedExpression: dependencyValues.parsedExpression,
+                            childrenAndSettings: dependencyValues,
+                            canOverrideUnorderedCompare:
+                                usedDefault.unorderedCompare,
+                        }),
+                    },
                 };
             },
             inverseDefinition: function ({
@@ -411,7 +413,7 @@ export default class BooleanComponent extends InlineComponent {
 
         stateVariableDefinitions.text = {
             description:
-                'The boolean rendered as a text string ("true" or "false").',
+                'The boolean rendered as a text string ("true" or "false", in the document\'s language).',
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "text",
@@ -422,25 +424,28 @@ export default class BooleanComponent extends InlineComponent {
                     dependencyType: "stateVariable",
                     variableName: "value",
                 },
+                ...returnContentLocaleDependencies(),
             }),
             definition: function ({ dependencyValues }) {
                 return {
                     setValue: {
-                        text: dependencyValues.value ? "true" : "false",
+                        text: booleanWord(
+                            dependencyValues.value,
+                            contentTranslator(dependencyValues),
+                        ),
                     },
                 };
             },
-            inverseDefinition({ desiredStateVariableValues }) {
-                let desiredText = String(
+            inverseDefinition({
+                desiredStateVariableValues,
+                dependencyValues,
+            }) {
+                // Either spelling: the reader hands back the word they were
+                // shown, an author's own DoenetML hands back the syntax.
+                let desiredBoolean = booleanFromWord(
                     desiredStateVariableValues.text,
-                ).toLowerCase();
-
-                let desiredBoolean;
-                if (desiredText === "true") {
-                    desiredBoolean = true;
-                } else if (desiredText === "false") {
-                    desiredBoolean = false;
-                }
+                    contentTranslator(dependencyValues),
+                );
 
                 if (desiredBoolean !== undefined) {
                     return {

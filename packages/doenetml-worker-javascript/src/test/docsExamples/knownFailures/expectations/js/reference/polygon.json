@@ -1,0 +1,17 @@
+{
+    "reference/polygon.mdx#1668e9ee10": {
+        "ref": "#3797, #3949",
+        "reason": "the info that the count is blank is at the whole tag, not at to",
+        "fails": [
+            "no info at \"to=\\\"$n\\\"\"",
+            "unexpected info doenet-i0014 at \"<repeatForSequence"
+        ]
+    },
+    "reference/polygon.mdx#482335b312": {
+        "ref": "#4139, #3949",
+        "reason": "no info at a reflection a reader can have refused",
+        "fails": [
+            "no info at \"<callAction target=\\\"$poly2\\\" actionName=\\\"reflectPolygon\\\" triggerWhenObjectsClicked=\\\"$poly2\\\"/>\""
+        ]
+    }
+}

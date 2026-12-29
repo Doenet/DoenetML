@@ -1,5 +1,19 @@
 import BlockComponent from "./abstract/BlockComponent";
+import {
+    addChildrenToDynamicChild,
+    deleteChildrenFromDynamicChild,
+} from "../utils/dynamicChildren";
 import { returnListItemChildStateVariableDefinitions } from "../utils/listItemChild";
+import {
+    returnBorderValidValues,
+    returnHalignValidValues,
+    returnValignValidValues,
+} from "../utils/tabularAttributes";
+import { placeColumns } from "../utils/table";
+import { codedDiagnostic } from "../utils/diagnostics";
+
+/** The settings a `<column>` gives a column of a `<tabular>`. */
+const COLUMN_SETTINGS = ["width", "hAlign", "topBorder", "endBorder"];
 
 export default class Tabular extends BlockComponent {
     constructor(args) {
@@ -7,9 +21,13 @@ export default class Tabular extends BlockComponent {
 
         Object.assign(this.actions, {
             recordVisibilityChange: this.recordVisibilityChange.bind(this),
+            addChildren: this.addChildren.bind(this),
+            deleteChildren: this.deleteChildren.bind(this),
         });
     }
     static componentType = "tabular";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A simple tabular layout of cells",
@@ -49,165 +67,82 @@ export default class Tabular extends BlockComponent {
         //   public: true,
         //   forRenderer: true,
         // };
-        attributes.halign = {
+        attributes.hAlign = {
             description: "Default horizontal alignment for cells.",
             createComponentOfType: "text",
-            createStateVariable: "halign",
-            defaultValue: "left",
+            createStateVariable: "hAlign",
+            defaultValue: "start",
             public: true,
             toLowerCase: true,
-            validValues: [
-                {
-                    value: "left",
-                    description: "Left-align cell content.",
-                },
-                {
-                    value: "center",
-                    description: "Center cell content horizontally.",
-                },
-                {
-                    value: "right",
-                    description: "Right-align cell content.",
-                },
-                {
-                    value: "justify",
-                    description:
-                        "Justify cell content across the full cell width.",
-                },
-            ],
+            validValues: returnHalignValidValues(),
+            forRenderer: true,
         };
-        attributes.valign = {
+        attributes.vAlign = {
             description: "Default vertical alignment for cells.",
             createComponentOfType: "text",
-            createStateVariable: "valign",
+            createStateVariable: "vAlign",
             defaultValue: "middle",
             public: true,
             toLowerCase: true,
-            validValues: [
-                {
-                    value: "top",
-                    description: "Align cell content to the top.",
-                },
-                {
-                    value: "middle",
-                    description: "Center cell content vertically.",
-                },
-                {
-                    value: "bottom",
-                    description: "Align cell content to the bottom.",
-                },
-            ],
-        };
-        attributes.top = {
-            description: "Border style for the top edge of the layout.",
-            createComponentOfType: "text",
-            createStateVariable: "top",
-            defaultValue: "none",
-            public: true,
-            toLowerCase: true,
-            validValues: [
-                {
-                    value: "none",
-                    description: "Do not render a border.",
-                },
-                {
-                    value: "minor",
-                    description: "Render a thin border line.",
-                },
-                {
-                    value: "medium",
-                    description: "Render a medium-weight border line.",
-                },
-                {
-                    value: "major",
-                    description: "Render a thick border line.",
-                },
-            ],
+            validValues: returnValignValidValues(),
             forRenderer: true,
         };
-        attributes.left = {
-            description: "Border style for the left edge of the layout.",
+        attributes.topBorder = {
+            description: "Border style for the top edge of the layout.",
             createComponentOfType: "text",
-            createStateVariable: "left",
+            createStateVariable: "topBorder",
             defaultValue: "none",
             public: true,
             toLowerCase: true,
-            validValues: [
-                {
-                    value: "none",
-                    description: "Do not render a border.",
-                },
-                {
-                    value: "minor",
-                    description: "Render a thin border line.",
-                },
-                {
-                    value: "medium",
-                    description: "Render a medium-weight border line.",
-                },
-                {
-                    value: "major",
-                    description: "Render a thick border line.",
-                },
-            ],
+            validValues: returnBorderValidValues(),
+            forRenderer: true,
         };
-        attributes.bottom = {
+        attributes.startBorder = {
+            description:
+                "Border style for the leading edge of the layout: its left edge in a left-to-right document, its right edge in a right-to-left one.",
+            createComponentOfType: "text",
+            createStateVariable: "startBorder",
+            defaultValue: "none",
+            public: true,
+            toLowerCase: true,
+            validValues: returnBorderValidValues(),
+            forRenderer: true,
+        };
+        attributes.bottomBorder = {
             description: "Border style for the bottom edge of the layout.",
             createComponentOfType: "text",
-            createStateVariable: "bottom",
+            createStateVariable: "bottomBorder",
             defaultValue: "none",
             public: true,
             toLowerCase: true,
-            validValues: [
-                {
-                    value: "none",
-                    description: "Do not render a border.",
-                },
-                {
-                    value: "minor",
-                    description: "Render a thin border line.",
-                },
-                {
-                    value: "medium",
-                    description: "Render a medium-weight border line.",
-                },
-                {
-                    value: "major",
-                    description: "Render a thick border line.",
-                },
-            ],
+            validValues: returnBorderValidValues(),
+            forRenderer: true,
         };
-        attributes.right = {
-            description: "Border style for the right edge of the layout.",
+        attributes.endBorder = {
+            description:
+                "Border style for the trailing edge of the layout: its right edge in a left-to-right document, its left edge in a right-to-left one.",
             createComponentOfType: "text",
-            createStateVariable: "right",
+            createStateVariable: "endBorder",
             defaultValue: "none",
             public: true,
             toLowerCase: true,
-            validValues: [
-                {
-                    value: "none",
-                    description: "Do not render a border.",
-                },
-                {
-                    value: "minor",
-                    description: "Render a thin border line.",
-                },
-                {
-                    value: "medium",
-                    description: "Render a medium-weight border line.",
-                },
-                {
-                    value: "major",
-                    description: "Render a thick border line.",
-                },
-            ],
+            validValues: returnBorderValidValues(),
+            forRenderer: true,
         };
         return attributes;
     }
 
     static returnChildGroups() {
         return [
+            // PreTeXt writes the `<col>` elements ahead of the rows, and so
+            // does HTML with its `<colgroup>`, so the column group comes first
+            // here as well. A `<column>` can be written anywhere among the
+            // rows, though: where it lands depends only on its `colNum` and
+            // the `<column>`s before it (`placeColumns`), not on the rows.
+            {
+                group: "columns",
+                componentTypes: ["column"],
+            },
             {
                 group: "rows",
                 componentTypes: ["row"],
@@ -224,6 +159,193 @@ export default class Tabular extends BlockComponent {
                 listItemInlineAlignment: "flex-start",
             }),
         );
+
+        // The settings authored on the `<column>` children, indexed by the
+        // column each lands at (`placeColumns`: its `colNum`, or one past the
+        // previous `<column>`). It runs only through the last column a
+        // `<column>` lands at, and a column before that which no `<column>`
+        // lands at is `null`. Two `<column>`s that land at
+        // the same column are merged setting by setting, the later non-null
+        // value winning, and a setting the author left off is `null`.
+        // This is what a `<cell>` consults when it falls back to its column,
+        // so it deliberately does not depend on the rows — `columnSpecs`,
+        // below, is the padded version and would drag the row children into
+        // every cell's alignment computation.
+        stateVariableDefinitions.columnAttributes = {
+            returnDependencies: () => ({
+                columnChildren: {
+                    dependencyType: "child",
+                    childGroups: ["columns"],
+                    variableNames: [
+                        "colNum",
+                        "width",
+                        "hAlign",
+                        "topBorder",
+                        "endBorder",
+                    ],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { columnChildren } = dependencyValues;
+                const colIndices = placeColumns(columnChildren);
+                const columnAttributes = [];
+                for (const [i, column] of columnChildren.entries()) {
+                    const colIndex = colIndices[i];
+                    if (colIndex === null) {
+                        continue;
+                    }
+                    const previous = columnAttributes[colIndex];
+                    const merged = {};
+                    for (const setting of COLUMN_SETTINGS) {
+                        merged[setting] =
+                            column.stateValues[setting] ??
+                            previous?.[setting] ??
+                            null;
+                    }
+                    columnAttributes[colIndex] = merged;
+                }
+                // A hole would not survive serialization as one; spell it.
+                return {
+                    setValue: {
+                        columnAttributes: Array.from(
+                            columnAttributes,
+                            (entry) => entry ?? null,
+                        ),
+                    },
+                };
+            },
+        };
+
+        stateVariableDefinitions.numColumns = {
+            description:
+                "Number of columns in the tabular layout: the furthest column any column component lands at, or the furthest any single row reaches counting each cell's colSpan, whichever is larger.",
+            public: true,
+            shadowingInstructions: {
+                createComponentOfType: "integer",
+            },
+            forRenderer: true,
+            returnDependencies: () => ({
+                rowChildren: {
+                    dependencyType: "child",
+                    childGroups: ["rows"],
+                    variableNames: ["numColumns"],
+                },
+                columnAttributes: {
+                    dependencyType: "stateVariable",
+                    variableName: "columnAttributes",
+                },
+            }),
+            definition({ dependencyValues }) {
+                let numColumns = dependencyValues.columnAttributes.length;
+                for (const row of dependencyValues.rowChildren) {
+                    numColumns = Math.max(
+                        numColumns,
+                        row.stateValues.numColumns ?? 0,
+                    );
+                }
+                return { setValue: { numColumns } };
+            },
+        };
+
+        // `columnAttributes` padded out to one entry per column of the table.
+        // The padding is what lets the renderer emit a `<colgroup>` that lines
+        // up with the cells, and it is also what PreTeXt's guide asks for:
+        // "once there is one [`<col>`], then there needs to be as many as the
+        // number of columns of the table"
+        // (https://pretextbook.org/doc/guide/html/topic-tabular.html).
+        stateVariableDefinitions.columnSpecs = {
+            description:
+                "Per-column width, alignment, and border settings, one entry per column.",
+            forRenderer: true,
+            returnDependencies: () => ({
+                columnAttributes: {
+                    dependencyType: "stateVariable",
+                    variableName: "columnAttributes",
+                },
+                numColumns: {
+                    dependencyType: "stateVariable",
+                    variableName: "numColumns",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { columnAttributes, numColumns } = dependencyValues;
+                if (columnAttributes.length === 0) {
+                    // No `<column>` lands anywhere: stay out of the renderer's way
+                    // entirely rather than emitting a row of empty specs.
+                    return { setValue: { columnSpecs: [] } };
+                }
+                const columnSpecs = [];
+                for (let i = 0; i < numColumns; i++) {
+                    columnSpecs.push(
+                        columnAttributes[i] ??
+                            Object.fromEntries(
+                                COLUMN_SETTINGS.map((setting) => [
+                                    setting,
+                                    null,
+                                ]),
+                            ),
+                    );
+                }
+                return { setValue: { columnSpecs } };
+            },
+        };
+
+        // A `<tabular>` renders its rows, not its `<column>`s: a `<column>`
+        // contributes settings, which reach the renderer through
+        // `columnSpecs`. A `<tabular>` is built row by row, so the cells of a
+        // `<column>` are ignored, with a warning. The warning is a condition
+        // diagnostic, so it goes away once the column has no cells, as when
+        // they come from a `<conditionalContent>` that stops showing them.
+        stateVariableDefinitions.childIndicesToRender = {
+            returnDependencies: () => ({
+                allChildren: {
+                    dependencyType: "child",
+                    includeAllChildren: true,
+                },
+                columnChildren: {
+                    dependencyType: "child",
+                    childGroups: ["columns"],
+                    variableNames: ["prescribedCellsWithRowNum"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const columnIndices = new Set(
+                    dependencyValues.columnChildren.map(
+                        (column) => column.componentIdx,
+                    ),
+                );
+                const childIndicesToRender = [];
+                for (const [
+                    ind,
+                    child,
+                ] of dependencyValues.allChildren.entries()) {
+                    if (!columnIndices.has(child?.componentIdx)) {
+                        childIndicesToRender.push(ind);
+                    }
+                }
+
+                const conditionDiagnostics = [];
+                for (const column of dependencyValues.columnChildren) {
+                    if (
+                        column.stateValues.prescribedCellsWithRowNum.length > 0
+                    ) {
+                        conditionDiagnostics.push(
+                            codedDiagnostic({
+                                type: "warning",
+                                code: "doenet-w0266",
+                                position: column.position || undefined,
+                            }),
+                        );
+                    }
+                }
+
+                return {
+                    setValue: { childIndicesToRender },
+                    conditionDiagnostics,
+                };
+            },
+            markStale: () => ({ updateRenderedChildren: true }),
+        };
 
         // stateVariableDefinitions.numRows = {
         //   public: true,
@@ -493,6 +615,14 @@ export default class Tabular extends BlockComponent {
         // }
 
         return stateVariableDefinitions;
+    }
+
+    async addChildren(args) {
+        return await addChildrenToDynamicChild(this, args);
+    }
+
+    async deleteChildren(args) {
+        return await deleteChildrenFromDynamicChild(this, args);
     }
 
     recordVisibilityChange({ isVisible }) {

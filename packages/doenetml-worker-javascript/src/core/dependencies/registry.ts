@@ -2,7 +2,6 @@ import {
     StateVariableDependency,
     StateVariableFromUnresolvedPathDependency,
     MultipleStateVariablesDependency,
-    StateVariableComponentTypeDependency,
     StateVariableArraySizeDependency,
     RecursiveDependencyValuesDependency,
 } from "./stateVariableDependencies";
@@ -32,15 +31,24 @@ import {
     ShadowSourceDependency,
     UnlinkedCopySourceDependency,
     PrimaryShadowDependency,
+    ShadowInfoDependency,
 } from "./shadowDependencies";
 import {
     AdapterSourceStateVariableDependency,
     AdapterSourceDependency,
 } from "./adapterDependencies";
+import { ReferentDependency } from "./referentDependency";
+import { ComponentAtPathDependency } from "./componentAtPathDependency";
 import {
     CountAmongSiblingsDependency,
+    NearestPrecedingSiblingDependency,
     ValueDependency,
+    DecidedByDoenetMLDependency,
+    ContentDecidedByDoenetMLDependency,
     FlagDependency,
+    InitializeCountersDependency,
+    LocaleDependency,
+    TranslatorDependency,
 } from "./siblingAndValueDependencies";
 import {
     DoenetAttributeDependency,
@@ -73,7 +81,6 @@ export const dependencyTypeClasses: ReadonlyArray<DependencyClass> = [
     StateVariableDependency,
     StateVariableFromUnresolvedPathDependency,
     MultipleStateVariablesDependency,
-    StateVariableComponentTypeDependency,
     StateVariableArraySizeDependency,
     RecursiveDependencyValuesDependency,
     ComponentIdentityDependency,
@@ -86,6 +93,8 @@ export const dependencyTypeClasses: ReadonlyArray<DependencyClass> = [
     ReplacementDependency,
     RefResolutionIndexDependencies,
     RefResolutionDependency,
+    ReferentDependency,
+    ComponentAtPathDependency,
     AttributeRefResolutions,
     ComponentsReferencingAttributeDependency,
     StringsFromReferenceAttribute,
@@ -96,11 +105,18 @@ export const dependencyTypeClasses: ReadonlyArray<DependencyClass> = [
     ShadowSourceDependency,
     UnlinkedCopySourceDependency,
     PrimaryShadowDependency,
+    ShadowInfoDependency,
     AdapterSourceStateVariableDependency,
     AdapterSourceDependency,
     CountAmongSiblingsDependency,
+    NearestPrecedingSiblingDependency,
     ValueDependency,
+    DecidedByDoenetMLDependency,
+    ContentDecidedByDoenetMLDependency,
     FlagDependency,
+    InitializeCountersDependency,
+    LocaleDependency,
+    TranslatorDependency,
     DoenetAttributeDependency,
     ExtendingDependency,
     AttributePrimitiveDependency,

@@ -1,12 +1,20 @@
+import { returnGraphicalStyleDescriptionDefinitions } from "@doenet/utils";
 import {
     returnNumberDisplayAttributeComponentShadowing,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
-import { returnGraphControlOrderAttribute } from "../utils/graphical";
+import {
+    allFinite,
+    returnGraphControlOrderAttribute,
+} from "../utils/graphical";
 import Curve from "./Curve";
 import GraphicalComponent from "./abstract/GraphicalComponent";
 
 import me from "math-expressions";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
+import { evaluateToNumber } from "../utils/math";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Circle extends Curve {
     constructor(args) {
@@ -20,6 +28,10 @@ export default class Circle extends Curve {
         });
     }
     static componentType = "circle";
+
+    // Missing while its center is a missing point (VALUES-2.3, VALUES-1.2;
+    // `BaseComponent.missingWhenPointsMissing`).
+    static missingWhenPointsMissing = ["center"];
 
     static componentDocs = {
         summary:
@@ -124,258 +136,13 @@ export default class Circle extends Curve {
             returnNumberDisplayStateVariableDefinitions(),
         );
 
-        stateVariableDefinitions.styleDescription = {
-            description: "A textual description of the circle's style.",
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "text",
-            },
-            returnDependencies: () => ({
-                selectedStyle: {
-                    dependencyType: "stateVariable",
-                    variableName: "selectedStyle",
-                },
-                filled: {
-                    dependencyType: "stateVariable",
-                    variableName: "filled",
-                },
-                document: {
-                    dependencyType: "ancestor",
-                    componentType: "document",
-                    variableNames: ["theme"],
-                },
+        Object.assign(
+            stateVariableDefinitions,
+            returnGraphicalStyleDescriptionDefinitions({
+                kind: "closedShape",
+                noun: "circle",
             }),
-            definition: function ({ dependencyValues }) {
-                let lineColorWord;
-                if (dependencyValues.document?.stateValues.theme === "dark") {
-                    lineColorWord =
-                        dependencyValues.selectedStyle.lineColorWordDarkMode;
-                } else {
-                    lineColorWord =
-                        dependencyValues.selectedStyle.lineColorWord;
-                }
-
-                let borderDescription =
-                    dependencyValues.selectedStyle.lineWidthWord;
-                if (dependencyValues.selectedStyle.lineStyleWord) {
-                    if (borderDescription) {
-                        borderDescription += " ";
-                    }
-                    borderDescription +=
-                        dependencyValues.selectedStyle.lineStyleWord;
-                }
-                if (borderDescription) {
-                    borderDescription += " ";
-                }
-
-                let styleDescription;
-                if (!dependencyValues.filled) {
-                    styleDescription = borderDescription + lineColorWord;
-                } else {
-                    let fillColorWord;
-                    if (
-                        dependencyValues.document?.stateValues.theme === "dark"
-                    ) {
-                        fillColorWord =
-                            dependencyValues.selectedStyle
-                                .fillColorWordDarkMode;
-                    } else {
-                        fillColorWord =
-                            dependencyValues.selectedStyle.fillColorWord;
-                    }
-
-                    if (fillColorWord === lineColorWord) {
-                        styleDescription = "filled " + fillColorWord;
-                        if (borderDescription) {
-                            styleDescription +=
-                                " with " + borderDescription + "border";
-                        }
-                    } else {
-                        styleDescription =
-                            "filled " +
-                            fillColorWord +
-                            " with " +
-                            borderDescription +
-                            lineColorWord +
-                            " border";
-                    }
-                }
-
-                return { setValue: { styleDescription } };
-            },
-        };
-
-        stateVariableDefinitions.styleDescriptionWithNoun = {
-            description: 'Style description including the word "circle".',
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "text",
-            },
-            returnDependencies: () => ({
-                selectedStyle: {
-                    dependencyType: "stateVariable",
-                    variableName: "selectedStyle",
-                },
-                filled: {
-                    dependencyType: "stateVariable",
-                    variableName: "filled",
-                },
-                document: {
-                    dependencyType: "ancestor",
-                    componentType: "document",
-                    variableNames: ["theme"],
-                },
-            }),
-            definition: function ({ dependencyValues }) {
-                let lineColorWord;
-                if (dependencyValues.document?.stateValues.theme === "dark") {
-                    lineColorWord =
-                        dependencyValues.selectedStyle.lineColorWordDarkMode;
-                } else {
-                    lineColorWord =
-                        dependencyValues.selectedStyle.lineColorWord;
-                }
-
-                let borderDescription =
-                    dependencyValues.selectedStyle.lineWidthWord;
-                if (dependencyValues.selectedStyle.lineStyleWord) {
-                    if (borderDescription) {
-                        borderDescription += " ";
-                    }
-                    borderDescription +=
-                        dependencyValues.selectedStyle.lineStyleWord;
-                }
-                if (borderDescription) {
-                    borderDescription += " ";
-                }
-
-                let styleDescriptionWithNoun;
-                if (!dependencyValues.filled) {
-                    styleDescriptionWithNoun =
-                        borderDescription + lineColorWord + " circle";
-                } else {
-                    let fillColorWord;
-                    if (
-                        dependencyValues.document?.stateValues.theme === "dark"
-                    ) {
-                        fillColorWord =
-                            dependencyValues.selectedStyle
-                                .fillColorWordDarkMode;
-                    } else {
-                        fillColorWord =
-                            dependencyValues.selectedStyle.fillColorWord;
-                    }
-
-                    if (fillColorWord === lineColorWord) {
-                        styleDescriptionWithNoun =
-                            "filled " + fillColorWord + " circle";
-                        if (borderDescription) {
-                            styleDescriptionWithNoun +=
-                                " with a " + borderDescription + "border";
-                        }
-                    } else {
-                        styleDescriptionWithNoun =
-                            "filled " +
-                            fillColorWord +
-                            " circle with a " +
-                            borderDescription +
-                            lineColorWord +
-                            " border";
-                    }
-                }
-
-                return { setValue: { styleDescriptionWithNoun } };
-            },
-        };
-
-        stateVariableDefinitions.borderStyleDescription = {
-            description: "A textual description of the circle's border style.",
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "text",
-            },
-            returnDependencies: () => ({
-                selectedStyle: {
-                    dependencyType: "stateVariable",
-                    variableName: "selectedStyle",
-                },
-                document: {
-                    dependencyType: "ancestor",
-                    componentType: "document",
-                    variableNames: ["theme"],
-                },
-            }),
-            definition: function ({ dependencyValues }) {
-                let lineColorWord;
-                if (dependencyValues.document?.stateValues.theme === "dark") {
-                    lineColorWord =
-                        dependencyValues.selectedStyle.lineColorWordDarkMode;
-                } else {
-                    lineColorWord =
-                        dependencyValues.selectedStyle.lineColorWord;
-                }
-
-                let borderStyleDescription =
-                    dependencyValues.selectedStyle.lineWidthWord;
-                if (dependencyValues.selectedStyle.lineStyleWord) {
-                    if (borderStyleDescription) {
-                        borderStyleDescription += " ";
-                    }
-                    borderStyleDescription +=
-                        dependencyValues.selectedStyle.lineStyleWord;
-                }
-
-                if (borderStyleDescription) {
-                    borderStyleDescription += " ";
-                }
-
-                borderStyleDescription += lineColorWord;
-
-                return { setValue: { borderStyleDescription } };
-            },
-        };
-
-        stateVariableDefinitions.fillStyleDescription = {
-            description: "A textual description of the circle's fill style.",
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "text",
-            },
-            returnDependencies: () => ({
-                selectedStyle: {
-                    dependencyType: "stateVariable",
-                    variableName: "selectedStyle",
-                },
-                filled: {
-                    dependencyType: "stateVariable",
-                    variableName: "filled",
-                },
-                document: {
-                    dependencyType: "ancestor",
-                    componentType: "document",
-                    variableNames: ["theme"],
-                },
-            }),
-            definition: function ({ dependencyValues }) {
-                let fillColorWord;
-                if (dependencyValues.document?.stateValues.theme === "dark") {
-                    fillColorWord =
-                        dependencyValues.selectedStyle.fillColorWordDarkMode;
-                } else {
-                    fillColorWord =
-                        dependencyValues.selectedStyle.fillColorWord;
-                }
-
-                let fillStyleDescription;
-                if (!dependencyValues.filled) {
-                    fillStyleDescription = "unfilled";
-                } else {
-                    fillStyleDescription = fillColorWord;
-                }
-
-                return { setValue: { fillStyleDescription } };
-            },
-        };
+        );
 
         stateVariableDefinitions.hideOffGraphIndicator = {
             description:
@@ -665,7 +432,11 @@ export default class Circle extends Curve {
                 }
 
                 let instructions = [];
-                for (let arrayKey in desiredStateVariableValues.throughPoints) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.throughPoints,
+                )) {
                     let [pointInd, dim] = arrayKey.split(",");
                     let varEnding =
                         Number(pointInd) + 1 + "_" + (Number(dim) + 1);
@@ -977,7 +748,7 @@ export default class Circle extends Curve {
                         dependencyValuesByKey[arrayKey].prescribedCenterX;
                     if (prescribedX) {
                         numericalPrescribedCenter[arrayKey] =
-                            prescribedX.evaluate_to_constant();
+                            evaluateToNumber(prescribedX);
                     } else {
                         numericalPrescribedCenter[arrayKey] = NaN;
                     }
@@ -1052,7 +823,7 @@ export default class Circle extends Curve {
                 for (let point of dependencyValues.throughPoints) {
                     let numericalPoint = [];
                     for (let dim = 0; dim < 2; dim++) {
-                        let numericalValue = point[dim].evaluate_to_constant();
+                        let numericalValue = evaluateToNumber(point[dim]);
                         if (Number.isFinite(numericalValue)) {
                             numericalPoint.push(numericalValue);
                         } else {
@@ -1166,22 +937,28 @@ export default class Circle extends Curve {
                     dependencyType: "stateVariable",
                     variableName: "haveNonNumericalThroughPoints",
                 },
+                throughDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["through"],
+                },
             }),
             definition: function ({ dependencyValues }) {
                 if (dependencyValues.haveNonNumericalThroughPoints) {
-                    let message =
-                        "Haven't implemented `<circle>` through " +
-                        dependencyValues.numThroughPoints +
-                        " points";
-                    message +=
-                        " in case where the points don't have numerical values.";
-                    let warning = { message, type: "warning" };
+                    // a warning for points written so, an info for points
+                    // from values that can change, as a blank input (DIAGNOSTICS-2.2)
+                    let diagnostic = codedDiagnostic({
+                        type: levelFromSource(
+                            dependencyValues.throughDecidedByDoenetML,
+                        ),
+                        code: "doenet-w0027",
+                        args: { count: dependencyValues.numThroughPoints },
+                    });
                     return {
                         setValue: {
                             numericalRadiusCalculatedWithCenter: null,
                             numericalCenterCalculatedWithRadius: null,
                         },
-                        sendDiagnostics: [warning],
+                        conditionDiagnostics: [diagnostic],
                     };
                 }
 
@@ -1280,11 +1057,10 @@ export default class Circle extends Curve {
                         },
                     };
                 } else if (dependencyValues.numThroughPoints > 3) {
-                    let warning = {
-                        message:
-                            "Cannot calculate circle through more than 3 points.",
+                    let warning = codedDiagnostic({
                         type: "warning",
-                    };
+                        code: "doenet-w0028",
+                    });
                     return {
                         setValue: {
                             numericalRadiusCalculatedWithCenter: null,
@@ -1325,11 +1101,10 @@ export default class Circle extends Curve {
                     dependencyValues.havePrescribedRadius &&
                     dependencyValues.numThroughPoints > 0
                 ) {
-                    let warning = {
-                        message:
-                            "Cannot calculate circle with specified radius, center and through points.",
+                    let warning = codedDiagnostic({
                         type: "warning",
-                    };
+                        code: "doenet-w0029",
+                    });
                     return {
                         setValue: { haveCenterRadiusPoints: true },
                         sendDiagnostics: [warning],
@@ -1470,7 +1245,7 @@ export default class Circle extends Curve {
                     if (dependencyValues.numThroughPoints === 0) {
                         let r = dependencyValues.essentialRadius;
                         if (r instanceof me.class) {
-                            r = r.evaluate_to_constant();
+                            r = evaluateToNumber(r);
                         }
                         return {
                             setValue: { numericalRadius: r },
@@ -1501,11 +1276,10 @@ export default class Circle extends Curve {
                         );
                         return { setValue: { numericalRadius } };
                     } else {
-                        let warning = {
-                            message:
-                                "Cannot calculate circle with specified center through more than 1 point.",
+                        let warning = codedDiagnostic({
                             type: "warning",
-                        };
+                            code: "doenet-w0030",
+                        });
 
                         return {
                             setValue: { numericalRadius: NaN },
@@ -1518,7 +1292,7 @@ export default class Circle extends Curve {
                 if (dependencyValues.numThroughPoints < 2) {
                     let r = dependencyValues.essentialRadius;
                     if (r instanceof me.class) {
-                        r = r.evaluate_to_constant();
+                        r = evaluateToNumber(r);
                     }
                     return {
                         setValue: { numericalRadius: r },
@@ -1723,6 +1497,14 @@ export default class Circle extends Curve {
                         dependencyType: "stateVariable",
                         variableName: "haveCenterRadiusPoints",
                     },
+                    // whether the radius and the points are written in the
+                    // DoenetML, so a circle they don't determine is a
+                    // warning, or come from values that can change, so it is
+                    // an info (DIAGNOSTICS-2.2)
+                    radiusThroughDecidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["radius", "through"],
+                    },
                 };
 
                 let dependenciesByKey = {};
@@ -1844,7 +1626,7 @@ export default class Circle extends Curve {
                                     .essentialCenterX;
 
                             if (value instanceof me.class) {
-                                value = value.evaluate_to_constant();
+                                value = evaluateToNumber(value);
                             }
                             numericalCenter[arrayKey] = value;
                         }
@@ -1904,13 +1686,30 @@ export default class Circle extends Curve {
 
                         if (r < 0 || 4 * r2 < dist2) {
                             let dist = Math.round(Math.sqrt(dist2) * 100) / 100;
-                            let warning = {
-                                message: `Cannot calculate circle: given that the distance between the two points is ${dist}, the specified radius ${r} is too small.`,
-                                type: "warning",
-                            };
+                            let diagnostic = codedDiagnostic({
+                                type: levelFromSource(
+                                    globalDependencyValues.radiusThroughDecidedByDoenetML,
+                                ),
+                                code: "doenet-w0031",
+                                // Strings rather than numbers: the radius is
+                                // the author's own value quoted back, and a
+                                // number argument is formatted as a quantity,
+                                // which would round 0.0001 away to 0.
+                                args: {
+                                    distance: String(dist),
+                                    radius: String(r),
+                                },
+                            });
+                            // reported while the radius is too small,
+                            // under each key recalculated, as all are set
                             return {
                                 setValue: { numericalCenter: [NaN, NaN] },
-                                sendDiagnostics: [warning],
+                                conditionDiagnosticsByKey: Object.fromEntries(
+                                    arrayKeys.map((arrayKey) => [
+                                        arrayKey,
+                                        [diagnostic],
+                                    ]),
+                                ),
                             };
                         }
 
@@ -1939,11 +1738,10 @@ export default class Circle extends Curve {
                             setValue: { numericalCenter: [centerx, centery] },
                         };
                     } else {
-                        let warning = {
-                            message:
-                                "Cannot create circle through more than two points with a specified radius.",
+                        let warning = codedDiagnostic({
                             type: "warning",
-                        };
+                            code: "doenet-w0032",
+                        });
                         return {
                             setValue: { numericalCenter: [NaN, NaN] },
                             sendDiagnostics: [warning],
@@ -1958,7 +1756,7 @@ export default class Circle extends Curve {
                             dependencyValuesByKey[arrayKey].essentialCenterX;
 
                         if (value instanceof me.class) {
-                            value = value.evaluate_to_constant();
+                            value = evaluateToNumber(value);
                         }
                         numericalCenter[arrayKey] = value;
                     }
@@ -2134,16 +1932,14 @@ export default class Circle extends Curve {
                 },
             }),
             definition: function ({ dependencyValues }) {
-                if (
-                    !(
-                        dependencyValues.haveNumericalEntries &&
-                        dependencyValues.numThroughPoints > 0 &&
-                        dependencyValues.numericalRadius > 0 &&
-                        dependencyValues.numericalCenter.every((x) =>
-                            Number.isFinite(x),
-                        )
+                if (!(
+                    dependencyValues.haveNumericalEntries &&
+                    dependencyValues.numThroughPoints > 0 &&
+                    dependencyValues.numericalRadius > 0 &&
+                    dependencyValues.numericalCenter.every((x) =>
+                        Number.isFinite(x),
                     )
-                ) {
+                )) {
                     return {
                         useEssentialOrDefaultValue: {
                             throughAngles: true,
@@ -2203,6 +1999,14 @@ export default class Circle extends Curve {
                     haveCenterRadiusPoints: {
                         dependencyType: "stateVariable",
                         variableName: "haveCenterRadiusPoints",
+                    },
+                    // whether what determines the circle is written in the
+                    // DoenetML, so a radius it can't be changed to is a
+                    // warning, or comes from values that can change, so it is
+                    // an info (DIAGNOSTICS-2.2)
+                    decidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["through", "center", "radius"],
                     },
                 };
 
@@ -2289,22 +2093,20 @@ export default class Circle extends Curve {
 
                             return { setValue: { radius } };
                         } catch (e) {
-                            let warning = {
-                                message:
-                                    "Invalid center or through points of circle.",
+                            let warning = codedDiagnostic({
                                 type: "warning",
-                            };
+                                code: "doenet-w0033",
+                            });
                             return {
                                 setValue: { radius: me.fromAst("\uff3f") },
                                 sendDiagnostics: [warning],
                             };
                         }
                     } else {
-                        let warning = {
-                            message:
-                                "Cannot calculate radius of circle with specified center through more than 1 point.",
+                        let warning = codedDiagnostic({
                             type: "warning",
-                        };
+                            code: "doenet-w0034",
+                        });
                         return {
                             setValue: { radius: me.fromAst("\uff3f") },
                             sendDiagnostics: [warning],
@@ -2390,11 +2192,12 @@ export default class Circle extends Curve {
                         instructions,
                     };
                 } else {
-                    let warning = {
-                        message:
-                            "Cannot change radius of circle with non-numerical through points",
-                        type: "warning",
-                    };
+                    let warning = codedDiagnostic({
+                        type: levelFromSource(
+                            dependencyValues.decidedByDoenetML,
+                        ),
+                        code: "doenet-w0035",
+                    });
                     return { success: false, sendDiagnostics: [warning] };
                 }
             },
@@ -2541,6 +2344,20 @@ export default class Circle extends Curve {
                     haveCenterRadiusPoints: {
                         dependencyType: "stateVariable",
                         variableName: "haveCenterRadiusPoints",
+                    },
+                    // whether the radius and the points are written in the
+                    // DoenetML, so a circle they don't determine is a
+                    // warning, or come from values that can change, so it is
+                    // an info (DIAGNOSTICS-2.2)
+                    radiusThroughDecidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["radius", "through"],
+                    },
+                    // the same, of all that determines the circle, for a
+                    // center it can't be changed to
+                    decidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["through", "center", "radius"],
                     },
                 };
                 let dependenciesByKey = {};
@@ -2746,12 +2563,18 @@ export default class Circle extends Curve {
                             globalDependencyValues.haveNonNumericalPrescribedRadius ||
                             globalDependencyValues.haveNonNumericalThroughPoints
                         ) {
-                            diagnostics.push({
-                                message:
-                                    "Cannot create circle through more than one point with specified radius when don't have numerical values.",
-                                type: "warning",
-                            });
+                            diagnostics.push(
+                                codedDiagnostic({
+                                    type: levelFromSource(
+                                        globalDependencyValues.radiusThroughDecidedByDoenetML,
+                                    ),
+                                    code: "doenet-w0036",
+                                }),
+                            );
                         }
+                        // reported while the radius or a point is not
+                        // numerical, under each key recalculated, as all
+                        // are set
                         return {
                             setValue: {
                                 center: [
@@ -2759,7 +2582,12 @@ export default class Circle extends Curve {
                                     me.fromAst("\uff3f"),
                                 ],
                             },
-                            sendDiagnostics: diagnostics,
+                            conditionDiagnosticsByKey: Object.fromEntries(
+                                arrayKeys.map((arrayKey) => [
+                                    arrayKey,
+                                    diagnostics,
+                                ]),
+                            ),
                         };
                     }
                 }
@@ -2904,11 +2732,12 @@ export default class Circle extends Curve {
                         instructions,
                     };
                 } else {
-                    let warning = {
-                        message:
-                            "Haven't implemented changing center of circle through points with non numerical values.",
-                        type: "warning",
-                    };
+                    let warning = codedDiagnostic({
+                        type: levelFromSource(
+                            globalDependencyValues.decidedByDoenetML,
+                        ),
+                        code: "doenet-w0037",
+                    });
                     return { success: false, sendDiagnostics: [warning] };
                 }
             },
@@ -2939,13 +2768,11 @@ export default class Circle extends Curve {
                                 return {};
                             }
 
-                            if (
-                                !(
-                                    Number.isFinite(centerX) &&
-                                    Number.isFinite(centerY) &&
-                                    Number.isFinite(radius)
-                                )
-                            ) {
+                            if (!(
+                                Number.isFinite(centerX) &&
+                                Number.isFinite(centerY) &&
+                                Number.isFinite(radius)
+                            )) {
                                 return {};
                             }
 
@@ -2979,13 +2806,11 @@ export default class Circle extends Curve {
                 },
             }),
             definition({ dependencyValues }) {
-                if (
-                    !(
-                        dependencyValues.numericalRadius >= 0 &&
-                        dependencyValues.numericalCenter.length == 2 &&
-                        dependencyValues.numericalCenter.every(Number.isFinite)
-                    )
-                ) {
+                if (!(
+                    dependencyValues.numericalRadius >= 0 &&
+                    dependencyValues.numericalCenter.length == 2 &&
+                    dependencyValues.numericalCenter.every(Number.isFinite)
+                )) {
                     // if don't have a numerical circle in 2D, then don't calculate if contains point
                     return { setValue: { containsPoint: () => false } };
                 }
@@ -3040,20 +2865,35 @@ export default class Circle extends Curve {
             return;
         }
 
+        // a circle whose center or a point it passes through isn't a number
+        // doesn't move (`allFinite`)
+        if (
+            !allFinite([
+                await this.stateValues.numericalCenter,
+                ...(await this.stateValues.numericalThroughPoints),
+            ])
+        ) {
+            return;
+        }
+
         let instructions = [];
 
         let numThroughPoints = await this.stateValues.numThroughPoints;
         let numericalPrescribedCenter =
             await this.stateValues.numericalPrescribedCenter;
 
+        // The center's write, if it has one, goes last (below): it is the
+        // circle's first point, so it wins when it and a point the circle
+        // passes through reach one value (INTERACTION-2.4).
+        let centerInstruction = null;
         if (numThroughPoints <= 1 || numericalPrescribedCenter.length > 0) {
-            instructions.push({
+            centerInstruction = {
                 updateType: "updateValue",
                 componentIdx: this.componentIdx,
                 stateVariable: "numericalCenter",
                 value: center,
                 sourceDetails,
-            });
+            };
         }
 
         let numericalThroughPoints = [];
@@ -3089,6 +2929,9 @@ export default class Circle extends Curve {
                 value: numericalThroughPoints,
                 sourceDetails,
             });
+        }
+        if (centerInstruction) {
+            instructions.push(centerInstruction);
         }
 
         // Note: we set skipRendererUpdate to true
@@ -3154,12 +2997,21 @@ export default class Circle extends Curve {
                     ],
                 ];
 
+                // The center is written too, where it is, so that a write of
+                // the through point that disagrees with it is seen and the
+                // follow-up cancelled; the center's write last, to win.
                 let newInstructions = [
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "numericalThroughPoints",
                         value: newNumericalThroughPoints,
+                    },
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "numericalCenter",
+                        value: [...resultingCenter],
                     },
                 ];
                 return await this.coreFunctions.performUpdate({
@@ -3169,6 +3021,9 @@ export default class Circle extends Curve {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             } else if (centerUnchanged && !throughPointUnchanged) {
                 let theta = throughAngles[0];
@@ -3179,7 +3034,19 @@ export default class Circle extends Curve {
                         radius * Math.sin(theta),
                 ];
 
+                // The through point is written too, where it is, so that a
+                // write of the center that disagrees with it is seen and the
+                // follow-up cancelled (#2781 decision 5); the center's write
+                // last, to win.
                 let newInstructions = [
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "numericalThroughPoints",
+                        value: resultingNumericalThroughPoints.map((pt) => [
+                            ...pt,
+                        ]),
+                    },
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
@@ -3194,6 +3061,9 @@ export default class Circle extends Curve {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             }
         } else if (numThroughPoints >= 2) {
@@ -3288,6 +3158,9 @@ export default class Circle extends Curve {
                         actionId,
                         sourceInformation,
                         skipRendererUpdate,
+                        // a follow-up whose writes disagree can't make the move rigid,
+                        // so the object keeps what the drag's writes gave (#2781 decision 5)
+                        cancelIfWritesDisagree: true,
                     });
                 }
             }
@@ -3366,6 +3239,7 @@ export default class Circle extends Curve {
 
     async circleClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -3375,6 +3249,7 @@ export default class Circle extends Curve {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -3383,6 +3258,7 @@ export default class Circle extends Curve {
 
     async circleFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -3392,6 +3268,7 @@ export default class Circle extends Curve {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

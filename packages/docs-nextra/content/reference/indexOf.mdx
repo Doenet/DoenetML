@@ -1,0 +1,194 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<indexOf>{:dn}`
+
+<ComponentDisplay name='indexOf'/>
+
+`<indexOf>{:dn}` is a [General Operator](../concepts/essentialConcepts#component-types)
+component that renders, for each value given by the `target` attribute, the position of the
+first of its arguments equal to that value. Indices start at 1, and a target that does not
+occur in the list gives 0. A value with a numerical value equals another by that value
+(`1/2` equals `0.5`), and one without equals another by its text (`x` equals `x`); a
+value of one kind never equals one of the other. A blank (`＿`, unless `type="text"`) and a
+number with no value (`NaN`) equal nothing, not even another blank or another `NaN`. To find where a value *belongs* in a sorted list rather than
+whether it is there at all, use [`<searchSorted>{:dn}`](searchSorted).
+
+<AttrPropDisplay name='indexOf'/>
+
+## Examples
+
+### Example: finding a number
+
+
+```doenet-editor-horiz
+<list type="number" name="nl">10 20 30 20</list>
+
+<p>Values: $nl</p>
+<p>First position of 20: <indexOf target="20">$nl</indexOf></p>
+<p>Position of 25: <indexOf target="25">$nl</indexOf></p>
+```
+
+```yaml expect
+expect:
+    shows: "10, 20, 30, 20 Values: 10, 20, 30, 20 First position of 20: 2 Position of 25: 0"
+```
+
+
+
+
+The value 20 occurs twice and the first occurrence is reported. A value that is absent
+gives 0, which is a position no list entry has.
+
+
+
+---
+
+### Example: finding a name
+
+
+```doenet-editor-horiz
+<list type="text" name="names">Ann Bob Cal Dee</list>
+
+<p>Names: $names</p>
+<p>Cal is in position <indexOf type="text" target="Cal">$names</indexOf>.</p>
+<p>Eve is in position <indexOf type="text" target="Eve">$names</indexOf>.</p>
+```
+
+```yaml expect
+expect:
+    shows: "Ann, Bob, Cal, Dee Names: Ann, Bob, Cal, Dee Cal is in position 3. Eve is in position 0."
+```
+
+
+
+
+`type="text"` tells `<indexOf>{:dn}` to read the target as text rather than as a
+math, as it reads any text written in it.
+
+
+
+---
+
+### Example: looking up several targets at once
+
+
+```doenet-editor-horiz
+<list type="text" name="names">Ann Bob Cal Dee</list>
+<list type="text" name="wanted">Cal Ann Eve</list>
+
+<p>Roster: $names</p>
+<p>Looking for: $wanted</p>
+<p>Positions: <indexOf type="text" target="$wanted">$names</indexOf></p>
+```
+
+```yaml expect
+expect:
+    shows: "Ann, Bob, Cal, Dee Cal, Ann, Eve Roster: Ann, Bob, Cal, Dee Looking for: Cal, Ann, Eve Positions: 3, 1, 0"
+```
+
+
+
+
+There is one result per target, in the order the targets were given. Eve is not on the
+roster, so her slot is 0 while the others keep their positions.
+
+
+
+---
+
+### Example: looking up a parallel list
+
+
+```doenet-editor-horiz
+<setup>
+  <list type="text" name="symbols">H He Li Be</list>
+  <list type="number" name="masses">1.008 4.003 6.94 9.012</list>
+</setup>
+
+<indexOf name="which" type="text" target="Li">$symbols</indexOf>
+
+<p>The atomic mass of Li is $masses[$which].</p>
+```
+
+```yaml expect
+expect:
+    shows: "3 The atomic mass of Li is 6.94."
+```
+
+
+
+
+Finding a position in one list and reading it out of another is the usual reason to
+want `<indexOf>{:dn}` rather than a test for membership.
+
+
+---
+
+### Example: indexing without naming the lookup
+
+
+```doenet-editor-horiz
+<setup>
+  <list type="text" name="symbols">H He Li Be</list>
+  <list type="number" name="masses">1.008 4.003 6.94 9.012</list>
+  <list type="point" name="sites">(0,0) (1,0) (0,1) (1,1)</list>
+</setup>
+
+<p>The atomic mass of Li is $masses[<indexOf type="text" target="Li">$symbols</indexOf>].</p>
+<p>Its site is at x = $sites[<indexOf type="text" target="Li">$symbols</indexOf>].x.</p>
+```
+
+```yaml expect
+expect:
+    shows: "The atomic mass of Li is 6.94. Its site is at x = 0."
+```
+
+
+
+
+The `<indexOf>{:dn}` can be written between the index brackets instead of being named
+and referenced. Both find the same position, so which to use is a matter of how the
+sentence reads: naming it keeps a long index out of the prose, and is what to do when
+the same position is wanted more than once.
+
+A property can follow the brackets, as the second paragraph shows, and so can a further
+index.
+
+
+
+
+
+---
+
+## Attribute Examples
+
+### Attribute Example: target
+
+
+```doenet-editor-horiz
+<list name="cities">
+  <text>Boston</text><text>New York</text><text>Chicago</text>
+</list>
+
+<text name="wanted">New York</text>
+
+<p>Written out: <indexOf type="text" target="New York">$cities</indexOf></p>
+<p>Referenced: <indexOf type="text" target="$wanted">$cities</indexOf></p>
+```
+
+```yaml expect
+expect:
+    shows: "Boston, New York, Chicago New York Written out: 0, 0 Referenced: 2"
+```
+
+
+
+
+`target` is read the way bare children are: whitespace separates one target from the
+next, so `target="New York"` asks for two of them and neither is on the list. A value
+with a space in it is written as a `<text>{:dn}` of its own and referenced — which is
+also how the list holding it is built, since `<list type="text">Boston New York</list>{:dn}`
+is three cities and not two.

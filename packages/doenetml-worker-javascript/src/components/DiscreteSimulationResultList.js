@@ -284,7 +284,13 @@ export default class DiscreteSimulationResultList extends BlockComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                if (dependencyValues.heightAttr === null) {
+                // a size it can't read is `null`, and is read as if the
+                // attribute weren't written (`ComponentSize.js`)
+                if (
+                    dependencyValues.heightAttr === null ||
+                    dependencyValues.heightAttr.stateValues.componentSize ===
+                        null
+                ) {
                     // TODO: is this what we want for default height?
                     // Do we want to cap default at a maximum?
                     let height;

@@ -1,9 +1,34 @@
+import { drawsCarried, drawnFromParameters } from "../utils/randomNumbers";
 import { createPrimesList } from "../utils/primeNumbers";
 import { sampleFromNumberList } from "../utils/randomNumbers";
 import { setUpVariantSeedAndRng } from "../utils/variants";
-import CompositeComponent from "./abstract/CompositeComponent";
+import ValueListComponent from "./abstract/ValueListComponent";
 
-export default class SamplePrimeNumbers extends CompositeComponent {
+/**
+ * Samples prime numbers. It is a list component (`ValueListComponent`): it
+ * holds the samples in one array, `sampledValues`, and a parent sees one
+ * `<integer>` per sample. With `fixed="false"`, a value written to a sample
+ * (`$ns[2]`, a point dragged) is kept for that sample (`entryWrites`) until
+ * it is drawn again.
+ */
+export default class SamplePrimeNumbers extends ValueListComponent {
+    /**
+     * A `copyWithState` carries the draws (COPIES-1.3), so they are made before
+     * this is copied, as a copy made before they were would have none to
+     * carry and would draw its own (`drawsCarried`). A `copy` draws its own
+     * (COPIES-1.1). A linked copy (an `extend`) shows this one's draws as they are
+     * (`shadowVariable`), and nothing else serialized carries them, so they
+     * are not made early for those: made before what they are drawn from is
+     * all there, they would be drawn again once it is, and so after each
+     * reload.
+     */
+    async serialize(parameters = {}) {
+        if (parameters.copyAll && !parameters.withoutReaderState) {
+            await this.stateValues.sampledValues;
+        }
+        return await super.serialize(parameters);
+    }
+
     constructor(args) {
         super(args);
 
@@ -13,19 +38,40 @@ export default class SamplePrimeNumbers extends CompositeComponent {
     }
     static componentType = "samplePrimeNumbers";
 
+    static listEntryComponentType = "integer";
+
+    static listEntryValuesVariable = "sampledValues";
+
+    static listEntriesTakeWrites = true;
+
+    // `variantDeterminesSeed` is false by default, so these samples are drawn
+    // from a date-seeded generator and a fresh build of the same document
+    // under the same variant does not reproduce them. They exist nowhere but
+    // in the saved state, so they are persisted rather than treated as a
+    // definition's recomputable work (Doenet/DoenetML#1940).
+    static definitionEssentialValuesAreReproducible = false;
+
     static componentDocs = {
         summary: "Samples random prime numbers",
     };
-    static takesIndex = true;
-
     static allowInSchemaAsComponent = ["integer"];
+
+    // Saved samples are read back on load rather than drawn afresh
+    // (`sampledValues`).
+    static processWhenJustUpdatedForNewComponent = true;
 
     static createsVariants = true;
 
-    static stateVariableToEvaluateAfterReplacements =
-        "readyToExpandWhenResolved";
-
-    static processWhenJustUpdatedForNewComponent = true;
+    // Writing one of these on a `copyWithState` is an error, as it would
+    // change what is chosen, which a `copyWithState` keeps
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
+    static attributesDeterminingChoices = [
+        "numSamples",
+        "from",
+        "to",
+        "exclude",
+        "variantDeterminesSeed",
+    ];
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -113,8 +159,20 @@ export default class SamplePrimeNumbers extends CompositeComponent {
         };
 
         stateVariableDefinitions.sampledValues = {
+            // the draws a `copyWithState` carried (`drawsCarried`)
+            provideEssentialValuesInDefinition: true,
+            providePreviousValuesInDefinition: true,
             shadowVariable: true,
             hasEssential: true,
+            // what the draws were made from, carried with them
+            additionalStateVariablesDefined: [
+                {
+                    variableName: "drawnFrom",
+                    hasEssential: true,
+                    shadowVariable: true,
+                    defaultValue: null,
+                },
+            ],
             stateVariablesDeterminingDependencies: ["variantDeterminesSeed"],
             returnDependencies({ stateValues, sharedParameters }) {
                 let dependencies = {
@@ -146,11 +204,14 @@ export default class SamplePrimeNumbers extends CompositeComponent {
                 dependencyValues,
                 changes,
                 justUpdatedForNewComponent,
+                essentialValues,
+                previousValues,
             }) {
+                const drawnFrom = drawnFromParameters(dependencyValues);
                 if (dependencyValues.numSamples < 1) {
                     return {
-                        setEssentialValue: { sampledValues: [] },
-                        setValue: { sampledValues: [] },
+                        setEssentialValue: { sampledValues: [], drawnFrom },
+                        setValue: { sampledValues: [], drawnFrom },
                     };
                 }
 
@@ -159,10 +220,18 @@ export default class SamplePrimeNumbers extends CompositeComponent {
                 // then don't resample the values but just use the current ones
                 if (
                     Object.keys(changes).length === 0 ||
-                    justUpdatedForNewComponent
+                    justUpdatedForNewComponent ||
+                    drawsCarried({
+                        essentialValues,
+                        previousValues,
+                        drawnFrom,
+                    })
                 ) {
                     return {
-                        useEssentialOrDefaultValue: { sampledValues: true },
+                        useEssentialOrDefaultValue: {
+                            sampledValues: true,
+                            drawnFrom: true,
+                        },
                     };
                 }
 
@@ -173,8 +242,8 @@ export default class SamplePrimeNumbers extends CompositeComponent {
                 });
 
                 return {
-                    setEssentialValue: { sampledValues },
-                    setValue: { sampledValues },
+                    setEssentialValue: { sampledValues, drawnFrom },
+                    setValue: { sampledValues, drawnFrom },
                 };
             },
             inverseDefinition({ desiredStateVariableValues }) {
@@ -187,19 +256,6 @@ export default class SamplePrimeNumbers extends CompositeComponent {
                         },
                     ],
                 };
-            },
-        };
-
-        stateVariableDefinitions.readyToExpandWhenResolved = {
-            returnDependencies: () => ({
-                sampledValues: {
-                    dependencyType: "stateVariable",
-                    variableName: "sampledValues",
-                },
-            }),
-            markStale: () => ({ updateReplacements: true }),
-            definition: function () {
-                return { setValue: { readyToExpandWhenResolved: true } };
             },
         };
 
@@ -232,125 +288,6 @@ export default class SamplePrimeNumbers extends CompositeComponent {
         };
 
         return stateVariableDefinitions;
-    }
-
-    static async createSerializedReplacements({
-        component,
-        workspace,
-        startNum = 0,
-        nComponents,
-    }) {
-        if (workspace.replacementsCreated === undefined) {
-            workspace.replacementsCreated = 0;
-        }
-
-        const stateIdInfo = {
-            prefix: `${component.stateId}|`,
-            num: workspace.replacementsCreated,
-        };
-
-        let diagnostics = [];
-
-        let replacements = [];
-
-        for (let value of (await component.stateValues.sampledValues).slice(
-            startNum,
-        )) {
-            replacements.push({
-                type: "serialized",
-                componentType: "integer",
-                componentIdx: nComponents++,
-                stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
-                state: { value, fixed: true },
-                attributes: {},
-                doenetAttributes: {},
-                children: [],
-            });
-        }
-
-        workspace.replacementsCreated = stateIdInfo.num;
-
-        return {
-            replacements,
-            diagnostics,
-            nComponents,
-        };
-    }
-
-    static async calculateReplacementChanges({
-        component,
-        componentInfoObjects,
-        flags,
-        nComponents,
-        workspace,
-    }) {
-        let diagnostics = [];
-
-        let replacementChanges = [];
-
-        let sampledValues = await component.stateValues.sampledValues;
-
-        // if have fewer result than samples, adjust replacementsToWithhold
-        if (sampledValues.length < component.replacements.length) {
-            let numberToWithhold =
-                component.replacements.length - sampledValues.length;
-
-            if (numberToWithhold !== component.replacementsToWithhold) {
-                let replacementInstruction = {
-                    changeType: "changeReplacementsToWithhold",
-                    replacementsToWithhold: numberToWithhold,
-                };
-                replacementChanges.push(replacementInstruction);
-            }
-        } else {
-            // need to reuse all previous samples, don't withhold any
-            if (component.replacementsToWithhold > 0) {
-                let replacementInstruction = {
-                    changeType: "changeReplacementsToWithhold",
-                    replacementsToWithhold: 0,
-                };
-                replacementChanges.push(replacementInstruction);
-            }
-
-            if (sampledValues.length > component.replacements.length) {
-                let result = await this.createSerializedReplacements({
-                    component,
-                    componentInfoObjects,
-                    startNum: component.replacements.length,
-                    flags,
-                    nComponents,
-                    workspace,
-                });
-                diagnostics.push(...result.diagnostics);
-                nComponents = result.nComponents;
-
-                let replacementInstruction = {
-                    changeType: "add",
-                    changeTopLevelReplacements: true,
-                    firstReplacementInd: component.replacements.length,
-                    numberReplacementsToReplace: 0,
-                    serializedReplacements: result.replacements,
-                };
-                replacementChanges.push(replacementInstruction);
-            }
-        }
-
-        // update values of the remainder of the replacements
-        let numUpdate = Math.min(
-            component.replacements.length,
-            sampledValues.length,
-        );
-
-        for (let ind = 0; ind < numUpdate; ind++) {
-            let replacementInstruction = {
-                changeType: "updateStateVariables",
-                component: component.replacements[ind],
-                stateChanges: { value: sampledValues[ind] },
-            };
-            replacementChanges.push(replacementInstruction);
-        }
-
-        return { replacementChanges, diagnostics, nComponents };
     }
 
     static setUpVariant({

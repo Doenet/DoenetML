@@ -1,6 +1,20 @@
+import {
+    convertValueToMathExpression,
+    returnGraphicalStyleDescriptionDefinitions,
+} from "@doenet/utils";
 import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberDisplay";
+// Every vertex read below goes through `evaluateToNumber`, never a bare
+// `evaluate_to_constant()` — it can answer a math.js `Complex`, which
+// `Math.abs(v0 - v2)` would turn into `NaN` only by accident. The engine
+// briefly answered `null` for a still-symbolic vertex too, and `null` is `0` to
+// every arithmetic operator, so `<rectangle vertices="(a,b) (c,d)" />` reported
+// a width of exactly 0; that is `NaN` at the source now.
+import { evaluateToNumber } from "../utils/math";
+import { allFinite } from "../utils/graphical";
 import Polygon from "./Polygon";
+import { allowedSimilarMove } from "./Polyline";
 import me from "math-expressions";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Rectangle extends Polygon {
     constructor(args) {
@@ -14,6 +28,10 @@ export default class Rectangle extends Polygon {
         });
     }
     static componentType = "rectangle";
+
+    // Missing while its center is a missing point (VALUES-2.3, VALUES-1.2;
+    // `BaseComponent.missingWhenPointsMissing`).
+    static missingWhenPointsMissing = ["center"];
 
     static componentDocs = {
         summary:
@@ -76,21 +94,13 @@ export default class Rectangle extends Polygon {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        let styleDescriptionWithNounDef =
-            stateVariableDefinitions.styleDescriptionWithNoun.definition;
-
-        stateVariableDefinitions.styleDescriptionWithNoun.definition =
-            function ({ dependencyValues }) {
-                let styleDescriptionWithNoun = styleDescriptionWithNounDef({
-                    dependencyValues,
-                }).setValue.styleDescriptionWithNoun;
-                styleDescriptionWithNoun = styleDescriptionWithNoun.replaceAll(
-                    "polygon",
-                    "rectangle",
-                );
-
-                return { setValue: { styleDescriptionWithNoun } };
-            };
+        Object.assign(
+            stateVariableDefinitions,
+            returnGraphicalStyleDescriptionDefinitions({
+                kind: "closedShape",
+                noun: "rectangle",
+            }),
+        );
 
         stateVariableDefinitions.numVerticesSpecified = {
             returnDependencies: () => ({
@@ -121,6 +131,9 @@ export default class Rectangle extends Polygon {
             entryPrefixes: ["essentialVertexX"],
             defaultValueByArrayKey: () => me.fromAst(0),
             hasEssential: true,
+            // a save holds a math-expression as its tree, so a restored value
+            // must be made a math-expression again
+            set: convertValueToMathExpression,
             returnArraySizeDependencies: () => ({
                 numVerticesSpecified: {
                     dependencyType: "stateVariable",
@@ -221,10 +234,12 @@ export default class Rectangle extends Polygon {
                     let varEnding = Number(arrayKey) + 1;
 
                     if (dependencyValuesByKey[arrayKey].centerAttr !== null) {
+                        // a missing center has no coordinates: a blank, and
+                        // the rectangle is missing (`missingWhenPointsMissing`)
                         specifiedCenter[arrayKey] =
-                            dependencyValuesByKey[
-                                arrayKey
-                            ].centerAttr.stateValues["x" + varEnding];
+                            dependencyValuesByKey[arrayKey].centerAttr
+                                .stateValues["x" + varEnding] ??
+                            me.fromAst("\uff3f");
                     }
                 }
 
@@ -238,7 +253,11 @@ export default class Rectangle extends Polygon {
             }) {
                 let instructions = [];
 
-                for (let arrayKey in desiredStateVariableValues.specifiedCenter) {
+                // the first coordinate lands last, and wins when two reach
+                // one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.specifiedCenter,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].centerAttr &&
                         dependencyValuesByKey[arrayKey].centerAttr !== null
@@ -486,7 +505,11 @@ export default class Rectangle extends Polygon {
                 let instructions = [];
 
                 let center = await stateValues.center;
-                for (let arrayKey in desiredStateVariableValues.center) {
+                // the first coordinate lands last, and wins when two reach
+                // one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.center,
+                )) {
                     let dim = Number(arrayKey);
 
                     let v0 = dependencyValuesByKey[arrayKey].vertex0;
@@ -544,8 +567,8 @@ export default class Rectangle extends Polygon {
             },
 
             definition({ dependencyValues }) {
-                let v0 = dependencyValues.vertex0.evaluate_to_constant();
-                let v2 = dependencyValues.vertex2.evaluate_to_constant();
+                let v0 = evaluateToNumber(dependencyValues.vertex0);
+                let v2 = evaluateToNumber(dependencyValues.vertex2);
                 let width = Math.abs(v0 - v2);
 
                 return { setValue: { width } };
@@ -555,8 +578,8 @@ export default class Rectangle extends Polygon {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
-                let v0 = dependencyValues.vertex0.evaluate_to_constant();
-                let v2 = dependencyValues.vertex2.evaluate_to_constant();
+                let v0 = evaluateToNumber(dependencyValues.vertex0);
+                let v2 = evaluateToNumber(dependencyValues.vertex2);
                 let center = (v2 + v0) / 2;
 
                 let widthSign = v2 - v0 < 0 ? -1 : 1;
@@ -608,8 +631,8 @@ export default class Rectangle extends Polygon {
             },
 
             definition({ dependencyValues }) {
-                let v0 = dependencyValues.vertex0.evaluate_to_constant();
-                let v2 = dependencyValues.vertex2.evaluate_to_constant();
+                let v0 = evaluateToNumber(dependencyValues.vertex0);
+                let v2 = evaluateToNumber(dependencyValues.vertex2);
 
                 let height = Math.abs(v0 - v2);
 
@@ -620,8 +643,8 @@ export default class Rectangle extends Polygon {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
-                let v0 = dependencyValues.vertex0.evaluate_to_constant();
-                let v2 = dependencyValues.vertex2.evaluate_to_constant();
+                let v0 = evaluateToNumber(dependencyValues.vertex0);
+                let v2 = evaluateToNumber(dependencyValues.vertex2);
                 let center = (v2 + v0) / 2;
 
                 let heightSign = v2 - v0 < 0 ? -1 : 1;
@@ -1202,214 +1225,231 @@ export default class Rectangle extends Polygon {
 
                 let instructions = [];
 
+                // Reconciling sizes with a position, when a size may be a
+                // self-reference, or when both sizes read one value.
+                //
+                // A size attribute may refer back to the rectangle's other
+                // dimension, as in `<rectangle name="R" width="4"
+                // height="$R.width" />`. Writing a size drives that attribute's
+                // inverse, which for such a self-reference comes back around into
+                // the *other* public size's inverse — and that re-derives both
+                // vertices from the rectangle's PRE-UPDATE center, fighting
+                // whatever this update is doing to its position. Three rules
+                // keep the rectangle in step:
+                //
+                //   1. Do not request the sizes if neither changed
+                //      (`pushSizes`). An exact translation leaves both sizes
+                //      alone, so it drives no write-back at all. The comparison
+                //      is exact, so rounding in the dragged coordinates can
+                //      still let a nominally-unchanged size through; rule 2 is
+                //      what keeps the result correct when it does.
+                //   2. Request the position — the anchor vertex or the center —
+                //      for every dimension this update touches, AFTER the sizes.
+                //      Landing last, it wins over the stale position the
+                //      write-back derives. It must not be gated on the anchor
+                //      itself having moved: dragging the far corner alone changes
+                //      a size without moving the anchor, and an unrequested
+                //      anchor is one the write-back is free to re-center.
+                //   3. If either size changed, request both, the width last.
+                //      When both sizes read one value (`width="$l"
+                //      height="$l"`, or a self-reference), a corner drag writes
+                //      it twice, and the first coordinate's write wins
+                //      (INTERACTION-2.4), as for a point at `($l, $l)`. The core keeps
+                //      the write that lands last, so the width is requested
+                //      after the height. Requesting only the size that changed
+                //      would let the height win whenever the width happened not
+                //      to, so the size flashed between the two as a corner was
+                //      dragged, and jumped on release (#1510).
+                //
+                // Rule 2 also settles which constraint gives when a corner drag
+                // over-constrains a self-referential rectangle — i.e. the pointer
+                // is off the square's diagonal, so "follow the pointer" and "hold
+                // the opposite corner" cannot both hold. The anchor request lands
+                // last and wins, so the outcome falls out of what anchors the
+                // rectangle, and is a consequence of the anchoring rather than a
+                // free choice. When the anchor is a vertex (the essential- and
+                // specified-vertex branches, anchored on v0): dragging V0/V1/V3
+                // moves the anchor itself, so the pointer is followed exactly and
+                // the opposite corner slides; dragging V2 leaves the anchor at the
+                // opposite corner, so that corner holds and the pointer is not
+                // reached. When the anchor is the center, it is the center that
+                // holds, and both the pointer and the opposite corner give. The
+                // rectangle stays square in every case.
+                //
+                // Each caller below is ordered and gated accordingly.
+
+                // The center that `workspace` implies along dimension `dim`.
+                const centerComponent = (dim) =>
+                    workspace.v2[dim]
+                        .add(workspace.v0[dim])
+                        .divide(2)
+                        .simplify();
+
+                // Request `specifiedHeight` (off array key `heightKey`) and
+                // then `specifiedWidth` (off `widthKey`), for the dimensions
+                // this update touches, if either size changed (rules 1 and 3).
+                const sizeVarNames = ["specifiedWidth", "specifiedHeight"];
+                const pushSizes = async (widthKey, heightKey) => {
+                    const sizes = [];
+                    let changed = false;
+                    for (const [dim, arrayKey] of [
+                        [1, heightKey],
+                        [0, widthKey],
+                    ]) {
+                        if (arrayKey === undefined) {
+                            continue;
+                        }
+                        const sizeVarName = sizeVarNames[dim];
+                        const size = evaluateToNumber(
+                            workspace.v2[dim].subtract(workspace.v0[dim]),
+                        );
+                        if (size !== (await stateValues[sizeVarName])) {
+                            changed = true;
+                        }
+                        sizes.push({
+                            setDependency:
+                                dependencyNamesByKey[arrayKey][sizeVarName],
+                            desiredValue: size,
+                        });
+                    }
+                    if (changed) {
+                        instructions.push(...sizes);
+                    }
+                };
+
                 if (globalDependencyValues.numVerticesSpecified === 0) {
                     if (globalDependencyValues.haveSpecifiedCenter) {
                         // width, height, center
 
-                        if (keyX !== undefined) {
-                            let width = workspace.v2[0]
-                                .subtract(workspace.v0[0])
-                                .evaluate_to_constant();
-                            let center = workspace.v2[0]
-                                .add(workspace.v0[0])
-                                .divide(2)
-                                .simplify();
+                        await pushSizes(keyX, keyY);
 
-                            instructions.push(
-                                {
-                                    setDependency:
-                                        dependencyNamesByKey[keyX]
-                                            .specifiedWidth,
-                                    desiredValue: width,
-                                },
-                                {
-                                    setDependency:
-                                        dependencyNamesByKey[keyX]
-                                            .specifiedCenter,
-                                    desiredValue: center,
-                                },
-                            );
-                        }
-
+                        // Rule 2: the center lands after the sizes.
+                        // y before x, so the first coordinate lands last,
+                        // and wins when two reach one value (INTERACTION-2.4)
                         if (keyY !== undefined) {
-                            let height = workspace.v2[1]
-                                .subtract(workspace.v0[1])
-                                .evaluate_to_constant();
-                            let center = workspace.v2[1]
-                                .add(workspace.v0[1])
-                                .divide(2)
-                                .simplify();
-
-                            instructions.push(
-                                {
-                                    setDependency:
-                                        dependencyNamesByKey[keyY]
-                                            .specifiedHeight,
-                                    desiredValue: height,
-                                },
-                                {
-                                    setDependency:
-                                        dependencyNamesByKey[keyY]
-                                            .specifiedCenter,
-                                    desiredValue: center,
-                                },
-                            );
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[keyY].specifiedCenter,
+                                desiredValue: centerComponent(1),
+                            });
+                        }
+                        if (keyX !== undefined) {
+                            instructions.push({
+                                setDependency:
+                                    dependencyNamesByKey[keyX].specifiedCenter,
+                                desiredValue: centerComponent(0),
+                            });
                         }
                     } else {
                         // width, height, essential vertex
 
-                        if (keyV0X !== undefined) {
-                            let vert = workspace.v0[0].simplify();
+                        await pushSizes(keyV2X, keyV2Y);
 
+                        // Rule 2: the anchor lands after the sizes. Every array
+                        // key in this branch carries the `essentialVertex`
+                        // dependency for its dimension, so the anchor can be
+                        // pinned off whichever key touched the dimension.
+                        // y before x, so the first coordinate lands last,
+                        // and wins when two reach one value (INTERACTION-2.4)
+                        if (keyY !== undefined) {
                             instructions.push({
                                 setDependency:
-                                    dependencyNamesByKey[keyV0X]
-                                        .essentialVertex,
-                                desiredValue: vert,
+                                    dependencyNamesByKey[keyY].essentialVertex,
+                                desiredValue: workspace.v0[1].simplify(),
                             });
                         }
-                        if (keyV2X !== undefined) {
-                            let width = workspace.v2[0]
-                                .subtract(workspace.v0[0])
-                                .evaluate_to_constant();
-
+                        if (keyX !== undefined) {
                             instructions.push({
                                 setDependency:
-                                    dependencyNamesByKey[keyV2X].specifiedWidth,
-                                desiredValue: width,
-                            });
-                        }
-
-                        if (keyV0Y !== undefined) {
-                            let vert = workspace.v0[1].simplify();
-
-                            instructions.push({
-                                setDependency:
-                                    dependencyNamesByKey[keyV0Y]
-                                        .essentialVertex,
-                                desiredValue: vert,
-                            });
-                        }
-                        if (keyV2Y !== undefined) {
-                            let height = workspace.v2[1]
-                                .subtract(workspace.v0[1])
-                                .evaluate_to_constant();
-
-                            instructions.push({
-                                setDependency:
-                                    dependencyNamesByKey[keyV2Y]
-                                        .specifiedHeight,
-                                desiredValue: height,
+                                    dependencyNamesByKey[keyX].essentialVertex,
+                                desiredValue: workspace.v0[0].simplify(),
                             });
                         }
                     }
                 } else if (globalDependencyValues.numVerticesSpecified === 1) {
                     if (globalDependencyValues.haveSpecifiedCenter) {
                         // 1 vertex, center
+                        //
+                        // The center's writes, y before x, then the vertex's:
+                        // the vertex's first coordinate lands last, and wins
+                        // when two reach one value (INTERACTION-2.4).
 
-                        if (keyV0X !== undefined) {
-                            let vert = workspace.v0[0].simplify();
-
+                        if (keyV2Y !== undefined) {
                             instructions.push({
                                 setDependency:
-                                    dependencyNamesByKey[keyV0X].verticesAttr,
-                                desiredValue: vert,
-                                variableIndex: 0,
+                                    dependencyNamesByKey[keyV2Y]
+                                        .specifiedCenter,
+                                desiredValue: centerComponent(1),
                             });
                         }
                         if (keyV2X !== undefined) {
-                            let center = workspace.v2[0]
-                                .add(workspace.v0[0])
-                                .divide(2)
-                                .simplify();
-
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[keyV2X]
                                         .specifiedCenter,
-                                desiredValue: center,
+                                desiredValue: centerComponent(0),
                             });
                         }
-
                         if (keyV0Y !== undefined) {
-                            let vert = workspace.v0[1].simplify();
-
                             instructions.push({
                                 setDependency:
                                     dependencyNamesByKey[keyV0Y].verticesAttr,
-                                desiredValue: vert,
+                                desiredValue: workspace.v0[1].simplify(),
                                 variableIndex: 0,
                             });
                         }
-                        if (keyV2Y !== undefined) {
-                            let center = workspace.v2[1]
-                                .add(workspace.v0[1])
-                                .divide(2)
-                                .simplify();
-
+                        if (keyV0X !== undefined) {
                             instructions.push({
                                 setDependency:
-                                    dependencyNamesByKey[keyV2Y]
-                                        .specifiedCenter,
-                                desiredValue: center,
+                                    dependencyNamesByKey[keyV0X].verticesAttr,
+                                desiredValue: workspace.v0[0].simplify(),
+                                variableIndex: 0,
                             });
                         }
                     } else {
                         // 1 vertex, width, height
+                        //
+                        // A size attribute here can be a self-reference just as in
+                        // the `numVerticesSpecified === 0` cases above, so the same
+                        // rules apply.
 
-                        if (keyV0X !== undefined) {
-                            let vert = workspace.v0[0].simplify();
+                        await pushSizes(keyV2X, keyV2Y);
 
+                        // Rule 2: the anchor lands after the sizes. Every array
+                        // key in this branch carries the `verticesAttr`
+                        // dependency for its dimension, so the anchor can be
+                        // pinned off whichever key touched the dimension.
+                        // y before x, so the first coordinate lands last,
+                        // and wins when two reach one value (INTERACTION-2.4)
+                        if (keyY !== undefined) {
                             instructions.push({
                                 setDependency:
-                                    dependencyNamesByKey[keyV0X].verticesAttr,
-                                desiredValue: vert,
+                                    dependencyNamesByKey[keyY].verticesAttr,
+                                desiredValue: workspace.v0[1].simplify(),
                                 variableIndex: 0,
                             });
                         }
-                        if (keyV2X !== undefined) {
-                            let width = workspace.v2[0]
-                                .subtract(workspace.v0[0])
-                                .evaluate_to_constant();
-
+                        if (keyX !== undefined) {
                             instructions.push({
                                 setDependency:
-                                    dependencyNamesByKey[keyV2X].specifiedWidth,
-                                desiredValue: width,
-                            });
-                        }
-
-                        if (keyV0Y !== undefined) {
-                            let vert = workspace.v0[1].simplify();
-
-                            instructions.push({
-                                setDependency:
-                                    dependencyNamesByKey[keyV0Y].verticesAttr,
-                                desiredValue: vert,
+                                    dependencyNamesByKey[keyX].verticesAttr,
+                                desiredValue: workspace.v0[0].simplify(),
                                 variableIndex: 0,
-                            });
-                        }
-                        if (keyV2Y !== undefined) {
-                            let height = workspace.v2[1]
-                                .subtract(workspace.v0[1])
-                                .evaluate_to_constant();
-
-                            instructions.push({
-                                setDependency:
-                                    dependencyNamesByKey[keyV2Y]
-                                        .specifiedHeight,
-                                desiredValue: height,
                             });
                         }
                     }
                 } else {
                     // 2 vertices
+                    //
+                    // The far vertex's writes, y before x, then the first
+                    // vertex's: its first coordinate lands last, and wins
+                    // when two reach one value (INTERACTION-2.4).
 
-                    if (keyV0X !== undefined) {
+                    if (keyV2Y !== undefined) {
                         instructions.push({
                             setDependency:
-                                dependencyNamesByKey[keyV0X].verticesAttr,
-                            desiredValue: workspace.v0[0],
+                                dependencyNamesByKey[keyV2Y].verticesAttr,
+                            desiredValue: workspace.v2[1],
                             variableIndex: 0,
                         });
                     }
@@ -1421,7 +1461,6 @@ export default class Rectangle extends Polygon {
                             variableIndex: 0,
                         });
                     }
-
                     if (keyV0Y !== undefined) {
                         instructions.push({
                             setDependency:
@@ -1430,11 +1469,11 @@ export default class Rectangle extends Polygon {
                             variableIndex: 0,
                         });
                     }
-                    if (keyV2Y !== undefined) {
+                    if (keyV0X !== undefined) {
                         instructions.push({
                             setDependency:
-                                dependencyNamesByKey[keyV2Y].verticesAttr,
-                            desiredValue: workspace.v2[1],
+                                dependencyNamesByKey[keyV0X].verticesAttr,
+                            desiredValue: workspace.v0[0],
                             variableIndex: 0,
                         });
                     }
@@ -1670,7 +1709,193 @@ export default class Rectangle extends Polygon {
             if (!(await this.stateValues.draggable)) {
                 return;
             }
+            // one with a vertex that isn't a number doesn't move
+            // (`allFinite`)
+            if (!allFinite(await this.stateValues.numericalVertices)) {
+                return;
+            }
         }
+
+        // A rectangle that is `rigid` or has `preserveSimilarity` ends a drag
+        // only in a move its attributes allow, as a polygon does (INTERACTION-1.4,
+        // `Polyline._keepSimilar`). It stays upright, so it never turns: a
+        // drag of a vertex scales it about its center (`rotateAround`) when
+        // it may dilate, else translates it, as a polygon that may not turn
+        // does. When its writes or its constraints would end the drag
+        // otherwise, the drag is refused.
+        const context = (await this.stateValues.preserveSimilarity)
+            ? await this._rectangleDragContext(
+                  numVerticesMoved === 1
+                      ? Number(Object.keys(pointCoords)[0])
+                      : null,
+              )
+            : null;
+        if (!context) {
+            // not kept similar, or a vertex that isn't a number: nothing to keep
+            return await this._moveRectangleVertices({
+                pointCoords,
+                transient,
+                sourceDetails,
+                actionId,
+                sourceInformation,
+                skipRendererUpdate,
+            });
+        }
+        let movedCoords = pointCoords;
+        if (numVerticesMoved === 1) {
+            const targets = rectangleVertexDragMove(
+                context,
+                pointCoords[context.draggedVertex],
+            );
+            if (!targets) {
+                // no move it allows: it stays
+                return await this.coreFunctions.updateRenderers({
+                    actionId,
+                    sourceInformation,
+                    skipRendererUpdate,
+                });
+            }
+            movedCoords = { ...targets };
+        }
+
+        const tentative = this.coreFunctions.beginTentativeWrites();
+        try {
+            await this._moveRectangleVertices({
+                pointCoords: movedCoords,
+                transient,
+                sourceDetails,
+                actionId,
+                sourceInformation,
+                skipRendererUpdate: true,
+                eventPointCoords: pointCoords,
+            });
+            if (
+                !allowedSimilarMove(
+                    context,
+                    await this.stateValues.numericalVertices,
+                )
+            ) {
+                if (tentative) {
+                    // what the vertices read stays as written
+                    await this.coreFunctions.endTentativeWrites({
+                        tentative,
+                        undo: true,
+                    });
+                } else {
+                    // writes were already tentative: write the vertices back
+                    const vertexComponents = {};
+                    for (const [
+                        ind,
+                        vertex,
+                    ] of context.originalVertices.entries()) {
+                        vertexComponents[ind + ",0"] = me.fromAst(vertex[0]);
+                        vertexComponents[ind + ",1"] = me.fromAst(vertex[1]);
+                    }
+                    await this.coreFunctions.performUpdate({
+                        updateInstructions: [
+                            {
+                                updateType: "updateValue",
+                                componentIdx: this.componentIdx,
+                                stateVariable: "vertices",
+                                value: vertexComponents,
+                            },
+                        ],
+                        transient,
+                        actionId,
+                        sourceInformation,
+                        skipRendererUpdate: true,
+                    });
+                }
+            }
+        } finally {
+            if (tentative) {
+                await this.coreFunctions.endTentativeWrites({
+                    tentative,
+                    undo: false,
+                });
+            }
+        }
+
+        return await this.coreFunctions.updateRenderers({
+            actionId,
+            sourceInformation,
+            skipRendererUpdate,
+        });
+    }
+
+    /**
+     * What a drag of a rectangle with `preserveSimilarity` (which `rigid`
+     * turns on) is checked against (`allowedSimilarMove`): its vertices
+     * before the drag and the moves its attributes allow, never a turn.
+     * `null` when a vertex isn't a number.
+     */
+    async _rectangleDragContext(draggedVertex) {
+        // copied: the array the state variable gives is updated in place
+        const originalVertices = (await this.stateValues.numericalVertices).map(
+            (v) => [...v],
+        );
+        if (
+            !allFinite(originalVertices) ||
+            !originalVertices.every((v) => v.length === 2)
+        ) {
+            return null;
+        }
+        const centroid = [0, 1].map(
+            (dim) =>
+                originalVertices.reduce((sum, v) => sum + v[dim], 0) /
+                originalVertices.length,
+        );
+        let center = centroid;
+        const rotateAround = await this.stateValues.rotateAround;
+        if (rotateAround === "vertex") {
+            const vertex =
+                originalVertices[(await this.stateValues.rotationVertex) - 1];
+            if (vertex) {
+                center = vertex;
+            }
+        } else if (rotateAround === "point") {
+            const rotationCenter =
+                await this.stateValues.rotationCenterPrescribed;
+            const tree = rotationCenter?.tree;
+            if (
+                Array.isArray(tree) &&
+                ["vector", "tuple"].includes(tree[0]) &&
+                tree.length === 3
+            ) {
+                const point = [1, 2].map((i) => evaluateToNumber(tree[i]));
+                if (point.every(Number.isFinite)) {
+                    center = point;
+                }
+            }
+        }
+        return {
+            originalVertices,
+            draggedVertex,
+            askedTranslation: draggedVertex === null,
+            allowTranslation: await this.stateValues.allowTranslation,
+            allowRotation: false,
+            allowDilation: await this.stateValues.allowDilation,
+            minShrink: await this.stateValues.minShrink,
+            centers: [center],
+        };
+    }
+
+    /**
+     * Write a drag of the rectangle's vertices (`pointCoords`, by index),
+     * with the rigid-translation follow-up after a whole drag.
+     * `eventPointCoords` is what the reader asked for, recorded with the
+     * drag.
+     */
+    async _moveRectangleVertices({
+        pointCoords,
+        transient,
+        sourceDetails,
+        actionId,
+        sourceInformation = {},
+        skipRendererUpdate = false,
+        eventPointCoords = pointCoords,
+    }) {
+        const numVerticesMoved = Object.keys(pointCoords).length;
 
         let updateInstructions = [];
 
@@ -1680,13 +1905,6 @@ export default class Rectangle extends Polygon {
             vertexComponents[ind + ",0"] = me.fromAst(pointCoords[ind][0]);
             vertexComponents[ind + ",1"] = me.fromAst(pointCoords[ind][1]);
         }
-        updateInstructions.push({
-            updateType: "updateValue",
-            componentIdx: this.componentIdx,
-            stateVariable: "vertices",
-            value: vertexComponents,
-            sourceDetails,
-        });
 
         if (numVerticesMoved === 1) {
             // When dragging a rectangle corner, add additional instructions
@@ -1764,6 +1982,20 @@ export default class Rectangle extends Polygon {
             }
         }
 
+        // The vertices go last, for the same reason the inverse of `vertices`
+        // requests the sizes before the position: a size set just above may be a
+        // self-reference such as height="$R.width", whose write-back re-derives
+        // the vertices from the rectangle's pre-update center. Requesting the
+        // dragged vertices afterwards puts the drag's own position last, so it
+        // wins over that stale one.
+        updateInstructions.push({
+            updateType: "updateValue",
+            componentIdx: this.componentIdx,
+            stateVariable: "vertices",
+            value: vertexComponents,
+            sourceDetails,
+        });
+
         // Note: we set skipRendererUpdate to true
         // so that we can make further adjustments before the renderers are updated
         if (transient) {
@@ -1787,7 +2019,7 @@ export default class Rectangle extends Polygon {
                         componentType: this.componentType,
                     },
                     result: {
-                        pointCoordinates: pointCoords,
+                        pointCoordinates: eventPointCoords,
                     },
                 },
             });
@@ -1909,6 +2141,9 @@ export default class Rectangle extends Polygon {
                         actionId,
                         sourceInformation,
                         skipRendererUpdate,
+                        // a follow-up whose writes disagree can't make the move rigid,
+                        // so the object keeps what the drag's writes gave (#2781 decision 5)
+                        cancelIfWritesDisagree: true,
                     });
                 }
             }
@@ -1922,4 +2157,50 @@ export default class Rectangle extends Polygon {
             skipRendererUpdate,
         });
     }
+}
+
+/**
+ * Where a drag of vertex `context.draggedVertex` of a rectangle with
+ * `preserveSimilarity` to `to` takes its vertices (`Rectangle.movePolygon`):
+ * a uniform scale about the center (`context.centers[0]`) that brings the
+ * vertex nearest `to`, no nearer the center than `minShrink`, when it may
+ * dilate; else a translation by as much as the vertex was dragged, when it
+ * may translate. `null` when it allows neither (the drag is refused).
+ */
+function rectangleVertexDragMove(context, to) {
+    const { originalVertices, draggedVertex } = context;
+    const from = originalVertices[draggedVertex];
+    if (!from || !Array.isArray(to) || !to.every(Number.isFinite)) {
+        return null;
+    }
+    if (context.allowDilation) {
+        const center = context.centers[0];
+        const fromCenter = [from[0] - center[0], from[1] - center[1]];
+        const toCenter = [to[0] - center[0], to[1] - center[1]];
+        const distanceSquared = fromCenter[0] ** 2 + fromCenter[1] ** 2;
+        if (!(distanceSquared > 0)) {
+            return null;
+        }
+        let scale =
+            (toCenter[0] * fromCenter[0] + toCenter[1] * fromCenter[1]) /
+            distanceSquared;
+        // as near the center as `minShrink` allows, and never through it
+        // (that would be a half turn)
+        const distance = Math.sqrt(distanceSquared);
+        if (scale < 1 && scale * distance < context.minShrink) {
+            scale = Math.min(1, context.minShrink / distance);
+        }
+        if (!(scale > 0)) {
+            return null;
+        }
+        return originalVertices.map((v) => [
+            center[0] + scale * (v[0] - center[0]),
+            center[1] + scale * (v[1] - center[1]),
+        ]);
+    }
+    if (context.allowTranslation) {
+        const shift = [to[0] - from[0], to[1] - from[1]];
+        return originalVertices.map((v) => [v[0] + shift[0], v[1] + shift[1]]);
+    }
+    return null;
 }

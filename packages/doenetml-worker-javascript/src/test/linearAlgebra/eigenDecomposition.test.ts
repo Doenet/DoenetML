@@ -1,23 +1,48 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
+import {
+    createTestCore as createTestCoreWithoutListEntries,
+    ResolvePathToNodeIdx,
+} from "../utils/test-core";
+import { withListEntriesAsComponents } from "../utils/list-entries";
+import { componentOrListEntry } from "../utils/list-entries";
 //@ts-expect-error no type declaration
 import me from "math-expressions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
+import type {
+    complex as ComplexType,
+    conj as ConjType,
+    divide as DivideType,
+} from "mathjs";
+const { complex, conj, divide } = me.math as {
+    complex: ComplexType;
+    conj: ConjType;
+    divide: DivideType;
+};
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
+// The entries of point and vector lists, which are not components, are read
+// and dragged here as components (`vs[2]`), as they were written for.
+async function createTestCore(
+    ...args: Parameters<typeof createTestCoreWithoutListEntries>
+) {
+    return withListEntriesAsComponents(
+        await createTestCoreWithoutListEntries(...args),
+    );
+}
+
 describe("EigenDecomposition Tag Tests @group1", async () => {
     function reviveComplex(num: number | { re: number; im: number }) {
         if (typeof num === "number") {
-            return me.math.complex({ re: num, im: 0 });
+            return complex({ re: num, im: 0 });
         } else {
-            return me.math.complex({ re: num.re, im: num.im });
+            return complex({ re: num.re, im: num.im });
         }
     }
 
-    it("2x2 matrices", async () => {
+    it("2x2 matrices", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>A = <math name="A" format="latex">
@@ -97,16 +122,28 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
                 .value,
         ).eq(-1);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Aevsa[1]")].stateValues
-                .value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Aevsa[1]",
+                )
+            ).stateValues.value,
         ).eq(-1);
         expect(
             stateVariables[await resolvePathToNodeIdx("Aev2")].stateValues
                 .value,
         ).eq(3);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Aevsa[2]")].stateValues
-                .value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Aevsa[2]",
+                )
+            ).stateValues.value,
         ).eq(3);
 
         expect(
@@ -178,12 +215,24 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
                 .im,
         ).closeTo(2, 1e-14);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Bevsa[1]")].stateValues
-                .value.re,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Bevsa[1]",
+                )
+            ).stateValues.value.re,
         ).closeTo(1, 1e-14);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Bevsa[1]")].stateValues
-                .value.im,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Bevsa[1]",
+                )
+            ).stateValues.value.im,
         ).closeTo(2, 1e-14);
         expect(
             stateVariables[await resolvePathToNodeIdx("Bev2")].stateValues.value
@@ -194,15 +243,27 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
                 .im,
         ).closeTo(-2, 1e-14);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Bevsa[2]")].stateValues
-                .value.re,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Bevsa[2]",
+                )
+            ).stateValues.value.re,
         ).closeTo(1, 1e-14);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Bevsa[2]")].stateValues
-                .value.im,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Bevsa[2]",
+                )
+            ).stateValues.value.im,
         ).closeTo(-2, 1e-14);
 
-        let ratio = me.math.divide(
+        let ratio = divide(
             reviveComplex(
                 stateVariables[await resolvePathToNodeIdx("Bd")].stateValues
                     .eigenvectors[0][1],
@@ -214,7 +275,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         );
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(1, 1e-14);
-        ratio = me.math.divide(
+        ratio = divide(
             reviveComplex(
                 stateVariables[await resolvePathToNodeIdx("Bd")].stateValues
                     .eigenvectors[1][1],
@@ -227,7 +288,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(-1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx("Bevec1")]
@@ -244,7 +305,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx("Bevecsa[1]")]
@@ -261,7 +322,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx("Bevec2")]
@@ -278,7 +339,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(-1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx("Bevecsa[2]")]
@@ -295,7 +356,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(-1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             reviveComplex(
                 stateVariables[await resolvePathToNodeIdx("Bevec1y")]
                     .stateValues.value,
@@ -309,7 +370,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.im).closeTo(1, 1e-14);
     });
 
-    it("2x2 matrices, fractions", async () => {
+    it("2x2 matrices, fractions", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>A = <math name="A" format="latex">
@@ -388,16 +449,28 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
                 .value,
         ).eq(-1);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Aevsa[1]")].stateValues
-                .value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Aevsa[1]",
+                )
+            ).stateValues.value,
         ).eq(-1);
         expect(
             stateVariables[await resolvePathToNodeIdx("Aev2")].stateValues
                 .value,
         ).eq(3);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Aevsa[2]")].stateValues
-                .value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Aevsa[2]",
+                )
+            ).stateValues.value,
         ).eq(3);
 
         expect(
@@ -469,12 +542,24 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
                 .im,
         ).closeTo(2, 1e-14);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Bevsa[1]")].stateValues
-                .value.re,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Bevsa[1]",
+                )
+            ).stateValues.value.re,
         ).closeTo(1, 1e-14);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Bevsa[1]")].stateValues
-                .value.im,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Bevsa[1]",
+                )
+            ).stateValues.value.im,
         ).closeTo(2, 1e-14);
         expect(
             stateVariables[await resolvePathToNodeIdx("Bev2")].stateValues.value
@@ -485,15 +570,27 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
                 .im,
         ).closeTo(-2, 1e-14);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Bevsa[2]")].stateValues
-                .value.re,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Bevsa[2]",
+                )
+            ).stateValues.value.re,
         ).closeTo(1, 1e-14);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Bevsa[2]")].stateValues
-                .value.im,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Bevsa[2]",
+                )
+            ).stateValues.value.im,
         ).closeTo(-2, 1e-14);
 
-        let ratio = me.math.divide(
+        let ratio = divide(
             reviveComplex(
                 stateVariables[await resolvePathToNodeIdx("Bd")].stateValues
                     .eigenvectors[0][1],
@@ -505,7 +602,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         );
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(1, 1e-14);
-        ratio = me.math.divide(
+        ratio = divide(
             reviveComplex(
                 stateVariables[await resolvePathToNodeIdx("Bd")].stateValues
                     .eigenvectors[1][1],
@@ -518,7 +615,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(-1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx("Bevec1")]
@@ -535,7 +632,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx("Bevecsa[1]")]
@@ -552,7 +649,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx("Bevec2")]
@@ -569,7 +666,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(-1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             me
                 .fromAst(
                     stateVariables[await resolvePathToNodeIdx("Bevecsa[2]")]
@@ -586,7 +683,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.re).closeTo(0, 1e-14);
         expect(ratio.im).closeTo(-1, 1e-14);
 
-        ratio = me.math.divide(
+        ratio = divide(
             reviveComplex(
                 stateVariables[await resolvePathToNodeIdx("Bevec1y")]
                     .stateValues.value,
@@ -600,9 +697,12 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         expect(ratio.im).closeTo(1, 1e-14);
     });
 
-    it("3x3 matrices with real eigenvectors", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "3x3 matrices with real eigenvectors",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <matrix name="A">
     <row>1 2 3</row>
     <row>4 5 6</row>
@@ -610,36 +710,40 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
 </matrix>
 <eigenDecomposition name="eig">$A</eigenDecomposition>
         `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const eigvals =
-            stateVariables[await resolvePathToNodeIdx("eig")].stateValues
-                .eigenvalues;
-        const eigvecs =
-            stateVariables[await resolvePathToNodeIdx("eig")].stateValues
-                .eigenvectors;
-        expect(eigvals[0]).closeTo(0, 1e-14);
-        const ev0x = 1;
-        const ev0y = -2;
-        const ev0z = 1;
-        expect(eigvecs[0][0] / eigvecs[0][1]).closeTo(ev0x / ev0y, 1e-13);
-        expect(eigvecs[0][0] / eigvecs[0][2]).closeTo(ev0x / ev0z, 1e-13);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const eigvals =
+                stateVariables[await resolvePathToNodeIdx("eig")].stateValues
+                    .eigenvalues;
+            const eigvecs =
+                stateVariables[await resolvePathToNodeIdx("eig")].stateValues
+                    .eigenvectors;
+            expect(eigvals[0]).closeTo(0, 1e-14);
+            const ev0x = 1;
+            const ev0y = -2;
+            const ev0z = 1;
+            expect(eigvecs[0][0] / eigvecs[0][1]).closeTo(ev0x / ev0y, 1e-13);
+            expect(eigvecs[0][0] / eigvecs[0][2]).closeTo(ev0x / ev0z, 1e-13);
 
-        expect(eigvals[1]).closeTo((-3 / 2) * (Math.sqrt(33) - 5), 1e-14);
-        const ev1x = (1 / 22) * (-11 - 3 * Math.sqrt(33));
-        const ev1y = (1 / 44) * (11 - 3 * Math.sqrt(33));
-        const ev1z = 1;
-        expect(eigvecs[1][0] / eigvecs[1][1]).closeTo(ev1x / ev1y, 1e-13);
-        expect(eigvecs[1][0] / eigvecs[1][2]).closeTo(ev1x / ev1z, 1e-13);
+            expect(eigvals[1]).closeTo((-3 / 2) * (Math.sqrt(33) - 5), 1e-14);
+            const ev1x = (1 / 22) * (-11 - 3 * Math.sqrt(33));
+            const ev1y = (1 / 44) * (11 - 3 * Math.sqrt(33));
+            const ev1z = 1;
+            expect(eigvecs[1][0] / eigvecs[1][1]).closeTo(ev1x / ev1y, 1e-13);
+            expect(eigvecs[1][0] / eigvecs[1][2]).closeTo(ev1x / ev1z, 1e-13);
 
-        expect(eigvals[2]).closeTo((3 / 2) * (5 + Math.sqrt(33)), 1e-14);
-        const ev2x = (1 / 22) * (-11 + 3 * Math.sqrt(33));
-        const ev2y = (1 / 44) * (11 + 3 * Math.sqrt(33));
-        const ev2z = 1;
-        expect(eigvecs[2][0] / eigvecs[2][1]).closeTo(ev2x / ev2y, 1e-13);
-        expect(eigvecs[2][0] / eigvecs[2][2]).closeTo(ev2x / ev2z, 1e-13);
-    });
+            expect(eigvals[2]).closeTo((3 / 2) * (5 + Math.sqrt(33)), 1e-14);
+            const ev2x = (1 / 22) * (-11 + 3 * Math.sqrt(33));
+            const ev2y = (1 / 44) * (11 + 3 * Math.sqrt(33));
+            const ev2z = 1;
+            expect(eigvecs[2][0] / eigvecs[2][1]).closeTo(ev2x / ev2y, 1e-13);
+            expect(eigvecs[2][0] / eigvecs[2][2]).closeTo(ev2x / ev2z, 1e-13);
+        },
+    );
 
     async function check_eigendecomposition({
         evecs,
@@ -673,18 +777,15 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
             expect(actualEvals[i].im).closeTo(evals[i].im, 1e-12);
 
             for (let j = 1; j < n; j++) {
-                let ratio = me.math.divide(evecs[i][0], evecs[i][j]);
-                let actualRatio = me.math.divide(
-                    actualEvecs[i][0],
-                    actualEvecs[i][j],
-                );
+                let ratio = divide(evecs[i][0], evecs[i][j]);
+                let actualRatio = divide(actualEvecs[i][0], actualEvecs[i][j]);
                 expect(actualRatio.re).closeTo(ratio.re, 1e-12);
                 expect(actualRatio.im).closeTo(ratio.im, 1e-12);
             }
         }
     }
 
-    it("3x3 matrix, center and spirals", async () => {
+    it("3x3 matrix, center and spirals", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
             
@@ -729,27 +830,27 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         });
 
         // Center
-        let evals = [me.math.complex({ re: 0, im: 14.78846823004614 })];
-        evals.push(me.math.conj(evals[0]));
-        evals.push(me.math.complex({ re: -22, im: 0 }));
+        let evals = [complex({ re: 0, im: 14.78846823004614 })];
+        evals.push(conj(evals[0]));
+        evals.push(complex({ re: -22, im: 0 }));
 
         let evecs = [
             [
-                me.math.complex({
+                complex({
                     re: -0.426486035260864,
                     im: -0.270682079730474,
                 }),
-                me.math.complex({ re: 0.627291349345459, im: 0 }),
-                me.math.complex({
+                complex({ re: 0.627291349345459, im: 0 }),
+                complex({
                     re: -0.173343062597144,
                     im: 0.566832090769437,
                 }),
             ],
         ];
-        evecs.push(evecs[0].map((v) => me.math.conj(v)));
+        evecs.push(evecs[0].map((v) => conj(v)));
         evecs.push(
             [-0.725759948499824, -0.487701621853287, -0.485200603044974].map(
-                (v) => me.math.complex({ re: v, im: 0 }),
+                (v) => complex({ re: v, im: 0 }),
             ),
         );
         await check_eigendecomposition({
@@ -762,30 +863,30 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
 
         // Stable spiral
         evals = [
-            me.math.complex({ re: -0.048287227932923, im: 14.703099997319454 }),
-            me.math.complex({
+            complex({ re: -0.048287227932923, im: 14.703099997319454 }),
+            complex({
                 re: -0.048287227932923,
                 im: -14.703099997319454,
             }),
-            me.math.complex({ re: -21.903425544134173, im: 0 }),
+            complex({ re: -21.903425544134173, im: 0 }),
         ];
         evecs = [
             [
-                me.math.complex({
+                complex({
                     re: -0.427048386266709,
                     im: -0.269189626634008,
                 }),
-                me.math.complex({ re: 0.627621340142377, im: 0 }),
-                me.math.complex({
+                complex({ re: 0.627621340142377, im: 0 }),
+                complex({
                     re: -0.172635887510845,
                     im: 0.566969950209772,
                 }),
             ],
         ];
-        evecs.push(evecs[0].map((v) => me.math.conj(v)));
+        evecs.push(evecs[0].map((v) => conj(v)));
         evecs.push(
             [-0.726546459838247, -0.48712036969194, -0.484607044034337].map(
-                (v) => me.math.complex({ re: v, im: 0 }),
+                (v) => complex({ re: v, im: 0 }),
             ),
         );
 
@@ -799,27 +900,27 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
 
         // Unstable spiral
         evals = [
-            me.math.complex({ re: 0.048306535292557, im: 14.873845525216694 }),
-            me.math.complex({ re: 0.048306535292557, im: -14.873845525216694 }),
-            me.math.complex({ re: -22.0966130705851, im: 0 }),
+            complex({ re: 0.048306535292557, im: 14.873845525216694 }),
+            complex({ re: 0.048306535292557, im: -14.873845525216694 }),
+            complex({ re: -22.0966130705851, im: 0 }),
         ];
         evecs = [
             [
-                me.math.complex({
+                complex({
                     re: -0.425927192657446,
                     im: -0.272156678632516,
                 }),
-                me.math.complex({ re: 0.626965239909586, im: 0 }),
-                me.math.complex({
+                complex({ re: 0.626965239909586, im: 0 }),
+                complex({
                     re: -0.174042517907594,
                     im: 0.566692649269571,
                 }),
             ],
         ];
-        evecs.push(evecs[0].map((v) => me.math.conj(v)));
+        evecs.push(evecs[0].map((v) => conj(v)));
         evecs.push(
             [-0.724981295406814, -0.488275620239871, -0.485787031516515].map(
-                (v) => me.math.complex({ re: v, im: 0 }),
+                (v) => complex({ re: v, im: 0 }),
             ),
         );
 
@@ -832,7 +933,7 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
         });
     });
 
-    it("incomplete set of eigenvectors", async () => {
+    it("incomplete set of eigenvectors", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>A = <math name="A" format="latex">
@@ -881,16 +982,28 @@ describe("EigenDecomposition Tag Tests @group1", async () => {
                 .value,
         ).eq(0.9);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Aevsa[1]")].stateValues
-                .value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Aevsa[1]",
+                )
+            ).stateValues.value,
         ).eq(0.9);
         expect(
             stateVariables[await resolvePathToNodeIdx("Aev2")].stateValues
                 .value,
         ).eq(0.9);
         expect(
-            stateVariables[await resolvePathToNodeIdx("Aevsa[2]")].stateValues
-                .value,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "Aevsa[2]",
+                )
+            ).stateValues.value,
         ).eq(0.9);
 
         expect(

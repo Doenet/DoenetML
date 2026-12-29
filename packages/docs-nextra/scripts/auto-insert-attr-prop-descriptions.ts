@@ -40,10 +40,11 @@ type ExampleKind = "attribute" | "property";
 
 // Worked examples appear under one of two heading conventions:
 //   1. A typed item heading that names its own kind, e.g.
-//      "### Attribute Example: functionSymbols" (used on the math pages).
+//      "### Attribute Example: functionSymbols" (the convention every
+//      reference page follows).
 //   2. A bare "### Example: <name>" item beneath a "## Attribute Examples" or
-//      "## Property Examples" section heading (used on the answer pages),
-//      where the section supplies the kind.
+//      "## Property Examples" section heading, where the section supplies the
+//      kind. No page uses this form now, but it is still accepted.
 const SECTION_HEADING_RE = /^(attribute|property) examples?$/i;
 const TYPED_EXAMPLE_RE = /^(attribute|property) example:\s*(.+)$/i;
 const BARE_EXAMPLE_RE = /^examples?:\s*(.+)$/i;
@@ -137,11 +138,12 @@ function collectExampleHeadings(tree: MdastRoot): ExampleHeading[] {
 }
 
 /**
- * Multi-page references (e.g. `math` + `math2`, `answer1`…`answer4`) spread a
- * component's worked examples across several pages, while the attribute/property
- * listing may live on only one of them. To link a listing to every example of
- * its component, we index examples across ALL reference pages, keyed by the
- * component each page documents.
+ * A multi-page reference would spread a component's worked examples across
+ * several pages, while the attribute/property listing lives on only one of
+ * them. No reference is split across pages any more, but the index still
+ * allows it: to link a listing to every example of its component, we index
+ * examples across ALL reference pages, keyed by the component each page
+ * documents.
  *
  * The component is read from each page's `# <tag>` H1 — every reference page
  * (including continuation pages with no display tag) declares it there — so no
@@ -153,7 +155,7 @@ function collectExampleHeadings(tree: MdastRoot): ExampleHeading[] {
  */
 let crossPageExampleIndexCache: Map<string, ExampleRef[]> | null = null;
 
-/** Resolve the `pages/reference` directory from the file currently being
+/** Resolve the `content/reference` directory from the file currently being
  * processed, or `null` when the file is not a reference page. */
 function getReferenceDir(file: { path?: string; history?: string[] }) {
     const filePath = file.path ?? file.history?.[0];
@@ -240,7 +242,13 @@ function getCrossPageExampleIndex(refDir: string): Map<string, ExampleRef[]> {
         return index;
     }
     for (const fileName of fileNames) {
-        if (!fileName.endsWith(".mdx") || fileName.startsWith("_")) {
+        // The hidden template page documents `<abs>`; its examples must not
+        // become link targets in the real `<abs>` page's lists.
+        if (
+            !fileName.endsWith(".mdx") ||
+            fileName.startsWith("_") ||
+            fileName === "Sample_Component.mdx"
+        ) {
             continue;
         }
         let content: string;
@@ -275,8 +283,6 @@ export const autoInsertAttrPropDescriptions: Plugin<
 > = function () {
     const optimizedSchema = computeOptimizedSchema();
     return (tree, file) => {
-        file.data.extraSearchData = {};
-
         // Collected up front, before we splice in the "Attributes and
         // Properties" heading below: that heading's slug never collides with
         // an example heading's, so its absence here does not perturb the
@@ -329,26 +335,27 @@ export const autoInsertAttrPropDescriptions: Plugin<
             ]);
 
             if (node.name === "AttrDisplay") {
-                injectAttrs(node, info, file);
+                injectAttrs(node, info);
                 // Standalone <AttrDisplay> renders only attributes, so its
                 // `links` prop carries the attribute-example anchors.
                 injectLinksAttribute(node, "links", attrLinks);
             }
             if (node.name === "PropDisplay") {
-                injectProps(node, info, file);
+                injectProps(node, info);
                 // Standalone <PropDisplay> renders only properties.
                 injectLinksAttribute(node, "links", propLinks);
             }
             if (node.name === "ComponentDisplay") {
-                injectSummary(node, info, file);
+                injectSummary(node, info);
+                injectSince(node, info);
             }
             if (node.name === "AttrPropDisplay") {
                 // <AttrPropDisplay> renders the attribute and property
                 // sections (or "no attributes/properties" messages), so it
                 // needs both data sets. This injection does not depend on the
                 // node's position, so it always runs.
-                injectAttrs(node, info, file);
-                injectProps(node, info, file);
+                injectAttrs(node, info);
+                injectProps(node, info);
                 // Attribute and property examples are kept in separate maps so
                 // a name that is both an attribute and a property (e.g.
                 // `format`) links to the right kind of example — or to none,
@@ -392,11 +399,7 @@ function hasAttribute(node: MdxJsxFlowElement, attrName: string): boolean {
 }
 
 /** Inject the schema `attrs` data onto an `<AttrDisplay>`/`<AttrPropDisplay>`. */
-function injectAttrs(
-    node: MdxJsxFlowElement,
-    info: OptimizedInfo,
-    file: { data: Record<string, any> },
-): void {
+function injectAttrs(node: MdxJsxFlowElement, info: OptimizedInfo): void {
     if (hasAttribute(node, "attrs")) {
         return;
     }
@@ -411,21 +414,10 @@ function injectAttrs(
             },
         },
     });
-
-    // Add some data that will be used for search. Include the descriptions
-    // so searches match the explanatory text too.
-    file.data.extraSearchData["attr-list#Attribute"] = info.attrs
-        .filter((attr) => !attr.common)
-        .map((attr) => `${attr.name}: ${attr.description}`)
-        .join("\n");
 }
 
 /** Inject the schema `props` data onto a `<PropDisplay>`/`<AttrPropDisplay>`. */
-function injectProps(
-    node: MdxJsxFlowElement,
-    info: OptimizedInfo,
-    file: { data: Record<string, any> },
-): void {
+function injectProps(node: MdxJsxFlowElement, info: OptimizedInfo): void {
     if (hasAttribute(node, "props")) {
         return;
     }
@@ -440,13 +432,6 @@ function injectProps(
             },
         },
     });
-
-    // Add some data that will be used for search. Include the descriptions
-    // so searches match the explanatory text too.
-    file.data.extraSearchData["prop-list#Property"] = info.props
-        .filter((prop) => !prop.common)
-        .map((prop) => `${prop.name}: ${prop.description}`)
-        .join("\n");
 }
 
 /**
@@ -508,12 +493,24 @@ function injectLinksAttribute(
     });
 }
 
+/**
+ * Inject the release the element arrived in onto a `<ComponentDisplay>`.
+ * Absent for most elements — see `schema-since.ts` for the two rules that
+ * decide when a badge would say nothing.
+ */
+function injectSince(node: MdxJsxFlowElement, info: OptimizedInfo): void {
+    if (info.since === undefined || hasAttribute(node, "since")) {
+        return;
+    }
+    node.attributes.push({
+        type: "mdxJsxAttribute",
+        name: "since",
+        value: info.since,
+    });
+}
+
 /** Inject the schema `summary` onto a `<ComponentDisplay>`. */
-function injectSummary(
-    node: MdxJsxFlowElement,
-    info: OptimizedInfo,
-    file: { data: Record<string, any> },
-): void {
+function injectSummary(node: MdxJsxFlowElement, info: OptimizedInfo): void {
     if (hasAttribute(node, "summary")) {
         return;
     }
@@ -522,7 +519,4 @@ function injectSummary(
         name: "summary",
         value: info.summary,
     });
-
-    // Add the summary to the search data.
-    file.data.extraSearchData["component-summary#Description"] = info.summary;
 }

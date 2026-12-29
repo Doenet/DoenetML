@@ -21,6 +21,7 @@
     "scripts": {
         "watch": "vite build --watch",
         "build": "wireit",
+        "check:size": "node scripts/check-server-bundle.mjs",
         "test": "vitest",
         "compile_grammar": "npx lezer-generator --output src/generated-assets/lezer-doenet.ts src/doenet.grammar"
     },
@@ -41,7 +42,8 @@
             "dependencies": [
                 "../lsp-tools:build",
                 "../parser:build",
-                "../doenetml-worker:build"
+                "../doenetml-worker:build",
+                "../cells-core:build:rust"
             ]
         }
     }

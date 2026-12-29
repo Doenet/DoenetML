@@ -49,6 +49,9 @@ export type StyleDefinitionKey =
     | "fillColorDarkMode"
     | "fillColorWordDarkMode"
     | "fillOpacity"
+    | "fillPatternOpacity"
+    | "fillStyle"
+    | "fillStyleWord"
     | "textColor"
     | "textColorWord"
     | "textColorDarkMode"
@@ -110,6 +113,9 @@ export interface ResolvedStyleDefinition {
     fillColorDarkMode: string;
     fillColorWordDarkMode: string;
     fillOpacity: number;
+    fillPatternOpacity: number;
+    fillStyle: string;
+    fillStyleWord: string;
     textColor: string;
     textColorWord: string;
     textColorDarkMode: string;
@@ -298,16 +304,24 @@ export const DEFAULT_STYLE_VALUES = {
     markerSize: 5,
     markerFilled: true,
     fillOpacity: 0.3,
-    lineColor: "#648FFF",
+    fillPatternOpacity: 1,
+    fillStyle: "solid",
+    fillStyleWord: "",
+    lineColor: "#1f5dff",
     lineColorDarkMode: "#648FFF",
-    markerColor: "#648FFF",
+    markerColor: "#1f5dff",
     markerColorDarkMode: "#648FFF",
-    fillColor: "#648FFF",
+    fillColor: "#1f5dff",
     fillColorDarkMode: "#648FFF",
+    // The page's text colors (`CANVAS_TEXT_LIGHT_MODE_COLOR` and its
+    // dark-mode partner), so a style that states no text color of its own,
+    // an added style number (`<styleDefinition styleNumber="10">`) or a
+    // missing key at resolve time, shows ordinary text. A palette's style
+    // states its own (the default palette's style 1, `palettes/default.ts`).
     textColor: "black",
     textColorDarkMode: "white",
     highContrastColor: "#2963FF",
-    highContrastColorDarkMode: "#2963FF",
+    highContrastColorDarkMode: "#92B4FF",
 } as const satisfies Partial<
     Record<StyleDefinitionKey, StyleDefinitionPrimitive>
 >;

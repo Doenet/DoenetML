@@ -1,0 +1,7 @@
+{
+    "reference/circle.mdx#4d57aef238": {
+        "ref": "#5180",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"radius=\\\"$r\\\"\""]
+    }
+}

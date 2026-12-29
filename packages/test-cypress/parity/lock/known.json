@@ -1,0 +1,475 @@
+{
+    "documents": {
+        "lock-07086bbcfd": {
+            "origin": "cypress/tagSpecific/mathinput.cy.js:766",
+            "known": []
+        },
+        "lock-0760a3bc96": {
+            "origin": "cypress/accessibility/basicTests.cy.js:36",
+            "known": []
+        },
+        "lock-089a6f3eb8": {
+            "origin": "docs/reference/textInput.mdx:195",
+            "known": [
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-0935485479": {
+            "origin": "cypress/tagSpecific/answer.cy.js:3921",
+            "known": []
+        },
+        "lock-09670caad5": {
+            "origin": "docs/reference/text.mdx:155",
+            "known": []
+        },
+        "lock-0a315d9b5a": {
+            "origin": "docs/reference/title.mdx:101",
+            "known": []
+        },
+        "lock-0edc1aab2b": {
+            "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
+            "known": []
+        },
+        "lock-10a1145285": {
+            "origin": "cypress/accessibility/darkModeVisibilityRegressions.cy.js:38",
+            "known": []
+        },
+        "lock-1374d712c5": {
+            "origin": "tags/point.md:203",
+            "known": []
+        },
+        "lock-155ef1d918": {
+            "origin": "cypress/tagSpecific/image.cy.js:598",
+            "known": []
+        },
+        "lock-1ac4f79547": {
+            "origin": "tags/vector.md:296",
+            "known": []
+        },
+        "lock-1c43fb3aa4": {
+            "origin": "tags/answer.md:4578",
+            "known": []
+        },
+        "lock-1c652337f5": {
+            "origin": "principles/types.md:730",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 3010,
+                    "note": "collect componentType written with a reference"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:math",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-1cb3dd2489": {
+            "origin": "principles/lists.md:3991",
+            "known": []
+        },
+        "lock-1f6aaf7271": {
+            "origin": "principles/values.md:1628",
+            "known": []
+        },
+        "lock-242f28f3f4": {
+            "origin": "docs/reference/description.mdx:62",
+            "known": []
+        },
+        "lock-2c1cdbb92f": {
+            "origin": "cypress/prototype/layoutParagraphmarkup.cy.js:56",
+            "known": []
+        },
+        "lock-30f5a15fb6": {
+            "origin": "cypress/tagSpecific/image.cy.js:832",
+            "known": []
+        },
+        "lock-35b80c39f5": {
+            "origin": "cypress/tagSpecific/mathinput.cy.js:232",
+            "known": []
+        },
+        "lock-37e787138b": {
+            "origin": "cypress/accessibility/listItemParagraphRoles.cy.js:57",
+            "known": []
+        },
+        "lock-3cbab03d40": {
+            "origin": "docs/reference/lineSegment.mdx:181",
+            "known": []
+        },
+        "lock-469731a48b": {
+            "origin": "tags/mathInput.md:1588",
+            "known": []
+        },
+        "lock-477ba17dc5": {
+            "origin": "docs/reference/answer.mdx:303",
+            "known": []
+        },
+        "lock-4b2825cd46": {
+            "origin": "tags/math.md:334",
+            "known": []
+        },
+        "lock-500548360c": {
+            "origin": "tags/answer.md:5918",
+            "known": []
+        },
+        "lock-5130c08456": {
+            "origin": "cypress/tagSpecific/booleaninput.cy.js:502",
+            "known": []
+        },
+        "lock-52d4d97725": {
+            "origin": "docs/reference/image.mdx:355",
+            "known": [
+                {
+                    "diff": "dom:componentSize",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-53401da9ea": {
+            "origin": "principles/types.md:566",
+            "known": [
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3680,
+                    "note": "CORE-REQUESTS row 211, what remains: the answer is drawn now, but the <p> holding $ans is not, and its e0091 box is drawn at the document root with no message; types.md keeps its cells known failure #3680 for shows"
+                }
+            ]
+        },
+        "lock-548a9c967b": {
+            "origin": "cypress/accessibility/basicTests.cy.js:1303",
+            "known": []
+        },
+        "lock-5759415e99": {
+            "origin": "docs/reference/pluralize.mdx:55",
+            "known": []
+        },
+        "lock-587ada930e": {
+            "origin": "docs/reference/callAction.mdx:492",
+            "known": []
+        },
+        "lock-5a4e2fa472": {
+            "origin": "cypress/tagSpecific/legend.cy.js:1036",
+            "known": [
+                {
+                    "diff": "pixels",
+                    "issue": 2921,
+                    "note": "CI only: 0.14% of pixels differ on the CI runner (984x508, run 816828005 and #4784 run 1); identical in three local lock runs (80b296f89, 69036b141)"
+                }
+            ]
+        },
+        "lock-5aaba79f75": {
+            "origin": "principles/answers.md:465",
+            "known": [
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:text",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3706,
+                    "note": "accepted by W (renderer): a blank number is drawn as the standard accessible blank, span[aria-label=blank role=img] + aria-hidden ＿, where JS draws a plain ＿; the spec case answers.md:678 wants ＿"
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3706,
+                    "note": "the box's place is right (answers.md, \"an index that is no position is an error, and one past the end a blank\"): both viewers draw it in the <p>, JS's as _error, the prototype's as p. Its text is a defect: the core sends doenet-e0101 without args, so since cd8772f7f the box says `{$reference}` literally"
+                }
+            ]
+        },
+        "lock-5d149a4f67": {
+            "origin": "tags/text.md:132",
+            "known": []
+        },
+        "lock-5f9749096f": {
+            "origin": "docs/reference/group.mdx:62",
+            "known": []
+        },
+        "lock-629d0cf3c2": {
+            "origin": "principles/interaction.md:2427",
+            "known": []
+        },
+        "lock-63aafaa512": {
+            "origin": "tags/repeat.md:350",
+            "known": [
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-655a0b12b3": {
+            "origin": "principles/lists.md:3422",
+            "known": [
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-66c81c4964": {
+            "origin": "cypress/tagSpecific/codeeditor.cy.js:353",
+            "known": [
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:codeEditor",
+                    "issue": 2923,
+                    "note": "CI only: the code editor's own viewer (div.doenet-viewer, div[role=status], div.doenet-document) is drawn in one core and not yet in the other when the snapshot is taken; identical in local lock runs"
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-66ed747c69": {
+            "origin": "parity: the JavaScript viewer's composite span is unwrapped",
+            "known": []
+        },
+        "lock-6727007f90": {
+            "origin": "tags/answer.md:7365",
+            "known": []
+        },
+        "lock-6c1c922a0b": {
+            "origin": "principles/actions.md:487",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": null,
+                    "note": "ACTIONS-1.2: an updateValue whose target can never take a change ($a+$b) is an error at load with an error box in its place; spec wins over DoenetViewer, maintainer's rule (JS violation #4120)"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": null,
+                    "note": "ACTIONS-1.2: an updateValue whose target can never take a change ($a+$b) is an error at load with an error box in its place; spec wins over DoenetViewer, maintainer's rule (JS violation #4120)"
+                },
+                {
+                    "diff": "dom:updateValue",
+                    "issue": null,
+                    "note": "ACTIONS-1.2: an updateValue whose target can never take a change ($a+$b) is an error at load with an error box in its place; spec wins over DoenetViewer, maintainer's rule (JS violation #4120)"
+                },
+                {
+                    "diff": "pixels",
+                    "issue": null,
+                    "note": "ACTIONS-1.2: an updateValue whose target can never take a change ($a+$b) is an error at load with an error box in its place; spec wins over DoenetViewer, maintainer's rule (JS violation #4120)"
+                }
+            ]
+        },
+        "lock-7518c5dae1": {
+            "origin": "cypress/tagSpecific/problem.cy.js:1455",
+            "known": []
+        },
+        "lock-76db0aaf82": {
+            "origin": "docs/reference/cascadeMessage.mdx:32",
+            "known": []
+        },
+        "lock-7eb798992f": {
+            "origin": "docs/reference/ion.mdx:179",
+            "known": []
+        },
+        "lock-8d180df6e5": {
+            "origin": "docs/reference/problem.mdx:115",
+            "known": []
+        },
+        "lock-9160cd0e78": {
+            "origin": "docs/reference/product.mdx:81",
+            "known": []
+        },
+        "lock-97ceee16ee": {
+            "origin": "cypress/baseComponent/renderCommas.cy.js:297",
+            "known": [
+                {
+                    "diff": "dom:cell",
+                    "issue": 3960,
+                    "note": "criterion 5: a lone `<cell>` is drawn in a boxless table so the markup is valid (DoenetViewer: a bare td in a div, React's nesting warning); layout identical (W's crash-audit finding 3: ca9990ec6, with 700e3c0a3)"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:footnote",
+                    "issue": 3350
+                },
+                {
+                    "diff": "dom:span",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-a010f00b59": {
+            "origin": "cypress/tagSpecific/ref.cy.js:329",
+            "known": [
+                {
+                    "diff": "dom:aside",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:p",
+                    "issue": 3960
+                },
+                {
+                    "diff": "dom:text",
+                    "issue": 3960
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                },
+                {
+                    "diff": "style:aside:font-size",
+                    "issue": 4152,
+                    "note": "an aside is a level below its division (aside.depth, #4149), so a top-level one is an h2 where the JS core's is an h4"
+                },
+                {
+                    "diff": "style:aside:vertical-align",
+                    "issue": 4152,
+                    "note": "an aside is a level below its division (aside.depth, #4149), so a top-level one is an h2 where the JS core's is an h4"
+                }
+            ]
+        },
+        "lock-b25302c6d2": {
+            "origin": "cypress/tagSpecific/matrixinput.cy.js:10",
+            "known": [
+                {
+                    "diff": "pixels",
+                    "issue": 3960,
+                    "note": "CI only: 0.123% of pixels differ on the CI runner (984x165, all in the math; #4042 job 160786933257 on 20eccfcf73); identical in local lock runs (a12f82f64, 20eccfcf73)"
+                }
+            ]
+        },
+        "lock-b770a95efd": {
+            "origin": "docs/guides/accessible-activities.mdx:179",
+            "known": []
+        },
+        "lock-b84aeeabbc": {
+            "origin": "tags/answer.md:7743",
+            "known": []
+        },
+        "lock-ba7f4cd260": {
+            "origin": "docs/reference/column_matrix.mdx:70",
+            "known": []
+        },
+        "lock-d06ca38859": {
+            "origin": "docs/reference/equilibriumCurve.mdx:23",
+            "known": []
+        },
+        "lock-e50f87076e": {
+            "origin": "parity: an input's label span is the label's in both viewers",
+            "known": []
+        },
+        "lock-e6bfd15899": {
+            "origin": "docs/reference/group.mdx:21",
+            "known": [
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-eeb4a11fe0": {
+            "origin": "cypress/EditorViewer/editorViewer.cy.js:238",
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                },
+                {
+                    "diff": "pixels",
+                    "issue": null,
+                    "note": "spec-correct: docs/principles/diagnostics.md DIAGNOSTICS-2.8 (an invalid length is made as if not written, so the sequence has its default 10 values; spec wins over DoenetViewer, maintainer's rule; CORE-REQUESTS row 81)"
+                }
+            ]
+        },
+        "lock-f1597c66a7": {
+            "origin": "docs/reference/equilibriumLine.mdx:63",
+            "known": [
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
+        },
+        "lock-f9cc28ccd2": {
+            "origin": "principles/names.md:82",
+            "known": []
+        },
+        "lock-fcf82a62c3": {
+            "origin": "cypress/tagSpecific/paginator.cy.js:1061",
+            "known": [
+                {
+                    "diff": "dom:_error",
+                    "issue": 3998
+                },
+                {
+                    "diff": "dom:paginator",
+                    "issue": 2924
+                }
+            ]
+        },
+        "lock-105c8196df": {
+            "origin": "principles/lists.md:4518",
+            "known": []
+        }
+    }
+}

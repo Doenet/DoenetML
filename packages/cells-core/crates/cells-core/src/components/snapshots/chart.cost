@@ -1,0 +1,11 @@
+its values are its children, whatever its type: cells 42 · essential 1 · constant 41 · instrs 0 · components 15
+a title is no value, and series are series: cells 105 · essential 0 · constant 105 · instrs 0 · components 28
+no type, or one it does not know, is none: cells 34 · essential 0 · constant 34 · instrs 0 · components 8
+the type follows a reference: cells 45 · essential 6 · constant 34 · instrs 5 · components 6
+showLegend: cells 137 · essential 0 · constant 137 · instrs 0 · components 30
+hidden series and titles: cells 206 · essential 0 · constant 206 · instrs 0 · components 47
+the series' style numbers: cells 118 · essential 0 · constant 118 · instrs 0 · components 23
+xLabel and yLabel: cells 41 · essential 0 · constant 41 · instrs 0 · components 10
+a chart's aspectRatio, barWidth and title: cells 94 · essential 0 · constant 94 · instrs 0 · components 15
+a chart's size, width and short description read back: cells 44 · essential 0 · constant 44 · instrs 0 · components 10
+a chart's categories: cells 472 · essential 0 · constant 291 · instrs 181 · components 15

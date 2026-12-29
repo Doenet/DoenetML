@@ -1,0 +1,46 @@
+/*
+ * A `<tabular>` writes all of its look on its elements, as the JavaScript
+ * viewer's does, so these defaults are for the other tables the viewer
+ * draws (a chart's data, summary statistics) and leave it alone, and a
+ * matrix input's, a fraction input's and a spreadsheet's too.
+ */
+.doenet-document {
+    /* A matrix input's and a fraction input's tables keep the browser's
+     * look and their own stylesheet's, as DoenetViewer's, and a
+     * spreadsheet's Handsontable grid keeps its theme's (its 2px 6px
+     * cells, a row of 23px). */
+    table:not([data-tabular]):not(.matrix-input > table):not(
+            .fraction-input > table
+        ):not(.handsontable table) {
+        @apply my-3;
+        border-collapse: collapse;
+
+        th,
+        td {
+            @apply px-2 py-1 text-left align-top;
+        }
+
+        th {
+            @apply font-bold;
+        }
+    }
+}
+
+/* A summary statistics' table: one row of headings over one of values. */
+.doenet-document .summary-statistics {
+    margin: 12px 0;
+
+    & caption {
+        text-align: start;
+        padding-bottom: 3px;
+    }
+
+    & th,
+    & td {
+        padding: 3px 10px;
+    }
+
+    & th {
+        border-bottom: thin solid var(--canvasText);
+    }
+}

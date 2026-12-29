@@ -6,14 +6,22 @@ import {
     updateTextInputValue,
 } from "../utils/actions";
 import me from "math-expressions";
+import {
+    calculateSequenceParameters,
+    returnSequenceValueForIndex,
+} from "../../utils/sequence";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    componentOrListEntry,
+    childrenAsPresented,
+} from "../utils/list-entries";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Sequence tag tests @group1", async () => {
-    it("number sequence, no parameters", async () => {
+    it("number sequence, no parameters", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence/></p>
@@ -21,16 +29,18 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(10);
         for (let i = 0; i < 10; i++) {
             expect(children[i].stateValues.value).eq(i + 1);
         }
     });
 
-    it("number sequence, just from", async () => {
+    it("number sequence, just from", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence from="-4"/></p>
@@ -38,16 +48,18 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(10);
         for (let i = 0; i < 10; i++) {
             expect(children[i].stateValues.value).eq(i - 4);
         }
     });
 
-    it("number sequence, just to", async () => {
+    it("number sequence, just to", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence to="3"/></p>
@@ -55,16 +67,18 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(3);
         for (let i = 0; i < 3; i++) {
             expect(children[i].stateValues.value).eq(3 + i - 2);
         }
     });
 
-    it("number sequence, just step", async () => {
+    it("number sequence, just step", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence step="-2"/></p>
@@ -72,16 +86,18 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(10);
         for (let i = 0; i < 10; i++) {
             expect(children[i].stateValues.value).eq(1 + i * -2);
         }
     });
 
-    it("number sequence, just length", async () => {
+    it("number sequence, just length", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence length="5"/></p>
@@ -89,16 +105,18 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(5);
         for (let i = 0; i < 5; i++) {
             expect(children[i].stateValues.value).eq(1 + i);
         }
     });
 
-    it("number sequence, from and to", async () => {
+    it("number sequence, from and to", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence from="-3" to="4"/></p>
@@ -106,67 +124,96 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         for (let i = 0; i < 8; i++) {
             expect(children[i].stateValues.value).eq(-3 + i);
         }
     });
 
-    it("number sequence, from and to, not matching", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, from and to, not matching",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from="-3" to="4.1"/></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(8);
-        for (let i = 0; i < 8; i++) {
-            expect(children[i].stateValues.value).eq(-3 + i);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(8);
+            for (let i = 0; i < 8; i++) {
+                expect(children[i].stateValues.value).eq(-3 + i);
+            }
+        },
+    );
 
-    it("number sequence, from and to, adjust for round-off error", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, from and to, adjust for round-off error",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from="1" to="(0.1+0.7)*10"/></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(8);
-        for (let i = 0; i < 8; i++) {
-            expect(children[i].stateValues.value).eq(i + 1);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(8);
+            for (let i = 0; i < 8; i++) {
+                expect(children[i].stateValues.value).eq(i + 1);
+            }
+        },
+    );
 
-    it("math sequence, from and to, adjust for round-off error", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math sequence, from and to, adjust for round-off error",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence type="math" from="1" to="(0.1+0.7)*10"/></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(8);
-        for (let i = 0; i < 8; i++) {
-            expect(children[i].stateValues.value.tree).eq(i + 1);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(8);
+            for (let i = 0; i < 8; i++) {
+                expect(children[i].stateValues.value.tree).eq(i + 1);
+            }
+        },
+    );
 
-    it("number sequence, from and step", async () => {
+    it("number sequence, from and step", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence from="2" step="-4"/></p>
@@ -174,16 +221,18 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(10);
         for (let i = 0; i < 10; i++) {
             expect(children[i].stateValues.value).eq(2 + i * -4);
         }
     });
 
-    it("number sequence, from and length", async () => {
+    it("number sequence, from and length", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence from="11" length="3"/></p>
@@ -191,16 +240,18 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(3);
         for (let i = 0; i < 3; i++) {
             expect(children[i].stateValues.value).eq(11 + i);
         }
     });
 
-    it("number sequence, to and step", async () => {
+    it("number sequence, to and step", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence to="21" step="3"/></p>
@@ -208,54 +259,74 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(7);
         for (let i = 0; i < 7; i++) {
             expect(children[i].stateValues.value).eq(21 + 3 * (i - 6));
         }
     });
 
-    it("number sequence, to and step, adjust for round-off error", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, to and step, adjust for round-off error",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence to="1.4" step="0.1"/></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(5);
-        for (let i = 0; i < 5; i++) {
-            expect(
-                Math.abs(children[i].stateValues.value - (1 + i * 0.1)),
-            ).lessThan(1e-14);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(5);
+            for (let i = 0; i < 5; i++) {
+                expect(
+                    Math.abs(children[i].stateValues.value - (1 + i * 0.1)),
+                ).lessThan(1e-14);
+            }
+        },
+    );
 
-    it("math sequence, to and step, adjust for round-off error", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math sequence, to and step, adjust for round-off error",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence type="math" to="1.4" step="0.1"/></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(5);
-        for (let i = 0; i < 5; i++) {
-            expect(
-                Math.abs(children[i].stateValues.value - (1 + i * 0.1)),
-            ).lessThan(1e-14);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(5);
+            for (let i = 0; i < 5; i++) {
+                expect(
+                    Math.abs(children[i].stateValues.value - (1 + i * 0.1)),
+                ).lessThan(1e-14);
+            }
+        },
+    );
 
-    it("number sequence, to and length", async () => {
+    it("number sequence, to and length", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence to="-8" length="4"/></p>
@@ -263,16 +334,18 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(4);
         for (let i = 0; i < 4; i++) {
             expect(children[i].stateValues.value).eq(-8 + (i - 3));
         }
     });
 
-    it("number sequence, step and length", async () => {
+    it("number sequence, step and length", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence step="5" length="6"/></p>
@@ -280,126 +353,182 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(6);
         for (let i = 0; i < 6; i++) {
             expect(children[i].stateValues.value).eq(1 + 5 * i);
         }
     });
 
-    it("number sequence, from, to, and step", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, from, to, and step",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from="9" to="2" step="-2" /></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(4);
-        for (let i = 0; i < 4; i++) {
-            expect(children[i].stateValues.value).eq(9 - 2 * i);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(4);
+            for (let i = 0; i < 4; i++) {
+                expect(children[i].stateValues.value).eq(9 - 2 * i);
+            }
+        },
+    );
 
-    it("number sequence, from, to, and step, adjust for round-off errors", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, from, to, and step, adjust for round-off errors",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from="0.2" to="0.5" step="0.1" /></p>
     `,
-        });
+            });
 
-        let sequence = [0.2, 0.3, 0.4, 0.5];
+            let sequence = [0.2, 0.3, 0.4, 0.5];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(4);
-        for (let i = 0; i < 4; i++) {
-            expect(
-                Math.abs(children[i].stateValues.value - sequence[i]),
-            ).lessThan(1e-14);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(4);
+            for (let i = 0; i < 4; i++) {
+                expect(
+                    Math.abs(children[i].stateValues.value - sequence[i]),
+                ).lessThan(1e-14);
+            }
+        },
+    );
 
-    it("math sequence, from, to, and step, adjust for round-off errors", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math sequence, from, to, and step, adjust for round-off errors",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence type="math" from="0.2" to="0.5" step="0.1" /></p>
     `,
-        });
+            });
 
-        let sequence = [0.2, 0.3, 0.4, 0.5];
+            let sequence = [0.2, 0.3, 0.4, 0.5];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(4);
-        for (let i = 0; i < 4; i++) {
-            expect(
-                Math.abs(children[i].stateValues.value - sequence[i]),
-            ).lessThan(1e-14);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(4);
+            for (let i = 0; i < 4; i++) {
+                expect(
+                    Math.abs(children[i].stateValues.value - sequence[i]),
+                ).lessThan(1e-14);
+            }
+        },
+    );
 
-    it("number sequence, from, to, and length", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, from, to, and length",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from="-5" to="5" length="6" /></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(6);
-        for (let i = 0; i < 6; i++) {
-            expect(children[i].stateValues.value).eq(-5 + 2 * i);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(6);
+            for (let i = 0; i < 6; i++) {
+                expect(children[i].stateValues.value).eq(-5 + 2 * i);
+            }
+        },
+    );
 
-    it("number sequence, from, step, and length", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, from, step, and length",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from="8" step="-2" length="5" /></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(5);
-        for (let i = 0; i < 5; i++) {
-            expect(children[i].stateValues.value).eq(8 - 2 * i);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(5);
+            for (let i = 0; i < 5; i++) {
+                expect(children[i].stateValues.value).eq(8 - 2 * i);
+            }
+        },
+    );
 
-    it("number sequence, to, step, and length", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, to, step, and length",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence to="8" step="-2" length="5" /></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(5);
-        for (let i = 0; i < 5; i++) {
-            expect(children[i].stateValues.value).eq(8 - 2 * (i - 4));
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(5);
+            for (let i = 0; i < 5; i++) {
+                expect(children[i].stateValues.value).eq(8 - 2 * (i - 4));
+            }
+        },
+    );
 
-    it("letters sequence, lowercase", async () => {
+    it("letters sequence, lowercase", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence type="letters" from="c" to="Q" length="5" /></p>
@@ -407,9 +536,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(5);
         expect(children[0].stateValues.value).eq("c");
         expect(children[1].stateValues.value).eq("f");
@@ -418,7 +549,7 @@ describe("Sequence tag tests @group1", async () => {
         expect(children[4].stateValues.value).eq("o");
     });
 
-    it("letters sequence, uppercase", async () => {
+    it("letters sequence, uppercase", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence type="letters" from="Y" to="f" step="-4" /></p>
@@ -426,9 +557,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(5);
         expect(children[0].stateValues.value).eq("Y");
         expect(children[1].stateValues.value).eq("U");
@@ -437,7 +570,7 @@ describe("Sequence tag tests @group1", async () => {
         expect(children[4].stateValues.value).eq("I");
     });
 
-    it("letters sequence, multicharacter", async () => {
+    it("letters sequence, multicharacter", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence type="letters" from="aZ" step="3" length="4" /></p>
@@ -445,9 +578,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(4);
         expect(children[0].stateValues.value).eq("az");
         expect(children[1].stateValues.value).eq("bc");
@@ -455,7 +590,7 @@ describe("Sequence tag tests @group1", async () => {
         expect(children[3].stateValues.value).eq("bi");
     });
 
-    it("letters sequence, stays valid", async () => {
+    it("letters sequence, stays valid", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence type="letters" to="q" step="3" length="10" /></p>
@@ -463,9 +598,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(6);
         expect(children[0].stateValues.value).eq("b");
         expect(children[1].stateValues.value).eq("e");
@@ -475,7 +612,7 @@ describe("Sequence tag tests @group1", async () => {
         expect(children[5].stateValues.value).eq("q");
     });
 
-    it("letters sequence, no parameters", async () => {
+    it("letters sequence, no parameters", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence type="letters"/></p>
@@ -483,9 +620,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(10);
         expect(children[0].stateValues.value).eq("a");
         expect(children[1].stateValues.value).eq("b");
@@ -499,7 +638,7 @@ describe("Sequence tag tests @group1", async () => {
         expect(children[9].stateValues.value).eq("j");
     });
 
-    it("math sequence, calculate step", async () => {
+    it("math sequence, calculate step", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence type="math" from="3x" to="3y" length="4" /></p>
@@ -507,9 +646,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(4);
         expect(children[0].stateValues.value.tree).eqls(["*", 3, "x"]);
         expect(children[1].stateValues.value.tree).eqls([
@@ -525,7 +666,7 @@ describe("Sequence tag tests @group1", async () => {
         expect(children[3].stateValues.value.tree).eqls(["*", 3, "y"]);
     });
 
-    it("number sequence, excludes", async () => {
+    it("number sequence, excludes", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence from="-1" length="10" exclude="$exclude2  0 6" /></p>
@@ -534,9 +675,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         let ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -555,9 +698,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(7);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -576,9 +721,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -597,9 +744,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -618,9 +767,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(7);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -639,9 +790,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -653,28 +806,37 @@ describe("Sequence tag tests @group1", async () => {
         }
     });
 
-    it("number sequence, excludes, adjust for round-off errors", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, excludes, adjust for round-off errors",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from='.1' to=' .8' step=' .1' exclude='.3 .6 .7' /></p>
     `,
-        });
+            });
 
-        let sequence = [0.1, 0.2, 0.4, 0.5, 0.8];
+            let sequence = [0.1, 0.2, 0.4, 0.5, 0.8];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(5);
-        for (let i = 0; i < 5; i++) {
-            expect(
-                Math.abs(children[i].stateValues.value - sequence[i]),
-            ).lessThan(1e-14);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(5);
+            for (let i = 0; i < 5; i++) {
+                expect(
+                    Math.abs(children[i].stateValues.value - sequence[i]),
+                ).lessThan(1e-14);
+            }
+        },
+    );
 
-    it("letters sequence, excludes", async () => {
+    it("letters sequence, excludes", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence type="letters" length="10" exclude="$e  b f" /></p>
@@ -683,9 +845,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         let ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -705,9 +869,11 @@ describe("Sequence tag tests @group1", async () => {
             core,
         });
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(7);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -728,9 +894,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -751,9 +919,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -774,9 +944,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(7);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -797,9 +969,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -813,7 +987,7 @@ describe("Sequence tag tests @group1", async () => {
         }
     });
 
-    it("math sequence, excludes", async () => {
+    it("math sequence, excludes", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><sequence type="math" length="10" from="x" step="x" exclude="2x 6x  $e" /></p>
@@ -822,9 +996,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         let ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -847,9 +1023,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(7);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -872,9 +1050,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -897,9 +1077,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -922,9 +1104,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(7);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -947,9 +1131,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(8);
         ind = 0;
         for (let i = 0; i < 10; i++) {
@@ -965,51 +1151,69 @@ describe("Sequence tag tests @group1", async () => {
         }
     });
 
-    it("math sequence, excludes, adjust for round-off errors", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math sequence, excludes, adjust for round-off errors",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence type="math" from='.1' to=' .8' step=' .1' exclude='.3 .6 .7' /></p>
     `,
-        });
+            });
 
-        let sequence = [0.1, 0.2, 0.4, 0.5, 0.8];
+            let sequence = [0.1, 0.2, 0.4, 0.5, 0.8];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(5);
-        for (let i = 0; i < 5; i++) {
-            expect(
-                Math.abs(children[i].stateValues.value - sequence[i]),
-            ).lessThan(1e-14);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(5);
+            for (let i = 0; i < 5; i++) {
+                expect(
+                    Math.abs(children[i].stateValues.value - sequence[i]),
+                ).lessThan(1e-14);
+            }
+        },
+    );
 
-    it("sequence of decimals rounds on display", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "sequence of decimals rounds on display",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence step="0.1" from="0" to="1" /></p>
     `,
-        });
+            });
 
-        // Round when displaying to show 10ths correctly
-        // But, don't round internally
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(11);
+            // Round when displaying to show 10ths correctly
+            // But, don't round internally
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(11);
 
-        for (let i = 0; i < 11; i++) {
-            // Note: i/10 is rounded to have one decimal
-            // but 0.1*i can have extra decimals due to round-off errors
-            expect(children[i].stateValues.valueForDisplay).eq(i / 10);
-            expect(children[i].stateValues.value).eq(0.1 * i);
-        }
-    });
+            for (let i = 0; i < 11; i++) {
+                // Note: i/10 is rounded to have one decimal
+                // but 0.1*i can have extra decimals due to round-off errors
+                expect(children[i].stateValues.valueForDisplay).eq(i / 10);
+                expect(children[i].stateValues.value).eq(0.1 * i);
+            }
+        },
+    );
 
-    it("sequence with number operators", async () => {
+    it("sequence with number operators", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <math name="n">5</math>
@@ -1025,9 +1229,11 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(9);
 
         for (let i = 0; i < 9; i++) {
@@ -1036,7 +1242,7 @@ describe("Sequence tag tests @group1", async () => {
         }
     });
 
-    it("initially invalid to", async () => {
+    it("initially invalid to", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <mathInput name="n"/>
@@ -1049,9 +1255,11 @@ describe("Sequence tag tests @group1", async () => {
             stateVariables[await resolvePathToNodeIdx("seq")].stateValues
                 .validSequence,
         ).eq(false);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
+        let children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
+        );
         expect(children.length).eq(0);
 
         await updateMathInputValue({
@@ -1061,13 +1269,13 @@ describe("Sequence tag tests @group1", async () => {
         });
 
         stateVariables = await core.returnAllStateVariables(false, true);
-        children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(1);
-        expect(stateVariables[children[0].componentIdx].stateValues.value).eq(
-            2,
+        children = childrenAsPresented(
+            core,
+            stateVariables,
+            await resolvePathToNodeIdx("p"),
         );
+        expect(children.length).eq(1);
+        expect(children[0].stateValues.value).eq(2);
         expect(
             stateVariables[await resolvePathToNodeIdx("seq")].stateValues
                 .validSequence,
@@ -1420,10 +1628,13 @@ describe("Sequence tag tests @group1", async () => {
             stateVariables[await resolvePathToNodeIdx("a2")].stateValues.value
                 .tree,
         ).eq(4);
+        // past the end there is no entry to take the value, so the input goes
+        // on showing nothing, as one bound to `$l[5]` of a three-number
+        // `<numberList>` does (`value_references.test.ts`)
         expect(
             stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value
                 .tree,
-        ).eq(41);
+        ).eq("＿");
     });
 
     it("can override fixed property", async () => {
@@ -1951,43 +2162,61 @@ describe("Sequence tag tests @group1", async () => {
         ).eq(7);
     });
 
-    it("number sequence, from and to using strings with operators", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, from and to using strings with operators",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from="2-5" to="3+1"/></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(8);
-        for (let i = 0; i < 8; i++) {
-            expect(children[i].stateValues.value).eq(-3 + i);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(8);
+            for (let i = 0; i < 8; i++) {
+                expect(children[i].stateValues.value).eq(-3 + i);
+            }
+        },
+    );
 
-    it("number sequence, excludes with operators from macros", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, excludes with operators from macros",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <number name="n1">2</number>
     <number name="n2">6</number>
     <p name="p"><sequence from="0" to="8" exclude="$n1 $n2-$n1 $n2/$n1 $n2+1" /></p>
     `,
-        });
+            });
 
-        let nums = [0, 1, 5, 6, 8];
+            let nums = [0, 1, 5, 6, 8];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(nums.length);
-        for (let [ind, child] of children.entries()) {
-            expect(child.stateValues.value).eq(nums[ind]);
-        }
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(nums.length);
+            for (let [ind, child] of children.entries()) {
+                expect(child.stateValues.value).eq(nums[ind]);
+            }
+        },
+    );
 
     it("warnings", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2185,7 +2414,7 @@ describe("Sequence tag tests @group1", async () => {
         ).eq("1, 2, 3, 4, 5, 6, 7, 8, 9, 10");
     });
 
-    it("rounding", async () => {
+    it("rounding", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><sequence name="s1" from="10.12345" length="3" step="0.03257" displayDigits="10" /></p>
@@ -2208,52 +2437,124 @@ describe("Sequence tag tests @group1", async () => {
         let stateVariables = await core.returnAllStateVariables(false, true);
 
         expect(
-            stateVariables[await resolvePathToNodeIdx("s1[1]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s1[1]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(na * 10 ** 8) / 10 ** 8));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s1[2]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s1[2]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(nb * 10 ** 8) / 10 ** 8));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s1[3]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s1[3]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(nc * 10 ** 8) / 10 ** 8));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s2[1]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s2[1]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(na * 10 ** 1) / 10 ** 1));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s2[2]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s2[2]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(nb * 10 ** 1) / 10 ** 1));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s2[3]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s2[3]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(nc * 10 ** 1) / 10 ** 1));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s3[1]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s3[1]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(na * 10 ** 3) / 10 ** 3));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s3[2]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s3[2]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(nb * 10 ** 3) / 10 ** 3));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s3[3]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s3[3]",
+                )
+            ).stateValues.text,
         ).eq(String(Math.round(nc * 10 ** 3) / 10 ** 3));
         expect(
-            stateVariables[await resolvePathToNodeIdx("s4[1]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s4[1]",
+                )
+            ).stateValues.text,
         ).eq("10.0");
         expect(
-            stateVariables[await resolvePathToNodeIdx("s4[2]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s4[2]",
+                )
+            ).stateValues.text,
         ).eq("11.0");
         expect(
-            stateVariables[await resolvePathToNodeIdx("s4[3]")].stateValues
-                .text,
+            (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "s4[3]",
+                )
+            ).stateValues.text,
         ).eq("12.0");
 
         expect(
@@ -2294,24 +2595,238 @@ describe("Sequence tag tests @group1", async () => {
         ).eq("12.0");
     });
 
-    it("number sequence, exclude with roundoff error on zero excluded value", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "number sequence, exclude with roundoff error on zero excluded value",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence from="-1.8" step="0.6" to="1.8" exclude="0" /></p>
     `,
+            });
+
+            let sequence = [-1.8, -1.2, -0.6, 0.6, 1.2, 1.8];
+
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let children = childrenAsPresented(
+                core,
+                stateVariables,
+                await resolvePathToNodeIdx("p"),
+            );
+            expect(children.length).eq(6);
+            for (let i = 0; i < 6; i++) {
+                expect(
+                    Math.abs(children[i].stateValues.value - sequence[i]),
+                ).lessThan(1e-14);
+            }
+        },
+    );
+
+    it(
+        "a count within floating point of a whole number is that number",
+        { tags: ["internal"] },
+        async () => {
+            // `(1000.3 - 1000) / 0.1 + 1` is 3.99999999999954 in floating point,
+            // which an author means as 4 (`sequenceLengthOf`); a count that
+            // isn't near a whole number is still rounded down
+            const cases: [string, number[]][] = [
+                [
+                    `from="1000" to="1000.3" step="0.1"`,
+                    [1000, 1000.1, 1000.2, 1000.3],
+                ],
+                [
+                    `type="math" from="1000" to="1000.3" step="0.1"`,
+                    [1000, 1000.1, 1000.2, 1000.3],
+                ],
+                [
+                    `from="127+1/3" to="128+1/3" step="1/3"`,
+                    [127 + 1 / 3, 127 + 2 / 3, 128, 128 + 1 / 3],
+                ],
+                [
+                    `to="1000.3" step="0.1" length="4"`,
+                    [1000, 1000.1, 1000.2, 1000.3],
+                ],
+                [`from="0.1" to="0.3" step="0.1"`, [0.1, 0.2, 0.3]],
+                [`from="1" to="1.25" step="0.1"`, [1, 1.1, 1.2]],
+                [`from="1000" to="1000.25" step="0.1"`, [1000, 1000.1, 1000.2]],
+                [`from="1" to="3.999999"`, [1, 2, 3]],
+            ];
+            for (const [attributes, values] of cases) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<p name="p"><sequence ${attributes}/></p>`,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const children = childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("p"),
+                );
+                expect(children.length, attributes).eq(values.length);
+                for (let i = 0; i < values.length; i++) {
+                    const value = children[i].stateValues.value;
+                    const number =
+                        typeof value === "number"
+                            ? value
+                            : value.evaluate_to_constant();
+                    expect(Math.abs(number - values[i]), attributes).lessThan(
+                        1e-9,
+                    );
+                }
+            }
+        },
+    );
+
+    it(
+        "a count is rounded up only within the floating point of its parameters, and the values never go past `to`",
+        { tags: ["internal"] },
+        async () => {
+            // A count is rounded up to a whole number only when it is short of
+            // it by the error of holding and computing `from` and `to`
+            // (`sequenceCountTolerance`); then its last value is `to` (unless
+            // `from` and the step are whole numbers, whose values are whole
+            // numbers), and, counted back from `to`, its first is not before 1.
+            // Whole numbers and a `to` off the step's grid keep their counts.
+            // Each value is compared exactly.
+            const number = (x: string) => me.fromText(x).evaluate_to_constant();
+            const cases: [
+                Record<string, string>,
+                number,
+                number[],
+                number[],
+            ][] = [
+                // [parameters, how many, first values, last values]
+                [
+                    { from: "1000", to: "1000.3", step: "0.1" },
+                    4,
+                    [1000],
+                    [1000.3],
+                ],
+                [{ from: "0", to: "0.3", step: "0.1" }, 4, [0], [0.2, 0.3]],
+                // 0.1 + 0.1 * 7 is 0.7999999999999999: rounded up, the last is `to`
+                [{ from: "0.1", to: "0.8", step: "0.1" }, 8, [0.1], [0.8]],
+                [{ from: "1000", to: "1000.3", step: "-0.1" }, 0, [], []],
+                [
+                    { from: "1000.3", to: "1000", step: "-0.1" },
+                    4,
+                    [1000.3],
+                    [1000],
+                ],
+                [{ to: "1.3", step: "0.1" }, 4, [1], [1.3]],
+                [{ to: "1000+0.3", step: "0.1" }, 9994, [1], [1000.3]],
+                [{ from: "1", to: "(0.1+0.7)*10" }, 8, [1, 2], [7, 8]],
+                [
+                    { from: "1", to: "1000000000", step: "1000000" },
+                    1000,
+                    [1],
+                    [999000001],
+                ],
+                [{ to: "1000000000", step: "1000000" }, 1000, [1000000], [1e9]],
+                [
+                    { from: "0.7", to: "1000000000", step: "1000000" },
+                    1000,
+                    [0.7],
+                    [999000000.7],
+                ],
+                [
+                    { from: "1", to: "2000000000", step: "1000000000" },
+                    2,
+                    [1],
+                    [1000000001],
+                ],
+                [{ from: "0", to: "0.9999999999", step: "1" }, 1, [0], [0]],
+                [{ to: "2.9999999999" }, 2, [1.9999999999], [2.9999999999]],
+                [
+                    { from: "1000", to: "1000.25", step: "0.1" },
+                    3,
+                    [1000],
+                    [1000.2],
+                ],
+            ];
+            for (const [parameters, length, first, last] of cases) {
+                const label = JSON.stringify(parameters);
+                const read = (name: string) =>
+                    parameters[name] === undefined
+                        ? null
+                        : number(parameters[name]);
+                const sequence = calculateSequenceParameters({
+                    from: read("from"),
+                    to: read("to"),
+                    step: read("step"),
+                    length: null,
+                    type: "number",
+                });
+                expect(sequence.length, label).eq(length);
+                const valueAt = (index: number) =>
+                    returnSequenceValueForIndex({
+                        index,
+                        ...sequence,
+                        exclude: [],
+                        type: "number",
+                    });
+                expect(
+                    first.map((_, i) => valueAt(i)),
+                    label,
+                ).eqls(first);
+                expect(
+                    last.map((_, i) => valueAt(length - last.length + i)),
+                    label,
+                ).eqls(last);
+            }
+
+            // and so in documents, of numbers and of maths
+            for (const [attributes, values] of [
+                [`from="0" to="0.3" step="0.1"`, [0, 0.1, 0.2, 0.3]],
+                [`to="1.3" step="0.1"`, [1, 1.1, 1.2, 1.3]],
+                [`from="1" to="(0.1+0.7)*10"`, [1, 2, 3, 4, 5, 6, 7, 8]],
+                [
+                    `type="math" from="0" to="0.3" step="0.1"`,
+                    [0, 0.1, 0.2, 0.3],
+                ],
+                [
+                    `type="math" from="1000" to="1000.3" step="0.1"`,
+                    [1000, 1000.1, 1000.2, 1000.3],
+                ],
+            ] as [string, number[]][]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<sequence name="s" ${attributes}/>`,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sequenceValues =
+                    stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                        .sequenceValues;
+                expect(
+                    sequenceValues.map((v: any) =>
+                        typeof v === "number" ? v : v.evaluate_to_constant(),
+                    ),
+                    attributes,
+                ).eqls(values);
+            }
+        },
+    );
+
+    // The same cycle `<selectFromSequence>` hits in Doenet/DoenetML#1665: the
+    // exclusion is one of the values the sequence has yet to produce. It is
+    // an error at the reference, decided when the document loads (#2473).
+    // See `src/test/diagnostics/circularReferences.test.ts` for the wider
+    // family.
+    it("self-referential exclude is reported as circular", async () => {
+        const { core } = await createTestCore({
+            doenetML: `<sequence name="a" from="1" to="10" exclude="$a[1]"/>`,
         });
-
-        let sequence = [-1.8, -1.2, -0.6, 0.6, 1.2, 1.8];
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let children = stateVariables[
-            await resolvePathToNodeIdx("p")
-        ].activeChildren.map((x) => stateVariables[x.componentIdx]);
-        expect(children.length).eq(6);
-        for (let i = 0; i < 6; i++) {
-            expect(
-                Math.abs(children[i].stateValues.value - sequence[i]),
-            ).lessThan(1e-14);
-        }
+        expect(
+            getDiagnosticsByType(core).errors.map(
+                (e) =>
+                    `${e.code} ${e.position?.start.column}-${e.position?.end.column}`,
+            ),
+        ).eqls(["doenet-e0005 46-51"]);
     });
 });

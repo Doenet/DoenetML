@@ -2,7 +2,17 @@ import { deepClone } from "@doenet/utils";
 import type { ComponentIdx } from "@doenet/utils";
 import type { ComponentInstance } from "../../types/componentInstance";
 import type { DependencyHandler } from "./DependencyHandler";
-import { arrayEntryNamesFromPropIndex } from "../StateVariableInitializer";
+import {
+    addOnDemandStateVariables,
+    arrayEntryNamesFromPropIndex,
+    ensureStateVariableMaterialized,
+} from "../StateVariableInitializer";
+import { doenetMLStringForReference } from "../../utils/sourceLocation";
+import { unexpandedCompositeHolding } from "../unexpandedCompositeHolding";
+import {
+    changeContext,
+    pathHasIndexThatCanChange,
+} from "../../utils/decidedByDoenetML";
 
 /**
  * Base class shared by every concrete dependency type. Concrete subclasses
@@ -26,6 +36,29 @@ export function cloneChangeMetadataIfNeeded({
     consumeChanges: boolean;
 }) {
     return consumeChanges ? changeMetadata : deepClone(changeMetadata);
+}
+
+/**
+ * Shared initial change record for every downstream variable of every new
+ * dependency. Frozen: code that needs to record additional change metadata
+ * must replace the record (writers check `Object.isFrozen`; see
+ * `recordActualChangeInUpstreamDependencies` and `StalenessPropagator`).
+ * One shared object instead of one `{ changed: true }` per
+ * (dependency, downstream component, variable).
+ */
+export const INITIAL_CHANGE_RECORD = Object.freeze({ changed: true });
+
+/**
+ * A new mutable change record, with every field a record can hold, so that
+ * every record made here has the same shape. Records built up field by field
+ * (`{}`, then `potentialChange`, `freshnessInfo`, `changed`) or copied from
+ * the frozen initial record are ones on which V8 kept generalizing `changed`
+ * (from a constant field to a mutable one) as it was written, tens of
+ * thousands of times in a few dozen drags of `dot-plot-drag-50`
+ * (`--trace-generalization`), and those drags were slower.
+ */
+export function newChangeRecord(changed?: any): Record<string, any> {
+    return { changed, potentialChange: undefined, freshnessInfo: undefined };
 }
 
 export class Dependency {
@@ -75,7 +108,11 @@ export class Dependency {
         this.upstreamComponentIdx = component.componentIdx;
         this.upstreamVariableNames = allStateVariablesAffected;
 
-        this.definition = Object.assign({}, dependencyDefinition);
+        // Store the definition by reference: nothing writes to the stored
+        // object (its nested arrays were shared under the previous shallow
+        // copy anyway), and `returnDependencies` produces a fresh object per
+        // call, so per-instance copies only wasted memory.
+        this.definition = dependencyDefinition;
         this.representativeStateVariable = stateVariable;
 
         if (dependencyDefinition.doNotProxy) {
@@ -88,10 +125,6 @@ export class Dependency {
 
         if (dependencyDefinition.publicStateVariablesOnly) {
             this.publicStateVariablesOnly = true;
-        }
-
-        if (dependencyDefinition.caseInsensitiveVariableMatch) {
-            this.caseInsensitiveVariableMatch = true;
         }
 
         if (dependencyDefinition.useMappedVariableNames) {
@@ -129,6 +162,49 @@ export class Dependency {
 
     setUpParameters() {}
 
+    /**
+     * Whether this dependency records the variables it reads from each
+     * downstream component (`mappedDownstreamVariableNamesByComponent`).
+     * A dependency that reads none records nothing unless
+     * `mapsVariablesForEveryComponent` is set, as a child dependency sets it
+     * for the list components it may meet.
+     */
+    hasVariableMapping() {
+        return (
+            this.originalDownstreamVariableNames.length > 0 ||
+            Boolean(this.originalVariablesByComponent) ||
+            Boolean(this.mapsVariablesForEveryComponent)
+        );
+    }
+
+    /**
+     * For a list component downstream (`listEntryComponentType`), the
+     * variables of the list that the variables `originalVarNames` of one of
+     * its entries read, followed by the list's count variable. `undefined`
+     * for any other component, and for a dependency that does not present a
+     * list as its entries. Overridden by `ChildDependency`.
+     */
+    mapListEntryVariables(
+        _downComponent: any,
+        _originalVarNames: string[],
+    ): string[] | undefined {
+        return undefined;
+    }
+
+    /**
+     * The variables of `downComponent` that the variables `originalVarNames`
+     * read, where a dependency reads them under other names. `undefined`
+     * (the default) reads them as named. Overridden by
+     * `AttributeComponentDependency`, whose attribute may be a reference to
+     * another component's variable.
+     */
+    renameDownstreamVariables(
+        _downComponent: any,
+        _originalVarNames: string[],
+    ): string[] | undefined {
+        return undefined;
+    }
+
     async determineDownstreamComponents(_args?: any): Promise<any> {
         return {
             success: true,
@@ -156,6 +232,21 @@ export class Dependency {
             downComponents.downstreamComponentIndices;
         let downstreamComponentTypes = downComponents.downstreamComponentTypes;
 
+        // These two name lists repeat heavily across dependencies and often
+        // alias definition-owned arrays, so intern frozen copies (the
+        // originals stay mutable for their owners). After this point the
+        // fields are only replaced, never mutated in place; the one appender
+        // (`ShadowSourceDependency.determineDownstreamComponents`) thaws
+        // first.
+        this.upstreamVariableNames =
+            this.dependencyHandler.internVariableNameListByCopy(
+                this.upstreamVariableNames,
+            );
+        this.originalDownstreamVariableNames =
+            this.dependencyHandler.internVariableNameListByCopy(
+                this.originalDownstreamVariableNames,
+            );
+
         this.componentIdentitiesChanged = true;
 
         let upCompDownDeps =
@@ -175,10 +266,7 @@ export class Dependency {
             upCompDownDeps[varName][this.dependencyName] = this;
         }
 
-        if (
-            this.originalDownstreamVariableNames.length === 0 &&
-            !this.originalVariablesByComponent
-        ) {
+        if (!this.hasVariableMapping()) {
             delete this.mappedDownstreamVariableNamesByComponent;
             delete this.upValuesChanged;
         } else {
@@ -199,6 +287,128 @@ export class Dependency {
                 index,
             });
         }
+
+        // The parallel downstream arrays repeat heavily across dependencies
+        // (mostly length 1, and all the dependencies of one component point
+        // at the same targets), so share one frozen array per distinct list.
+        // The mutators below thaw before changing the downstream set.
+        this.downstreamComponentIndices =
+            this.dependencyHandler.internComponentIndexList(
+                this.downstreamComponentIndices,
+            );
+        this.downstreamComponentTypes =
+            this.dependencyHandler.internComponentTypeList(
+                this.downstreamComponentTypes,
+            );
+        if (this.mappedDownstreamVariableNamesByComponent) {
+            this.mappedDownstreamVariableNamesByComponent =
+                this.dependencyHandler.internNameListArray(
+                    this.mappedDownstreamVariableNamesByComponent,
+                );
+        }
+        if (this.valuesChanged) {
+            this.valuesChanged =
+                this.dependencyHandler.internValuesChangedArray(
+                    this.valuesChanged,
+                );
+        }
+    }
+
+    /**
+     * Replace the interned (frozen, shared) parallel downstream arrays with
+     * mutable copies before changing the downstream set.
+     */
+    thawDownstreamArrays() {
+        if (Object.isFrozen(this.downstreamComponentIndices)) {
+            this.downstreamComponentIndices = [
+                ...this.downstreamComponentIndices,
+            ];
+        }
+        if (Object.isFrozen(this.downstreamComponentTypes)) {
+            this.downstreamComponentTypes = [...this.downstreamComponentTypes];
+        }
+        if (
+            this.mappedDownstreamVariableNamesByComponent &&
+            Object.isFrozen(this.mappedDownstreamVariableNamesByComponent)
+        ) {
+            this.mappedDownstreamVariableNamesByComponent = [
+                ...this.mappedDownstreamVariableNamesByComponent,
+            ];
+        }
+        if (this.valuesChanged && Object.isFrozen(this.valuesChanged)) {
+            this.valuesChanged = [...this.valuesChanged];
+        }
+    }
+
+    /**
+     * Replace the interned (frozen, shared) `valuesChanged` outer array
+     * and/or the record at `componentInd` with mutable copies so a caller
+     * can record change metadata on them.
+     */
+    thawValuesChangedRecord(componentInd: number) {
+        if (!this.valuesChanged) {
+            return;
+        }
+        if (Object.isFrozen(this.valuesChanged)) {
+            this.valuesChanged = [...this.valuesChanged];
+        }
+        const record = this.valuesChanged[componentInd];
+        if (record && Object.isFrozen(record)) {
+            this.valuesChanged[componentInd] = { ...record };
+        }
+    }
+
+    /**
+     * Remove the change record for `varName` of the downstream component at
+     * `componentInd` after `getValue` consumed it (records are recreated on
+     * demand when marked changed again). Fully-consumed records converge to
+     * the shared frozen empty record, and outer arrays of shared records are
+     * re-interned, so an unchanging dependency retains no per-dependency
+     * change-tracking allocations at all.
+     */
+    consumeChangeRecord(componentInd: number, varName: string) {
+        const outer = this.valuesChanged;
+        if (!outer) {
+            return;
+        }
+        const record = outer[componentInd];
+        if (!record) {
+            return;
+        }
+        let replacement = record;
+        if (Object.isFrozen(record)) {
+            if (!(varName in record)) {
+                return;
+            }
+            const remaining = Object.keys(record).filter(
+                (name) => name !== varName,
+            );
+            if (remaining.length === 0) {
+                replacement = this.dependencyHandler.emptyValuesChangedRecord;
+            } else {
+                replacement = {};
+                for (const name of remaining) {
+                    replacement[name] = record[name];
+                }
+            }
+        } else {
+            delete record[varName];
+            if (Object.keys(record).length === 0) {
+                replacement = this.dependencyHandler.emptyValuesChangedRecord;
+            }
+        }
+        if (replacement !== record) {
+            if (Object.isFrozen(this.valuesChanged)) {
+                this.valuesChanged = [...this.valuesChanged];
+            }
+            this.valuesChanged[componentInd] = replacement;
+        }
+        if (!Object.isFrozen(this.valuesChanged)) {
+            this.valuesChanged =
+                this.dependencyHandler.internValuesChangedArray(
+                    this.valuesChanged,
+                );
+        }
     }
 
     async addDownstreamComponent({
@@ -207,6 +417,8 @@ export class Dependency {
         index,
     }: any) {
         this.componentIdentitiesChanged = true;
+
+        this.thawDownstreamArrays();
 
         this.downstreamComponentIndices.splice(
             index,
@@ -228,14 +440,6 @@ export class Dependency {
                 originalVarNames = this.originalDownstreamVariableNames;
             }
 
-            if (this.caseInsensitiveVariableMatch) {
-                originalVarNames =
-                    this.dependencyHandler.core.findCaseInsensitiveMatches({
-                        stateVariables: originalVarNames,
-                        componentClass: downComponent.constructor,
-                    });
-            }
-
             if (this.publicStateVariablesOnly) {
                 originalVarNames =
                     this.dependencyHandler.core.matchPublicStateVariables({
@@ -244,21 +448,59 @@ export class Dependency {
                     });
             }
 
+            const renamedVarNames = this.renameDownstreamVariables(
+                downComponent,
+                originalVarNames,
+            );
+
+            // A value reference (`_ref`) answers to the aliases of the type it
+            // stands in for: `latex` asked of one presenting as a `latex` is
+            // its `value`.
+            const aliasClass = downComponent.presentedComponentType
+                ? this.dependencyHandler.componentInfoObjects
+                      .allComponentClasses[downComponent.presentedComponentType]
+                : downComponent.constructor;
             let mappedVarNames = this.dependencyHandler.core.substituteAliases({
-                stateVariables: originalVarNames,
-                componentClass: downComponent.constructor,
+                stateVariables: renamedVarNames ?? originalVarNames,
+                componentClass: aliasClass,
             });
 
+            const listMappedVarNames = this.mapListEntryVariables(
+                downComponent,
+                originalVarNames,
+            );
+            if (listMappedVarNames) {
+                mappedVarNames = listMappedVarNames;
+            }
+
             if ((this.constructor as typeof Dependency).convertToArraySize) {
-                mappedVarNames = mappedVarNames.map(function (vName: string) {
+                // `arraySizeStateVariable` exists only once the array has
+                // materialized, so build arrays before converting names
+                // (which is why this is a loop rather than a sync map)
+                const convertedVarNames: string[] = [];
+                for (const vName of mappedVarNames) {
                     let stateVarObj = downComponent.state[vName];
                     if (stateVarObj) {
-                        if (stateVarObj.arraySizeStateVariable) {
-                            return stateVarObj.arraySizeStateVariable;
-                        } else {
-                            return `__${vName}_is_not_an_array`;
+                        if (stateVarObj.isArray) {
+                            await ensureStateVariableMaterialized({
+                                core: this.dependencyHandler.core,
+                                component: downComponent,
+                                stateVariable: vName,
+                            });
                         }
+                        if (stateVarObj.arraySizeStateVariable) {
+                            convertedVarNames.push(
+                                stateVarObj.arraySizeStateVariable,
+                            );
+                        } else {
+                            convertedVarNames.push(
+                                `__${vName}_is_not_an_array`,
+                            );
+                        }
+                        continue;
                     }
+
+                    let converted = `__${vName}_is_not_an_array`;
 
                     // check if vName begins when an arrayEntry
                     if (downComponent.arrayEntryPrefixes) {
@@ -287,23 +529,91 @@ export class Dependency {
                                     });
 
                                 if (arrayKeys.length > 0) {
-                                    return downComponent.state[
-                                        arrayVariableName
-                                    ].arraySizeStateVariable;
+                                    await ensureStateVariableMaterialized({
+                                        core: this.dependencyHandler.core,
+                                        component: downComponent,
+                                        stateVariable: arrayVariableName,
+                                    });
+                                    converted =
+                                        downComponent.state[arrayVariableName]
+                                            .arraySizeStateVariable;
+                                    break;
                                 }
                             }
                         }
                     }
-                    return `__${vName}_is_not_an_array`;
-                });
+                    convertedVarNames.push(converted);
+                }
+                mappedVarNames = convertedVarNames;
             }
 
             if (this.propIndex !== undefined) {
+                // The reference the author wrote — `$p.styleDescription[1]` —
+                // reconstructed from the source so that a propIndex that
+                // cannot be applied is reported in those terms. The upstream
+                // component is the one that carries the reference; its
+                // resolution remembers where in the document it was read
+                // from, which is why the lookup belongs here.
+                //
+                // A component that takes its reference in an attribute —
+                // `<updateValue target="$p.styleDescription[1]" />` — is not
+                // itself a reference and so has no resolution to read. The
+                // `$…` sits on a separate component behind the attribute,
+                // which is not the component this dependency hangs off.
+                // Those components pass the path along with the dependency
+                // instead, and it is then the only record of what the author
+                // typed that is reachable from here.
+                const referringComponent =
+                    this.dependencyHandler.core._components[
+                        this.upstreamComponentIdx
+                    ];
+                // A step of a deep property chain is reported as the
+                // reference the author wrote (`utils/propertyChain.js`):
+                // `$P.coords[1][1]`, not the `[1][1]` read on `$P.coords`.
+                const referringPath =
+                    this.definition.referenceOriginalPath ??
+                    referringComponent?.doenetAttributes
+                        ?.propertyChainWrittenPath ??
+                    referringComponent?.refResolution?.originalPath;
+                const referenceText = doenetMLStringForReference(
+                    referringPath,
+                    this.dependencyHandler.core.allDoenetMLs,
+                );
                 mappedVarNames = await arrayEntryNamesFromPropIndex({
                     core: this.dependencyHandler.core,
                     stateVariables: mappedVarNames,
                     component: downComponent,
                     propIndex: this.propIndex,
+                    // A reference written as a tag the document found in
+                    // error when it loaded (`typeChangeAtLoad`) reports that
+                    // error alone (DIAGNOSTICS-2.5)
+                    reportIndexIntoScalar:
+                        !this.definition.indexPastComposite &&
+                        !inErrorAtLoad(referringComponent),
+                    watch: {
+                        owner: this.upstreamComponentIdx,
+                        isCurrent: () =>
+                            this.readsComponent(downComponent.componentIdx),
+                    },
+                    indexIntoPropertyValueIsChain: Boolean(
+                        this.definition.indexIntoPropertyValueIsChain,
+                    ),
+                    reference: referenceText
+                        ? {
+                              text: `$${referenceText}`,
+                              indexFromValue: pathHasIndexThatCanChange(
+                                  referringPath,
+                                  changeContext(this.dependencyHandler.core),
+                              ),
+                              // Marked where the index was written. Read
+                              // with `?.`: a path carried on the dependency
+                              // yields text whether or not the component
+                              // that dependency hangs off is still there to
+                              // be found.
+                              position: referringComponent?.position,
+                              sourceDoc: referringComponent?.sourceDoc,
+                          }
+                        : undefined,
                 });
             }
 
@@ -313,21 +623,53 @@ export class Dependency {
             // (If not variablesOptional and variable doesn't exist, will eventually get an error)
             let downVarNames = mappedVarNames;
 
+            if (listMappedVarNames) {
+                // An entry variable the list does not provide is absent from
+                // the entries, so there is nothing of the list's to read.
+                downVarNames = downVarNames.filter(
+                    (downVar: string) => downVar in downComponent.state,
+                );
+            }
+
+            // A value reference (`_ref`) defines almost nothing itself. A
+            // variable asked of it that it lacks is made now, from the
+            // definitions of the type it stands in for, so that the reads
+            // and the optional-variable filter below find it like any other.
+            addOnDemandStateVariables({
+                core: this.dependencyHandler.core,
+                component: downComponent,
+                stateVariables: downVarNames,
+            });
+
             if (
                 originalVarNames.length > 0 ||
-                this.originalVariablesByComponent
+                this.originalVariablesByComponent ||
+                this.mapsVariablesForEveryComponent
             ) {
+                // Intern the (frozen) name list: most dependencies map the
+                // same few lists, so share one array per distinct list.
+                mappedVarNames =
+                    this.dependencyHandler.internVariableNameList(
+                        mappedVarNames,
+                    );
+
                 this.mappedDownstreamVariableNamesByComponent.splice(
                     index,
                     0,
                     mappedVarNames,
                 );
 
-                let valsChanged: Record<string, any> = {};
-                for (let downVar of mappedVarNames) {
-                    valsChanged[downVar] = { changed: true };
-                }
-                this.valuesChanged.splice(index, 0, valsChanged);
+                // The initial change state is fully determined by the
+                // (interned) variable-name list, so share one frozen record
+                // per distinct list. Writers thaw/replace before mutating.
+                this.valuesChanged.splice(
+                    index,
+                    0,
+                    this.dependencyHandler.internInitialValuesChangedRecord(
+                        mappedVarNames,
+                        INITIAL_CHANGE_RECORD,
+                    ),
+                );
 
                 if (this.variablesOptional) {
                     // if variables are optional, then include variables in downVarNames
@@ -398,18 +740,39 @@ export class Dependency {
             }
 
             for (let varName of downVarNames) {
-                if (downCompUpDeps[varName] === undefined) {
-                    downCompUpDeps[varName] = [];
+                // Exact-capacity growth: most variables keep a single
+                // upstream dependency, while a push-grown array reserves
+                // ≥16 element slots. `concat` allocates exactly the needed
+                // length; readers always re-fetch the list from the map, so
+                // replacing the array is safe.
+                const existingUpDeps = downCompUpDeps[varName];
+                if (existingUpDeps === undefined) {
+                    downCompUpDeps[varName] = [this];
+                } else {
+                    downCompUpDeps[varName] = existingUpDeps.concat(this);
                 }
-                downCompUpDeps[varName].push(this);
 
-                if (varName !== this.downstreamVariableNameIfNoVariables) {
+                if (varName === this.downstreamVariableNameIfNoVariables) {
+                    continue;
+                }
+                if (
+                    this.dependencyHandler.edgeCanCloseCycle(
+                        this,
+                        downstreamComponentIdx,
+                        varName,
+                    )
+                ) {
                     for (let upstreamVarName of this.upstreamVariableNames) {
                         this.dependencyHandler.resetCircularCheckPassed(
                             this.upstreamComponentIdx,
                             upstreamVarName,
                         );
                     }
+                } else {
+                    this.dependencyHandler.markLeafPassed(
+                        downstreamComponentIdx,
+                        varName,
+                    );
                 }
             }
         }
@@ -448,6 +811,8 @@ export class Dependency {
             this.componentIdentitiesChanged = true;
         }
 
+        this.thawDownstreamArrays();
+
         let componentIdx = this.downstreamComponentIndices[indexToRemove];
 
         this.downstreamComponentIndices.splice(indexToRemove, 1);
@@ -465,6 +830,13 @@ export class Dependency {
                     this.mappedDownstreamVariableNamesByComponent[
                         indexToRemove
                     ];
+                if (affectedDownstreamVariableNames.length === 0) {
+                    // Nothing was read, so the edge was recorded as an
+                    // identity (see `addDownstreamComponent`).
+                    affectedDownstreamVariableNames = [
+                        this.downstreamVariableNameIfNoVariables,
+                    ];
+                }
                 this.mappedDownstreamVariableNamesByComponent.splice(
                     indexToRemove,
                     1,
@@ -477,9 +849,12 @@ export class Dependency {
                     // (It doesn't matter if extra variables are included,
                     // as they will be skipped below.  And, since the component may have
                     // been deleted already, we don't want to check its state.)
-                    affectedDownstreamVariableNames.push(
+                    // Copy first: the name list is interned (frozen) and
+                    // shared with other dependencies.
+                    affectedDownstreamVariableNames = [
+                        ...affectedDownstreamVariableNames,
                         this.downstreamVariableNameIfNoVariables,
-                    );
+                    ];
                 }
             }
 
@@ -498,18 +873,14 @@ export class Dependency {
                                 componentIdx
                             ][vName];
                         } else {
-                            downCompUpDeps.splice(ind, 1);
+                            // exact-capacity rebuild — splice keeps the
+                            // over-allocated backing store
+                            this.dependencyHandler.upstreamDependencies[
+                                componentIdx
+                            ][vName] = downCompUpDeps
+                                .slice(0, ind)
+                                .concat(downCompUpDeps.slice(ind + 1));
                         }
-                    }
-                }
-
-                if (vName !== this.downstreamVariableNameIfNoVariables) {
-                    for (let upstreamVarName of this.upstreamVariableNames) {
-                        // TODO: check why have to do this when remove a component from a dependency
-                        this.dependencyHandler.resetCircularCheckPassed(
-                            this.upstreamComponentIdx,
-                            upstreamVarName,
-                        );
                     }
                 }
             }
@@ -539,6 +910,8 @@ export class Dependency {
     async swapDownstreamComponents(index1: number, index2: number) {
         this.componentIdentitiesChanged = true;
 
+        this.thawDownstreamArrays();
+
         [
             this.downstreamComponentIndices[index1],
             this.downstreamComponentIndices[index2],
@@ -555,10 +928,7 @@ export class Dependency {
             this.downstreamComponentTypes[index1],
         ];
 
-        if (
-            this.originalDownstreamVariableNames.length > 0 ||
-            this.originalVariablesByComponent
-        ) {
+        if (this.hasVariableMapping()) {
             [
                 this.mappedDownstreamVariableNamesByComponent[index1],
                 this.mappedDownstreamVariableNamesByComponent[index2],
@@ -603,7 +973,12 @@ export class Dependency {
             ).fill([this.downstreamVariableNameIfNoVariables]);
         } else {
             affectedDownstreamVariableNamesByUpstreamComponent =
-                this.mappedDownstreamVariableNamesByComponent;
+                this.mappedDownstreamVariableNamesByComponent.map(
+                    (names: string[]) =>
+                        names.length > 0
+                            ? names
+                            : [this.downstreamVariableNameIfNoVariables],
+                );
             if (this.variablesOptional) {
                 let newVarNames = [];
                 for (let [
@@ -657,7 +1032,13 @@ export class Dependency {
                                 downCompIdx as number
                             ][vName as string];
                         } else {
-                            downCompUpDeps.splice(ind, 1);
+                            // exact-capacity rebuild — splice keeps the
+                            // over-allocated backing store
+                            this.dependencyHandler.upstreamDependencies[
+                                downCompIdx as number
+                            ][vName as string] = downCompUpDeps
+                                .slice(0, ind)
+                                .concat(downCompUpDeps.slice(ind + 1));
                         }
                     }
                 }
@@ -670,16 +1051,6 @@ export class Dependency {
                         blockerType: "stateVariable",
                         blockerCode: downCompIdx + "|" + vName,
                     });
-                }
-
-                if (vName !== this.downstreamVariableNameIfNoVariables) {
-                    for (let upstreamVarName of this.upstreamVariableNames) {
-                        // TODO: check why have to do this when delete a dependency
-                        this.dependencyHandler.resetCircularCheckPassed(
-                            this.upstreamComponentIdx,
-                            upstreamVarName,
-                        );
-                    }
                 }
             }
         }
@@ -699,6 +1070,22 @@ export class Dependency {
     }
 
     deleteFromUpdateTriggers() {}
+
+    /**
+     * Whether this dependency is still one of its upstream component's, and
+     * still reads component `componentIdx`: it is replaced when it is
+     * determined again (`deleteDependency`) and its components can change.
+     */
+    readsComponent(componentIdx: ComponentIdx): boolean {
+        const registered =
+            this.dependencyHandler.downstreamDependencies[
+                this.upstreamComponentIdx
+            ]?.[this.upstreamVariableNames[0]]?.[this.dependencyName] === this;
+        return (
+            registered &&
+            (this.downstreamComponentIndices?.includes(componentIdx) ?? false)
+        );
+    }
 
     async getValueNoProxy({
         verbose = false,
@@ -726,11 +1113,16 @@ export class Dependency {
         consumeChanges?: boolean;
     } = {}): Promise<any> {
         let value: any = [];
-        let changes: any = {};
+        // What changed, collected in locals and put on `changes` once at
+        // the end. Assigning `changes.valuesChanged` again as it is
+        // narrowed below is a write V8 kept generalizing the field for,
+        // as for the change records (`newChangeRecord`).
+        let componentIdentitiesChanged = false;
+        let valuesChanged: any = undefined;
         let usedDefault: any = [];
 
         if (this.componentIdentitiesChanged) {
-            changes.componentIdentitiesChanged = true;
+            componentIdentitiesChanged = true;
             if (consumeChanges) {
                 this.componentIdentitiesChanged = false;
             }
@@ -745,18 +1137,29 @@ export class Dependency {
             usedDefault[componentInd] = false;
 
             if (depComponent) {
+                // The type recorded when the component was found, which for a
+                // value reference (`_ref`) is the type it stands in for.
                 let componentObj: any = {
-                    componentType: depComponent.componentType,
+                    componentType:
+                        this.downstreamComponentTypes[componentInd] ??
+                        depComponent.componentType,
                 };
 
                 if (!this.skipComponentIndices) {
                     componentObj.componentIdx = componentIdx;
                 }
 
+                // The id saved state is keyed by (SAVING-2.3), which, unlike
+                // the index, is the same each time the document is built.
+                if (this.includeStateIds) {
+                    componentObj.stateId = depComponent.stateId;
+                }
+
                 if (depComponent.position) {
-                    componentObj.position = JSON.parse(
-                        JSON.stringify(depComponent.position),
-                    );
+                    componentObj.position =
+                        this.dependencyHandler.frozenPositionCopy(
+                            depComponent.position,
+                        );
 
                     componentObj.sourceDoc = depComponent.sourceDoc;
                 }
@@ -777,6 +1180,18 @@ export class Dependency {
                     let usedDefaultObj: any = {};
                     let foundOneUsedDefault = false;
 
+                    // A component withheld from what is shown (a case not
+                    // shown, an iteration a repeat no longer has) is not
+                    // evaluated by a reader that asks only what it has, not
+                    // what it holds (`withheldValuesNotRead`): from outside,
+                    // withheld content acts as missing (SAVING-1.1, #2152).
+                    // Its variables are named, with no value, and their
+                    // changes are left for when it is read once shown.
+                    const valuesNotRead =
+                        this.withheldValuesNotRead &&
+                        (await depComponent.state.isInactiveCompositeReplacement
+                            ?.value);
+
                     for (let [
                         varInd,
                         originalVarName,
@@ -791,55 +1206,62 @@ export class Dependency {
                             : originalVarName;
 
                         if (
-                            !this.variablesOptional ||
+                            (!this.variablesOptional &&
+                                depComponent.constructor
+                                    .listEntryComponentType === undefined) ||
                             mappedVarName in depComponent.state
                         ) {
                             let mappedStateVarObj =
                                 depComponent.state[mappedVarName];
-                            if (!mappedStateVarObj.deferred) {
+                            if (valuesNotRead) {
+                                componentObj.stateValues[nameForOutput] =
+                                    undefined;
+                            } else if (!mappedStateVarObj.deferred) {
                                 componentObj.stateValues[nameForOutput] =
                                     await mappedStateVarObj.value;
+                                // absent when already consumed and not
+                                // marked changed since
                                 let valueChanged =
                                     this.valuesChanged[componentInd][
                                         mappedVarName
                                     ];
-                                if (valueChanged.changed) {
-                                    if (!changes.valuesChanged) {
-                                        changes.valuesChanged = {};
+                                if (valueChanged?.changed) {
+                                    if (!valuesChanged) {
+                                        valuesChanged = {};
                                     }
-                                    if (!changes.valuesChanged[componentInd]) {
-                                        changes.valuesChanged[componentInd] =
-                                            {};
+                                    if (!valuesChanged[componentInd]) {
+                                        valuesChanged[componentInd] = {};
                                     }
-                                    changes.valuesChanged[componentInd][
-                                        nameForOutput
-                                    ] = cloneChangeMetadataIfNeeded({
-                                        changeMetadata: valueChanged,
-                                        consumeChanges,
-                                    });
+                                    valuesChanged[componentInd][nameForOutput] =
+                                        cloneChangeMetadataIfNeeded({
+                                            changeMetadata: valueChanged,
+                                            consumeChanges,
+                                        });
                                 }
                                 if (consumeChanges) {
-                                    this.valuesChanged[componentInd][
-                                        mappedVarName
-                                    ] = {};
+                                    this.consumeChangeRecord(
+                                        componentInd,
+                                        mappedVarName,
+                                    );
                                 }
 
                                 if (mappedStateVarObj.usedDefault) {
                                     usedDefaultObj[nameForOutput] = true;
                                     foundOneUsedDefault = true;
-                                } else if (
-                                    mappedStateVarObj.isArrayEntry &&
-                                    mappedStateVarObj.arrayKeys.length === 1
-                                ) {
+                                } else if (mappedStateVarObj.isArrayEntry) {
                                     // if have an array entry with just one arrayKey,
                                     // check if used default for that arrayKey
+                                    // (`arrayKeys` of an entry is a promise)
+                                    const entryArrayKeys =
+                                        await mappedStateVarObj.arrayKeys;
                                     let arrayStateVarObj =
                                         depComponent.state[
                                             mappedStateVarObj.arrayStateVariable
                                         ];
                                     if (
+                                        entryArrayKeys.length === 1 &&
                                         arrayStateVarObj.usedDefaultByArrayKey[
-                                            mappedStateVarObj.arrayKeys[0]
+                                            entryArrayKeys[0]
                                         ]
                                     ) {
                                         usedDefaultObj[nameForOutput] = true;
@@ -869,11 +1291,7 @@ export class Dependency {
             if (this.returnSingleVariableValue) {
                 if (value.length === 1) {
                     value = value[0];
-                    if (changes.valuesChanged && changes.valuesChanged[0]) {
-                        changes.valuesChanged = changes.valuesChanged[0];
-                    } else {
-                        delete changes.valuesChanged;
-                    }
+                    valuesChanged = valuesChanged?.[0] || undefined;
                     usedDefault = usedDefault[0];
 
                     let stateVariables = Object.keys(value.stateValues);
@@ -881,12 +1299,8 @@ export class Dependency {
                         let nameForOutput = stateVariables[0];
                         value = value.stateValues[nameForOutput];
 
-                        if (
-                            changes.valuesChanged &&
-                            changes.valuesChanged[nameForOutput]
-                        ) {
-                            changes.valuesChanged =
-                                changes.valuesChanged[nameForOutput];
+                        if (valuesChanged && valuesChanged[nameForOutput]) {
+                            valuesChanged = valuesChanged[nameForOutput];
                         }
 
                         if (usedDefault) {
@@ -894,22 +1308,20 @@ export class Dependency {
                         }
                     } else {
                         value = null;
-                        changes = {};
+                        componentIdentitiesChanged = false;
+                        valuesChanged = undefined;
                         usedDefault = false;
                     }
                 } else {
                     value = null;
-                    changes = {};
+                    componentIdentitiesChanged = false;
+                    valuesChanged = undefined;
                     usedDefault = false;
                 }
             } else if (this.returnSingleComponent) {
                 if (value.length === 1) {
                     value = value[0];
-                    if (changes.valuesChanged && changes.valuesChanged[0]) {
-                        changes.valuesChanged = changes.valuesChanged[0];
-                    } else {
-                        delete changes.valuesChanged;
-                    }
+                    valuesChanged = valuesChanged?.[0] || undefined;
                     usedDefault = usedDefault[0];
                 } else {
                     value = null;
@@ -924,10 +1336,48 @@ export class Dependency {
         //   value = new Proxy(value, readOnlyProxyHandler)
         // }
 
+        const changes: any = {};
+        if (componentIdentitiesChanged) {
+            changes.componentIdentitiesChanged = true;
+        }
+        if (valuesChanged !== undefined) {
+            changes.valuesChanged = valuesChanged;
+        }
+
         return { value, changes, usedDefault };
     }
 
+    /**
+     * Check the edges this dependency has just added for a cycle (see
+     * `DependencyHandler.checkForCircularDependency`). If none of them can
+     * close one (`DependencyHandler.edgeCanCloseCycle`), there is nothing to
+     * check.
+     */
     checkForCircular() {
+        const indices = this.downstreamComponentIndices;
+        const mappedNames = this.mappedDownstreamVariableNamesByComponent;
+        if (!indices || !mappedNames) {
+            return;
+        }
+        let canCloseCycle = false;
+        for (let ind = 0; ind < indices.length && !canCloseCycle; ind++) {
+            for (const varName of mappedNames[ind]) {
+                if (
+                    this.dependencyHandler.edgeCanCloseCycle(
+                        this,
+                        indices[ind],
+                        varName,
+                    )
+                ) {
+                    canCloseCycle = true;
+                    break;
+                }
+            }
+        }
+        if (!canCloseCycle) {
+            return;
+        }
+
         for (let varName of this.upstreamVariableNames) {
             this.dependencyHandler.resetCircularCheckPassed(
                 this.upstreamComponentIdx,
@@ -1037,6 +1487,9 @@ export class Dependency {
      * Add resolve blockers to this dependency due to the component with `componentIdx`
      * not existing as well as update triggers that will attempt to resolve
      * this dependency when the component is created.
+     *
+     * Must be awaited, for the reason given on
+     * {@link Dependency.addBlockerForUnexpandedComposite}.
      */
     async addBlockerUpdateTriggerForMissingComponent(componentIdx: number) {
         this.addUpdateTriggerForMissingComponent(componentIdx);
@@ -1129,8 +1582,40 @@ export class Dependency {
     }
 
     /**
+     * When the component `componentIdx` doesn't exist yet because it is
+     * written inside a composite that hasn't expanded, as `n` of
+     * `<group name="g"><number name="n">2</number></group>` before the group
+     * expands, block this dependency on expanding that composite, so it is
+     * resolved from the component, whatever order the document is written
+     * in (#2553), rather than without it. A random choice whose parameter
+     * reads `$g.n` then draws once, from what `n` gives, not before the
+     * group is there and again after (CHOICES-1.1, CHOICES-2.7).
+     *
+     * Whether there is such a composite. Must be awaited, as
+     * {@link Dependency.addBlockerForUnexpandedComposite}.
+     */
+    async addBlockerForCompositeHolding(
+        componentIdx: number,
+    ): Promise<boolean> {
+        const composite = unexpandedCompositeHolding(
+            this.dependencyHandler.core,
+            componentIdx,
+        );
+        if (!composite) {
+            return false;
+        }
+        await this.addBlockerForUnexpandedComposite(composite);
+        return true;
+    }
+
+    /**
      * Add a resolve blocker to this dependency based on `composite`
      * not yet being expanded.
+     *
+     * Must be awaited. `addBlocker` checks the blocker graph for a cycle and
+     * throws when it finds one; left unawaited, that becomes a floating
+     * rejection and resolution goes on around the cycle until the worker runs
+     * out of memory (Doenet/DoenetML#1665).
      */
     async addBlockerForUnexpandedComposite(composite: any) {
         for (const varName of this.upstreamVariableNames) {
@@ -1200,4 +1685,15 @@ export class Dependency {
             }
         }
     }
+}
+
+/**
+ * Whether `component` is a reference written as a tag that the document
+ * found in error when it loaded (`doenetAttributes.typeChangeAtLoad`, REFERENCES-2.2):
+ * that error is all it reports (DIAGNOSTICS-2.5), not an index its reference leaves
+ * on what it reaches.
+ */
+export function inErrorAtLoad(component: any): boolean {
+    const code = component?.doenetAttributes?.typeChangeAtLoad?.code;
+    return typeof code === "string" && code.startsWith("doenet-e");
 }

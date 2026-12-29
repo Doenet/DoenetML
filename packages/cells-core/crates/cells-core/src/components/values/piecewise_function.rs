@@ -1,0 +1,259 @@
+//! `<piecewiseFunction>`: a function of one variable made of the
+//! `<function>`s among its children, each on its own domain (ADR 0049).
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::components::values::curve::{self, graph_range, plan_domain};
+use crate::error::{Error, Result};
+use crate::program::{SymKind, VecOp};
+
+component! {
+    /// `<piecewiseFunction><function domain="(0, Infinity)">1</function>
+    /// <function>0</function></piecewiseFunction>`: at `x`, the first of
+    /// its functions whose domain holds `x` (a piece whose domain has an
+    /// endpoint that is no number is left out), missing where none does
+    /// or outside its own `domain`. Without one, its domain is the least
+    /// interval holding its pieces'. Drawn in a graph as one curve, the
+    /// `SAMPLES` cells from `samples` on over the graph's x-range cut to
+    /// its domain; its pieces are not drawn on their own. Its formula,
+    /// `expr`, is its pieces combined into cases (ADR 0104,
+    /// `SymKind::PiecewiseCases`), in its variable (`variables`, else its
+    /// first piece's), which math reads and LaTeX writes as a `cases`
+    /// environment; its derivative is not taken.
+    tags: ["piecewiseFunction"],
+    flags: [copyable, value_in_text, evaluated_numerically],
+    renders: InGraphAlone,
+    roles: [PiecewiseFunction],
+    default_prop: expr,
+    props {
+        // Rendered: a renderer writes it in math notation (`<me>$f</me>`).
+        expr: by_planner { expr_of: expr, rendered },
+        // The math cell holding its variable's symbol.
+        variable: by_planner,
+        domainMin: by_planner,
+        domainMax: by_planner,
+        domainMinClosed: by_planner,
+        domainMaxClosed: by_planner,
+        xmin: by_planner { rendered },
+        xmax: by_planner { rendered },
+        // Always 1: the bridge draws it as a `<function>`'s curve.
+        curve: by_planner { rendered },
+        samples: by_planner { rendered, sampled: curve },
+        // Its extrema (ADR 0061): its pieces', each on what of its domain
+        // no earlier piece takes, and the ends between them.
+        xscale: by_planner { private },
+        minima: by_planner { expr_when: minima },
+        maxima: by_planner { expr_when: maxima },
+        extrema: computed(OpSpec::Sym(SymKind::MergeExtrema), [minima, maxima]) {
+            expr_when: extrema
+        },
+        numMinima: computed(OpSpec::Sym(SymKind::Count), [minima]),
+        numMaxima: computed(OpSpec::Sym(SymKind::Count), [maxima]),
+        numExtrema: computed(OpSpec::Sym(SymKind::Count), [extrema]),
+        globalMinimum: by_planner { expr_when: globalMinimum },
+        globalInfimum: by_planner { expr_when: globalInfimum },
+        globalMaximum: by_planner { expr_when: globalMaximum },
+        globalSupremum: by_planner { expr_when: globalSupremum },
+        // How its formula shows, as a `<function>`'s.
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        // How it evaluates, as the current core's: one input, its first
+        // piece's outputs (else one), and symbolic unless written false.
+        symbolic: by_planner,
+        numInputs: by_planner,
+        numOutputs: by_planner,
+        // Its variable as one math cell, which `variables` lists.
+        variablesExpr: by_planner,
+        // What a numeric evaluation reads as its one piece: its pieces
+        // (`SymKind::PiecewisePieces`), an interpolated one's too, which
+        // its formula can't write. Rendered: the PreFigure conversion draws
+        // each on its domain.
+        evalExpr: by_planner { rendered },
+        // Its label as text (INHERITANCE-1.9), as a `<function>`'s.
+        label: display { text },
+        // Attributes read back as the current core shows them (ADR 0124).
+        xScale: echo("1"),
+        yScale: echo("1"),
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+    }
+    alternate_names {
+        formula: expr,
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, applyStyleToLabel }
+    attributes {
+        domain: Math,
+        xscale: Scalar,
+        // The scale of its outputs, which the current core's reads only
+        // where it is made through points (none here): read back as its
+        // `yScale` (#2866).
+        yscale: Scalar,
+        variables: Entries,
+        variable: Entries,
+        // False unless written, whatever its pieces are.
+        symbolic: Bool(false),
+        // Read back; a piecewise function is evaluated numerically and
+        // shows its pieces as written, so they change no value of it.
+        simplify: Text,
+        expand: Bool(false),
+        // The slopes at its through points, which it has none of: the
+        // current core's takes it and changes nothing (#2866).
+        throughSlopes: Entries,
+        // Whether a point constrained to it goes to the nearest point of its
+        // graph, rather than the one over it.
+        nearestPointAsCurve: LiteralFlag,
+    }
+    planner: Plan(plan),
+}
+
+/// Its domain, its own or its pieces' hull, and its curve sampled from
+/// its pieces' expressions, variables and domains.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let at = Props::PORTS;
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    let mut pieces = Vec::new();
+    let children = ctx.functions_held()?;
+    // Its variable: the one `variables` names, else its first piece's,
+    // else `x` (ADR 0104).
+    let (name, written) = if attrs.variables.is_empty() {
+        ("variable", attrs.variable.clone())
+    } else {
+        ("variables", attrs.variables.clone())
+    };
+    let written = curve::variables_of(ctx, name, written)?
+        .into_iter()
+        .next()
+        .flatten();
+    let of_first = |name: &str| children.first().and_then(|f| f.prop(name));
+    let num_outputs = match of_first("numOutputs") {
+        Some(n) => Wire::from(n),
+        None => Wire::constant(1.0),
+    };
+    let variable = match (written, of_first("variable")) {
+        (Some(v), _) => v.wire,
+        (None, Some(first)) => Wire::from(first),
+        (None, None) => Wire::from(ctx.symbol("x")),
+    };
+    // Each piece as a numeric evaluation reads it: its formula, or an
+    // interpolated function's pieces (`evalExpr`), which an evaluation
+    // and the curve take on the piece's domain and the formula can't
+    // write (`sym::piecewise::cases`).
+    for piece in &children {
+        for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
+            let port = piece
+                .prop(name)
+                .ok_or_else(|| Error::Unsupported(format!("a <{}> as a piece", piece.ty.tag())))?;
+            pieces.push(wiring.hidden(port));
+        }
+    }
+    let n = pieces.len() / crate::program::PIECE_CELLS;
+    let mut cases = vec![at.variable];
+    cases.extend(pieces.iter().copied());
+    let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
+    // A function operator has a value and no formula to write, so the whole
+    // has none, as with an interpolated piece.
+    let operator = |ty| {
+        matches!(
+            ty,
+            ComponentType::ClampFunction | ComponentType::WrapFunctionPeriodic
+        )
+    };
+    let expr = if children.iter().any(|piece| operator(piece.ty)) {
+        Wire::missing()
+    } else {
+        Wire::computed(OpSpec::Sym(SymKind::PiecewiseCases), cases)
+    };
+    let xscale = Wire::attr(attr::xscale, attrs.xscale).unwrap_or_else(|| Wire::constant(1.0));
+    let mut f = vec![
+        at.domainMin,
+        at.domainMax,
+        at.domainMinClosed,
+        at.domainMaxClosed,
+    ];
+    f.extend(pieces.iter().copied());
+    let extrema = curve::plan_extrema(
+        &mut wiring,
+        at.xscale,
+        f,
+        crate::sym::extrema::Pieces::Piecewise,
+    );
+    let (domain, given) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
+    let [d0, d1, d2, d3] = if given || n == 0 {
+        domain
+    } else {
+        let hull_inputs = pieces
+            .as_chunks::<{ crate::program::PIECE_CELLS }>()
+            .0
+            .iter()
+            .flat_map(|p| p[2..].to_vec())
+            .collect();
+        let hull = wiring.hidden_vector(VecOp::DomainHull { n: n as u8 }, hull_inputs);
+        [hull[0], hull[1], hull[2], hull[3]].map(Wire::own)
+    };
+    // With no pieces, the graph's range and no samples (nor a curve).
+    let (xmin, xmax, samples) = if n == 0 {
+        let [xmin, xmax] = graph_range(ctx);
+        (xmin, xmax, Wire::absent())
+    } else {
+        let [gxmin, gxmax] = graph_range(ctx);
+        let gxmin = wiring.hidden_wire(gxmin);
+        let gxmax = wiring.hidden_wire(gxmax);
+        let range = wiring.hidden_vector(
+            VecOp::DomainRange,
+            vec![gxmin, gxmax, at.domainMin, at.domainMax],
+        );
+        let mut inputs = vec![
+            at.xmin,
+            at.xmax,
+            at.domainMin,
+            at.domainMax,
+            at.domainMinClosed,
+            at.domainMaxClosed,
+        ];
+        inputs.extend(pieces);
+        (
+            Wire::own(range[0]),
+            Wire::own(range[1]),
+            Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs),
+        )
+    };
+    wiring.set_planned(Planned {
+        expr,
+        variable,
+        domainMin: d0,
+        domainMax: d1,
+        domainMinClosed: d2,
+        domainMaxClosed: d3,
+        xmin,
+        xmax,
+        // With no pieces it has no curve: nothing for a view to draw, and
+        // no samples to read past its one absent cell.
+        curve: Wire::constant(if n == 0 { 0.0 } else { 1.0 }),
+        samples,
+        xscale,
+        minima: extrema.minima,
+        maxima: extrema.maxima,
+        globalMinimum: extrema.global_minimum,
+        globalInfimum: extrema.global_infimum,
+        globalMaximum: extrema.global_maximum,
+        globalSupremum: extrema.global_supremum,
+        symbolic: Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 }),
+        numInputs: Wire::constant(1.0),
+        numOutputs: num_outputs,
+        variablesExpr: Wire::own(at.variable),
+        evalExpr: eval_expr,
+    });
+    Ok(wiring)
+}
+
+#[cfg(test)]
+#[path = "piecewise_function.spec.rs"]
+mod spec;

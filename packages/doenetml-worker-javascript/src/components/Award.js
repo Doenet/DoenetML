@@ -7,7 +7,12 @@ import {
 } from "../utils/booleanLogic";
 import { unwrapSource } from "../utils/dast/convertNormalizedDast";
 import { comparePathsIgnorePosition } from "../utils/dast/path";
-import { returnSimplifyExpandOnCompareWarning } from "../utils/answer";
+import {
+    returnCreditAttributeAndStateVariableDefinition,
+    returnSimplifyExpandOnCompareWarning,
+} from "../utils/answer";
+import { answerContentType } from "../utils/answerContentType";
+import { hasCommaOutsideBrackets } from "../utils/dast/listsInMathAtLoad";
 
 export default class Award extends BaseComponent {
     static componentType = "award";
@@ -17,6 +22,11 @@ export default class Award extends BaseComponent {
     };
     static rendererType = undefined;
 
+    // Only an `<answer>` reads it: placed where it is taken only as any component
+    // (`<section>`), it does nothing, and is an invalid child there
+    // (`doenet-w0107`, `placedWhereNoParentUsesIt` in `ChildMatcher.ts`).
+    static usedOnlyWhereListed = true;
+
     static includeBlankStringChildren = true;
     static removeBlankStringChildrenPostSugar = true;
 
@@ -25,15 +35,10 @@ export default class Award extends BaseComponent {
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
 
-        attributes.credit = {
-            createComponentOfType: "number",
-            createStateVariable: "credit",
+        attributes.credit = returnCreditAttributeAndStateVariableDefinition({
             defaultValue: 1,
-            public: true,
-            attributesForCreatedComponent: { convertBoolean: "true" },
-            description:
-                "Fraction of credit (0 to 1) granted when this award matches.",
-        };
+            componentDescription: "this award matches",
+        }).attribute;
         attributes.matchPartial = {
             createComponentOfType: "boolean",
             createStateVariable: "matchPartial",
@@ -202,6 +207,37 @@ export default class Award extends BaseComponent {
                 "References to components whose values should be treated as responses for this award.",
         };
 
+        // Set by the `<answer>` sugar, not by authors, on an `<award copy>`
+        // in an answer with no response, so that the references its copied
+        // children hold are potential responses, as those of the award
+        // written out are (ANSWERS-1.2, COPIES-1.1, `Answer.js`).
+        attributes._referencesArePotentialResponses = {
+            createPrimitiveOfType: "boolean",
+            excludeFromSchema: true,
+        };
+
+        // Set by `answerTypesAtLoad.ts`, not by authors: the type of the
+        // `<answer>` this award belongs to, for an award that is not a child
+        // of the answer as written (one held by a composite in the answer, or
+        // an `<award copy>`), so that its plain text is read as the answer's
+        // type, as that of an award written in the answer is (ANSWERS-1.3;
+        // #1874, #2657 item 5). The answer's sugar also sets it on the awards
+        // of an `<answer copy>`, written or made, whose own attributes may
+        // not carry the type (#2657 item 9).
+        attributes._answerType = {
+            createPrimitiveOfType: "string",
+            excludeFromSchema: true,
+        };
+
+        // Set by `answerTypesAtLoad.ts`, not by authors, as `_answerType`
+        // is: the `<answer>` this award belongs to compares a list of maths
+        // (ANSWERS-1.8, Doenet/DoenetML#2710), so plain text with a comma
+        // outside brackets is a `<mathList>`.
+        attributes._listAnswer = {
+            createPrimitiveOfType: "boolean",
+            excludeFromSchema: true,
+        };
+
         attributes.splitSymbols = {
             createComponentOfType: "boolean",
             createStateVariable: "splitSymbols",
@@ -226,6 +262,13 @@ export default class Award extends BaseComponent {
     }
 
     static preprocessSerializedChildren({ serializedChildren, attributes }) {
+        retypeCopiedContent(
+            serializedChildren,
+            attributes._answerType?.primitive?.value,
+        );
+        if (attributes._referencesArePotentialResponses?.primitive?.value) {
+            addPotentialResponsesToReferences(serializedChildren);
+        }
         if (attributes.referencesAreResponses?.type === "references") {
             const references = attributes.referencesAreResponses.references
                 .filter((child) => child.componentType === "_copy")
@@ -249,6 +292,7 @@ export default class Award extends BaseComponent {
         let wrapWithComponentTypeIfNeeded = function ({
             matchedChildren,
             parentAttributes,
+            componentAttributes,
             componentInfoObjects,
             nComponents,
             stateIdInfo,
@@ -288,32 +332,33 @@ export default class Award extends BaseComponent {
             for (let child of matchedChildren) {
                 if (typeof child !== "object") {
                     continue;
-                } else if (
-                    componentIsSpecifiedType(child, "math") ||
-                    componentIsSpecifiedType(child, "number") ||
-                    componentIsSpecifiedType(child, "mathList") ||
-                    componentIsSpecifiedType(child, "numberList")
-                ) {
+                }
+                const contentType = answerContentType((tag) =>
+                    componentIsSpecifiedType(child, tag),
+                );
+                if (contentType === "math") {
                     foundMath = true;
-                } else if (
-                    componentIsSpecifiedType(child, "text") ||
-                    componentIsSpecifiedType(child, "textList")
-                ) {
+                } else if (contentType === "text") {
                     foundText = true;
-                } else if (
-                    componentIsSpecifiedType(child, "boolean") ||
-                    componentIsSpecifiedType(child, "booleanList")
-                ) {
+                } else if (contentType !== undefined) {
+                    // a boolean, a `<booleanList>` or a `<when>`
                     foundBoolean = true;
                 }
             }
 
+            // The answer's type, decided at load from its input or its
+            // awards' typed content (ANSWERS-1.3, `answerTypesAtLoad.ts`), so that
+            // plain text in every award is read as one type: written on the
+            // answer, or on an award that isn't its child as written.
             let type;
-            if (parentAttributes.type) {
-                type = parentAttributes.type.value;
+            const answerType =
+                componentAttributes._answerType ?? parentAttributes.type;
+            if (answerType) {
+                type = answerType.value;
                 if (!["math", "text", "boolean"].includes(type)) {
-                    // Note: no need to send warning here, as answer sends a warning
-                    // (and is the location of the type attribute)
+                    // Note: no need to send warning here: a `type` that names
+                    // no type is reported at load, at the answer's `type`
+                    // attribute (`doenet-w0078`, `answerTypesAtLoad.ts`)
                     type = "math";
                 }
             } else {
@@ -329,6 +374,21 @@ export default class Award extends BaseComponent {
                 } else {
                     type = "math";
                 }
+            }
+
+            // In an answer that compares a list of maths, content with a
+            // comma outside brackets (`<award>2, -5</award>`) is a list of
+            // maths, one entry between each comma (LISTS-1.7, ANSWERS-1.8), not
+            // a math holding a list.
+            const listAnswer = (
+                componentAttributes._listAnswer ?? parentAttributes._listAnswer
+            )?.value;
+            if (
+                type === "math" &&
+                listAnswer &&
+                hasCommaOutsideBrackets(matchedChildren)
+            ) {
+                type = "mathList";
             }
 
             return {
@@ -383,6 +443,12 @@ export default class Award extends BaseComponent {
 
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        stateVariableDefinitions.credit =
+            returnCreditAttributeAndStateVariableDefinition({
+                defaultValue: 1,
+                componentDescription: "this award matches",
+            }).stateVariableDefinition;
 
         Object.assign(
             stateVariableDefinitions,
@@ -495,6 +561,10 @@ export default class Award extends BaseComponent {
                     dependencyType: "child",
                     childGroups: ["whens"],
                     variableNames: ["fractionSatisfied"],
+                },
+                nothingEntered: {
+                    dependencyType: "parentStateVariable",
+                    variableName: "nothingEntered",
                 },
                 answerInput: {
                     dependencyType: "parentStateVariable",
@@ -619,12 +689,25 @@ export default class Award extends BaseComponent {
                     Math.min(1, fractionSatisfiedIfSubmit),
                 );
 
-                let creditAchievedIfSubmit = 0;
-                if (Number.isFinite(dependencyValues.credit)) {
-                    creditAchievedIfSubmit =
-                        Math.max(0, Math.min(1, dependencyValues.credit)) *
-                        fractionSatisfiedIfSubmit;
+                // An answer with nothing entered (every response wholly blank,
+                // `Answer.nothingEntered`) earns no credit unless blanks are
+                // matched (ANSWERS-1.9). Otherwise an award credits exactly
+                // when its condition is true, the value it shows anywhere
+                // else: `<when>$mi != 1</when>` doesn't credit an empty `mi`,
+                // but credits `x + ＿`, or an empty `mi` beside a filled
+                // input. An award of no credit still triggers, so its
+                // feedback shows (`<when>isblank($mi)</when>`).
+                if (
+                    dependencyValues.nothingEntered &&
+                    dependencyValues.credit > 0 &&
+                    !dependencyValues.matchBlanks
+                ) {
+                    fractionSatisfiedIfSubmit = 0;
                 }
+
+                // `credit` is already clamped to [0, 1].
+                const creditAchievedIfSubmit =
+                    dependencyValues.credit * fractionSatisfiedIfSubmit;
                 return {
                     setValue: {
                         fractionSatisfiedIfSubmit,
@@ -861,6 +944,79 @@ export default class Award extends BaseComponent {
             description: "The first feedback message produced by this award.",
         };
 
+        // Identifies which answer-input state variables this award's condition
+        // references, so the answer can compute per-input coloring.
+        // Each entry is { componentIdx, propVariable } pointing to the source
+        // component+variable that a code-child in the <when> expression shadows.
+        // Only entries whose componentIdx is one of the answer's own inputs are included.
+        stateVariableDefinitions.colorInputsSeparatelyFromAnswer = {
+            returnDependencies: () => ({
+                colorInputsSeparately: {
+                    dependencyType: "parentStateVariable",
+                    variableName: "colorInputsSeparately",
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        colorInputsSeparatelyFromAnswer:
+                            dependencyValues.colorInputsSeparately ?? false,
+                    },
+                };
+            },
+        };
+
+        stateVariableDefinitions.referencedInputStateVars = {
+            stateVariablesDeterminingDependencies: [
+                "colorInputsSeparatelyFromAnswer",
+            ],
+            returnDependencies({ stateValues }) {
+                const deps = {
+                    colorInputsSeparatelyFromAnswer: {
+                        dependencyType: "parentStateVariable",
+                        variableName: "colorInputsSeparately",
+                    },
+                };
+                // Only add the remaining deps when colorInputsSeparately is
+                // active — avoids resolving When.referencedStateVars (which
+                // traverses descendants) unnecessarily.
+                if (stateValues.colorInputsSeparatelyFromAnswer) {
+                    // Lightweight structural set — no live values so coloring
+                    // doesn't go stale on every keystroke.
+                    deps.allInputComponentIdxs = {
+                        dependencyType: "parentStateVariable",
+                        variableName: "allInputComponentIdxs",
+                    };
+                    deps.whenChild = {
+                        dependencyType: "child",
+                        childGroups: ["whens"],
+                        variableNames: ["referencedStateVars"],
+                    };
+                }
+                return deps;
+            },
+            definition({ dependencyValues }) {
+                if (!dependencyValues.colorInputsSeparatelyFromAnswer) {
+                    return { setValue: { referencedInputStateVars: [] } };
+                }
+
+                const allInputComponentIdxs =
+                    dependencyValues.allInputComponentIdxs ?? new Set();
+
+                const referencedStateVars =
+                    dependencyValues.whenChild?.[0]?.stateValues
+                        .referencedStateVars ?? [];
+                return {
+                    setValue: {
+                        referencedInputStateVars: referencedStateVars.filter(
+                            (ref) =>
+                                allInputComponentIdxs.has(ref.componentIdx),
+                        ),
+                    },
+                };
+            },
+        };
+
         return stateVariableDefinitions;
     }
 
@@ -907,7 +1063,41 @@ function evaluateLogicDirectlyFromChildren({ dependencyValues, usedDefault }) {
     });
 }
 
+/**
+ * An `<award copy>` holds its source's content as the source's sugar read it:
+ * plain text wrapped in the type of the source's answer, or a math outside
+ * one. A copy in an answer of another type reads that plain text as its own
+ * answer's type instead, as the award written out there would (COPIES-1.1, ANSWERS-1.3;
+ * #2657 item 5). Only a wrapper the sugar made is changed, never a tag the
+ * author wrote (which `doenet-w0205` reports).
+ */
+function retypeCopiedContent(serializedChildren, answerType) {
+    if (!["math", "text", "boolean"].includes(answerType)) {
+        return;
+    }
+    const nonBlank = serializedChildren.filter(
+        (child) => typeof child !== "string" || child.trim() !== "",
+    );
+    const wrapper = nonBlank[0];
+    if (
+        nonBlank.length === 1 &&
+        typeof wrapper === "object" &&
+        wrapper.doenetAttributes?.createdFromSugar &&
+        ["math", "text", "boolean"].includes(wrapper.componentType) &&
+        wrapper.componentType !== answerType
+    ) {
+        wrapper.componentType = answerType;
+    }
+}
+
 function addResponsesToDescendantsWithReference(components, reference) {
+    if (reference.nodeIdx < 0) {
+        // A reference that names nothing gets the placeholder resolution every
+        // unresolvable reference shares. It is a blank, which equals nothing,
+        // so it marks no reference as a response, not even another one that
+        // names nothing (VALUES-1.2; #1853).
+        return;
+    }
     for (let component of components) {
         if (component.type === "serialized") {
             if (component.extending) {
@@ -923,10 +1113,27 @@ function addResponsesToDescendantsWithReference(components, reference) {
                     if (!component.attributes) {
                         component.attributes = {};
                     }
-                    let foundIsResponse = Object.keys(component.attributes)
-                        .map((x) => x.toLowerCase())
-                        .includes("isresponse");
-                    if (!foundIsResponse) {
+                    let foundIsResponse = Object.hasOwn(
+                        component.attributes,
+                        "isResponse",
+                    );
+                    if (
+                        !foundIsResponse &&
+                        component.componentType === "_ref"
+                    ) {
+                        // A value reference resolves no attributes: it reads
+                        // its mark as a primitive (`ValueRef.js`). The
+                        // document makes one with the mark already
+                        // (`utils/dast/valueReferences.ts`), so this one is in
+                        // an award made by `copy`, or inside an extend of
+                        // what holds it, copied from the source award's
+                        // reference.
+                        component.attributes.isResponse = {
+                            type: "primitive",
+                            name: "isResponse",
+                            primitive: { type: "boolean", value: true },
+                        };
+                    } else if (!foundIsResponse) {
                         // Make it an unresolved attribute
                         // as the composite don't have the attribute isResponse
                         // but pass it on to their replacements
@@ -945,6 +1152,40 @@ function addResponsesToDescendantsWithReference(components, reference) {
                     reference,
                 );
             }
+        }
+    }
+}
+
+/**
+ * Mark each reference among `components` that is not inside another reference
+ * a potential response (`isPotentialResponse`), as the `<answer>` sugar marks
+ * those of an award written out in an answer with no response
+ * (`addPotentialResponsesToReferenceDescendants` in `Answer.js`). Here they
+ * are those of an `<award copy>`, made from its source's.
+ */
+function addPotentialResponsesToReferences(components) {
+    for (const component of components) {
+        if (typeof component !== "object" || component === null) {
+            continue;
+        }
+        if (component.componentType === "_ref") {
+            // A value reference resolves no attributes: it reads its mark as
+            // a primitive (`ValueRef.js`).
+            component.attributes ??= {};
+            component.attributes.isPotentialResponse = {
+                type: "primitive",
+                name: "isPotentialResponse",
+                primitive: { type: "boolean", value: true },
+            };
+        } else if (component.componentType === "_copy") {
+            component.attributes ??= {};
+            component.attributes.isPotentialResponse = {
+                type: "unresolved",
+                name: "isPotentialResponse",
+                children: ["true"],
+            };
+        } else if (component.children) {
+            addPotentialResponsesToReferences(component.children);
         }
     }
 }

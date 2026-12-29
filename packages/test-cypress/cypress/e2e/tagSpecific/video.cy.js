@@ -120,13 +120,17 @@ describe("Video Tag Tests", { tags: ["@group2"] }, function () {
                 .invoke("attr", "src")
                 .then((src) => expect(src.includes(secondId)).eq(true));
 
-            // Wait for the new player to finish initializing. recordVideoReady
-            // updates duration to the new video's length, so a duration that
+            // Wait for the new player to finish initializing. The source
+            // change clears the duration, and recordVideoReady sets it to the
+            // new video's length, so a duration that is a number again and
             // differs from the pre-switch value is a clean signal that the
-            // new player has completed a handshake with the iframe and is ready to
-            // accept play/pause commands. Without this wait, playAction can
-            // race with onPlayerReady (which forces state back to "stopped").
+            // new player has completed a handshake with the iframe and is
+            // ready to accept play/pause commands. Without this wait, playAction can race
+            // with onPlayerReady (which forces state back to "stopped").
             cy.get("#duration").should((el) => {
+                const text = el.text().trim();
+                expect(text).not.to.eq("");
+                expect(Number.isFinite(Number(text))).eq(true);
                 expect(el.text()).not.to.eq(preSwitchDuration);
             });
 
@@ -600,6 +604,167 @@ describe("Video Tag Tests", { tags: ["@group2"] }, function () {
             });
         });
     }
+
+    // These tests replace the YouTube IFrame API with a fake player so they
+    // can check what the renderer asks the player to do without depending on
+    // youtube.com. `useYouTubeApi` sees `window.YT.Player` already defined
+    // and never loads the real script.
+    function visitWithFakeYouTube({ duration }) {
+        cy.visit("/", {
+            onBeforeLoad(win) {
+                win.fakeYouTubeCalls = [];
+                const CUED = 5;
+                class FakePlayer {
+                    constructor(id, { events }) {
+                        this.state = CUED;
+                        this.currentTime = 0;
+                        // A test can report state changes as the player
+                        // would (`events.onStateChange({ data })`).
+                        win.fakeYouTube = { player: this, events };
+                        setTimeout(() => events.onReady({ target: this }), 0);
+                    }
+                    getPlayerState() {
+                        return this.state;
+                    }
+                    getDuration() {
+                        return duration;
+                    }
+                    getCurrentTime() {
+                        return this.currentTime;
+                    }
+                    getPlaybackRate() {
+                        return 1;
+                    }
+                    seekTo(seconds) {
+                        win.fakeYouTubeCalls.push(["seekTo", seconds]);
+                        // A seek takes the real player out of CUED.
+                        this.state = -1;
+                    }
+                    cueVideoById(args) {
+                        win.fakeYouTubeCalls.push(["cueVideoById", args]);
+                        this.state = CUED;
+                    }
+                    playVideo() {
+                        // Stays CUED, like a real player whose play has not
+                        // taken effect yet.
+                        win.fakeYouTubeCalls.push(["playVideo"]);
+                    }
+                    pauseVideo() {
+                        win.fakeYouTubeCalls.push(["pauseVideo"]);
+                    }
+                    destroy() {}
+                }
+                win.YT = {
+                    Player: FakePlayer,
+                    PlayerState: {
+                        UNSTARTED: -1,
+                        ENDED: 0,
+                        PLAYING: 1,
+                        PAUSED: 2,
+                        BUFFERING: 3,
+                        CUED,
+                    },
+                };
+            },
+        });
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    doenetML: `
+  <video youtube="tJ4ypc5L6uU" name="v" />
+  <p>Time: <number extend="$v.time" name="time" /></p>
+  <p>Duration: <number extend="$v.duration" name="duration" /></p>
+  <p>State: <text extend="$v.state" name="state" /></p>
+  <p>Change time: <mathInput bindValueTo="$v.time" name="mi" /></p>
+  <callAction target="$v" actionName="playVideo" name="playAction"><label>Play</label></callAction>
+  `,
+                },
+                "*",
+            );
+        });
+        cy.get("#duration").should("have.text", String(duration));
+    }
+
+    it("moving a cued youtube video cues it at the new time rather than seeking it", () => {
+        visitWithFakeYouTube({ duration: 300 });
+
+        cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
+            force: true,
+        });
+        cy.get("#time").should("have.text", "60");
+
+        cy.window().then((win) => {
+            expect(win.fakeYouTubeCalls).to.deep.eq([
+                ["cueVideoById", { videoId: "tJ4ypc5L6uU", startSeconds: 60 }],
+            ]);
+        });
+    });
+
+    it("moving a cued youtube video that was asked to play seeks it rather than cueing it", () => {
+        visitWithFakeYouTube({ duration: 300 });
+
+        cy.get("#playAction").click();
+        cy.window().should((win) => {
+            expect(win.fakeYouTubeCalls).to.deep.eq([["playVideo"]]);
+        });
+
+        cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
+            force: true,
+        });
+        cy.get("#time").should("have.text", "60");
+
+        // Cueing here would cancel the play that was just requested.
+        cy.window().then((win) => {
+            expect(win.fakeYouTubeCalls).to.deep.eq([
+                ["playVideo"],
+                ["seekTo", 60],
+            ]);
+        });
+    });
+
+    it("a youtube player that reports no duration yet does not reset the time", () => {
+        visitWithFakeYouTube({ duration: 0 });
+
+        cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
+            force: true,
+        });
+        cy.get("#time").should("have.text", "60");
+
+        cy.window().then((win) => {
+            expect(win.fakeYouTubeCalls).to.deep.eq([
+                ["cueVideoById", { videoId: "tJ4ypc5L6uU", startSeconds: 60 }],
+            ]);
+        });
+    });
+
+    it("a youtube player that reports playing right after paused (a seek) is not paused", () => {
+        visitWithFakeYouTube({ duration: 300 });
+        cy.get("#state").should("have.text", "stopped");
+
+        const PLAYING = 1;
+        const PAUSED = 2;
+        cy.window().then((win) => {
+            win.fakeYouTube.events.onStateChange({ data: PLAYING });
+        });
+        cy.get("#state").should("have.text", "playing");
+
+        // A seek within what is loaded: PAUSED, then PLAYING at once. The
+        // pause is not settled before playing resumes, so it is no pause.
+        cy.window().then((win) => {
+            win.fakeYouTube.player.currentTime = 5;
+            win.fakeYouTube.events.onStateChange({ data: PAUSED });
+            win.fakeYouTube.events.onStateChange({ data: PLAYING });
+        });
+        // Longer than the 250 ms a pause waits to be settled.
+        cy.wait(600);
+        cy.get("#state").should("have.text", "playing");
+
+        // A pause that is not followed by playing is recorded.
+        cy.window().then((win) => {
+            win.fakeYouTube.events.onStateChange({ data: PAUSED });
+        });
+        cy.get("#state").should("have.text", "stopped");
+    });
 
     it("with description", () => {
         cy.window().then(async (win) => {

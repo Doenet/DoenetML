@@ -325,7 +325,7 @@ describe("Image tag tests @group3", async () => {
         expect(diagnosticsByType.accessibility[0].position.end.column).eq(7);
     });
 
-    it("with description", async () => {
+    it("with description", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><image name="image">
@@ -353,6 +353,42 @@ describe("Image tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("image")]
                 .activeChildren[1].componentType,
         ).eq("description");
+    });
+
+    it("deprecated `description` attribute still becomes the short description, with a warning", async () => {
+        // A leftover from version 0.6: absent from the schema and the docs, so
+        // the only source still using it is old source being carried forward.
+        // `descriptionAttributeSugar` rewrites it to a `<shortDescription>`
+        // child and warns, rather than the deprecation registry, which has no
+        // rule shape for an attribute that becomes a child.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<image name="image1" description="A tree" />
+            `,
+        });
+
+        let stateVariables = await core.returnAllStateVariables(false, true);
+
+        expect(
+            stateVariables[await resolvePathToNodeIdx("image1")].stateValues
+                .shortDescription,
+        ).eq("A tree");
+
+        let diagnosticsByType = getDiagnosticsByType(core);
+
+        // The short description is supplied, so no accessibility diagnostic.
+        expect(diagnosticsByType.errors.length).eq(0);
+        expect(diagnosticsByType.accessibility.length).eq(0);
+        expect(diagnosticsByType.warnings.length).eq(1);
+        expect(diagnosticsByType.warnings[0].code).eq("doenet-w0120");
+        expect(diagnosticsByType.warnings[0].args).eqls({
+            attribute: "description",
+            child: "shortDescription",
+            component: "image",
+        });
+        expect(diagnosticsByType.warnings[0].message).eq(
+            "[deprecation] Attribute `description` on `<image>` is deprecated; use a `<shortDescription>` child instead.",
+        );
     });
 
     it("license codes derive names and urls", async () => {
@@ -546,9 +582,12 @@ describe("Image tag tests @group3", async () => {
         ).eqls(["https://example.com/license"]);
     });
 
-    it("imageId is derived from a doenet: source", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "imageId is derived from a doenet: source",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <image name="withId" source="doenet:abcDEF123" />
     <image name="upperPrefix" source="DOENET:xyz789" />
     <image name="emptyId" source="doenet:" />
@@ -556,45 +595,49 @@ describe("Image tag tests @group3", async () => {
     <image name="external" source="./some_image.png" />
     <image name="noSource" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // a doenet: source exposes the trailing identifier as imageId
-        expect(
-            stateVariables[await resolvePathToNodeIdx("withId")].stateValues
-                .imageId,
-        ).eq("abcDEF123");
+            // a doenet: source exposes the trailing identifier as imageId
+            expect(
+                stateVariables[await resolvePathToNodeIdx("withId")].stateValues
+                    .imageId,
+            ).eq("abcDEF123");
 
-        // the doenet: prefix is matched case-insensitively
-        expect(
-            stateVariables[await resolvePathToNodeIdx("upperPrefix")]
-                .stateValues.imageId,
-        ).eq("xyz789");
+            // the doenet: prefix is matched case-insensitively
+            expect(
+                stateVariables[await resolvePathToNodeIdx("upperPrefix")]
+                    .stateValues.imageId,
+            ).eq("xyz789");
 
-        // a doenet: prefix with no id is not treated as a media reference
-        expect(
-            stateVariables[await resolvePathToNodeIdx("emptyId")].stateValues
-                .imageId,
-        ).eq(null);
+            // a doenet: prefix with no id is not treated as a media reference
+            expect(
+                stateVariables[await resolvePathToNodeIdx("emptyId")]
+                    .stateValues.imageId,
+            ).eq(null);
 
-        // an unsupported doenet: form (e.g. a legacy cid reference) is not
-        // partially matched into an imageId
-        expect(
-            stateVariables[await resolvePathToNodeIdx("legacyCid")].stateValues
-                .imageId,
-        ).eq(null);
+            // an unsupported doenet: form (e.g. a legacy cid reference) is not
+            // partially matched into an imageId
+            expect(
+                stateVariables[await resolvePathToNodeIdx("legacyCid")]
+                    .stateValues.imageId,
+            ).eq(null);
 
-        // an ordinary URL source has no imageId
-        expect(
-            stateVariables[await resolvePathToNodeIdx("external")].stateValues
-                .imageId,
-        ).eq(null);
+            // an ordinary URL source has no imageId
+            expect(
+                stateVariables[await resolvePathToNodeIdx("external")]
+                    .stateValues.imageId,
+            ).eq(null);
 
-        // a missing source has no imageId
-        expect(
-            stateVariables[await resolvePathToNodeIdx("noSource")].stateValues
-                .imageId,
-        ).eq(null);
-    });
+            // a missing source has no imageId
+            expect(
+                stateVariables[await resolvePathToNodeIdx("noSource")]
+                    .stateValues.imageId,
+            ).eq(null);
+        },
+    );
 });

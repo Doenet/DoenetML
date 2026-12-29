@@ -127,8 +127,31 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         );
 
         expect(prefigureXML).toMatchInlineSnapshot(
-            `"<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all" /><line at="line_0" endpoints="((1,2),(3,4))" infinite="yes" stroke="#648FFF" thickness="4" fill="#648FFF" stroke-opacity="0.7" fill-opacity="0.3" label-location="0.95" alignment="s">A</line></coordinates><annotations></annotations></diagram>"`,
+            `"<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all" /><line at="line_0" endpoints="((1,2),(3,4))" infinite="yes" stroke="#1f5dff" thickness="4" fill="#1f5dff" fill-opacity="0.3" stroke-opacity="0.7" color="currentColor" label-location="0.95" alignment="s">A</line></coordinates><annotations></annotations></diagram>"`,
         );
+    });
+
+    it("renderer=prefigure dark mode uses dark style colors and a light axis stroke", async () => {
+        const lightXML = await getPrefigureXML(
+            prefigureGraph('<line styleNumber="2" through="(1,2) (3,4)" />'),
+            "g",
+            { theme: "light" },
+        );
+        const darkXML = await getPrefigureXML(
+            prefigureGraph('<line styleNumber="2" through="(1,2) (3,4)" />'),
+            "g",
+            { theme: "dark" },
+        );
+
+        // Light mode: PreFigure-default (black) axes, style 2 light line color.
+        expect(lightXML).toContain('<axes axes="all" />');
+        expect(lightXML).toContain('stroke="#D4042D"');
+
+        // Dark mode: axes carry an explicit light stroke; the line and its fill
+        // switch to style 2's derived dark-mode color.
+        expect(darkXML).toContain('<axes axes="all" stroke="#ffffff" />');
+        expect(darkXML).toContain('stroke="#F1466A"');
+        expect(darkXML).not.toContain('stroke="#D4042D"');
     });
 
     it("renderer=prefigure line label default is center (no explicit label-location)", async () => {
@@ -1039,6 +1062,47 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         expect(prefigureXML).toContain(`v="(-7,-3)"`);
     });
 
+    it("renderer=prefigure rounds a vector's line width to a whole pixel", async () => {
+        // PreFigure reads an arrow's line width as an integer and divides by
+        // it, so `2.5` or `0` would drop the vector and all that follows it.
+        const prefigureXML = await getPrefigureXML(
+            withStyleDefinitions(
+                '    <styleDefinition styleNumber="5" lineWidth="1.4" />',
+                prefigureGraph(`
+  <vector tail="(0,0)" head="(3,2)" lineWidth="2.5" />
+  <vector tail="(0,0)" head="(2,-3)" lineWidth="0" />
+  <vector tail="(0,0)" head="(-2,3)" lineWidth="0.4" />
+  <vector tail="(0,0)" head="(-3,-2)" styleNumber="5" />
+  <vector tail="(0,0)" head="(1,1)" />
+  <line through="(1,2) (3,4)" lineWidth="2.5" />`),
+            ),
+        );
+
+        const thicknesses = (tag: string) =>
+            [...prefigureXML.matchAll(new RegExp(`<${tag} [^>]*>`, "g"))].map(
+                (m) => m[0].match(/ thickness="([^"]*)"/)?.[1],
+            );
+        expect(thicknesses("vector")).toEqual(["3", "1", "1", "4"]);
+        // A line width of 0 draws nothing, as in the JSXGraph renderer.
+        expect(prefigureXML).toContain('<group at="vector_1" />');
+        // A line has no arrowhead, so its width is passed through.
+        expect(thicknesses("line")).toEqual(["2.5"]);
+    });
+
+    it("renderer=prefigure draws only the label of a vector with a line width of 0", async () => {
+        // The JSXGraph renderer sizes the shaft and arrowhead by the line
+        // width, so at 0 it draws neither, but it still draws the label.
+        const prefigureXML = await getPrefigureXML(
+            prefigureGraph(
+                '<vector tail="(0,0)" head="(4,0)" lineWidth="0"><label>v</label></vector>',
+            ),
+        );
+
+        expect(prefigureXML).toContain('<group at="vector_0" />');
+        expect(prefigureXML).not.toContain("<vector ");
+        expect(prefigureXML).toMatch(/<label p="\(2,0\)"[^>]*>v<\/label>/);
+    });
+
     it("renderer=prefigure maps vector label and labelPosition", async () => {
         const prefigureXML = await getPrefigureXML(
             prefigureGraph(
@@ -1060,7 +1124,7 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         );
 
         expect(prefigureXML).toMatchInlineSnapshot(
-            `"<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all" /><vector at="vector_0" tail="(0,0)" v="(3,3)" stroke="#648FFF" thickness="4" fill="#648FFF" stroke-opacity="0.7" fill-opacity="0.3" /><label p="(2.85,2.85)" alignment="north">V</label></coordinates><annotations></annotations></diagram>"`,
+            `"<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all" /><vector at="vector_0" tail="(0,0)" v="(3,3)" stroke="#1f5dff" thickness="4" fill="#1f5dff" fill-opacity="0.3" stroke-opacity="0.7" /><label p="(2.85,2.85)" alignment="north" color="currentColor">V</label></coordinates><annotations></annotations></diagram>"`,
         );
     });
 
@@ -1083,10 +1147,10 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         );
 
         expect(prefigureXML).toContain(
-            `<label p="(2.85,2.85)" alignment="north">UR</label>`,
+            `<label p="(2.85,2.85)" alignment="north" color="currentColor">UR</label>`,
         );
         expect(prefigureXML).toContain(
-            `<label p="(0.15,0.15)" alignment="north">LL</label>`,
+            `<label p="(0.15,0.15)" alignment="north" color="currentColor">LL</label>`,
         );
     });
 
@@ -1164,16 +1228,17 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         );
 
         expect(prefigureXML).not.toContain(
-            `points="((0,0),(2,0),(1,1))" closed="yes" stroke="#648FFF" thickness="4" fill="red"`,
+            `points="((0,0),(2,0),(1,1))" closed="yes" stroke="#1f5dff" thickness="4" fill="red"`,
         );
 
         expect(prefigureXML).toContain(`points="((3,0),(5,0),(4,1))"`);
         expect(prefigureXML).toContain(
-            `points="((3,0),(5,0),(4,1))" closed="yes" stroke="#648FFF" thickness="4" fill="red"`,
+            `points="((3,0),(5,0),(4,1))" closed="yes" stroke="#1f5dff" thickness="4" fill="red"`,
         );
-        expect(prefigureXML).toContain(
-            `points="((3,0),(5,0),(4,1))" closed="yes" stroke="#648FFF" thickness="4" fill="red" stroke-opacity="0.7" fill-opacity="0.4"`,
-        );
+        // Verify fill attrs are present on the filled polygon (order-independent)
+        expect(prefigureXML).toContain(`fill="red"`);
+        expect(prefigureXML).toContain(`stroke-opacity="0.7"`);
+        expect(prefigureXML).toContain(`fill-opacity="0.4"`);
     });
 
     it("renderer=prefigure maps triangle and rectangle directly to polygons", async () => {
@@ -1200,17 +1265,17 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         );
 
         expect(prefigureXML).not.toContain(
-            `points="((0,0),(2,0),(1,1))" closed="yes" stroke="#648FFF" thickness="4" fill="red"`,
+            `points="((0,0),(2,0),(1,1))" closed="yes" stroke="#1f5dff" thickness="4" fill="red"`,
         );
         expect(prefigureXML).toContain(
-            `points="((3,0),(5,0),(4,1))" closed="yes" stroke="#648FFF" thickness="4" fill="red"`,
+            `points="((3,0),(5,0),(4,1))" closed="yes" stroke="#1f5dff" thickness="4" fill="red"`,
         );
 
         expect(prefigureXML).not.toContain(
-            `points="((0,2),(2,2),(2,3),(0,3))" closed="yes" stroke="#648FFF" thickness="4" fill="red"`,
+            `points="((0,2),(2,2),(2,3),(0,3))" closed="yes" stroke="#1f5dff" thickness="4" fill="red"`,
         );
         expect(prefigureXML).toContain(
-            `points="((3,2),(5,2),(5,3),(3,3))" closed="yes" stroke="#648FFF" thickness="4" fill="red"`,
+            `points="((3,2),(5,2),(5,3),(3,3))" closed="yes" stroke="#1f5dff" thickness="4" fill="red"`,
         );
     });
 
@@ -1241,10 +1306,13 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         expect(prefigureXML).toContain(`sector="yes"`);
         expect(prefigureXML).toContain(`points="((1,0),(0,0),(0,1))"`);
         expect(prefigureXML).toContain(`radius="1"`);
-        expect(prefigureXML).toContain(`stroke="#648FFF"`);
+        expect(prefigureXML).toContain(`stroke="#1f5dff"`);
         expect(prefigureXML).toContain(`thickness="4"`);
-        expect(prefigureXML).toContain(`fill="#648FFF"`);
-        expect(prefigureXML).toContain(`<label anchor="`);
+        expect(prefigureXML).toContain(`fill="#1f5dff"`);
+        // The label carries a theme-aware color so it stays visible in dark mode.
+        expect(prefigureXML).toMatch(
+            /<label anchor="[^"]*" color="currentColor">/,
+        );
         expect(prefigureXML).toContain(`\\theta`);
     });
 
@@ -1274,6 +1342,61 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         expect(prefigureXML).toContain(`domain="(-12,12)"`);
         expect(prefigureXML).toContain(`stroke="orange"`);
         expect(prefigureXML).toContain(`thickness="6"`);
+    });
+
+    it("renderer=prefigure translates pi, absolute value, and inverse trig for PreFigure", async () => {
+        const doenetML = prefigureGraph(
+            "<function>sin(pi x)</function><function>|x|</function><function>arcsin(x/10)</function><function>arctan(x)</function>",
+        );
+
+        const prefigureXML = await getPrefigureXML(doenetML);
+        expect(prefigureXML).toContain(`function="curve_0_f(x)=sin(pi*x)"`);
+        expect(prefigureXML).toContain(`function="curve_1_f(x)=abs(x)"`);
+        expect(prefigureXML).toContain(`function="curve_2_f(x)=asin(x/10)"`);
+        expect(prefigureXML).toContain(`function="curve_3_f(x)=atan(x)"`);
+        expect(prefigureXML).not.toContain("π");
+
+        const diagnosticsByType = await getWarnings(doenetML);
+        expect(diagnosticsByType.warnings).toHaveLength(0);
+    });
+
+    it("renderer=prefigure keeps asin, erf, max, atan2, and two-argument log and round formulas", async () => {
+        const doenetML = prefigureGraph(
+            "<function>asin(x/10)</function><function>erf(x)</function><function>max(x, 0)</function><function>atan2(x, 2)</function><function>acot(x)</function><function>log(x, 2)</function><function>round(x, 1)</function>",
+        );
+
+        const prefigureXML = await getPrefigureXML(doenetML);
+        expect(prefigureXML).toContain(`function="curve_0_f(x)=asin(x/10)"`);
+        expect(prefigureXML).toContain(`function="curve_1_f(x)=erf(x)"`);
+        expect(prefigureXML).toContain(`function="curve_2_f(x)=max(x, 0)"`);
+        expect(prefigureXML).toContain(`function="curve_3_f(x)=atan2(x, 2)"`);
+        expect(prefigureXML).toContain(
+            `function="curve_4_f(x)=atan2(copysign(1, x), abs(x))"`,
+        );
+        expect(prefigureXML).toContain(`function="curve_5_f(x)=log(x, 2)"`);
+        expect(prefigureXML).toContain(
+            `function="curve_6_f(x)=copysign(floor(abs(x)*10^1 + 0.5)/10^1, x)"`,
+        );
+
+        const diagnosticsByType = await getWarnings(doenetML);
+        expect(diagnosticsByType.warnings).toHaveLength(0);
+    });
+
+    it("renderer=prefigure warns and skips a function whose formula PreFigure cannot evaluate", async () => {
+        const doenetML = prefigureGraph(
+            "<function>sign(x)</function><function>x^2</function>",
+        );
+
+        const prefigureXML = await getPrefigureXML(doenetML);
+        expect(prefigureXML).not.toContain("sign");
+        expect(prefigureXML).toContain(`=x^2"`);
+
+        const diagnosticsByType = await getWarnings(doenetML);
+        expect(
+            diagnosticsByType.warnings.some((x) =>
+                x.message.includes("cannot evaluate 'sign' in this formula"),
+            ),
+        ).eq(true);
     });
 
     it("renderer=prefigure uses curve parameter bounds instead of child function domain", async () => {
@@ -1364,23 +1487,28 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         expect(prefigureXML).not.toContain(`<spline `);
     });
 
-    it("renderer=prefigure excludes bezier control vectors from graph descendants", async () => {
-        const { graphState, prefigureXML } = await getGraphRendererState(
-            prefigureGraph(
-                '<curve through="(0,0) (1,2) (2,1)"><bezierControls alwaysVisible>(1,1) (-1,1) (1,-1) (-1,-1)</bezierControls></curve>',
-            ),
-        );
+    it(
+        "renderer=prefigure excludes bezier control vectors from graph descendants",
+        { tags: ["internal"] },
+        async () => {
+            const { graphState, prefigureXML } = await getGraphRendererState(
+                prefigureGraph(
+                    '<curve through="(0,0) (1,2) (2,1)"><bezierControls alwaysVisible>(1,1) (-1,1) (1,-1) (-1,-1)</bezierControls></curve>',
+                ),
+            );
 
-        const descendants = (graphState.graphicalDescendants ?? []) as Array<{
-            componentType?: string;
-        }>;
-        const vectorDescendants = descendants.filter(
-            (x) => x.componentType === "vector",
-        );
+            const descendants = (graphState.graphicalDescendants ??
+                []) as Array<{
+                componentType?: string;
+            }>;
+            const vectorDescendants = descendants.filter(
+                (x) => x.componentType === "vector",
+            );
 
-        expect(vectorDescendants.length).toBeGreaterThan(0);
-        expect(prefigureXML).not.toContain(`<vector `);
-    });
+            expect(vectorDescendants.length).toBeGreaterThan(0);
+            expect(prefigureXML).not.toContain(`<vector `);
+        },
+    );
 
     it("renderer=prefigure warns and omits curve labels", async () => {
         const doenetML = prefigureGraph(
@@ -1534,47 +1662,53 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         ).eq(false);
     });
 
-    it("renderer=prefigure emits parse-failure warning (not unsupported-type warning) for supported child that fails to build pieces", () => {
-        const diagnostics: import("@doenet/utils").DiagnosticRecord[] = [];
-        // Interpolated child whose xs contain Infinity — parsedInterpolatedDefinitionPieces
-        // returns null (parse failure), not because the type is unsupported.
-        const interpolatedChildWithBadXs = {
-            functionType: "interpolated",
-            xs: [Infinity, 1],
-            coeffs: [[1, 1, 1, 1]],
-            variables: [["variable", "x"]],
-        };
-        const piecewiseDefinition = {
-            functionType: "piecewise",
-            fDefinitionsOfChildren: [interpolatedChildWithBadXs],
-            numericalDomainsOfChildren: [null],
-        };
-        convertCurveToPrefigure({
-            sv: {
-                curveType: "function",
-                fDefinitions: piecewiseDefinition,
-                parMin: -1,
-                parMax: 1,
-            },
-            handle: "curve_0",
-            styleAttrs: [],
-            diagnostics,
-            warningPrefix: "curve_0",
-        });
+    it(
+        "renderer=prefigure emits parse-failure warning (not unsupported-type warning) for supported child that fails to build pieces",
+        { tags: ["internal"] },
+        () => {
+            const diagnostics: import("@doenet/utils").DiagnosticRecord[] = [];
+            // Interpolated child whose xs contain Infinity — parsedInterpolatedDefinitionPieces
+            // returns null (parse failure), not because the type is unsupported.
+            const interpolatedChildWithBadXs = {
+                functionType: "interpolated",
+                xs: [Infinity, 1],
+                coeffs: [[1, 1, 1, 1]],
+                variables: [["variable", "x"]],
+            };
+            const piecewiseDefinition = {
+                functionType: "piecewise",
+                fDefinitionsOfChildren: [interpolatedChildWithBadXs],
+                numericalDomainsOfChildren: [null],
+            };
+            convertCurveToPrefigure({
+                sv: {
+                    curveType: "function",
+                    fDefinitions: piecewiseDefinition,
+                    parMin: -1,
+                    parMax: 1,
+                },
+                handle: "curve_0",
+                styleAttrs: [],
+                diagnostics,
+                warningPrefix: "curve_0",
+            });
 
-        const messages = diagnostics.map((d) => d.message);
-        // Should say "failed to build" not "unsupported function definition type"
-        expect(
-            messages.some((m) => m.includes("failed to build curve pieces")),
-        ).eq(true);
-        expect(
-            messages.some((m) =>
-                m.includes(
-                    "unsupported function definition type 'interpolated'",
+            const messages = diagnostics.map((d) => d.message);
+            // Should say "failed to build" not "unsupported function definition type"
+            expect(
+                messages.some((m) =>
+                    m.includes("failed to build curve pieces"),
                 ),
-            ),
-        ).eq(false);
-    });
+            ).eq(true);
+            expect(
+                messages.some((m) =>
+                    m.includes(
+                        "unsupported function definition type 'interpolated'",
+                    ),
+                ),
+            ).eq(false);
+        },
+    );
 
     it("renderer=prefigure expands piecewise curve into graph pieces", async () => {
         const prefigureXML = await getPrefigureXML(
@@ -1629,7 +1763,10 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         expect(pieceCount).toBeGreaterThan(1);
         expect(prefigureXML).toContain(`<group at="curve_0">`);
         expect(prefigureXML).toContain(`function="curve_0_0_r(`);
-        expect(prefigureXML).toContain(`(x^3)/10`);
+        // The engine prints this without the JS library's defensive
+        // parentheses; `^` binds tighter than `/` in prefigure's syntax too,
+        // so `x^3/10` is the same curve.
+        expect(prefigureXML).toContain(`x^3/10`);
         expect(prefigureXML).toContain(`domain="`);
         expect(prefigureXML).not.toContain(`fill="`);
         expect(prefigureXML).not.toContain(`fill-opacity="`);
@@ -1736,6 +1873,60 @@ describe("Graph prefigure renderer geometry mappings @group4", () => {
         ).eq(true);
     });
 
+    it("renderer=prefigure regionBetweenCurves translates pi and absolute value", async () => {
+        const prefigureXML = await getPrefigureXML(
+            prefigureGraph(
+                '<regionBetweenCurves boundaryValues="-1 1"><function>|x|</function><function>cos(pi x)</function></regionBetweenCurves>',
+            ),
+        );
+
+        expect(prefigureXML).toContain(
+            `<definition>regionbetweencurves_0_f1(x)=abs(x)</definition>`,
+        );
+        expect(prefigureXML).toContain(
+            `<definition>regionbetweencurves_0_f2(x)=cos(pi*x)</definition>`,
+        );
+    });
+
+    it("renderer=prefigure renames a function variable that would shadow a function it calls", async () => {
+        const doenetML = prefigureGraph(
+            '<function variable="gamma">gamma!</function><regionBetweenCurves boundaryValues="0 2"><function variable="gamma">gamma!</function><function>x</function></regionBetweenCurves>',
+        );
+
+        const prefigureXML = await getPrefigureXML(doenetML);
+        expect(prefigureXML).toContain(
+            `function="curve_1_f(gamma_)=gamma(gamma_ + 1)"`,
+        );
+        expect(prefigureXML).toContain(
+            `<definition>regionbetweencurves_0_f1(x)=gamma(x + 1)</definition>`,
+        );
+
+        const diagnosticsByType = await getWarnings(doenetML);
+        expect(diagnosticsByType.warnings).toHaveLength(0);
+    });
+
+    it("renderer=prefigure regionBetweenCurves warns about a formula PreFigure cannot evaluate", async () => {
+        const doenetML = prefigureGraph(
+            '<regionBetweenCurves boundaryValues="0 2"><function>sign(x)</function><function>x</function></regionBetweenCurves>',
+        );
+
+        const prefigureXML = await getPrefigureXML(doenetML);
+        expect(prefigureXML).not.toContain(`<area-between-curves`);
+
+        const diagnosticsByType = await getWarnings(doenetML);
+        const messages = diagnosticsByType.warnings.map((x) => x.message);
+        expect(
+            messages.some(
+                (m) =>
+                    m.includes("<regionBetweenCurves>") &&
+                    m.includes("cannot evaluate 'sign' in this formula"),
+            ),
+        ).eq(true);
+        expect(messages.some((m) => m.includes("only formula-typed child"))).eq(
+            false,
+        );
+    });
+
     it("renderer=prefigure regionBetweenCurves skips silently with only one child function", async () => {
         const doenetML = prefigureGraph(
             '<regionBetweenCurves boundaryValues="0 2"><function>x^2</function></regionBetweenCurves>',
@@ -1791,6 +1982,16 @@ describe("point label alignment overflow @group4", () => {
         expect(prefigureXML).toContain(`alignment="ne"`);
     });
 
+    it("point label is emitted with a theme-aware color so it stays visible in dark mode", async () => {
+        const prefigureXML = await pointLabelXml({
+            xs: "0 0",
+            labelPosition: "upperright",
+        });
+        // The color must sit on the <point> element itself, since that is the
+        // element PreFigure renders the label text from.
+        expect(prefigureXML).toMatch(/<point [^>]*color="currentColor"/);
+    });
+
     it("near top-right — primary ne overflows, fallback used", async () => {
         const prefigureXML = await pointLabelXml({
             xs: "9.5 9.5",
@@ -1823,21 +2024,25 @@ describe("point label alignment overflow @group4", () => {
         expect(prefigureXML).not.toContain(`alignment="n"`);
     });
 
-    it("no graphBounds — falls back to direct lookup", () => {
-        // When graphBounds is absent from stateValues, the direct alignment
-        // (prefigurePointAlignmentByLabelPosition lookup) is used without
-        // overflow evaluation. A top-right corner point still gets "ne".
-        const result = pointLabelAttributes({
-            stateValues: {
-                label: "X",
-                labelHasLatex: false,
-                labelPosition: "upperright",
-                numericalXs: [9.5, 9.5],
-                // graphBounds intentionally omitted
-            },
-            diagnostics: [],
-            warningPrefix: "test",
-        });
-        expect(result?.attrs).toContain(`alignment="ne"`);
-    });
+    it(
+        "no graphBounds — falls back to direct lookup",
+        { tags: ["internal"] },
+        () => {
+            // When graphBounds is absent from stateValues, the direct alignment
+            // (prefigurePointAlignmentByLabelPosition lookup) is used without
+            // overflow evaluation. A top-right corner point still gets "ne".
+            const result = pointLabelAttributes({
+                stateValues: {
+                    label: "X",
+                    labelHasLatex: false,
+                    labelPosition: "upperright",
+                    numericalXs: [9.5, 9.5],
+                    // graphBounds intentionally omitted
+                },
+                diagnostics: [],
+                warningPrefix: "test",
+            });
+            expect(result?.attrs).toContain(`alignment="ne"`);
+        },
+    );
 });

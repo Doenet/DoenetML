@@ -14,12 +14,45 @@ import {
     expandCompositeComponent,
     recursivelyReplaceCompositesWithReplacements,
 } from "../CompositeExpander";
-import { arrayEntryNamesFromPropIndex } from "../StateVariableInitializer";
+import {
+    arrayEntryNamesFromPropIndex,
+    ensureStateVariableMaterialized,
+} from "../StateVariableInitializer";
 import {
     ancestorsIncludingComposites,
     gatherDescendants,
 } from "../../utils/descendants";
+import { newChangeRecord } from "./Dependency";
 import { dependencyTypeClasses } from "./registry";
+import { CircularCheckMarks, ON_PATH, PASSED } from "./circularCheckMarks";
+import { CircularDependencyError } from "./CircularDependencyError";
+import { BlockerOrder, type BlockerLedger } from "./blockerOrder";
+
+/**
+ * Shared result for `peekNeededToResolve` / `peekResolveBlockedBy` when no
+ * entry exists. Frozen: peek callers only read, and a write to this object
+ * would corrupt every other caller.
+ */
+const EMPTY_BLOCKERS: Record<string, any> = Object.freeze({});
+
+/** The ledger entry for an item, created empty if there is none. */
+function ledgerEntry(
+    ledger: BlockerLedger,
+    type: string,
+    code: string,
+): Record<string, any[]> {
+    let entriesForType = ledger.get(type);
+    if (!entriesForType) {
+        entriesForType = new Map();
+        ledger.set(type, entriesForType);
+    }
+    let entry = entriesForType.get(code);
+    if (!entry) {
+        entry = {};
+        entriesForType.set(code, entry);
+    }
+    return entry;
+}
 
 /**
  * The 9 trigger tables that `DependencyHandler` exposes for cross-component
@@ -72,16 +105,107 @@ export class DependencyHandler {
     downstreamDependencies: Record<ComponentIdx, Record<string, any>>;
     switchDependencies: Record<string, any>;
 
-    circularCheckPassed: Record<string, boolean>;
-    circularResolveBlockedCheckPassed: Record<string, boolean>;
+    /**
+     * Memo of the cycle check over the state-variable graph, keyed by
+     * component index and variable name; see `checkForCircularDependency`.
+     */
+    circularCheckMarks: CircularCheckMarks<ComponentIdx>;
+    /**
+     * A topological order of the resolve-blocker graph, which is how
+     * `addBlocker` finds a blocker that closes a cycle; see `BlockerOrder`.
+     */
+    blockerOrder: BlockerOrder;
+    /**
+     * The nodes on the current search path of the state-variable cycle
+     * check, root first, kept for the error message. The search is
+     * synchronous and never nested, so one stack is enough; every visit pops
+     * in a `finally`, so the stack is empty again after a throw, and a search
+     * clears it on entry besides.
+     */
+    _circularPathComponents: ComponentIdx[];
+    /** The variable of each component on `_circularPathComponents`. */
+    _circularPathVarNames: string[];
 
     dependencyTypes: Record<string, any>;
     updateTriggers: DependencyUpdateTriggers;
+    /** The blocker ledger, one side in each direction; see `BlockerLedger`. */
     resolveBlockers: {
-        neededToResolve: Record<string, any>;
-        resolveBlockedBy: Record<string, any>;
+        neededToResolve: BlockerLedger;
+        resolveBlockedBy: BlockerLedger;
     };
     attributeRefResolutionDependenciesByReferenced: Record<ComponentIdx, any>;
+
+    /**
+     * Interned (deduplicated, frozen) lists of downstream variable names.
+     * Most dependencies map the same few variable-name lists (e.g.
+     * `["value"]`), so sharing one frozen array per distinct list saves a
+     * separate array per (dependency, downstream component). Frozen so an
+     * accidental in-place mutation throws instead of corrupting the other
+     * dependencies sharing the list.
+     */
+    _internedVariableNameLists: Map<string, readonly string[]>;
+
+    /**
+     * Interned lists for the per-dependency parallel arrays
+     * (`downstreamComponentIndices`, `downstreamComponentTypes`, and the
+     * outer array of `mappedDownstreamVariableNamesByComponent`). Most
+     * dependencies have exactly one downstream component, and all the
+     * dependencies of one component point at the same few targets, so these
+     * mostly-length-1 arrays repeat heavily across dependencies.
+     * `Dependency.initialize` interns them once the downstream set is built;
+     * the base-class mutators (`addDownstreamComponent` /
+     * `removeDownstreamComponent` / `swapDownstreamComponents`) thaw (copy)
+     * before mutating.
+     */
+    _internedComponentIndexLists: Map<string, readonly number[]>;
+    _internedComponentTypeLists: Map<string, readonly string[]>;
+    _internedNameListArrays: Map<string, readonly (readonly string[])[]>;
+    /**
+     * Identity ids for the interned inner structures — name lists (from
+     * `internVariableNameList`) and `valuesChanged` records (from
+     * `internInitialValuesChangedRecord` and `emptyValuesChangedRecord`).
+     * Used to key the interned outer arrays that contain them
+     * (`internNameListArray` / `internValuesChangedArray`) and, for a name
+     * list, its interned initial change record.
+     */
+    _internedListIds: WeakMap<object, number>;
+    _nextInternedListId: number;
+
+    /**
+     * Interned initial `valuesChanged` records (every variable name mapped
+     * to the shared initial change record), keyed by the interned-list id of
+     * the variable-name list they cover. A new dependency's change state is
+     * fully determined by its (interned) variable-name list, so all such
+     * dependencies can share one frozen record until first written.
+     */
+    _internedValuesChangedRecords: Map<number, Record<string, any>>;
+    /**
+     * Interned `valuesChanged` outer arrays, keyed by the joined ids of
+     * their (interned) per-component records. Covers both the initial state
+     * and the fully-consumed state (`emptyValuesChangedRecord` entries), so
+     * dependencies whose changes were consumed converge back to shared
+     * structures instead of retaining a mutable array + empty record each.
+     */
+    _internedValuesChangedArrays: Map<string, Record<string, any>[]>;
+    /** Shared frozen record for a fully-consumed `valuesChanged` entry. */
+    emptyValuesChangedRecord: Record<string, any>;
+    /**
+     * Frozen copies of component positions, keyed by the position object;
+     * see `frozenPositionCopy`.
+     */
+    _frozenPositionCopies: WeakMap<object, any>;
+
+    /**
+     * Number of state-variable groups whose dependencies have been built
+     * (on demand). Diagnostic counter for the lazy-materialization work.
+     */
+    numDependencySetups: number;
+    /**
+     * Number of state variables materialized from placeholders (grouped
+     * with `numDependencySetups` for the lazy-materialization work; lives
+     * here so it survives per-core, not per-module).
+     */
+    numMaterializedStateVariables: number;
 
     constructor({
         _components,
@@ -92,8 +216,9 @@ export class DependencyHandler {
         this.downstreamDependencies = {};
         this.switchDependencies = {};
 
-        this.circularCheckPassed = {};
-        this.circularResolveBlockedCheckPassed = {};
+        this.circularCheckMarks = new CircularCheckMarks();
+        this._circularPathComponents = [];
+        this._circularPathVarNames = [];
 
         this.dependencyTypes = {};
         dependencyTypeClasses.forEach(
@@ -117,69 +242,289 @@ export class DependencyHandler {
         };
 
         this.resolveBlockers = {
-            neededToResolve: {},
-            resolveBlockedBy: {},
+            neededToResolve: new Map(),
+            resolveBlockedBy: new Map(),
         };
+        this.blockerOrder = new BlockerOrder(this.resolveBlockers);
+
+        this.numDependencySetups = 0;
+        this.numMaterializedStateVariables = 0;
 
         this.attributeRefResolutionDependenciesByReferenced = {};
+
+        this._internedVariableNameLists = new Map();
+        this._internedComponentIndexLists = new Map();
+        this._internedComponentTypeLists = new Map();
+        this._internedNameListArrays = new Map();
+        this._internedListIds = new WeakMap();
+        this._nextInternedListId = 1;
+        this._internedValuesChangedRecords = new Map();
+        this._internedValuesChangedArrays = new Map();
+        this.emptyValuesChangedRecord = Object.freeze({});
+        this._frozenPositionCopies = new WeakMap();
+        this._internedListIds.set(
+            this.emptyValuesChangedRecord,
+            this._nextInternedListId,
+        );
+        this._nextInternedListId++;
     }
 
-    async setUpComponentDependencies(component: ComponentInstance) {
+    internComponentIndexList(indices: number[]): number[] {
+        const key = indices.join(",");
+        let interned = this._internedComponentIndexLists.get(key);
+        if (!interned) {
+            interned = Object.freeze(indices);
+            this._internedComponentIndexLists.set(key, interned);
+        }
+        return interned as number[];
+    }
+
+    internComponentTypeList(types: string[]): string[] {
+        // component types are identifiers, so "\n" cannot appear in one
+        const key = types.join("\n");
+        let interned = this._internedComponentTypeLists.get(key);
+        if (!interned) {
+            interned = Object.freeze(types);
+            this._internedComponentTypeLists.set(key, interned);
+        }
+        return interned as string[];
+    }
+
+    /**
+     * Intern an array whose elements are already-interned name lists
+     * (from `internVariableNameList`), keyed by the identity of those
+     * elements. Elements that are not interned lists (no assigned id) make
+     * the array non-internable; it is returned unchanged.
+     */
+    internNameListArray(outer: string[][]): string[][] {
+        const ids: number[] = [];
+        for (const inner of outer) {
+            const id =
+                typeof inner === "object" && inner !== null
+                    ? this._internedListIds.get(inner)
+                    : undefined;
+            if (id === undefined) {
+                return outer;
+            }
+            ids.push(id);
+        }
+        const key = ids.join(",");
+        let interned = this._internedNameListArrays.get(key);
+        if (!interned) {
+            interned = Object.freeze(outer);
+            this._internedNameListArrays.set(key, interned);
+        }
+        return interned as string[][];
+    }
+
+    internVariableNameList(names: string[]): string[] {
+        // Newline is a safe list separator: state variable names are
+        // identifiers or numeric-ending array entries, and author-supplied
+        // reference names are restricted to the parser grammar's `nameChar`
+        // (letters/digits/`-`/`.`/combining marks — never whitespace), so no
+        // name can contain a "\n" that would collide two distinct lists.
+        const key = names.join("\n");
+        let interned = this._internedVariableNameLists.get(key);
+        if (!interned) {
+            interned = Object.freeze(names);
+            this._internedVariableNameLists.set(key, interned);
+            this._internedListIds.set(interned, this._nextInternedListId);
+            this._nextInternedListId++;
+        }
+        return interned as string[];
+    }
+
+    /**
+     * Like `internVariableNameList`, but never freezes the caller's array:
+     * on a cache miss the interned entry is a frozen copy. For dependency
+     * fields that alias arrays owned elsewhere (state-variable definitions,
+     * constructor arguments), which must stay mutable for their owners.
+     */
+    internVariableNameListByCopy(names: readonly string[]): string[] {
+        const key = names.join("\n");
+        const interned = this._internedVariableNameLists.get(key);
+        if (interned) {
+            return interned as string[];
+        }
+        return this.internVariableNameList([...names]);
+    }
+
+    /**
+     * Return the shared frozen initial `valuesChanged` record (every
+     * variable mapped to the shared initial change record) for the given
+     * interned variable-name list. Falls back to a fresh mutable record if
+     * `names` was not interned. Writers must thaw/replace before mutating;
+     * see `Dependency.thawValuesChangedRecord` and
+     * `Dependency.consumeChangeRecord`.
+     */
+    internInitialValuesChangedRecord(
+        names: readonly string[],
+        initialChangeRecord: Record<string, any>,
+    ): Record<string, any> {
+        const listId = this._internedListIds.get(names as string[]);
+        if (listId === undefined) {
+            const record: Record<string, any> = {};
+            for (const name of names) {
+                record[name] = initialChangeRecord;
+            }
+            return record;
+        }
+        let record = this._internedValuesChangedRecords.get(listId);
+        if (!record) {
+            record = {};
+            for (const name of names) {
+                record[name] = initialChangeRecord;
+            }
+            Object.freeze(record);
+            this._internedValuesChangedRecords.set(listId, record);
+            this._internedListIds.set(record, this._nextInternedListId);
+            this._nextInternedListId++;
+        }
+        return record;
+    }
+
+    /**
+     * Intern a `valuesChanged` outer array whose entries are all interned
+     * records (from `internInitialValuesChangedRecord` or
+     * `emptyValuesChangedRecord`), keyed by the identity of those entries.
+     * Any non-interned (hence mutable) entry makes the array non-internable;
+     * it is returned unchanged.
+     */
+    internValuesChangedArray(
+        outer: Record<string, any>[],
+    ): Record<string, any>[] {
+        const ids: number[] = [];
+        for (const record of outer) {
+            const id =
+                typeof record === "object" && record !== null
+                    ? this._internedListIds.get(record)
+                    : undefined;
+            if (id === undefined) {
+                return outer;
+            }
+            ids.push(id);
+        }
+        const key = ids.join(",");
+        let interned = this._internedValuesChangedArrays.get(key);
+        if (!interned) {
+            interned = Object.freeze(outer) as Record<string, any>[];
+            this._internedValuesChangedArrays.set(key, interned);
+        }
+        return interned;
+    }
+
+    /**
+     * The position a dependency value reports for a component (see
+     * `Dependency.getValue`): a deep copy, frozen and made once per position
+     * object, so that every read shares it rather than copying it again.
+     * Frozen so that a reader that writes to it throws instead of changing
+     * what every other reader sees.
+     */
+    frozenPositionCopy(position: object) {
+        let copy = this._frozenPositionCopies.get(position);
+        if (!copy) {
+            copy = deepFreeze(JSON.parse(JSON.stringify(position)));
+            this._frozenPositionCopies.set(position, copy);
+        }
+        return copy;
+    }
+
+    /**
+     * Create the per-component entries in the two dependency maps.
+     *
+     * The maps are indexed unconditionally by component elsewhere
+     * (e.g. `markUpstreamDependentsStale`, `resetCircularCheckPassed`),
+     * so every component needs its slots at construction even though the
+     * per-state-variable dependencies are now built on demand by
+     * `ensureStateVariableDependenciesSetUp`.
+     */
+    createComponentDependencySlots(component: ComponentInstance) {
         // if component already has downstream dependencies
         // delete them, and the corresponding upstream dependencies
         if (this.downstreamDependencies[component.componentIdx]) {
             this.deleteAllDownstreamDependencies({ component });
         }
 
-        // console.log(`set up component dependencies of ${component.componentIdx}`)
         this.downstreamDependencies[component.componentIdx] = {};
         if (!this.upstreamDependencies[component.componentIdx]) {
             this.upstreamDependencies[component.componentIdx] = {};
         }
+    }
 
-        let stateVariablesToProccess: string[] = [];
-        let additionalStateVariablesThatWillBeProcessed: string[] = [];
-        for (let stateVariable in component.state) {
-            if (
-                !(
-                    component.state[stateVariable].isArrayEntry ||
-                    component.state[stateVariable].isAlias ||
-                    additionalStateVariablesThatWillBeProcessed.includes(
-                        stateVariable,
-                    )
-                )
-            ) {
-                // TODO: if do indeed keep aliases deleted from state, then don't need second check, above
-                stateVariablesToProccess.push(stateVariable);
-                if (
-                    component.state[stateVariable]
-                        .additionalStateVariablesDefined
-                ) {
-                    additionalStateVariablesThatWillBeProcessed.push(
-                        ...component.state[stateVariable]
-                            .additionalStateVariablesDefined,
-                    );
-                }
+    /**
+     * Build the dependencies of `stateVariable` (and the rest of its
+     * `additionalStateVariablesDefined` group) if they have not been built
+     * yet. Dependencies are created on demand at the first resolution
+     * attempt (`resolveItem`/`resolveIfReady`) rather than at component
+     * construction, so state variables that are never demanded never pay
+     * for their dependency structures.
+     *
+     * The marker for "already set up" is the existence of the variable's
+     * slot in `downstreamDependencies` — slots are deleted only by
+     * whole-component teardown.
+     */
+    async ensureStateVariableDependenciesSetUp(
+        componentIdx: ComponentIdx,
+        stateVariable: string,
+    ) {
+        const component = this._components[componentIdx];
+        if (!component) {
+            return;
+        }
+        const stateVarObj = component.state[stateVariable];
+        if (!stateVarObj) {
+            // array entries that don't exist yet are created through
+            // `createFromArrayEntry`, which sets up dependencies itself
+            return;
+        }
+
+        const downDepsForComponent =
+            this.downstreamDependencies[component.componentIdx];
+        if (
+            !downDepsForComponent ||
+            downDepsForComponent[stateVariable] !== undefined
+        ) {
+            return;
+        }
+
+        // materialize before reading the definition group below: pending
+        // shadow modifications can sever `additionalStateVariablesDefined`,
+        // and `returnDependencies` must be the effective (post-shadow) one
+        await ensureStateVariableMaterialized({
+            core: this.core,
+            component,
+            stateVariable,
+        });
+
+        // Every member of an `additionalStateVariablesDefined` group lists
+        // its siblings (see `returnNormalizedStateVariableDefinitions`),
+        // so the full group is recoverable from whichever member is
+        // demanded first.
+        const allStateVariablesAffected = [stateVariable];
+        if (stateVarObj.additionalStateVariablesDefined) {
+            allStateVariablesAffected.push(
+                ...stateVarObj.additionalStateVariablesDefined,
+            );
+        }
+
+        // Pre-create empty slots for the whole group before the async
+        // setup: variables whose `returnDependencies` yields no
+        // dependencies still need the slot to record they were set up, and
+        // `returnDependencies` can await other state variables, re-entering
+        // resolution for this same group.
+        for (const varName of allStateVariablesAffected) {
+            if (!downDepsForComponent[varName]) {
+                downDepsForComponent[varName] = {};
             }
         }
 
-        for (let stateVariable of stateVariablesToProccess) {
-            let allStateVariablesAffected = [stateVariable];
-            if (
-                component.state[stateVariable].additionalStateVariablesDefined
-            ) {
-                allStateVariablesAffected.push(
-                    ...component.state[stateVariable]
-                        .additionalStateVariablesDefined,
-                );
-            }
+        this.numDependencySetups++;
 
-            await this.setUpStateVariableDependencies({
-                component,
-                stateVariable,
-                allStateVariablesAffected,
-            });
-        }
+        await this.setUpStateVariableDependencies({
+            component,
+            stateVariable,
+            allStateVariablesAffected,
+        });
     }
 
     async setUpStateVariableDependencies({
@@ -640,94 +985,205 @@ export class DependencyHandler {
         }
     }
 
+    /**
+     * Throw if a cycle in the state-variable graph is reachable from
+     * `varName` of `componentIdx`.
+     *
+     * A depth-first search that memoizes every variable whose downstream
+     * closure it has searched. Memoized variables are not expanded again;
+     * `resetCircularCheckPassed` drops the memo of a variable and of
+     * everything upstream of it whenever an edge that could close a cycle is
+     * added below it (see `edgeCanCloseCycle`); removing an edge cannot make
+     * a memo wrong, so it leaves them as they are. A
+     * variable is marked as it is entered and keeps the mark if the search
+     * throws, so a cycle is reported once, by the search that found it.
+     */
     checkForCircularDependency({
         componentIdx,
         varName,
-        previouslyVisited = [],
-    }: any) {
-        let stateVariableIdentifier = componentIdx + ":" + varName;
+    }: {
+        componentIdx: ComponentIdx;
+        varName: string;
+    }) {
+        this._circularPathComponents.length = 0;
+        this._circularPathVarNames.length = 0;
+        this._searchForCircularDependency(componentIdx, varName);
+    }
 
-        if (previouslyVisited.includes(stateVariableIdentifier)) {
-            // Found circular dependency
-            // Create error message with list of component types and names involved
-
-            console.log(
-                "found circular",
-                stateVariableIdentifier,
-                previouslyVisited,
+    _searchForCircularDependency(componentIdx: ComponentIdx, varName: string) {
+        const mark = this.circularCheckMarks.get(componentIdx, varName);
+        if (mark === ON_PATH) {
+            // The path runs from the variable the search started at through
+            // the variable reached twice (which is somewhere on it) to the
+            // variable that closed the cycle.
+            // the cycle itself runs from where the variable reached twice is
+            // on the path
+            let start = this._circularPathComponents.length - 1;
+            while (
+                start > 0 &&
+                !(
+                    this._circularPathComponents[start] === componentIdx &&
+                    this._circularPathVarNames[start] === varName
+                )
+            ) {
+                start--;
+            }
+            throw new CircularDependencyError(
+                this.getCircularDependencyMessage(
+                    this._circularPathComponents.map(
+                        (idx) => this.components[idx],
+                    ),
+                ),
+                this._circularPathComponents.slice(start),
+                this._circularPathComponents
+                    .slice(start)
+                    .map((idx, i) => [
+                        idx,
+                        this._circularPathVarNames[start + i],
+                    ]),
             );
-
-            let componentNameRe = /^(.*):/;
-            let componentsInvolved = previouslyVisited.map(
-                (x: string) =>
-                    this.components[
-                        x.match(componentNameRe)![1] as unknown as number
-                    ],
-            );
-
-            let message = this.getCircularDependencyMessage(componentsInvolved);
-
-            throw Error(message);
-        } else {
-            // shallow copy so don't change original
-            previouslyVisited = [...previouslyVisited, stateVariableIdentifier];
+        }
+        if (mark === PASSED) {
+            return;
         }
 
-        if (!this.circularCheckPassed[stateVariableIdentifier]) {
-            this.circularCheckPassed[stateVariableIdentifier] = true;
-
-            if (componentIdx in this.downstreamDependencies) {
-                let downDeps =
-                    this.downstreamDependencies[componentIdx][varName];
-                for (let dependencyName in downDeps) {
-                    let dep = downDeps[dependencyName];
-
-                    let downstreamComponentIndices =
-                        dep.downstreamComponentIndices;
-                    if (!downstreamComponentIndices) {
-                        continue;
-                    }
-                    let mappedDownstreamVariableNamesByComponent =
-                        dep.mappedDownstreamVariableNamesByComponent;
-                    if (!mappedDownstreamVariableNamesByComponent) {
-                        continue;
-                    }
-
-                    for (let [
-                        ind,
-                        cIdx,
-                    ] of downstreamComponentIndices.entries()) {
-                        let varNames =
-                            mappedDownstreamVariableNamesByComponent[ind];
-                        for (let vname of varNames) {
-                            this.checkForCircularDependency({
-                                componentIdx: cIdx,
-                                varName: vname,
-                                previouslyVisited,
-                            });
-                        }
+        this.circularCheckMarks.set(componentIdx, varName, ON_PATH);
+        this._circularPathComponents.push(componentIdx);
+        this._circularPathVarNames.push(varName);
+        try {
+            const downDeps =
+                this.downstreamDependencies[componentIdx]?.[varName];
+            for (const dependencyName in downDeps) {
+                const dep = downDeps[dependencyName];
+                const indices = dep.downstreamComponentIndices;
+                const mappedNames =
+                    dep.mappedDownstreamVariableNamesByComponent;
+                if (!indices || !mappedNames) {
+                    continue;
+                }
+                for (let ind = 0; ind < indices.length; ind++) {
+                    for (const vName of mappedNames[ind]) {
+                        this._searchForCircularDependency(indices[ind], vName);
                     }
                 }
             }
+        } finally {
+            this._circularPathComponents.pop();
+            this._circularPathVarNames.pop();
+            this.circularCheckMarks.set(componentIdx, varName, PASSED);
         }
     }
 
+    /**
+     * Drop the state-variable cycle check's memos and rebuild the blocker
+     * order from the blockers still outstanding. The memos are pure caches
+     * ("this node already passed the check"), so clearing costs only
+     * re-verification when a later dependency change re-triggers a check;
+     * the order keeps a position for every item that ever took part in a
+     * blocker, while few blockers outlast the build. Called once initial
+     * document construction finishes: at that point both cover everything
+     * created during the load, but they regrow only for the typically few
+     * components involved in subsequent updates.
+     */
+    clearCircularCheckMemos() {
+        this.circularCheckMarks.clear();
+        this.blockerOrder.rebuild();
+    }
+
+    /**
+     * Whether an edge from the upstream variables of `dependency` to
+     * `varName` of `componentIdx` could close a cycle in the state-variable
+     * graph. It cannot when that variable depends on no state variable: no
+     * path leads out of it, so none leads back. Such an edge needs neither
+     * the memo reset nor the search. If the variable later gains an edge
+     * that can close one, that edge's reset reaches back through this one,
+     * and the search that follows a new dependency goes forward from there.
+     *
+     * The upstream variables themselves are always treated as able to close
+     * one, so a variable depending on itself is found however the edges are
+     * recorded.
+     *
+     * A skipped edge must not leave a memoized variable above an unmemoized
+     * one, which is what lets `resetCircularCheckPassed` stop early; the
+     * caller marks the target with `markLeafPassed`.
+     */
+    edgeCanCloseCycle(
+        dependency: {
+            upstreamComponentIdx: ComponentIdx;
+            upstreamVariableNames: readonly string[];
+        },
+        componentIdx: ComponentIdx,
+        varName: string,
+    ): boolean {
+        if (
+            componentIdx === dependency.upstreamComponentIdx &&
+            dependency.upstreamVariableNames.includes(varName)
+        ) {
+            return true;
+        }
+        const downDeps = this.downstreamDependencies[componentIdx]?.[varName];
+        for (const dependencyName in downDeps) {
+            const dep = downDeps[dependencyName];
+            if (
+                dep.downstreamComponentIndices?.length > 0 &&
+                dep.mappedDownstreamVariableNamesByComponent?.some(
+                    (names: string[]) => names.length > 0,
+                )
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Mark `varName` of `componentIdx`, which depends on no state variable,
+     * as having passed the cycle check, which is true of it: no cycle is
+     * reachable from a variable with no way out. Called for the target of an
+     * edge that `edgeCanCloseCycle` let skip the reset and the search, so
+     * that the upstream variable, if memoized, does not sit above an
+     * unmemoized one. When the target later gains a dependency that could
+     * close a cycle, the reset clears this mark and everything above it.
+     */
+    markLeafPassed(componentIdx: ComponentIdx, varName: string) {
+        if (this.circularCheckMarks.get(componentIdx, varName) === undefined) {
+            this.circularCheckMarks.set(componentIdx, varName, PASSED);
+        }
+    }
+
+    /**
+     * Forget that `varName` of `componentIdx` passed the cycle check, and
+     * likewise everything upstream of it, after an edge that could close a
+     * cycle was added below it (see `edgeCanCloseCycle`). Removing an edge
+     * needs no reset: a memo says that no cycle is reachable, which stays
+     * true when edges go.
+     * The walk stops at a variable that is not memoized: a search marks
+     * everything it expands, so a memoized variable has every variable
+     * downstream of it memoized too, and nothing memoized sits above an
+     * unmemoized one. The exception is a search that threw: the variables
+     * on its path stay memoized while whatever it had not yet expanded
+     * below them does not, so a reset coming up from below such a variable
+     * stops short of the path. That never matters: a cycle's throw is a
+     * `CircularDependencyError`, which no guard swallows, and it ends this
+     * core's work whether it is raised during load (the load is abandoned and
+     * the document built again by a new core, DIAGNOSTICS-2.5) or by an update (the
+     * document stops), so no check runs after it.
+     */
     resetCircularCheckPassed(componentIdx: ComponentIdx, varName: string) {
-        let stateVariableIdentifier = componentIdx + ":" + varName;
-        if (this.circularCheckPassed[stateVariableIdentifier]) {
-            delete this.circularCheckPassed[stateVariableIdentifier];
+        if (this.circularCheckMarks.get(componentIdx, varName) !== PASSED) {
+            return;
+        }
+        this.circularCheckMarks.delete(componentIdx, varName);
 
-            let upstream = this.upstreamDependencies[componentIdx][varName];
-
-            if (upstream) {
-                for (let upDep of upstream) {
-                    for (let vName of upDep.upstreamVariableNames) {
-                        if (vName !== "__identity") {
-                            this.resetCircularCheckPassed(
-                                upDep.upstreamComponentIdx,
-                                vName,
-                            );
-                        }
+        const upstream = this.upstreamDependencies[componentIdx]?.[varName];
+        if (upstream) {
+            for (const upDep of upstream) {
+                for (const vName of upDep.upstreamVariableNames) {
+                    if (vName !== "__identity") {
+                        this.resetCircularCheckPassed(
+                            upDep.upstreamComponentIdx,
+                            vName,
+                        );
                     }
                 }
             }
@@ -851,9 +1307,9 @@ export class DependencyHandler {
         // console.log("changeResult")
         // console.log(changeResult)
 
-        if (
-            !(changeResult.changedDependency || returnDepArgs.changedDependency)
-        ) {
+        if (!(
+            changeResult.changedDependency || returnDepArgs.changedDependency
+        )) {
             // || arraySizeChanged) {
             // console.log(`didn't actually change a dependency for ${stateVariable} of ${component.componentIdx}`)
             return { success: true };
@@ -1006,16 +1462,12 @@ export class DependencyHandler {
                 for (let varName of dep.upstreamVariableNames) {
                     let stateVarObj = upComponent.state[varName];
                     if (stateVarObj.initiallyResolved) {
-                        if (
-                            !(
-                                variablesJustResolved[
-                                    dep.upstreamComponentIdx
-                                ] &&
-                                variablesJustResolved[dep.upstreamComponentIdx][
-                                    varName
-                                ]
-                            )
-                        ) {
+                        if (!(
+                            variablesJustResolved[dep.upstreamComponentIdx] &&
+                            variablesJustResolved[dep.upstreamComponentIdx][
+                                varName
+                            ]
+                        )) {
                             // console.log(`****** a variable value changed because have a new component ******`)
                             // console.log(`${dep.dependencyName} of ${varName} of ${dep.upstreamComponentIdx}`)
                             variablesChanged.push({
@@ -1145,48 +1597,27 @@ export class DependencyHandler {
                 if (upDep.valuesChanged) {
                     let ind =
                         upDep.downstreamComponentIndices.indexOf(componentIdx);
+                    // the interned (frozen, shared) structures must be
+                    // replaced with mutable copies before recording
+                    upDep.thawValuesChangedRecord(ind);
                     let upValuesChanged = upDep.valuesChanged[ind][varName];
 
-                    // Note (dated July 20, 2023):
-                    // The code in the next two sections references a variable upValuesChangedSub
-                    // that is not defined, so it will throw an error if evaluated.
-                    // This code is years old at this point and all tests have been passing.
-                    // Either there is a rare edge case that will call this code and we need to fix it,
-                    // or this code is no longer used.
-                    // TODO: determine if this code is need.  Fix it if it is needed or else delete it.
-
                     if (!upValuesChanged) {
-                        // check if have an alias that maps to varName
-                        if (component.stateVarAliases) {
-                            for (let alias in component.stateVarAliases) {
-                                if (
-                                    component.stateVarAliases[alias] ===
-                                        varName &&
-                                    // @ts-expect-error see "Note (dated July 20, 2023)" above:
-                                    // `upValuesChangedSub` is undefined; keeping the
-                                    // reference verbatim so behavior matches the JS source.
-                                    alias in upValuesChangedSub
-                                ) {
-                                    upValuesChanged =
-                                        // @ts-expect-error same as above
-                                        upValuesChangedSub[alias];
-                                }
-                            }
-                        }
-                    }
-
-                    // if still don't have record of change, create new change object
-                    // (Should only be needed when have array entry variables,
-                    // where original change was recorded in array)
-                    if (!upValuesChanged) {
-                        if (!component.state[varName].isArrayEntry) {
-                            throw Error(
-                                `Something is wrong, as a variable ${varName} of ${component.componentIdx} actually changed, but wasn't marked with a potential change`,
-                            );
-                        }
-                        upValuesChanged =
-                            // @ts-expect-error same as above
-                            upValuesChangedSub[varName] = { changed: {} };
+                        // The change record was consumed (deleted) by a
+                        // previous getValue, or the original change was
+                        // recorded in the array state variable rather than
+                        // this array entry. Recreate it.
+                        // (This replaced dead code that referenced an
+                        // undefined `upValuesChangedSub` and threw for
+                        // non-array-entry variables; change records are now
+                        // deleted on consumption, so absence is normal.)
+                        upValuesChanged = upDep.valuesChanged[ind][varName] =
+                            newChangeRecord();
+                    } else if (Object.isFrozen(upValuesChanged)) {
+                        // the shared initial change record — replace it
+                        // before recording metadata on it
+                        upValuesChanged = upDep.valuesChanged[ind][varName] =
+                            newChangeRecord(upValuesChanged.changed);
                     }
 
                     if (
@@ -1320,12 +1751,9 @@ export class DependencyHandler {
         }
 
         let parent = this._components[component.ancestors[0].componentIdx];
-        if (
-            !(
-                parent &&
-                parent.allChildrenOrdered.includes(component.componentIdx)
-            )
-        ) {
+        if (!(
+            parent && parent.allChildrenOrdered.includes(component.componentIdx)
+        )) {
             return { foundChange: true, finishedPropagation: false };
         }
 
@@ -1344,39 +1772,41 @@ export class DependencyHandler {
         };
     }
 
-    getNeededToResolve({ componentIdx, type, stateVariable, dependency }: any) {
-        let neededToResolveForComponent =
-            this.resolveBlockers.neededToResolve[componentIdx];
-        if (!neededToResolveForComponent) {
-            neededToResolveForComponent = this.resolveBlockers.neededToResolve[
-                componentIdx
-            ] = {};
-        }
+    /**
+     * Read-only lookup in the blocker ledger: the entry for the item if it
+     * exists, else `EMPTY_BLOCKERS`. It creates nothing, so read-only
+     * callers leave no empty entries behind; `addBlocker` creates entries
+     * with `ledgerEntry`.
+     */
+    peekNeededToResolve({
+        componentIdx,
+        type,
+        stateVariable,
+        dependency,
+    }: any) {
+        return (
+            this.resolveBlockers.neededToResolve
+                .get(type)
+                ?.get(
+                    blockerCodeFor(componentIdx, stateVariable, dependency),
+                ) ?? EMPTY_BLOCKERS
+        );
+    }
 
-        let neededToResolve = neededToResolveForComponent[type];
-        if (!neededToResolve) {
-            neededToResolve = neededToResolveForComponent[type] = {};
-        }
-
-        // have an extra level if include a state variable
-        if (stateVariable) {
-            let neededToResolveTemp = neededToResolve;
-            neededToResolve = neededToResolveTemp[stateVariable];
-            if (!neededToResolve) {
-                neededToResolve = neededToResolveTemp[stateVariable] = {};
-            }
-
-            // have yet another level if include a dependency
-            if (dependency) {
-                let neededToResolveTemp = neededToResolve;
-                neededToResolve = neededToResolveTemp[dependency];
-                if (!neededToResolve) {
-                    neededToResolve = neededToResolveTemp[dependency] = {};
-                }
-            }
-        }
-
-        return neededToResolve;
+    /** `peekNeededToResolve` for the other side of the ledger. */
+    peekResolveBlockedBy({
+        componentIdx,
+        type,
+        stateVariable,
+        dependency,
+    }: any) {
+        return (
+            this.resolveBlockers.resolveBlockedBy
+                .get(type)
+                ?.get(
+                    blockerCodeFor(componentIdx, stateVariable, dependency),
+                ) ?? EMPTY_BLOCKERS
+        );
     }
 
     deleteFromNeededToResolve({
@@ -1388,188 +1818,95 @@ export class DependencyHandler {
         blockerCode,
         deleteFromReciprocal = true,
     }: any) {
-        // console.log(`delete from needed to resolve ${componentIdxBlocked}, ${typeBlocked}, ${stateVariableBlocked}, ${dependencyBlocked}, ${blockerType}, ${blockerCode}`)
-        // console.log(JSON.parse(JSON.stringify(this.resolveBlockers)))
+        this._deleteFromNeededToResolveByCode(
+            typeBlocked,
+            blockerCodeFor(
+                componentIdxBlocked,
+                stateVariableBlocked,
+                dependencyBlocked,
+            ),
+            blockerType,
+            blockerCode,
+            deleteFromReciprocal,
+        );
+    }
 
-        let codeBlocked = componentIdxBlocked.toString();
-        if (stateVariableBlocked) {
-            codeBlocked += "|" + stateVariableBlocked;
-            if (dependencyBlocked) {
-                codeBlocked += "|" + dependencyBlocked;
-            }
+    /**
+     * `deleteFromNeededToResolve` for a blocked item given by its code. With
+     * a `blockerCode`, removes that one blocker; with a `blockerType` alone,
+     * every blocker of that type; with neither, the whole entry. Unless
+     * `deleteFromReciprocal` is false, each blocker removed also stops
+     * recording the item in `resolveBlockedBy`.
+     */
+    _deleteFromNeededToResolveByCode(
+        typeBlocked: string,
+        codeBlocked: string,
+        blockerType: string | undefined,
+        blockerCode: string | number | undefined,
+        deleteFromReciprocal: boolean,
+    ) {
+        const neededForType =
+            this.resolveBlockers.neededToResolve.get(typeBlocked);
+        const neededObj = neededForType?.get(codeBlocked);
+        if (!neededForType || !neededObj) {
+            return;
         }
 
-        // Arrow function so `this` resolves to the surrounding class
-        // instance (the original JS authored these as `function`
-        // expressions; the calls inside use `this.deleteFromResolveBlockedBy`,
-        // so the lexical-`this` form matches the runtime behavior the
-        // tests already exercise).
-        let deleteBlockerTypeAndCode = (neededObj: any) => {
-            if (blockerType) {
-                if (neededObj[blockerType]) {
-                    if (blockerCode) {
-                        let ind = neededObj[blockerType].indexOf(blockerCode);
-                        if (ind !== -1) {
-                            neededObj[blockerType].splice(ind, 1);
-                        }
-                        if (neededObj[blockerType].length === 0) {
-                            delete neededObj[blockerType];
-                        }
-                        if (deleteFromReciprocal) {
-                            let [
-                                blockerComponentIdx,
-                                blockerStateVariable,
-                                blockerDependency,
-                            ] =
-                                typeof blockerCode === "string"
-                                    ? blockerCode.split("|")
-                                    : [blockerCode];
-                            this.deleteFromResolveBlockedBy({
-                                blockerComponentIdx,
-                                blockerType,
-                                blockerStateVariable,
-                                blockerDependency,
-                                typeBlocked,
-                                codeBlocked,
-                                deleteFromReciprocal: false,
-                            });
-                        }
-                    } else {
-                        // no blockerCode given, so deleting all for blockerType
-                        // Just delete from reciprocal here
-                        // (can't actually delete originals in this function, as need access to parent object)
-                        if (deleteFromReciprocal) {
-                            for (let code of neededObj[blockerType]) {
-                                let [
-                                    blockerComponentIdx,
-                                    blockerStateVariable,
-                                    blockerDependency,
-                                ] =
-                                    typeof code === "string"
-                                        ? code.split("|")
-                                        : [code];
-                                this.deleteFromResolveBlockedBy({
-                                    blockerComponentIdx,
-                                    blockerType,
-                                    blockerStateVariable,
-                                    blockerDependency,
-                                    typeBlocked,
-                                    codeBlocked,
-                                    deleteFromReciprocal: false,
-                                });
-                            }
-                        }
-
+        if (blockerType) {
+            const blockerCodes = neededObj[blockerType];
+            if (blockerCodes) {
+                if (blockerCode) {
+                    let ind = indexOfCode(blockerCodes, blockerCode);
+                    if (ind !== -1) {
+                        blockerCodes.splice(ind, 1);
+                    }
+                    if (blockerCodes.length === 0) {
                         delete neededObj[blockerType];
                     }
-                }
-            } else {
-                // no blockerType given, so deleting all blockerCodes for all blockerTypes
-                if (deleteFromReciprocal) {
-                    for (let type in neededObj) {
-                        for (let code of neededObj[type]) {
-                            let [
-                                blockerComponentIdx,
-                                blockerStateVariable,
-                                blockerDependency,
-                            ] =
-                                typeof code === "string"
-                                    ? code.split("|")
-                                    : [code];
-                            this.deleteFromResolveBlockedBy({
-                                blockerComponentIdx,
-                                blockerType: type,
-                                blockerStateVariable,
-                                blockerDependency,
-                                typeBlocked,
-                                codeBlocked,
-                                deleteFromReciprocal: false,
-                            });
-                        }
-                    }
-                }
-            }
-        };
-
-        let neededToResolveForComponent =
-            this.resolveBlockers.neededToResolve[componentIdxBlocked];
-
-        if (neededToResolveForComponent) {
-            let neededToResolveForType =
-                neededToResolveForComponent[typeBlocked];
-
-            if (neededToResolveForType) {
-                // have an extra level if include a state variable
-                if (stateVariableBlocked) {
-                    let neededToResolveForStateVariable =
-                        neededToResolveForType[stateVariableBlocked];
-                    if (neededToResolveForStateVariable) {
-                        // have yet another level if include a dependency
-                        if (dependencyBlocked) {
-                            let neededToResolveForDependency =
-                                neededToResolveForStateVariable[
-                                    dependencyBlocked
-                                ];
-                            if (neededToResolveForDependency) {
-                                deleteBlockerTypeAndCode(
-                                    neededToResolveForDependency,
-                                );
-                                if (
-                                    !blockerType ||
-                                    Object.keys(neededToResolveForDependency)
-                                        .length === 0
-                                ) {
-                                    delete neededToResolveForStateVariable[
-                                        dependencyBlocked
-                                    ];
-                                }
-                            }
-                            if (
-                                Object.keys(neededToResolveForStateVariable)
-                                    .length === 0
-                            ) {
-                                delete neededToResolveForType[
-                                    stateVariableBlocked
-                                ];
-                            }
-                        } else {
-                            deleteBlockerTypeAndCode(
-                                neededToResolveForStateVariable,
-                            );
-                            if (
-                                !blockerType ||
-                                Object.keys(neededToResolveForStateVariable)
-                                    .length === 0
-                            ) {
-                                delete neededToResolveForType[
-                                    stateVariableBlocked
-                                ];
-                            }
-                        }
-                    }
-                    if (Object.keys(neededToResolveForType).length === 0) {
-                        delete neededToResolveForComponent[typeBlocked];
+                    if (deleteFromReciprocal) {
+                        this._deleteFromResolveBlockedByCode(
+                            blockerType,
+                            normalizeBlockerCode(blockerCode),
+                            typeBlocked,
+                            codeBlocked,
+                            false,
+                        );
                     }
                 } else {
-                    deleteBlockerTypeAndCode(neededToResolveForType);
-                    if (
-                        !blockerType ||
-                        Object.keys(neededToResolveForType).length === 0
-                    ) {
-                        delete neededToResolveForComponent[typeBlocked];
+                    // no blockerCode given, so deleting all for blockerType
+                    if (deleteFromReciprocal) {
+                        for (let code of blockerCodes) {
+                            this._deleteFromResolveBlockedByCode(
+                                blockerType,
+                                normalizeBlockerCode(code),
+                                typeBlocked,
+                                codeBlocked,
+                                false,
+                            );
+                        }
                     }
+                    delete neededObj[blockerType];
                 }
             }
-
-            if (Object.keys(neededToResolveForComponent).length === 0) {
-                delete this.resolveBlockers.neededToResolve[
-                    componentIdxBlocked
-                ];
+        } else if (deleteFromReciprocal) {
+            // no blockerType given, so deleting all blockerCodes for all
+            // blockerTypes (the entry itself is deleted below)
+            for (let type in neededObj) {
+                for (let code of neededObj[type]) {
+                    this._deleteFromResolveBlockedByCode(
+                        type,
+                        normalizeBlockerCode(code),
+                        typeBlocked,
+                        codeBlocked,
+                        false,
+                    );
+                }
             }
         }
 
-        // console.log(`done deleting from needed to resolve ${componentIdxBlocked}, ${typeBlocked}, ${stateVariableBlocked}, ${dependencyBlocked}, ${blockerType}, ${blockerCode}`)
-        // console.log(JSON.parse(JSON.stringify(this.resolveBlockers)))
+        if (!blockerType || Object.keys(neededObj).length === 0) {
+            neededForType.delete(codeBlocked);
+        }
     }
 
     checkIfHaveNeededToResolve({
@@ -1578,76 +1915,13 @@ export class DependencyHandler {
         stateVariable,
         dependency,
     }: any) {
-        let neededToResolveForComponent =
-            this.resolveBlockers.neededToResolve[componentIdx];
-        if (!neededToResolveForComponent) {
-            return false;
-        }
-
-        let neededToResolve = neededToResolveForComponent[type];
-        if (!neededToResolve) {
-            return false;
-        }
-
-        // have an extra level if include a state variable
-        if (stateVariable) {
-            let neededToResolveTemp = neededToResolve;
-            neededToResolve = neededToResolveTemp[stateVariable];
-            if (!neededToResolve) {
-                return false;
-            }
-
-            // have yet another level if include a dependency
-            if (dependency) {
-                let neededToResolveTemp = neededToResolve;
-                neededToResolve = neededToResolveTemp[dependency];
-                if (!neededToResolve) {
-                    return false;
-                }
-            }
-        }
-
-        return Object.keys(neededToResolve).length > 0;
-    }
-
-    getResolveBlockedBy({
-        componentIdx,
-        type,
-        stateVariable,
-        dependency,
-    }: any) {
-        let resolveBlockedByComponent =
-            this.resolveBlockers.resolveBlockedBy[componentIdx];
-        if (!resolveBlockedByComponent) {
-            resolveBlockedByComponent = this.resolveBlockers.resolveBlockedBy[
-                componentIdx
-            ] = {};
-        }
-
-        let resolveBlockedBy = resolveBlockedByComponent[type];
-        if (!resolveBlockedBy) {
-            resolveBlockedBy = resolveBlockedByComponent[type] = {};
-        }
-
-        // have an extra level if include a state variable
-        if (stateVariable) {
-            let resolveBlockedByTemp = resolveBlockedBy;
-            resolveBlockedBy = resolveBlockedByTemp[stateVariable];
-            if (!resolveBlockedBy) {
-                resolveBlockedBy = resolveBlockedByTemp[stateVariable] = {};
-            }
-
-            // have yet another level if include a dependency
-            if (dependency) {
-                let resolveBlockedByTemp = resolveBlockedBy;
-                resolveBlockedBy = resolveBlockedByTemp[dependency];
-                if (!resolveBlockedBy) {
-                    resolveBlockedBy = resolveBlockedByTemp[dependency] = {};
-                }
-            }
-        }
-
-        return resolveBlockedBy;
+        const neededToResolve = this.resolveBlockers.neededToResolve
+            .get(type)
+            ?.get(blockerCodeFor(componentIdx, stateVariable, dependency));
+        return (
+            neededToResolve !== undefined &&
+            Object.keys(neededToResolve).length > 0
+        );
     }
 
     deleteFromResolveBlockedBy({
@@ -1659,187 +1933,92 @@ export class DependencyHandler {
         codeBlocked,
         deleteFromReciprocal = true,
     }: any) {
-        // console.log(`delete from resolve blocked by ${blockerComponentIdx}, ${blockerType}, ${blockerStateVariable}, ${blockerDependency}, ${typeBlocked}, ${codeBlocked}`)
-        // console.log(JSON.parse(JSON.stringify(this.resolveBlockers)))
+        this._deleteFromResolveBlockedByCode(
+            blockerType,
+            blockerCodeFor(
+                blockerComponentIdx,
+                blockerStateVariable,
+                blockerDependency,
+            ),
+            typeBlocked,
+            codeBlocked,
+            deleteFromReciprocal,
+        );
+    }
 
-        let blockerCode = blockerComponentIdx.toString();
-        if (blockerStateVariable) {
-            blockerCode += "|" + blockerStateVariable;
-            if (blockerDependency) {
-                blockerCode += "|" + blockerDependency;
-            }
+    /**
+     * `deleteFromResolveBlockedBy` for a blocker given by its code; the
+     * mirror image of `_deleteFromNeededToResolveByCode`.
+     */
+    _deleteFromResolveBlockedByCode(
+        blockerType: string,
+        blockerCode: string,
+        typeBlocked: string | undefined,
+        codeBlocked: string | number | undefined,
+        deleteFromReciprocal: boolean,
+    ) {
+        const blockedForType =
+            this.resolveBlockers.resolveBlockedBy.get(blockerType);
+        const blockedObj = blockedForType?.get(blockerCode);
+        if (!blockedForType || !blockedObj) {
+            return;
         }
 
-        // Arrow form for the same reason as `deleteBlockerTypeAndCode`
-        // above — the body uses `this.<method>` so it must lexically
-        // capture the surrounding class instance.
-        let deleteTypeAndCodeBlocked = (neededObj: any) => {
-            if (typeBlocked) {
-                if (neededObj[typeBlocked]) {
-                    if (codeBlocked) {
-                        let ind = neededObj[typeBlocked].indexOf(codeBlocked);
-                        if (ind !== -1) {
-                            neededObj[typeBlocked].splice(ind, 1);
-                        }
-                        if (neededObj[typeBlocked].length === 0) {
-                            delete neededObj[typeBlocked];
-                        }
-                        if (deleteFromReciprocal) {
-                            let [
-                                componentIdxBlocked,
-                                stateVariableBlocked,
-                                dependencyBlocked,
-                            ] =
-                                typeof codeBlocked === "string"
-                                    ? codeBlocked.split("|")
-                                    : [codeBlocked];
-
-                            this.deleteFromNeededToResolve({
-                                componentIdxBlocked,
-                                typeBlocked,
-                                stateVariableBlocked,
-                                dependencyBlocked,
-                                blockerType,
-                                blockerCode,
-                                deleteFromReciprocal: false,
-                            });
-                        }
-                    } else {
-                        // no codeBlocked given, so deleting all for typeBlocked
-                        if (deleteFromReciprocal) {
-                            for (let code of neededObj[typeBlocked]) {
-                                let [
-                                    componentIdxBlocked,
-                                    stateVariableBlocked,
-                                    dependencyBlocked,
-                                ] =
-                                    typeof code === "string"
-                                        ? code.split("|")
-                                        : [code];
-                                this.deleteFromNeededToResolve({
-                                    componentIdxBlocked,
-                                    typeBlocked,
-                                    stateVariableBlocked,
-                                    dependencyBlocked,
-                                    blockerType,
-                                    blockerCode,
-                                    deleteFromReciprocal: false,
-                                });
-                            }
-                        }
-
-                        delete neededObj[typeBlocked];
+        if (typeBlocked) {
+            const codesBlocked = blockedObj[typeBlocked];
+            if (codesBlocked) {
+                if (codeBlocked) {
+                    let ind = indexOfCode(codesBlocked, codeBlocked);
+                    if (ind !== -1) {
+                        codesBlocked.splice(ind, 1);
                     }
-                }
-            } else {
-                // no typeBlocked given, so will delete all codeBlockeds for all typeBlockeds
-                // Just delete from reciprocal here
-                // (can't actually delete originals in this function, as need access to parent object)
-                if (deleteFromReciprocal) {
-                    for (let type in neededObj) {
-                        for (let code of neededObj[type]) {
-                            let [
-                                componentIdxBlocked,
-                                stateVariableBlocked,
-                                dependencyBlocked,
-                            ] =
-                                typeof code === "string"
-                                    ? code.split("|")
-                                    : [code];
-                            this.deleteFromNeededToResolve({
-                                componentIdxBlocked,
-                                typeBlocked: type,
-                                stateVariableBlocked,
-                                dependencyBlocked,
-                                blockerType,
-                                blockerCode,
-                                deleteFromReciprocal: false,
-                            });
-                        }
+                    if (codesBlocked.length === 0) {
+                        delete blockedObj[typeBlocked];
                     }
-                }
-            }
-        };
-
-        let resolveBlockedByForComponent =
-            this.resolveBlockers.resolveBlockedBy[blockerComponentIdx];
-
-        if (resolveBlockedByForComponent) {
-            let resolveBlockedByForType =
-                resolveBlockedByForComponent[blockerType];
-
-            if (resolveBlockedByForType) {
-                // have an extra level if include a state variable
-                if (blockerStateVariable) {
-                    let resolveBlockedByForStateVariable =
-                        resolveBlockedByForType[blockerStateVariable];
-                    if (resolveBlockedByForStateVariable) {
-                        // have yet another level if include a dependency
-                        if (blockerDependency) {
-                            let resolveBlockedByForDependency =
-                                resolveBlockedByForStateVariable[
-                                    blockerDependency
-                                ];
-                            if (resolveBlockedByForDependency) {
-                                deleteTypeAndCodeBlocked(
-                                    resolveBlockedByForDependency,
-                                );
-                                if (
-                                    !typeBlocked ||
-                                    Object.keys(resolveBlockedByForDependency)
-                                        .length === 0
-                                ) {
-                                    delete resolveBlockedByForStateVariable[
-                                        blockerDependency
-                                    ];
-                                }
-                            }
-                            if (
-                                Object.keys(resolveBlockedByForStateVariable)
-                                    .length === 0
-                            ) {
-                                delete resolveBlockedByForType[
-                                    blockerStateVariable
-                                ];
-                            }
-                        } else {
-                            deleteTypeAndCodeBlocked(
-                                resolveBlockedByForStateVariable,
-                            );
-                            if (
-                                !typeBlocked ||
-                                Object.keys(resolveBlockedByForStateVariable)
-                                    .length === 0
-                            ) {
-                                delete resolveBlockedByForType[
-                                    blockerStateVariable
-                                ];
-                            }
-                        }
-                    }
-                    if (Object.keys(resolveBlockedByForType).length === 0) {
-                        delete resolveBlockedByForComponent[blockerType];
+                    if (deleteFromReciprocal) {
+                        this._deleteFromNeededToResolveByCode(
+                            typeBlocked,
+                            normalizeBlockerCode(codeBlocked),
+                            blockerType,
+                            blockerCode,
+                            false,
+                        );
                     }
                 } else {
-                    deleteTypeAndCodeBlocked(resolveBlockedByForType);
-                    if (
-                        !typeBlocked ||
-                        Object.keys(resolveBlockedByForType).length === 0
-                    ) {
-                        delete resolveBlockedByForComponent[blockerType];
+                    // no codeBlocked given, so deleting all for typeBlocked
+                    if (deleteFromReciprocal) {
+                        for (let code of codesBlocked) {
+                            this._deleteFromNeededToResolveByCode(
+                                typeBlocked,
+                                normalizeBlockerCode(code),
+                                blockerType,
+                                blockerCode,
+                                false,
+                            );
+                        }
                     }
+                    delete blockedObj[typeBlocked];
                 }
             }
-
-            if (Object.keys(resolveBlockedByForComponent).length === 0) {
-                delete this.resolveBlockers.resolveBlockedBy[
-                    blockerComponentIdx
-                ];
+        } else if (deleteFromReciprocal) {
+            // no typeBlocked given, so deleting all codeBlockeds for all
+            // typeBlockeds (the entry itself is deleted below)
+            for (let type in blockedObj) {
+                for (let code of blockedObj[type]) {
+                    this._deleteFromNeededToResolveByCode(
+                        type,
+                        normalizeBlockerCode(code),
+                        blockerType,
+                        blockerCode,
+                        false,
+                    );
+                }
             }
         }
 
-        // console.log(`done deleting from resolve blocked by ${blockerComponentIdx}, ${blockerType}, ${blockerStateVariable}, ${blockerDependency}, ${typeBlocked}, ${codeBlocked}`)
-        // console.log(JSON.parse(JSON.stringify(this.resolveBlockers)))
+        if (!typeBlocked || Object.keys(blockedObj).length === 0) {
+            blockedForType.delete(blockerCode);
+        }
     }
 
     async addBlocker({
@@ -1868,24 +2047,64 @@ export class DependencyHandler {
             }
         }
 
-        let neededForBlocked = this.getNeededToResolve({
-            componentIdx: componentIdxBlocked,
-            type: typeBlocked,
-            stateVariable: stateVariableBlocked,
-            dependency: dependencyBlocked,
-        });
+        let neededForBlocked = ledgerEntry(
+            this.resolveBlockers.neededToResolve,
+            typeBlocked,
+            normalizeBlockerCode(codeBlocked),
+        );
 
         let neededToResolveBlocked = neededForBlocked[blockerType];
         if (!neededToResolveBlocked) {
-            neededToResolveBlocked = neededForBlocked[blockerType] = [];
-        }
-
-        // if blockers is already recorded, then nothing to do
-        if (neededToResolveBlocked.includes(blockerCode)) {
+            // exact capacity: three quarters of blocker lists only ever hold
+            // one code, while a push-grown array reserves ≥16 element slots
+            neededForBlocked[blockerType] = [blockerCode];
+        } else if (neededToResolveBlocked.includes(blockerCode)) {
+            // blocker is already recorded, so nothing to do
             return;
+        } else {
+            neededToResolveBlocked.push(blockerCode);
         }
 
-        neededToResolveBlocked.push(blockerCode);
+        // record that blocked by blocker
+        let resolvedBlockedByBlocker = ledgerEntry(
+            this.resolveBlockers.resolveBlockedBy,
+            blockerType,
+            blockerCode,
+        );
+
+        let blockedByBlocker = resolvedBlockedByBlocker[typeBlocked];
+        if (!blockedByBlocker) {
+            // exact capacity, as for `neededToResolveBlocked` above
+            resolvedBlockedByBlocker[typeBlocked] = [codeBlocked];
+        } else if (!blockedByBlocker.includes(codeBlocked)) {
+            blockedByBlocker.push(codeBlocked);
+        }
+
+        // Fit the new blocker into the order before anything else can add
+        // one: the order reads its edges from the ledger and assumes each of
+        // them already fits. This is also where a blocker that closes a cycle
+        // is found.
+        const cycle = this.blockerOrder.addBlocker(
+            { type: typeBlocked, code: normalizeBlockerCode(codeBlocked) },
+            { type: blockerType, code: blockerCode },
+        );
+        if (cycle) {
+            // a code is the component's index, then, for a blocker of a
+            // state variable (stateVariable, determineDependencies,
+            // recalculateDownstreamComponents), the variable; the others,
+            // such as a composite to expand, have none
+            const codes = cycle.map(({ code }) => code.split("|"));
+            const cycleIndices = codes.map((parts) => Number(parts[0]));
+            throw new CircularDependencyError(
+                this.getCircularDependencyMessage(
+                    cycleIndices.map((idx) => this.components[idx]),
+                ),
+                cycleIndices,
+                codes
+                    .filter((parts) => parts[1] !== undefined)
+                    .map((parts) => [Number(parts[0]), parts[1]]),
+            );
+        }
 
         if (typeBlocked === "stateVariable") {
             let component = this._components[componentIdxBlocked];
@@ -1929,36 +2148,6 @@ export class DependencyHandler {
                 }
             }
         }
-
-        // record that blocked by blocker
-        let resolvedBlockedByBlocker = this.getResolveBlockedBy({
-            componentIdx: blockerComponentIdx,
-            type: blockerType,
-            stateVariable: blockerStateVariable,
-            dependency: blockerDependency,
-        });
-
-        let blockedByBlocker = resolvedBlockedByBlocker[typeBlocked];
-        if (!blockedByBlocker) {
-            blockedByBlocker = resolvedBlockedByBlocker[typeBlocked] = [];
-        }
-        if (!blockedByBlocker.includes(codeBlocked)) {
-            blockedByBlocker.push(codeBlocked);
-        }
-
-        this.resetCircularResolveBlockerCheckPassed({
-            componentIdx: componentIdxBlocked,
-            type: typeBlocked,
-            stateVariable: stateVariableBlocked,
-            dependency: dependencyBlocked,
-        });
-
-        this.checkForCircularResolveBlocker({
-            componentIdx: componentIdxBlocked,
-            type: typeBlocked,
-            stateVariable: stateVariableBlocked,
-            dependency: dependencyBlocked,
-        });
     }
 
     async processNewlyResolved({
@@ -2061,7 +2250,7 @@ export class DependencyHandler {
 
                 if (dep) {
                     // check if there are any other determineDependencies blocking state variable
-                    let neededForItem = this.getNeededToResolve({
+                    let neededForItem = this.peekNeededToResolve({
                         componentIdx: componentIdxNewlyResolved,
                         type: "stateVariable",
                         stateVariable: stateVariableNewlyResolved,
@@ -2189,7 +2378,7 @@ export class DependencyHandler {
             }
         }
 
-        let resolveBlockedByNewlyResolved = this.getResolveBlockedBy({
+        let resolveBlockedByNewlyResolved = this.peekResolveBlockedBy({
             componentIdx: componentIdxNewlyResolved,
             type: typeNewlyResolved,
             stateVariable: stateVariableNewlyResolved,
@@ -2238,17 +2427,6 @@ export class DependencyHandler {
         // console.log(`resolve state variables if ready for ${component.componentIdx}`);
 
         let componentIdx = component.componentIdx;
-
-        if (!stateVariables) {
-            await this.resolveIfReady({
-                componentIdx,
-                type: "componentIdentity",
-                expandComposites: false,
-                // recurseUpstream: true
-            });
-
-            stateVariables = Object.keys(component.state);
-        }
 
         for (let varName of stateVariables) {
             // TODO: remove this commented out code if it turns out we don't need `determineDependenciesImmediately`
@@ -2309,6 +2487,18 @@ export class DependencyHandler {
     }: any) {
         // console.log(`resolve if ready ${componentIdx}, ${type}, ${stateVariable}, ${dependency}`)
 
+        if (type === "stateVariable") {
+            // Dependencies are set up lazily, so an empty blocker ledger
+            // alone doesn't mean the variable is resolvable: its
+            // dependencies (whose creation records the blockers) must have
+            // been built first. This gate is what makes
+            // `processNewlyResolved` (reached only through here) safe.
+            await this.ensureStateVariableDependenciesSetUp(
+                componentIdx,
+                stateVariable,
+            );
+        }
+
         let haveNeededToResolve = this.checkIfHaveNeededToResolve({
             componentIdx,
             type,
@@ -2366,12 +2556,22 @@ export class DependencyHandler {
         // and updateDependencies calls the getters on
         // the state variables determining dependencies
 
-        let neededForItem = this.getNeededToResolve({
-            componentIdx,
-            type,
-            stateVariable,
-            dependency,
-        });
+        if (type === "stateVariable") {
+            // Set up this variable's dependencies now (if not yet built) so
+            // the peek below sees the real blockers — including the
+            // `__determine_dependencies` blocker consumed by the pre-pass —
+            // instead of discovering them through the retry loop.
+            await this.ensureStateVariableDependenciesSetUp(
+                componentIdx,
+                stateVariable,
+            );
+        }
+
+        // The four fields that identify this item, passed as a unit to
+        // everything below that addresses it.
+        const item = { componentIdx, type, stateVariable, dependency };
+
+        let neededForItem = this.peekNeededToResolve(item);
 
         // first resolve determine dependencies, if it exists
 
@@ -2413,123 +2613,80 @@ export class DependencyHandler {
             }
         }
 
-        // first try without forcing
-        // i.e., without passing force on to resolveItem
-        // that way, if force===true, we'll first iterate
-        // to possibly reveal other items needed resolve
-        // that are picked up from the failures
+        // `currentlyResolving` has to be cleared on every exit, including the
+        // early returns below for a blocker we couldn't resolve. A flag left set
+        // makes `DetermineDependenciesDependency.markStale` skip re-blocking this
+        // variable from then on, so it keeps the dependencies it built from a
+        // since-superseded value of a variable that determines them.
+        try {
+            // first try without forcing
+            // i.e., without passing force on to resolveItem
+            // that way, if force===true, we'll first iterate
+            // to possibly reveal other items needed resolve
+            // that are picked up from the failures
 
-        let previousNFailures = Infinity;
-        let nFailures = Infinity;
-        while (Object.keys(neededForItem).length > 0 || nFailures > 0) {
-            if (Number.isFinite(nFailures) && nFailures >= previousNFailures) {
-                break;
-            }
-            if (nFailures > 0) {
-                neededForItem = this.getNeededToResolve({
-                    componentIdx,
-                    type,
-                    stateVariable,
-                    dependency,
-                });
-            }
-            previousNFailures = nFailures;
-            nFailures = 0;
-
-            for (let blockerType in neededForItem) {
-                if (blockerType === "determineDependencies") {
-                    throw Error(
-                        `Shouldn't have determine dependencies blocker after determining dependencies: ${componentIdx}, ${type}, ${stateVariable}, ${dependency}`,
-                    );
+            let previousNFailures = Infinity;
+            let nFailures = Infinity;
+            while (Object.keys(neededForItem).length > 0 || nFailures > 0) {
+                if (
+                    Number.isFinite(nFailures) &&
+                    nFailures >= previousNFailures
+                ) {
+                    break;
                 }
+                if (nFailures > 0) {
+                    neededForItem = this.peekNeededToResolve(item);
+                }
+                previousNFailures = nFailures;
 
-                // shallow copy, as items may be deleted as resolve items
-                for (let code of [...neededForItem[blockerType]]) {
-                    let [
-                        blockerComponentIdx,
-                        blockerStateVariable,
-                        blockerDependency,
-                    ] = typeof code === "string" ? code.split("|") : [code];
+                let passResult = await this._resolveBlockersOfItem({
+                    neededForItem,
+                    item,
+                    forceBlockers: false,
+                    tolerateFailures: force,
+                    expandComposites,
+                });
 
-                    let result: any = await this.resolveItem({
-                        componentIdx: blockerComponentIdx,
-                        type: blockerType,
-                        stateVariable: blockerStateVariable,
-                        dependency: blockerDependency,
-                        //force, //recurseUpstream
+                if (passResult.failure) {
+                    // console.log(`${" ".repeat(this.resolveLevels - 1)}couldn't resolve ${componentIdx}, ${type}, ${stateVariable}, ${dependency}`)
+                    // this.resolveLevels--;
+                    return passResult.failure;
+                }
+                nFailures = passResult.nFailures;
+            }
+
+            if (nFailures > 0) {
+                // if had failures and made it to here,
+                // it means we are forcing.
+                // Try one more time while passing force to resolveItem
+
+                neededForItem = this.peekNeededToResolve(item);
+
+                while (Object.keys(neededForItem).length > 0) {
+                    let passResult = await this._resolveBlockersOfItem({
+                        neededForItem,
+                        item,
+                        forceBlockers: force,
+                        tolerateFailures: false,
                         expandComposites,
                     });
 
-                    if (!result.success) {
-                        if (force) {
-                            nFailures++;
-                        } else {
-                            // console.log(`${" ".repeat(this.resolveLevels - 1)}couldn't resolve ${componentIdx}, ${type}, ${stateVariable}, ${dependency}`)
-                            // this.resolveLevels--;
-                            return result;
-                        }
+                    if (passResult.failure) {
+                        // console.log(`${" ".repeat(this.resolveLevels - 1)}couldn't resolve ${componentIdx}, ${type}, ${stateVariable}, ${dependency}`)
+                        // this.resolveLevels--;
+                        return passResult.failure;
                     }
                 }
             }
-        }
-
-        if (nFailures > 0) {
-            // if had failures and made it to here,
-            // it means we are forcing.
-            // Try one more time while passing force to resolveItem
-
-            neededForItem = this.getNeededToResolve({
-                componentIdx,
-                type,
-                stateVariable,
-                dependency,
-            });
-
-            while (Object.keys(neededForItem).length > 0) {
-                for (let blockerType in neededForItem) {
-                    if (blockerType === "determineDependencies") {
-                        throw Error(
-                            `Shouldn't have determine dependencies blocker after determining dependencies: ${componentIdx}, ${type}, ${stateVariable}, ${dependency}`,
-                        );
-                    }
-
-                    // shallow copy, as items may be deleted as resolve items
-                    for (let code of [...neededForItem[blockerType]]) {
-                        let [
-                            blockerComponentIdx,
-                            blockerStateVariable,
-                            blockerDependency,
-                        ] = typeof code === "string" ? code.split("|") : [code];
-
-                        let result: any = await this.resolveItem({
-                            componentIdx: blockerComponentIdx,
-                            type: blockerType,
-                            stateVariable: blockerStateVariable,
-                            dependency: blockerDependency,
-                            force, //recurseUpstream
-                            expandComposites,
-                        });
-
-                        if (!result.success) {
-                            // console.log(`${" ".repeat(this.resolveLevels - 1)}couldn't resolve ${componentIdx}, ${type}, ${stateVariable}, ${dependency}`)
-                            // this.resolveLevels--;
-                            return result;
-                        }
-                    }
-                }
+        } finally {
+            if (stateVarObj) {
+                stateVarObj.currentlyResolving = false;
             }
-        }
-
-        if (stateVarObj) {
-            stateVarObj.currentlyResolving = false;
         }
 
         // item is resolved
         let finalResult = await this.resolveIfReady({
-            componentIdx,
-            type,
-            stateVariable,
-            dependency,
+            ...item,
             force,
             recurseUpstream,
             expandComposites,
@@ -2538,12 +2695,7 @@ export class DependencyHandler {
         if (!finalResult.success) {
             // after removing all blockers, we still can't resolve
 
-            let stillNeededForItem = this.getNeededToResolve({
-                componentIdx,
-                type,
-                stateVariable,
-                dependency,
-            });
+            let stillNeededForItem = this.peekNeededToResolve(item);
 
             let numNeeded = Object.keys(stillNeededForItem).length;
 
@@ -2556,10 +2708,7 @@ export class DependencyHandler {
                     // then we can try again
 
                     finalResult = await this.resolveItem({
-                        componentIdx,
-                        type,
-                        stateVariable,
-                        dependency,
+                        ...item,
                         force,
                         recurseUpstream,
                         expandComposites,
@@ -2575,77 +2724,77 @@ export class DependencyHandler {
         return finalResult;
     }
 
-    checkForCircularResolveBlocker({
-        componentIdx,
-        type,
-        stateVariable,
-        dependency,
-        previouslyVisited = [],
-    }: any) {
-        let code = componentIdx.toString();
-        if (stateVariable) {
-            code += "|" + stateVariable;
-            if (dependency) {
-                code += "|" + dependency;
+    /**
+     * Make one pass over `neededForItem`, the live record of what is still
+     * blocking `item`, resolving each blocker in turn. Entries drop out of the
+     * record as their blockers resolve, so the caller can loop until it is
+     * empty.
+     *
+     * `forceBlockers` is passed on to each blocker's own `resolveItem`.
+     * `tolerateFailures` decides what an unresolved blocker means: when false,
+     * the pass stops and hands back that blocker's result as `failure` for the
+     * caller to propagate; when true, the pass continues and reports how many
+     * blockers failed as `nFailures`.
+     *
+     * A `determineDependencies` blocker reaching here is a bug, so it throws:
+     * `resolveItem` resolves those before it sets `currentlyResolving`, and
+     * that flag is what stops a new one from being added while it works.
+     */
+    async _resolveBlockersOfItem({
+        neededForItem,
+        item,
+        forceBlockers,
+        tolerateFailures,
+        expandComposites,
+    }: {
+        neededForItem: Record<string, any>;
+        item: {
+            componentIdx: any;
+            type: string;
+            stateVariable?: string;
+            dependency?: string;
+        };
+        forceBlockers: boolean;
+        tolerateFailures: boolean;
+        expandComposites: boolean;
+    }): Promise<{ failure?: any; nFailures: number }> {
+        let nFailures = 0;
+
+        for (let blockerType in neededForItem) {
+            if (blockerType === "determineDependencies") {
+                throw Error(
+                    `Shouldn't have determine dependencies blocker after determining dependencies: ${item.componentIdx}, ${item.type}, ${item.stateVariable}, ${item.dependency}`,
+                );
             }
-        }
 
-        let identifier = code + "|" + type;
+            // shallow copy, as items may be deleted as resolve items
+            for (let code of [...neededForItem[blockerType]]) {
+                let [
+                    blockerComponentIdx,
+                    blockerStateVariable,
+                    blockerDependency,
+                ] = typeof code === "string" ? code.split("|") : [code];
 
-        if (previouslyVisited.includes(identifier)) {
-            // Found circular dependency
-            // Create error message with list of component types and names involved
+                let result: any = await this.resolveItem({
+                    componentIdx: blockerComponentIdx,
+                    type: blockerType,
+                    stateVariable: blockerStateVariable,
+                    dependency: blockerDependency,
+                    force: forceBlockers,
+                    expandComposites,
+                });
 
-            console.log("found circular", identifier, previouslyVisited);
-
-            let componentNameRe = /^([^|]*)\|/;
-
-            let componentsInvolved = previouslyVisited.map(
-                (x: string) =>
-                    this.components[
-                        x.match(componentNameRe)![1] as unknown as number
-                    ],
-            );
-
-            let message = this.getCircularDependencyMessage(componentsInvolved);
-
-            throw Error(message);
-        } else {
-            // shallow copy so don't change original
-            previouslyVisited = [...previouslyVisited, identifier];
-        }
-
-        if (!this.circularResolveBlockedCheckPassed[identifier]) {
-            this.circularResolveBlockedCheckPassed[identifier] = true;
-
-            let neededForItem = this.getNeededToResolve({
-                componentIdx,
-                type,
-                stateVariable,
-                dependency,
-            });
-
-            for (let blockerType in neededForItem) {
-                for (let blockerCode of neededForItem[blockerType]) {
-                    let [
-                        blockerComponentIdx,
-                        blockerStateVariable,
-                        blockerDependency,
-                    ] =
-                        typeof blockerCode === "string"
-                            ? blockerCode.split("|")
-                            : [blockerCode];
-
-                    this.checkForCircularResolveBlocker({
-                        componentIdx: blockerComponentIdx,
-                        type: blockerType,
-                        stateVariable: blockerStateVariable,
-                        dependency: blockerDependency,
-                        previouslyVisited,
-                    });
+                if (!result.success) {
+                    if (tolerateFailures) {
+                        nFailures++;
+                    } else {
+                        return { failure: result, nFailures };
+                    }
                 }
             }
         }
+
+        return { nFailures };
     }
 
     getCircularDependencyMessage(componentsInvolved: any[]) {
@@ -2656,6 +2805,11 @@ export class DependencyHandler {
         // remove internally created component names
         // and deduplicate while keeping order (so don't use Set)
         for (let comp of componentsInvolved) {
+            if (comp.componentType === "_ref") {
+                // a value reference is not something the author wrote; the
+                // component holding it is in the cycle too
+                continue;
+            }
             let name = comp.componentIdx;
             let relativeName = name;
             if (relativeName) {
@@ -2739,54 +2893,6 @@ export class DependencyHandler {
         return `Circular dependency involving these components: ${message}.`;
     }
 
-    resetCircularResolveBlockerCheckPassed({
-        componentIdx,
-        type,
-        stateVariable,
-        dependency,
-    }: any) {
-        let code = componentIdx.toString();
-        if (stateVariable) {
-            code += "|" + stateVariable;
-            if (dependency) {
-                code += "|" + dependency;
-            }
-        }
-
-        let identifier = code + "|" + type;
-
-        if (this.circularResolveBlockedCheckPassed[identifier]) {
-            delete this.circularResolveBlockedCheckPassed[identifier];
-
-            let resolveBlockedBy = this.getResolveBlockedBy({
-                componentIdx,
-                type,
-                stateVariable,
-                dependency,
-            });
-
-            for (let typeBlocked in resolveBlockedBy) {
-                for (let codeBlocked of resolveBlockedBy[typeBlocked]) {
-                    let [
-                        componentIdxBlocked,
-                        stateVariableBlocked,
-                        dependencyBlocked,
-                    ] =
-                        typeof codeBlocked === "string"
-                            ? codeBlocked.split("|")
-                            : [codeBlocked];
-
-                    this.resetCircularResolveBlockerCheckPassed({
-                        componentIdx: componentIdxBlocked,
-                        type: typeBlocked,
-                        stateVariable: stateVariableBlocked,
-                        dependency: dependencyBlocked,
-                    });
-                }
-            }
-        }
-    }
-
     get components() {
         return this._components;
         // return new Proxy(this._components, readOnlyProxyHandler);
@@ -2796,4 +2902,59 @@ export class DependencyHandler {
         // intentional no-op — `components` is read-only by design but the
         // setter exists to match the historical API surface.
     }
+}
+
+/**
+ * The code under which `addBlocker` files an item: `"idx"`,
+ * `"idx|stateVariable"` or `"idx|stateVariable|dependency"`.
+ */
+function blockerCodeFor(
+    componentIdx: ComponentIdx | string,
+    stateVariable?: string,
+    dependency?: string,
+): string {
+    let code = componentIdx.toString();
+    if (stateVariable) {
+        code += "|" + stateVariable;
+        if (dependency) {
+            code += "|" + dependency;
+        }
+    }
+    return code;
+}
+
+/**
+ * Codes in the blocker lists are strings except for an item with no state
+ * variable filed under `resolveBlockedBy`, which `addBlocker` stores as the
+ * bare component index.
+ */
+function normalizeBlockerCode(code: string | number): string {
+    return typeof code === "string" ? code : String(code);
+}
+
+/**
+ * The index of `code` in a blocker list, or -1. A list can hold a bare
+ * component index as a number while the code asked for is the same index as
+ * a string (or the other way round), so they are compared as strings; a
+ * removal that missed one direction of the ledger would leave the other
+ * behind, which `BlockerOrder` depends on never happening.
+ */
+function indexOfCode(codes: (string | number)[], code: string | number) {
+    const ind = codes.indexOf(code);
+    if (ind !== -1) {
+        return ind;
+    }
+    const normalized = normalizeBlockerCode(code);
+    return codes.findIndex((c) => normalizeBlockerCode(c) === normalized);
+}
+
+/** Freeze a JSON value and everything in it. */
+function deepFreeze<T>(value: T): T {
+    if (value !== null && typeof value === "object") {
+        for (const child of Object.values(value)) {
+            deepFreeze(child);
+        }
+        Object.freeze(value);
+    }
+    return value;
 }

@@ -23,13 +23,16 @@ import {
     getMediaLicenseDisplay,
     type MediaLicenseKind,
     type CreativeCommonsVersion,
+    toNumberOrNaN,
 } from "@doenet/utils";
 import { DocContext } from "../DocViewer";
+import { ClickTargetButton, useClickTargetAllowed } from "./utils/ClickTarget";
 
 interface ImageSVs {
     hidden: boolean;
     layer: number;
     fixed: boolean;
+    clickTarget: boolean;
     fixLocation: boolean;
     draggable: boolean;
     anchor: any;
@@ -79,7 +82,7 @@ export default React.memo(function Image(props: UseDoenetRendererProps) {
     // @ts-ignore
     Image.ignoreActionsWithoutCore = () => true;
 
-    const { doenetMediaUrl } = useContext(DocContext) || {};
+    const { doenetImagesUrl } = useContext(DocContext) || {};
 
     let imageJXG = useRef<JXGImage | null>(null);
     let anchorPointJXG = useRef<JXGPoint | null>(null);
@@ -89,6 +92,7 @@ export default React.memo(function Image(props: UseDoenetRendererProps) {
     let lastUrl = useRef<string>("");
 
     const board = useContext(BoardContext);
+    const clickTargetAllowed = useClickTargetAllowed();
 
     const pointerState = usePointerDragState();
     let pointAtDown = useRef<number[] | null>(null);
@@ -119,9 +123,9 @@ export default React.memo(function Image(props: UseDoenetRendererProps) {
             getUrlForImage({
                 source: SVs.source,
                 imageId: SVs.imageId,
-                doenetMediaUrl,
+                doenetImagesUrl,
             }),
-        [SVs.source, SVs.imageId, doenetMediaUrl],
+        [SVs.source, SVs.imageId, doenetImagesUrl],
     );
 
     const ref = useRef<HTMLDivElement | null>(null);
@@ -146,8 +150,8 @@ export default React.memo(function Image(props: UseDoenetRendererProps) {
         try {
             let anchor = me.fromAst(SVs.anchor);
             let anchorCoords = [
-                anchor.get_component(0).evaluate_to_constant() ?? NaN,
-                anchor.get_component(1).evaluate_to_constant() ?? NaN,
+                toNumberOrNaN(anchor.get_component(0).evaluate_to_constant()),
+                toNumberOrNaN(anchor.get_component(1).evaluate_to_constant()),
             ];
 
             if (!Number.isFinite(anchorCoords[0])) {
@@ -284,8 +288,8 @@ export default React.memo(function Image(props: UseDoenetRendererProps) {
         try {
             let anchor = me.fromAst(SVs.anchor);
             anchorCoords = [
-                anchor.get_component(0).evaluate_to_constant() ?? NaN,
-                anchor.get_component(1).evaluate_to_constant() ?? NaN,
+                toNumberOrNaN(anchor.get_component(0).evaluate_to_constant()),
+                toNumberOrNaN(anchor.get_component(1).evaluate_to_constant()),
             ];
         } catch (e) {
             anchorCoords = [NaN, NaN];
@@ -522,7 +526,7 @@ export default React.memo(function Image(props: UseDoenetRendererProps) {
             );
     }
 
-    const media = url ? (
+    const img = (
         <img
             id={id}
             src={url}
@@ -530,6 +534,30 @@ export default React.memo(function Image(props: UseDoenetRendererProps) {
             alt={shortDescription}
             aria-details={descriptionId}
         />
+    );
+
+    // The image's short description names the button, so an image without
+    // one is not made a button.
+    const isClickTarget =
+        SVs.clickTarget && !SVs.fixed && clickTargetAllowed && shortDescription;
+
+    const media = url ? (
+        isClickTarget ? (
+            <ClickTargetButton
+                block={SVs.displayMode !== "inline"}
+                ariaDetails={descriptionId}
+                onClick={() =>
+                    callAction({
+                        action: actions.imageClicked,
+                        args: { componentIdx },
+                    })
+                }
+            >
+                {img}
+            </ClickTargetButton>
+        ) : (
+            img
+        )
     ) : (
         <div id={id} style={imageStyle}>
             {SVs.shortDescription}
@@ -756,8 +784,8 @@ function renderImageAttribution({
  * Resolve the URL to use for an image.
  *
  * When the image references a Doenet-hosted media item (`source="doenet:<id>"`),
- * `imageId` holds the `<id>` and the URL is built from `doenetMediaUrl` and that
- * id (avoiding a doubled slash when `doenetMediaUrl` already ends with `/`).
+ * `imageId` holds the `<id>` and the URL is built from `doenetImagesUrl` and that
+ * id (avoiding a doubled slash when `doenetImagesUrl` already ends with `/`).
  *
  * A `doenet:` source that did not yield an `imageId` is an unsupported media
  * reference (e.g. a legacy `doenet:cid=<hash>` form); rather than passing the
@@ -768,15 +796,15 @@ function renderImageAttribution({
 function getUrlForImage({
     source,
     imageId,
-    doenetMediaUrl = "https://doenet.org/api/media",
+    doenetImagesUrl = "https://doenet.org/api/media",
 }: {
     source: string;
     imageId: string | null;
-    doenetMediaUrl?: string;
+    doenetImagesUrl?: string;
 }) {
     if (imageId) {
-        const separator = doenetMediaUrl.endsWith("/") ? "" : "/";
-        return doenetMediaUrl + separator + imageId;
+        const separator = doenetImagesUrl.endsWith("/") ? "" : "/";
+        return doenetImagesUrl + separator + imageId;
     } else if (/^\s*doenet:/i.test(source)) {
         return "";
     } else {

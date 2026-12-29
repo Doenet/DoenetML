@@ -4,6 +4,16 @@ import { Element } from "../element";
 import type { DivisionPropsInText } from "@doenet/doenetml-worker";
 import { generateHtmlId } from "../utils";
 
+/** The divisions PreTeXt writes as lists of their items. */
+const LISTS = new Set(["problems", "exercises"]);
+
+/**
+ * The divisions the current core sends as elements of their own, which the
+ * export writes as they are (through the fallback): no `xml:id`, and the
+ * title first.
+ */
+const OWN_ELEMENTS = new Set(["paragraphs"]);
+
 export const Division: BasicComponentWithPassthroughChildren<{
     props: DivisionPropsInText;
 }> = ({ children, node, annotation, ancestors }) => {
@@ -28,6 +38,38 @@ export const Division: BasicComponentWithPassthroughChildren<{
         ) : (
             ""
         );
+
+    // A list of problems or exercises, as the current core sends it (its
+    // own `<problems>` and `<exercises>` elements, through the fallback):
+    // no `xml:id`, its title first, and none of the white space between
+    // its items, which the core API sends as text.
+    if (LISTS.has(divisionType)) {
+        return React.createElement(
+            divisionType,
+            node.attributes,
+            <React.Fragment>
+                {titleElmId != null ? (
+                    <Element id={titleElmId} ancestors={ancestors} />
+                ) : null}
+                {React.Children.toArray(children).filter(
+                    (child) => typeof child !== "string" || child.trim() !== "",
+                )}
+            </React.Fragment>,
+        );
+    }
+
+    if (OWN_ELEMENTS.has(divisionType)) {
+        return React.createElement(
+            divisionType,
+            node.attributes,
+            <React.Fragment>
+                {titleElmId != null ? (
+                    <Element id={titleElmId} ancestors={ancestors} />
+                ) : null}
+                {children}
+            </React.Fragment>,
+        );
+    }
 
     return React.createElement(
         divisionType,

@@ -1,4 +1,5 @@
 import { DastElement, DastError } from "../../types";
+import { codedDastError } from "../../coded-dast-error";
 
 export function answerSugar(node: DastElement) {
     if (node.name !== "answer") {
@@ -19,7 +20,8 @@ export function answerSugar(node: DastElement) {
     if (
         typeChildren.length === 1 &&
         typeChildren[0].type === "text" &&
-        typeChildren[0].value.toLowerCase() === "videowatched"
+        // trimmed, as every value of `type` is (ANSWERS-1.3)
+        typeChildren[0].value.trim().toLowerCase() === "videowatched"
     ) {
         // If node already has an award child, then skip applying sugar.
         // This is to prevent the sugar from being applied multiple times,
@@ -34,12 +36,12 @@ export function answerSugar(node: DastElement) {
 
         const videoAttr = node.attributes.video;
         if (!videoAttr) {
-            const dastError: DastError = {
-                type: "error",
+            const dastError: DastError = codedDastError({
+                code: "doenet-e0026",
                 message:
                     "Answer with type videoWatched must have a video attribute",
                 position: node.position,
-            };
+            });
 
             node.children.unshift(dastError);
 
@@ -48,12 +50,12 @@ export function answerSugar(node: DastElement) {
 
         const videoChildren = videoAttr.children;
         if (videoChildren.length !== 1 || videoChildren[0].type !== "macro") {
-            const dastError: DastError = {
-                type: "error",
+            const dastError: DastError = codedDastError({
+                code: "doenet-e0027",
                 message:
                     "Answer with type videoWatched must have video attribute that is a reference",
                 position: videoAttr.position,
-            };
+            });
             node.children.unshift(dastError);
 
             return;
@@ -119,11 +121,11 @@ export function answerSugar(node: DastElement) {
             answerNameAttr.children.length !== 1 ||
             answerNameAttr.children[0].type !== "text"
         ) {
-            const dastError: DastError = {
-                type: "error",
+            const dastError: DastError = codedDastError({
+                code: "doenet-e0028",
                 message: "Answer name attribute must have a single text child",
                 position: answerNameAttr.position,
-            };
+            });
             node.children.unshift(dastError);
             return;
         }

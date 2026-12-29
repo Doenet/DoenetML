@@ -1,0 +1,240 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+
+# `<sampleMultivariateRandomNumber/>{:dn}`
+
+
+<ComponentDisplay name='sampleMultivariateRandomNumber'/>
+
+`<sampleMultivariateRandomNumber/>{:dn}` draws a single *vector-valued* random number, 
+producing one [Number](../concepts/essentialConcepts#component-types) per category. 
+It differs from `<sampleRandomNumbers/>{:dn}`, where each sample is a single number drawn 
+independently of the others: here the numbers within one sample are drawn together and are 
+*not* independent of each other, since they describe how one set of draws was divided 
+among the categories.
+
+
+<AttrPropDisplay name='sampleMultivariateRandomNumber'/>
+
+
+## Examples
+
+### Example: Basic use
+
+
+```doenet-editor-horiz
+<p>An urn holds 5 red, 3 blue, and 2 green marbles. 
+  Draw 4 of them without replacement:</p>
+
+<p><sampleMultivariateRandomNumber name="draw" 
+  type="hypergeometric"
+  numInCategories="5 3 2" 
+  numDraws="4" 
+/></p>
+
+<p>Red: $draw[1], blue: $draw[2], green: $draw[3]</p>
+```
+
+```yaml expect
+expect:
+    shows: "An urn holds 5 red, 3 blue, and 2 green marbles. Draw 4 of them without replacement: «r», «b», «g» Red: «r», blue: «b», green: «g»"
+    references:
+        - { ref: $draw.numItems, value: 3 }
+```
+
+
+
+The three numbers are the counts of each category among the drawn items, so they always 
+sum to `numDraws`. The number of categories &mdash; and therefore how many numbers are 
+produced &mdash; comes from the length of `numInCategories`.
+
+`type`, `numInCategories`, and `numDraws` are all required, and the latter two must 
+describe a population that can actually be drawn from: `numInCategories` a list of 
+non-negative whole numbers and `numDraws` a non-negative whole number no larger than 
+their sum. Anything else samples nothing: every category is blank, as are the 
+`means` and `variances` properties below, and the document reports an error (an info 
+instead, when the parameters come from something the reader can change, such as an 
+input).
+
+
+
+---
+
+### Example: Using a re-sampling button
+
+
+```doenet-editor-horiz
+<p><sampleMultivariateRandomNumber name="draw" 
+  type="hypergeometric"
+  numInCategories="5 3 2" 
+  numDraws="4" 
+/></p>
+
+<callAction name="again" actionName="resample" target="$draw">
+  <label>Draw Again</label>
+</callAction>
+```
+
+```yaml expect
+expect:
+    shows: "«a» Draw Again"
+    references:
+        - { ref: $draw.numItems, value: 3 }
+steps:
+    - do: click
+      name: again
+      expect:
+          shows: "«b» Draw Again"
+          references:
+              - { ref: $draw.numItems, value: 3 }
+```
+
+The `<callAction>{:dn}` button draws a fresh set of items from the same population.
+
+
+
+## Attribute Examples
+
+### Attribute Example: numInCategories
+
+
+```doenet-example
+<p>A committee of 3 is chosen from 4 seniors, 5 juniors, 
+  6 sophomores, and 2 first-years:</p>
+
+<p><sampleMultivariateRandomNumber name="committee" 
+  type="hypergeometric"
+  numInCategories="4 5 6 2" 
+  numDraws="3" 
+/></p>
+
+<callAction actionName="resample" target="$committee">
+  <label>Choose Again</label>
+</callAction>
+```
+
+```yaml expect
+expect:
+    shows: "A committee of 3 is chosen from 4 seniors, 5 juniors, 6 sophomores, and 2 first-years: «a» Choose Again"
+    references:
+        - { ref: $committee.numItems, value: 4 }
+```
+
+
+
+The `numInCategories` attribute gives the number of items of each category in the 
+population. Its length determines how many numbers are sampled, so this example 
+produces four numbers.
+
+
+
+---
+
+### Attribute Example: numDraws
+
+
+```doenet-example
+<p>Draw 8 of the 10 marbles:</p>
+
+<p><sampleMultivariateRandomNumber name="draw" 
+  type="hypergeometric"
+  numInCategories="5 3 2" 
+  numDraws="8" 
+/></p>
+
+<callAction actionName="resample" target="$draw">
+  <label>Draw Again</label>
+</callAction>
+```
+
+
+
+The `numDraws` attribute sets how many items are drawn, without replacement, from the 
+whole population. Drawing all of them would always return `numInCategories` itself.
+
+
+
+## Property Examples
+
+### Property Example: means, variances
+
+
+```doenet-example
+<p><sampleMultivariateRandomNumber name="draw" 
+  type="hypergeometric"
+  numInCategories="5 3 2" 
+  numDraws="4" 
+/></p>
+
+<callAction actionName="resample" target="$draw">
+  <label>Draw Again</label>
+</callAction>
+
+<p>Expected counts: $draw.means</p>
+<p>Variances: $draw.variances</p>
+<p>Population size: $draw.numTotal, in $draw.numCategories categories</p>
+```
+
+```yaml expect
+expect:
+    shows: "«a» Draw Again Expected counts: 2, 1.2, 0.8 Variances: 0.667, 0.56, 0.427 Population size: 10, in 3 categories"
+    references:
+        - { ref: "$draw.means[1]", value: 2 }
+        - { ref: "$draw.means[2]", value: 1.2 }
+        - { ref: "$draw.variances[1]", value: 0.6666666666666666 }
+        - { ref: "$draw.variances[3]", value: 0.4266666666666667 }
+```
+
+
+
+Each category's count on its own follows a hypergeometric distribution, so `means` 
+reports $n K_i / N$ and `variances` reports 
+$n \frac{K_i}{N}\left(1 - \frac{K_i}{N}\right)\frac{N-n}{N-1}$, where $N$ is `numTotal`, 
+$K_i$ is the size of category $i$, and $n$ is `numDraws`. Individual entries are 
+available as `means[1]`, `variances[1]`, and so on.
+
+Two populations are small enough that those formulas divide by zero, and both are 
+reported as the zero they describe rather than as `NaN`. A population with nothing in 
+it ($N = 0$) has every count, mean, and variance equal to zero, since there is nothing 
+to draw. A population holding a single item ($N = 1$) has zero variance, because the 
+one draw available always finds that item in the same category.
+
+
+## Limits on the sample
+
+Each category is drawn in turn, so a very large draw would take a long time and leave 
+the page unresponsive while it ran. Parameters that would need more than ten million 
+random draws for a single sample &mdash; counting, as `<sampleRandomNumbers/>{:dn}` does 
+for `hypergeometric`, the fewer of the items taken and the items left &mdash; are 
+therefore treated as unusable, giving blank counts and statistics along with an error 
+at `numDraws` explaining what to change (an info instead, when the parameters come from 
+something the reader can change). The limit is far above the populations that arise in 
+practice; it is there so that mistyping an extra digit reports a problem instead of 
+freezing the activity. Below the limit the sample is drawn as asked, though a large one 
+may take a moment, and the document may note that. The limit is the same one 
+`<sampleRandomNumbers/>{:dn}` applies to its discrete distributions.
+
+Counts must also stay exact. Each category, the population they add up to, and 
+`numDraws` must all be below about nine quadrillion, past which neighboring whole 
+numbers can no longer be told apart; a larger population is treated as unusable in 
+the same way.
+
+`type` and `numDraws` have no defaults to fall back on. If either is omitted, if `type` 
+names a distribution that does not exist, or if the population is not one that can be 
+drawn from &mdash; a category that is not a whole number, or more draws than there are 
+items &mdash; every count is blank, as are the reported `means` and `variances`, and 
+the document reports an error: at the tag for a missing `type` or `numDraws`, and at 
+the attribute for one that can't be used.
+
+Omitting `numInCategories` is an error at the tag too. The length of that list is what 
+decides how many numbers there are to report, so without it there is nothing to sample, 
+and the component is replaced by an error message.
+
+`type` is required rather than defaulting to `hypergeometric` on purpose. It is the 
+only multivariate distribution available so far, but it is unlikely to remain the most 
+natural default &mdash; a joint normal distribution is the more usual multivariate one. 
+Naming the distribution in every document means adding others later cannot change what 
+an existing document does.

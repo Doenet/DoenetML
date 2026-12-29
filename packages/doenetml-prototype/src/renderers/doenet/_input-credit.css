@@ -1,0 +1,23 @@
+/* The credit a block choice input of a just-submitted answer shows
+   (ADR 0077): an outline around its choices. */
+.doenet-document {
+    .input-credit-correct {
+        --input-credit-color: #15803d;
+    }
+    .input-credit-partial {
+        --input-credit-color: #b45309;
+    }
+    .input-credit-incorrect {
+        --input-credit-color: #b91c1c;
+    }
+
+    .choice-input:is(
+        .input-credit-correct,
+        .input-credit-partial,
+        .input-credit-incorrect
+    ) {
+        outline: 2px solid var(--input-credit-color);
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+}

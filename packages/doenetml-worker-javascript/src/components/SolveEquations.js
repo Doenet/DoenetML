@@ -1,7 +1,9 @@
 import InlineComponent from "./abstract/InlineComponent";
 import me from "math-expressions";
 import { normalizeMathExpression } from "@doenet/utils";
-import { returnNVariables } from "../utils/math";
+import { returnNVariables, toNumberOrNaN } from "../utils/math";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 // import nerdamer from 'nerdamer'
 // import 'nerdamer/Algebra.js'
 // import 'nerdamer/Calculus.js'
@@ -15,7 +17,10 @@ export default class SolveEquations extends InlineComponent {
     };
     static rendererType = undefined;
 
-    static variableForIndexAsProp = "solutions";
+    // One thing, not a collection (LISTS-1.3): an index after
+    // it names nothing, and the warning suggests the solutions
+    // (`$s.solutions[1]`, `doenet-w0182`).
+    static indexThroughProperty = "solutions";
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -203,6 +208,15 @@ export default class SolveEquations extends InlineComponent {
                     dependencyType: "stateVariable",
                     variableName: "numDiscretizationPoints",
                 },
+                // whether the equation and its variables are written in the
+                // DoenetML, so an equation that gives no function is a
+                // warning, or come from values that can change, so it is an
+                // info (DIAGNOSTICS-2.2)
+                equationDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["variables"],
+                    childGroups: ["maths", "strings"],
+                },
             }),
             definition({ dependencyValues }) {
                 if (dependencyValues.mathChild.length === 0) {
@@ -212,13 +226,11 @@ export default class SolveEquations extends InlineComponent {
                 let expression =
                     dependencyValues.mathChild[0].stateValues.value;
 
-                if (
-                    !(
-                        Array.isArray(expression.tree) &&
-                        expression.tree.length === 3 &&
-                        expression.tree[0] === "="
-                    )
-                ) {
+                if (!(
+                    Array.isArray(expression.tree) &&
+                    expression.tree.length === 3 &&
+                    expression.tree[0] === "="
+                )) {
                     return { setValue: { allSolutions: [] } };
                 }
 
@@ -296,14 +308,19 @@ export default class SolveEquations extends InlineComponent {
                 try {
                     f_base = formula.f();
                 } catch (e) {
-                    let message =
-                        "Cannot solve equation as could not evaluate equation: " +
-                        expression.toString();
-                    let diagnostics = [{ message, type: "warning" }];
+                    let diagnostics = [
+                        codedDiagnostic({
+                            type: levelFromSource(
+                                dependencyValues.equationDecidedByDoenetML,
+                            ),
+                            code: "doenet-w0057",
+                            args: { equation: expression.toString() },
+                        }),
+                    ];
 
                     return {
                         setValue: { allSolutions: [] },
-                        sendDiagnostics: diagnostics,
+                        conditionDiagnostics: diagnostics,
                     };
                 }
 
@@ -330,12 +347,11 @@ export default class SolveEquations extends InlineComponent {
                     try {
                         return f(x);
                     } catch (e) {
-                        let res = f_symbolic(x);
-                        if (res !== null) {
-                            return res;
-                        } else {
-                            return NaN;
-                        }
+                        // `f_symbolic` returns `evaluate_to_constant()`'s
+                        // answer, which is already `NaN` when there is none;
+                        // `toNumberOrNaN` is here for the complex arm, which a
+                        // root finder cannot use either.
+                        return toNumberOrNaN(f_symbolic(x));
                     }
                 };
 

@@ -1,3 +1,4 @@
+import me from "math-expressions";
 import BaseComponent from "./BaseComponent";
 import InlineComponent from "./InlineComponent";
 import {
@@ -5,25 +6,57 @@ import {
     returnTextStyleDescriptionDefinitions,
 } from "@doenet/utils";
 import { mathStateVariableFromNumberStateVariable } from "../../utils/math";
+import { returnGroupIntoListEntriesOfComponentType } from "../commonsugar/lists";
+import {
+    COMPONENT_SIZE_TEXT,
+    componentSizeUnitFactor,
+    readComponentSize,
+    readComponentSizeText,
+    unitIsRelative,
+} from "../../utils/componentSizeUnits";
 
-const unitConversions = {
-    "": 1,
-    px: 1,
-    pixel: 1,
-    pixels: 1,
-    "%": 1,
-    em: 100,
-    in: 96,
-    inch: 96,
-    inches: 96,
-    pt: 1.333333333333,
-    mm: 3.7795296,
-    millimeter: 3.7795296,
-    millimeters: 3.7795296,
-    cm: 37.795296,
-    centimeter: 37.795296,
-    centimeters: 37.795296,
-};
+// A size is read the same way whether it is written out or comes from a
+// reference (VALUES-1.1, #1788), by `readComponentSize` (`componentSizeUnits.ts`):
+// the units it reads, in any case; a value with no number, a unit it doesn't
+// read and a negative size are read as no size (`null`), which the component
+// with the attribute reads as if the attribute weren't written (its
+// default); a percentage past 100% is read as 100%. Where the size is
+// written out, these are warned of at load (`componentSizesAtLoad.ts`).
+//
+// An entry of a list of sizes (`<sideBySide widths>`) is read as it was
+// before: a unit it doesn't know as pixels, and no size capped or dropped.
+// Its parent reads it, and that is not checked at load.
+function readAsListEntry(number, unit) {
+    if (typeof number !== "number" || !Number.isFinite(number)) {
+        return null;
+    }
+    return {
+        size: (componentSizeUnitFactor(unit) ?? 1) * number,
+        isAbsolute: !unitIsRelative(unit),
+    };
+}
+
+/**
+ * The number and unit a math read as a size gives: a percentage
+ * (`["unit", 50, "%"]`) is in `%`, and any other math is its number, in
+ * pixels (`NaN` when it isn't one, which is no size).
+ */
+function sizeOfMath(value) {
+    const tree = value?.tree;
+    if (
+        Array.isArray(tree) &&
+        tree[0] === "unit" &&
+        tree[2] === "%" &&
+        typeof tree[1] === "number"
+    ) {
+        return { number: tree[1], unit: "%" };
+    }
+    const number = value?.evaluate_to_constant?.();
+    return {
+        number: typeof number === "number" ? number : NaN,
+        unit: "",
+    };
+}
 
 export class ComponentSize extends InlineComponent {
     static componentType = "componentSize";
@@ -50,10 +83,13 @@ export class ComponentSize extends InlineComponent {
                 let lastString = lastChild.trim();
                 let match = lastString.match(lastWordRe);
 
+                // A word it doesn't read as a unit (`$w furlongs`) is still
+                // the unit written, so the size is read as one it can't read,
+                // as `300 furlongs` is
                 if (match) {
                     let unit = match[1];
 
-                    if (unit in unitConversions) {
+                    {
                         let rest = lastString.slice(0, match.index);
 
                         let childrenForNumber = matchedChildren.slice(
@@ -94,10 +130,19 @@ export class ComponentSize extends InlineComponent {
                 success: true,
                 newChildren: [
                     {
+                        type: "serialized",
                         componentType: "number",
+                        componentIdx: nComponents++,
+                        stateId: stateIdInfo
+                            ? `${stateIdInfo.prefix}${stateIdInfo.num++}`
+                            : undefined,
                         children: matchedChildren,
+                        attributes: {},
+                        doenetAttributes: {},
+                        state: {},
                     },
                 ],
+                nComponents,
             };
         };
 
@@ -118,8 +163,21 @@ export class ComponentSize extends InlineComponent {
                 componentTypes: ["string"],
             },
             {
+                // `width="$w"`, with `w` a `<text>`: its text is read as the
+                // size, as when written out
+                group: "texts",
+                componentTypes: ["text"],
+            },
+            {
                 group: "numbers",
                 componentTypes: ["number"],
+            },
+            {
+                // `width="$m"`, with `m` a `<math>`: its value is read as the
+                // size, as when written out, so `50%` is half the space
+                // (VALUES-1.1)
+                group: "maths",
+                componentTypes: ["math"],
             },
             {
                 group: "componentSizes",
@@ -163,21 +221,56 @@ export class ComponentSize extends InlineComponent {
                     childGroups: ["strings"],
                     variableNames: ["value"],
                 },
+                textChild: {
+                    dependencyType: "child",
+                    childGroups: ["texts"],
+                    variableNames: ["value"],
+                },
+                mathChild: {
+                    dependencyType: "child",
+                    childGroups: ["maths"],
+                    variableNames: ["value"],
+                },
                 parentDefaultAbsoluteSize: {
                     dependencyType: "parentStateVariable",
                     variableName: "defaultAbsoluteSize",
                 },
+                listParent: {
+                    dependencyType: "parentIdentity",
+                    parentComponentType: "_componentSizeList",
+                },
             }),
             definition({ dependencyValues }) {
-                // console.log('value dependencyValues')
-                // console.log(dependencyValues);
-
                 let defaultIsAbsolute =
                     dependencyValues.parentDefaultAbsoluteSize === undefined
                         ? false
                         : dependencyValues.parentDefaultAbsoluteSize;
 
-                if (dependencyValues.stringChild.length === 0) {
+                const read = dependencyValues.listParent
+                    ? readAsListEntry
+                    : (number, unit) =>
+                          readComponentSize(number, unit).componentSize;
+
+                // the text written, or the text of a `<text>` referenced
+                const text =
+                    dependencyValues.stringChild.length > 0
+                        ? dependencyValues.stringChild[0]
+                        : dependencyValues.textChild.length > 0
+                          ? dependencyValues.textChild[0].stateValues.value
+                          : null;
+
+                if (dependencyValues.mathChild.length > 0) {
+                    // a percentage (`50%`) is a percentage, a number is
+                    // pixels, as each is written out
+                    const { number, unit } = sizeOfMath(
+                        dependencyValues.mathChild[0].stateValues.value,
+                    );
+                    return {
+                        setValue: { componentSize: read(number, unit) },
+                    };
+                }
+
+                if (text === null) {
                     if (dependencyValues.numberChild.length === 0) {
                         if (dependencyValues.componentSizeChild.length === 0) {
                             return {
@@ -202,78 +295,52 @@ export class ComponentSize extends InlineComponent {
                             };
                         }
                     } else {
-                        //only number child
+                        //only number child: a size in pixels
 
                         return {
                             setValue: {
-                                componentSize: {
-                                    size: dependencyValues.numberChild[0]
-                                        .stateValues.value,
-                                    isAbsolute: true,
-                                },
+                                componentSize: read(
+                                    dependencyValues.numberChild[0].stateValues
+                                        .value,
+                                    "",
+                                ),
                             },
                         };
                     }
-                } else {
-                    //string child
-
-                    let originalSize, originalUnit;
-
-                    if (dependencyValues.numberChild.length > 0) {
-                        //string and number child
-
-                        originalSize =
-                            dependencyValues.numberChild[0].stateValues.value;
-                        originalUnit = dependencyValues.stringChild[0].trim();
-                    } else {
-                        //only string child
-
-                        // <width>100</width>
-                        // <width>100px</width>
-                        // <width>100 px</width>
-                        // <width>100 pixels</width>
-                        // <width>100pixels</width>
-                        // <width>100     pixel</width>
-                        // <width>100pixel</width>
-                        // <width>50%</width>
-
-                        let result = dependencyValues.stringChild[0]
-                            .trim()
-                            .match(/^(-?[\d.]+)\s*(.*)$/);
-                        if (result === null) {
-                            // console.warn(componentType + " must begin with a number.");
-                            return { setValue: { componentSize: null } };
-                        }
-                        originalSize = result[1];
-                        originalUnit = result[2].trim();
-                    }
-
-                    originalSize = Number(originalSize);
-                    if (!Number.isFinite(originalSize)) {
-                        // console.warn(componentType + " must have a number");
-                        return { setValue: { componentSize: null } };
-                    }
-
-                    let isAbsolute = !(
-                        originalUnit === "%" || originalUnit === "em"
-                    );
-
-                    let factor = unitConversions[originalUnit];
-                    if (factor === undefined) {
-                        // console.warn(originalUnit + ' is not a defined unit of measure.');
-                        factor = 1;
-                    }
-
-                    let size = factor * originalSize;
-
-                    // console.log(`value: ${value}, isAbsolute: ${isAbsolute}`);
+                } else if (dependencyValues.numberChild.length > 0) {
+                    //string and number child: a number, then its unit
 
                     return {
                         setValue: {
-                            componentSize: {
-                                size,
-                                isAbsolute,
+                            componentSize: read(
+                                dependencyValues.numberChild[0].stateValues
+                                    .value,
+                                text.trim(),
+                            ),
+                        },
+                    };
+                } else {
+                    // only string child
+                    // <width>100</width>
+                    // <width>100px</width>
+                    // <width>100 px</width>
+                    // <width>50%</width>
+
+                    if (!dependencyValues.listParent) {
+                        return {
+                            setValue: {
+                                componentSize:
+                                    readComponentSizeText(text).componentSize,
                             },
+                        };
+                    }
+                    let result = text.trim().match(COMPONENT_SIZE_TEXT);
+                    return {
+                        setValue: {
+                            componentSize:
+                                result === null
+                                    ? null
+                                    : read(Number(result[1]), result[2].trim()),
                         },
                     };
                 }
@@ -282,6 +349,44 @@ export class ComponentSize extends InlineComponent {
                 desiredStateVariableValues,
                 dependencyValues,
             }) {
+                if (dependencyValues.mathChild.length > 0) {
+                    // only a `<math>` child: write a percentage or a number
+                    const { size, isAbsolute } =
+                        desiredStateVariableValues.componentSize;
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "mathChild",
+                                desiredValue: me.fromAst(
+                                    isAbsolute ? size : ["unit", size, "%"],
+                                ),
+                                childIndex: 0,
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
+                if (
+                    dependencyValues.stringChild.length === 0 &&
+                    dependencyValues.textChild.length > 0 &&
+                    dependencyValues.numberChild.length === 0
+                ) {
+                    // only a `<text>` child: write its text
+                    const { size, isAbsolute } =
+                        desiredStateVariableValues.componentSize;
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "textChild",
+                                desiredValue: size + (isAbsolute ? "px" : "%"),
+                                childIndex: 0,
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
                 if (dependencyValues.stringChild.length === 0) {
                     if (dependencyValues.numberChild.length === 0) {
                         if (dependencyValues.componentSizeChild.length === 0) {
@@ -345,9 +450,7 @@ export class ComponentSize extends InlineComponent {
 
                         let originalUnit =
                             dependencyValues.stringChild[0].trim();
-                        let originalIsAbsolute = !(
-                            originalUnit === "%" || originalUnit === "em"
-                        );
+                        let originalIsAbsolute = !unitIsRelative(originalUnit);
 
                         if (
                             desiredStateVariableValues.componentSize
@@ -357,7 +460,7 @@ export class ComponentSize extends InlineComponent {
                             return { success: false };
                         }
 
-                        let factor = unitConversions[originalUnit];
+                        let factor = componentSizeUnitFactor(originalUnit);
                         if (factor === undefined) {
                             factor = 1;
                         }
@@ -533,75 +636,30 @@ export class ComponentSizeList extends BaseComponent {
     static returnSugarInstructions() {
         let sugarInstructions = super.returnSugarInstructions();
 
+        // Break the children into the entries of a list by the one rule for
+        // lists (Doenet/DoenetML#2492), `30% 70%` or `30%, 70%`, and wrap
+        // each in a componentSize. A component written in the text is part
+        // of the size it is written in (`$w%`).
+        const groupIntoListEntries = returnGroupIntoListEntriesOfComponentType({
+            componentType: "componentSize",
+            forceComponentType: true,
+            includeNonMacros: true,
+        });
+
         let breakIntoComponentSizesByEmbeddedSpaces = function ({
             matchedChildren,
+            componentInfoObjects,
             nComponents,
             stateIdInfo,
+            parentComponentType,
         }) {
-            // break components into pieces by any spaces in a string
-            // and wrap pieces with componentSize
-
-            let newChildren = [];
-            let piece = [];
-
-            let createNewChildFromPiece = function () {
-                if (piece.length > 0) {
-                    newChildren.push({
-                        type: "serialized",
-                        componentType: "componentSize",
-                        componentIdx: nComponents++,
-                        stateId: stateIdInfo
-                            ? `${stateIdInfo.prefix}${stateIdInfo.num++}`
-                            : undefined,
-                        children: piece,
-                        attributes: {},
-                        doenetAttributes: {},
-                        state: {},
-                    });
-                    piece = [];
-                }
-            };
-
-            for (let child of matchedChildren) {
-                if (typeof child === "string") {
-                    let strParts = child.split(/\s+/);
-
-                    if (strParts[0].length === 0) {
-                        // string begins with a space
-                        // so if piece contains anything, it is a new child
-
-                        createNewChildFromPiece();
-
-                        strParts = strParts.slice(1);
-                    }
-
-                    for (let [i, s] of strParts.entries()) {
-                        if (s.length > 0) {
-                            piece.push(s);
-                            if (i < strParts.length - 1) {
-                                // if not last part, it means there was a space
-                                // after this part
-                                createNewChildFromPiece();
-                            }
-                        } else {
-                            // if have empty string (could only occur at end)
-                            // then means ended with a space
-                            createNewChildFromPiece();
-                        }
-                    }
-                } else {
-                    // not a string, so add to piece
-                    piece.push(child);
-                }
-            }
-
-            createNewChildFromPiece();
-
-            return {
-                success: true,
-                newChildren,
+            return groupIntoListEntries({
+                matchedChildren,
+                componentInfoObjects,
                 nComponents,
-            };
+                stateIdInfo,
+                parentComponentType,
+            });
         };
 
         sugarInstructions.push({

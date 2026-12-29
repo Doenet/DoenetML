@@ -95,8 +95,108 @@ describe("generated schema top-level elements", () => {
         if (!gridAttribute) {
             throw new Error("Expected graph.grid attribute");
         }
+        // `grid` declares `suggestedValues`, so it carries the named spacings
+        // in `autocompleteValues` while `values` stays absent — the attribute
+        // also takes two numbers, so nothing is enforced. What must not appear
+        // either way is a `false` alias: `grid` sets `valueForTrue` and no
+        // `valueForFalse`, and only a two-sided pair contributes aliases.
         expect(gridAttribute.values).toBeUndefined();
-        expect(gridAttribute.autocompleteValues).toBeUndefined();
+        expect(
+            gridAttribute.autocompleteValues?.map((entry) => entry.value),
+        ).toEqual(["none", "medium", "dense", "1 1", "2 2"]);
+        // The flag that keeps author-facing surfaces honest: the help panel
+        // says "Suggested values" and autocomplete stays free-text.
+        expect(gridAttribute.suggestedValuesOnly).toBe(true);
+    });
+
+    it("ol and ul offer their own marker values, and only ul enforces them", () => {
+        const schema = getSchema();
+        const elementsByName = Object.fromEntries(
+            schema.elements.map((element) => [element.name, element]),
+        );
+
+        const markerOf = (elementName: string) => {
+            const attribute = elementsByName[elementName]?.attributes.find(
+                (attribute) => attribute.name === "marker",
+            );
+            if (!attribute) {
+                throw new Error(`Expected ${elementName}.marker attribute`);
+            }
+            return attribute;
+        };
+
+        // `<ul>` overrides `<ol>`'s declaration, so the two must not leak into
+        // each other: a bullet style does nothing on a numbered list and vice
+        // versa.
+        const olMarker = markerOf("ol");
+        expect(
+            olMarker.autocompleteValues?.map((entry) => entry.value),
+        ).toEqual(["1", "a", "A", "i", "I"]);
+        // Suggestions only: the renderer matches on the first character, so
+        // decorated forms like `1.` are legitimate and must not be flagged.
+        expect(olMarker.values).toBeUndefined();
+        expect(olMarker.suggestedValuesOnly).toBe(true);
+
+        const ulMarker = markerOf("ul");
+        expect(ulMarker.values).toEqual(["disc", "circle", "square"]);
+        expect(ulMarker.suggestedValuesOnly).toBeUndefined();
+    });
+
+    it("a list's type takes the value types, content and object tags, offering a few (LISTS-2.8)", () => {
+        const schema = getSchema();
+        const list = schema.elements.find((element) => element.name === "list");
+        const type = list?.attributes.find(
+            (attribute) => attribute.name === "type",
+        );
+        if (!type) {
+            throw new Error("Expected list.type attribute");
+        }
+        expect(type.autocompleteValues?.map((entry) => entry.value)).toEqual([
+            "math",
+            "number",
+            "text",
+            "boolean",
+            "content",
+            "point",
+            "vector",
+            "interval",
+        ]);
+        expect(type.suggestedValuesOnly).toBe(true);
+        // every type a list may be, checked by the editor
+        for (const value of [
+            "math",
+            "number",
+            "text",
+            "boolean",
+            "content",
+            "point",
+            "polygon",
+            "triangle",
+            "atom",
+            "line",
+        ]) {
+            expect(type.values, value).toContain(value);
+        }
+        // values and content tags, inputs, composites and lists are not
+        for (const value of [
+            "integer",
+            "sum",
+            "p",
+            "section",
+            "mathInput",
+            "subsetOfRealsInput",
+            "group",
+            "repeat",
+            "list",
+            "mathList",
+        ]) {
+            expect(type.values, value).not.toContain(value);
+        }
+        // the type to write for `integer` and a content tag
+        expect(type.valueSuggestions?.integer).toBe("number");
+        expect(type.valueSuggestions?.p).toBe("content");
+        expect(type.valueSuggestions?.section).toBe("content");
+        expect(type.valueSuggestions?.group).toBeUndefined();
     });
 
     describe("aliased elements carry children for context-aware LSP validation (#1174)", () => {
@@ -125,43 +225,43 @@ describe("generated schema top-level elements", () => {
     });
 
     describe("list-valued enumerated attributes are marked with isList", () => {
-        it("sideBySide.valigns carries values, autocompleteValues, and isList", () => {
+        it("sideBySide.vAligns carries values, autocompleteValues, and isList", () => {
             const schema = getSchema();
             const elementsByName = Object.fromEntries(
                 schema.elements.map((element) => [element.name, element]),
             );
 
-            const valigns = elementsByName.sideBySide.attributes.find(
-                (attribute) => attribute.name === "valigns",
+            const vAligns = elementsByName.sideBySide.attributes.find(
+                (attribute) => attribute.name === "vAligns",
             );
-            expect(valigns).toBeDefined();
-            if (!valigns) {
-                throw new Error("Expected sideBySide.valigns attribute");
+            expect(vAligns).toBeDefined();
+            if (!vAligns) {
+                throw new Error("Expected sideBySide.vAligns attribute");
             }
-            expect(valigns.type).toBe("keyword");
-            expect(valigns.isList).toBe(true);
-            expect(valigns.values).toEqual(["top", "middle", "bottom"]);
+            expect(vAligns.type).toBe("keyword");
+            expect(vAligns.isList).toBe(true);
+            expect(vAligns.values).toEqual(["top", "middle", "bottom"]);
             expect(
-                valigns.autocompleteValues?.map((entry) => entry.value),
+                vAligns.autocompleteValues?.map((entry) => entry.value),
             ).toEqual(["top", "middle", "bottom"]);
         });
 
-        it("does not mark the scalar valign attribute as a list", () => {
+        it("does not mark the scalar vAlign attribute as a list", () => {
             const schema = getSchema();
             const elementsByName = Object.fromEntries(
                 schema.elements.map((element) => [element.name, element]),
             );
 
-            const valign = elementsByName.sideBySide.attributes.find(
-                (attribute) => attribute.name === "valign",
+            const vAlign = elementsByName.sideBySide.attributes.find(
+                (attribute) => attribute.name === "vAlign",
             );
-            expect(valign).toBeDefined();
-            if (!valign) {
-                throw new Error("Expected sideBySide.valign attribute");
+            expect(vAlign).toBeDefined();
+            if (!vAlign) {
+                throw new Error("Expected sideBySide.vAlign attribute");
             }
-            expect(valign.type).toBe("keyword");
-            expect(valign.isList).toBeUndefined();
-            expect(valign.values).toEqual(["top", "middle", "bottom"]);
+            expect(vAlign.type).toBe("keyword");
+            expect(vAlign.isList).toBeUndefined();
+            expect(vAlign.values).toEqual(["top", "middle", "bottom"]);
         });
     });
 });

@@ -20,7 +20,8 @@ import {
 } from "@doenet/lsp-tools";
 import { doenetSchema } from "@doenet/static-assets/schema";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { getRustCore } from "../rust-core";
+import { getRustCore, type SpawnedRustCore } from "../rust-core";
+import { getCellsResolver } from "../cells-core";
 
 const TAKES_INDEX_COMPONENT_TYPES: ReadonlySet<string> = new Set(
     doenetSchema.elements
@@ -62,12 +63,21 @@ export function addValidationSupport(
         documents.all().forEach(validateTextDocument);
     });
 
+    // The viewer's diagnostics for a document the editor hasn't opened here
+    // yet. A viewer whose core starts quickly (its compiled wasm shared by
+    // the page) reports before the editor's first `didOpen` arrives; they
+    // were dropped then, and the editor showed none of them until the
+    // viewer reported again. They are kept and applied when the document
+    // opens: they describe the source it opens with.
+    const pendingAdditionalDiagnostics = new Map<string, Diagnostic[]>();
+
     connection.onRequest(
         DOENET_LSP_METHODS.setAdditionalDiagnostics,
         (params: { uri: string; additionalDiagnostics: Diagnostic[] }) => {
             const { uri, additionalDiagnostics } = params;
             const info = documentInfo.get(uri);
             if (!info) {
+                pendingAdditionalDiagnostics.set(uri, additionalDiagnostics);
                 return;
             }
             info.additionalDiagnostics = additionalDiagnostics;
@@ -90,7 +100,11 @@ export function addValidationSupport(
     documents.onDidChangeContent(async (change) => {
         const uri = change.document.uri;
         let info = documentInfo.get(uri);
+        // The viewer's diagnostics that arrived before the document opened.
+        let pending: Diagnostic[] | undefined;
         if (!info) {
+            pending = pendingAdditionalDiagnostics.get(uri);
+            pendingAdditionalDiagnostics.delete(uri);
             const autoCompleter = new AutoCompleter();
             info = {
                 autoCompleter,
@@ -100,8 +114,12 @@ export function addValidationSupport(
             documentInfo.set(uri, info);
         }
         info.autoCompleter.setSource(change.document.getText());
-        // Additional diagnostics may no longer be relevant after the contents of the file changes
+        // Additional diagnostics may no longer be relevant after the contents
+        // of the file changes, except the ones that came before it opened.
         info.additionalDiagnostics.length = 0;
+        if (pending) {
+            info.additionalDiagnostics.push(...pending);
+        }
 
         // Queue the rust-adapter source sync *now*, before this async handler
         // yields.  `updateSource` synchronously appends to the adapter's sync
@@ -120,9 +138,29 @@ export function addValidationSupport(
             info.rustState = "initializing";
             const capturedInfo = info;
             capturedInfo.rustReady = (async () => {
-                let spawned: Awaited<ReturnType<typeof getRustCore>> = null;
+                let spawned: SpawnedRustCore | null = null;
                 try {
-                    spawned = await getRustCore(config.doenetWorkerUrl);
+                    // The cells core, through the core API, when the host
+                    // gives its WebAssembly; otherwise the worker of
+                    // `doenetWorkerUrl`.
+                    if (config.cellsWasmUrl) {
+                        const resolver = await getCellsResolver(
+                            config.cellsWasmUrl,
+                        );
+                        if (resolver) {
+                            spawned = {
+                                core: resolver,
+                                terminate: () => resolver.dispose(),
+                            };
+                            capturedInfo.coreDiagnostics = () =>
+                                resolver.analyzedSource() ===
+                                capturedInfo.autoCompleter.sourceObj.source
+                                    ? resolver.diagnostics()
+                                    : [];
+                        }
+                    } else {
+                        spawned = await getRustCore(config.doenetWorkerUrl);
+                    }
                     const currentInfo = documentInfo.get(uri);
                     // Document was closed (or replaced) while we were spawning
                     // the worker — release it and bail.
@@ -132,6 +170,7 @@ export function addValidationSupport(
                     }
                     if (!spawned) {
                         capturedInfo.rustState = "unavailable";
+                        capturedInfo.coreDiagnostics = undefined;
                         return;
                     }
                     // One adapter per document keeps rust-side state aligned
@@ -156,6 +195,7 @@ export function addValidationSupport(
                     }
                 } catch (error) {
                     spawned?.terminate();
+                    capturedInfo.coreDiagnostics = undefined;
                     console.warn(
                         "Rust autocomplete unavailable; completions disabled for this document.",
                         error,
@@ -176,6 +216,15 @@ export function addValidationSupport(
         // adapter logs and disables itself on a sync failure — so awaiting it
         // here just keeps the handler ordered.
         await rustSync;
+
+        // The cells core's diagnostics are of the source it last analyzed,
+        // which the sync just brought up to date: send them.
+        if (rustSync && info.coreDiagnostics) {
+            const latestDocument = documents.get(uri);
+            if (latestDocument) {
+                await validateTextDocument(latestDocument);
+            }
+        }
     });
 
     // Release per-document validation/autocomplete state when a document closes.
@@ -183,6 +232,7 @@ export function addValidationSupport(
         const info = documentInfo.get(event.document.uri);
         info?.rustCoreTerminate?.();
         documentInfo.delete(event.document.uri);
+        pendingAdditionalDiagnostics.delete(event.document.uri);
     });
 
     async function validateTextDocument(
@@ -217,6 +267,18 @@ export function addValidationSupport(
                         error.position?.end?.offset || 0,
                     ),
                 },
+                // The stable name of the situation, when the parser gave it
+                // one (#1549), and the arguments that fill the message in.
+                // The server renders nothing — `message` above is the English
+                // the parser wrote — so these are here for what reads them
+                // downstream: `dedupeLspDiagnostics` needs both to recognize
+                // this record and the worker's re-rendered echo of it as one
+                // diagnostic, and `code` is where a client looks for the name
+                // to show or to link (#1548).
+                ...(error.code === undefined ? {} : { code: error.code }),
+                ...(error.args === undefined
+                    ? {}
+                    : { data: { args: error.args } }),
             };
             if (config.hasDiagnosticRelatedInformationCapability) {
                 diagnostic.relatedInformation = [];
@@ -227,15 +289,58 @@ export function addValidationSupport(
         const schemaErrors = await info.autoCompleter.getSchemaViolations();
         diagnostics.push(...schemaErrors);
 
-        diagnostics.push(...info.additionalDiagnostics);
+        // What the cells core finds wrong with the source, as a load would
+        // report it: its errors and warnings. (Info and accessibility notes
+        // are the editor's to show, behind its own toggles.)
+        for (const record of info.coreDiagnostics?.() ?? []) {
+            if (record.type !== "error" && record.type !== "warning") {
+                continue;
+            }
+            diagnostics.push({
+                message: record.message,
+                severity:
+                    record.type === "error"
+                        ? DiagnosticSeverity.Error
+                        : DiagnosticSeverity.Warning,
+                range: {
+                    start: textDocument.positionAt(
+                        record.position?.start?.offset ?? 0,
+                    ),
+                    end: textDocument.positionAt(
+                        record.position?.end?.offset ?? 0,
+                    ),
+                },
+                ...(record.code === undefined ? {} : { code: record.code }),
+                ...(record.args === undefined
+                    ? {}
+                    : { data: { args: record.args } }),
+            });
+        }
 
-        // Dedupe by severity+range+message before sending: the worker's
-        // `_error`-component pipeline re-surfaces every parser DAST
-        // error as a runtime diagnostic and pushes it back through
+        // Dedupe within each severity+range pair before sending. Two
+        // records collapse when they agree on their message, or — for
+        // a diagnostic that carries a stable code — when they agree on
+        // that code and the arguments filling it in, which is how two
+        // renderings of one diagnostic in different languages still
+        // recognize each other. The worker's `_error`-component
+        // pipeline re-surfaces every parser DAST error as a runtime
+        // diagnostic and pushes it back through
         // `additionalDiagnostics`, so without this pass the editor's
         // hover renders the same record twice (the Diagnostics tab
         // already dedupes via Core's `DiagnosticsManager`).
-        const deduped = dedupeLspDiagnostics(diagnostics);
+        //
+        // The worker's copies go first because the dedupe keeps the first of
+        // each pair, and of the two copies of a parser error only the worker's
+        // has been through `DocViewer` and rendered in the reader's language.
+        // Keeping the server's copy instead would leave the hover in English
+        // while the Diagnostics tab beside it showed the same error
+        // translated. Nothing downstream depends on the order — clients sort
+        // diagnostics by position — so this decides only which of two
+        // renderings of one error survives.
+        const deduped = dedupeLspDiagnostics([
+            ...info.additionalDiagnostics,
+            ...diagnostics,
+        ]);
 
         // Send the computed diagnostics to VSCode.
         connection.sendDiagnostics({

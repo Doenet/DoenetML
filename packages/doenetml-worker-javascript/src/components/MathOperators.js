@@ -2,9 +2,22 @@ import { returnNumberDisplayStateVariableDefinitions } from "../utils/numberDisp
 import MathBaseOperator from "./abstract/MathBaseOperator";
 import MathBaseOperatorOneInput from "./abstract/MathBaseOperatorOneInput";
 import me from "math-expressions";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
+import { isNumericConstant } from "../utils/math";
+import {
+    absInverse,
+    absValue,
+    roundInverse,
+    roundValue,
+} from "../utils/valueFunctions/mathOperators";
+const { mod, median } = me.math;
 
 export class Sum extends MathBaseOperator {
     static componentType = "sum";
+
+    // the empty sum is 0
+    static hasValueWithNoItems = true;
 
     static componentDocs = {
         summary: "Sum of the child math or number values",
@@ -28,11 +41,10 @@ export class Sum extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     mathOperator: function (inputs) {
-                        if(inputs.length === 0) {
+                        if (inputs.length === 0) {
                             return me.fromAst(0);
-                        } else {
-                                return inputs.reduce((a, c) => a.add(c));
                         }
+                        return inputs.reduce((a, c) => a.add(c));
                     },
                 },
             }),
@@ -44,6 +56,9 @@ export class Sum extends MathBaseOperator {
 
 export class Product extends MathBaseOperator {
     static componentType = "product";
+
+    // the empty product is 1
+    static hasValueWithNoItems = true;
 
     static componentDocs = {
         summary: "Product of the child math or number values",
@@ -67,11 +82,10 @@ export class Product extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     mathOperator: function (values) {
-                        if(values.length === 0) {
+                        if (values.length === 0) {
                             return me.fromAst(1);
-                        } else {
-                            return values.reduce((a, c) => a.multiply(c));
                         }
+                        return values.reduce((a, c) => a.multiply(c));
                     },
                 },
             }),
@@ -170,6 +184,19 @@ function clamp({ value, lowerValue, upperValue }) {
     let numericValue = value;
     if (numericValue instanceof me.class) {
         numericValue = numericValue.evaluate_to_constant();
+    }
+    // There is nothing to clamp when the input has no numeric value — a free
+    // variable, a blank, a complex value — so the result is not a number. This
+    // is why `null` was the wrong marker for the engine to use: with it,
+    // `Math.max(lower, Math.min(upper, null))` was the lower bound when that
+    // was positive and **0** when it was negative, either way a real-looking
+    // answer for an input that has none.
+    //
+    // `±Infinity` is *not* in that class and must reach the clamp: bounding an
+    // unbounded value at the bound is exactly what a clamp is for, which is why
+    // the test is `isNumericConstant` and not `Number.isFinite`.
+    if (!isNumericConstant(numericValue)) {
+        return me.fromAst(NaN);
     }
     return me.fromAst(Math.max(lowerValue, Math.min(upperValue, numericValue)));
 }
@@ -280,8 +307,7 @@ function makePeriodic({ value, lowerValue, upperValue }) {
     }
 
     return me.fromAst(
-        lowerValue +
-            me.math.mod(numericValue - lowerValue, upperValue - lowerValue),
+        lowerValue + mod(numericValue - lowerValue, upperValue - lowerValue),
     );
 }
 
@@ -337,23 +363,11 @@ export class Round extends MathBaseOperatorOneInput {
             }),
             definition: ({ dependencyValues }) => ({
                 setValue: {
-                    mathOperator: function (value) {
-                        // first convert all numbers and constants (such as pi) to floating point numbers
-                        let valueWithNumbers = value.evaluate_numbers({
-                            max_digits: Infinity,
-                            evaluate_functions: true,
-                        });
-
-                        if (dependencyValues.numDigits !== null) {
-                            return valueWithNumbers.round_numbers_to_precision(
-                                dependencyValues.numDigits,
-                            );
-                        } else {
-                            return valueWithNumbers.round_numbers_to_decimals(
-                                dependencyValues.numDecimals,
-                            );
-                        }
-                    },
+                    mathOperator: (value) =>
+                        roundValue(value, {
+                            numDecimals: dependencyValues.numDecimals,
+                            numDigits: dependencyValues.numDigits,
+                        }),
                 },
             }),
         };
@@ -362,7 +376,7 @@ export class Round extends MathBaseOperatorOneInput {
             returnDependencies: () => ({}),
             definition: () => ({
                 setValue: {
-                    inverseMathOperator: (value) => value,
+                    inverseMathOperator: roundInverse,
                 },
             }),
         };
@@ -597,18 +611,7 @@ export class Abs extends MathBaseOperatorOneInput {
             returnDependencies: () => ({}),
             definition: () => ({
                 setValue: {
-                    mathOperator: function (value) {
-                        // TODO: is this the right behavior?
-                        // or should <abs>log(5)</abs> yield |log(5)|?
-                        let numericValue = value.evaluate_to_constant();
-
-                        // if don't have a number, just return symbolic absolute value
-                        if (!Number.isFinite(numericValue)) {
-                            return me.fromAst(["apply", "abs", value.tree]);
-                        }
-
-                        return me.fromAst(Math.abs(numericValue));
-                    },
+                    mathOperator: absValue,
                 },
             }),
         };
@@ -617,22 +620,7 @@ export class Abs extends MathBaseOperatorOneInput {
             returnDependencies: () => ({}),
             definition: () => ({
                 setValue: {
-                    inverseMathOperator: function (value) {
-                        let desiredValue = value;
-                        let valueNumeric = value.evaluate_to_constant();
-                        if (Number.isFinite(valueNumeric)) {
-                            if (valueNumeric < 0) {
-                                desiredValue = me.fromAst(0);
-                            }
-                        } else if (
-                            Array.isArray(value.tree) &&
-                            value.tree[0] === "apply" &&
-                            value.tree[1] === "abs"
-                        ) {
-                            desiredValue = me.fromAst(value.tree[2]);
-                        }
-                        return desiredValue;
-                    },
+                    inverseMathOperator: absInverse,
                 },
             }),
         };
@@ -687,13 +675,9 @@ export class Mean extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     numericOperator: function (inputs) {
-                        if(inputs.length === 0) {
-                            return NaN;
-                        } else {
-                            let mean = inputs.reduce((a, c) => a + c);
-                            mean /= inputs.length;
-                            return mean;
-                        }
+                        let mean = inputs.reduce((a, c) => a + c);
+                        mean /= inputs.length;
+                        return mean;
                     },
                 },
             }),
@@ -704,13 +688,9 @@ export class Mean extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     mathOperator: function (inputs) {
-                        if(inputs.length === 0) {
-                            return me.fromAst("\uff3f");
-                        } else {
-                            return inputs
-                                .reduce((a, c) => a.add(c))
-                                .divide(inputs.length);
-                        }
+                        return inputs
+                            .reduce((a, c) => a.add(c))
+                            .divide(inputs.length);
                     },
                 },
             }),
@@ -739,11 +719,7 @@ export class Median extends MathBaseOperator {
             definition: () => ({
                 setValue: {
                     numericOperator: function (inputs) {
-                        if(inputs.length === 0) {
-                            return NaN;
-                        } else {
-                            return me.math.median(inputs);
-                        }
+                        return median(inputs);
                     },
                 },
             }),
@@ -786,14 +762,10 @@ export class Variance extends MathBaseOperator {
             definition: ({ dependencyValues }) => ({
                 setValue: {
                     numericOperator: function (inputs) {
-                    if(inputs.length === 0) {
-                        return NaN;
-                    } else {
-                            return calculateNumericVariance(
-                                inputs,
-                                dependencyValues.population,
-                            );
-                        }
+                        return calculateNumericVariance(
+                            inputs,
+                            dependencyValues.population,
+                        );
                     },
                 },
             }),
@@ -809,14 +781,10 @@ export class Variance extends MathBaseOperator {
             definition: ({ dependencyValues }) => ({
                 setValue: {
                     mathOperator: function (inputs) {
-                        if(inputs.length === 0) {
-                            return me.fromAst("\uff3f");
-                        } else {
-                            return calculateSymbolicVariance(
-                                inputs,
-                                dependencyValues.population,
-                            );
-                        }
+                        return calculateSymbolicVariance(
+                            inputs,
+                            dependencyValues.population,
+                        );
                     },
                 },
             }),
@@ -881,16 +849,12 @@ export class StandardDeviation extends Variance {
         }) => ({
             setValue: {
                 numericOperator: function (inputs) {
-                    if(inputs.length === 0) {
-                        return NaN;
-                    } else {
-                        return Math.sqrt(
-                            calculateNumericVariance(
-                                inputs,
-                                dependencyValues.population,
-                            ),
-                        );
-                    }
+                    return Math.sqrt(
+                        calculateNumericVariance(
+                            inputs,
+                            dependencyValues.population,
+                        ),
+                    );
                 },
             },
         });
@@ -900,18 +864,14 @@ export class StandardDeviation extends Variance {
         }) => ({
             setValue: {
                 mathOperator: function (inputs) {
-                    if(inputs.length === 0) {
-                        return me.fromAst("\uff3f");
-                    } else {
-                        return me.fromAst([
-                            "apply",
-                            "sqrt",
-                            calculateSymbolicVariance(
-                                inputs,
-                                dependencyValues.population,
-                            ).tree,
-                        ]);
-                    }
+                    return me.fromAst([
+                        "apply",
+                        "sqrt",
+                        calculateSymbolicVariance(
+                            inputs,
+                            dependencyValues.population,
+                        ).tree,
+                    ]);
                 },
             },
         });
@@ -922,6 +882,12 @@ export class StandardDeviation extends Variance {
 
 export class Count extends MathBaseOperator {
     static componentType = "count";
+
+    // no items counts 0
+    static hasValueWithNoItems = true;
+
+    // a missing operand is counted, as it is an operand (VALUES-1.2)
+    static countsMissingOperands = true;
 
     static componentDocs = {
         summary: "The number of the child math or number values",
@@ -1159,7 +1125,7 @@ export class Mod extends MathBaseOperator {
                         if (inputs.length !== 2) {
                             return NaN;
                         }
-                        return me.math.mod(inputs[0], inputs[1]);
+                        return mod(inputs[0], inputs[1]);
                     },
                 },
             }),
@@ -1350,19 +1316,28 @@ export class ExtractMath extends MathBaseOperatorOneInput {
                     dependencyType: "stateVariable",
                     variableName: "argumentNumber",
                 },
+                // whether the type and operand number are written in the
+                // DoenetML, so a missing operand number is a warning, or come
+                // from values that can change, so it is an info (DIAGNOSTICS-2.2)
+                operandDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["type", "operandNumber"],
+                },
             }),
             definition({ dependencyValues }) {
                 if (dependencyValues.type === "operand") {
                     if (dependencyValues.operandNumber === null) {
-                        let warning = {
-                            message: `Must specify a operandNumber when extracting a math operand.`,
-                            type: "warning",
-                        };
+                        let warning = codedDiagnostic({
+                            type: levelFromSource(
+                                dependencyValues.operandDecidedByDoenetML,
+                            ),
+                            code: "doenet-w0058",
+                        });
                         return {
                             setValue: {
                                 mathOperator: () => me.fromAst("\uff3f"),
                             },
-                            sendDiagnostics: [warning],
+                            conditionDiagnostics: [warning],
                         };
                     }
                     return {
@@ -1442,23 +1417,19 @@ export class ExtractMath extends MathBaseOperatorOneInput {
                                 } else if (
                                     dependencyValues.argumentNumber === 1
                                 ) {
-                                    if (
-                                        !(
-                                            Array.isArray(allArgs) &&
-                                            allArgs[0] === "tuple"
-                                        )
-                                    ) {
+                                    if (!(
+                                        Array.isArray(allArgs) &&
+                                        allArgs[0] === "tuple"
+                                    )) {
                                         return me.fromAst(allArgs);
                                     } else {
                                         return me.fromAst(allArgs[1]);
                                     }
                                 } else {
-                                    if (
-                                        !(
-                                            Array.isArray(allArgs) &&
-                                            allArgs[0] === "tuple"
-                                        )
-                                    ) {
+                                    if (!(
+                                        Array.isArray(allArgs) &&
+                                        allArgs[0] === "tuple"
+                                    )) {
                                         return me.fromAst("\uff3f");
                                     } else {
                                         let theArg =

@@ -1,0 +1,109 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<variance>{:dn}`
+
+<ComponentDisplay name='variance'/>
+
+`<variance>{:dn}` is a [Math Operator](../concepts/essentialConcepts#component-types) 
+component that renders the variance of a list of enclosed data values according to the equation: 
+
+
+$$\mathbf{Var}(x) = \frac{\sum_{i=1}^n (x_{i} - \bar x)^2}{n-1}$$
+
+
+In this equation, $\bar x$ represents 
+the [`<mean>{:dn}`](mean.mdx) of the sample and $n$ the number of data points.  By default, the sample variance is 
+calculated.  If instead, the `population` attribute is specified as "true", the equation 
+becomes: 
+
+
+$$\mathbf{Var}(x) = \frac{\sum_{i=1}^n (x_{i} - \bar x)^2}{n}$$
+
+
+<AttrPropDisplay name='variance'/>
+
+## Examples
+
+### Example: `<variance>{:dn}` of a nested list of numbers
+
+
+```doenet-editor-horiz
+<variance>1 2 3 4 -1</variance>    
+```
+
+```yaml expect
+expect:
+    shows: "3.7"
+```
+
+
+
+The `<variance>{:dn}` component renders the variance of a list of numbers separated by spaces.
+
+
+
+---
+
+### Example: `<variance>{:dn}` of a named list
+
+
+```doenet-editor-horiz
+<list type="number" name="numList">
+  3 5 4 5 4 6
+</list>
+
+<p><m>\mathbf{Var}(x) = <variance>$numList</variance></m></p>  
+```
+
+```yaml expect
+expect:
+    shows: '3, 5, 4, 5, 4, 6 \mathbf{Var}(x) = 1.1'
+```
+
+
+
+The `<variance>{:dn}` component renders the variance of a named `<list>{:dn}` of numbers.
+
+
+
+---
+
+### Example: `<variance>{:dn}` of a user-input list
+
+
+```doenet-editor-horiz
+<p><mathInput name="mi" list>
+  <label>Enter a list of numbers separated by commas</label>
+</mathInput></p>
+
+<p>You've entered:   
+  <list type="number" name="userList">$mi</list>
+</p>
+
+<p>The variance of your list of numbers is = 
+  <variance name="var">$userList</variance>
+</p>  
+```
+
+```yaml expect
+expect:
+    shows: "[] You've entered: ＿ The variance of your list of numbers is = ＿"
+steps:
+    - do: typeMath
+      name: mi
+      value: 1,3,5
+      expect:
+          shows: "[1,3,5] You've entered: 1, 3, 5 The variance of your list of numbers is = 4"
+          references:
+              - { ref: $userList.numItems, value: 3 }
+              - { ref: $var, value: 4 }
+```
+
+
+Since there is no numberInput component, a `<mathInput>{:dn}` with the `list` attribute is used to store a
+user's numerical list: it takes several values separated by commas, where a plain `<mathInput>{:dn}` takes one.
+The input, `$mi`, is the list of values entered, so it is given to a `<list type="number">{:dn}`. The named list is
+then referenced by the `<variance>{:dn}` component to compute the numerical variance.

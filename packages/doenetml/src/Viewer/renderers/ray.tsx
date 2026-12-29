@@ -5,24 +5,30 @@ import useDoenetRenderer, {
 } from "../useDoenetRenderer";
 import { BoardContext, LINE_LAYER_OFFSET } from "./graph";
 import { DocContext } from "../DocViewer";
+import { useSourceNavigation } from "./utils/useSourceNavigation";
 import {
     applyLineFamilyLabelPlacement,
     buildLineFamilyLabelAttributes,
     removeJXGEventHandlers,
     stabilizeInitialLineFamilyLabelPlacement,
+    syncLabelMaskCssStyle,
     syncLabelStrokeColor,
     syncLayer,
     syncLineFamilyVisibility,
     syncLineStrokeStyle,
     syncWithLabelToggle,
 } from "./utils/jsxgraph";
+import {
+    attachLabelHoverHighlight,
+    computeLabelMaskCssStyle,
+} from "./utils/labelMaskStyle";
 import { buildLineLikeAttributes } from "./utils/buildGraphicalAttributes";
 import { JXGLine } from "./jsxgraph-distrib/types";
 import { DraggableGraphicalSVs } from "./utils/graphicalSVs";
 import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
 import { pointerEventToUserCoords } from "./utils/pointerToBoardCoords";
-import { resolveLineColor } from "./utils/styleColors";
+import { resolveLineColor, resolveLabelTextColor } from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import { useDraggableRefs } from "./utils/useDraggableRefs";
 import { useJSXGraphCleanup } from "./utils/useJSXGraphCleanup";
@@ -67,6 +73,7 @@ export default React.memo(function Ray(props: UseDoenetRendererProps) {
     lastThroughpointFromCore.current = SVs.numericalThroughpoint;
 
     const { darkMode } = useContext(DocContext) || {};
+    const sourceNavigation = useSourceNavigation(id);
 
     useBoardPointerTracking(board, dragState);
 
@@ -107,7 +114,10 @@ export default React.memo(function Ray(props: UseDoenetRendererProps) {
             labelPosition: SVs.labelPosition,
             labelHasLatex: SVs.labelHasLatex,
             applyStyleToLabel: SVs.applyStyleToLabel,
+            labelTextColor: resolveLabelTextColor(SVs.labelTextStyle, darkMode),
             lineColor,
+            layer: SVs.layer,
+            maskLabel: SVs.maskLabel,
         });
 
         let through = [
@@ -126,6 +136,7 @@ export default React.memo(function Ray(props: UseDoenetRendererProps) {
         newRayJXG.isDraggable = !fixLocation.current;
 
         attachLineFamilyDragHandlers({
+            sourceNavigation,
             jxg: newRayJXG,
             tag: 0,
             dragState,
@@ -202,6 +213,16 @@ export default React.memo(function Ray(props: UseDoenetRendererProps) {
         });
 
         rayJXG.current = newRayJXG;
+
+        attachLabelHoverHighlight({
+            hoverTargetJXG: newRayJXG,
+            getLabelJXG: () => rayJXG.current?.label,
+            ...computeLabelMaskCssStyle({
+                layer: SVs.layer,
+                masked: SVs.maskLabel,
+            }),
+            board,
+        });
 
         if (SVs.labelForGraph !== "" && newRayJXG.hasLabel) {
             cancelInitialLabelPlacement.current =
@@ -304,7 +325,15 @@ export default React.memo(function Ray(props: UseDoenetRendererProps) {
             rayJXG.current.update();
             if (rayJXG.current.hasLabel && rayJXG.current.label) {
                 const label = rayJXG.current.label;
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, lineColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
+                syncLabelMaskCssStyle(label, SVs.layer, {
+                    maskLabel: SVs.maskLabel,
+                });
 
                 applyLineFamilyLabelPlacement({
                     board,

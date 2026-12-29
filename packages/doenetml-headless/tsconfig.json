@@ -1,0 +1,23 @@
+{
+    "extends": "../../tsconfig.build.json",
+    // Not a composite project: the default core is the cells core through
+    // the core API (`src/defaultCore.ts`), whose source it imports from
+    // `packages/doenetml-worker` and `packages/doenetml-core`, as the
+    // language server's project does.
+    "compilerOptions": {
+        "outDir": "./dist/",
+        "composite": false,
+        "incremental": false,
+        "types": ["node"]
+    },
+    "include": ["./src/**/*.ts"],
+    "exclude": [
+        "./**/*.test.ts",
+        "node_modules",
+        "**/test/",
+        "**/dist/**/*",
+        "./vite.config.ts",
+        "./vitest.config.ts"
+    ],
+    "references": []
+}

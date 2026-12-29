@@ -1,6 +1,22 @@
+import { LIST_ENTRY_ARRAY_PREFIX } from "../utils/listEntryReference";
+import {
+    missingWhileListEntryMissingDefinition,
+    missingWhileSourceMissingDefinition,
+    namesNothingWhileSourceDoesDefinition,
+} from "../utils/missing";
+import {
+    describeReferentVariable,
+    nullMeansMissing,
+} from "../utils/referentDescription";
+import { expressionAttributeDefinitions } from "../utils/expressionAttribute";
 import type Core from "../Core";
+import { reportInternalError } from "../utils/internalErrors";
 import type { ComponentIdx } from "@doenet/utils";
-import { deriveChildResultsFromDefiningChildren } from "./ChildMatcher";
+import {
+    deriveChildResultsFromDefiningChildren,
+    noteReferencedWhole,
+    noteReferencedWholeWithin,
+} from "./ChildMatcher";
 import {
     addChildrenAndRecurseToShadows,
     registerComponent,
@@ -12,10 +28,22 @@ import {
 import { addComponentsToResolver } from "./ResolverAdapter";
 import { createStateVariableDefinitions } from "./StateVariableDefinitionFactory";
 import { initializeComponentStateVariables } from "./StateVariableInitializer";
-import { convertToErrorComponent } from "../utils/dast/errors";
+import { CircularDependencyError } from "./dependencies/CircularDependencyError";
+import {
+    convertToErrorComponent,
+    errorComponentState,
+} from "../utils/dast/errors";
+import { diagnosticCodeFrom } from "../utils/diagnostics";
 import { gatherVariantComponents } from "../utils/variants";
 import { unwrapSource } from "../utils/dast/convertNormalizedDast";
 import { extractCreateComponentIdxMapping } from "../utils/componentIndices";
+import { noteReaderWritable } from "../utils/readerWritable";
+
+// Most components keep no children serialized (only classes with a static
+// `keepChildrenSerialized` do), so they all share one frozen empty array
+// instead of allocating one apiece. Frozen so an accidental in-place
+// mutation throws instead of corrupting every other component.
+const EMPTY_SERIALIZED_CHILDREN: any[] = Object.freeze([]) as any;
 
 /**
  * Builds component instances from serialized DAST. Handles the recursive
@@ -35,6 +63,74 @@ import { extractCreateComponentIdxMapping } from "../utils/componentIndices";
  * `rootNames`, `createComponentIdxMapping`, `errorComponentsToAdd`,
  * `initialAddPhase`) and to dispatch through the other extracted managers.
  */
+
+/**
+ * Whether `serializedComponent`, an `_error`, is a copy of an `_error` that
+ * has been made already, and so reported already: serialized from it
+ * (`originalIdx`), by a reference to it or to something holding it.
+ */
+function isCopyOfReportedError(serializedComponent: any, core: Core): boolean {
+    const originalIdx = serializedComponent.originalIdx;
+    return (
+        originalIdx != undefined &&
+        core._components[originalIdx]?.componentType === "_error"
+    );
+}
+
+/**
+ * The error diagnostic an `_error` component reports, read back off its
+ * `state`: an `_error` built from a coded error (`convertToErrorComponent`)
+ * stays coded, and one built from a bare string stays a bare string.
+ */
+function errorDiagnosticOf(serializedComponent: any) {
+    return {
+        type: "error" as const,
+        message: serializedComponent.state.message,
+        ...diagnosticCodeFrom(serializedComponent.state),
+        position: serializedComponent.position,
+        sourceDoc: serializedComponent.sourceDoc,
+    };
+}
+
+/**
+ * In production, an `_error` made after load, whose error was not reported
+ * at load, is missing instead (DIAGNOSTICS-1.1, `ErrorsAfterLoad`): its error is
+ * reported as a warning, and a blank (`＿`) is shown in its place rather than
+ * an error box, so a reader never sees an error appear. Anything else is
+ * returned as it is.
+ */
+function missingInPlaceOfErrorAfterLoad(
+    serializedComponent: any,
+    core: Core,
+): any {
+    const manager = core.diagnosticsManager;
+    if (
+        serializedComponent.componentType !== "_error" ||
+        manager.errorsAfterLoad !== "warn" ||
+        !manager.loaded ||
+        isCopyOfReportedError(serializedComponent, core)
+    ) {
+        return serializedComponent;
+    }
+    const diagnostic = errorDiagnosticOf(serializedComponent);
+    if (!manager.isErrorAfterLoad(diagnostic)) {
+        return serializedComponent;
+    }
+    // reported as a warning (`DiagnosticsManager._afterLoad`)
+    core.addDiagnostic(diagnostic);
+    return {
+        type: "serialized",
+        componentType: "_missing",
+        componentIdx: serializedComponent.componentIdx,
+        stateId: serializedComponent.stateId,
+        position: serializedComponent.position,
+        sourceDoc: serializedComponent.sourceDoc,
+        attributes: {},
+        doenetAttributes: {},
+        state: {},
+        children: [],
+    };
+}
 
 /**
  * Build a list of ancestor descriptors with `parent` prepended to its own
@@ -84,10 +180,9 @@ export async function addComponents({
     if (!initialAdd) {
         parent = core._components[parentIdx!];
         if (!parent) {
-            core.addDiagnostic({
-                type: "warning",
-                message: `Cannot add children to parent ${parentIdx} as ${parentIdx} does not exist`,
-            });
+            reportInternalError(
+                `Cannot add children to parent ${parentIdx} as ${parentIdx} does not exist`,
+            );
             return [];
         }
 
@@ -103,11 +198,28 @@ export async function addComponents({
             parentIdx: parentIdx!,
         });
     }
+    // Wall-clock phase timings of the initial document build, published as
+    // `core.loadPhaseTimings` for the performance harness
+    // (Doenet/DoenetML#2026, #2126). Diagnostic only.
+    // Only the initial build reads the clock; a later structural add skips it.
+    const phaseTimings: Record<string, number> = {};
+    const loadStart = initialAdd ? performance.now() : 0;
+    let phaseStart = loadStart;
+    /** Add the time since the previous mark to `phaseTimings[name]`. */
+    function markPhase(name: string) {
+        if (!initialAdd) {
+            return;
+        }
+        const now = performance.now();
+        phaseTimings[name] = (phaseTimings[name] ?? 0) + now - phaseStart;
+        phaseStart = now;
+    }
     let createResult = await createIsolatedComponents({
         core,
         serializedComponents,
         ancestors,
     });
+    markPhase("createIsolatedComponents");
     if (!initialAdd) {
         core.parameterStack.pop();
     }
@@ -126,16 +238,21 @@ export async function addComponents({
         }
         core.document = newComponents[0];
 
-        await _expandAllCompositesBothPasses(core);
+        phaseStart = performance.now();
+        await _expandAllCompositesBothPasses(core, phaseTimings);
+        phaseStart = performance.now();
         await _drainStateVariablesToEvaluate(core);
+        markPhase("drainStateVariablesToEvaluate");
 
         await addQueuedErrorComponentsFromStateVariables({ core });
 
         await core.replacementChangesFromCompositesToUpdate();
+        markPhase("errorsAndReplacementChanges");
 
         let results = await core.initializeRenderedComponentInstruction(
             core.document,
         );
+        markPhase("initializeRenderedComponentInstruction");
 
         if (core.errorComponentsToAdd.length > 0) {
             await addQueuedErrorComponentsFromStateVariables({ core });
@@ -143,10 +260,12 @@ export async function addComponents({
             // Adding queued _error components can touch composites and alter
             // what needs to be rendered from the document root.
             await core.replacementChangesFromCompositesToUpdate();
+            markPhase("errorsAndReplacementChanges");
 
             results = await core.initializeRenderedComponentInstruction(
                 core.document,
             );
+            markPhase("initializeRenderedComponentInstruction");
         }
 
         core.documentRendererInstructions = results.componentToRender;
@@ -177,9 +296,15 @@ export async function addComponents({
         // if so, make replacement changes and update renderer instructions again
         // TODO: should we check for child results earlier so we don't have to check them
         // when updating renderer instructions?
+        markPhase("callUpdateRenderers");
         await _drainCompositesToUpdateReplacements(core);
+        markPhase("drainCompositesToUpdateReplacements");
 
         await core.processStateVariableTriggers(true);
+        markPhase("processStateVariableTriggers");
+
+        phaseTimings.total = performance.now() - loadStart;
+        core.loadPhaseTimings = phaseTimings;
     } else {
         if (parent === undefined) {
             throw Error("Must specify parent when adding components.");
@@ -228,6 +353,23 @@ export async function addComponents({
 }
 
 /**
+ * The components a component being made is made in, for a cycle found
+ * before it exists: the composite it is made by, and its parent
+ * (`CircularDependencyError.componentIndices`).
+ */
+function madeIn(ancestors: any, componentsReplacementOf: any): number[] {
+    const found: number[] = [];
+    if (componentsReplacementOf?.componentIdx !== undefined) {
+        found.push(componentsReplacementOf.componentIdx);
+    }
+    const parentIdx = ancestors?.[0]?.componentIdx;
+    if (parentIdx !== undefined) {
+        found.push(parentIdx);
+    }
+    return found;
+}
+
+/**
  * Walks `serializedComponents` and produces matching live component
  * instances without splicing them into any parent's defining-children
  * list — used for replacements, attribute components, error components,
@@ -264,6 +406,11 @@ export async function createIsolatedComponents({
             continue;
         }
 
+        serializedComponent = missingInPlaceOfErrorAfterLoad(
+            serializedComponent,
+            core,
+        );
+
         let componentClass =
             core.componentInfoObjects.allComponentClasses[
                 serializedComponent.componentType
@@ -291,6 +438,9 @@ export async function createIsolatedComponents({
                 ];
         }
 
+        componentClass =
+            componentClass.classForSerializedComponent(serializedComponent);
+
         if (!serializedComponent.doenetAttributes) {
             serializedComponent.doenetAttributes = {};
         }
@@ -300,6 +450,17 @@ export async function createIsolatedComponents({
             console.log(serializedComponent);
             throw Error("Found a serialized component without a componentIdx");
         }
+
+        noteReaderWritable(
+            serializedComponent,
+            componentIdx,
+            core.readerWritable,
+            core.readerPlaced,
+        );
+        noteReferencedWhole(
+            serializedComponent,
+            core.componentsReferencedWhole,
+        );
 
         const createResult = await createChildrenThenComponent({
             core,
@@ -360,8 +521,14 @@ export async function createChildrenThenComponent({
     }
 
     if (core._components[componentIdx] !== undefined) {
-        console.log(core._components[componentIdx], serializedComponent);
-        throw Error(`Found a duplicate componentIdx: ${componentIdx}`);
+        // Name the two components rather than logging them: a component
+        // prints its class, ancestors, shared parameters and random number
+        // generators, which once made two passing tests write about 195,000
+        // lines into a CI log (#2475).
+        const existing = core._components[componentIdx];
+        throw Error(
+            `Found a duplicate componentIdx: ${componentIdx}, held by a <${existing?.componentType}> while making a <${serializedComponent.componentType}>`,
+        );
     }
 
     const serializedChildren = serializedComponent.children;
@@ -430,6 +597,12 @@ export async function createChildrenThenComponent({
                 childrenAddressed.add(Number(ind));
                 childrenToRemainSerialized.push(serializedChildren[ind]);
             }
+            // Not made now (a case not shown), but references in them count
+            // (`ChildMatcher.ts`, `definedToBeReferenced`)
+            noteReferencedWholeWithin(
+                childrenToRemainSerialized,
+                core.componentsReferencedWhole,
+            );
 
             const childrenToCreate: any[] = [];
             for (const [ind, child] of serializedChildren.entries() as Iterable<
@@ -503,13 +676,30 @@ export async function createChildrenThenComponent({
                     attributes[attrName] = {
                         component: attrResult.components[0],
                     };
+                    if (attribute.authoredComponent) {
+                        // what was written in place of a value a
+                        // `copyWithState` kept (`authoredComponent` in
+                        // `Copy.js`), which a `copy` of it is given
+                        attributes[attrName].authoredComponent =
+                            structuredClone(attribute.authoredComponent);
+                    }
                 } catch (e: any) {
                     console.error(e);
                     if (e.message.includes("Circular dependency")) {
-                        throw Error(
+                        throw new CircularDependencyError(
                             core.dependencies.getCircularDependencyMessage([
                                 serializedComponent,
                             ]),
+                            [
+                                ...(e instanceof CircularDependencyError
+                                    ? e.componentIndices
+                                    : []),
+                                serializedComponent.componentIdx,
+                                ...madeIn(ancestors, componentsReplacementOf),
+                            ],
+                            e instanceof CircularDependencyError
+                                ? e.stateVariables
+                                : [],
                         );
                     } else {
                         throw e;
@@ -578,21 +768,38 @@ export async function createChildrenThenComponent({
             unresolvedPath: refResolution.unresolvedPath,
             originalPath,
             nodesInResolvedPath: refResolution.nodesInResolvedPath,
+            ...(refResolution.standIn
+                ? { standIn: refResolution.standIn }
+                : {}),
+            ...(refResolution.responseSlot
+                ? { responseSlot: refResolution.responseSlot }
+                : {}),
         };
     }
 
     if (serializedComponent.componentType === "_error") {
         lastErrorMessage = serializedComponent.state.message;
 
-        core.addDiagnostic({
-            type: "error",
-            message: serializedComponent.state.message,
-            position: serializedComponent.position,
-            sourceDoc: serializedComponent.sourceDoc,
-        });
+        // This is where an `_error` component becomes an error *diagnostic* —
+        // the one place the two representations meet. Anything the component
+        // isn't carrying is lost to the main thread, which is why the code and
+        // its arguments are read back off `state` here: an `_error` built from
+        // a coded error (`convertToErrorComponent`) stays coded, and one built
+        // from a bare string stays a bare string.
+        //
+        // A copy of an `_error` that exists already (`$m`, `<math
+        // extend="$m"/>` or `copy="$m"` of an `m` in error, or of something
+        // holding one) reports nothing: the error was reported once, where
+        // the author wrote its cause, and the copy only shows it again
+        // (DIAGNOSTICS-2.4, #2449).
+        if (!isCopyOfReportedError(serializedComponent, core)) {
+            core.addDiagnostic(errorDiagnosticOf(serializedComponent));
+        }
     } else if (
         lastErrorMessageFromAttribute ||
-        (lastErrorMessage && !componentClass.canDisplayChildErrors)
+        (lastErrorMessage &&
+            !componentClass.canDisplayChildErrors &&
+            !componentClass.leavesOutChildErrors)
     ) {
         // We have to deal with two special cases where errors wouldn't be displayed:
         // 1. there is an error message from an attribute, or
@@ -619,20 +826,32 @@ export async function createChildrenThenComponent({
         for (const idxStr in serializedComponent.downstreamDependencies) {
             const idx = Number(idxStr);
             if (idx === componentIdx) {
-                throw Error(
+                throw new CircularDependencyError(
                     core.dependencies.getCircularDependencyMessage([
                         serializedComponent,
                     ]),
+                    // not made yet: what it is made in stands for it
+                    // (`blameLoadCycle`)
+                    [
+                        serializedComponent.componentIdx,
+                        ...madeIn(ancestors, componentsReplacementOf),
+                    ],
                 );
             }
             if (core._components[idx]) {
                 prescribedDependencies[idx] =
                     serializedComponent.downstreamDependencies[idx];
             } else {
-                throw Error(
+                throw new CircularDependencyError(
                     core.dependencies.getCircularDependencyMessage([
                         serializedComponent,
                     ]),
+                    // not made yet: what it is made in stands for it
+                    // (`blameLoadCycle`)
+                    [
+                        serializedComponent.componentIdx,
+                        ...madeIn(ancestors, componentsReplacementOf),
+                    ],
                 );
             }
         }
@@ -657,12 +876,17 @@ export async function createChildrenThenComponent({
     const newComponent = new componentClass({
         componentIdx,
         stateId,
-        rootName:
-            core.rootNames?.[componentIdx] ?? "_id_" + componentIdx.toString(),
+        // A component with no root name is named on events by its
+        // `stateId`, which is the same on every load of the document with the
+        // same saved state, where its index is not (SAVING-2.5)
+        rootName: core.rootNames?.[componentIdx] ?? stateId,
         ancestors,
         definingChildren,
         stateVariableDefinitions,
-        serializedChildren: childrenToRemainSerialized,
+        serializedChildren:
+            childrenToRemainSerialized.length > 0
+                ? childrenToRemainSerialized
+                : EMPTY_SERIALIZED_CHILDREN,
         serializedComponent,
         attributes,
         componentInfoObjects: core.componentInfoObjects,
@@ -679,6 +903,10 @@ export async function createChildrenThenComponent({
 
     if (componentsReplacementOf) {
         newComponent.replacementOf = componentsReplacementOf;
+        // the component it was copied from (`originalIdx`), such as what is
+        // written in a repeat's template, so a cycle through it found at load
+        // is blamed where the author wrote it (`blameLoadCycle`)
+        newComponent.madeFromIdx = serializedComponent.originalIdx;
     }
 
     if (serializedComponent.adaptedFrom) {
@@ -705,6 +933,100 @@ export async function createChildrenThenComponent({
                 }
 
                 const shadowedComponent = core._components[idx];
+                const propertyCanBeNull =
+                    typeof shadowInfo.propVariable === "string" &&
+                    !shadowedComponent.state.entriesMissing &&
+                    nullMeansMissing(
+                        shadowedComponent.state[shadowInfo.propVariable],
+                    ) &&
+                    !shadowedComponent.state[shadowInfo.propVariable].isArray &&
+                    !shadowedComponent.state[shadowInfo.propVariable]
+                        .isArrayEntry;
+                if (
+                    shadowInfo.propVariable !== undefined &&
+                    (shadowedComponent.canBecomeMissing || propertyCanBeNull) &&
+                    !newComponent.isMissing &&
+                    !newComponent.doenetAttributes.missingWhileEntryEmpty
+                ) {
+                    // A property of a component that can be missing for a
+                    // while is missing while it is (REFERENCES-1.1):
+                    // `<number extend="$n.value"/>` of
+                    // `<number name="n">$l[$i]</number>`. So is one that
+                    // holds `null` for no value, while it does, though it had
+                    // a value when the tag was made (VALUES-2.3, #2544):
+                    // `<math extend="$im.aspectRatio"/>` once the image's
+                    // aspect ratio is cleared.
+                    newComponent.doenetAttributes.missingWhileSourceMissing = true;
+                    newComponent.state.valueMissing =
+                        missingWhileSourceMissingDefinition(
+                            idx,
+                            propertyCanBeNull
+                                ? shadowInfo.propVariable
+                                : undefined,
+                        );
+                    if (shadowedComponent.canBecomeMissing) {
+                        // It names nothing while its source holds only
+                        // missing content, so a shape whose point it is is
+                        // missing (`<circle center="$(c.center)"/>` of
+                        // `<circle name="c">$nothing</circle>`, #2596),
+                        // without reading whether its source is missing,
+                        // which for a vector whose `head` is its own
+                        // `tail` would read the vector again.
+                        newComponent.state.namesNothing =
+                            namesNothingWhileSourceDoesDefinition(
+                                idx,
+                                Boolean(
+                                    shadowedComponent.constructor
+                                        .missingWhenContentMissing,
+                                ),
+                            );
+                    }
+                } else if (
+                    shadowInfo.propVariable !== undefined &&
+                    shadowedComponent.state.entriesMissing &&
+                    !newComponent.isMissing &&
+                    !newComponent.doenetAttributes.missingWhileEntryEmpty
+                ) {
+                    // An entry of a list that is a blank entry is missing
+                    // while it is (VALUES-2.3, #2461): `<number extend="$a[1]"/>`
+                    // of `<numberList name="a">$l[5] 2</numberList>`.
+                    const position = describeReferentVariable(
+                        shadowedComponent,
+                        shadowInfo.propVariable,
+                    )?.listEntryPosition;
+                    if (position !== undefined) {
+                        newComponent.doenetAttributes.missingWhileListEntryMissing = true;
+                        newComponent.state.valueMissing =
+                            missingWhileListEntryMissingDefinition(
+                                idx,
+                                position,
+                            );
+                        // It names a blank entry, as a reference that names
+                        // nothing does (`contentNamesNothing`), so a point
+                        // holding it alone is missing (`<point>$pl[2]</point>`,
+                        // #2544) without reading through it to its source.
+                        newComponent.state.namesNothing =
+                            missingWhileListEntryMissingDefinition(
+                                idx,
+                                position,
+                                "namesNothing",
+                            );
+                    }
+                }
+                if (
+                    typeof shadowInfo.propVariable === "string" &&
+                    shadowInfo.propVariable.startsWith(
+                        LIST_ENTRY_ARRAY_PREFIX,
+                    ) &&
+                    shadowedComponent.state.entriesMissing &&
+                    newComponent.state.entriesMissing
+                ) {
+                    // A list of a property of every entry of a list whose
+                    // entries can be blank (`$pl.y`) has a blank entry where
+                    // that list does (VALUES-2.3, #2525; `entriesMissing` in
+                    // `AuthoredValueList`).
+                    newComponent.doenetAttributes.entriesMissingFromSource = true;
+                }
                 if (!shadowedComponent.shadowedBy) {
                     shadowedComponent.shadowedBy = [];
                 }
@@ -743,6 +1065,9 @@ export async function createChildrenThenComponent({
     if (serializedComponent.unlinkedCopySource) {
         newComponent.unlinkedCopySource =
             serializedComponent.unlinkedCopySource;
+        if (serializedComponent.unlinkedCopyWithoutReaderState) {
+            newComponent.unlinkedCopyWithoutReaderState = true;
+        }
     }
 
     await deriveChildResultsFromDefiningChildren({
@@ -751,9 +1076,22 @@ export async function createChildrenThenComponent({
         expandComposites: false,
     });
 
+    // the state variables of each attribute held as text and references
+    // (`expressionAttribute.js`), which are the component's own
+    for (const attribute of Object.values<any>(newComponent.attributes ?? {})) {
+        if (attribute?.type === "expression") {
+            Object.assign(
+                newComponent.state,
+                expressionAttributeDefinitions(attribute),
+            );
+        }
+    }
+
     await initializeComponentStateVariables({ core, component: newComponent });
 
-    await core.dependencies.setUpComponentDependencies(newComponent);
+    // Per-state-variable dependencies are built on demand at first
+    // resolution attempt; only the per-component map slots are created here.
+    core.dependencies.createComponentDependencySlots(newComponent);
 
     const variablesChanged =
         await core.dependencies.checkForDependenciesOnNewComponent(
@@ -772,8 +1110,19 @@ export async function createChildrenThenComponent({
         componentIdx,
     });
 
-    await core.dependencies.resolveStateVariablesIfReady({
-        component: newComponent,
+    // an edit not entered it was made with, from saved state or carried by a
+    // `copyWithState`, is committed once the update is over (SAVING-2.4)
+    if (componentClass.holdsUnenteredEdit) {
+        core.inputsToCommit.add(componentIdx);
+    }
+
+    // Other components' dependencies may be blocked on this component's
+    // identity, so that resolution stays eager. The former per-state-variable
+    // resolve pass is gone: state variables now resolve on first demand.
+    await core.dependencies.resolveIfReady({
+        componentIdx,
+        type: "componentIdentity",
+        expandComposites: false,
     });
 
     core.recordStateVariablesMustEvaluate(componentIdx);
@@ -782,9 +1131,33 @@ export async function createChildrenThenComponent({
 
     core.parameterStack.pop();
 
-    const results = { newComponent: newComponent, lastErrorMessage };
+    // A component that leaves out a child in error (a `<graph>`, a
+    // `<point>`, `leavesOutChildErrors`) is made without it, so the error
+    // goes no further up (DIAGNOSTICS-2.5).
+    const results = {
+        newComponent: newComponent,
+        lastErrorMessage:
+            componentClass.leavesOutChildErrors &&
+            newComponent.componentType !== "_error"
+                ? ""
+                : lastErrorMessage,
+    };
 
     return results;
+}
+
+/**
+ * The mark left on a state variable restored from saved state
+ * (`justUpdatedForNewComponent`), which tells its definition whether it was
+ * restored as the document loaded (`"atLoad"`) or into a component made
+ * later (`"afterLoad"`), such as one in a case shown again or shown for the
+ * first time since a reload. A value saved while its component was withheld
+ * was not kept up to date with what it is computed from (#2325), so a
+ * definition that keeps a restored value instead of recomputing it can keep
+ * it only at load.
+ */
+function restoredFlag(core: Core) {
+    return core.initialAddPhase ? "atLoad" : "afterLoad";
 }
 
 /**
@@ -803,7 +1176,42 @@ export async function checkForStateVariablesUpdatesForNewComponent({
 }) {
     let comp = core._components[componentIdx];
     const stateId = comp.stateId;
+    const savedType =
+        core.cumulativeStateVariableChanges?.__componentTypes?.[stateId];
+    if (
+        savedType !== undefined &&
+        savedType !== comp.componentType &&
+        stateId in core.updateInfo.stateVariableUpdatesForMissingComponents
+    ) {
+        // Saved from a component of another type that had the `stateId`
+        // (one a copy of a `<collect>` made before the reader changed what
+        // it collects), whose values this one could not take (SAVING-2.1,
+        // DIAGNOSTICS-2.5): it starts from its own default, and the entry is dropped.
+        delete core.updateInfo.stateVariableUpdatesForMissingComponents[
+            stateId
+        ];
+        delete core.cumulativeStateVariableChanges[stateId];
+        delete core.cumulativeStateVariableChanges.__componentTypes[stateId];
+        core.readerTouchedStateIds.delete(stateId);
+    }
     if (stateId in core.updateInfo.stateVariableUpdatesForMissingComponents) {
+        // A list component (`ValueListComponent`) saves the values written
+        // to its entries in an array sized by its values, so restoring them
+        // evaluates the values. A sampler that is told its values were just
+        // restored keeps them rather than drawing again, so it is told
+        // before they are evaluated.
+        if (
+            comp.constructor.processWhenJustUpdatedForNewComponent &&
+            comp.constructor.listEntryComponentType !== undefined
+        ) {
+            for (const vName in core.updateInfo
+                .stateVariableUpdatesForMissingComponents[stateId]) {
+                if (comp.state[vName]) {
+                    comp.state[vName].justUpdatedForNewComponent =
+                        restoredFlag(core);
+                }
+            }
+        }
         let result = await core.processNewStateVariableValues(
             {
                 [componentIdx]:
@@ -832,7 +1240,8 @@ export async function checkForStateVariablesUpdatesForNewComponent({
                         componentIdx,
                         stateVariable: vName,
                     });
-                    comp.state[vName].justUpdatedForNewComponent = true;
+                    comp.state[vName].justUpdatedForNewComponent =
+                        restoredFlag(core);
                     if (result.foundIgnore) {
                         // This is a kludge
                         // The only case so far with ignored children is that Math ignores strings
@@ -931,7 +1340,14 @@ export async function addQueuedErrorComponentsFromStateVariables({
                 type: "serialized",
                 componentType: "_error",
                 componentIdx: core._components.length,
-                state: { message: errorInfo.message },
+                // `errorInfo` is the diagnostic record itself, spread by
+                // `StateVariableEvaluator`, so a coded one arrives here with
+                // its code. This record has already reached `addDiagnostic`,
+                // so nothing downstream depends on the copy — it is kept so
+                // that an `_error` built here holds the same thing one built
+                // by `convertToErrorComponent` does, and so that making these
+                // keys `forRenderer` later needs no second pass.
+                state: errorComponentState(errorInfo.message, errorInfo),
                 position: errorInfo.position,
                 sourceDoc: errorInfo.sourceDoc,
                 children: [],
@@ -977,9 +1393,22 @@ export async function addQueuedErrorComponentsFromStateVariables({
  * pending. Both branches of `addComponents` need this sequence after
  * mutating the tree.
  */
-async function _expandAllCompositesBothPasses(core: Core) {
+async function _expandAllCompositesBothPasses(
+    core: Core,
+    phaseTimings?: Record<string, number>,
+) {
+    const t0 = phaseTimings ? performance.now() : 0;
     await expandAllComposites({ core, component: core.document });
+    const t1 = phaseTimings ? performance.now() : 0;
     await expandAllComposites({ core, component: core.document, force: true });
+    if (phaseTimings) {
+        phaseTimings["expandAllComposites.pass1"] =
+            (phaseTimings["expandAllComposites.pass1"] ?? 0) + t1 - t0;
+        phaseTimings["expandAllComposites.pass2"] =
+            (phaseTimings["expandAllComposites.pass2"] ?? 0) +
+            performance.now() -
+            t1;
+    }
 }
 
 /**

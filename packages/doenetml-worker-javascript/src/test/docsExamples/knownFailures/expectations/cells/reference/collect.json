@@ -1,0 +1,12 @@
+{
+    "reference/collect.mdx#3bea1b015a": {
+        "ref": "#3798",
+        "reason": "no info at load at a count a reader enters",
+        "fails": ["no info at \"to=\\\"$n\\\"\""]
+    },
+    "reference/collect.mdx#f97b8f1e44": {
+        "ref": "#3798",
+        "reason": "no info at load at a count a reader enters",
+        "fails": ["no info at \"to=\\\"$n\\\"\""]
+    }
+}

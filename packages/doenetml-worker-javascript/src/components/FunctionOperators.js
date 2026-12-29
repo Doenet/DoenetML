@@ -1,7 +1,9 @@
 import FunctionBaseOperator from "./abstract/FunctionBaseOperator";
 import me from "math-expressions";
 import { vectorOperators, functionOperatorDefinitions } from "@doenet/utils";
-import { returnNVariables } from "../utils/math";
+import { isValidVariable, returnNVariables } from "../utils/math";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 
 export class ClampFunction extends FunctionBaseOperator {
     static componentType = "clampFunction";
@@ -189,11 +191,13 @@ export class Derivative extends FunctionBaseOperator {
         attributes.derivVariables = {
             createComponentOfType: "_variableNameList",
             description: "Names of variables to differentiate with respect to.",
+            replacesOnReference: ["derivVariable"],
         };
         attributes.derivVariable = {
             createComponentOfType: "_variableName",
             description:
                 "Name of the variable to differentiate with respect to.",
+            replacesOnReference: ["derivVariables"],
         };
 
         return attributes;
@@ -267,7 +271,14 @@ export class Derivative extends FunctionBaseOperator {
                     },
                 };
 
-                if (!stateValues.haveFunctionChild) {
+                if (stateValues.haveFunctionChild) {
+                    // decided with the number of inputs, so reported when
+                    // the derivative is made
+                    dependencies.variablesDropInputs = {
+                        dependencyType: "stateVariable",
+                        variableName: "variablesDropInputs",
+                    };
+                } else {
                     dependencies.derivVariablesAttr = {
                         dependencyType: "attributeComponent",
                         attributeName: "derivVariables",
@@ -323,6 +334,76 @@ export class Derivative extends FunctionBaseOperator {
             },
         };
 
+        // The warning that `variables` drops some of the function's
+        // variables (`droppedVariablesDiagnostic`), decided where they are
+        // written: a copy (`$d`, `extend`, `copy`, `$$d(1, 2)`'s function)
+        // reports nothing more unless its own tag writes them (DIAGNOSTICS-2.4).
+        stateVariableDefinitions.variablesDropInputs = {
+            returnDependencies: () => ({
+                numInputsAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "numInputs",
+                },
+                variablesAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "variables",
+                    variableNames: ["variables"],
+                    dontRecurseToShadowsIfHaveAttribute: "variable",
+                },
+                variableAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "variable",
+                    variableNames: ["value"],
+                    dontRecurseToShadowsIfHaveAttribute: "variables",
+                },
+                functionChild: {
+                    dependencyType: "child",
+                    childGroups: ["functions"],
+                    variableNames: ["variables"],
+                },
+                derivVariablesAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "derivVariables",
+                },
+                derivVariableAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "derivVariable",
+                },
+                // a copy, linked or not (`$d`, `copy="$d"`), shows its
+                // source's variables, which the source reports (DIAGNOSTICS-2.4),
+                // unless its tag writes its own
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                },
+                // the tag as written, to quote the attribute (DIAGNOSTICS-2.3)
+                doenetML: {
+                    dependencyType: "doenetML",
+                },
+                // whether the DoenetML decides both counts (DIAGNOSTICS-2.2), asked
+                // of their dimension, as a drag changes a function's
+                // values, not how many inputs it has
+                countsDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["variables", "variable"],
+                    childGroups: ["functions"],
+                    dimension: true,
+                },
+            }),
+            definition({ dependencyValues }) {
+                const conditionDiagnostics =
+                    droppedVariablesDiagnostic(dependencyValues);
+                return {
+                    setValue: {
+                        variablesDropInputs: conditionDiagnostics.length > 0,
+                    },
+                    conditionDiagnostics,
+                };
+            },
+        };
+
         stateVariableDefinitions.variables = {
             description: "Names of the input variables.",
             isArray: true,
@@ -341,7 +422,7 @@ export class Derivative extends FunctionBaseOperator {
                 return [dependencyValues.numInputs];
             },
             stateVariablesDeterminingDependencies: ["haveFunctionChild"],
-            returnArrayDependenciesByKey({ arrayKeys, stateValues }) {
+            returnArrayDependenciesByKey({ stateValues }) {
                 let globalDependencies = {
                     variablesAttr: {
                         dependencyType: "attributeComponent",
@@ -369,20 +450,12 @@ export class Derivative extends FunctionBaseOperator {
                     },
                 };
 
-                let dependenciesByKey = {};
-
                 if (stateValues.haveFunctionChild) {
-                    for (let arrayKey of arrayKeys) {
-                        dependenciesByKey[arrayKey] = {
-                            functionChild: {
-                                dependencyType: "child",
-                                childGroups: ["functions"],
-                                variableNames: [
-                                    "variable" + (Number(arrayKey) + 1),
-                                ],
-                            },
-                        };
-                    }
+                    globalDependencies.functionChild = {
+                        dependencyType: "child",
+                        childGroups: ["functions"],
+                        variableNames: ["variables"],
+                    };
                 } else {
                     globalDependencies.derivVariablesAttr = {
                         dependencyType: "attributeComponent",
@@ -398,13 +471,11 @@ export class Derivative extends FunctionBaseOperator {
                     };
                 }
 
-                return { globalDependencies, dependenciesByKey };
+                return { globalDependencies };
             },
             arrayDefinitionByKey({
                 globalDependencyValues,
-                dependencyValuesByKey,
                 arraySize,
-                arrayKeys,
                 usedDefault,
             }) {
                 if (
@@ -429,16 +500,19 @@ export class Derivative extends FunctionBaseOperator {
                         },
                     };
                 } else if (globalDependencyValues.haveFunctionChild) {
-                    let variables = {};
-                    for (let arrayKey of arrayKeys) {
-                        variables[arrayKey] =
-                            dependencyValuesByKey[
-                                arrayKey
-                            ].functionChild[0].stateValues[
-                                "variable" + (Number(arrayKey) + 1)
-                            ];
-                    }
-                    return { setValue: { variables } };
+                    // This function's numInputs can be larger than the
+                    // child's (e.g., when set by a numInputs attribute).
+                    // Inputs the child doesn't have get default names that
+                    // differ from the child's variables.
+                    return {
+                        setValue: {
+                            variables: returnNVariables(
+                                arraySize[0],
+                                globalDependencyValues.functionChild[0]
+                                    .stateValues.variables,
+                            ),
+                        },
+                    };
                 } else if (
                     globalDependencyValues.derivVariablesAttr !== null ||
                     globalDependencyValues.derivVariableAttr !== null
@@ -609,48 +683,58 @@ export class Derivative extends FunctionBaseOperator {
                 return {
                     setValue: {
                         formulaOperator: function (formula) {
-                            let formulaIsVectorValued =
-                                Array.isArray(formula.tree) &&
-                                vectorOperators.includes(formula.tree[0]);
-
-                            let value = formula.subscripts_to_strings();
-
-                            if (formulaIsVectorValued) {
-                                let nComponents = formula.tree.length - 1;
-                                let derivComps = [];
-                                for (let comp = 0; comp < nComponents; comp++) {
-                                    let valComp = value.get_component(comp);
-                                    for (let variable of dependencyValues.derivVariables) {
-                                        valComp = valComp
-                                            .normalize_applied_functions()
-                                            .derivative(
-                                                variable.subscripts_to_strings()
-                                                    .tree,
-                                            );
-                                    }
-                                    derivComps.push(valComp.tree);
-                                }
-
-                                value = me.fromAst([
-                                    value.tree[0],
-                                    ...derivComps,
-                                ]);
-                            } else {
-                                for (let variable of dependencyValues.derivVariables) {
-                                    value = value
-                                        .normalize_applied_functions()
-                                        .derivative(
-                                            variable.subscripts_to_strings()
-                                                .tree,
-                                        );
-                                }
+                            // `derivative` throws on a formula it cannot
+                            // differentiate symbolically -- a tuple raises
+                            // "Operator tuple not implemented for conversion to
+                            // mathjs". Reachable from `<derivative>` of a
+                            // `<function>` whose sugar folded a math child and
+                            // a multi-valued child into one formula, so the
+                            // derivative is nothing rather than the whole
+                            // document being nothing (#1876).
+                            try {
+                                return derivativeOfFormula(
+                                    formula,
+                                    dependencyValues.derivVariables,
+                                );
+                            } catch (e) {
+                                return me.fromAst("＿");
                             }
-                            return value.strings_to_subscripts();
                         },
                     },
                 };
             },
         };
+
+        function derivativeOfFormula(formula, derivVariables) {
+            let formulaIsVectorValued =
+                Array.isArray(formula.tree) &&
+                vectorOperators.includes(formula.tree[0]);
+
+            let value = formula.subscripts_to_strings();
+
+            if (formulaIsVectorValued) {
+                let nComponents = formula.tree.length - 1;
+                let derivComps = [];
+                for (let comp = 0; comp < nComponents; comp++) {
+                    let valComp = value.get_component(comp);
+                    for (let variable of derivVariables) {
+                        valComp = valComp
+                            .normalize_applied_functions()
+                            .derivative(variable.subscripts_to_strings().tree);
+                    }
+                    derivComps.push(valComp.tree);
+                }
+
+                value = me.fromAst([value.tree[0], ...derivComps]);
+            } else {
+                for (let variable of derivVariables) {
+                    value = value
+                        .normalize_applied_functions()
+                        .derivative(variable.subscripts_to_strings().tree);
+                }
+            }
+            return value.strings_to_subscripts();
+        }
 
         stateVariableDefinitions.numericalFunctionOperator = {
             returnDependencies: () => ({
@@ -787,4 +871,130 @@ export class Derivative extends FunctionBaseOperator {
 
         return stateVariableDefinitions;
     }
+}
+
+/**
+ * The warning that `variables` (or `variable`) on a `<derivative>` of a
+ * function drops some of the function's variables (`doenet-w0251`, DIAGNOSTICS-2.1):
+ * written there, it sets the derivative's variables, replacing the
+ * function's, so `variable="a"` of `f(a, b)` makes a function of `a` alone,
+ * and `$$d(1, 2)` a blank. It suggests `derivVariable`, which differentiates
+ * with respect to a variable and keeps the function's, or, with
+ * `derivVariables` written, leaving `variables` out. Not for a blank
+ * variable, and not on a copy whose tag writes no variables of its own,
+ * whose source reports them. Only for a function (a `<function>`, or a reference to
+ * one), not a formula written in the derivative, and only when the
+ * derivative has fewer variables than the function: renaming or reordering
+ * them (`variables="q"` of `f(x)`) gives nothing. A warning when the DoenetML
+ * decides both counts, an info when a value decides either (DIAGNOSTICS-2.2).
+ */
+function droppedVariablesDiagnostic(dependencyValues) {
+    const functionChild = dependencyValues.functionChild?.[0];
+    if (
+        !functionChild ||
+        ((dependencyValues.shadowSource != null ||
+            dependencyValues.unlinkedCopySource != null) &&
+            !writesVariables(dependencyValues.doenetML)) ||
+        dependencyValues.numInputsAttr !== null ||
+        (dependencyValues.variablesAttr === null &&
+            dependencyValues.variableAttr === null)
+    ) {
+        return [];
+    }
+    const written =
+        dependencyValues.variablesAttr?.stateValues.variables ??
+        (dependencyValues.variableAttr
+            ? [dependencyValues.variableAttr.stateValues.value]
+            : []);
+    const name = (variable) =>
+        variable?.subscripts_to_strings
+            ? variable.toString()
+            : String(variable);
+    const key = (variable) =>
+        variable?.subscripts_to_strings
+            ? JSON.stringify(variable.subscripts_to_strings().tree)
+            : String(variable);
+    const functionVariables = functionChild.stateValues.variables ?? [];
+    // its number of inputs, as `numInputs` decides it
+    if (!(Math.max(1, written.length) < functionVariables.length)) {
+        return [];
+    }
+    const writtenKeys = new Set(written.map(key));
+    const dropped = functionVariables.filter(
+        (variable) => !writtenKeys.has(key(variable)),
+    );
+    // A variable that is a blank (`variables="$mi"` of an empty or
+    // invalid entry) is not given yet, and is not named in a message
+    // (DIAGNOSTICS-2.3, VALUES-1.2); the count is not the one meant, as `<evaluate>`
+    // leaves its argument count then.
+    if (
+        written.length === 0 ||
+        dropped.length === 0 ||
+        !written.every((variable) => isValidVariable(variable))
+    ) {
+        return [];
+    }
+    const attribute =
+        dependencyValues.variablesAttr !== null ? "variables" : "variable";
+    const derivVariablesWritten =
+        dependencyValues.derivVariablesAttr !== null ||
+        dependencyValues.derivVariableAttr !== null;
+    return [
+        codedDiagnostic({
+            type: levelFromSource(dependencyValues.countsDecidedByDoenetML),
+            code: "doenet-w0251",
+            args: {
+                attribute: attributeAsWritten(
+                    dependencyValues.doenetML,
+                    attribute,
+                    written.map(name).join(" "),
+                ),
+                kept: {
+                    list: written.map((variable) => `\`${name(variable)}\``),
+                    type: "conjunction",
+                },
+                dropped: {
+                    list: dropped.map((variable) => `\`${name(variable)}\``),
+                    type: "conjunction",
+                },
+                // with no `derivVariables` written, the derivative is with
+                // respect to the first variable written, which
+                // `derivVariable` keeps, also one the function doesn't
+                // have (leaving out `variable` would differentiate with
+                // respect to the function's first instead)
+                suggest: derivVariablesWritten ? "leaveOut" : "derivVariable",
+                first: name(written[0]),
+                name: attribute,
+            },
+        }),
+    ];
+}
+
+/** The opening tag `doenetML` is written with, if it is a tag. */
+function openingTagOf(doenetML) {
+    const text = typeof doenetML === "string" ? doenetML : "";
+    return /^\s*<[^>]*>/.exec(text)?.[0] ?? "";
+}
+
+/**
+ * Whether the tag `doenetML` writes `variables` or `variable` itself (a
+ * copy, `<derivative copy="$d" variable="b"/>`, that sets its own).
+ */
+function writesVariables(doenetML) {
+    // attribute names are case-insensitive, as `Variable="b"` is applied
+    return /\svariables?\s*=/i.test(openingTagOf(doenetML));
+}
+
+/**
+ * The attribute `name` as written in the opening tag of `doenetML`
+ * (`variable="$v"`), so the message quotes what the author wrote (DIAGNOSTICS-2.3),
+ * else `name="value"`.
+ */
+function attributeAsWritten(doenetML, name, value) {
+    const openingTag = openingTagOf(doenetML);
+    const found = new RegExp(
+        `\\s(${name})\\s*=\\s*("[^"]*"|'[^']*')`,
+        "i",
+    ).exec(openingTag);
+    return found ? `${found[1]}=${found[2]}` : `${name}="${value}"`;
 }

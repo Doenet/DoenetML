@@ -4,9 +4,10 @@ import useDoenetRenderer, {
     UseDoenetRendererProps,
 } from "../useDoenetRenderer";
 import { BoardContext, LINE_LAYER_OFFSET, VERTEX_LAYER_OFFSET } from "./graph";
-import { MathJax } from "better-react-mathjax";
+import { DynamicMath } from "./utils/DynamicMath";
 import { textRendererStyle } from "@doenet/utils";
 import { DocContext } from "../DocViewer";
+import { useSourceNavigation } from "./utils/useSourceNavigation";
 import { JXGLine, JXGPoint } from "./jsxgraph-distrib/types";
 import { ChoiceInputInlineContext } from "./choiceInput";
 import {
@@ -14,17 +15,30 @@ import {
     buildLineFamilyLabelAttributes,
     removeJXGEventHandlers,
     stabilizeInitialLineFamilyLabelPlacement,
+    syncLabelMaskCssStyle,
     syncLabelStrokeColor,
     syncLayer,
     syncLineStrokeStyle,
+    syncVisPropValues,
     syncWithLabelToggle,
 } from "./utils/jsxgraph";
-import { buildLineLikeAttributes } from "./utils/buildGraphicalAttributes";
+import {
+    attachLabelHoverHighlight,
+    computeLabelMaskCssStyle,
+} from "./utils/labelMaskStyle";
+import {
+    buildDragHandleAttributes,
+    buildLineLikeAttributes,
+} from "./utils/buildGraphicalAttributes";
 import { DraggableGraphicalSVs } from "./utils/graphicalSVs";
 import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
 import { pointerEventToUserCoords } from "./utils/pointerToBoardCoords";
-import { resolveLineColor } from "./utils/styleColors";
+import {
+    resolveLineColor,
+    resolveHandleColor,
+    resolveLabelTextColor,
+} from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import { useDraggableRefs } from "./utils/useDraggableRefs";
 import { useJSXGraphCleanup } from "./utils/useJSXGraphCleanup";
@@ -78,6 +92,7 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
     headDraggable.current = SVs.headDraggable && !SVs.fixed && !SVs.fixLocation;
 
     const { darkMode } = useContext(DocContext) || {};
+    const sourceNavigation = useSourceNavigation(id);
 
     useBoardPointerTracking(board, dragState);
 
@@ -123,18 +138,10 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
             [...SVs.numericalEndpoints[1]],
         ];
 
-        let jsxPointAttributes = Object.assign({}, jsxVectorAttributes);
-        Object.assign(jsxPointAttributes, {
-            withLabel: false,
-            fixed: false,
-            highlight: true,
-            fillColor: "none",
-            strokeColor: "none",
-            highlightStrokeColor: "none",
-            highlightFillColor: getComputedStyle(
-                document.documentElement,
-            ).getPropertyValue("--mainGray"),
+        let jsxPointAttributes = buildDragHandleAttributes({
+            elementAttributes: jsxVectorAttributes,
             layer: pointLayer,
+            darkMode,
             showInfoBox: SVs.showCoordsWhenDragging,
         });
 
@@ -162,7 +169,10 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
             labelPosition: SVs.labelPosition,
             labelHasLatex: SVs.labelHasLatex,
             applyStyleToLabel: SVs.applyStyleToLabel,
+            labelTextColor: resolveLabelTextColor(SVs.labelTextStyle, darkMode),
             lineColor,
+            layer: SVs.layer,
+            maskLabel: SVs.maskLabel,
         });
 
         let newVectorJXG: JXGLine = board.create(
@@ -189,6 +199,7 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
         }
 
         attachLineFamilyDragHandlers({
+            sourceNavigation,
             jxg: newVectorJXG,
             tag: 0,
             dragState,
@@ -262,6 +273,7 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
             isDraggable: typeof tailDraggable,
         ) {
             attachLineFamilyDragHandlers({
+                sourceNavigation,
                 jxg: point,
                 tag: tagN,
                 dragState,
@@ -318,6 +330,16 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
         vectorJXG.current = newVectorJXG;
         point1JXG.current = newPoint1JXG;
         point2JXG.current = newPoint2JXG;
+
+        attachLabelHoverHighlight({
+            hoverTargetJXG: newVectorJXG,
+            getLabelJXG: () => vectorJXG.current?.label,
+            ...computeLabelMaskCssStyle({
+                layer: SVs.layer,
+                masked: SVs.maskLabel,
+            }),
+            board,
+        });
 
         if (SVs.labelForGraph !== "" && newVectorJXG.hasLabel) {
             cancelInitialLabelPlacement.current =
@@ -451,6 +473,14 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
             }
 
             const lineColor = resolveLineColor(SVs.selectedStyle, darkMode);
+            const handleColor = resolveHandleColor(darkMode);
+
+            syncVisPropValues(point1JXG.current, {
+                highlightfillcolor: handleColor,
+            });
+            syncVisPropValues(point2JXG.current, {
+                highlightfillcolor: handleColor,
+            });
 
             syncLineStrokeStyle(vectorJXG.current, {
                 lineColor,
@@ -474,7 +504,11 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
                     vectorJXG.current.label,
                     SVs.applyStyleToLabel,
                     lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
                 );
+                syncLabelMaskCssStyle(vectorJXG.current.label, SVs.layer, {
+                    maskLabel: SVs.maskLabel,
+                });
 
                 applyLineFamilyLabelPlacement({
                     board,
@@ -505,13 +539,15 @@ export default React.memo(function Vector(props: UseDoenetRendererProps) {
 
     const mathJaxify = "\\(" + SVs.latex + "\\)";
     const style = !choiceInputInlineContext.inOption
-        ? textRendererStyle(darkMode ?? "light", SVs.selectedStyle)
+        ? textRendererStyle(
+              darkMode ?? "light",
+              // In its container's text color, not its own (INHERITANCE-1.5).
+              SVs.textStyleWhereDrawn ?? SVs.selectedStyle,
+          )
         : undefined;
     return (
         <span style={style} id={id}>
-            <MathJax hideUntilTypeset={"first"} inline dynamic>
-                {mathJaxify}
-            </MathJax>
+            <DynamicMath latex={mathJaxify} />
         </span>
     );
 });

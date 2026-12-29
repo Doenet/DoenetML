@@ -1,4 +1,9 @@
 import BlockComponent from "./abstract/BlockComponent";
+import {
+    contentTranslator,
+    returnContentLocaleDependencies,
+} from "../utils/contentLocale";
+import { composeTableName } from "../utils/containerWords";
 
 export default class Table extends BlockComponent {
     constructor(args) {
@@ -9,6 +14,8 @@ export default class Table extends BlockComponent {
         });
     }
     static componentType = "table";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A container element for a `<tabular>`",
@@ -72,10 +79,27 @@ export default class Table extends BlockComponent {
                     description:
                         "The full display name of the table (e.g., 'Table 2').",
                 },
+                {
+                    // The same name with the separator that joins it to an
+                    // authored `<title>` — "Table 2: ". Not public and not a
+                    // cross-reference label: `tableName` above is what an
+                    // author references and what an `<xref>` shows, and
+                    // neither wants punctuation. This exists so that the
+                    // separator is the catalog's to choose rather than a
+                    // literal in the renderer (#1582).
+                    variableName: "tableNamePrefix",
+                    forRenderer: true,
+                },
             ],
             mustEvaluate: true, // must evaluate to make sure all counters are accounted for
             returnDependencies({ stateValues }) {
-                let dependencies = {};
+                let dependencies = {
+                    titleChild: {
+                        dependencyType: "child",
+                        childGroups: ["titles"],
+                    },
+                    ...returnContentLocaleDependencies(),
+                };
 
                 if (stateValues.number) {
                     dependencies.tableCounter = {
@@ -86,18 +110,19 @@ export default class Table extends BlockComponent {
                 return dependencies;
             },
             definition({ dependencyValues }) {
-                if (dependencyValues.tableCounter === undefined) {
-                    return {
-                        setValue: {
-                            tableEnumeration: null,
-                            tableName: "Table",
-                        },
-                    };
-                }
-                let tableEnumeration = String(dependencyValues.tableCounter);
-                let tableName = "Table " + tableEnumeration;
+                const tableEnumeration =
+                    dependencyValues.tableCounter === undefined
+                        ? null
+                        : String(dependencyValues.tableCounter);
+
+                const { tableName, tableNamePrefix } = composeTableName({
+                    t: contentTranslator(dependencyValues),
+                    enumeration: tableEnumeration,
+                    haveTitleChild: dependencyValues.titleChild.length > 0,
+                });
+
                 return {
-                    setValue: { tableEnumeration, tableName },
+                    setValue: { tableEnumeration, tableName, tableNamePrefix },
                 };
             },
         };

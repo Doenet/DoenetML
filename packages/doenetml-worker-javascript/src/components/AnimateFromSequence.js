@@ -5,7 +5,19 @@ import {
     returnStandardSequenceStateVariableDefinitions,
 } from "../utils/sequence";
 import me from "math-expressions";
+import {
+    compositeTargetsDependency,
+    pathOfTarget,
+    propertyWithIndices,
+    propertyCaseSuggestionArgs,
+    targetsAmongReplacements,
+} from "../utils/actionTargets";
+const { mod } = me.math;
 import { nanoid } from "nanoid";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { suggestionArgs } from "../utils/dast/nameCase";
+import { levelFromSource } from "../utils/decidedByDoenetML";
+import { missingTargetDecided, noValueTargetLevel } from "./UpdateValue";
 
 export default class AnimateFromSequence extends BaseComponent {
     constructor(args) {
@@ -130,6 +142,10 @@ export default class AnimateFromSequence extends BaseComponent {
                     dependencyType: "stateVariable",
                     variableName: "step",
                 },
+                last: {
+                    dependencyType: "stateVariable",
+                    variableName: "last",
+                },
                 exclude: {
                     dependencyType: "stateVariable",
                     variableName: "exclude",
@@ -178,7 +194,7 @@ export default class AnimateFromSequence extends BaseComponent {
                         {
                             setEssentialValue: "selectedIndex",
                             value:
-                                me.math.mod(
+                                mod(
                                     desiredStateVariableValues.selectedIndex -
                                         1,
                                     await stateValues.numValues,
@@ -192,9 +208,9 @@ export default class AnimateFromSequence extends BaseComponent {
         stateVariableDefinitions.value = {
             description: "The currently selected value of the animation.",
             public: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // of its `type`, decided when the document loads (TYPES-2.1,
+            // `propertyTypesAtLoad.ts`); `letters` is a text
+            shadowingInstructions: {},
             returnDependencies: () => ({
                 possibleValues: {
                     dependencyType: "stateVariable",
@@ -216,7 +232,6 @@ export default class AnimateFromSequence extends BaseComponent {
                             dependencyValues.selectedIndex - 1
                         ],
                     },
-                    setCreateComponentOfType: { value: dependencyValues.type },
                 };
             },
             async inverseDefinition({
@@ -351,7 +366,14 @@ export default class AnimateFromSequence extends BaseComponent {
         };
 
         stateVariableDefinitions.targetComponentIdx = {
-            additionalStateVariablesDefined: ["unresolvedPath"],
+            // `targetOriginalPath` is the `target` reference's path as the
+            // author wrote it — positions and all — kept so that a failure
+            // can quote the `$…` back to them. The component index alone is
+            // no use for that: it never appeared in the document.
+            additionalStateVariablesDefined: [
+                "unresolvedPath",
+                "targetOriginalPath",
+            ],
             returnDependencies: () => ({
                 target: {
                     dependencyType: "attributeRefResolutions",
@@ -366,6 +388,7 @@ export default class AnimateFromSequence extends BaseComponent {
                         setValue: {
                             targetComponentIdx: target.componentIdx,
                             unresolvedPath: target.unresolvedPath,
+                            targetOriginalPath: target.originalPath,
                         },
                     };
                 } else {
@@ -373,6 +396,7 @@ export default class AnimateFromSequence extends BaseComponent {
                         setValue: {
                             targetComponentIdx: null,
                             unresolvedPath: null,
+                            targetOriginalPath: null,
                         },
                     };
                 }
@@ -406,33 +430,40 @@ export default class AnimateFromSequence extends BaseComponent {
         };
 
         stateVariableDefinitions.targetIdentities = {
-            stateVariablesDeterminingDependencies: ["targetComponent"],
+            stateVariablesDeterminingDependencies: [
+                "targetComponent",
+                "unresolvedPath",
+            ],
             returnDependencies: function ({
                 stateValues,
                 componentInfoObjects,
             }) {
-                let dependencies = {};
+                let dependencies = {
+                    // a target after a collection, which names nothing,
+                    // reported at load (`doenet-w0200`, LISTS-2.3)
+                    targetNamesNothingAtLoad: {
+                        dependencyType: "doenetAttribute",
+                        attributeName: "targetNamesNothingAtLoad",
+                    },
+                };
 
                 if (stateValues.targetComponent !== null) {
-                    if (
-                        componentInfoObjects.isCompositeComponent({
-                            componentType:
-                                stateValues.targetComponent.componentType,
-                            includeNonStandard: false,
-                        })
-                    ) {
-                        dependencies.targets = {
-                            dependencyType: "replacement",
-                            compositeIdx:
-                                stateValues.targetComponent.componentIdx,
-                            recursive: true,
-                        };
-                    } else {
-                        dependencies.targets = {
-                            dependencyType: "stateVariable",
-                            variableName: "targetComponent",
-                        };
-                    }
+                    // whether the target can come to give targets
+                    dependencies.targetsDecided = {
+                        dependencyType: "contentDecidedByDoenetML",
+                        componentIdx: stateValues.targetComponent.componentIdx,
+                    };
+                    // a composite or a wrapper, through which the target
+                    // reaches its component(s) (LISTS-2.3, LISTS-2.4)
+                    const fromReplacements = compositeTargetsDependency({
+                        targetComponent: stateValues.targetComponent,
+                        unresolvedPath: stateValues.unresolvedPath,
+                        componentInfoObjects,
+                    });
+                    dependencies.targets = fromReplacements ?? {
+                        dependencyType: "stateVariable",
+                        variableName: "targetComponent",
+                    };
                 }
                 return dependencies;
             },
@@ -442,23 +473,42 @@ export default class AnimateFromSequence extends BaseComponent {
                     targetIdentities = dependencyValues.targets;
                     if (!Array.isArray(targetIdentities)) {
                         targetIdentities = [targetIdentities];
+                    } else {
+                        targetIdentities =
+                            targetsAmongReplacements(targetIdentities);
                     }
                 }
                 let diagnostics = [];
                 if (
-                    targetIdentities === null ||
-                    targetIdentities.length === 0
+                    (targetIdentities === null ||
+                        targetIdentities.length === 0) &&
+                    !dependencyValues.targetNamesNothingAtLoad
                 ) {
-                    diagnostics.push({
-                        message:
-                            "Invalid target for `<animateFromSequence>`: cannot find target.",
-                        type: "warning",
-                    });
+                    // No target is what the DoenetML says, a warning. A
+                    // target that is a composite with no replacements now,
+                    // or a list with no entries now, has none from values
+                    // when its replacements or entries can change (a case
+                    // whose condition comes from an input), an info, and
+                    // from the DoenetML when they cannot (`condition="false"`,
+                    // an empty `<mathList>` written as a literal), a warning
+                    // (DIAGNOSTICS-2.2).
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: levelFromSource(
+                                targetIdentities === null ||
+                                    dependencyValues.targetsDecided,
+                            ),
+                            code: "doenet-w0043",
+                            args: { source: "animateFromSequence" },
+                        }),
+                    );
                 }
 
                 return {
                     setValue: { targetIdentities },
-                    sendDiagnostics: diagnostics,
+                    // what the target gives now, gone when it no longer
+                    // gives it (B33)
+                    conditionDiagnostics: diagnostics,
                 };
             },
         };
@@ -467,6 +517,8 @@ export default class AnimateFromSequence extends BaseComponent {
             stateVariablesDeterminingDependencies: [
                 "targetIdentities",
                 "unresolvedPath",
+                "targetOriginalPath",
+                "targetComponent",
             ],
             returnDependencies: function ({ stateValues }) {
                 let dependencies = {
@@ -478,7 +530,21 @@ export default class AnimateFromSequence extends BaseComponent {
                         dependencyType: "stateVariable",
                         variableName: "unresolvedPath",
                     },
+                    targetComponent: {
+                        dependencyType: "stateVariable",
+                        variableName: "targetComponent",
+                    },
                 };
+
+                if (stateValues.targetComponent !== null) {
+                    // whether the targets, and what the path picks of
+                    // them, can change
+                    dependencies.targetsDecided = {
+                        dependencyType: "contentDecidedByDoenetML",
+                        componentIdx: stateValues.targetComponent.componentIdx,
+                        pathOfAttribute: "target",
+                    };
+                }
 
                 if (stateValues.targetIdentities !== null) {
                     for (let [
@@ -487,23 +553,25 @@ export default class AnimateFromSequence extends BaseComponent {
                     ] of stateValues.targetIdentities.entries()) {
                         let thisTarget;
 
-                        if (stateValues.unresolvedPath) {
-                            let propIndex = stateValues.propIndex;
-                            if (propIndex) {
-                                // make propIndex be a shallow copy
-                                // so that can detect if it changed
-                                // when update dependencies
-                                propIndex = [...propIndex];
-                            }
-
+                        const path = pathOfTarget(
+                            target,
+                            stateValues.unresolvedPath,
+                        );
+                        if (path) {
                             thisTarget = {
                                 dependencyType:
                                     "stateVariableFromUnresolvedPath",
                                 componentIdx: target.componentIdx,
-                                unresolvedPath: stateValues.unresolvedPath,
+                                // what is left of the path after the target,
+                                // a property of it (`$P.x`)
+                                unresolvedPath: path,
+                                // So that an index in the path that cannot be
+                                // applied is reported as the reference the
+                                // author wrote in `target`.
+                                referenceOriginalPath:
+                                    stateValues.targetOriginalPath,
                                 returnAsComponentObject: true,
                                 variablesOptional: true,
-                                caseInsensitiveVariableMatch: true,
                                 publicStateVariablesOnly: true,
                                 useMappedVariableNames: true,
                             };
@@ -523,9 +591,19 @@ export default class AnimateFromSequence extends BaseComponent {
 
                 return dependencies;
             },
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 let targets = null;
                 let diagnostics = [];
+                const targetDecided = missingTargetDecided({
+                    targetComponent: dependencyValues.targetComponent,
+                    targetIdentities: dependencyValues.targetIdentities,
+                    targetsDecided: dependencyValues.targetsDecided,
+                });
+                const noValueLevel = noValueTargetLevel({
+                    targetComponent: dependencyValues.targetComponent,
+                    targetIdentities: dependencyValues.targetIdentities,
+                    targetsDecided: dependencyValues.targetsDecided,
+                });
 
                 if (dependencyValues.targetIdentities !== null) {
                     targets = [];
@@ -533,46 +611,66 @@ export default class AnimateFromSequence extends BaseComponent {
                     for (let ind in dependencyValues.targetIdentities) {
                         let target = dependencyValues["target" + ind];
                         if (target == null) {
-                            let message =
-                                "Invalid target for `<animateFromSequence>`: cannot find target.";
-
-                            diagnostics.push({
-                                message,
-                                type: "warning",
-                            });
+                            diagnostics.push(
+                                codedDiagnostic({
+                                    type: levelFromSource(targetDecided),
+                                    code: "doenet-w0043",
+                                    args: { source: "animateFromSequence" },
+                                }),
+                            );
                             continue;
                         }
                         targets.push(target);
                         if (Object.keys(target.stateValues)[0] === undefined) {
-                            if (dependencyValues.unresolvedPath) {
-                                let prop =
-                                    dependencyValues.unresolvedPath[0].name;
-                                if (
-                                    dependencyValues.unresolvedPath[0].index
-                                        .length > 0
-                                ) {
-                                    for (const idx of dependencyValues
-                                        .unresolvedPath[0].index) {
-                                        prop += `[idx]`;
-                                    }
-                                }
-                                let message = `Invalid target for \`<animateFromSequence>\`: cannot find a state variable named "${prop}" on a \`<${target.componentType}>\`.`;
-                                diagnostics.push({
-                                    message,
-                                    type: "warning",
-                                });
+                            const path = pathOfTarget(
+                                dependencyValues.targetIdentities[ind],
+                                dependencyValues.unresolvedPath,
+                            );
+                            if (path) {
+                                const prop = propertyWithIndices(path[0]);
+                                diagnostics.push(
+                                    codedDiagnostic({
+                                        type: noValueLevel,
+                                        code: "doenet-w0044",
+                                        args: {
+                                            source: "animateFromSequence",
+                                            property: prop,
+                                            component: target.componentType,
+                                            // a property in another case
+                                            // names nothing (NAMES-1.1)
+                                            ...propertyCaseSuggestionArgs({
+                                                pathPart: path[0],
+                                                componentType:
+                                                    target.componentType,
+                                                componentInfoObjects,
+                                            }),
+                                        },
+                                    }),
+                                );
                             } else {
-                                let message = `Invalid target for \`<animateFromSequence>\`: cannot find a state variable named "value" on a \`<${target.componentType}>\`.`;
-                                diagnostics.push({
-                                    message,
-                                    type: "warning",
-                                });
+                                diagnostics.push(
+                                    codedDiagnostic({
+                                        type: noValueLevel,
+                                        code: "doenet-w0044",
+                                        args: {
+                                            source: "animateFromSequence",
+                                            property: "value",
+                                            component: target.componentType,
+                                            ...suggestionArgs(undefined),
+                                        },
+                                    }),
+                                );
                             }
                         }
                     }
                 }
 
-                return { setValue: { targets }, sendDiagnostics: diagnostics };
+                return {
+                    setValue: { targets },
+                    // what the targets give now, gone when they no longer
+                    // give it (B33)
+                    conditionDiagnostics: diagnostics,
+                };
             },
         };
 
@@ -669,7 +767,7 @@ export default class AnimateFromSequence extends BaseComponent {
                 let additionalInstructions =
                     await this.getUpdateInstructionsToSetTargetsToValue(
                         (await this.stateValues.possibleValues)[
-                            me.math.mod(startIndex - 1, numValues)
+                            mod(startIndex - 1, numValues)
                         ],
                     );
                 updateInstructions.push(...additionalInstructions);
@@ -877,10 +975,7 @@ export default class AnimateFromSequence extends BaseComponent {
         let additionalInstructions =
             await this.getUpdateInstructionsToSetTargetsToValue(
                 (await this.stateValues.possibleValues)[
-                    me.math.mod(
-                        newSelectedIndex - 1,
-                        await this.stateValues.numValues,
-                    )
+                    mod(newSelectedIndex - 1, await this.stateValues.numValues)
                 ],
             );
         updateInstructions.push(...additionalInstructions);

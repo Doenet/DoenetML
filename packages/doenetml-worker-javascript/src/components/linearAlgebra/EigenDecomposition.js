@@ -5,6 +5,9 @@ import {
 } from "../../utils/numberDisplay";
 import BaseComponent from "../abstract/BaseComponent";
 import me from "math-expressions";
+import { codedDiagnostic } from "../../utils/diagnostics";
+import { levelFromSource } from "../../utils/decidedByDoenetML";
+const { eigs, square, abs, divide } = me.math;
 
 export default class EigenDecomposition extends BaseComponent {
     static componentType = "eigenDecomposition";
@@ -58,6 +61,13 @@ export default class EigenDecomposition extends BaseComponent {
                     dependencyType: "child",
                     childGroups: ["maths"],
                     variableNames: ["value"],
+                },
+                // whether the matrix is written in the DoenetML, so one whose
+                // eigenvalues can't be found is a warning, or comes from
+                // values that can change, so it is an info (DIAGNOSTICS-2.2)
+                matrixDecidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    childGroups: ["maths"],
                 },
             }),
             definition({ dependencyValues }) {
@@ -129,19 +139,21 @@ export default class EigenDecomposition extends BaseComponent {
 
                 let result;
                 try {
-                    result = me.math.eigs(matrixArray);
+                    result = eigs(matrixArray);
                 } catch (e) {
                     console.error(
                         "Could nt calculate eigenvalues of matrix",
                         e,
                     );
-                    let warning = {
-                        message: "Could not calculate eigenvalues of matrix",
-                        type: "warning",
-                    };
+                    let warning = codedDiagnostic({
+                        type: levelFromSource(
+                            dependencyValues.matrixDecidedByDoenetML,
+                        ),
+                        code: "doenet-w0059",
+                    });
                     return {
                         setValue: { decomposition: null, numEigenvectors: 0 },
-                        sendDiagnostics: [warning],
+                        conditionDiagnostics: [warning],
                     };
                 }
 
@@ -264,12 +276,9 @@ export default class EigenDecomposition extends BaseComponent {
                     // eigenvector3 is all components of the third eigenvector
 
                     let eigenvectorInd = Number(varEnding) - 1;
-                    if (
-                        !(
-                            Number.isInteger(eigenvectorInd) &&
-                            eigenvectorInd >= 0
-                        )
-                    ) {
+                    if (!(
+                        Number.isInteger(eigenvectorInd) && eigenvectorInd >= 0
+                    )) {
                         return [];
                     }
 
@@ -355,10 +364,10 @@ export default class EigenDecomposition extends BaseComponent {
                             globalDependencyValues.decomposition.eigenvectors[i]
                                 .vector[j];
                         vector.push(val);
-                        vectorMag += me.math.square(me.math.abs(val));
+                        vectorMag += square(abs(val));
                     }
                     vectorMag = Math.sqrt(vectorMag);
-                    vector = vector.map((x) => me.math.divide(x, vectorMag));
+                    vector = vector.map((x) => divide(x, vectorMag));
 
                     for (let j = 0; j < arraySize[1]; j++) {
                         eigenvectors[`${i},${j}`] = vector[j];

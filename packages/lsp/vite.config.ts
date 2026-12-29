@@ -1,11 +1,18 @@
 import { PluginOption, defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 import { visualizer } from "rollup-plugin-visualizer";
+import { cellsWasmNotInlinedPlugin } from "../../scripts/vite-plugins";
 
 // https://vitejs.dev/config/
 export default defineConfig({
     base: "./",
-    plugins: [dts({ rollupTypes: true }), visualizer() as PluginOption],
+    plugins: [
+        dts({ rollupTypes: true }),
+        visualizer() as PluginOption,
+        // The cells core's WebAssembly is the host's to serve
+        // (`initializationOptions.cellsWasmUrl`), never inlined here.
+        cellsWasmNotInlinedPlugin(),
+    ],
     build: {
         minify: true,
         sourcemap: true,

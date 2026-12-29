@@ -17,6 +17,8 @@ import {
     returnAnchorStateVariableDefinition,
 } from "../utils/graphical";
 import { returnListItemChildStateVariableDefinitions } from "../utils/listItemChild";
+import { returnShortDescriptionStateVariableDefinition } from "../utils/shortDescription";
+import { addClickTargetStateVariableDefinition } from "../utils/triggering";
 
 export default class Image extends BlockComponent {
     constructor(args) {
@@ -30,6 +32,8 @@ export default class Image extends BlockComponent {
         });
     }
     static componentType = "image";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "Displays a static image",
@@ -278,51 +282,13 @@ export default class Image extends BlockComponent {
         let anchorDefinition = returnAnchorStateVariableDefinition();
         Object.assign(stateVariableDefinitions, anchorDefinition);
 
-        stateVariableDefinitions.shortDescription = {
-            description: "A short accessibility description of the image.",
-            forRenderer: true,
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "text",
-            },
-            returnDependencies: () => ({
-                shortDescriptionChild: {
-                    dependencyType: "child",
-                    childGroups: ["shortDescriptions"],
-                    variableNames: ["text"],
-                },
-                decorative: {
-                    dependencyType: "stateVariable",
-                    variableName: "decorative",
-                },
+        Object.assign(
+            stateVariableDefinitions,
+            returnShortDescriptionStateVariableDefinition({
+                componentType: "image",
+                componentName: "image",
             }),
-            definition({ dependencyValues }) {
-                let shortDescription = "";
-                const diagnostics = [];
-                if (dependencyValues.shortDescriptionChild.length > 0) {
-                    const shortDescriptionChild =
-                        dependencyValues.shortDescriptionChild[
-                            dependencyValues.shortDescriptionChild.length - 1
-                        ];
-
-                    shortDescription =
-                        shortDescriptionChild.stateValues.text.trim();
-                }
-                if (shortDescription === "" && !dependencyValues.decorative) {
-                    diagnostics.push({
-                        type: "accessibility",
-                        level: 1,
-                        message:
-                            "For accessibility, `<image>` must either have a short description or be specified as decorative.",
-                    });
-                }
-
-                return {
-                    setValue: { shortDescription },
-                    sendDiagnostics: diagnostics,
-                };
-            },
-        };
+        );
 
         stateVariableDefinitions.childIndicesToRender = {
             returnDependencies: () => ({
@@ -363,7 +329,7 @@ export default class Image extends BlockComponent {
                 graphAncestor: {
                     dependencyType: "ancestor",
                     componentType: "graph",
-                    variableNames: ["xscale"],
+                    variableNames: ["xScale"],
                 },
             }),
             definition({ dependencyValues, usedDefault }) {
@@ -390,7 +356,7 @@ export default class Image extends BlockComponent {
                         if (dependencyValues.graphAncestor) {
                             let xscale =
                                 dependencyValues.graphAncestor.stateValues
-                                    .xscale;
+                                    .xScale;
                             midpoints = orderedPercentWidthMidpoints.map(
                                 (x) => (x / 100) * xscale,
                             );
@@ -466,7 +432,7 @@ export default class Image extends BlockComponent {
                 graphAncestor: {
                     dependencyType: "ancestor",
                     componentType: "graph",
-                    variableNames: ["xscale"],
+                    variableNames: ["xScale"],
                 },
             }),
             definition({ dependencyValues, usedDefault }) {
@@ -474,7 +440,7 @@ export default class Image extends BlockComponent {
 
                 if (dependencyValues.graphAncestor) {
                     let xscale =
-                        dependencyValues.graphAncestor.stateValues.xscale;
+                        dependencyValues.graphAncestor.stateValues.xScale;
                     if (!usedDefault.specifiedSize) {
                         return {
                             setValue: {
@@ -556,7 +522,7 @@ export default class Image extends BlockComponent {
                 graphAncestor: {
                     dependencyType: "ancestor",
                     componentType: "graph",
-                    variableNames: ["xscale"],
+                    variableNames: ["xScale"],
                 },
             }),
             definition({ dependencyValues }) {
@@ -569,7 +535,7 @@ export default class Image extends BlockComponent {
                         isAbsolute: true,
                         size:
                             (widthForGraph.size / 100) *
-                            dependencyValues.graphAncestor.stateValues.xscale,
+                            dependencyValues.graphAncestor.stateValues.xScale,
                     };
                 }
 
@@ -776,6 +742,8 @@ export default class Image extends BlockComponent {
             },
         };
 
+        addClickTargetStateVariableDefinition(stateVariableDefinitions);
+
         return stateVariableDefinitions;
     }
 
@@ -797,6 +765,7 @@ export default class Image extends BlockComponent {
             sourceInformation,
             skipRendererUpdate,
             componentIdx: this.componentIdx,
+            component: this,
             componentType: this.componentType,
             coreFunctions: this.coreFunctions,
         });
@@ -815,6 +784,7 @@ export default class Image extends BlockComponent {
 
     async imageClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -824,6 +794,7 @@ export default class Image extends BlockComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -832,6 +803,7 @@ export default class Image extends BlockComponent {
 
     async imageFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -841,6 +813,7 @@ export default class Image extends BlockComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

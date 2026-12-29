@@ -1,0 +1,22 @@
+{
+    "name": "sample-boolean-tests",
+    "tier": "sample",
+    "mechanism": "math input feeding three booleans",
+    "source": {
+        "file": "sample-boolean-tests.doenet"
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "userNumber",
+            "value": "2x"
+        }
+    ],
+    "keys": [
+        {
+            "target": "userNumber",
+            "keys": ["2", "x", "Enter", "Backspace", "Backspace", "Enter"]
+        }
+    ],
+    "notes": "From packages/docs-nextra/content/reference/boolean.mdx, the example at line 159. A public sample that both viewers draw the same (the viewer comparison of #2862), added so the cells viewer's times compare on more documents than the course pages."
+}

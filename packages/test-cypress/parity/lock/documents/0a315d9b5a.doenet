@@ -1,0 +1,7 @@
+<!-- from docs/reference/title.mdx:101 -->
+<hint>
+  <p>This hint has a default title.</p>
+</hint>
+<hint><title>A useful tip...</title>
+  <p>This hint has a custom title.</p>
+</hint>

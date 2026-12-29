@@ -1,0 +1,521 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+# `<rectangle>{:dn}`
+
+<ComponentDisplay name='rectangle'/>
+
+`<rectangle>{:dn}` is a [Graphical](../concepts/essentialConcepts#component-types) 
+component that renders a rectangle when nested inside a [`<graph>{:dn}`](graph.mdx) component.
+
+<AttrPropDisplay name='rectangle'/>
+
+## Examples
+
+### Example: Default `<rectangle>{:dn}`
+
+
+```doenet-editor-horiz
+<graph 
+  size="small" 
+  xMin="-3" 
+  xMax="3" 
+  yMin="-3" 
+  yMax="3">
+    <shortDescription>A graph of the default rectangle</shortDescription>
+    <rectangle name="rect"/>
+</graph>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: rectangle]"
+    renders:
+        rect: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]], movable: true, verticesMovable: [true, true, true, true] }
+steps:
+    - do: drag
+      name: rect
+      part: 3
+      to: [2, 2]
+      expect:
+          renders:
+              rect: { vertices: [[0, 0], [2, 0], [2, 2], [0, 2]] }
+    - do: drag
+      name: rect
+      to: [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+      expect:
+          renders:
+              rect: { vertices: [[-1, -1], [1, -1], [1, 1], [-1, 1]] }
+```
+
+
+
+This is a default `<rectangle>{:dn}` without additional attributes. The vertices 
+can be dragged to change its shape, and the rectangle itself can be repositioned by 
+clicking and dragging on any side.
+
+
+
+---
+
+### Example: `<rectangle>{:dn}` with center, width and height
+
+
+```doenet-editor-horiz
+<graph 
+  size="small" 
+  xMin="-3" 
+  xMax="3" 
+  yMin="-3" 
+  yMax="3">
+    <shortDescription>A graph of a rectangle defined by center, width, and height</shortDescription>
+    <rectangle name="rect1" center='(0,0)' width="4" height="2"/>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        rect1: { vertices: [[-2, -1], [2, -1], [2, 1], [-2, 1]], movable: true, verticesMovable: [true, true, true, true] }
+steps:
+    - do: drag
+      name: rect1
+      part: 3
+      to: [3, 2]
+      expect:
+          renders:
+              rect1: { vertices: [[-2, -1], [3, -1], [3, 2], [-2, 2]] }
+    - do: drag
+      name: rect1
+      to: [[-1, -1], [4, -1], [4, 2], [-1, 2]]
+      expect:
+          renders:
+              rect1: { vertices: [[-1, -1], [4, -1], [4, 2], [-1, 2]] }
+```
+
+
+
+A `<rectangle>{:dn}` can be described by specifying its `center`, `width` and `height` 
+with attributes. The vertices can be dragged to change its shape, and the rectangle 
+itself can be repositioned by clicking and dragging on any side.
+
+
+
+---
+
+### Example: Filled colored `<rectangle>{:dn}`
+
+
+```doenet-editor-horiz
+<graph size="small" xMin="-2" xMax="6" yMin="-1" yMax="1">
+  <shortDescription>A graph of six filled rectangles with different styles</shortDescription>
+  <rectangle name="r1" filled center="(0,0.25)"/>
+  <rectangle name="r2" filled center="(1,-0.25)" styleNumber="2"/>
+  <rectangle name="r3" filled center="(2,0.25)" styleNumber="3"/>
+  <rectangle name="r4" filled center="(3,-0.25)" styleNumber="4"/>
+  <rectangle name="r5" filled center="(4,0.25)" styleNumber="5"/>
+  <rectangle name="r6" filled center="(5,-0.25)" styleNumber="6"/>
+</graph>      
+```
+
+```yaml expect
+expect:
+    renders:
+        r1: { filled: true, style: { lineColor: "#1f5dff", fillColor: "#1f5dff" } }
+        r2: { filled: true, style: { lineColor: "#D4042D", fillColor: "#D4042D" } }
+        r3: { filled: true }
+        r4: { filled: true }
+        r5: { filled: true }
+        r6: { filled: true }
+```
+
+
+
+The `filled` attribute renders the rectangle with default shading to match the styleNumber.
+
+
+
+---
+
+### Example: `<rectangle>{:dn}` from vertices
+
+
+```doenet-editor-horiz
+<p>Drag the corners of the rectangle to change its shape.</p>
+
+<graph size="small" grid>
+  <shortDescription>A graph of two rectangles, one defined by vertices</shortDescription>
+  <rectangle vertices="(-3,-4) (5,6)" name="rect"/>
+  <rectangle styleNumber="2" name="default"/>
+  $rect.vertices[1]
+  $rect.vertices[3]
+</graph>  
+
+<p><c>vertices</c> = $rect.vertices</p>
+```
+
+```yaml expect
+expect:
+    shows: "Drag the corners of the rectangle to change its shape. [graph: rectangle, rectangle, point, point] vertices = (-3,-4), (5,-4), (5,6), (-3,6)"
+    renders:
+        rect: { vertices: [[-3, -4], [5, -4], [5, 6], [-3, 6]] }
+        default: { vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+steps:
+    - do: drag
+      name: rect
+      part: 3
+      to: [6, 7]
+      expect:
+          shows: "Drag the corners of the rectangle to change its shape. [graph: rectangle, rectangle, point, point] vertices = (-3,-4), (6,-4), (6,7), (-3,7)"
+```
+
+
+
+Use the `vertices` attribute to specify a list of the two opposite corner 
+points of the rectangle (lower left and upper right); default: vertices="(0,0) (1,1)"
+
+
+
+---
+
+### Example: `<rectangle>{:dn}` constrained to a grid
+
+
+```doenet-editor-horiz
+<p>Drag the corners of the rectangle to change its shape.</p>
+
+<graph size="small" grid>
+  <shortDescription>A graph of a rectangle constrained to a grid</shortDescription>
+  <point name="v1">(-2,-2)
+    <constrainToGrid/>
+  </point>
+  <point name="v2">(2,4)
+    <constrainToGrid/>
+  </point>
+  <rectangle name="rect" vertices="$v1 $v2" filled/>
+</graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        rect: { vertices: [[-2, -2], [2, -2], [2, 4], [-2, 4]] }
+steps:
+    - do: drag
+      name: rect
+      part: 3
+      to: [3.2, 4.7]
+      expect:
+          renders:
+              v2: { coords: [3, 5] }
+              rect: { vertices: [[-2, -2], [3, -2], [3, 5], [-2, 5]] }
+```
+
+
+
+A rectangle is effectively constrained to an integer grid by referencing two 
+constrained points in the `vertices` attribute.
+
+
+
+## Attribute Examples
+
+### Attribute Example: center
+
+
+```doenet-example
+<p>Drag the center point to shift the rectangle's position</p>
+
+<graph size="small" xMin="-2" xMax="2" yMin="-2" yMax="2">
+  <shortDescription>A graph of a rectangle with its center point</shortDescription>
+  <rectangle center="(0,0)" name="rect"/>
+  <point name="c" extend="$rect.center" styleNumber="2"/>
+</graph>
+<p><c>center</c> = $rect.center</p>
+```
+
+```yaml expect
+expect:
+    shows: "Drag the center point to shift the rectangle's position [graph: rectangle, point] center = (0,0)"
+    renders:
+        rect: { vertices: [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] }
+steps:
+    - do: drag
+      name: c
+      to: [1, 1]
+      expect:
+          shows: "Drag the center point to shift the rectangle's position [graph: rectangle, point] center = (1,1)"
+          renders:
+              rect: { vertices: [[0.5, 0.5], [1.5, 0.5], [1.5, 1.5], [0.5, 1.5]] }
+```
+
+
+
+Use the `center` attribute to specify the center point of the rectangle. If not specified,
+the default center position is $(0.5, 0.5)$.
+
+
+
+---
+
+### Attribute Example: width, height
+
+
+```doenet-example
+<p>Drag the corners of the rectangle to change its shape.</p>
+<graph size="small">
+  <shortDescription>A graph of a rectangle with specified width and height</shortDescription>
+  <rectangle height="4" width="7" name="rect"/>
+</graph>
+
+<p><c>width</c> = $rect.width</p>
+<p><c>height</c> = $rect.height</p>
+```
+
+```yaml expect
+expect:
+    shows: "Drag the corners of the rectangle to change its shape. [graph: rectangle] width = 7 height = 4"
+    renders:
+        rect: { vertices: [[0, 0], [7, 0], [7, 4], [0, 4]] }
+steps:
+    - do: drag
+      name: rect
+      part: 3
+      to: [8, 5]
+      expect:
+          shows: "Drag the corners of the rectangle to change its shape. [graph: rectangle] width = 8 height = 5"
+```
+
+
+
+Use the `width` and `height` attributes to specify the proportions of the `<rectangle>{:dn}` directly. 
+If not specified, the default values for `width` and `height` are both $1$.
+
+
+
+---
+
+### Attribute Example: vertices
+
+
+```doenet-editor-horiz
+<p>Drag the corners of the rectangle to change its shape.</p>
+
+<graph>
+  <shortDescription>A graph of a rectangle with vertex points marked</shortDescription>
+  <rectangle vertices="(-3,-4) (5,6)" name="rect"/>
+  <point extend="$rect.vertices[1]"/>
+  <point extend="$rect.vertices[3]"/>
+</graph>
+
+<p><c>vertices</c> = $rect.vertices</p>
+```
+
+```yaml expect
+expect:
+    shows: "Drag the corners of the rectangle to change its shape. [graph: rectangle, point, point] vertices = (-3,-4), (5,-4), (5,6), (-3,6)"
+    renders:
+        rect: { vertices: [[-3, -4], [5, -4], [5, 6], [-3, 6]] }
+steps:
+    - do: drag
+      name: rect
+      part: 3
+      to: [6, 7]
+      expect:
+          shows: "Drag the corners of the rectangle to change its shape. [graph: rectangle, point, point] vertices = (-3,-4), (6,-4), (6,7), (-3,7)"
+```
+
+
+
+Use the `vertices` attribute to specify a list of the two opposite corner points of the rectangle (lower left and upper right); default: vertices="(0,0) (1,1)"
+
+
+
+---
+
+### Attribute Example: verticesDraggable
+
+
+```doenet-example
+<p>Drag the rectangle around the graph.</p>
+
+<graph>
+  <shortDescription>A graph of a rectangle with non-draggable vertices</shortDescription>
+  <rectangle vertices="(-3,-4) (5,6)" name="rect" verticesDraggable="false"/>
+</graph>
+
+<p><c>vertices</c> = $rect.vertices</p>
+<p><c>width</c> = $rect.width</p>
+<p><c>height</c> = $rect.height</p>
+```
+
+```yaml expect
+expect:
+    shows: "Drag the rectangle around the graph. [graph: rectangle] vertices = (-3,-4), (5,-4), (5,6), (-3,6) width = 8 height = 10"
+    renders:
+        rect: { movable: true, verticesMovable: [false, false, false, false] }
+steps:
+    - do: drag
+      name: rect
+      part: 3
+      to: [6, 7]
+      expect:
+          renders:
+              rect: { vertices: [[-3, -4], [5, -4], [5, 6], [-3, 6]] }
+    - do: drag
+      name: rect
+      to: [[-2, -3], [6, -3], [6, 7], [-2, 7]]
+      expect:
+          shows: "Drag the rectangle around the graph. [graph: rectangle] vertices = (-2,-3), (6,-3), (6,7), (-2,7) width = 8 height = 10"
+```
+
+
+
+Vertices are draggable by default. Use the `verticesDraggable` attribute set to `false` to 
+disable users from changing the proportions of the `<rectangle>{:dn}`. The rectangle as a 
+whole can still be repositioned on the `<graph>{:dn}`.
+
+
+
+---
+
+### Attribute Example: rigid, preserveSimilarity
+
+
+```doenet-example
+<graph>
+  <shortDescription>A graph of a rigid rectangle and a rectangle that preserves similarity</shortDescription>
+  <rectangle name="r" vertices="(-8,-2) (-2,2)" rigid/>
+  <rectangle name="s" vertices="(2,-2) (8,2)" preserveSimilarity/>
+</graph>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - do: drag
+      name: r
+      part: 1
+      to: [-7, -1]
+      expect:
+          renders:
+              r: { vertices: [[-7, -1], [-1, -1], [-1, 3], [-7, 3]] }
+    - do: drag
+      name: s
+      part: 1
+      to: [-1, -4]
+      expect:
+          renders:
+              s: { vertices: [[-1, -4], [11, -4], [11, 4], [-1, 4]] }
+```
+
+
+
+A `<rectangle>{:dn}` keeps its shape as a [`<polygon>{:dn}`](polygon.mdx) does, but it stays upright, so it never rotates. Dragging a vertex of a `rigid` rectangle moves the whole rectangle; dragging a vertex of one with `preserveSimilarity` scales it about its center (or the vertex or point `rotateAround` sets), so that the dragged vertex comes no nearer that center than `minShrink`. A drag that would end in any other move (because of constraints, or values the vertices share) leaves it where it was.
+
+
+
+---
+
+### Attribute Example: Standard graphical attributes
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>A graph illustrating standard graphical attributes on rectangles</shortDescription>
+  <circle styleNumber="5" filled radius="6" fixed/>
+  <rectangle 
+    name="A" 
+    layer="1" 
+    styleNumber="3" 
+    applyStyleToLabel 
+    labelIsName 
+    hide="$hideRectangleA" 
+    draggable="false" 
+    filled 
+    width="2" 
+    height="5"
+  />
+  <rectangle 
+    name="B" 
+    applyStyleToLabel 
+    styleNumber="2" 
+    labelIsName 
+    vertices="(-8,-8) (-3,0)"
+  />
+</graph>
+
+<booleanInput name="hideRectangleA"><label>Hide rectangleA</label></booleanInput>
+<p>Standard graphical attributes:</p>
+    <ul>
+      <li><attr>hide</attr></li>
+      <li><attr>draggable</attr></li>
+      <li><attr>layer</attr> (0) is default value.</li>
+      <li><attr>styleNumber</attr> 1 - 6</li>
+      <li><attr>applyStyleToLabel</attr></li>
+      <li><attr>labelIsName</attr></li>
+    </ul>
+```
+
+```yaml expect
+expect:
+    renders:
+        A: { label: A, movable: false, filled: true }
+        B: { label: B, style: { lineColor: "#D4042D", labelColor: "#D4042D" } }
+steps:
+    - do: drag
+      name: A
+      to: [[1, 1], [3, 1], [3, 6], [1, 6]]
+      expect:
+          renders:
+              A: { vertices: [[0, 0], [2, 0], [2, 5], [0, 5]] }
+    - do: drag
+      name: B
+      to: [[-7, -7], [-2, -7], [-2, 1], [-7, 1]]
+      expect:
+          renders:
+              B: { vertices: [[-7, -7], [-2, -7], [-2, 1], [-7, 1]] }
+    - do: setBoolean
+      name: hideRectangleA
+      value: true
+      expect:
+          shows: "[graph: circle, rectangle] [true] Standard graphical attributes: hide draggable layer (0) is default value. styleNumber 1 - 6 applyStyleToLabel labelIsName"
+```
+
+
+
+The uses of the following standard graphical attributes are illustrated: `hide`, `draggable`, `layer`, `styleNumber`, `applyStyleToLabel` and `labelIsName`.
+
+
+
+## Property Examples
+
+### Property Example: Attributes as properties
+
+
+```doenet-editor-horiz
+<graph size="small">
+  <shortDescription>A graph of a rectangle</shortDescription>
+  <rectangle vertices="(-3,-4) (7,6)" name="rect"/>
+</graph>
+
+<p><c>center</c> = $rect.center</p>
+<p><c>center[2]</c> = $rect.center[2]</p>
+<p><c>width</c> = $rect.width</p>
+<p><c>height</c> = $rect.height</p>
+<p><c>vertices</c> = $rect.vertices</p>
+<p><c>vertices[2]</c> = $rect.vertices[2]</p>
+<p><c>vertices[2][1]</c> = $rect.vertices[2][1]</p>
+<p><c>verticesDraggable</c> = $rect.verticesDraggable</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: rectangle] center = (2,1) center[2] = 1 width = 10 height = 10 vertices = (-3,-4), (7,-4), (7,6), (-3,6) vertices[2] = (7,-4) vertices[2][1] = 7 verticesDraggable = true"
+```
+
+
+
+The above listed attributes of a named `<rectangle>{:dn}` are also available as properties.
+

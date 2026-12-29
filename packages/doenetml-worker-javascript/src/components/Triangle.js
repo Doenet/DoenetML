@@ -1,5 +1,7 @@
+import { returnGraphicalStyleDescriptionDefinitions } from "@doenet/utils";
 import Polygon from "./Polygon";
 import me from "math-expressions";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
 
 export default class Triangle extends Polygon {
     constructor(args) {
@@ -28,21 +30,15 @@ export default class Triangle extends Polygon {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        let styleDescriptionWithNounDef =
-            stateVariableDefinitions.styleDescriptionWithNoun.definition;
-
-        stateVariableDefinitions.styleDescriptionWithNoun.definition =
-            function ({ dependencyValues }) {
-                let styleDescriptionWithNoun = styleDescriptionWithNounDef({
-                    dependencyValues,
-                }).setValue.styleDescriptionWithNoun;
-                styleDescriptionWithNoun = styleDescriptionWithNoun.replaceAll(
-                    "polygon",
-                    "triangle",
-                );
-
-                return { setValue: { styleDescriptionWithNoun } };
-            };
+        // A triangle is a polygon that names itself differently, which is a
+        // different noun and not a search-and-replace on the finished sentence.
+        Object.assign(
+            stateVariableDefinitions,
+            returnGraphicalStyleDescriptionDefinitions({
+                kind: "closedShape",
+                noun: "triangle",
+            }),
+        );
 
         stateVariableDefinitions.unconstrainedVertices.hasEssential = true;
 
@@ -121,7 +117,12 @@ export default class Triangle extends Polygon {
 
                 let instructions = [];
                 let essentialVertices = {};
-                for (let arrayKey in desiredStateVariableValues.unconstrainedVertices) {
+                // the first coordinate's write lands last, so wins when two
+                // reach one value (`($x, $x+1)`, INTERACTION-2.4), as in a
+                // polyline
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.unconstrainedVertices,
+                )) {
                     let [pointInd, dim] = arrayKey.split(",");
                     let varEnding =
                         Number(pointInd) + 1 + "_" + (Number(dim) + 1);

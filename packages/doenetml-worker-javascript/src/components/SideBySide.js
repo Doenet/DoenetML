@@ -1,6 +1,26 @@
-import { returnPassThroughListItemChildStateVariableDefinitions } from "../utils/listItemChild";
+import {
+    childRendersSomething,
+    listItemChildVisibilityDependency,
+    returnPassThroughListItemChildStateVariableDefinitions,
+} from "../utils/listItemChild";
 import BlockComponent from "./abstract/BlockComponent";
 import me from "math-expressions";
+import { codedDiagnostic } from "../utils/diagnostics";
+const { max } = me.math;
+
+/**
+ * The `width` attribute component, or `null` when it isn't written or gives
+ * a size it can't read (`width="$w %"` with `w` negative), which is read as
+ * if it weren't written (`ComponentSize.js`): the widths of an `<sbsGroup>`
+ * it is in, or the widths shared out. A width written to the component still
+ * goes to the `width` written (its inverses don't use this), which makes it
+ * one it can read again, as before.
+ */
+function readableWidthAttr(widthAttr) {
+    return widthAttr !== null && widthAttr.stateValues.componentSize !== null
+        ? widthAttr
+        : null;
+}
 
 export class SideBySide extends BlockComponent {
     constructor(args) {
@@ -11,6 +31,8 @@ export class SideBySide extends BlockComponent {
         });
     }
     static componentType = "sideBySide";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "Renders children in a side-by-side horizontal layout",
@@ -32,10 +54,11 @@ export class SideBySide extends BlockComponent {
 
         attributes.margins = {
             createComponentOfType: "_componentSizeList",
-            description: "List of margin widths between panels.",
+            description:
+                "Two margin widths applied to every panel: the first on the panel's leading side and the second on its trailing side, following the writing direction.",
         };
 
-        attributes.valign = {
+        attributes.vAlign = {
             createComponentOfType: "text",
             toLowerCase: true,
             validValues: [
@@ -51,7 +74,7 @@ export class SideBySide extends BlockComponent {
             ],
             description: "Default vertical alignment for all panels.",
         };
-        attributes.valigns = {
+        attributes.vAligns = {
             createComponentOfType: "textList",
             toLowerCase: true,
             validValues: [
@@ -102,9 +125,14 @@ export class SideBySide extends BlockComponent {
                 blockChildren: {
                     dependencyType: "child",
                     childGroups: ["blocks"],
+                    ...listItemChildVisibilityDependency(),
                 },
             }),
-            definition({ dependencyValues, componentIdx }) {
+            definition({
+                dependencyValues,
+                componentIdx,
+                componentInfoObjects,
+            }) {
                 const shouldRenderInline =
                     dependencyValues.parentChildrenToRenderInlineForListItem
                         ?.map((c) => c.componentIdx)
@@ -119,15 +147,32 @@ export class SideBySide extends BlockComponent {
                     };
                 }
 
-                // Use baseline alignment when the first panel is a plain paragraph
-                // so the list-item number aligns with its text; use flex-start for
-                // block-level content (graphs, choiceInputs, etc.) so the number
-                // aligns with the top of the content instead.
-                const firstPanel = dependencyValues.blockChildren?.[0];
+                // Use baseline alignment when the leading panel is a plain
+                // paragraph so the list-item number aligns with its text; use
+                // flex-start for block-level content (graphs, choiceInputs, etc.)
+                // so the number aligns with the top of the content instead.
+                //
+                // The panel it is read off has to be one that is *on the screen*
+                // (`childRendersSomething()`, the same test the other links of
+                // this chain apply). A hidden panel keeps its slot in the row's
+                // widths but the renderer draws no box for it, so a `baseline`
+                // read off a `<p hide>` lines the number up with the next
+                // panel's baseline — the bottom of a `<graph>` — rather than the
+                // top of the content the reader sees.
+                //
+                // Only the alignment comes from one panel; the forward still goes
+                // to every panel, hidden or not, since that is what suppresses
+                // each panel's top margin and they all sit at the top of the row.
+                // A hidden panel has no margin to suppress, so leaving it in that
+                // list is invisible either way.
+                const leadingPanel = dependencyValues.blockChildren?.find(
+                    (child) =>
+                        childRendersSomething(child, componentInfoObjects),
+                );
                 return {
                     setValue: {
                         listItemInlineAlignment:
-                            firstPanel?.componentType === "p"
+                            leadingPanel?.componentType === "p"
                                 ? "baseline"
                                 : "flex-start",
                         childrenToRenderInlineForListItem:
@@ -244,10 +289,11 @@ export class SideBySide extends BlockComponent {
                 let nWidthsSpecifiedFromAttrs;
                 let usingSingleWidth = false;
 
+                const widthAttr = readableWidthAttr(dependencyValues.widthAttr);
                 if (dependencyValues.widthsAttr !== null) {
                     nWidthsSpecifiedFromAttrs =
                         dependencyValues.widthsAttr.stateValues.numComponents;
-                } else if (dependencyValues.widthAttr !== null) {
+                } else if (widthAttr !== null) {
                     nWidthsSpecifiedFromAttrs = dependencyValues.numPanels;
                     usingSingleWidth = true;
                 } else {
@@ -312,11 +358,13 @@ export class SideBySide extends BlockComponent {
                 }
 
                 if (foundAbsolute) {
-                    diagnostics.push({
-                        message:
-                            "`<sideBySide>` is not implemented for absolute measurements. Setting widths to relative.",
-                        type: "warning",
-                    });
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0018",
+                            args: { component: "sideBySide" },
+                        }),
+                    );
                 }
                 widthsAbsolute = false;
 
@@ -486,11 +534,13 @@ export class SideBySide extends BlockComponent {
                 }
 
                 if (secondMarginAbsolute || marginsAbsolute) {
-                    diagnostics.push({
-                        message:
-                            "`<sideBySide>` is not implemented for absolute measurements. Setting margins to relative.",
-                        type: "warning",
-                    });
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0019",
+                            args: { component: "sideBySide" },
+                        }),
+                    );
                 }
 
                 marginsAbsolute = false;
@@ -631,7 +681,7 @@ export class SideBySide extends BlockComponent {
                         // 2. else, if there are any null margins,
                         //    define them to be the same value that makes the total 100%
                         // 3. else if there two or panels, set gapWidth to make the total 100%
-                        // 4. else if there is one panel, expand the right margin
+                        // 4. else if there is one panel, expand the trailing margin
                         // 5. do nothing (child groups aren't matched)
 
                         if (nWidthsUndefined > 0) {
@@ -678,11 +728,13 @@ export class SideBySide extends BlockComponent {
                             allMargins[1] =
                                 100 - (allMargins[0] + allWidths[0]);
                         } else {
-                            diagnostics.push({
-                                message:
-                                    "Invalid `<sideBySide>`: it must have at least one block child.",
-                                type: "warning",
-                            });
+                            diagnostics.push(
+                                codedDiagnostic({
+                                    type: "warning",
+                                    code: "doenet-w0020",
+                                    args: { component: "sideBySide" },
+                                }),
+                            );
                         }
                     }
                 } else {
@@ -912,16 +964,14 @@ export class SideBySide extends BlockComponent {
                                 desiredStateVariableValues.margins[arrayKey],
                         });
                     }
-                } else if (
-                    !(
+                } else if (!(
+                    globalDependencyValues.marginsAttr.stateValues
+                        .componentSize1 &&
+                    Number.isFinite(
                         globalDependencyValues.marginsAttr.stateValues
-                            .componentSize1 &&
-                        Number.isFinite(
-                            globalDependencyValues.marginsAttr.stateValues
-                                .componentSize1.size,
-                        )
+                            .componentSize1.size,
                     )
-                ) {
+                )) {
                     if ("0" in desiredStateVariableValues.margins) {
                         instructions.push({
                             setDependency: "marginsAttr",
@@ -1051,14 +1101,14 @@ export class SideBySide extends BlockComponent {
             },
         };
 
-        stateVariableDefinitions.valigns = {
+        stateVariableDefinitions.vAligns = {
             description: "Vertical alignment of each child.",
             public: true,
             isArray: true,
             shadowingInstructions: {
                 createComponentOfType: "text",
             },
-            entryPrefixes: ["valign"],
+            entryPrefixes: ["vAlign"],
             forRenderer: true,
             returnArraySizeDependencies: () => ({
                 numPanels: {
@@ -1073,12 +1123,12 @@ export class SideBySide extends BlockComponent {
                 let globalDependencies = {
                     valignAttr: {
                         dependencyType: "attributeComponent",
-                        attributeName: "valign",
+                        attributeName: "vAlign",
                         variableNames: ["value"],
                     },
                     valignsAttr: {
                         dependencyType: "attributeComponent",
-                        attributeName: "valigns",
+                        attributeName: "vAligns",
                         variableNames: ["numComponents"],
                     },
                 };
@@ -1088,18 +1138,13 @@ export class SideBySide extends BlockComponent {
                     dependenciesByKey[arrayKey] = {
                         valignsAttr: {
                             dependencyType: "attributeComponent",
-                            attributeName: "valigns",
+                            attributeName: "vAligns",
                             variableNames: [`text${varEnding}`],
                         },
                         parentValign: {
                             dependencyType: "parentStateVariable",
                             parentComponentType: "sbsGroup",
-                            variableName: `valign${varEnding}`,
-                        },
-                        parentValignAbsolute: {
-                            dependencyType: "parentStateVariable",
-                            parentComponentType: "sbsGroup",
-                            variableName: `valignAbsolute${varEnding}`,
+                            variableName: `vAlign${varEnding}`,
                         },
                         essentialValign: {
                             dependencyType: "stateVariable",
@@ -1115,7 +1160,7 @@ export class SideBySide extends BlockComponent {
                 arrayKeys,
                 arraySize,
             }) {
-                let valigns = {};
+                let vAligns = {};
 
                 let nValignsSpecifiedFromAttrs;
                 let usingSingleValign = false;
@@ -1136,11 +1181,11 @@ export class SideBySide extends BlockComponent {
 
                     if (arrayIndex < nValignsSpecifiedFromAttrs) {
                         if (usingSingleValign) {
-                            valigns[arrayKey] =
+                            vAligns[arrayKey] =
                                 globalDependencyValues.valignAttr.stateValues.value.toLowerCase();
                         } else {
                             let varEnding = arrayIndex + 1;
-                            valigns[arrayKey] =
+                            vAligns[arrayKey] =
                                 dependencyValuesByKey[
                                     arrayKey
                                 ].valignsAttr.stateValues[
@@ -1149,10 +1194,10 @@ export class SideBySide extends BlockComponent {
                         }
                         if (
                             !["top", "middle", "bottom"].includes(
-                                valigns[arrayKey],
+                                vAligns[arrayKey],
                             )
                         ) {
-                            valigns[arrayKey] = "top";
+                            vAligns[arrayKey] = "top";
                         }
                     } else {
                         if (dependencyValuesByKey[arrayKey].parentValign) {
@@ -1160,12 +1205,12 @@ export class SideBySide extends BlockComponent {
                                 dependencyValuesByKey[arrayKey]
                                     .essentialValign === null
                             ) {
-                                valigns[arrayKey] =
+                                vAligns[arrayKey] =
                                     dependencyValuesByKey[
                                         arrayKey
                                     ].parentValign;
                             } else {
-                                valigns[arrayKey] =
+                                vAligns[arrayKey] =
                                     dependencyValuesByKey[
                                         arrayKey
                                     ].essentialValign;
@@ -1175,9 +1220,9 @@ export class SideBySide extends BlockComponent {
                                 dependencyValuesByKey[arrayKey]
                                     .essentialValign === null
                             ) {
-                                valigns[arrayKey] = "top";
+                                vAligns[arrayKey] = "top";
                             } else {
-                                valigns[arrayKey] =
+                                vAligns[arrayKey] =
                                     dependencyValuesByKey[
                                         arrayKey
                                     ].essentialValign;
@@ -1186,7 +1231,7 @@ export class SideBySide extends BlockComponent {
                     }
                 }
 
-                return { setValue: { valigns } };
+                return { setValue: { vAligns } };
             },
             inverseArrayDefinitionByKey({
                 desiredStateVariableValues,
@@ -1210,9 +1255,9 @@ export class SideBySide extends BlockComponent {
 
                 let instructions = [];
 
-                for (let arrayKey in desiredStateVariableValues.valigns) {
+                for (let arrayKey in desiredStateVariableValues.vAligns) {
                     let desiredValue =
-                        desiredStateVariableValues.valigns[
+                        desiredStateVariableValues.vAligns[
                             arrayKey
                         ].toLowerCase();
                     if (!["top", "middle", "bottom"].includes(desiredValue)) {
@@ -1277,6 +1322,8 @@ export class SbsGroup extends BlockComponent {
         });
     }
     static componentType = "sbsGroup";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
     static rendererType = "containerBlock";
     static renderChildren = true;
     static canDisplayChildErrors = true;
@@ -1300,10 +1347,11 @@ export class SbsGroup extends BlockComponent {
 
         attributes.margins = {
             createComponentOfType: "_componentSizeList",
-            description: "List of margin widths between panels.",
+            description:
+                "Two margin widths applied to every panel: the first on the panel's leading side and the second on its trailing side, following the writing direction.",
         };
 
-        attributes.valign = {
+        attributes.vAlign = {
             createComponentOfType: "text",
             toLowerCase: true,
             validValues: [
@@ -1319,7 +1367,7 @@ export class SbsGroup extends BlockComponent {
             ],
             description: "Default vertical alignment for all panels.",
         };
-        attributes.valigns = {
+        attributes.vAligns = {
             createComponentOfType: "textList",
             toLowerCase: true,
             validValues: [
@@ -1375,7 +1423,7 @@ export class SbsGroup extends BlockComponent {
                         maxNPanelsPerRow:
                             dependencyValues.sideBySideChildren.length === 0
                                 ? 0
-                                : me.math.max(
+                                : max(
                                       dependencyValues.sideBySideChildren.map(
                                           (x) => x.stateValues.numPanels,
                                       ),
@@ -1449,7 +1497,9 @@ export class SbsGroup extends BlockComponent {
                     nWidthsSpecifiedFromAttrs =
                         globalDependencyValues.widthsAttr.stateValues
                             .numComponents;
-                } else if (globalDependencyValues.widthAttr !== null) {
+                } else if (
+                    readableWidthAttr(globalDependencyValues.widthAttr) !== null
+                ) {
                     nWidthsSpecifiedFromAttrs = arraySize[0];
                     usingSingleWidth = true;
                 } else {
@@ -1595,11 +1645,13 @@ export class SbsGroup extends BlockComponent {
                 }
 
                 if (foundAbsolute) {
-                    diagnostics.push({
-                        message:
-                            "`<sbsGroup>` is not implemented for absolute measurements. Setting widths to relative.",
-                        type: "warning",
-                    });
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0018",
+                            args: { component: "sbsGroup" },
+                        }),
+                    );
                 }
                 widthsAbsolute = false;
 
@@ -1736,16 +1788,14 @@ export class SbsGroup extends BlockComponent {
                         setEssentialValue: "specifiedMargins",
                         value: desiredStateVariableValues.specifiedMargins,
                     });
-                } else if (
-                    !(
+                } else if (!(
+                    globalDependencyValues.marginsAttr.stateValues
+                        .componentSize1 &&
+                    Number.isFinite(
                         globalDependencyValues.marginsAttr.stateValues
-                            .componentSize1 &&
-                        Number.isFinite(
-                            globalDependencyValues.marginsAttr.stateValues
-                                .componentSize1.size,
-                        )
+                            .componentSize1.size,
                     )
-                ) {
+                )) {
                     if ("0" in desiredStateVariableValues.specifiedMargins) {
                         instructions.push({
                             setDependency: "marginsAttr",
@@ -1856,11 +1906,13 @@ export class SbsGroup extends BlockComponent {
                 }
 
                 if (foundAbsolute) {
-                    diagnostics.push({
-                        message:
-                            "`<sbsGroup>` is not implemented for absolute measurements. Setting margins to relative.",
-                        type: "warning",
-                    });
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0019",
+                            args: { component: "sbsGroup" },
+                        }),
+                    );
                 }
                 marginsAbsolute = false;
 
@@ -2003,7 +2055,7 @@ export class SbsGroup extends BlockComponent {
                         // 2. else, if there are any null margins,
                         //    define them to be the same value that makes the total 100%
                         // 3. else if there two or panels, set gapWidth to make the total 100%
-                        // 4. else if there is one panel, expand the right margin
+                        // 4. else if there is one panel, expand the trailing margin
                         // 5. do nothing (child groups aren't matched)
 
                         if (nWidthsUndefined > 0) {
@@ -2050,11 +2102,13 @@ export class SbsGroup extends BlockComponent {
                             allMargins[1] =
                                 100 - (allMargins[0] + allWidths[0]);
                         } else {
-                            diagnostics.push({
-                                message:
-                                    "Invalid `<sbsGroup>`: it must have at least one block child.",
-                                type: "warning",
-                            });
+                            diagnostics.push(
+                                codedDiagnostic({
+                                    type: "warning",
+                                    code: "doenet-w0020",
+                                    args: { component: "sbsGroup" },
+                                }),
+                            );
                         }
                     }
                 } else {
@@ -2207,14 +2261,14 @@ export class SbsGroup extends BlockComponent {
             },
         };
 
-        stateVariableDefinitions.valigns = {
+        stateVariableDefinitions.vAligns = {
             public: true,
             description: "Vertical alignment of each child.",
             isArray: true,
             shadowingInstructions: {
                 createComponentOfType: "text",
             },
-            entryPrefixes: ["valign"],
+            entryPrefixes: ["vAlign"],
             // forRenderer: true,
             hasEssential: true,
             defaultValueByArrayKey: () => "top",
@@ -2231,12 +2285,12 @@ export class SbsGroup extends BlockComponent {
                 let globalDependencies = {
                     valignAttr: {
                         dependencyType: "attributeComponent",
-                        attributeName: "valign",
+                        attributeName: "vAlign",
                         variableNames: ["value"],
                     },
                     valignsAttr: {
                         dependencyType: "attributeComponent",
-                        attributeName: "valigns",
+                        attributeName: "vAligns",
                         variableNames: ["numComponents"],
                     },
                 };
@@ -2246,7 +2300,7 @@ export class SbsGroup extends BlockComponent {
                     dependenciesByKey[arrayKey] = {
                         valignsAttr: {
                             dependencyType: "attributeComponent",
-                            attributeName: "valigns",
+                            attributeName: "vAligns",
                             variableNames: [`text${varEnding}`],
                         },
                     };
@@ -2259,7 +2313,7 @@ export class SbsGroup extends BlockComponent {
                 arrayKeys,
                 arraySize,
             }) {
-                let valigns = {};
+                let vAligns = {};
                 let essentialValigns = {};
 
                 let nValignsSpecified;
@@ -2281,11 +2335,11 @@ export class SbsGroup extends BlockComponent {
 
                     if (arrayIndex < nValignsSpecified) {
                         if (usingSingleValign) {
-                            valigns[arrayKey] =
+                            vAligns[arrayKey] =
                                 globalDependencyValues.valignAttr.stateValues.value.toLowerCase();
                         } else {
                             let varEnding = arrayIndex + 1;
-                            valigns[arrayKey] =
+                            vAligns[arrayKey] =
                                 dependencyValuesByKey[
                                     arrayKey
                                 ].valignsAttr.stateValues[
@@ -2294,10 +2348,10 @@ export class SbsGroup extends BlockComponent {
                         }
                         if (
                             !["top", "middle", "bottom"].includes(
-                                valigns[arrayKey],
+                                vAligns[arrayKey],
                             )
                         ) {
-                            valigns[arrayKey] = "top";
+                            vAligns[arrayKey] = "top";
                         }
                     } else {
                         essentialValigns[arrayKey] = true;
@@ -2306,12 +2360,12 @@ export class SbsGroup extends BlockComponent {
 
                 let result = {};
 
-                if (Object.keys(valigns).length > 0) {
-                    result.setValue = { valigns };
+                if (Object.keys(vAligns).length > 0) {
+                    result.setValue = { vAligns };
                 }
                 if (Object.keys(essentialValigns).length > 0) {
                     result.useEssentialOrDefaultValue = {
-                        valigns: essentialValigns,
+                        vAligns: essentialValigns,
                     };
                 }
 
@@ -2339,9 +2393,9 @@ export class SbsGroup extends BlockComponent {
 
                 let instructions = [];
 
-                for (let arrayKey in desiredStateVariableValues.valigns) {
+                for (let arrayKey in desiredStateVariableValues.vAligns) {
                     let desiredValue =
-                        desiredStateVariableValues.valigns[
+                        desiredStateVariableValues.vAligns[
                             arrayKey
                         ].toLowerCase();
                     if (!["top", "middle", "bottom"].includes(desiredValue)) {
@@ -2368,7 +2422,7 @@ export class SbsGroup extends BlockComponent {
                         }
                     } else {
                         instructions.push({
-                            setEssentialValue: "valigns",
+                            setEssentialValue: "vAligns",
                             value: { [arrayKey]: desiredValue },
                         });
                     }
@@ -2405,6 +2459,8 @@ export class Stack extends BlockComponent {
         });
     }
     static componentType = "stack";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
     static rendererType = "containerBlock";
     static renderChildren = true;
     static canDisplayChildErrors = true;

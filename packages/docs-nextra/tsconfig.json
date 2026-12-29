@@ -13,8 +13,20 @@
         "isolatedModules": true,
         "jsx": "preserve",
         "noEmit": true,
-        "emitDeclarationOnly": false
+        "emitDeclarationOnly": false,
+        "plugins": [
+            {
+                "name": "next"
+            }
+        ]
     },
-    "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
+    "include": [
+        "**/*.ts",
+        "**/*.tsx",
+        "docs-versions.mjs",
+        "scripts/write-redirects.mjs",
+        "next-env.d.ts",
+        ".next/types/**/*.ts"
+    ],
     "exclude": ["node_modules"]
 }

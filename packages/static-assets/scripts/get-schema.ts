@@ -1,3 +1,17 @@
+/*
+ * Builds the DoenetML schema from the worker's component definitions.
+ *
+ * The `createComponentInfoObjects` import below reaches the worker's *source*,
+ * which in turn resolves `@doenet/utils`, `@doenet/i18n` and `@doenet/parser` to
+ * their built `dist/`. Generating against an unbuilt or stale sibling therefore
+ * produces a schema built from old code instead of failing, so the npm scripts
+ * that run the generators — `build:schema`, `build:assets` and
+ * `check:docs-coverage` — are wireit scripts that depend on the worker's
+ * `build:deps`, which names those builds. See the header of
+ * `test/generator-script-dependencies.test.ts` for the full reasoning and the
+ * test that keeps the wiring honest. (The `test` script reaches this module too
+ * and is not yet covered — Doenet/DoenetML#1675.)
+ */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,12 +20,16 @@ import {
     createComponentInfoObjects,
     SchemaSubarrayDescription,
 } from "../../doenetml-worker-javascript/src/utils/componentInfoObjects";
+import {
+    LIST_VALUE_TYPES,
+    listTypeNamed,
+} from "../../doenetml-worker-javascript/src/utils/listTypes";
 import type { MathDefaultValue, ValidValueEntry } from "../src/schema";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REFERENCE_DOCS_DIR = path.resolve(
     __dirname,
-    "../../docs-nextra/pages/reference",
+    "../../docs-nextra/content/reference",
 );
 
 /**
@@ -50,6 +68,13 @@ export function getExistingDocSlugs(): Set<string> {
  *   `{ objectType: "math-expression", tree: ... }`, which is opaque to a
  *   reader. Replace them with a `{ type: "math", latex }` sentinel so the
  *   docs UI can render the LaTeX with MathJax.
+ *
+ * - A finite number that is not an integer is shown to authors to at most
+ *   four significant digits, so a default computed as a fraction (a
+ *   `<video>`'s `aspectRatio`, 16/9) reads `1.778`, not
+ *   `1.7777777777777777`. Integers (`12345` too) and short decimals
+ *   (`0.1`, `1e-14`) are unchanged. The component keeps its exact default;
+ *   only what the schema shows is rounded.
  */
 function encodeDefaultValueForJson(val: unknown): unknown {
     if (isMathExpression(val)) {
@@ -59,7 +84,8 @@ function encodeDefaultValueForJson(val: unknown): unknown {
         };
         return sentinel;
     }
-    if (typeof val !== "number" || Number.isFinite(val)) return val;
+    if (typeof val !== "number" || Number.isInteger(val)) return val;
+    if (Number.isFinite(val)) return Number(val.toPrecision(4));
     if (Number.isNaN(val)) return "NaN";
     return val > 0 ? "Infinity" : "-Infinity";
 }
@@ -89,7 +115,7 @@ function isMathExpression(
  * The slug declared by a component class (or its default).
  * - undefined `docsSlug` field (or missing) → falls back to the component type.
  * - explicit `null` → intentionally undocumented.
- * - explicit string → override (e.g. `"answer1"` for `<answer>`).
+ * - explicit string → override (e.g. `"cardSort"` for `<pile>`).
  *
  * Explicit `undefined` (e.g. `{ ...other, docsSlug: undefined }` from a spread)
  * is treated the same as a missing field — only `null` reserves the
@@ -134,10 +160,80 @@ type AttributeObject = {
      */
     stateVarExcludeFromSchema?: boolean;
     validValues?: ValidValueEntry[];
+    /**
+     * The non-enforcing counterpart to `validValues` — values worth offering
+     * an author where the list is helpful but genuinely incomplete. See
+     * `AttributeDefinition.suggestedValues` in the worker for the contract.
+     */
+    suggestedValues?: ValidValueEntry[];
+    /** See `AttributeDefinition.namesListType` in the worker. */
+    namesListType?: boolean;
+    /** See `AttributeDefinition.valueNamesComponentType` in the worker. */
+    valueNamesComponentType?: boolean;
     valueForTrue?: unknown;
     valueForFalse?: unknown;
+    /** See `AttributeDefinition.fallBackIgnoresValues` in the worker. */
+    fallBackIgnoresValues?: unknown[];
+    /** See `AttributeDefinition.fallBackToParentDefault` in the worker. */
+    fallBackToParentDefault?: boolean;
     description: string;
 };
+
+/**
+ * The values of an attribute naming a `<list>`'s type (LISTS-2.8,
+ * `listTypeNamed`): the value types, `content` and every author tag that
+ * names an object, and, for a tag naming none but meaning one, the type to
+ * write (`integer` → `number`, a content tag → `content`).
+ */
+function listTypeValues(
+    componentInfoObjects: Parameters<typeof listTypeNamed>[1],
+): {
+    values: string[];
+    valueSuggestions: Record<string, string>;
+} {
+    const values: string[] = [...LIST_VALUE_TYPES, "content"];
+    const valueSuggestions: Record<string, string> = {};
+    for (const tag of Object.keys(
+        componentInfoObjects.allComponentClasses,
+    ).sort()) {
+        const named = listTypeNamed(tag, componentInfoObjects);
+        if (named.kind === "object") {
+            values.push(tag);
+        } else if (named.kind === "none" && named.suggestion !== undefined) {
+            valueSuggestions[tag] = named.suggestion;
+        }
+    }
+    return { values, valueSuggestions };
+}
+
+/**
+ * Reject a `{value, description}` list that bypassed the TypeScript contract.
+ *
+ * The worker's components are plain JavaScript, so a bare string in the list
+ * is caught here or not at all — and every offered value must ship with
+ * author-facing help text, since the autocomplete and help panel have nothing
+ * else to show beside it.
+ */
+function assertValueEntries(
+    entries: ValidValueEntry[],
+    field: "validValues" | "suggestedValues",
+    type: string,
+    attrName: string,
+): void {
+    for (const entry of entries) {
+        if (
+            typeof entry !== "object" ||
+            entry === null ||
+            typeof entry.value !== "string" ||
+            typeof entry.description !== "string" ||
+            entry.description.trim() === ""
+        ) {
+            throw new Error(
+                `Invalid ${field} entry for \`${type}.${attrName}\`: every entry must be a {value, description} object with a non-empty description. Got: ${JSON.stringify(entry)}`,
+            );
+        }
+    }
+}
 
 type ComponentClass = {
     componentType: string;
@@ -158,6 +254,12 @@ type ComponentClass = {
     /**
      * If a composite component class has the static variable allowInSchemaAnywhere set to true,
      * then we will treat it as though it were any component type when determining schema relationships.
+     *
+     * Use this for a composite whose replacements are copies of whatever the
+     * author put inside it (`<group>`, `<repeat>`, `<select>`, …), or which
+     * produces no replacements at all (`<setup>`). Neither kind has a
+     * replacement type the schema could check against, so both must be
+     * accepted wherever their container accepts any children.
      */
     allowInSchemaAnywhere?: boolean;
     /**
@@ -165,8 +267,18 @@ type ComponentClass = {
      * then we will treat it as though it were any of those
      * component types (as well as its actual component type)
      * when determining schema relationships
+     *
+     * Use this only for a composite with a fixed replacement type — `<mathList>`
+     * expands to `math`, `<intersection>` to `point`. Note that each listed type
+     * is the *starting* type of the inherit/adapt walk below, so an abstract type
+     * such as `_inline` matches only containers that accept arbitrary inline
+     * content; it does not reach a container that accepts one concrete inline
+     * type (`<math>` accepts `math`, but `_inline` neither inherits from nor
+     * adapts to `math`). A composite that can legitimately appear inside such a
+     * container wants `allowInSchemaAnywhere` instead.
      */
     allowInSchemaAsComponent?: string[];
+    listEntryComponentType?: string;
     createAttributesObject: () => Record<string, AttributeObject>;
     /**
      * If set, then for the purpose of generating the schema,
@@ -202,7 +314,7 @@ type ComponentClass = {
         /**
          * Reference-page slug for this component, used to link from editor help.
          * - Undefined → default to the component type (e.g. "abs" → /reference/abs).
-         * - String → explicit override (e.g. "answer" → /reference/answer1).
+         * - String → explicit override (e.g. "pile" → /reference/cardSort).
          * - null → component is intentionally undocumented; no link is shown.
          */
         docsSlug?: string | null;
@@ -280,8 +392,7 @@ type ArrayElementDescription = {
 };
 
 type WrappingComponentElement =
-    | string
-    | { componentType: string; isAttributeNamed: string };
+    string | { componentType: string; isAttributeNamed: string };
 
 type ArrayEntryPrefixDescription = {
     arrayVariableName: string;
@@ -380,6 +491,32 @@ type SchemaAttribute = {
      */
     autocompleteValues?: ValidValueEntry[];
     /**
+     * `true` when the entries in `autocompleteValues` are suggestions rather
+     * than the permitted set — the attribute declared `suggestedValues`, so
+     * there is no companion `values` list and an unlisted value is not an
+     * error. Author-facing surfaces use it to stay honest about the list: the
+     * help panel labels it "Suggested values" rather than "Allowed values",
+     * and autocomplete keeps its free-text behavior for a value the list
+     * doesn't contain.
+     */
+    suggestedValuesOnly?: boolean;
+    /**
+     * For an attribute naming a `<list>`'s type (`namesListType`, LISTS-2.8), the
+     * type to write for a value that names none but means one: `number` for
+     * `integer`, `content` for a content tag (`p`, `section`). Its `values`
+     * are then every type a list may be (the value types, `content` and
+     * every object tag), while `autocompleteValues` are the few offered
+     * (`suggestedValuesOnly`).
+     */
+    valueSuggestions?: Record<string, string>;
+    /**
+     * `true` when the attribute's value names a tag (`<collect
+     * componentType>`, a `<list>`'s `type`), matched exactly (NAMES-1.1):
+     * a value naming a tag in another case is applied under the tag's
+     * spelling, with `doenet-w0197`, for now.
+     */
+    namesComponentType?: boolean;
+    /**
      * `true` when the attribute is list-valued (e.g. `createComponentOfType:
      * "textList"`) and declares `validValues`. In that case `validValues`
      * constrains *each item* of the list, so the LSP and docs phrase the
@@ -391,6 +528,19 @@ type SchemaAttribute = {
     description: string;
     /** Default value for the attribute (if defined). */
     defaultValue?: unknown;
+    /**
+     * Values a parent or container has for the attribute that this element
+     * doesn't inherit, taking its own `defaultValue` instead (the worker's
+     * `fallBackIgnoresValues`): a graphical object's `styleNumber` doesn't
+     * inherit 0. Read by the editor to follow the runtime's style number.
+     */
+    notInheritedValues?: unknown[];
+    /**
+     * `true` when the element takes its parent's value even when that is the
+     * parent's own default (the worker's `fallBackToParentDefault`): a
+     * `<label>`'s `styleNumber` is its object's.
+     */
+    inheritsParentDefault?: boolean;
     /** Docs-only: functional group this attribute belongs to in the reference
      * docs (e.g. `"number-display"`). See `AttributeDefinition.groupName`. */
     groupName?: string;
@@ -566,6 +716,25 @@ export function getSchema(
         }
     }
 
+    // The two schema marks contradict each other: one says the replacement
+    // type is unpredictable, the other names it. Both are statics, so a
+    // composite that extends a marked one inherits the mark even when it
+    // declares a replacement type of its own (`SortIndices extends Sort`, but
+    // always expands to `number`). The loop below would silently let
+    // `allowInSchemaAnywhere` win and widen the subclass to every container,
+    // so hard-fail instead and make the subclass say which it means.
+    for (const type in componentClasses) {
+        const cClass = componentClasses[type];
+        if (cClass.allowInSchemaAnywhere && cClass.allowInSchemaAsComponent) {
+            throw Error(
+                `\`${type}\` sets both allowInSchemaAnywhere and allowInSchemaAsComponent ` +
+                    `[${cClass.allowInSchemaAsComponent.join(", ")}]. A composite either has an ` +
+                    `unpredictable replacement type or a fixed one, not both. If the mark comes ` +
+                    `from a base class, set \`static allowInSchemaAnywhere = false\` on the subclass.`,
+            );
+        }
+    }
+
     /**
      * A record of, for each component type, the list of all component types that
      * inherit from or adapt to that component type.
@@ -603,15 +772,27 @@ export function getSchema(
             // then we will, in addition, treat is as though it were any of those
             // component types when determining schema relationships
 
+            // A list component (`listEntryComponentType`) is likewise treated as
+            // the type of its entries, which is how its parent sees it, unless
+            // the class itself sets `allowInSchemaAsComponent` to nothing to
+            // keep out of the schema (`<controlVectors>`, which only
+            // `<bezierControls>` holds).
             const cClass = componentClasses[type2];
-            if (
-                componentInfoObjects.isInheritedComponentType({
-                    inheritedComponentType: type2,
-                    baseComponentType: "_composite",
-                }) &&
-                cClass.allowInSchemaAsComponent
-            ) {
-                for (let alt_type of cClass.allowInSchemaAsComponent) {
+            const listOptsOut =
+                Object.hasOwn(cClass, "allowInSchemaAsComponent") &&
+                !cClass.allowInSchemaAsComponent;
+            const alternativeTypes = cClass.listEntryComponentType
+                ? listOptsOut
+                    ? undefined
+                    : [cClass.listEntryComponentType]
+                : componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: type2,
+                        baseComponentType: "_composite",
+                    })
+                  ? cClass.allowInSchemaAsComponent
+                  : undefined;
+            if (alternativeTypes) {
+                for (let alt_type of alternativeTypes) {
                     if (
                         classifyInheritOrAdapt({
                             startingType: alt_type,
@@ -660,6 +841,10 @@ export function getSchema(
         let children: string[] = [];
         const childRanks: Record<string, number> = {};
         let acceptsStringChildren = false;
+        // Whether the class declares `_base` as a child, i.e. takes arbitrary
+        // content rather than a named set of children. Only such a class needs
+        // the `allowInSchemaAnywhere` widening below.
+        let acceptsAnyChild = false;
 
         // Record `name` as a child, keeping the smallest (most direct) rank
         // when it's reachable through more than one declared child group.
@@ -698,6 +883,9 @@ export function getSchema(
                     ) {
                         acceptsStringChildren = true;
                     }
+                    if (type2 === "_base") {
+                        acceptsAnyChild = true;
+                    }
                 }
             }
         }
@@ -727,6 +915,30 @@ export function getSchema(
                 ) {
                     acceptsStringChildren = true;
                 }
+                if (type2 === "_base") {
+                    acceptsAnyChild = true;
+                }
+            }
+        }
+
+        // The other half of `allowInSchemaAnywhere`. That mark says the
+        // composite's replacements are copies of whatever an author puts inside
+        // it, so it is accepted wherever its container accepts children — and
+        // by the same argument such a composite must accept whatever its
+        // container would have. It already says so, by declaring `_base` as a
+        // child; what `_base` no longer reaches is a component narrowed by
+        // `inSchemaOnlyInheritAs`, which deliberately inherits from nothing.
+        // Without this, `<chart><repeat><series>…</series></repeat></chart>` is
+        // reported as a series in the wrong place, when a composite is exactly
+        // what an author reaches for to build one series per group of data.
+        //
+        // Gated on `_base` because `allowInSchemaAnywhere` says nothing about
+        // what a composite takes *inside* it: `<select>` takes only `<option>`
+        // and `<collect>` takes no children at all, and widening those would
+        // accept in the editor what core then rejects as an invalid child.
+        if (cClass.allowInSchemaAnywhere && acceptsAnyChild) {
+            for (const type2 in componentClasses) {
+                addChild(type2, CHILD_RANK_ADAPTER);
             }
         }
 
@@ -766,7 +978,7 @@ export function getSchema(
         //
         //   (a) Attribute is excluded *and* declares a `createStateVariable`
         //       — hides the companion state var alongside the attribute
-        //       (PR #1090; covers `<booleanInput>`'s `collaborateGroups`).
+        //       (PR #1090; covers `<subsetOfRealsInput>`'s `xMin`).
         //
         //   (b) Attribute declares `stateVarExcludeFromSchema` — keeps the
         //       attribute author-facing but hides its plumbing-named
@@ -841,6 +1053,9 @@ export function getSchema(
             if (attrDef.groupName !== undefined) {
                 attrSpec.groupName = attrDef.groupName;
             }
+            if (attrDef.valueNamesComponentType) {
+                attrSpec.namesComponentType = true;
+            }
             if (attrDef.highlighted !== undefined) {
                 attrSpec.highlighted = attrDef.highlighted;
             }
@@ -877,6 +1092,18 @@ export function getSchema(
                 attrSpec.defaultValue =
                     encodeDefaultValueForJson(resolvedDefault);
             }
+            // How the attribute is inherited where the runtime departs from
+            // "a value written around it": read by the editor so its style
+            // number matches the runtime's (INHERITANCE-1.5).
+            if (
+                attrDef.fallBackIgnoresValues &&
+                attrDef.fallBackIgnoresValues.length > 0
+            ) {
+                attrSpec.notInheritedValues = attrDef.fallBackIgnoresValues;
+            }
+            if (attrDef.fallBackToParentDefault) {
+                attrSpec.inheritsParentDefault = true;
+            }
 
             const booleanAliasValues: string[] = [];
             if (attrDef.valueForTrue !== undefined)
@@ -884,24 +1111,19 @@ export function getSchema(
             if (attrDef.valueForFalse !== undefined)
                 booleanAliasValues.push("false");
 
+            if (attrDef.validValues && attrDef.suggestedValues) {
+                throw new Error(
+                    `Attribute \`${type}.${attrName}\` declares both \`validValues\` and \`suggestedValues\`. They are the enforcing and non-enforcing forms of the same list — pick one.`,
+                );
+            }
+
             if (attrDef.validValues) {
-                for (const entry of attrDef.validValues) {
-                    // Hard-fail if the type contract is bypassed (e.g. a bare
-                    // string sneaks through plain-JS component declarations).
-                    // Every enumerated value must ship with author-facing
-                    // help text.
-                    if (
-                        typeof entry !== "object" ||
-                        entry === null ||
-                        typeof entry.value !== "string" ||
-                        typeof entry.description !== "string" ||
-                        entry.description.trim() === ""
-                    ) {
-                        throw new Error(
-                            `Invalid validValues entry for \`${type}.${attrName}\`: every entry must be a {value, description} object with a non-empty description. Got: ${JSON.stringify(entry)}`,
-                        );
-                    }
-                }
+                assertValueEntries(
+                    attrDef.validValues,
+                    "validValues",
+                    type,
+                    attrName,
+                );
                 const validValueStrings = attrDef.validValues.map(
                     (v) => v.value,
                 );
@@ -930,6 +1152,31 @@ export function getSchema(
                 if (isListType) {
                     attrSpec.isList = true;
                 }
+            } else if (attrDef.suggestedValues) {
+                assertValueEntries(
+                    attrDef.suggestedValues,
+                    "suggestedValues",
+                    type,
+                    attrName,
+                );
+                // Only `autocompleteValues` — deliberately not `values`. The
+                // two consumers of `values` are the language server's
+                // "must be one of" check and the RELAX NG schema, and neither
+                // should fire for a list that is a helpful subset rather than
+                // the permitted set. The autocomplete and context-help paths
+                // read `autocompleteValues` and are unaffected.
+                attrSpec.autocompleteValues = attrDef.suggestedValues;
+                attrSpec.suggestedValuesOnly = true;
+                if (attrDef.namesListType) {
+                    // every type a `<list>` may be (LISTS-2.8), as the load reads
+                    // it: too many to offer, but the language server checks
+                    // a value against them, and suggests a type for a value
+                    // naming none but meaning one
+                    Object.assign(
+                        attrSpec,
+                        listTypeValues(componentInfoObjects as any),
+                    );
+                }
             } else if (
                 attrDef.createPrimitiveOfType === "boolean" ||
                 attrDef.createComponentOfType === "boolean"
@@ -944,6 +1191,11 @@ export function getSchema(
             // surfaced as `reference` — or `referenceOrText` when it also sets
             // `allowStrings` (e.g. `<ref to>`, which accepts a URL string in
             // addition to a component reference).
+            //
+            // `suggestedValues` is intentionally absent here: `keyword` says
+            // the value is drawn from a closed set, which is the one thing a
+            // suggestion list does not say. Such an attribute keeps the type
+            // its own declaration gives it (`text` for `<document lang>`).
             if (attrDef.validValues) {
                 attrSpec.type = "keyword";
             } else if (attrDef.createReferences) {

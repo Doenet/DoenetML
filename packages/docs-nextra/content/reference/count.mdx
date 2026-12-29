@@ -1,0 +1,62 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+# `<count>{:dn}`
+
+<ComponentDisplay name='count'/>
+
+`<count>{:dn}` renders the length of a list of items.
+
+
+<AttrPropDisplay name='count'/>
+
+
+## Examples
+
+### Example: Count a `<list>{:dn}`
+
+
+```doenet-editor-horiz
+<list name="grades">99 100 75 89 92 90</list>
+<p>Number of entries = 
+  <count>$grades</count></p>
+```
+
+```yaml expect
+expect:
+    shows: "99, 100, 75, 89, 92, 90 Number of entries = 6"
+```
+
+
+
+
+The `<count>{:dn}` component renders the length of a named `<list>{:dn}`.
+
+
+
+---
+
+### Example: Count number of collected items
+
+
+```doenet-editor-horiz
+<callAction actionName="addChildren" target="$g">
+  <point/>
+  <label>Add Point</label>
+</callAction>
+<graph name="g" size="small"><shortDescription>A graph of some points</shortDescription></graph>
+<p>Number of points = 
+  <count>
+    <collect name="collectedPoints" componentType="point" from="$g"/>
+  </count>
+</p>
+$collectedPoints
+```
+
+
+
+
+The `<count>{:dn}` component renders the number of `<point>{:dn}` children collected from a `<graph>{:dn}`.
+
+

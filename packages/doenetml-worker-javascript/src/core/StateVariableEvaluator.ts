@@ -1,6 +1,7 @@
 import type Core from "../Core";
 import type { ComponentInstance } from "../types/componentInstance";
 import type { ComponentIdx } from "@doenet/utils";
+import { ensureStateVariableMaterialized } from "./StateVariableInitializer";
 /**
  * Resolves a state variable's value: walks the dependency graph to gather
  * fresh inputs, invokes the variable's `definition` function (or
@@ -63,6 +64,14 @@ export class StateVariableEvaluator {
             );
         }
 
+        // first read of a placeholder builds the full runtime object
+        // (including its definition group) before anything below touches it
+        await ensureStateVariableMaterialized({
+            core: this.core,
+            component,
+            stateVariable,
+        });
+
         if (component.reprocessAfterEvaluate) {
             // This is a kludge
             // due to the fact that Math ignores strings
@@ -97,9 +106,32 @@ export class StateVariableEvaluator {
         }
 
         let justUpdatedForNewComponent = false;
+        let justRestoredAtLoad = false;
 
-        for (let varName of allStateVariablesAffected) {
-            if (!component.state[varName].isResolved) {
+        // Resolving one of the variables can leave another unresolved again,
+        // one resolved earlier in this loop: resolving can expand a composite
+        // whose new replacements change what a variable of this group depends
+        // on (a reference through a chooser inside a chooser, whose path
+        // resolves further as each expands). So resolve until every variable
+        // of the group is resolved at once, as the definition sets them all.
+        // Each pass expands what was left to expand, so few passes are
+        // needed; the bound only keeps a fault from looping forever.
+        for (let pass = 0; ; pass++) {
+            const unresolved = allStateVariablesAffected.filter(
+                (varName) => !component.state[varName].isResolved,
+            );
+            if (unresolved.length === 0) {
+                break;
+            }
+            if (pass >= 100) {
+                throw Error(
+                    `Can't get value of ${stateVariable} of ${component.componentIdx} as ${unresolved[0]} couldn't be resolved.`,
+                );
+            }
+            for (let varName of unresolved) {
+                if (component.state[varName].isResolved) {
+                    continue;
+                }
                 let result = await this.core.dependencies.resolveItem({
                     componentIdx: component.componentIdx,
                     type: "stateVariable",
@@ -113,10 +145,19 @@ export class StateVariableEvaluator {
                     );
                 }
             }
+        }
 
-            if (component.state[varName].justUpdatedForNewComponent) {
+        for (let varName of allStateVariablesAffected) {
+            const restored =
+                component.state[varName].justUpdatedForNewComponent;
+            if (restored) {
                 delete component.state[varName].justUpdatedForNewComponent;
                 justUpdatedForNewComponent = true;
+                // restored as the document loaded, rather than into a
+                // component made later (`restoredFlag`, `ComponentBuilder`)
+                if (restored !== "afterLoad") {
+                    justRestoredAtLoad = true;
+                }
             }
         }
 
@@ -126,6 +167,7 @@ export class StateVariableEvaluator {
         });
         definitionArgs.componentInfoObjects = this.core.componentInfoObjects;
         definitionArgs.justUpdatedForNewComponent = justUpdatedForNewComponent;
+        definitionArgs.justRestoredAtLoad = justRestoredAtLoad;
         definitionArgs.initialAddPhase = this.core.initialAddPhase;
 
         definitionArgs.freshnessInfo = stateVarObj.freshnessInfo;
@@ -161,15 +203,19 @@ export class StateVariableEvaluator {
             result = stateVarObj.definition(definitionArgs);
         }
 
-        let receivedValue: Record<string, boolean> = {
-            [stateVariable]: false,
-        };
+        // Whether the definition returned each variable it defines. A Map,
+        // not an object keyed by the variables: V8 kept generalizing the
+        // field of such an object as it went from false to true, as for the
+        // change records (`newChangeRecord`).
+        const receivedValue = new Map<string, boolean>([
+            [stateVariable, false],
+        ]);
 
         let valuesChanged: Record<string, any> = {};
 
         if (additionalStateVariablesDefined) {
             for (let otherVar of additionalStateVariablesDefined) {
-                receivedValue[otherVar] = false;
+                receivedValue.set(otherVar, false);
             }
         }
 
@@ -185,17 +231,17 @@ export class StateVariableEvaluator {
 
             let matchingArrayEntry: string | undefined;
 
-            if (!(varName in receivedValue)) {
+            if (!receivedValue.has(varName)) {
                 matchingArrayEntry = this._findOrThrowMatchingArrayEntry({
                     varName,
                     receivedValue,
                     component,
                     errorMessage: `Attempting to set value of stateVariable ${varName} in definition of ${stateVariable} of ${component.componentIdx}, but it's not listed as an additional state variable defined.`,
                 });
-                receivedValue[matchingArrayEntry] = true;
+                receivedValue.set(matchingArrayEntry, true);
                 valuesChanged[matchingArrayEntry] = true;
             } else {
-                receivedValue[varName] = true;
+                receivedValue.set(varName, true);
 
                 if (component.state[varName].isArray) {
                     if (!valuesChanged[varName]) {
@@ -301,17 +347,17 @@ export class StateVariableEvaluator {
 
             let matchingArrayEntry: string | undefined;
 
-            if (!(varName in receivedValue)) {
+            if (!receivedValue.has(varName)) {
                 matchingArrayEntry = this._findOrThrowMatchingArrayEntry({
                     varName,
                     receivedValue,
                     component,
                     errorMessage: `Attempting to set value of stateVariable ${varName} in definition of ${stateVariable} of ${component.componentIdx}, but it's not listed as an additional state variable defined.`,
                 });
-                receivedValue[matchingArrayEntry] = true;
+                receivedValue.set(matchingArrayEntry, true);
                 valuesChanged[matchingArrayEntry] = true;
             } else {
-                receivedValue[varName] = true;
+                receivedValue.set(varName, true);
                 if (component.state[varName].isArray) {
                     if (!valuesChanged[varName]) {
                         valuesChanged[varName] = { arrayKeysChanged: {} };
@@ -487,7 +533,7 @@ export class StateVariableEvaluator {
                 );
             }
 
-            if (!(varName in receivedValue)) {
+            if (!receivedValue.has(varName)) {
                 this._findOrThrowMatchingArrayEntry({
                     varName,
                     receivedValue,
@@ -517,7 +563,7 @@ export class StateVariableEvaluator {
                     // throw Error(`Claiming state variable is unchanged when it isn't yet resolved: ${varName} of ${component.componentIdx}`)
                 }
 
-                if (!(varName in receivedValue)) {
+                if (!receivedValue.has(varName)) {
                     this._findOrThrowMatchingArrayEntry({
                         varName,
                         receivedValue,
@@ -526,7 +572,7 @@ export class StateVariableEvaluator {
                     });
                 }
 
-                receivedValue[varName] = true;
+                receivedValue.set(varName, true);
 
                 if (
                     Object.getOwnPropertyDescriptor(
@@ -551,7 +597,7 @@ export class StateVariableEvaluator {
                 );
             }
 
-            if (!(varName in receivedValue)) {
+            if (!receivedValue.has(varName)) {
                 this._findOrThrowMatchingArrayEntry({
                     varName,
                     receivedValue,
@@ -574,12 +620,10 @@ export class StateVariableEvaluator {
             // Not only is marking those values stale not available when getting state variable values,
             // but it would cause an infinite loop when those definitions also set the essential value
 
-            if (
-                !(
-                    component.state[varName].shadowVariable ||
-                    component.state[varName].doNotShadowEssential
-                )
-            ) {
+            if (!(
+                component.state[varName].shadowVariable ||
+                component.state[varName].doNotShadowEssential
+            )) {
                 throw Error(
                     `Attempting to set the essential value of stateVariable ${varName} in definition of ${stateVariable} of ${component.componentIdx}, but it is not allowed unless the state variable is shadowed or the essential state is not shadowed.`,
                 );
@@ -650,94 +694,6 @@ export class StateVariableEvaluator {
             }
         }
 
-        if (result.setCreateComponentOfType) {
-            for (let varName in result.setCreateComponentOfType) {
-                if (
-                    !component.state[varName].shadowingInstructions
-                        ?.hasVariableComponentType
-                ) {
-                    throw Error(
-                        `Cannot set type of ${varName} of ${component.componentIdx} as it it does not have the hasVariableComponentType attribute.`,
-                    );
-                }
-                let changedComponentType = false;
-                let shadowingInstructions =
-                    component.state[varName].shadowingInstructions;
-                if (!shadowingInstructions) {
-                    shadowingInstructions = component.state[
-                        varName
-                    ].shadowingInstructions = {};
-                }
-                let originalCreateComponentOfType =
-                    shadowingInstructions.createComponentOfType;
-                let newCreateComponentOfType =
-                    result.setCreateComponentOfType[varName];
-                if (Array.isArray(originalCreateComponentOfType)) {
-                    if (Array.isArray(newCreateComponentOfType)) {
-                        if (
-                            originalCreateComponentOfType.length !==
-                            newCreateComponentOfType.length
-                        ) {
-                            changedComponentType = true;
-                        } else if (
-                            originalCreateComponentOfType.some(
-                                (v, i) => v != newCreateComponentOfType[i],
-                            )
-                        ) {
-                            changedComponentType = true;
-                        }
-                    } else {
-                        changedComponentType = true;
-                    }
-                } else if (Array.isArray(newCreateComponentOfType)) {
-                    changedComponentType = true;
-                } else {
-                    changedComponentType =
-                        originalCreateComponentOfType !==
-                        newCreateComponentOfType;
-                }
-                if (changedComponentType) {
-                    valuesChanged[varName] = true;
-                }
-                shadowingInstructions.createComponentOfType =
-                    result.setCreateComponentOfType[varName];
-                if (
-                    component.state[varName].isArray &&
-                    component.state[varName].arrayEntryNames
-                ) {
-                    let arrayComponentType =
-                        result.setCreateComponentOfType[varName];
-                    let arrayComponentTypeIsArray =
-                        Array.isArray(arrayComponentType);
-                    for (let arrayEntryName of component.state[varName]
-                        .arrayEntryNames) {
-                        // TODO: address multidimensional arrays
-                        if (arrayComponentTypeIsArray) {
-                            let arrayKeys =
-                                await component.state[arrayEntryName].arrayKeys;
-                            let componentType = [];
-                            for (let arrayKey of arrayKeys) {
-                                let ind =
-                                    component.state[varName].keyToIndex(
-                                        arrayKey,
-                                    );
-                                componentType.push(arrayComponentType[ind]);
-                            }
-                            component.state[
-                                arrayEntryName
-                            ].shadowingInstructions.createComponentOfType =
-                                componentType;
-                        } else {
-                            component.state[
-                                arrayEntryName
-                            ].shadowingInstructions.createComponentOfType =
-                                arrayComponentType;
-                        }
-                    }
-                }
-            }
-        }
-
         if (result.arraySizeChanged) {
             for (let varName of result.arraySizeChanged) {
                 await component.state[varName].adjustArrayToNewArraySize();
@@ -780,14 +736,26 @@ export class StateVariableEvaluator {
             }
         }
 
-        for (let varName in receivedValue) {
-            if (
-                !(
-                    receivedValue[varName] ||
-                    component.state[varName].isArrayEntry ||
-                    component.state[varName].isArray
-                )
-            ) {
+        if (
+            result.conditionDiagnostics ||
+            result.conditionDiagnosticsByKey ||
+            this.core.diagnosticsManager._conditionDiagnostics.has(
+                component.componentIdx,
+            )
+        ) {
+            this.setDefinitionConditionDiagnostics({
+                component,
+                stateVariables: allStateVariablesAffected,
+                result,
+            });
+        }
+
+        for (const [varName, received] of receivedValue) {
+            if (!(
+                received ||
+                component.state[varName].isArrayEntry ||
+                component.state[varName].isArray
+            )) {
                 throw Error(
                     `definition of ${stateVariable} of ${component.componentIdx} didn't return value of ${varName}`,
                 );
@@ -853,6 +821,102 @@ export class StateVariableEvaluator {
         }
 
         return await stateVarObj.value;
+    }
+
+    /**
+     * Report the diagnostics a definition gives on a condition of values that
+     * can change (`result.conditionDiagnostics`): those it gives now, replacing
+     * what it gave the last time it ran, so they go away when the definition
+     * runs again and gives none (B33, DIAGNOSTICS-2.2). Unlike `sendDiagnostics`, which
+     * stay once added. A definition that returns nothing, as when nothing it
+     * depends on changed (`noChanges`), leaves them as they are.
+     *
+     * Keyed by the definition, through the first of the state variables it
+     * defines, so it is the same whichever of them asked for it. An array's
+     * definition gives them by array key (`conditionDiagnosticsByKey`), as
+     * it recalculates only some keys, and is keyed through the array, not
+     * the array entry that asked for it (`point1` of `points`), so a key is
+     * the same condition whichever entry recalculates it.
+     */
+    setDefinitionConditionDiagnostics({
+        component,
+        stateVariables,
+        result,
+    }: {
+        component: ComponentInstance;
+        stateVariables: string[];
+        result: any;
+    }) {
+        const definedBy = stateVariables.map(
+            (varName) =>
+                component.state[varName]?.arrayStateVariable ?? varName,
+        );
+        const condition = `stateVariable:${definedBy.sort()[0]}`;
+        if (result.conditionDiagnosticsByKey) {
+            // an array's definition, which recalculates some of its keys
+            // (`arrayDefinitionByKey`): each key's diagnostics are replaced
+            // only when the key is recalculated
+            for (const arrayKey in result.conditionDiagnosticsByKey) {
+                this.setConditionDiagnosticsOf({
+                    component,
+                    condition: `${condition}[${arrayKey}]`,
+                    diagnostics: result.conditionDiagnosticsByKey[arrayKey],
+                });
+            }
+            return;
+        }
+        if (
+            (result.noChanges && !result.conditionDiagnostics) ||
+            stateVariables.some(
+                (varName) =>
+                    component.state[varName]?.isArray ||
+                    component.state[varName]?.isArrayEntry,
+            )
+        ) {
+            // nothing was decided again, or only some keys of an array were
+            return;
+        }
+        this.setConditionDiagnosticsOf({
+            component,
+            condition,
+            diagnostics: result.conditionDiagnostics ?? [],
+        });
+    }
+
+    /**
+     * Report `diagnostics` as what `condition` of `component` gives now,
+     * located at the component unless they say where.
+     */
+    setConditionDiagnosticsOf({
+        component,
+        condition,
+        diagnostics,
+    }: {
+        component: ComponentInstance;
+        condition: string;
+        diagnostics: any[];
+    }) {
+        if (
+            diagnostics.length === 0 &&
+            !this.core.diagnosticsManager._conditionDiagnostics
+                .get(component.componentIdx)
+                ?.has(condition)
+        ) {
+            return;
+        }
+        const { position, sourceDoc } =
+            diagnostics.length > 0
+                ? this.core.getSourceLocationForComponent(component)
+                : { position: undefined, sourceDoc: undefined };
+        this.core.diagnosticsManager.setConditionDiagnostics(
+            component.componentIdx,
+            condition,
+            diagnostics.map((diagnostic) => ({
+                position,
+                sourceDoc,
+                ...diagnostic,
+            })),
+        );
     }
 
     /**
@@ -1003,7 +1067,7 @@ export class StateVariableEvaluator {
         errorMessage,
     }: {
         varName: string;
-        receivedValue: Record<string, any>;
+        receivedValue: Map<string, boolean>;
         component: any;
         errorMessage: string;
     }): string {
@@ -1014,7 +1078,7 @@ export class StateVariableEvaluator {
         ) {
             for (let arrayEntryName of component.state[varName]
                 .arrayEntryNames) {
-                if (arrayEntryName in receivedValue) {
+                if (receivedValue.has(arrayEntryName)) {
                     matchingArrayEntry = arrayEntryName;
                     break;
                 }
@@ -1049,7 +1113,7 @@ export class StateVariableEvaluator {
 
     // The five state-variable name-resolution helpers below live as pure
     // functions in StateVariableNameResolver.ts. The wrappers preserve the
-    // public surface (`core.findCaseInsensitiveMatches`, etc., plus the
+    // public surface (`core.matchPublicStateVariables`, etc., plus the
     // by-reference passes used in composite sugar functions) by injecting
     // `componentInfoObjects` and delegating.
 }

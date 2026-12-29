@@ -1,6 +1,7 @@
 import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberDisplay";
 import Line from "./Line";
 import me from "math-expressions";
+const { matrix, transpose, multiply, lusolve, subset, index } = me.math;
 
 export default class BestFitLine extends Line {
     static componentType = "bestFitLine";
@@ -9,6 +10,11 @@ export default class BestFitLine extends Line {
         summary: "The best-fit line for a set of points",
     };
     static rendererType = "line";
+
+    // It is fit to its `data`, not made through `through`: it is missing
+    // while a point of its data is (VALUES-2.3), rather than fit to the origin
+    // for it (`BaseComponent.missingWhenEntriesMissing`).
+    static missingWhenEntriesMissing = ["data"];
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -96,8 +102,8 @@ export default class BestFitLine extends Line {
                     setValue: {
                         equation: blankMath,
                         coeff0: blankMath,
-                        coeffvar1: blankMath,
-                        coeffvar2: blankMath,
+                        coeffVar1: blankMath,
+                        coeffVar2: blankMath,
                     },
                 };
             }
@@ -121,32 +127,32 @@ export default class BestFitLine extends Line {
                     setValue: {
                         equation: blankMath,
                         coeff0: blankMath,
-                        coeffvar1: blankMath,
-                        coeffvar2: blankMath,
+                        coeffVar1: blankMath,
+                        coeffVar2: blankMath,
                     },
                 };
             }
 
-            X = me.math.matrix(X);
-            Y = me.math.matrix(Y);
-            let Xt = me.math.transpose(X);
+            X = matrix(X);
+            Y = matrix(Y);
+            let Xt = transpose(X);
 
-            let b = me.math.multiply(Xt, Y);
+            let b = multiply(Xt, Y);
 
-            let A = me.math.multiply(Xt, X);
+            let A = multiply(Xt, X);
 
-            let s = me.math.lusolve(A, b);
+            let s = lusolve(A, b);
 
-            let coeff0 = me.fromAst(me.math.subset(s, me.math.index(0, 0)));
-            let coeffvar1 = me.fromAst(me.math.subset(s, me.math.index(1, 0)));
-            let coeffvar2 = me.fromAst(-1);
+            let coeff0 = me.fromAst(subset(s, index(0, 0)));
+            let coeffVar1 = me.fromAst(subset(s, index(1, 0)));
+            let coeffVar2 = me.fromAst(-1);
 
             let variables = dependencyValues.variables;
 
             let rhs = me
                 .fromAst(["+", ["*", "a", "x"], "c"])
                 .substitute({
-                    a: coeffvar1,
+                    a: coeffVar1,
                     c: coeff0,
                     x: variables[0],
                 })
@@ -162,8 +168,8 @@ export default class BestFitLine extends Line {
                 setValue: {
                     equation,
                     coeff0,
-                    coeffvar1,
-                    coeffvar2,
+                    coeffVar1,
+                    coeffVar2,
                 },
             };
         };
@@ -180,13 +186,13 @@ export default class BestFitLine extends Line {
                         dependencyType: "stateVariable",
                         variableName: "coeff0",
                     },
-                    coeffvar1: {
+                    coeffVar1: {
                         dependencyType: "stateVariable",
-                        variableName: "coeffvar1",
+                        variableName: "coeffVar1",
                     },
-                    coeffvar2: {
+                    coeffVar2: {
                         dependencyType: "stateVariable",
-                        variableName: "coeffvar2",
+                        variableName: "coeffVar2",
                     },
                     variables: {
                         dependencyType: "stateVariable",
@@ -337,7 +343,7 @@ export default class BestFitLine extends Line {
                 let data = {};
                 for (let pointInd in points) {
                     let point = points[pointInd];
-                    for (let dim in points) {
+                    for (let dim in point) {
                         data[`${pointInd},${dim}`] = point[dim];
                     }
                 }

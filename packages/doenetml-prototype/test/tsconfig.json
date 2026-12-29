@@ -1,10 +1,22 @@
 {
     "extends": "../../../tsconfig.test.json",
+    // Not a composite project: the tests load documents through the core
+    // API (`cellsDocument.ts`), whose source imports the cells bridge and
+    // its helpers from other packages, as `doenetml-core`'s own project
+    // does.
+    "compilerOptions": {
+        "composite": false,
+        "incremental": false,
+        "noEmit": true,
+        // The tests use `Array.prototype.at`.
+        "lib": ["ES2022", "DOM", "DOM.Iterable"]
+    },
     "include": [
         "**/*.test.*ts",
+        "**/*.test.tsx",
         "../src/**/*.ts",
         "../src/**/*.tsx",
         "./**/*.ts",
-        "react-to-xast.test.tsx"
+        "./**/*.tsx"
     ]
 }

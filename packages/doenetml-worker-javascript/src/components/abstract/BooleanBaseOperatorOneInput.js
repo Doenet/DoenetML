@@ -3,6 +3,7 @@ import { renameStateVariable } from "../../utils/stateVariables";
 
 export default class BooleanOperatorOneInput extends BooleanComponent {
     static componentType = "_booleanOperatorOneInput";
+
     static rendererType = "boolean";
 
     static returnStateVariableDefinitions() {

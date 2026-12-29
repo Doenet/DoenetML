@@ -1,0 +1,17 @@
+<!-- from cypress/tagSpecific/problem.cy.js:1455 -->
+
+        <problem name="problem">
+            <introduction name="intro">List of tasks</introduction>
+            <task name="task1">plain text task</task>
+            <task name="task2">inline choiceInput <choiceInput inline><choice>a</choice></choiceInput></task>
+            <task name="task3">inline math <math>x</math></task>
+            <task name="task4" boxed>boxed task with math <math>x</math></task>
+            <task name="task5" boxed>
+                <title>boxed task with title</title>
+                boxed content
+            </task>
+            <task name="task6"><choiceInput inline><label>Pick one</label><choice>a</choice></choiceInput></task>
+            <task name="task7"><answer inline><label>Pick one</label><choice>a</choice></answer></task>
+            <conclusion name="conclusion">Finished</conclusion>
+        </problem>
+    

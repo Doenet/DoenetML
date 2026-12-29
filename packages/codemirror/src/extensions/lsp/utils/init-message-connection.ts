@@ -15,8 +15,20 @@ import { createMessageConnection } from "@qualified/vscode-jsonrpc-ww";
  * for host-to-server configuration).  With it the server can spawn its own
  * core sub-worker for rust-backed path resolution; without it, rust-backed
  * completions are disabled.
+ *
+ * `cellsWasmUrl`, the cells core's WebAssembly, makes the server resolve
+ * names and report the core's diagnostics on the cells core, through the
+ * core API, in its own thread; `doenetWorkerUrl` is then not used.
  */
-export async function initWorker(worker: Worker, doenetWorkerUrl?: string) {
+export async function initWorker(
+    worker: Worker,
+    doenetWorkerUrl?: string,
+    cellsWasmUrl?: string,
+) {
+    const initializationOptions = {
+        ...(doenetWorkerUrl ? { doenetWorkerUrl } : {}),
+        ...(cellsWasmUrl ? { cellsWasmUrl } : {}),
+    };
     const workerConn = await createMessageConnection(worker);
     const lspConn = createLspConnection(workerConn);
     lspConn.listen();
@@ -101,7 +113,10 @@ export async function initWorker(worker: Worker, doenetWorkerUrl?: string) {
                 },
             },
         },
-        initializationOptions: doenetWorkerUrl ? { doenetWorkerUrl } : null,
+        initializationOptions:
+            Object.keys(initializationOptions).length > 0
+                ? initializationOptions
+                : null,
         processId: null,
         rootUri: "file:///",
         workspaceFolders: null,

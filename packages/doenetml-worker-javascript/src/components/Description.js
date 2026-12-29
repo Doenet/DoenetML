@@ -10,6 +10,8 @@ export default class Description extends BlockComponent {
         });
     }
     static componentType = "description";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary:

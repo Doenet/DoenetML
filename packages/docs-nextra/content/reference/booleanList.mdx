@@ -1,0 +1,12 @@
+# `<booleanList>{:dn}`
+
+`<booleanList>{:dn}` is deprecated. Write [`<list type="boolean">{:dn}`](list.mdx)
+instead: it is the same list of booleans, with the same attributes, and its
+number of entries is `numItems`.
+
+A `<booleanList>{:dn}` still works for now: it is read as
+`<list type="boolean">{:dn}`, with a warning. One that extends another list
+(`<booleanList extend="$l"/>{:dn}`) is read as `<list extend="$l"/>{:dn}`, with no
+`type`, since an extend takes its type from the list it extends.
+
+See [`<list>{:dn}`](list.mdx) for how a list is written and what it does.

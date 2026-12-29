@@ -147,7 +147,7 @@ describe("Number tag tests @group3", async () => {
         ).closeTo(num, 1e-14);
     });
 
-    it("rounding", async () => {
+    it("rounding", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <number name="n1">234234823.34235235324</number>
@@ -1811,7 +1811,7 @@ describe("Number tag tests @group3", async () => {
 
   <p>
     <mathInput name="mi4" bindValueTo="$n4" />
-    <number name="n4" valueOnNan="5" />
+    <number name="n4" valueOnNaN="5" />
   </p>
 
 
@@ -1837,24 +1837,24 @@ describe("Number tag tests @group3", async () => {
 
   <p>
     <mathInput name="mi4a" bindValueTo="$n4a" />
-    <number name="n4a" valueOnNan="5"><number/></number>
+    <number name="n4a" valueOnNaN="5"><number/></number>
   </p>
 
   <p>
     <mathInput name="mi4b" bindValueTo="$n4b" />
-    <number name="n4b"><number valueOnNan="5"/></number>
+    <number name="n4b"><number valueOnNaN="5"/></number>
   </p>
 
 
   <p>
     <number name="n5">8/</number>
-    <number name="n6" valueOnNan="7">8/</number>
+    <number name="n6" valueOnNaN="7">8/</number>
   </p>
 
   <p>
     <boolean name="b" hide />
-    <number name="n7" convertBoolean>$b>y</number>
-    <number name="n8" convertBoolean valueOnNaN="9">$b>y</number>
+    <number name="n7" convertBoolean>$b+y</number>
+    <number name="n8" convertBoolean valueOnNaN="9">$b+y</number>
   </p>
 
   <p>
@@ -2276,7 +2276,9 @@ describe("Number tag tests @group3", async () => {
         ).eqls(NaN);
     });
 
-    it("convertBoolean", async () => {
+    // `convertBoolean` is the one place a boolean is read as `1` or `0` (VALUES-1.4, #2582): without it, a boolean in a number is a type mix, a
+    // blank with a warning at load
+    it("convertBoolean", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p><boolean name="b1">true</boolean></p>
@@ -2298,18 +2300,90 @@ describe("Number tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("n2")].stateValues.value,
         ).eq(0);
+        for (const name of ["n3", "n4", "n5", "n6"]) {
+            const stateValues =
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            // a blank, as `<number>$nothing</number>` is (VALUES-2.3)
+            expect(stateValues.valueMissing, name).eq(true);
+        }
         expect(
-            stateVariables[await resolvePathToNodeIdx("n3")].stateValues.value,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n4")].stateValues.value,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n5")].stateValues.value,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n6")].stateValues.value,
-        ).eqls(NaN);
+            core
+                .core!.diagnostics.filter((d: any) => d.code === "doenet-w0203")
+                .map((d: any) => [d.position.start.line, d.message]),
+        ).eqls(
+            [
+                [6, "b1"],
+                [7, "b2"],
+                [8, "b1"],
+                [9, "b2"],
+            ].map(([line, b]) => [
+                line,
+                "`$" +
+                    b +
+                    "` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$" +
+                    b +
+                    "</number>`.",
+            ]),
+        );
+    });
+
+    it("a number with convertBoolean of one boolean writes 1 or 0 back as true or false", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <p><boolean name="b">true</boolean></p>
+  <p><number name="n" convertBoolean>$b</number></p>
+  <p><mathInput name="mi" bindValueTo="$n" /></p>
+  <p><number name="fn" convertBoolean fixed>$b</number></p>
+  <p><mathInput name="mif" bindValueTo="$fn" /></p>
+  `,
+        });
+
+        async function check_values(b: boolean, n: number) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .value,
+            ).eq(b);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(n);
+        }
+
+        await check_values(true, 1);
+
+        await updateMathInputValue({
+            latex: "0",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await check_values(false, 0);
+
+        // only 1 and 0 are a boolean's values
+        await updateMathInputValue({
+            latex: "5",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await check_values(false, 0);
+
+        await updateMathInputValue({
+            latex: "1",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        await check_values(true, 1);
+
+        // a fixed number does not write back
+        await updateMathInputValue({
+            latex: "0",
+            componentIdx: await resolvePathToNodeIdx("mif"),
+            core,
+        });
+        await check_values(true, 1);
     });
 
     it("can invert without convertBoolean", async () => {
@@ -2597,6 +2671,20 @@ describe("Number tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("c4")].stateValues.text,
         ).eq("0.9 + 0.7 i");
+        // `Infinity i` reads as complex NaN, and only because the compat layer
+        // says so. The Rust core treats it as the single infinity on the real
+        // axis: `evaluate_to_constant` answers `Infinity`, `evaluate_to_complex`
+        // answers `[Infinity, 0]`, and both `simplify` and `evaluate_numbers`
+        // print `∞`. `math-expressions.ts` then overrides that whenever a
+        // non-finite value comes from a tree mentioning `i`, which is what this
+        // component reads.
+        //
+        // That override is deliberate, and pinned upstream by
+        // `slow_simplify.spec.ts`: mathjs was not idempotent here — evaluating
+        // `Infinity*i` once gave `Infinity*i+Infinity` and again gave
+        // `NaN*i+NaN` — so it forces NaN to make repeated evaluation stable.
+        // The Rust core has no such instability (it answers `∞` every time), so
+        // the rule now outlives its reason; revisit if upstream drops it.
         expect(
             stateVariables[await resolvePathToNodeIdx("c5")].stateValues.text,
         ).eq("NaN + NaN i");
@@ -2850,22 +2938,15 @@ describe("Number tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("c4")].stateValues.value
                 .im,
         ).closeTo(0.7, 1e-14);
+        // Complex NaN rather than the real infinity the core computes — the
+        // stored value carries the same compat override as the rendered text,
+        // so both move together. See the note above.
         expect(
-            stateVariables[await resolvePathToNodeIdx("c5")].stateValues.value
-                .re,
-        ).eqls(NaN);
+            stateVariables[await resolvePathToNodeIdx("c5")].stateValues.value,
+        ).eqls({ re: NaN, im: NaN });
         expect(
-            stateVariables[await resolvePathToNodeIdx("c5")].stateValues.value
-                .im,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c6")].stateValues.value
-                .re,
-        ).eqls(NaN);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c6")].stateValues.value
-                .im,
-        ).eqls(NaN);
+            stateVariables[await resolvePathToNodeIdx("c6")].stateValues.value,
+        ).eqls({ re: NaN, im: NaN });
         expect(
             stateVariables[await resolvePathToNodeIdx("c7")].stateValues.value,
         ).eq(5);
@@ -2877,9 +2958,9 @@ describe("Number tag tests @group3", async () => {
     it("complex numbers and inverse definition", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <p><number name="n1">1</number> <mathInput bindValueto="$n1" name="mi1" /></p>
-  <p><number name="n2"><number>1</number></number> <mathInput bindValueto="$n2" name="mi2" /></p>
-  <p><number name="n3"></number> <mathInput bindValueto="$n3" name="mi3" /></p>
+  <p><number name="n1">1</number> <mathInput bindValueTo="$n1" name="mi1" /></p>
+  <p><number name="n2"><number>1</number></number> <mathInput bindValueTo="$n2" name="mi2" /></p>
+  <p><number name="n3"></number> <mathInput bindValueTo="$n3" name="mi3" /></p>
 
   `,
         });

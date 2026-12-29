@@ -22,6 +22,18 @@
             "import": "./dist/index-v06.js",
             "types": "./dist/index-v06.d.ts"
         },
+        "./list-separation": {
+            "import": "./dist/list-separation.js",
+            "types": "./dist/list-separation.d.ts"
+        },
+        "./typed-list-tags": {
+            "import": "./dist/typed-list-tags.js",
+            "types": "./dist/typed-list-tag-names.d.ts"
+        },
+        "./attribute-name-case": {
+            "import": "./dist/attribute-name-case.js",
+            "types": "./dist/attribute-name-case.d.ts"
+        },
         "./*": {
             "import": "./dist/*.js"
         }
@@ -49,10 +61,13 @@
                 "dist/**/*.json"
             ],
             "dependencies": [
-                "../static-assets:build"
+                "../static-assets:build",
+                "../i18n:build"
             ]
         }
     },
     "dependencies": {},
-    "devDependencies": {}
+    "devDependencies": {
+        "@doenet/i18n": "*"
+    }
 }

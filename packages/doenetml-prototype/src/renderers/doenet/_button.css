@@ -1,0 +1,37 @@
+.doenet-document {
+    .button,
+    .button.action-button {
+        /* `DoenetViewer`'s button color, which white text reads on at
+           7:1; the brighter #3b82f6 fell below the 4.5:1 that axe's
+           `color-contrast` asks of its 14px label (#2927). */
+        --primary: var(--mainBlue, #1a5a99);
+        --text-color: white;
+
+        --bg: var(--primary);
+        --bg-hover: color-mix(in srgb, var(--primary) 85%, black);
+        --bg-disabled: color-mix(in srgb, var(--primary) 40%, white);
+
+        @apply px-3 py-1 rounded-xl text-sm font-medium cursor-pointer outline-none min-h-6;
+        background-color: var(--bg);
+        color: var(--text-color);
+        transition: background-color 0.15s;
+
+        &:hover:not(:disabled) {
+            background-color: var(--bg-hover);
+        }
+
+        &:focus-within {
+            outline: none;
+        }
+
+        &:focus-visible {
+            outline: 2px solid white;
+            outline-offset: -3px;
+        }
+
+        &:disabled {
+            @apply cursor-not-allowed;
+            background-color: var(--bg-disabled);
+        }
+    }
+}

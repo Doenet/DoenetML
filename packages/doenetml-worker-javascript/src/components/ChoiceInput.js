@@ -1,8 +1,16 @@
 import Input from "./abstract/Input";
 import me from "math-expressions";
-import { enumerateCombinations, enumeratePermutations } from "@doenet/utils";
-import { setUpVariantSeedAndRng } from "../utils/variants";
+import { combinationAtIndex, permutationAtIndex } from "@doenet/utils";
+import {
+    setUpVariantSeedAndRng,
+    variantDescendantComponentTypes,
+} from "../utils/variants";
 import { returnListItemChildStateVariableDefinitions } from "../utils/listItemChild";
+import {
+    buildInputResponseEvent,
+    defineSubmitAnswerExternalAction,
+} from "../utils/input";
+import { codedDiagnostic } from "../utils/diagnostics";
 
 export default class Choiceinput extends Input {
     constructor(args) {
@@ -12,26 +20,14 @@ export default class Choiceinput extends Input {
             updateSelectedIndices: this.updateSelectedIndices.bind(this),
         });
 
-        this.externalActions = {};
-
-        //Complex because the stateValues isn't defined until later
-        Object.defineProperty(this.externalActions, "submitAnswer", {
-            enumerable: true,
-            get: async function () {
-                let answerAncestor = await this.stateValues.answerAncestor;
-                if (answerAncestor !== null) {
-                    return {
-                        componentIdx: answerAncestor.componentIdx,
-                        actionName: "submitAnswer",
-                    };
-                } else {
-                    return;
-                }
-            }.bind(this),
-        });
+        defineSubmitAnswerExternalAction(this);
     }
 
     static componentType = "choiceInput";
+    // Its children are a set of like things it holds (its choices), so a
+    // `copy` given children adds them after its source's, as a container's
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
+    static holdsItems = true;
 
     static componentDocs = {
         summary:
@@ -41,7 +37,24 @@ export default class Choiceinput extends Input {
 
     static variableForImplicitProp = "selectedValues";
 
+    // The inline (select) form sizes itself to its widest choice and keeps that
+    // width whatever is selected, so an embedded one does not resize as it is
+    // used. Only `inline` choice inputs are embedded; a block of radio buttons
+    // has no place inside an expression.
+    static canBeEmbeddedInMath = true;
+
     static createsVariants = true;
+
+    // Writing one of these on a `copyWithState` is an error, as it would
+    // change what is chosen, which a `copyWithState` keeps
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
+    static attributesDeterminingChoices = ["shuffleOrder"];
+    // Adding a `<choice>` to a `copyWithState` of one that shuffles its
+    // choices is an error, as it would change the order chosen
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3). Another
+    // child, as a `<label>`, is allowed.
+    static choiceChildTypes = ["choice"];
+    static choiceChildrenOnlyWhenShuffled = true;
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
@@ -64,8 +77,12 @@ export default class Choiceinput extends Input {
             description:
                 "Whether to award partial credit when only some correct choices are selected.",
         };
+        // Literal, read when the document loads (REFERENCES-1.3): whether the input
+        // is a dropdown or a list of choices is part of what it is, and
+        // decides whether a choice may hold an input (`doenet-e0100`). A
+        // reference there is `doenet-e0090`.
         attributes.inline = {
-            createComponentOfType: "boolean",
+            createPrimitiveOfType: "boolean",
             description:
                 "Whether to render the input inline (as a dropdown) rather than as a list of choices.",
         };
@@ -153,9 +170,8 @@ export default class Choiceinput extends Input {
             provideEssentialValuesInDefinition: true,
             returnDependencies: () => ({
                 inlineAttr: {
-                    dependencyType: "attributeComponent",
+                    dependencyType: "attributePrimitive",
                     attributeName: "inline",
-                    variableNames: ["value"],
                 },
                 parentInline: {
                     dependencyType: "parentStateVariable",
@@ -172,10 +188,8 @@ export default class Choiceinput extends Input {
                 const useEssentialOrDefaultValue = {};
                 let isInline = false;
 
-                if (dependencyValues.inlineAttr) {
-                    isInline = Boolean(
-                        dependencyValues.inlineAttr.stateValues.value,
-                    );
+                if (dependencyValues.inlineAttr !== null) {
+                    isInline = Boolean(dependencyValues.inlineAttr);
                     setValue.inline = isInline;
                 } else if (dependencyValues.parentInline !== null) {
                     isInline = Boolean(dependencyValues.parentInline);
@@ -189,12 +203,14 @@ export default class Choiceinput extends Input {
                 const diagnostics = [];
 
                 if (dependencyValues.labelPositionAttr && !isInline) {
-                    diagnostics.push({
-                        message:
-                            "labelPosition is ignored for non-inline choiceInput",
-                        type: "warning",
-                        position: dependencyValues.labelPositionAttr.position,
-                    });
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: "warning",
+                            code: "doenet-w0012",
+                            position:
+                                dependencyValues.labelPositionAttr.position,
+                        }),
+                    );
                 }
 
                 return {
@@ -269,11 +285,12 @@ export default class Choiceinput extends Input {
                         dependencyValues.variants?.desiredVariant?.indices;
                     if (desiredChoiceOrder !== undefined) {
                         if (desiredChoiceOrder.length !== numChoices) {
-                            diagnostics.push({
-                                message:
-                                    "Ignoring indices specified for choiceInput as number of indices doesn't match number of choice children.",
-                                type: "info",
-                            });
+                            diagnostics.push(
+                                codedDiagnostic({
+                                    type: "info",
+                                    code: "doenet-i0004",
+                                }),
+                            );
                         } else {
                             desiredChoiceOrder = desiredChoiceOrder.map(Number);
                             if (!desiredChoiceOrder.every(Number.isInteger)) {
@@ -286,11 +303,13 @@ export default class Choiceinput extends Input {
                                     (x) => x >= 1 && x <= numChoices,
                                 )
                             ) {
-                                diagnostics.push({
-                                    message:
-                                        "Ignoring indices specified for choiceInput as some indices out of range.",
-                                    type: "info",
-                                });
+                                diagnostics.push(
+                                    codedDiagnostic({
+                                        type: "info",
+                                        code: "doenet-i0007",
+                                        args: { component: "choiceInput" },
+                                    }),
+                                );
                             } else {
                                 return {
                                     setValue: {
@@ -349,9 +368,8 @@ export default class Choiceinput extends Input {
                 },
                 variantDescendants: {
                     dependencyType: "descendant",
-                    componentTypes: Object.keys(
-                        componentInfoObjects.componentTypesCreatingVariants,
-                    ),
+                    componentTypes:
+                        variantDescendantComponentTypes(componentInfoObjects),
                     variableNames: [
                         "isVariantComponent",
                         "generatedVariantInfo",
@@ -680,8 +698,19 @@ export default class Choiceinput extends Input {
             },
         };
 
+        // The type of its values, decided from what is written when the
+        // document loaded (TYPES-1.1, `propertyTypesAtLoad.ts`): a math when
+        // every choice holds one math, else a text. Where the DoenetML
+        // doesn't decide it, it is worked out from the choices only for the
+        // values it holds and records as a response: no reference reads it
+        // as a type, as one that reads its values is an error at load
+        // (TYPES-2.3, `doenet-e0091`), and its `selectedValues` declare none.
         stateVariableDefinitions.componentType = {
             returnDependencies: () => ({
+                propertyTypes: {
+                    dependencyType: "doenetAttribute",
+                    attributeName: "propertyTypes",
+                },
                 choiceChildren: {
                     dependencyType: "child",
                     childGroups: ["choices"],
@@ -689,6 +718,10 @@ export default class Choiceinput extends Input {
                 },
             }),
             definition({ dependencyValues }) {
+                const atLoad = dependencyValues.propertyTypes?.selectedValues;
+                if (atLoad !== undefined) {
+                    return { setValue: { componentType: atLoad } };
+                }
                 let componentType = "text";
                 if (
                     dependencyValues.choiceChildren.length > 0 &&
@@ -702,33 +735,69 @@ export default class Choiceinput extends Input {
             },
         };
 
-        stateVariableDefinitions.indicesMatchedByBoundValue = {
+        // hasBoundValue is used by indicesMatchedByBoundValue to avoid
+        // depending on choiceChildren.text when bindValueTo is absent.
+        // Without this guard, $choice.selected inside a <choice> creates a
+        // circular resolve-blocker:
+        //   allSelectedIndices → indicesMatchedByBoundValue → c1.text
+        //   → ($c1.selected composite) → c1.selected → childIndicesSelected
+        //   → selectedIndices → allSelectedIndices
+        stateVariableDefinitions.hasBoundValue = {
             returnDependencies: () => ({
-                choiceOrder: {
-                    dependencyType: "stateVariable",
-                    variableName: "choiceOrder",
-                },
-                choiceChildren: {
-                    dependencyType: "child",
-                    childGroups: ["choices"],
-                    variableNames: ["text"],
-                },
                 bindValueTo: {
                     dependencyType: "attributeComponent",
                     attributeName: "bindValueTo",
-                    variableNames: ["value"],
-                },
-                selectMultiple: {
-                    dependencyType: "stateVariable",
-                    variableName: "selectMultiple",
                 },
             }),
             definition({ dependencyValues }) {
-                let choiceChildrenOrdered = dependencyValues.choiceOrder.map(
-                    (i) => dependencyValues.choiceChildren[i - 1],
-                );
+                return {
+                    setValue: {
+                        hasBoundValue: dependencyValues.bindValueTo !== null,
+                    },
+                };
+            },
+        };
 
+        stateVariableDefinitions.indicesMatchedByBoundValue = {
+            // Only pull in bound-value-specific dependencies when
+            // bindValueTo is present. When bindValueTo is absent this
+            // variable always returns [], so those dependencies are
+            // unnecessary and the choiceChildren.text dependency causes the
+            // cycle described on hasBoundValue above.
+            stateVariablesDeterminingDependencies: ["hasBoundValue"],
+            returnDependencies: ({ stateValues }) => {
+                const deps = {
+                    bindValueTo: {
+                        dependencyType: "attributeComponent",
+                        attributeName: "bindValueTo",
+                        variableNames: ["value"],
+                    },
+                };
+
+                if (stateValues.hasBoundValue) {
+                    deps.choiceOrder = {
+                        dependencyType: "stateVariable",
+                        variableName: "choiceOrder",
+                    };
+                    deps.selectMultiple = {
+                        dependencyType: "stateVariable",
+                        variableName: "selectMultiple",
+                    };
+                    deps.choiceChildren = {
+                        dependencyType: "child",
+                        childGroups: ["choices"],
+                        variableNames: ["text"],
+                    };
+                }
+
+                return deps;
+            },
+            definition({ dependencyValues }) {
                 if (dependencyValues.bindValueTo !== null) {
+                    const choiceChildrenOrdered =
+                        dependencyValues.choiceOrder.map(
+                            (i) => dependencyValues.choiceChildren[i - 1],
+                        );
                     let choiceTexts = choiceChildrenOrdered.map((x) =>
                         x.stateValues.text.toLowerCase().trim(),
                     );
@@ -1044,9 +1113,9 @@ export default class Choiceinput extends Input {
         stateVariableDefinitions.selectedValues = {
             description: "Text values of the currently selected choices.",
             public: true,
-            shadowingInstructions: {
-                hasVariableComponentType: true,
-            },
+            // a math when every choice holds one math, else a text, decided
+            // when the document loads (TYPES-1.1, `propertyTypesAtLoad.ts`)
+            shadowingInstructions: {},
             isArray: true,
             allowExtraArrayKeysInInverse: true,
             entryPrefixes: ["selectedValue"],
@@ -1087,12 +1156,17 @@ export default class Choiceinput extends Input {
 
                 for (let arrayKey of arrayKeys) {
                     if (componentType === "math") {
+                        // A choice whose LaTeX doesn't parse has no math,
+                        // and is a blank one. (A selection naming no choice
+                        // is left as it is, #2594 item 7.)
+                        const ind =
+                            globalDependencyValues.selectedIndices[arrayKey] -
+                            1;
                         selectedValues[arrayKey] =
-                            globalDependencyValues.choiceMaths[
-                                globalDependencyValues.selectedIndices[
-                                    arrayKey
-                                ] - 1
-                            ];
+                            ind in globalDependencyValues.choiceMaths
+                                ? (globalDependencyValues.choiceMaths[ind] ??
+                                  me.fromAst("\uff3f"))
+                                : undefined;
                     } else {
                         selectedValues[arrayKey] =
                             globalDependencyValues.choiceTexts[
@@ -1103,10 +1177,7 @@ export default class Choiceinput extends Input {
                     }
                 }
 
-                return {
-                    setValue: { selectedValues },
-                    setCreateComponentOfType: { selectedValues: componentType },
-                };
+                return { setValue: { selectedValues } };
             },
             async inverseArrayDefinitionByKey({
                 desiredStateVariableValues,
@@ -1543,6 +1614,10 @@ export default class Choiceinput extends Input {
                     dependencyType: "stateVariable",
                     variableName: "descriptionChildInd",
                 },
+                labelChildInd: {
+                    dependencyType: "stateVariable",
+                    variableName: "labelChildInd",
+                },
             }),
             definition: function ({ dependencyValues }) {
                 const childIndicesToRender = [];
@@ -1560,6 +1635,9 @@ export default class Choiceinput extends Input {
                     childIndicesToRender.push(
                         dependencyValues.descriptionChildInd,
                     );
+                }
+                if (dependencyValues.labelChildInd !== -1) {
+                    childIndicesToRender.push(dependencyValues.labelChildInd);
                 }
 
                 return {
@@ -1582,9 +1660,18 @@ export default class Choiceinput extends Input {
     }) {
         if (!(await this.stateValues.disabled)) {
             let choicesDisabled = await this.stateValues.choicesDisabled;
+            let choiceTexts = await this.stateValues.choiceTexts;
+            let numChoices = await this.stateValues.numChoices;
 
+            // Only an index of a choice the input has is selected: an index
+            // past its choices, or with no choices at all, names nothing
+            // (#2097).
             let effectiveSelectedIndices = selectedIndices.filter(
-                (v) => !choicesDisabled[v - 1],
+                (v) =>
+                    Number.isInteger(v) &&
+                    v >= 1 &&
+                    v <= numChoices &&
+                    !choicesDisabled[v - 1],
             );
 
             let updateInstructions = [
@@ -1596,27 +1683,14 @@ export default class Choiceinput extends Input {
                 },
             ];
 
-            let choiceTexts = await this.stateValues.choiceTexts;
-            let event = {
+            let event = await buildInputResponseEvent({
+                component: this,
                 verb: "selected",
-                object: {
-                    componentIdx: this.componentIdx,
-                    componentType: this.componentType,
-                },
-                result: {
-                    response: effectiveSelectedIndices,
-                    responseText: effectiveSelectedIndices.map(
-                        (i) => choiceTexts[i - 1],
-                    ),
-                },
-            };
-
-            let answerAncestor = await this.stateValues.answerAncestor;
-            if (answerAncestor) {
-                event.context = {
-                    answerAncestor: answerAncestor.componentIdx,
-                };
-            }
+                response: effectiveSelectedIndices,
+                responseText: effectiveSelectedIndices.map(
+                    (i) => choiceTexts[i - 1],
+                ),
+            });
 
             await this.coreFunctions.performUpdate({
                 updateInstructions,
@@ -1671,23 +1745,11 @@ export default class Choiceinput extends Input {
                         inheritedComponentType: child.componentType,
                         baseComponentType: "_composite",
                     }) &&
-                    child.attributes.createComponentOfType?.primitive.value ===
+                    child.attributes._createComponentOfType?.primitive.value ===
                         "choice"
                 ) {
-                    if (
-                        child.attributes.numComponents?.primitive !== undefined
-                    ) {
-                        let newChoices = Number(
-                            child.attributes.numComponents?.primitive.value,
-                        );
-                        if (Number.isInteger(newChoices) && newChoices >= 0) {
-                            numChoices += newChoices;
-                        } else {
-                            return { success: false };
-                        }
-                    } else {
-                        numChoices++;
-                    }
+                    // A composite given a type makes exactly one component.
+                    numChoices++;
                 } else {
                     return { success: false };
                 }
@@ -1773,10 +1835,10 @@ export default class Choiceinput extends Input {
         let numbersOfOptions = [...numVariantsByDescendant];
         numbersOfOptions.push(numberOfPermutations);
 
-        let indicesForEachOption = enumerateCombinations({
+        let indicesForEachOption = combinationAtIndex({
             numberOfOptionsByIndex: numbersOfOptions,
-            maxNumber: variantIndex,
-        })[variantIndex - 1].map((x) => x + 1);
+            index: variantIndex - 1,
+        }).map((x) => x + 1);
 
         let permutationsIndex = indicesForEachOption.pop();
 
@@ -1787,10 +1849,10 @@ export default class Choiceinput extends Input {
             (x) => x + 1,
         );
 
-        let permutedIndices = enumeratePermutations({
+        let permutedIndices = permutationAtIndex({
             values: indicesToPermute,
-            maxNumber: permutationsIndex,
-        })[permutationsIndex - 1];
+            index: permutationsIndex - 1,
+        });
 
         if (numChoicesAdjusted < numChoices) {
             // We didn't shuffle the last index, as `preserveLastChoice` was specified.

@@ -1,12 +1,22 @@
 import GraphicalComponent from "./abstract/GraphicalComponent";
 import me from "math-expressions";
-import { convertValueToMathExpression, vectorOperators } from "@doenet/utils";
+import {
+    convertValueToMathExpression,
+    returnGraphicalStyleDescriptionDefinitions,
+    vectorOperators,
+} from "@doenet/utils";
 import {
     returnNumberDisplayAttributeComponentShadowing,
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
 import { returnLineFamilyLabelPositionAttribute } from "../utils/graphicalLabels";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
+import { evaluateToNumber, markUnspecifiedComponents } from "../utils/math";
+import { allFinite } from "../utils/graphical";
+import { arrayKeysInFirstWriteOrder } from "../utils/firstWriteOrder";
+import { copyOfMismatch } from "../utils/coordinateContent";
 
 export default class Ray extends GraphicalComponent {
     constructor(args) {
@@ -19,6 +29,10 @@ export default class Ray extends GraphicalComponent {
         });
     }
     static componentType = "ray";
+
+    // Missing while its endpoint, a point it goes through or its direction is a missing point (VALUES-2.3, VALUES-1.2;
+    // `BaseComponent.missingWhenPointsMissing`).
+    static missingWhenPointsMissing = ["endpoint", "through", "direction"];
     static styleOverrideCategories = ["line"];
 
     static componentDocs = {
@@ -65,72 +79,13 @@ export default class Ray extends GraphicalComponent {
             returnNumberDisplayStateVariableDefinitions(),
         );
 
-        stateVariableDefinitions.styleDescription = {
-            description: "A textual description of the ray's style.",
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "text",
-            },
-            returnDependencies: () => ({
-                selectedStyle: {
-                    dependencyType: "stateVariable",
-                    variableName: "selectedStyle",
-                },
-                document: {
-                    dependencyType: "ancestor",
-                    componentType: "document",
-                    variableNames: ["theme"],
-                },
+        Object.assign(
+            stateVariableDefinitions,
+            returnGraphicalStyleDescriptionDefinitions({
+                kind: "stroke",
+                noun: "ray",
             }),
-            definition: function ({ dependencyValues }) {
-                let lineColorWord;
-                if (dependencyValues.document?.stateValues.theme === "dark") {
-                    lineColorWord =
-                        dependencyValues.selectedStyle.lineColorWordDarkMode;
-                } else {
-                    lineColorWord =
-                        dependencyValues.selectedStyle.lineColorWord;
-                }
-
-                let styleDescription =
-                    dependencyValues.selectedStyle.lineWidthWord;
-                if (dependencyValues.selectedStyle.lineStyleWord) {
-                    if (styleDescription) {
-                        styleDescription += " ";
-                    }
-                    styleDescription +=
-                        dependencyValues.selectedStyle.lineStyleWord;
-                }
-
-                if (styleDescription) {
-                    styleDescription += " ";
-                }
-
-                styleDescription += lineColorWord;
-
-                return { setValue: { styleDescription } };
-            },
-        };
-
-        stateVariableDefinitions.styleDescriptionWithNoun = {
-            description: 'Style description including the word "ray".',
-            public: true,
-            shadowingInstructions: {
-                createComponentOfType: "text",
-            },
-            returnDependencies: () => ({
-                styleDescription: {
-                    dependencyType: "stateVariable",
-                    variableName: "styleDescription",
-                },
-            }),
-            definition: function ({ dependencyValues }) {
-                let styleDescriptionWithNoun =
-                    dependencyValues.styleDescription + " ray";
-
-                return { setValue: { styleDescriptionWithNoun } };
-            },
-        };
+        );
 
         // directionShadow will be null unless vector was created
         // from serialized state with direction value
@@ -247,16 +202,15 @@ export default class Ray extends GraphicalComponent {
                     if (dependencyValues.throughAttr !== null) {
                         // if overprescribed by specifying through, endpoint, and direction
                         // we ignore through
-                        const warning = {
-                            type: "warning",
-                            message:
-                                "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.",
-                        };
-                        if (dependencyValues.throughAttr.position) {
-                            warning.position =
-                                dependencyValues.throughAttr.position;
-                        }
-                        diagnostics.push(warning);
+                        diagnostics.push(
+                            codedDiagnostic({
+                                type: "warning",
+                                code: "doenet-w0005",
+                                position:
+                                    dependencyValues.throughAttr.position ??
+                                    undefined,
+                            }),
+                        );
                     }
                     return {
                         setValue: { basedOnThrough: false },
@@ -655,10 +609,98 @@ export default class Ray extends GraphicalComponent {
                     dependencyType: "stateVariable",
                     variableName: "numDimEndpoint",
                 },
+                // whether the endpoint, through point and direction are
+                // written in the DoenetML, so dimensions that don't match
+                // are a warning, or come from values that can change, so
+                // they are an info (DIAGNOSTICS-2.2)
+                decidedByDoenetML: {
+                    dependencyType: "decidedByDoenetML",
+                    attributeNames: ["endpoint", "through", "direction"],
+                },
+                // a missing ray, made from a point that is missing, has no
+                // dimensions to disagree (#2596): the point's are those of
+                // its blank
+                valueMissing: {
+                    dependencyType: "stateVariable",
+                    variableName: "valueMissing",
+                },
+                // an attribute that isn't coordinates (an array,
+                // `endpoint="[3,4]"`) already reports `doenet-i0053`,
+                // which explains the count it gives: one cause, one
+                // diagnostic (DIAGNOSTICS-2.4, #2778)
+                endpointAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "endpoint",
+                    variableNames: ["coordsAreNotCoordinates"],
+                },
+                throughAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "through",
+                    variableNames: ["coordsAreNotCoordinates"],
+                },
+                directionAttr: {
+                    dependencyType: "attributeComponent",
+                    attributeName: "direction",
+                    variableNames: ["coordsAreNotCoordinates"],
+                },
+                // a copy, linked or not, of a ray whose pieces disagree: the
+                // source reports it (DIAGNOSTICS-2.4, `copyOfMismatch`)
+                shadowSource: {
+                    dependencyType: "shadowSource",
+                    variableNames: ["numDimensions"],
+                },
+                unlinkedCopySource: {
+                    dependencyType: "unlinkedCopySource",
+                    variableNames: ["numDimensions"],
+                },
             }),
             definition: function ({ dependencyValues }) {
                 // console.log(`numDimensions definition`)
                 // console.log(dependencyValues)
+
+                // `doenet-w0006`: two of what gives the ray its value have
+                // different numbers of coordinates. It names each as
+                // written (DIAGNOSTICS-2.3), as a vector's `doenet-w0008` does, and
+                // isn't given when what disagrees is explained by its own
+                // diagnostic, or by the source of a copy (DIAGNOSTICS-2.4)
+                const reported =
+                    !copyOfMismatch(dependencyValues) &&
+                    ["endpointAttr", "throughAttr", "directionAttr"].every(
+                        (name) =>
+                            !dependencyValues[name]?.stateValues
+                                .coordsAreNotCoordinates,
+                    );
+                const counts = {
+                    endpoint: dependencyValues.numDimEndpoint,
+                    through: dependencyValues.numDimThrough,
+                    direction: dependencyValues.numDimDirection,
+                };
+                const mismatch = (first, second) => {
+                    if (!reported) {
+                        return [];
+                    }
+                    return [
+                        codedDiagnostic({
+                            type: levelFromSource(
+                                dependencyValues.decidedByDoenetML,
+                            ),
+                            code: "doenet-w0006",
+                            args: {
+                                first,
+                                firstCount: counts[first],
+                                second,
+                                secondCount: counts[second],
+                            },
+                        }),
+                    ];
+                };
+
+                if (dependencyValues.valueMissing) {
+                    return {
+                        setValue: { numDimensions: NaN },
+                        checkForActualChange: { numDimensions: true },
+                    };
+                }
 
                 let numDimensions;
                 if (dependencyValues.basedOnDirection) {
@@ -668,13 +710,12 @@ export default class Ray extends GraphicalComponent {
                             dependencyValues.numDimDirection !==
                             dependencyValues.numDimEndpoint
                         ) {
-                            let warning = {
-                                message: "numDimensions mismatch in ray.",
-                                type: "warning",
-                            };
                             return {
                                 setValue: { numDimensions: NaN },
-                                sendDiagnostics: [warning],
+                                conditionDiagnostics: mismatch(
+                                    "direction",
+                                    "endpoint",
+                                ),
                             };
                         }
                     } else if (dependencyValues.basedOnThrough) {
@@ -682,13 +723,12 @@ export default class Ray extends GraphicalComponent {
                             dependencyValues.numDimDirection !==
                             dependencyValues.numDimThrough
                         ) {
-                            let warning = {
-                                message: "numDimensions mismatch in ray.",
-                                type: "warning",
-                            };
                             return {
                                 setValue: { numDimensions: NaN },
-                                sendDiagnostics: [warning],
+                                conditionDiagnostics: mismatch(
+                                    "direction",
+                                    "through",
+                                ),
                             };
                         }
                     }
@@ -699,13 +739,12 @@ export default class Ray extends GraphicalComponent {
                             dependencyValues.numDimEndpoint !==
                             dependencyValues.numDimThrough
                         ) {
-                            let warning = {
-                                message: "numDimensions mismatch in ray.",
-                                type: "warning",
-                            };
                             return {
                                 setValue: { numDimensions: NaN },
-                                sendDiagnostics: [warning],
+                                conditionDiagnostics: mismatch(
+                                    "endpoint",
+                                    "through",
+                                ),
                             };
                         }
                     }
@@ -906,7 +945,11 @@ export default class Ray extends GraphicalComponent {
 
                 let updateDirectionShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.direction) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.direction,
+                )) {
                     if (globalDependencyValues.basedOnDirection) {
                         if (
                             dependencyValuesByKey[arrayKey].directionAttr !==
@@ -972,7 +1015,9 @@ export default class Ray extends GraphicalComponent {
                         desiredDirection.length = arraySize[0] + 1;
                         instructions.push({
                             setDependency: "directionShadow",
-                            desiredValue: me.fromAst(desiredDirection),
+                            desiredValue: me.fromAst(
+                                markUnspecifiedComponents(desiredDirection),
+                            ),
                         });
                     } else if (
                         arraySize[0] === 1 &&
@@ -1144,7 +1189,11 @@ export default class Ray extends GraphicalComponent {
 
                 let updateThroughShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.through) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.through,
+                )) {
                     if (globalDependencyValues.basedOnThrough) {
                         if (
                             dependencyValuesByKey[arrayKey].throughAttr &&
@@ -1196,7 +1245,9 @@ export default class Ray extends GraphicalComponent {
                         desiredThrough.length = arraySize[0] + 1;
                         instructions.push({
                             setDependency: "throughShadow",
-                            desiredValue: me.fromAst(desiredThrough),
+                            desiredValue: me.fromAst(
+                                markUnspecifiedComponents(desiredThrough),
+                            ),
                         });
                     } else if (
                         arraySize[0] === 1 &&
@@ -1392,7 +1443,11 @@ export default class Ray extends GraphicalComponent {
 
                 let updateEndpointShadow = false;
 
-                for (let arrayKey in desiredStateVariableValues.endpoint) {
+                // the first coordinate (of the first point) lands last, and wins
+                // when two reach one value (INTERACTION-2.4)
+                for (let arrayKey of arrayKeysInFirstWriteOrder(
+                    desiredStateVariableValues.endpoint,
+                )) {
                     if (
                         dependencyValuesByKey[arrayKey].endpointAttr &&
                         dependencyValuesByKey[arrayKey].endpointAttr !== null
@@ -1460,7 +1515,9 @@ export default class Ray extends GraphicalComponent {
                         desiredEndpoint.length = arraySize[0] + 1;
                         instructions.push({
                             setDependency: "endpointShadow",
-                            desiredValue: me.fromAst(desiredEndpoint),
+                            desiredValue: me.fromAst(
+                                markUnspecifiedComponents(desiredEndpoint),
+                            ),
                         });
                     } else if (
                         arraySize[0] === 1 &&
@@ -1502,10 +1559,15 @@ export default class Ray extends GraphicalComponent {
                 }
 
                 let endpoint = dependencyValues.endpoint;
+                // `evaluateToNumber`, not a bare `evaluate_to_constant()`:
+                // this array is `forRenderer`, and neither a `Complex` nor the
+                // `null` the engine used to report for a still-symbolic
+                // coordinate survives the crossing. `Number(null)` is `0`, so
+                // an undefined endpoint was drawn at the origin rather than not
+                // drawn.
                 let numericalEndpoint = [];
                 for (let ind = 0; ind < dependencyValues.numDimensions; ind++) {
-                    let val = endpoint[ind].evaluate_to_constant();
-                    numericalEndpoint.push(val);
+                    numericalEndpoint.push(evaluateToNumber(endpoint[ind]));
                 }
 
                 return { setValue: { numericalEndpoint } };
@@ -1533,10 +1595,10 @@ export default class Ray extends GraphicalComponent {
                 }
 
                 let through = dependencyValues.through;
+                // See `numericalEndpoint` above.
                 let numericalThroughpoint = [];
                 for (let ind = 0; ind < dependencyValues.numDimensions; ind++) {
-                    let val = through[ind].evaluate_to_constant();
-                    numericalThroughpoint.push(val);
+                    numericalThroughpoint.push(evaluateToNumber(through[ind]));
                 }
 
                 return { setValue: { numericalThroughpoint } };
@@ -1694,7 +1756,22 @@ export default class Ray extends GraphicalComponent {
         sourceInformation = {},
         skipRendererUpdate = false,
     }) {
-        let updateInstructions = [];
+        // a whole ray whose endpoint or point it passes through isn't a
+        // number doesn't move (`allFinite`)
+        if (
+            endpointcoords !== undefined &&
+            throughcoords !== undefined &&
+            !allFinite([
+                await this.stateValues.numericalEndpoint,
+                await this.stateValues.numericalThroughpoint,
+            ])
+        ) {
+            return;
+        }
+
+        // the endpoint's writes and the through point's, apart
+        const endpointInstructions = [];
+        const throughInstructions = [];
 
         if (endpointcoords !== undefined) {
             // if based on both through and direction
@@ -1718,7 +1795,7 @@ export default class Ray extends GraphicalComponent {
                     );
                 }
 
-                updateInstructions.push({
+                endpointInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "direction",
@@ -1726,7 +1803,7 @@ export default class Ray extends GraphicalComponent {
                 });
             } else {
                 // set endpoint directly
-                updateInstructions.push({
+                endpointInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "endpoint",
@@ -1744,7 +1821,7 @@ export default class Ray extends GraphicalComponent {
                     let direction = endpointcoords.map(
                         (x, i) => numericalThroughpoint[i] - x,
                     );
-                    updateInstructions.push({
+                    endpointInstructions.push({
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "direction",
@@ -1757,7 +1834,7 @@ export default class Ray extends GraphicalComponent {
         if (throughcoords !== undefined) {
             // for through, we'll set it directly if based on through
             if (await this.stateValues.basedOnThrough) {
-                updateInstructions.push({
+                throughInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "through",
@@ -1773,7 +1850,7 @@ export default class Ray extends GraphicalComponent {
                 let direction = endpointcoords.map(
                     (x, i) => throughcoords[i] - x,
                 );
-                updateInstructions.push({
+                throughInstructions.push({
                     updateType: "updateValue",
                     componentIdx: this.componentIdx,
                     stateVariable: "direction",
@@ -1794,7 +1871,7 @@ export default class Ray extends GraphicalComponent {
                     let direction = throughcoords.map(
                         (x, i) => x - numericalEndpoint[i],
                     );
-                    updateInstructions.push({
+                    throughInstructions.push({
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "direction",
@@ -1803,6 +1880,14 @@ export default class Ray extends GraphicalComponent {
                 }
             }
         }
+
+        // A whole ray dragged writes both. The endpoint is its first point,
+        // so its writes go last and win when the two reach one value
+        // (INTERACTION-2.4), as a line segment's first endpoint's do.
+        const updateInstructions = [
+            ...throughInstructions,
+            ...endpointInstructions,
+        ];
 
         // Note: we set skipRendererUpdate to true
         // so that we can make further adjustments before the renderers are updated
@@ -1889,18 +1974,19 @@ export default class Ray extends GraphicalComponent {
                     }
                 }
 
+                // the endpoint's write last, so that it wins
                 let newInstructions = [
-                    {
-                        updateType: "updateValue",
-                        componentIdx: this.componentIdx,
-                        stateVariable: "endpoint",
-                        value: newNumericalPoints[0].map((x) => me.fromAst(x)),
-                    },
                     {
                         updateType: "updateValue",
                         componentIdx: this.componentIdx,
                         stateVariable: "through",
                         value: newNumericalPoints[1].map((x) => me.fromAst(x)),
+                    },
+                    {
+                        updateType: "updateValue",
+                        componentIdx: this.componentIdx,
+                        stateVariable: "endpoint",
+                        value: newNumericalPoints[0].map((x) => me.fromAst(x)),
                     },
                 ];
 
@@ -1910,6 +1996,9 @@ export default class Ray extends GraphicalComponent {
                     actionId,
                     sourceInformation,
                     skipRendererUpdate,
+                    // a follow-up whose writes disagree can't make the move rigid,
+                    // so the object keeps what the drag's writes gave (#2781 decision 5)
+                    cancelIfWritesDisagree: true,
                 });
             }
         }
@@ -1925,6 +2014,7 @@ export default class Ray extends GraphicalComponent {
 
     async rayClicked({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -1934,6 +2024,7 @@ export default class Ray extends GraphicalComponent {
                 triggeringAction: "click",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });
@@ -1942,6 +2033,7 @@ export default class Ray extends GraphicalComponent {
 
     async rayFocused({
         actionId,
+        gestureId,
         componentIdx,
         sourceInformation = {},
         skipRendererUpdate = false,
@@ -1951,6 +2043,7 @@ export default class Ray extends GraphicalComponent {
                 triggeringAction: "focus",
                 componentIdx, // use componentIdx rather than this.componentIdx to get original componentIdx if adapted
                 actionId,
+                gestureId,
                 sourceInformation,
                 skipRendererUpdate,
             });

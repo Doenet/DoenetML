@@ -5,6 +5,15 @@ import {
 } from "../utils/graphical";
 import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
 import Input from "./abstract/Input";
+import {
+    buildInputResponseEvent,
+    defineSubmitAnswerExternalAction,
+} from "../utils/input";
+import { booleanWord } from "../utils/booleanWords";
+import {
+    contentTranslator,
+    returnContentLocaleDependencies,
+} from "../utils/contentLocale";
 
 export default class BooleanInput extends Input {
     constructor(args) {
@@ -15,23 +24,7 @@ export default class BooleanInput extends Input {
             moveInput: this.moveInput.bind(this),
         });
 
-        this.externalActions = {};
-
-        //Complex because the stateValues isn't defined until later
-        Object.defineProperty(this.externalActions, "submitAnswer", {
-            enumerable: true,
-            get: async function () {
-                let answerAncestor = await this.stateValues.answerAncestor;
-                if (answerAncestor !== null) {
-                    return {
-                        componentIdx: answerAncestor.componentIdx,
-                        actionName: "submitAnswer",
-                    };
-                } else {
-                    return;
-                }
-            }.bind(this),
-        });
+        defineSubmitAnswerExternalAction(this);
     }
     static componentType = "booleanInput";
 
@@ -76,7 +69,12 @@ export default class BooleanInput extends Input {
 
         Object.assign(attributes, returnAnchorAttributes());
 
-        attributes.labelPosition.defaultValue = "right";
+        attributes.labelPosition.defaultValue = "end";
+        // a toggle button's label is in it (#4212)
+        attributes.labelPosition.appliesOnlyWhen = {
+            attribute: "asToggleButton",
+            values: ["false"],
+        };
 
         return attributes;
     }
@@ -244,7 +242,7 @@ export default class BooleanInput extends Input {
 
         stateVariableDefinitions.text = {
             description:
-                'The current value rendered as a text string ("true" or "false").',
+                'The current value rendered as a text string ("true" or "false", in the document\'s language).',
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "text",
@@ -254,11 +252,15 @@ export default class BooleanInput extends Input {
                     dependencyType: "stateVariable",
                     variableName: "value",
                 },
+                ...returnContentLocaleDependencies(),
             }),
             definition: function ({ dependencyValues }) {
                 return {
                     setValue: {
-                        text: dependencyValues.value ? "true" : "false",
+                        text: booleanWord(
+                            dependencyValues.value,
+                            contentTranslator(dependencyValues),
+                        ),
                     },
                 };
             },
@@ -290,24 +292,12 @@ export default class BooleanInput extends Input {
                 },
             ];
 
-            let event = {
+            let event = await buildInputResponseEvent({
+                component: this,
                 verb: "selected",
-                object: {
-                    componentIdx: this.componentIdx,
-                    componentType: this.componentType,
-                },
-                result: {
-                    response: boolean,
-                    responseText: boolean.toString(),
-                },
-            };
-
-            let answerAncestor = await this.stateValues.answerAncestor;
-            if (answerAncestor) {
-                event.context = {
-                    answerAncestor: answerAncestor.componentIdx,
-                };
-            }
+                response: boolean,
+                responseText: boolean.toString(),
+            });
 
             await this.coreFunctions.performUpdate({
                 updateInstructions,
@@ -344,6 +334,7 @@ export default class BooleanInput extends Input {
             sourceInformation,
             skipRendererUpdate,
             componentIdx: this.componentIdx,
+            component: this,
             componentType: this.componentType,
             coreFunctions: this.coreFunctions,
         });

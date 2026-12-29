@@ -4,6 +4,10 @@ import {
     submitAllAnswers,
 } from "../utils/scoredSection";
 import { returnPassThroughListItemChildStateVariableDefinitions } from "../utils/listItemChild";
+import {
+    DIVISION_SEQUENCE,
+    returnSequencePassThroughDefinitions,
+} from "../utils/sequenceNumbering";
 import BlockComponent from "./abstract/BlockComponent";
 import InlineComponent from "./abstract/InlineComponent";
 
@@ -17,6 +21,8 @@ export class Div extends BlockComponent {
         });
     }
     static componentType = "div";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A generic block-level container",
@@ -58,6 +64,13 @@ export class Div extends BlockComponent {
             returnPassThroughListItemChildStateVariableDefinitions(),
         );
 
+        // A div shows no number, so the divisions inside it are numbered
+        // among the divisions beside it. See `utils/sequenceNumbering.js`.
+        Object.assign(
+            stateVariableDefinitions,
+            returnSequencePassThroughDefinitions(DIVISION_SEQUENCE),
+        );
+
         return stateVariableDefinitions;
     }
 
@@ -95,6 +108,8 @@ export class Span extends InlineComponent {
         });
     }
     static componentType = "span";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
     static rendererType = "containerInline";
     static renderChildren = true;
 

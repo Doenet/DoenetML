@@ -1,0 +1,101 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+
+# `<round>{:dn}`
+
+<ComponentDisplay name='round'/>
+
+`<round>{:dn}` is a [Math Operator](../concepts/essentialConcepts#component-types)
+component that renders a numerical value rounded to the user-specified number of decimal places or digits.  Default rounding is to the nearest integer.
+
+<AttrPropDisplay name='round'/>
+
+## Examples
+
+### Example: Default rounding
+
+
+```doenet-editor-horiz
+<p><mathInput name="n"><label>Enter a number to be rounded</label></mathInput></p>
+<p>Rounded number = <round>$n</round></p>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: n, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: n
+      value: "3.6"
+      expect:
+          shows: '[3.6] Rounded number = 4'
+```
+
+
+
+Default rounding is to the nearest integer.
+
+
+
+---
+
+### Example: numDecimals
+
+
+```doenet-editor-horiz
+<p>
+  <mathInput name="n"><label>Enter a number with more than 2 decimal places</label></mathInput></p>
+<p>Rounded number = 
+  <round numDecimals="2">$n</round>
+</p>  
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: n, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: n
+      value: "3.14159"
+      expect:
+          shows: '[3.14159] Rounded number = 3.14'
+```
+
+
+
+The `numDecimals` attribute specifies how many decimal places to round to.
+
+
+
+---
+
+### Example: numDigits
+
+
+```doenet-editor-horiz
+<p>
+  <mathInput name="n"><label>Enter a number with more than 2 significant figures</label></mathInput></p>
+<p>Rounded number = 
+  <round numDigits="2">$n</round>
+</p>
+```
+
+```yaml expect
+expect:
+    showsOf: [{ name: n, shows: "[]" }]
+steps:
+    - do: typeMath
+      name: n
+      value: "1234.5"
+      expect:
+          shows: '[1234.5] Rounded number = 1200'
+```
+
+
+
+The `numDigits` attribute specifies how many significant figures to round to.
+
+

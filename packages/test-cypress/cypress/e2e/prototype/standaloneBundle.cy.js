@@ -1,0 +1,162 @@
+/**
+ * The prototype viewer's standalone bundle on the cells core (exit criterion
+ * 3: the docs site draws its examples with it, through the iframe wrapper's
+ * `standaloneUrl`). A host page loads the bundle and draws real docs
+ * examples (`docs-nextra/content/reference/sum.mdx`) with
+ * `renderDoenetViewerToContainer` and `renderDoenetEditorToContainer`, as
+ * `@doenet/standalone` draws them; the host's own elements keep the
+ * browser's styles. The editor is `@doenet/doenetml`'s around the
+ * prototype's viewer, from a chunk loaded when one is drawn, and its
+ * handle's calls reach it.
+ */
+
+/** The DoenetML of each `doenet-*` example in an MDX page. */
+function examplesOf(mdx) {
+    return [...mdx.matchAll(/```doenet-[a-z-]*\n([\s\S]*?)```/g)].map((m) =>
+        m[1].trim(),
+    );
+}
+
+describe(
+    "Prototype standalone bundle Tests",
+    { tags: ["@group1"] },
+    function () {
+        let examples;
+        before(() => {
+            cy.readFile("../docs-nextra/content/reference/sum.mdx").then(
+                (mdx) => {
+                    examples = examplesOf(mdx);
+                },
+            );
+        });
+
+        beforeEach(() => {
+            cy.clearIndexedDB();
+            cy.visit("/prototype-standalone-page.html");
+        });
+
+        it("draws the docs' examples in a host page without restyling it", () => {
+            cy.window().then((win) => {
+                expect(examples[0]).to.contain("<sum>0 2.5 1 4.1 3</sum>");
+                expect(examples[1]).to.contain("$numList");
+                win.renderDoenetViewerToContainer(
+                    win.document.getElementById("viewer"),
+                    examples[0],
+                );
+            });
+            cy.get("#viewer .doenet-viewer").should("contain.text", "10.6");
+
+            // The host page's own elements keep the browser's styles.
+            cy.get("#host-heading").should(($h) => {
+                expect(getComputedStyle($h[0]).fontSize).to.eq("32px");
+            });
+            cy.get("#host-paragraph").should(($p) => {
+                expect(getComputedStyle($p[0]).marginTop).to.eq("16px");
+            });
+
+            // A repeat call draws in place.
+            cy.window().then((win) => {
+                win.renderDoenetViewerToContainer(
+                    win.document.getElementById("viewer"),
+                    examples[1],
+                );
+            });
+            cy.get("#viewer .doenet-viewer").should(
+                "contain.text",
+                "Sum = 28.4",
+            );
+            cy.get("#viewer .doenet-viewer").should("have.length", 1);
+
+            // A page that only shows documents loads no editor.
+            cy.window().then((win) => {
+                const loaded = win.performance
+                    .getEntriesByType("resource")
+                    .map((e) => e.name);
+                expect(
+                    loaded.filter((url) =>
+                        /\/editor-[^/]*\.(js|css)$/.test(url),
+                    ),
+                ).to.deep.eq([]);
+            });
+            cy.get("link[data-doenet-editor-stylesheet]").should("not.exist");
+        });
+
+        it("draws a docs example in the editor, with its viewer beside it", () => {
+            cy.window().then((win) => {
+                win.renderDoenetEditorToContainer(
+                    win.document.getElementById("editor"),
+                    examples[1],
+                );
+            });
+            cy.get("#editor .doenet-viewer").should(
+                "contain.text",
+                "Sum = 28.4",
+            );
+            cy.get("#editor .cm-content").should("contain.text", "numList");
+            // The legacy editor's, around the prototype's viewer: its
+            // diagnostics panel, styled by its own stylesheet, which a page
+            // that only shows documents never loads.
+            cy.get("#editor .diagnostics-response-tabs-container").should(
+                "exist",
+            );
+            cy.get("link[data-doenet-editor-stylesheet]").should("exist");
+        });
+
+        it("hands back the editor's handle, whose calls wait for the editor", () => {
+            cy.get("link[data-doenet-editor-stylesheet]").should("not.exist");
+            cy.window().then((win) => {
+                const container = win.document.getElementById("editor");
+                const handle = win.renderDoenetEditorToContainer(
+                    container,
+                    examples[1],
+                );
+                // Before the editor's chunk has loaded.
+                handle.openDiagnosticsTab("accessibility");
+                // A repeat call draws in place, with the same handle.
+                expect(
+                    win.renderDoenetEditorToContainer(container, examples[1]),
+                ).to.eq(handle);
+                cy.wrap(handle).as("handle");
+            });
+            cy.get("#editor .diagnostics-response-tabs-container").should(
+                "have.class",
+                "is-open",
+            );
+            cy.get('#editor [id="accessibility"][role="tab"]').should(
+                "have.attr",
+                "aria-selected",
+                "true",
+            );
+            cy.get("@handle").then((handle) => handle.closeDiagnosticsPanel());
+            cy.get("#editor .diagnostics-response-tabs-container").should(
+                "not.have.class",
+                "is-open",
+            );
+            cy.get("#editor .doenet-viewer").should("have.length", 1);
+        });
+
+        it("styles the keyboard tray, drawn outside the container", () => {
+            cy.window().then((win) => {
+                win.renderDoenetViewerToContainer(
+                    win.document.getElementById("viewer"),
+                    `<mathInput name="mi" />`,
+                );
+            });
+            cy.get("#viewer .doenet-viewer .mq-editable-field").should("exist");
+            // The tray is drawn into a root of its own in the page's body,
+            // which the bundle's stylesheet reaches as it reaches the
+            // container: closed, it is fixed to the bottom of the window
+            // and slid below it, not in the page's flow under the document.
+            cy.get("body > #virtual-keyboard-tray").should(($tray) => {
+                const style = getComputedStyle($tray[0]);
+                expect(style.position).to.eq("fixed");
+                // at the window's left edge, though the host's body has a
+                // margin
+                expect($tray[0].getBoundingClientRect().left).to.eq(0);
+                expect($tray[0].getBoundingClientRect().top).to.be.at.least(
+                    $tray[0].ownerDocument.defaultView.innerHeight - 60,
+                );
+            });
+        });
+    },
+);

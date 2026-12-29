@@ -1,0 +1,12 @@
+{
+    "reference/mathInput.mdx#d84fe8031c": {
+        "ref": "#3610, #5180",
+        "reason": "a <mathInput list> bound by its content keeps the list's count; no info at load at an index past the entries a reader enters",
+        "fails": ["after the load: shows", "no info at \"$roots[1]\""]
+    },
+    "reference/mathInput.mdx#b3b9fdeb08": {
+        "ref": "#5180",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"anchor=\\\"$userAnchor\\\"\""]
+    }
+}

@@ -28,6 +28,9 @@ apt-get install -y --no-install-recommends \
     libxrender1 \
     libxshmfence1 \
     ca-certificates \
-    fonts-liberation
+    fonts-liberation \
+    libgtk-3-0 \
+    xvfb \
+    vim
 
 rm -rf /var/lib/apt/lists/*

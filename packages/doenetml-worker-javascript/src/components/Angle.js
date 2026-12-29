@@ -1,6 +1,11 @@
 import GraphicalComponent from "./abstract/GraphicalComponent";
 import me from "math-expressions";
-import { roundForDisplay } from "../utils/math";
+import { convertValueToMathExpression, vectorOperators } from "@doenet/utils";
+import {
+    roundForDisplay,
+    isNumericConstant,
+    evaluateToNumber,
+} from "../utils/math";
 import {
     buildNumberDisplayParameters,
     returnNumberDisplayAttributeComponentShadowing,
@@ -8,9 +13,16 @@ import {
     returnNumberDisplayStateVariableDefinitions,
 } from "../utils/numberDisplay";
 import { returnWrapNonLabelsDescriptionsSugarFunction } from "../utils/label";
+import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 
 export default class Angle extends GraphicalComponent {
     static componentType = "angle";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
+    static missingWhenEntriesMissing = ["through"];
+    static styleOverrideCategories = ["fill"];
 
     static componentDocs = {
         summary: "An angle defined by three points or a measure",
@@ -18,6 +30,11 @@ export default class Angle extends GraphicalComponent {
     static canBeInList = true;
 
     static representsClosedPath = true;
+
+    // A reference to a state variable that creates an angle (an answer's
+    // submitted angle response) gives its value to `radiansShadow`
+    static primaryStateVariableForDefinition = "radiansShadow";
+    static stateVariableToBeShadowed = "radians";
 
     // Include children that can be added due to sugar
     static additionalSchemaChildren = ["number", "math", "string"];
@@ -112,6 +129,23 @@ export default class Angle extends GraphicalComponent {
         return sugarInstructions;
     }
 
+    // A copy given this angle's radians (`<repeat copy>`, or an unlinked
+    // copy of a reference) is given its `radiansShadow` instead, or nothing
+    // when there is none. The copy measures its angle from its own points
+    // or lines whenever they determine it, as this angle does.
+    async serialize(parameters = {}) {
+        const serialized = await super.serialize(parameters);
+        if (serialized.state && "radians" in serialized.state) {
+            const radiansShadow = await this.stateValues.radiansShadow;
+            if (radiansShadow === null) {
+                delete serialized.state.radians;
+            } else {
+                serialized.state.radians = radiansShadow;
+            }
+        }
+        return serialized;
+    }
+
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
@@ -141,6 +175,72 @@ export default class Angle extends GraphicalComponent {
                         dependencyValues.betweenLines.componentIdx;
                 }
                 return { setValue: { betweenLinesName } };
+            },
+        };
+
+        // radiansShadow will be null unless the angle was created
+        // from a reference to a state variable or from serialized state
+        // with a radians value. For a reference, given the
+        // primaryStateVariableForDefinition static variable, the definition
+        // of radiansShadow will be changed to be the value it shadows.
+        stateVariableDefinitions.radiansShadow = {
+            defaultValue: null,
+            hasEssential: true,
+            essentialVarName: "radians",
+            set: convertValueToMathExpression,
+            returnDependencies: () => ({}),
+            definition: () => ({
+                useEssentialOrDefaultValue: {
+                    radiansShadow: true,
+                },
+            }),
+            inverseDefinition: async function ({ desiredStateVariableValues }) {
+                return {
+                    success: true,
+                    instructions: [
+                        {
+                            setEssentialValue: "radiansShadow",
+                            value: desiredStateVariableValues.radiansShadow,
+                        },
+                    ],
+                };
+            },
+        };
+
+        // Whether `radiansShadow` gives the angle's measure: it does unless
+        // three points or two lines determine the angle
+        stateVariableDefinitions.measureFromShadow = {
+            stateVariablesDeterminingDependencies: ["betweenLinesName"],
+            returnDependencies({ stateValues }) {
+                const dependencies = {
+                    radiansShadow: {
+                        dependencyType: "stateVariable",
+                        variableName: "radiansShadow",
+                    },
+                    numPointsSpecified: {
+                        dependencyType: "stateVariable",
+                        variableName: "numPointsSpecified",
+                    },
+                };
+                if (stateValues.betweenLinesName !== null) {
+                    dependencies.lineChildren = {
+                        dependencyType: "child",
+                        parentIdx: stateValues.betweenLinesName,
+                        childGroups: ["lines"],
+                    };
+                }
+                return dependencies;
+            },
+            definition({ dependencyValues }) {
+                let measureFromShadow = dependencyValues.radiansShadow !== null;
+                if (dependencyValues.lineChildren) {
+                    measureFromShadow &&=
+                        dependencyValues.lineChildren.length === 1;
+                } else {
+                    measureFromShadow &&=
+                        dependencyValues.numPointsSpecified < 3;
+                }
+                return { setValue: { measureFromShadow } };
             },
         };
 
@@ -240,6 +340,13 @@ export default class Angle extends GraphicalComponent {
                         attributeName: "through",
                         variableNames: ["points"],
                     },
+                    // whether the points are written in the DoenetML, so one
+                    // that is not a point is a warning, or come from values
+                    // that can change, so it is an info (DIAGNOSTICS-2.2)
+                    throughDecidedByDoenetML: {
+                        dependencyType: "decidedByDoenetML",
+                        attributeNames: ["through"],
+                    },
                     radiansAttr: {
                         dependencyType: "attributeComponent",
                         attributeName: "radians",
@@ -249,6 +356,10 @@ export default class Angle extends GraphicalComponent {
                         dependencyType: "attributeComponent",
                         attributeName: "degrees",
                         variableNames: ["value"],
+                    },
+                    radiansShadow: {
+                        dependencyType: "stateVariable",
+                        variableName: "radiansShadow",
                     },
                 };
 
@@ -261,8 +372,8 @@ export default class Angle extends GraphicalComponent {
                             "points",
                             "numDimensions",
                             "coeff0",
-                            "coeffvar1",
-                            "coeffvar2",
+                            "coeffVar1",
+                            "coeffVar2",
                             "nearestPoint",
                         ],
                     };
@@ -270,13 +381,24 @@ export default class Angle extends GraphicalComponent {
 
                 return { globalDependencies };
             },
-            arrayDefinitionByKey({ globalDependencyValues }) {
+            arrayDefinitionByKey({ globalDependencyValues, arrayKeys }) {
+                // what is reported while a point is not one, under each key
+                // recalculated, as all are set
+                const byKey = (diagnostics) =>
+                    Object.fromEntries(
+                        arrayKeys.map((arrayKey) => [arrayKey, diagnostics]),
+                    );
+
                 if (globalDependencyValues.lineChildren) {
                     if (globalDependencyValues.lineChildren.length > 2) {
-                        let warning = {
-                            message: `Cannot define an angle between ${globalDependencyValues.lineChildren.length} lines`,
+                        let warning = codedDiagnostic({
                             type: "info",
-                        };
+                            code: "doenet-i0017",
+                            args: {
+                                count: globalDependencyValues.lineChildren
+                                    .length,
+                            },
+                        });
 
                         let points = {};
                         for (let i = 0; i < 3; i++) {
@@ -310,14 +432,26 @@ export default class Angle extends GraphicalComponent {
                             },
                         });
 
-                        let a1 =
-                            line1.stateValues.points[0][0].evaluate_to_constant();
-                        let a2 =
-                            line1.stateValues.points[0][1].evaluate_to_constant();
-                        let b1 =
-                            line1.stateValues.points[1][0].evaluate_to_constant();
-                        let b2 =
-                            line1.stateValues.points[1][1].evaluate_to_constant();
+                        // Read through `evaluateToNumber`: a line through
+                        // symbolic points has no numeric coordinates, and the
+                        // engine used to report those as `null`, which is `0`
+                        // to `-`. `Math.atan2(0, 0)` is `0`, so the angle came
+                        // out along the positive x-axis and every point below
+                        // was a real number placed on it. `NaN` is what "no
+                        // angle" has to look like here, and is what the engine
+                        // now answers directly.
+                        let a1 = evaluateToNumber(
+                            line1.stateValues.points[0][0],
+                        );
+                        let a2 = evaluateToNumber(
+                            line1.stateValues.points[0][1],
+                        );
+                        let b1 = evaluateToNumber(
+                            line1.stateValues.points[1][0],
+                        );
+                        let b2 = evaluateToNumber(
+                            line1.stateValues.points[1][1],
+                        );
 
                         let angleOfLine = Math.atan2(b2 - a2, b1 - a1);
 
@@ -337,7 +471,9 @@ export default class Angle extends GraphicalComponent {
                             radians =
                                 globalDependencyValues.radiansAttr.stateValues.value.evaluate_to_constant();
                             if (!Number.isFinite(radians)) {
-                                let points = {};
+                                // the points the line gives stay, as for
+                                // `degrees`: an angle with only its third
+                                // point set has no first two to draw from
                                 points["2,0"] = me.fromAst("\uff3f");
                                 points["2,1"] = me.fromAst("\uff3f");
                                 return { setValue: { points } };
@@ -352,8 +488,21 @@ export default class Angle extends GraphicalComponent {
                                 points["2,1"] = me.fromAst("\uff3f");
                                 return { setValue: { points } };
                             }
+                        } else if (globalDependencyValues.radiansShadow) {
+                            radians =
+                                globalDependencyValues.radiansShadow.evaluate_to_constant();
+                            if (!Number.isFinite(radians)) {
+                                points["2,0"] = me.fromAst("\uff3f");
+                                points["2,1"] = me.fromAst("\uff3f");
+                                return { setValue: { points } };
+                            }
                         } else {
-                            radians = Math.PI / 2;
+                            // Nothing gives the measure and one line does
+                            // not determine it, so it is blank, not a right
+                            // angle (VALUES-2.3, #2324).
+                            points["2,0"] = me.fromAst("\uff3f");
+                            points["2,1"] = me.fromAst("\uff3f");
+                            return { setValue: { points } };
                         }
 
                         let desiredAngle = angleOfLine + radians;
@@ -388,27 +537,30 @@ export default class Angle extends GraphicalComponent {
 
                         let point2 = lineIntersection;
 
-                        let a1 =
-                            line1.stateValues.points[0][0].evaluate_to_constant();
-                        let a2 =
-                            line1.stateValues.points[0][1].evaluate_to_constant();
-                        let b1 =
-                            line1.stateValues.points[1][0].evaluate_to_constant();
-                        let b2 =
-                            line1.stateValues.points[1][1].evaluate_to_constant();
+                        // See the note in the one-line case: a symbolic
+                        // coordinate has no numeric value, and the offsets
+                        // below must see `NaN` rather than a number.
+                        let a1 = evaluateToNumber(
+                            line1.stateValues.points[0][0],
+                        );
+                        let a2 = evaluateToNumber(
+                            line1.stateValues.points[0][1],
+                        );
+                        let b1 = evaluateToNumber(
+                            line1.stateValues.points[1][0],
+                        );
+                        let b2 = evaluateToNumber(
+                            line1.stateValues.points[1][1],
+                        );
                         let point1 = [
                             me.fromAst(point2[0].tree + b1 - a1),
                             me.fromAst(point2[1].tree + b2 - a2),
                         ];
 
-                        a1 =
-                            line2.stateValues.points[0][0].evaluate_to_constant();
-                        a2 =
-                            line2.stateValues.points[0][1].evaluate_to_constant();
-                        b1 =
-                            line2.stateValues.points[1][0].evaluate_to_constant();
-                        b2 =
-                            line2.stateValues.points[1][1].evaluate_to_constant();
+                        a1 = evaluateToNumber(line2.stateValues.points[0][0]);
+                        a2 = evaluateToNumber(line2.stateValues.points[0][1]);
+                        b1 = evaluateToNumber(line2.stateValues.points[1][0]);
+                        b2 = evaluateToNumber(line2.stateValues.points[1][1]);
                         let point3 = [
                             me.fromAst(point2[0].tree + b1 - a1),
                             me.fromAst(point2[1].tree + b2 - a2),
@@ -444,7 +596,11 @@ export default class Angle extends GraphicalComponent {
                 let foundBadThroughPoint = false;
                 for (let [ind, prescribedPoint] of prescribedPoints.entries()) {
                     for (let i = 0; i < 2; i++) {
-                        if (prescribedPoint[i]) {
+                        // A point list gives a point that is not one (`(,5)`)
+                        // the coordinates it has, as one blank coordinate
+                        // padded with 0s, so a blank or a tuple for a
+                        // coordinate is as bad as a missing one.
+                        if (isValidCoordinate(prescribedPoint[i])) {
                             points[`${ind},${i}`] = prescribedPoint[i];
                         } else {
                             points[`${ind},${i}`] = me.fromAst("\uff3f");
@@ -455,14 +611,17 @@ export default class Angle extends GraphicalComponent {
 
                 const diagnostics = [];
                 if (foundBadThroughPoint) {
-                    diagnostics.push({
-                        message: "Invalid point in through of `<angle>`",
-                        type: "warning",
-                    });
-                    if (globalDependencyValues.throughAttr.position) {
-                        diagnostics[diagnostics.length - 1].position =
-                            globalDependencyValues.throughAttr.position;
-                    }
+                    diagnostics.push(
+                        codedDiagnostic({
+                            type: levelFromSource(
+                                globalDependencyValues.throughDecidedByDoenetML,
+                            ),
+                            code: "doenet-w0048",
+                            position:
+                                globalDependencyValues.throughAttr.position ||
+                                undefined,
+                        }),
+                    );
                 }
 
                 if (numPointsSpecified === 0) {
@@ -485,7 +644,7 @@ export default class Angle extends GraphicalComponent {
                             points["2,1"] = me.fromAst("\uff3f");
                             return {
                                 setValue: { points },
-                                sendDiagnostics: diagnostics,
+                                conditionDiagnosticsByKey: byKey(diagnostics),
                             };
                         }
                     } else if (globalDependencyValues.degreesAttr) {
@@ -498,17 +657,43 @@ export default class Angle extends GraphicalComponent {
                             points["2,1"] = me.fromAst("\uff3f");
                             return {
                                 setValue: { points },
-                                sendDiagnostics: diagnostics,
+                                conditionDiagnosticsByKey: byKey(diagnostics),
+                            };
+                        }
+                    } else if (globalDependencyValues.radiansShadow) {
+                        radians =
+                            globalDependencyValues.radiansShadow.evaluate_to_constant();
+                        if (!Number.isFinite(radians)) {
+                            points["2,0"] = me.fromAst("\uff3f");
+                            points["2,1"] = me.fromAst("\uff3f");
+                            return {
+                                setValue: { points },
+                                conditionDiagnosticsByKey: byKey(diagnostics),
                             };
                         }
                     } else {
-                        radians = Math.PI / 2;
+                        // Nothing gives the measure and fewer than three
+                        // points do not determine it, so it is blank, not a
+                        // right angle (VALUES-2.3, #2324): `<angle/>`, `<angle
+                        // through="$A"/>`, `<angle through="$A $B"/>`.
+                        points["2,0"] = me.fromAst("\uff3f");
+                        points["2,1"] = me.fromAst("\uff3f");
+                        return {
+                            setValue: { points },
+                            conditionDiagnosticsByKey: byKey(diagnostics),
+                        };
                     }
 
-                    let a1 = points["0,0"].evaluate_to_constant();
-                    let a2 = points["0,1"].evaluate_to_constant();
-                    let b1 = points["1,0"].evaluate_to_constant();
-                    let b2 = points["1,1"].evaluate_to_constant();
+                    // `<angle through="(a,b) (0,0)" />`: the prescribed points
+                    // are symbolic, so they have no numeric value and
+                    // `Math.atan2` must see `NaN`. While the engine answered
+                    // `null` here they subtracted as `0`, and `Math.atan2(0, 0)`
+                    // is `0` — the third point came out at a real position on
+                    // the unit circle instead of nowhere.
+                    let a1 = evaluateToNumber(points["0,0"]);
+                    let a2 = evaluateToNumber(points["0,1"]);
+                    let b1 = evaluateToNumber(points["1,0"]);
+                    let b2 = evaluateToNumber(points["1,1"]);
 
                     let angleFromTwoPoints = Math.atan2(a2 - b2, a1 - b1);
                     let desiredAngle = angleFromTwoPoints + radians;
@@ -519,7 +704,7 @@ export default class Angle extends GraphicalComponent {
 
                 return {
                     setValue: { points },
-                    sendDiagnostics: diagnostics,
+                    conditionDiagnosticsByKey: byKey(diagnostics),
                 };
             },
         };
@@ -557,6 +742,14 @@ export default class Angle extends GraphicalComponent {
                     dependencyType: "stateVariable",
                     variableName: "chooseReflexAngle",
                 },
+                radiansShadow: {
+                    dependencyType: "stateVariable",
+                    variableName: "radiansShadow",
+                },
+                measureFromShadow: {
+                    dependencyType: "stateVariable",
+                    variableName: "measureFromShadow",
+                },
             }),
             definition({ dependencyValues }) {
                 let swapPointOrder = false;
@@ -580,6 +773,13 @@ export default class Angle extends GraphicalComponent {
                             swapPointOrder,
                         },
                     };
+                } else if (dependencyValues.measureFromShadow) {
+                    return {
+                        setValue: {
+                            radians: dependencyValues.radiansShadow.simplify(),
+                            swapPointOrder,
+                        },
+                    };
                 }
 
                 let ps = [];
@@ -589,7 +789,10 @@ export default class Angle extends GraphicalComponent {
                         dependencyValues.points[i][0].evaluate_to_constant(),
                         dependencyValues.points[i][1].evaluate_to_constant(),
                     ]);
-                    if (Number.isNaN(ps[i][0]) || Number.isNaN(ps[i][1])) {
+                    if (
+                        !isNumericConstant(ps[i][0]) ||
+                        !isNumericConstant(ps[i][1])
+                    ) {
                         foundNaN = true;
                     }
                 }
@@ -628,6 +831,56 @@ export default class Angle extends GraphicalComponent {
                     setValue: { radians: me.fromAst(radians), swapPointOrder },
                 };
             },
+            // An edit reaches what gives the measure: the `radians` or
+            // `degrees` written, or the value the angle is made from (an
+            // angle made from a math is that math, REFERENCES-2.2, INTERACTION-1.1). One
+            // measured from three points or two lines is not changed.
+            inverseDefinition({
+                desiredStateVariableValues,
+                dependencyValues,
+            }) {
+                const desired = convertValueToMathExpression(
+                    desiredStateVariableValues.radians,
+                );
+                if (dependencyValues.radians !== null) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "radians",
+                                desiredValue: desired,
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
+                if (dependencyValues.degrees !== null) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "degrees",
+                                desiredValue: desired
+                                    .multiply(me.fromAst(["/", 180, "pi"]))
+                                    .simplify(),
+                                variableIndex: 0,
+                            },
+                        ],
+                    };
+                }
+                if (dependencyValues.measureFromShadow) {
+                    return {
+                        success: true,
+                        instructions: [
+                            {
+                                setDependency: "radiansShadow",
+                                desiredValue: desired,
+                            },
+                        ],
+                    };
+                }
+                return { success: false };
+            },
         };
 
         stateVariableDefinitions.value = {
@@ -665,14 +918,20 @@ export default class Angle extends GraphicalComponent {
                 ) {
                     degrees = dependencyValues.radians;
                 } else {
+                    // A measure in terms of π (`π/3`, written through
+                    // `radians`) is converted exactly, so it is `60`, not
+                    // the `60.00000000000001` of its decimal (#2707 item 7).
+                    const exact = dependencyValues.radians
+                        .multiply(me.fromAst(["/", 180, "pi"]))
+                        .simplify();
                     let radNum =
                         dependencyValues.radians.evaluate_to_constant();
-                    if (Number.isFinite(radNum)) {
+                    if (typeof exact.tree === "number") {
+                        degrees = exact;
+                    } else if (Number.isFinite(radNum)) {
                         degrees = me.fromAst((radNum * 180) / Math.PI);
                     } else {
-                        degrees = dependencyValues.radians
-                            .multiply(me.fromAst(["/", 180, "pi"]))
-                            .simplify();
+                        degrees = exact;
                     }
                 }
                 return { setValue: { degrees } };
@@ -768,8 +1027,10 @@ export default class Angle extends GraphicalComponent {
                     let point = dependencyValuesByKey[arrayKey].point;
                     let numericalP = [];
                     for (let ind = 0; ind < 2; ind++) {
-                        let val = point[ind].evaluate_to_constant();
-                        numericalP.push(val);
+                        // `evaluateToNumber`: `numericalPoints` is
+                        // `forRenderer` and JSXGraph coerces whatever it is
+                        // given, so a complex coordinate has to arrive as NaN.
+                        numericalP.push(evaluateToNumber(point[ind]));
                     }
                     numericalPoints[arrayKey] = numericalP;
                 }
@@ -818,23 +1079,21 @@ function calculateLineIntersection(line1, line2) {
     }
 
     // only implement for constant coefficients
-    let a1 = line1.stateValues.coeffvar1.evaluate_to_constant();
-    let b1 = line1.stateValues.coeffvar2.evaluate_to_constant();
+    let a1 = line1.stateValues.coeffVar1.evaluate_to_constant();
+    let b1 = line1.stateValues.coeffVar2.evaluate_to_constant();
     let c1 = line1.stateValues.coeff0.evaluate_to_constant();
-    let a2 = line2.stateValues.coeffvar1.evaluate_to_constant();
-    let b2 = line2.stateValues.coeffvar2.evaluate_to_constant();
+    let a2 = line2.stateValues.coeffVar1.evaluate_to_constant();
+    let b2 = line2.stateValues.coeffVar2.evaluate_to_constant();
     let c2 = line2.stateValues.coeff0.evaluate_to_constant();
 
-    if (
-        !(
-            Number.isFinite(a1) &&
-            Number.isFinite(b1) &&
-            Number.isFinite(c1) &&
-            Number.isFinite(a2) &&
-            Number.isFinite(b2) &&
-            Number.isFinite(c2)
-        )
-    ) {
+    if (!(
+        Number.isFinite(a1) &&
+        Number.isFinite(b1) &&
+        Number.isFinite(c1) &&
+        Number.isFinite(a2) &&
+        Number.isFinite(b2) &&
+        Number.isFinite(c2)
+    )) {
         console.log(
             "Calculating angle between two lines implemented only for constant coefficients",
         );
@@ -867,4 +1126,16 @@ function calculateLineIntersection(line1, line2) {
     let x = (c2 * b1 - c1 * b2) / d;
     let y = (c1 * a2 - c2 * a1) / d;
     return [me.fromAst(x), me.fromAst(y)];
+}
+
+/** Whether `x` is one coordinate: a math that is neither blank nor a tuple. */
+function isValidCoordinate(x) {
+    if (!x) {
+        return false;
+    }
+    const tree = x.tree;
+    if (Array.isArray(tree) && vectorOperators.includes(tree[0])) {
+        return false;
+    }
+    return !JSON.stringify(tree).includes("\uff3f");
 }

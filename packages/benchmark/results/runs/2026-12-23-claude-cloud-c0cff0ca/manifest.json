@@ -1,0 +1,71 @@
+{
+    "id": "2026-12-23-claude-cloud-c0cff0ca",
+    "date": "2026-12-23",
+    "machine": "claude-cloud",
+    "commit": "c0cff0ca",
+    "dirty": false,
+    "hardware": {
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+        "cores": 4,
+        "memory_bytes": 16868503552,
+        "os": "Linux 6.18.44-fc-v5705 x64",
+        "node": "v22.24.0"
+    },
+    "builds": {
+        "javascript": "source, bundled by src/bundle-driver.mjs",
+        "cells-prototype": "wasm-pack --release (npm run build -w packages/cells-core)"
+    },
+    "layers": {
+        "browser": {
+            "cores": [
+                "javascript",
+                "cells-prototype"
+            ],
+            "fixtures": [
+                "discrete-sir",
+                "dot-plot-4",
+                "dot-plot-drag-50",
+                "hardware-assignment-2",
+                "homework",
+                "lesson",
+                "measures-of-spread",
+                "sample-atom",
+                "sample-boolean-tests",
+                "sample-feedback",
+                "sample-headed-text",
+                "sample-input-labels",
+                "sample-list-collects",
+                "sample-matches-pattern",
+                "sample-math-list",
+                "sample-ode-initial",
+                "sample-point-styles",
+                "sample-quadratic-inputs",
+                "sample-set-answers",
+                "sample-style-palette",
+                "sample-styled-graph",
+                "sample-triangle-medians",
+                "sir",
+                "textbook",
+                "unit-circle-labeling",
+                "venn"
+            ],
+            "load_timeout_ms": 120000,
+            "step_timeout_ms": 15000,
+            "session": "rerun-1797995834",
+            "started": "2026-12-23T03:17:14.888Z"
+        },
+        "bundle": {
+            "cores": [],
+            "sets": [
+                "javascript (eager set)",
+                "javascript (whole dist, no maps)",
+                "rust (wasm only)",
+                "rust (prototype viewer page)",
+                "cells (prototype standalone)",
+                "cells (prototype viewer page)"
+            ],
+            "started": "2026-12-23T04:01:16.443Z"
+        }
+    },
+    "notes": "Run in a Claude Code cloud container (4 vCPUs of a shared Intel Xeon host), not a dedicated machine: other tenants' load can move a number by several percent. Three rounds of the browser layer, each fixture in each viewer in turn; a page's figure is the median of the rounds. The JS viewer is the standalone build as published (its Rust wasm the workspace's --dev build, as the publish workflow builds it); the cells core built with wasm-pack --release and binaryen 117's wasm-opt from npm, since GitHub's binaryen download is blocked here. Chromium is Playwright's headless shell 1243 (BENCH_CHROMIUM). MathJax 4.1.3 and its font are served from a local mirror of their npm tarballs (BENCH_NPM_MIRROR), not jsDelivr, so a first render does not wait on the network."
+}

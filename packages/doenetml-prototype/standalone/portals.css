@@ -1,0 +1,13 @@
+/*
+ * What the bundle draws into the page's body, outside its containers
+ * (`PORTAL_ROOTS` in scope-to-container.ts).
+ *
+ * The keyboard tray is fixed to the bottom of the window at its full
+ * width, but `virtual-keyboard` gives it no left edge. On a page whose body
+ * has a margin, as a host page's may, it then starts at that margin and
+ * runs past the window's right edge, taking its tab and Close button with
+ * it. DoenetViewer's and the iframe's pages have none.
+ */
+#virtual-keyboard-tray {
+    left: 0;
+}

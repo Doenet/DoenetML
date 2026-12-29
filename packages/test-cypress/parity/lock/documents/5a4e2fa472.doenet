@@ -1,0 +1,8 @@
+<!-- from cypress/tagSpecific/legend.cy.js:1036 -->
+
+    <mathInput name="w" prefill="450" />
+    <graph width="$w" xMin="0" xMax="10" yMin="-10" yMax="10">
+        <function name="f">x</function>
+        <legend boxed position="upperRight"><label forObject="$f">a fairly long legend label</label></legend>
+    </graph>
+    

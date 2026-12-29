@@ -1,25 +1,23 @@
 import CompositeComponent from "./abstract/CompositeComponent";
 import me from "math-expressions";
-import { convertUnresolvedAttributesForComponentType } from "../utils/dast/convertNormalizedDast";
+import { codedDiagnostic } from "../utils/diagnostics";
+import {
+    branchCanChange,
+    numReplacementsCanChange,
+} from "../utils/decidedByDoenetML";
 export default class Intersection extends CompositeComponent {
     static componentType = "intersection";
 
     static componentDocs = {
         summary: "Renders intersections between graphical objects",
     };
-    static allowInSchemaAsComponent = ["_inline", "_block", "_graphical"];
+    static allowInSchemaAsComponent = ["point"];
 
     static stateVariableToEvaluateAfterReplacements =
         "readyToExpandWhenResolved";
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-
-        attributes.styleNumber = {
-            leaveRaw: true,
-            description:
-                "Style number applied to the resulting intersection components.",
-        };
 
         attributes.asList = {
             createPrimitiveOfType: "boolean",
@@ -150,31 +148,49 @@ export default class Intersection extends CompositeComponent {
 
         let diagnostics = [];
 
-        let lines = (await component.stateValues.lineChildren).map(
-            (x) => x.stateValues,
-        );
+        const lineChildren = await component.stateValues.lineChildren;
+        const circleChildren = await component.stateValues.circleChildren;
+        const polyChildren = await component.stateValues.polyChildren;
+
+        let lines = lineChildren.map((x) => x.stateValues);
         let numLines = lines.length;
 
-        let circles = (await component.stateValues.circleChildren).map(
-            (x) => x.stateValues,
-        );
+        let circles = circleChildren.map((x) => x.stateValues);
         let numCircles = circles.length;
 
-        let polys = (await component.stateValues.polyChildren).map(
-            (x) => x.stateValues,
-        );
+        let polys = polyChildren.map((x) => x.stateValues);
         let numPolys = polys.length;
 
         let totNums = numLines + numCircles + numPolys;
 
-        if (totNums < 2) {
-            return { replacements: [], diagnostics, nComponents };
-        } else if (totNums > 2) {
-            diagnostics.push({
-                message:
-                    "Haven't implemented intersection for more than two items",
-                type: "warning",
-            });
+        // More than two items is a condition decided again each time the
+        // replacements are, so it is reported on the condition channel: it
+        // goes away when an item does, as when a case holding one is no
+        // longer shown (#958, B33). Its level follows where the items come
+        // from (DIAGNOSTICS-2.2): a warning when they are written, an info when one
+        // of them is in content that can come to be other content, or is
+        // made by a composite whose number of replacements can change.
+        let tooManyItems = [];
+        if (totNums > 2) {
+            const ctx = component.coreFunctions?.changeContext?.();
+            const countCanChange =
+                ctx !== undefined &&
+                [...lineChildren, ...circleChildren, ...polyChildren].some(
+                    (child) => itemCanGo(child, ctx),
+                );
+            tooManyItems.push(
+                codedDiagnostic({
+                    type: countCanChange ? "info" : "warning",
+                    code: "doenet-w0055",
+                }),
+            );
+        }
+        workspace.conditionDiagnostics = {
+            ...workspace.conditionDiagnostics,
+            moreThanTwoItems: tooManyItems,
+        };
+
+        if (totNums !== 2) {
             return { replacements: [], diagnostics, nComponents };
         }
 
@@ -221,31 +237,6 @@ export default class Intersection extends CompositeComponent {
             doenetAttributes: {},
             children: [],
         }));
-
-        let attributesToConvert = {};
-        if (component.attributes.styleNumber) {
-            attributesToConvert.styleNumber = component.attributes.styleNumber;
-        }
-
-        if (Object.keys(attributesToConvert).length > 0) {
-            for (let repl of serializedReplacements) {
-                const res = convertUnresolvedAttributesForComponentType({
-                    attributes: attributesToConvert,
-                    componentType: repl.componentType,
-                    componentInfoObjects,
-                    nComponents,
-                    stateIdInfo,
-                });
-
-                const attributesFromComposite = res.attributes;
-                nComponents = res.nComponents;
-
-                if (!repl.attributes) {
-                    repl.attributes = {};
-                }
-                Object.assign(repl.attributes, attributesFromComposite);
-            }
-        }
 
         workspace.replacementsCreated = stateIdInfo.num;
 
@@ -365,18 +356,16 @@ function intersectTwoLines(lines) {
     let [[x3, y3], [x4, y4]] =
         line2.numericalPoints || line2.numericalEndpoints;
 
-    if (
-        !(
-            Number.isFinite(x1) &&
-            Number.isFinite(y1) &&
-            Number.isFinite(x2) &&
-            Number.isFinite(y2) &&
-            Number.isFinite(x3) &&
-            Number.isFinite(y3) &&
-            Number.isFinite(x4) &&
-            Number.isFinite(y4)
-        )
-    ) {
+    if (!(
+        Number.isFinite(x1) &&
+        Number.isFinite(y1) &&
+        Number.isFinite(x2) &&
+        Number.isFinite(y2) &&
+        Number.isFinite(x3) &&
+        Number.isFinite(y3) &&
+        Number.isFinite(x4) &&
+        Number.isFinite(y4)
+    )) {
         console.log(
             "Intersection of lines implemented only for numerical values",
         );
@@ -439,16 +428,14 @@ function intersectTwoCircles(circleChildren) {
     let r2 = circ2.numericalRadius;
     let [x2, y2] = circ2.numericalCenter;
 
-    if (
-        !(
-            Number.isFinite(x1) &&
-            Number.isFinite(y1) &&
-            Number.isFinite(r1) &&
-            Number.isFinite(x2) &&
-            Number.isFinite(y2) &&
-            Number.isFinite(r2)
-        )
-    ) {
+    if (!(
+        Number.isFinite(x1) &&
+        Number.isFinite(y1) &&
+        Number.isFinite(r1) &&
+        Number.isFinite(x2) &&
+        Number.isFinite(y2) &&
+        Number.isFinite(r2)
+    )) {
         console.log(
             "Intersection of circles implemented only for numerical values",
         );
@@ -504,17 +491,15 @@ function intersectLineAndCircle(line, circle) {
     let r = circle.numericalRadius;
     let [cx, cy] = circle.numericalCenter;
 
-    if (
-        !(
-            Number.isFinite(x1) &&
-            Number.isFinite(y1) &&
-            Number.isFinite(x2) &&
-            Number.isFinite(y2) &&
-            Number.isFinite(r) &&
-            Number.isFinite(cx) &&
-            Number.isFinite(cy)
-        )
-    ) {
+    if (!(
+        Number.isFinite(x1) &&
+        Number.isFinite(y1) &&
+        Number.isFinite(x2) &&
+        Number.isFinite(y2) &&
+        Number.isFinite(r) &&
+        Number.isFinite(cx) &&
+        Number.isFinite(cy)
+    )) {
         console.log(
             "Intersection of line and circle implemented only for numerical values",
         );
@@ -724,4 +709,37 @@ function intersectPolyAndCircle(poly, circle) {
     }
 
     return dedupPts(points);
+}
+
+/**
+ * Whether the item `child` of an intersection is in content that can come
+ * to be other content (`branchCanChange`), or is a reference to a component
+ * that is (`$cc.l3`, of a line in a case whose condition is from an input),
+ * or is made by a composite whose number of replacements can change
+ * (`numReplacementsCanChange`: a repeat whose `length` is from an input), so
+ * that the number of items can change as a reader works.
+ */
+function itemCanGo(child, ctx) {
+    const seen = new Set();
+    let current = ctx.components[child.componentIdx];
+    while (current && !seen.has(current.componentIdx)) {
+        seen.add(current.componentIdx);
+        if (branchCanChange(current, ctx)) {
+            return true;
+        }
+        // or made by a composite whose number of replacements can change
+        // (a repeat whose `length` is from an input)
+        let composite = current.replacementOf;
+        while (composite && !seen.has(composite.componentIdx)) {
+            seen.add(composite.componentIdx);
+            if (numReplacementsCanChange(composite, ctx)) {
+                return true;
+            }
+            composite = ctx.components[composite.componentIdx]?.replacementOf;
+        }
+        current = current.shadows
+            ? ctx.components[current.shadows.componentIdx]
+            : undefined;
+    }
+    return false;
 }

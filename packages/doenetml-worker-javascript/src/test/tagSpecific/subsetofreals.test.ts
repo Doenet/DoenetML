@@ -1125,7 +1125,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result")].stateValues
                 .text,
-        ).eq("( 1, ∞ )");
+        ).eq("(1, ∞)");
 
         await updateSelectedIndices({
             componentIdx: await resolvePathToNodeIdx("displayMode"),
@@ -1169,7 +1169,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result")].stateValues
                 .text,
-        ).eq("( 1, ∞ )");
+        ).eq("(1, ∞)");
 
         await updateMathInputValue({
             latex: "y \\ne 1",
@@ -1180,7 +1180,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result")].stateValues
                 .text,
-        ).eq("( -∞, 1 ) ∪ ( 1, ∞ )");
+        ).eq("(-∞, 1) ∪ (1, ∞)");
 
         await updateMathInputValue({
             latex: "(y>1)\\land(y<3)",
@@ -1191,7 +1191,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result")].stateValues
                 .text,
-        ).eq("( 1, 3 )");
+        ).eq("(1, 3)");
 
         await updateSelectedIndices({
             componentIdx: await resolvePathToNodeIdx("displayMode"),
@@ -1224,7 +1224,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("result")].stateValues
                 .text,
-        ).eq("( 1, 3 ) ∪ ( 6, ∞ )");
+        ).eq("(1, 3) ∪ (6, ∞)");
     });
 
     it("modifying copies of subsets", async () => {
@@ -1379,11 +1379,11 @@ describe("SubsetOfReals tag tests @group1", async () => {
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("S")].stateValues.text,
-        ).eq("( -9, -6 ) ∪ ( -1, 8 )");
+        ).eq("(-9, -6) ∪ (-1, 8)");
         expect(
             stateVariables[await resolvePathToNodeIdx("Sclosed")].stateValues
                 .text,
-        ).eq("[ -9, -6 ] ∪ [ -1, 8 ]");
+        ).eq("[-9, -6] ∪ [-1, 8]");
     });
 
     it("point and interval properties", async () => {
@@ -1453,7 +1453,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("intervalIntervals")]
                 .stateValues.text,
-        ).eq("interval intervals: [ -1, 2 )");
+        ).eq("interval intervals: [-1, 2)");
         expect(
             stateVariables[await resolvePathToNodeIdx("intervalIsolated")]
                 .stateValues.text,
@@ -1473,7 +1473,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
             stateVariables[
                 await resolvePathToNodeIdx("intervalSingletonIntervals")
             ].stateValues.text,
-        ).eq("intervalSingleton intervals: ( -1, 2 ]");
+        ).eq("intervalSingleton intervals: (-1, 2]");
         expect(
             stateVariables[
                 await resolvePathToNodeIdx("intervalSingletonIsolated")
@@ -1491,7 +1491,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("missPointIntervals")]
                 .stateValues.text,
-        ).eq("missPoint intervals: ( -∞, 3 ), ( 3, ∞ )");
+        ).eq("missPoint intervals: (-∞, 3), (3, ∞)");
         expect(
             stateVariables[await resolvePathToNodeIdx("missPointIsolated")]
                 .stateValues.text,
@@ -1508,7 +1508,7 @@ describe("SubsetOfReals tag tests @group1", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("RIntervals")].stateValues
                 .text,
-        ).eq("R intervals: ( -∞, ∞ )");
+        ).eq("R intervals: (-∞, ∞)");
         expect(
             stateVariables[await resolvePathToNodeIdx("RIsolated")].stateValues
                 .text,
@@ -1543,5 +1543,58 @@ describe("SubsetOfReals tag tests @group1", async () => {
             stateVariables[await resolvePathToNodeIdx("extended")].stateValues
                 .value.tree,
         ).eqls(["interval", ["tuple", 0, Infinity], ["tuple", false, false]]);
+    });
+
+    it("bindValueTo of a subsetOfRealsInput, or of its subsetValue, edits it, and an unnamed extend of it renders (#2429)", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <subsetOfRealsInput name="sori" />
+    <p name="p1"><subsetOfReals extend="$sori" /></p>
+    <subsetOfReals extend="$sori" name="sor" />
+    <mathInput bindValueTo="$sori.subsetValue" name="mi1" />
+    <mathInput bindValueTo="$sori" name="mi2" />
+    `,
+        });
+
+        async function texts() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const result: Record<string, string> = {};
+            for (const name of ["p1", "sor", "mi1", "mi2"]) {
+                result[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.text;
+            }
+            return result;
+        }
+
+        expect(await texts()).eqls({ p1: "∅", sor: "∅", mi1: "∅", mi2: "∅" });
+
+        await updateMathInputValue({
+            latex: "\\{3\\}",
+            componentIdx: await resolvePathToNodeIdx("mi1"),
+            core,
+        });
+        expect(await texts()).eqls({
+            p1: "{3}",
+            sor: "{3}",
+            mi1: "{3}",
+            mi2: "{3}",
+        });
+
+        await updateMathInputValue({
+            latex: "(0,1)",
+            componentIdx: await resolvePathToNodeIdx("mi2"),
+            core,
+        });
+        expect(await texts()).eqls({
+            p1: "(0, 1)",
+            sor: "(0, 1)",
+            mi1: "(0, 1)",
+            mi2: "(0, 1)",
+        });
     });
 });

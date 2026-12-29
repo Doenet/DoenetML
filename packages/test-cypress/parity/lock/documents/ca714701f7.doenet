@@ -1,0 +1,11 @@
+<!-- from docs/reference/tally.mdx:160 -->
+<list type="text" name="fruit">apple fig apple pear fig apple</list>
+<tally name="t">$fruit</tally>
+
+<p>Categories: $t.categories</p>
+<p>Counts: $t</p>
+
+<chart type="bar" categories="$t.categories" size="small">
+  <shortDescription>How many of each fruit</shortDescription>
+  $t
+</chart>

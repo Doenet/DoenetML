@@ -5,17 +5,13 @@ import {
     isPrefigureRuntimeReady,
     isAbortError,
     warmupPrefigureInBackground,
-} from "./utils/prefigureRuntime";
-import {
     hasAnnotationsXml,
     sanitizeBuildResult,
-} from "./utils/prefigureSanitize";
-import {
     diagcessApi,
     ensureDiagcessScriptLoaded,
     queueDiagcessReinit,
     removeDiagcessMessages,
-} from "./utils/prefigureDiagcess";
+} from "@doenet/utils/prefigure/runtime";
 
 type PrefigureRendererProps = {
     id: string;
@@ -304,6 +300,11 @@ export default React.memo(function Prefigure({
                     <div
                         className="svg"
                         style={svgContainerStyle}
+                        // Coordinate space, like the JSXGraph board: the SVG
+                        // carries `text-anchor` on its labels, which resolves
+                        // against the computed direction. The annotations
+                        // below are prose and are left to inherit.
+                        dir="ltr"
                         dangerouslySetInnerHTML={{ __html: svgMarkup }}
                     />
                 ) : (

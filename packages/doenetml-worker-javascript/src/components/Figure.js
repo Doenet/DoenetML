@@ -1,4 +1,10 @@
 import BlockComponent from "./abstract/BlockComponent";
+import {
+    contentTranslator,
+    returnContentLocaleDependencies,
+} from "../utils/contentLocale";
+import { composeFigureName } from "../utils/containerWords";
+import { returnPassThroughListItemChildStateVariableDefinitions } from "../utils/listItemChild";
 
 export default class Figure extends BlockComponent {
     constructor(args) {
@@ -9,6 +15,8 @@ export default class Figure extends BlockComponent {
         });
     }
     static componentType = "figure";
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
+    static isContent = true;
 
     static componentDocs = {
         summary: "A figure container holding graphical content with a caption",
@@ -58,6 +66,15 @@ export default class Figure extends BlockComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        // A figure leading a list item hands the item's number the alignment of
+        // the content it holds — a graph or an image asks for the number beside
+        // the top of its box — and passes the item's top-margin suppression on to
+        // that content, so the number and the figure start on the same row.
+        Object.assign(
+            stateVariableDefinitions,
+            returnPassThroughListItemChildStateVariableDefinitions(),
+        );
+
         stateVariableDefinitions.figureEnumeration = {
             description: "Auto-generated number for this figure.",
             public: true,
@@ -77,10 +94,23 @@ export default class Figure extends BlockComponent {
                     description:
                         "The full display name of the figure (e.g., 'Figure 3').",
                 },
+                {
+                    // The name with the separator joining it to an authored
+                    // `<caption>` — "Figure 3: ". See `tableNamePrefix` in
+                    // `Table.js`; same reason, same shape (#1582).
+                    variableName: "figureNamePrefix",
+                    forRenderer: true,
+                },
             ],
             mustEvaluate: true, // must evaluate to make sure all counters are accounted for
             returnDependencies({ stateValues }) {
-                let dependencies = {};
+                let dependencies = {
+                    captionChild: {
+                        dependencyType: "child",
+                        childGroups: ["captions"],
+                    },
+                    ...returnContentLocaleDependencies(),
+                };
 
                 if (stateValues.number) {
                     dependencies.figureCounter = {
@@ -91,18 +121,23 @@ export default class Figure extends BlockComponent {
                 return dependencies;
             },
             definition({ dependencyValues }) {
-                if (dependencyValues.figureCounter === undefined) {
-                    return {
-                        setValue: {
-                            figureEnumeration: null,
-                            figureName: "Figure",
-                        },
-                    };
-                }
-                let figureEnumeration = String(dependencyValues.figureCounter);
-                let figureName = "Figure " + figureEnumeration;
+                const figureEnumeration =
+                    dependencyValues.figureCounter === undefined
+                        ? null
+                        : String(dependencyValues.figureCounter);
+
+                const { figureName, figureNamePrefix } = composeFigureName({
+                    t: contentTranslator(dependencyValues),
+                    enumeration: figureEnumeration,
+                    haveCaptionChild: dependencyValues.captionChild.length > 0,
+                });
+
                 return {
-                    setValue: { figureEnumeration, figureName },
+                    setValue: {
+                        figureEnumeration,
+                        figureName,
+                        figureNamePrefix,
+                    },
                 };
             },
         };

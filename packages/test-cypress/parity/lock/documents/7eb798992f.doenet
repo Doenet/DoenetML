@@ -1,0 +1,7 @@
+<!-- from docs/reference/ion.mdx:179 -->
+<ion name="phosphate" symbol="P" charge="-3"/>
+
+<p>The ion is $phosphate.</p>
+<p><c>math</c> = $phosphate.math</p>
+<p><c>latex</c> = $phosphate.latex</p>
+<p><c>text</c> = $phosphate.text</p>

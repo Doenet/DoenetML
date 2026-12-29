@@ -1,0 +1,18 @@
+{
+    "reference/collect.mdx#3bea1b015a": {
+        "ref": "#3797, #3949",
+        "reason": "the info that the count is blank is at the whole tag, not at to",
+        "fails": [
+            "no info at \"to=\\\"$n\\\"\"",
+            "unexpected info doenet-i0014 at \"<repeatForSequence from=\\\"1\\\""
+        ]
+    },
+    "reference/collect.mdx#f97b8f1e44": {
+        "ref": "#3797, #3949",
+        "reason": "the info that the count is blank is at the whole tag, not at to",
+        "fails": [
+            "no info at \"to=\\\"$n\\\"\"",
+            "unexpected info doenet-i0014 at \"<repeatForSequence name=\\\"wordRepeat\\\""
+        ]
+    }
+}

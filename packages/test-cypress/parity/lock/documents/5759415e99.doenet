@@ -1,0 +1,6 @@
+<!-- from docs/reference/pluralize.mdx:55 -->
+<p><pluralize>1 dog</pluralize></p>
+<p><pluralize>2 dog</pluralize></p>
+<p><pluralize>0 dog</pluralize></p>
+<p><pluralize>one mouse</pluralize></p>
+<p><pluralize>two mouse</pluralize></p>

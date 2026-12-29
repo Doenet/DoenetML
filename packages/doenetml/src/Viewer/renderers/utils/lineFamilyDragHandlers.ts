@@ -1,7 +1,9 @@
 import type { RefObject } from "react";
 import { JXGElement, JXGEvent } from "../jsxgraph-distrib/types";
 import { exceededDragThreshold } from "./dragThreshold";
+import { hasNavigationModifier } from "../../../utils/sourceNavigation";
 import { PointerDragState } from "./pointerDragState";
+import { clickActionArgs } from "./gestureId";
 
 export type CallActionFn = (params: {
     action: any;
@@ -25,6 +27,17 @@ export interface DragCoordinationState<TTag = number> {
 }
 
 export type CommitVariant = "up" | "keyEnter" | "keyFocusOut";
+
+/**
+ * Click-to-navigate wiring for `AttachDragHandlersConfig.sourceNavigation`.
+ * Renderers build it with the `useSourceNavigation` hook.
+ */
+export interface SourceNavigationConfig {
+    /** The renderer's DOM id (the key into the viewer's position map). */
+    domId: string;
+    /** The viewer's `reportGraphElementUp` callback from `DocContext`. */
+    report: (domId: string | null, graphDomId?: string) => void;
+}
 
 type MoveArgs = Record<string, any>;
 
@@ -144,6 +157,20 @@ export interface AttachDragHandlersConfig<TTag, TSnapshot> {
      */
     participatesInDownTag?: boolean;
 
+    /**
+     * Click-to-navigate wiring. On a click-like `up` or keyboard Enter that
+     * carries the navigation modifier (see `hasNavigationModifier` —
+     * unmodified clicks only interact with the document), `report` is
+     * called with `domId` — plus the enclosing board's DOM id, so the
+     * viewer can attribute copy-produced components to the copy that
+     * authored them — and the viewer navigates to the component's source.
+     * On a drag release it's called with `null` regardless of modifiers, so
+     * the viewer suppresses the native click that follows without
+     * navigating. Deliberately not gated on `fixedRef`: navigation is an
+     * authoring aid and applies to fixed components too.
+     */
+    sourceNavigation?: SourceNavigationConfig;
+
     /** Extra setup at the end of `down` (e.g., circle indicator offsets). */
     onDownExtra?: (e: { x: number; y: number }) => void;
     /** Extra teardown at the end of `up`. */
@@ -188,6 +215,7 @@ export function attachLineFamilyDragHandlers<TTag, TSnapshot>(
         onDragApplied,
         suppressClickWhenDownOnOtherTag,
         suppressFocusOnDownWhenDownOnOtherTag,
+        sourceNavigation,
         participatesInDownTag = true,
         clickPreludeGate,
         onDownExtra,
@@ -196,16 +224,33 @@ export function attachLineFamilyDragHandlers<TTag, TSnapshot>(
         onKeyFocusOutExtra,
     } = config;
 
-    const focusArgs = { componentIdx };
     let currentSnapshot: TSnapshot | null = null;
 
-    function dispatchFocus() {
+    /**
+     * Report a click-to-navigate gesture. Only the modified form navigates
+     * (Cmd/Ctrl+click, or Cmd/Ctrl+Enter from the keyboard); an unmodified
+     * click just interacts with the document.
+     */
+    function reportNavigationClick(e: JXGEvent) {
+        if (!hasNavigationModifier(e)) {
+            return;
+        }
+        sourceNavigation?.report(
+            sourceNavigation.domId,
+            (jxg as any).board?.container,
+        );
+    }
+
+    function dispatchFocus(e?: JXGEvent) {
         if (actions.focus) {
-            callAction({ action: actions.focus, args: focusArgs });
+            callAction({
+                action: actions.focus,
+                args: clickActionArgs(componentIdx, e),
+            });
         }
     }
 
-    function dispatchClick() {
+    function dispatchClick(e?: JXGEvent) {
         if (!actions.click) {
             return;
         }
@@ -213,7 +258,10 @@ export function attachLineFamilyDragHandlers<TTag, TSnapshot>(
         if (actions.clickPrelude && preludeOk) {
             callAction({ action: actions.clickPrelude });
         }
-        callAction({ action: actions.click, args: focusArgs });
+        callAction({
+            action: actions.click,
+            args: clickActionArgs(componentIdx, e),
+        });
     }
 
     function dispatchCommit(variant: CommitVariant) {
@@ -249,7 +297,7 @@ export function attachLineFamilyDragHandlers<TTag, TSnapshot>(
             coordination.downOnTag.current !== null &&
             coordination.downOnTag.current !== tag;
         if (focusGate && !focusSuppressed) {
-            dispatchFocus();
+            dispatchFocus(e);
         }
 
         onDownExtra?.(e);
@@ -284,20 +332,23 @@ export function attachLineFamilyDragHandlers<TTag, TSnapshot>(
         onDragApplied?.(currentSnapshot, e);
     });
 
-    jxg.on("up", function (_e: JXGEvent) {
+    jxg.on("up", function (e: JXGEvent) {
         if (coordination.draggedTag.current === tag) {
             dispatchCommit("up");
             coordination.draggedTag.current = null;
+            sourceNavigation?.report(null);
         } else if (
             !dragState.pointerMovedSinceDown.current &&
-            !fixedRef.current &&
             !(
                 suppressClickWhenDownOnOtherTag &&
                 coordination.downOnTag.current !== null &&
                 coordination.downOnTag.current !== tag
             )
         ) {
-            dispatchClick();
+            reportNavigationClick(e);
+            if (!fixedRef.current) {
+                dispatchClick(e);
+            }
         }
 
         if (coordination.downOnTag.current === tag) {
@@ -323,6 +374,9 @@ export function attachLineFamilyDragHandlers<TTag, TSnapshot>(
             dispatchCommit("keyEnter");
             coordination.draggedTag.current = null;
         }
+        // No native click follows a keyboard Enter, so the report can't be
+        // double-consumed; the next pointerdown clears the skip flag anyway.
+        reportNavigationClick(e);
         dispatchClick();
     });
 }

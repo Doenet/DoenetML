@@ -1,4 +1,8 @@
-import { installPrefigureBuildIntercept } from "../../support/prefigure";
+import {
+    installMockPrefigureModule,
+    installPrefigureBuildIntercept,
+    visitWithMockPrefigureModule,
+} from "../../support/prefigure";
 
 describe(
     "Graph controls renderer-agnostic behavior @group4",
@@ -32,10 +36,21 @@ describe(
                 cy.viewport(viewport[0], viewport[1]);
             }
 
-            cy.visit("/");
-
             if (prefigure) {
+                // These tests only check that graph controls behave the same
+                // next to a prefigure graph; they never inspect the rendered
+                // diagram. So stub every prefigure dependency: a local ES
+                // module stands in for the CDN runtime, the build service is
+                // intercepted, and `visitWithMockPrefigureModule` also serves
+                // an empty diagcess bundle. Otherwise the page downloads the
+                // real runtime and its pyodide wheels and initializes pyodide
+                // on the main thread, which can starve the main thread long
+                // enough for control interactions to time out.
+                const modulePath = installMockPrefigureModule();
                 installPrefigureBuildIntercept();
+                visitWithMockPrefigureModule(modulePath);
+            } else {
+                cy.visit("/");
             }
 
             postDoenetML(doenetML);
@@ -208,7 +223,7 @@ describe(
                 .trigger("input");
             cy.get('[aria-label="x coordinate for P"]').trigger("pointerup");
 
-            cy.get("#Px").should("have.text", "5");
+            cy.get("#Px").scrollIntoView().should("have.text", "5");
             cy.get('input[aria-label="x value input for P"]').should(
                 "have.value",
                 "5",
@@ -218,7 +233,7 @@ describe(
                 .clear()
                 .type("8{enter}");
 
-            cy.get("#Px").should("have.text", "8");
+            cy.get("#Px").scrollIntoView().should("have.text", "8");
             cy.get('[aria-label="x coordinate for P"]').should(
                 "have.value",
                 "8",
@@ -248,8 +263,8 @@ describe(
             cy.get('[aria-label="coordinates for P"]')
                 .clear()
                 .type("(6,7){enter}");
-            cy.get("#Px").should("have.text", "6");
-            cy.get("#Py").should("have.text", "7");
+            cy.get("#Px").scrollIntoView().should("have.text", "6");
+            cy.get("#Py").scrollIntoView().should("have.text", "7");
 
             cy.get('[aria-label="coordinates for P"]')
                 .clear()
@@ -259,12 +274,12 @@ describe(
                 "aria-invalid",
                 "true",
             );
-            cy.get("#Px").should("have.text", "6");
-            cy.get("#Py").should("have.text", "7");
+            cy.get("#Px").scrollIntoView().should("have.text", "6");
+            cy.get("#Py").scrollIntoView().should("have.text", "7");
 
             cy.get('[aria-label="x input for Q"]').clear().type("2+3{enter}");
-            cy.get("#Qx").should("have.text", "5");
-            cy.get("#Qy").should("have.text", "2");
+            cy.get("#Qx").scrollIntoView().should("have.text", "5");
+            cy.get("#Qy").scrollIntoView().should("have.text", "2");
         });
 
         it("propagates avoidScientificNotation to controls input formatting", () => {
@@ -338,7 +353,7 @@ describe(
   <vector name="V" labelIsName tail="(0,0)" displacement="(2,3)" addControls="displacement" />
 </graph>
 <number name="CRadius" extend="$C.radius" />
-<number name="RPRadius" extend="$RP.circumradius" />
+<number name="RPRadius" extend="$RP.circumRadius" />
 <number name="RWidth" extend="$R.width" />
 <number name="LEndpoint1X" extend="$L.endpoint1.x" />
 <number name="VHeadX" extend="$V.head.x" />
@@ -347,11 +362,11 @@ describe(
             expandControlCardIfCollapsed("L");
             expandControlCardIfCollapsed("V");
 
-            cy.get("#CRadius").should("have.text", "3");
-            cy.get("#RPRadius").should("not.have.text", "NaN");
-            cy.get("#RWidth").should("have.text", "2");
-            cy.get("#LEndpoint1X").should("have.text", "0");
-            cy.get("#VHeadX").should("have.text", "2");
+            cy.get("#CRadius").scrollIntoView().should("have.text", "3");
+            cy.get("#RPRadius").scrollIntoView().should("not.have.text", "NaN");
+            cy.get("#RWidth").scrollIntoView().should("have.text", "2");
+            cy.get("#LEndpoint1X").scrollIntoView().should("have.text", "0");
+            cy.get("#VHeadX").scrollIntoView().should("have.text", "2");
 
             cy.get('[aria-label="center x coordinate for C"]').should("exist");
             cy.get('[aria-label="radius for C"]').should("exist");
@@ -394,12 +409,12 @@ describe(
                 .invoke("val", "5")
                 .trigger("input");
             cy.get('[aria-label="radius for C"]').trigger("pointerup");
-            cy.get("#CRadius").should("have.text", "5");
+            cy.get("#CRadius").scrollIntoView().should("have.text", "5");
             cy.get('[aria-label="radius for C"]').should("have.value", "5");
 
             cy.get('[aria-label="radius input for C"]').clear().type("6");
             cy.get('[aria-label="radius input for C"]').blur();
-            cy.get("#CRadius").should("have.text", "6");
+            cy.get("#CRadius").scrollIntoView().should("have.text", "6");
             cy.get('[aria-label="radius for C"]').should("have.value", "6");
 
             cy.get('[aria-label="center x coordinate for RP"]').trigger(
@@ -414,11 +429,11 @@ describe(
 
             cy.get('[aria-label="radius input for RP"]').clear().type("4");
             cy.get('[aria-label="radius input for RP"]').blur();
-            cy.get("#RPRadius").should("have.text", "4");
+            cy.get("#RPRadius").scrollIntoView().should("have.text", "4");
 
             cy.get('[aria-label="width input for R"]').clear().type("5");
             cy.get('[aria-label="width input for R"]').blur();
-            cy.get("#RWidth").should("have.text", "5");
+            cy.get("#RWidth").scrollIntoView().should("have.text", "5");
 
             cy.get('[aria-label="endpoint 1 x coordinate for L"]').trigger(
                 "pointerdown",
@@ -431,7 +446,7 @@ describe(
                 "pointerup",
                 { pointerId: 1, buttons: 0 },
             );
-            cy.get("#LEndpoint1X").should("have.text", "4");
+            cy.get("#LEndpoint1X").scrollIntoView().should("have.text", "4");
             cy.get('[aria-label="endpoint 1 x coordinate for L"]').should(
                 "have.value",
                 "4",
@@ -444,7 +459,7 @@ describe(
                 .invoke("val", "1")
                 .trigger("input");
             cy.get('[aria-label="displacement x for V"]').trigger("pointerup");
-            cy.get("#VHeadX").should("have.text", "1");
+            cy.get("#VHeadX").scrollIntoView().should("have.text", "1");
             cy.get('[aria-label="displacement x for V"]').should(
                 "have.value",
                 "1",
@@ -456,10 +471,10 @@ describe(
 <text name="ready">ready</text>
 <booleanInput name="middleDraggable" prefill="true" />
 <graph name="g" addControls="all" controlsPosition="left">
-  <regularPolygon center="(0,0)" circumradius="2" numSides="5" addControls="center" />
-  <regularPolygon draggable="$middleDraggable.value" center="(2,0)" circumradius="3" numSides="5" addControls="centerAndRadius" />
-  <regularPolygon center="(4,0)" circumradius="4" numSides="5" addControls="radius" />
-  <regularPolygon center="(6,0)" circumradius="5" numSides="5" addControls="none" />
+  <regularPolygon center="(0,0)" circumRadius="2" numSides="5" addControls="center" />
+  <regularPolygon draggable="$middleDraggable.value" center="(2,0)" circumRadius="3" numSides="5" addControls="centerAndRadius" />
+  <regularPolygon center="(4,0)" circumRadius="4" numSides="5" addControls="radius" />
+  <regularPolygon center="(6,0)" circumRadius="5" numSides="5" addControls="none" />
 </graph>
 `);
             expandControlCardIfCollapsed("Regular polygon 3");
@@ -517,7 +532,7 @@ describe(
 <graph name="g" addControls="all" controlsPosition="left">
   <regularPolygon
     center="(1,0)"
-    circumradius="2"
+    circumRadius="2"
     numSides="6"
     addControls="centerAndRadius"
     draggable="$allowCenter.value"
@@ -605,8 +620,8 @@ describe(
 <number name="TRVertex1X">$TR.vertices[1].x</number>
 `);
 
-            cy.get("#PGVertex1X").should("have.text", "0");
-            cy.get("#TRVertex1X").should("have.text", "2");
+            cy.get("#PGVertex1X").scrollIntoView().should("have.text", "0");
+            cy.get("#TRVertex1X").scrollIntoView().should("have.text", "2");
 
             cy.get('[aria-label="x coordinate for center of PG"]').should(
                 "exist",
@@ -636,8 +651,8 @@ describe(
             cy.get('[aria-label="center x input for TR"]').clear().type("6");
             cy.get('[aria-label="center x input for TR"]').blur();
 
-            cy.get("#PGVertex1X").should("have.text", "3");
-            cy.get("#TRVertex1X").should("have.text", "5");
+            cy.get("#PGVertex1X").scrollIntoView().should("have.text", "3");
+            cy.get("#TRVertex1X").scrollIntoView().should("have.text", "5");
         });
 
         it("renders polygon and triangle center modes with stable fallback numbering", () => {
@@ -730,9 +745,9 @@ describe(
             cy.get('[aria-label="width for R"]').should("exist");
             cy.get('[aria-label="height for R"]').should("exist");
 
-            cy.get("#RVertex1X").should("have.text", "0");
-            cy.get("#RWidth").should("have.text", "2");
-            cy.get("#RHeight").should("have.text", "4");
+            cy.get("#RVertex1X").scrollIntoView().should("have.text", "0");
+            cy.get("#RWidth").scrollIntoView().should("have.text", "2");
+            cy.get("#RHeight").scrollIntoView().should("have.text", "4");
 
             cy.get('[aria-label="center x coordinate for R"]').trigger(
                 "pointerdown",
@@ -751,9 +766,9 @@ describe(
             cy.get('[aria-label="height input for R"]').clear().type("5");
             cy.get('[aria-label="height input for R"]').blur();
 
-            cy.get("#RVertex1X").should("have.text", "0");
-            cy.get("#RWidth").should("have.text", "6");
-            cy.get("#RHeight").should("have.text", "5");
+            cy.get("#RVertex1X").scrollIntoView().should("have.text", "0");
+            cy.get("#RWidth").scrollIntoView().should("have.text", "6");
+            cy.get("#RHeight").scrollIntoView().should("have.text", "5");
         });
 
         it("renders rectangle control modes and preserves fallback numbering", () => {
@@ -812,13 +827,13 @@ describe(
 <graph name="g" addControls="all" controlsPosition="left">
   <regularPolygon name="RP" labelIsName vertices="(1,0) (3,0)" numSides="5" addControls="centerAndRadius" />
 </graph>
-<number name="RPRadius" extend="$RP.circumradius" />
+<number name="RPRadius" extend="$RP.circumRadius" />
 `);
 
             const radiusSlider = '[aria-label="radius for RP"]';
             const radiusInput = '[aria-label="radius input for RP"]';
 
-            cy.get("#RPRadius").should("not.have.text", "NaN");
+            cy.get("#RPRadius").scrollIntoView().should("not.have.text", "NaN");
 
             cy.get(radiusSlider).trigger("pointerdown", {
                 pointerId: 1,
@@ -835,7 +850,7 @@ describe(
                 force: true,
             });
 
-            cy.get("#RPRadius").should("have.text", "0");
+            cy.get("#RPRadius").scrollIntoView().should("have.text", "0");
             cy.get(radiusInput).should("have.attr", "value", "0");
             cy.get(radiusSlider).should("have.attr", "aria-valuetext", "0");
 
@@ -857,11 +872,13 @@ describe(
 
             // Radius should recover close to the target value. Known drift after
             // collapsing to near-zero is tracked in issue #1019.
-            cy.get("#RPRadius").should(($el) => {
-                const radius = Number($el.text());
-                expect(Number.isFinite(radius)).to.equal(true);
-                expect(radius).to.be.closeTo(3, 0.5);
-            });
+            cy.get("#RPRadius")
+                .scrollIntoView()
+                .should(($el) => {
+                    const radius = Number($el.text());
+                    expect(Number.isFinite(radius)).to.equal(true);
+                    expect(radius).to.be.closeTo(3, 0.5);
+                });
             cy.get(radiusInput)
                 .invoke("val")
                 .then((displayedValue) => {
@@ -881,7 +898,7 @@ describe(
                 force: true,
             });
 
-            cy.get("#RPRadius").should("have.text", "3");
+            cy.get("#RPRadius").scrollIntoView().should("have.text", "3");
             cy.get(radiusInput).should("have.attr", "value", "3");
             cy.get(radiusSlider).should("have.attr", "aria-valuetext", "3");
         });
@@ -903,8 +920,8 @@ describe(
 `);
 
             cy.get("#ready").should("have.text", "ready");
-            cy.get("#VhHeadX").should("have.text", "2");
-            cy.get("#VtTailY").should("have.text", "1");
+            cy.get("#VhHeadX").scrollIntoView().should("have.text", "2");
+            cy.get("#VtTailY").scrollIntoView().should("have.text", "1");
 
             // headOnly vector: head x and head y sliders present, no tail sliders
             cy.get('[aria-label="head x for Vh"]').should("exist");
@@ -924,7 +941,7 @@ describe(
                 .invoke("val", "5")
                 .trigger("input");
             cy.get('[aria-label="head x for Vh"]').trigger("pointerup");
-            cy.get("#VhHeadX").should("have.text", "5");
+            cy.get("#VhHeadX").scrollIntoView().should("have.text", "5");
             cy.get('[aria-label="head x for Vh"]').should("have.value", "5");
 
             // Interact with tail y slider
@@ -933,7 +950,7 @@ describe(
                 .invoke("val", "-2")
                 .trigger("input");
             cy.get('[aria-label="tail y for Vt"]').trigger("pointerup");
-            cy.get("#VtTailY").should("have.text", "-2");
+            cy.get("#VtTailY").scrollIntoView().should("have.text", "-2");
             cy.get('[aria-label="tail y for Vt"]').should("have.value", "-2");
         });
 
@@ -1059,7 +1076,7 @@ describe(
             cy.get('[aria-label="x coordinate for P"]')
                 .invoke("val", "7")
                 .trigger("input");
-            cy.get("#Px").should("have.text", "7");
+            cy.get("#Px").scrollIntoView().should("have.text", "7");
             cy.get('[aria-label="x coordinate for P"]').trigger("pointerup");
         });
 
@@ -1180,7 +1197,7 @@ describe(
             cy.get('[aria-label="y coordinate for Q"]')
                 .invoke("val", "7")
                 .trigger("input");
-            cy.get("#Qy").should("have.text", "7");
+            cy.get("#Qy").scrollIntoView().should("have.text", "7");
             cy.get('[aria-label="y coordinate for Q"]').trigger("pointerup");
         });
 
@@ -1432,8 +1449,8 @@ describe(
                 .invoke("val", "5.6")
                 .trigger("input");
 
-            cy.get("#Qx").should("have.text", "5.6");
-            cy.get("#Qy").should("have.text", "4");
+            cy.get("#Qx").scrollIntoView().should("have.text", "5.6");
+            cy.get("#Qy").scrollIntoView().should("have.text", "4");
             cy.get('[aria-label="x coordinate for Point 1"]').should(
                 "have.value",
                 "5.6",
@@ -1443,8 +1460,8 @@ describe(
                 "pointerup",
                 { pointerId: 1, buttons: 0 },
             );
-            cy.get("#Qx").should("have.text", "5.6");
-            cy.get("#Qy").should("have.text", "4");
+            cy.get("#Qx").scrollIntoView().should("have.text", "5.6");
+            cy.get("#Qy").scrollIntoView().should("have.text", "4");
             cy.get('[aria-label="x coordinate for Point 1"]').should(
                 "have.value",
                 "5.6",
@@ -1474,14 +1491,14 @@ describe(
                 "have.value",
                 "3",
             );
-            cy.get("#Px").should("have.text", "3");
+            cy.get("#Px").scrollIntoView().should("have.text", "3");
 
             cy.get('[aria-label="x coordinate for P"]').trigger("pointerdown");
             cy.get('[aria-label="x coordinate for P"]')
                 .invoke("val", "3.6")
                 .trigger("input");
 
-            cy.get("#Px").should("have.text", "4");
+            cy.get("#Px").scrollIntoView().should("have.text", "4");
             cy.get('[aria-label="x coordinate for P"]').should(
                 "have.value",
                 "3.6",
@@ -1493,8 +1510,8 @@ describe(
                 "have.value",
                 "4",
             );
-            cy.get("#Px").should("have.text", "4");
-            cy.get("#Py").should("have.text", "4");
+            cy.get("#Px").scrollIntoView().should("have.text", "4");
+            cy.get("#Py").scrollIntoView().should("have.text", "4");
         });
 
         it("keeps transient local value on first pointer drag input, then snaps on pointerup", () => {
@@ -1518,7 +1535,7 @@ describe(
                 "have.value",
                 "3",
             );
-            cy.get("#Px").should("have.text", "3");
+            cy.get("#Px").scrollIntoView().should("have.text", "3");
 
             cy.get('[aria-label="x coordinate for P"]').trigger("pointerdown", {
                 pointerId: 1,
@@ -1531,7 +1548,7 @@ describe(
                 .invoke("val", "3.6")
                 .trigger("input", { force: true });
 
-            cy.get("#Px").should("have.text", "4");
+            cy.get("#Px").scrollIntoView().should("have.text", "4");
             cy.get('[aria-label="x coordinate for P"]').should(
                 "have.value",
                 "3.6",
@@ -1547,7 +1564,7 @@ describe(
                 "have.value",
                 "4",
             );
-            cy.get("#Px").should("have.text", "4");
+            cy.get("#Px").scrollIntoView().should("have.text", "4");
         });
 
         it("preserves latest other-axis value across rapid slider interactions", () => {
@@ -1579,7 +1596,7 @@ describe(
                 force: true,
             });
 
-            cy.get("#Px").should("have.text", "4.2");
+            cy.get("#Px").scrollIntoView().should("have.text", "4.2");
 
             cy.get('[aria-label="y coordinate for P"]').trigger("pointerdown", {
                 pointerId: 1,
@@ -1597,8 +1614,8 @@ describe(
                 force: true,
             });
 
-            cy.get("#Px").should("have.text", "4.2");
-            cy.get("#Py").should("have.text", "6.4");
+            cy.get("#Px").scrollIntoView().should("have.text", "4.2");
+            cy.get("#Py").scrollIntoView().should("have.text", "6.4");
         });
 
         it("syncs non-dragged axis while constrained drag is still transient", () => {
@@ -1637,8 +1654,8 @@ describe(
                 .invoke("val", "4")
                 .trigger("input", { force: true });
 
-            cy.get("#Px").should("have.text", "2");
-            cy.get("#Py").should("have.text", "2");
+            cy.get("#Px").scrollIntoView().should("have.text", "2");
+            cy.get("#Py").scrollIntoView().should("have.text", "2");
             cy.get('[aria-label="x coordinate for P"]').should(
                 "have.value",
                 "4",
@@ -1662,8 +1679,8 @@ describe(
                 "have.value",
                 "2",
             );
-            cy.get("#Px").should("have.text", "2");
-            cy.get("#Py").should("have.text", "2");
+            cy.get("#Px").scrollIntoView().should("have.text", "2");
+            cy.get("#Py").scrollIntoView().should("have.text", "2");
         });
 
         it("keyboard arrow keys accumulate as transient and commit final value on blur", () => {
@@ -1685,39 +1702,53 @@ describe(
             );
 
             const xSlider = '[aria-label="x coordinate for P"]';
+            const xNumberInput = 'input[aria-label="x value input for P"]';
             cy.get(xSlider).focus();
 
             for (let i = 1; i <= 4; i++) {
                 keyboardStepRangeRight(xSlider);
             }
 
+            // Before blur the slider holds the accumulated, unconstrained
+            // transient value, and the number input mirrors it. Read both
+            // elements in a single retried callback: capturing the slider
+            // value with a non-retrying command and then asserting the input
+            // against that captured string can pin a value the slider has
+            // already moved past. `cy.$$` queries the application under test,
+            // so both reads see the same document as `cy.get`.
+            //
+            // The slider step is (xMax - xMin) / 100 = 0.2 on the default
+            // -10..10 graph (`size` sets the graph's width, not its axis
+            // bounds), so four accumulated steps give 0.8. The lower bound is
+            // deliberately loose rather than pinned to 0.8: each step round
+            // trips through the worker, and `keyboardStepRangeRight` calls
+            // `stepUp()` on whatever value React last wrote to the slider, so
+            // a slow round trip legitimately drops one step and leaves 0.6.
+            // That was measured on cold page loads, so requiring 0.8 here
+            // reintroduces exactly the kind of flake this spec setup fixes.
+            // What the bounds do establish is that steps accumulated past a
+            // single 0.2 nudge and that the slider is not already showing the
+            // constrained value of 1.
+            cy.get(xSlider).should(($slider) => {
+                const transientValue = $slider.val();
+                const transientNumber = Number(transientValue);
+                expect(transientNumber).to.be.greaterThan(0.5);
+                expect(transientNumber).to.be.lessThan(0.9);
+                expect(
+                    cy.$$(xNumberInput).val(),
+                    "number input mirrors the transient slider value",
+                ).to.equal(transientValue);
+            });
+
             // Actual point snaps to 1 even during the transient
+            cy.get("#Px").scrollIntoView().should("have.text", "1");
 
-            cy.get("#Px").should("have.text", "1");
-            cy.get(xSlider)
-                .invoke("val")
-                .then((transientValue) => {
-                    const transientNumber = Number(transientValue);
-                    expect(transientNumber).to.be.greaterThan(0.5);
-                    expect(transientNumber).to.be.lessThan(0.9);
+            cy.get(xSlider).blur();
 
-                    // Before blur: number input should show transient value
-                    cy.get('input[aria-label="x value input for P"]').should(
-                        "have.value",
-                        transientValue,
-                    );
-
-                    cy.get(xSlider).blur();
-
-                    // After blur: slider and input both snap to constrained value
-                    cy.get(xSlider).should("have.value", "1");
-                    cy.get('input[aria-label="x value input for P"]').should(
-                        "have.value",
-                        "1",
-                    );
-                    cy.get("#Px").should("have.text", "1");
-                });
+            // After blur: slider and input both snap to constrained value
             cy.get(xSlider).should("have.value", "1");
+            cy.get(xNumberInput).should("have.value", "1");
+            cy.get("#Px").scrollIntoView().should("have.text", "1");
         });
 
         it("keyboard blur on constrained point does not send another movePoint", () => {
@@ -1773,14 +1804,18 @@ describe(
 
                                     cy.get(ySlider).focus();
 
-                                    cy.get("#Px").should(
-                                        "have.text",
-                                        String(pxBeforeBlur),
-                                    );
-                                    cy.get("#Py").should(
-                                        "have.text",
-                                        String(pyBeforeBlur),
-                                    );
+                                    cy.get("#Px")
+                                        .scrollIntoView()
+                                        .should(
+                                            "have.text",
+                                            String(pxBeforeBlur),
+                                        );
+                                    cy.get("#Py")
+                                        .scrollIntoView()
+                                        .should(
+                                            "have.text",
+                                            String(pyBeforeBlur),
+                                        );
                                 });
                         });
                 });
@@ -1798,7 +1833,7 @@ describe(
             const radiusSlider = '[aria-label="radius for C"]';
             const radiusInput = '[aria-label="radius input for C"]';
 
-            cy.get("#Cr").should("have.text", "2");
+            cy.get("#Cr").scrollIntoView().should("have.text", "2");
 
             cy.get(radiusSlider).trigger("pointerdown", {
                 pointerId: 1,
@@ -1815,7 +1850,7 @@ describe(
                 force: true,
             });
 
-            cy.get("#Cr").should("have.text", "0");
+            cy.get("#Cr").scrollIntoView().should("have.text", "0");
             cy.get(radiusSlider).should("have.attr", "value", "0");
 
             // Now drag back to a positive radius and verify the circle recovers
@@ -1834,7 +1869,7 @@ describe(
                 force: true,
             });
 
-            cy.get("#Cr").should("have.text", "3");
+            cy.get("#Cr").scrollIntoView().should("have.text", "3");
             cy.get(radiusSlider).should("have.attr", "value", "3");
             cy.get(radiusInput).should("have.attr", "value", "3");
         });
@@ -1852,7 +1887,7 @@ describe(
             const radiusSlider = '[aria-label="radius for C"]';
             const radiusInput = '[aria-label="radius input for C"]';
 
-            cy.get("#Cr").should("have.text", "3");
+            cy.get("#Cr").scrollIntoView().should("have.text", "3");
             cy.get(radiusSlider).should("have.attr", "value", "3");
 
             cy.get(radiusSlider).trigger("pointerdown", {
@@ -1865,7 +1900,7 @@ describe(
                 force: true,
             });
 
-            cy.get("#Cr").should("have.text", "4");
+            cy.get("#Cr").scrollIntoView().should("have.text", "4");
             cy.get(radiusSlider).should("have.attr", "value", "3.6");
 
             cy.get(radiusSlider).trigger("pointerup", {
@@ -1874,12 +1909,12 @@ describe(
                 force: true,
             });
 
-            cy.get("#Cr").should("have.text", "4");
+            cy.get("#Cr").scrollIntoView().should("have.text", "4");
             cy.get(radiusSlider).should("have.attr", "value", "4");
             cy.get(radiusInput).should("have.attr", "value", "4");
 
             cy.get(radiusInput).clear().type("5.6").blur();
-            cy.get("#Cr").should("have.text", "6");
+            cy.get("#Cr").scrollIntoView().should("have.text", "6");
             cy.get(radiusSlider).should("have.attr", "value", "6");
             cy.get(radiusInput).should("have.attr", "value", "6");
         });
@@ -1902,12 +1937,12 @@ describe(
             keyboardStepRangeRight(radiusSlider);
             keyboardStepRangeRight(radiusSlider);
 
-            cy.get("#Cr").should("have.text", "3");
+            cy.get("#Cr").scrollIntoView().should("have.text", "3");
             cy.get(radiusSlider).should("have.attr", "value", "3.6");
 
             cy.get(centerXSlider).focus();
 
-            cy.get("#Cr").should("have.text", "3");
+            cy.get("#Cr").scrollIntoView().should("have.text", "3");
             cy.get(radiusSlider).should("have.attr", "value", "3");
         });
 
@@ -1924,7 +1959,7 @@ describe(
             const centerXSlider = '[aria-label="center x coordinate for C"]';
             const centerXInput = '[aria-label="center x input for C"]';
 
-            cy.get("#Cx").should("have.text", "3");
+            cy.get("#Cx").scrollIntoView().should("have.text", "3");
             cy.get(centerXSlider).should("have.attr", "value", "3");
 
             cy.get(centerXSlider).trigger("pointerdown", {
@@ -1937,7 +1972,7 @@ describe(
                 .invoke("val", "3.6")
                 .trigger("input", { force: true });
 
-            cy.get("#Cx").should("have.text", "4");
+            cy.get("#Cx").scrollIntoView().should("have.text", "4");
             cy.get(centerXSlider).should("have.attr", "value", "3.6");
 
             cy.get(centerXSlider).trigger("pointerup", {
@@ -1946,12 +1981,12 @@ describe(
                 force: true,
             });
 
-            cy.get("#Cx").should("have.text", "4");
+            cy.get("#Cx").scrollIntoView().should("have.text", "4");
             cy.get(centerXSlider).should("have.attr", "value", "4");
             cy.get(centerXInput).should("have.attr", "value", "4");
 
             cy.get(centerXInput).clear().type("5.6").blur();
-            cy.get("#Cx").should("have.text", "6");
+            cy.get("#Cx").scrollIntoView().should("have.text", "6");
             cy.get(centerXSlider).should("have.attr", "value", "6");
             cy.get(centerXInput).should("have.attr", "value", "6");
         });
@@ -1970,7 +2005,7 @@ describe(
                 '[aria-label="endpoint 1 x coordinate for L"]';
             const endpointXInput = '[aria-label="endpoint 1 x input for L"]';
 
-            cy.get("#Lx").should("have.text", "3");
+            cy.get("#Lx").scrollIntoView().should("have.text", "3");
             cy.get(endpointXSlider).should("have.attr", "value", "3");
 
             cy.get(endpointXSlider).trigger("pointerdown", {
@@ -1983,7 +2018,7 @@ describe(
                 .invoke("val", "3.6")
                 .trigger("input", { force: true });
 
-            cy.get("#Lx").should("have.text", "4");
+            cy.get("#Lx").scrollIntoView().should("have.text", "4");
             cy.get(endpointXSlider).should("have.attr", "value", "3.6");
 
             cy.get(endpointXSlider).trigger("pointerup", {
@@ -1992,12 +2027,12 @@ describe(
                 force: true,
             });
 
-            cy.get("#Lx").should("have.text", "4");
+            cy.get("#Lx").scrollIntoView().should("have.text", "4");
             cy.get(endpointXSlider).should("have.attr", "value", "4");
             cy.get(endpointXInput).should("have.attr", "value", "4");
 
             cy.get(endpointXInput).clear().type("5.6").blur();
-            cy.get("#Lx").should("have.text", "6");
+            cy.get("#Lx").scrollIntoView().should("have.text", "6");
             cy.get(endpointXSlider).should("have.attr", "value", "6");
             cy.get(endpointXInput).should("have.attr", "value", "6");
         });
@@ -2016,7 +2051,7 @@ describe(
             const displacementXInput =
                 '[aria-label="displacement x for V input"]';
 
-            cy.get("#Vdx").should("have.text", "3");
+            cy.get("#Vdx").scrollIntoView().should("have.text", "3");
             cy.get(displacementXSlider).should("have.attr", "value", "3");
 
             cy.get(displacementXSlider).trigger("pointerdown", {
@@ -2029,7 +2064,7 @@ describe(
                 .invoke("val", "3.6")
                 .trigger("input", { force: true });
 
-            cy.get("#Vdx").should("have.text", "4");
+            cy.get("#Vdx").scrollIntoView().should("have.text", "4");
             cy.get(displacementXSlider).should("have.attr", "value", "3.6");
 
             cy.get(displacementXSlider).trigger("pointerup", {
@@ -2038,12 +2073,12 @@ describe(
                 force: true,
             });
 
-            cy.get("#Vdx").should("have.text", "4");
+            cy.get("#Vdx").scrollIntoView().should("have.text", "4");
             cy.get(displacementXSlider).should("have.attr", "value", "4");
             cy.get(displacementXInput).should("have.attr", "value", "4");
 
             cy.get(displacementXInput).clear().type("5.6").blur();
-            cy.get("#Vdx").should("have.text", "6");
+            cy.get("#Vdx").scrollIntoView().should("have.text", "6");
             cy.get(displacementXSlider).should("have.attr", "value", "6");
             cy.get(displacementXInput).should("have.attr", "value", "6");
         });
