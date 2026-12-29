@@ -1253,11 +1253,9 @@ steps:
           shows: "[2] 2, 3|The draws are in 2, 3. (2, 3)|＿ + 1|(3, 1, 2, 4)|30, 75, 87, 147|3, 1, 2, 4 5|2 2, 3|30, 75, 87, 147 3|12|2, 5|1, 2, 3, 4|(30, 75)|2"
 expectedFailures:
     js:
-        ref: "#4235, #4192, #1499, #3949"
-        reason: "a sum and a count of no results are blanks, not 0, and an index past an end that can change has no info; an info comes and goes with the value, instead of being there from the load"
+        ref: "#1499, #3949"
+        reason: "an index past an end that can change has no info; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): p3 shows'
             - 'no info at "$which[2]"'
             - 'no info at "$which"'
             - 'no info at "length=\"$n\""'
@@ -7512,11 +7510,9 @@ expect:
         - { level: warning, marks: <sum>$empty</sum> }
 expectedFailures:
     js:
-        ref: "#4235, #4192"
-        reason: "a sum and a count of an empty list are blanks, and the sum has no warning"
+        ref: "#4235"
+        reason: "the sum has no warning"
         fails:
-            - "after the load: s shows"
-            - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
 ```
 
@@ -7535,7 +7531,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2747, #4235"
-        reason: "a number of the empty list is NaN with no warning, and a sum of it is a blank with no warning"
+        reason: "a number of the empty list is NaN with no warning, and a sum of it has no warning"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$emptyN"'

@@ -198,10 +198,10 @@ describe("Value lists as list components @group4", async () => {
             p: "a  b",
             m: "＿",
             m2: "＿ + 1",
-            sum: "＿",
+            sum: "0",
             sum2: "2",
             t: "",
-            count: "＿",
+            count: "0",
             pnl: "1",
         });
     });
