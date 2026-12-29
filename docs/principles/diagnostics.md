@@ -457,13 +457,6 @@ expectedFailures:
         reason: "an info beside the error, that the number of picks isn't a whole number from 0"
         fails:
             - 'after the load: unexpected info doenet-i0022 at "<select numToSelect=\"1+2\"><option>a</option></select>"'
-    cells:
-        ref: "#5085"
-        reason: "a numToSelect written as a sum is refused, an error at it"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no error at "<select numToSelect=\"1+2\"><option>a</option></select>"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"1+2\""'
 ```
 
 ```yaml case
@@ -794,12 +787,6 @@ expect:
     shows: "a ⟦⟧ c"
     diagnostics:
         - { level: error, marks: $typo, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5081"
-        reason: "no box for an error in a feedback that isn't shown"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -2444,12 +2431,6 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<point name=\"E\">$mi</point>"'
             - 'after step 1 (typeMath): no info at "<vector name=\"F\">$mi</vector>"'
-    cells:
-        ref: "#4853, #4869"
-        reason: "beside x and y there is a second warning, that they override the content, naming only x"
-        fails:
-            - 'unexpected warning doenet-w0202 at "<point name=\"B\" x=\"1\" y=\"2\">[5,6]</point>"'
-            - 'unexpected warning doenet-w0202 at "<vector name=\"D\" x=\"1\" y=\"2\">[5,6]</vector>"'
 ```
 
 ```yaml case
@@ -3089,7 +3070,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$l[<_weird>2</_weird>]"'
     cells:
         ref: "#4187"
-        reason: "a tag between the brackets is refused as an index, an error of its own"
+        reason: "the parser lifts the tag out of the brackets, leaving an empty index, which is an error of its own"
         fails:
             - 'after the load: shows'
             - "after the load: unexpected error doenet-w0163 at \"$l[<_weird>2</_weird>]\""
@@ -3120,19 +3101,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<point name="P" x="3">$m</point>' }
               - { level: warning, marks: '<point name="A">[5,6]</point>' }
-expectedFailures:
-    cells:
-        ref: "#4855, #3444, #2989"
-        reason: "the copy repeats the warning; content of one coordinate from a math is an arity error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<point name=\"P\" x=\"3\">$m</point>"'
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"P\\\" x=\\\"3\\\">$m</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected warning doenet-i0053 at \"<point copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<point>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
-            - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): no info at "<point name=\"P\" x=\"3\">$m</point>"'
-            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<point name=\\\"P\\\" x=\\\"3\\\">$m</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-            - "after step 1 (reload): unexpected warning doenet-i0053 at \"<point copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<point>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
 ```
 
 ```yaml case
@@ -3160,19 +3128,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<vector name="P" x="3">$m</vector>' }
               - { level: warning, marks: '<vector name="A">[5,6]</vector>' }
-expectedFailures:
-    cells:
-        ref: "#4855, #3444, #2989"
-        reason: "the copy repeats the warning; content of one coordinate from a math is an arity error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
-            - "after the load: unexpected error cells-arity-mismatch at \"<vector name=\\\"P\\\" x=\\\"3\\\">$m</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected warning doenet-i0053 at \"<vector copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
-            - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
-            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<vector name=\\\"P\\\" x=\\\"3\\\">$m</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - "after step 1 (reload): unexpected warning doenet-i0053 at \"<vector copy=\\\"$A\\\" name=\\\"A2\\\"/>\": This `<vector>` reads [5,6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6)."
 ```
 
 ```yaml case
@@ -3369,12 +3324,6 @@ expect:
         - { level: error, marks: $e, code: doenet-e0104 }
         - { level: error, marks: '$$g($$h(<math name="m">x</math>))', code: doenet-e0104 }
         - { level: error, marks: '$$h(<math name="m">x</math>)', code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5081"
-        reason: "no box for the function reference in the arguments, nor for what is in a tag there"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -3404,12 +3353,6 @@ expect:
     shows: "＿ + 1 ⟦⟧ ＿ + 1 ⟦⟧ ＿ + 1 ⟦⟧ ＿ + 1"
     diagnostics:
         - { level: error, marks: $typo, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5081"
-        reason: "no box in the extend or the copy"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -4027,12 +3970,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$(f[)])", code: doenet-e0104 }
         - { level: error, marks: "$(F[)])", code: doenet-e0105 }
-expectedFailures:
-    cells:
-        ref: "#5082"
-        reason: "the document doesn't load"
-        fails:
-            - 'does not load: Error: cannot parse math '')'': Invalid location of '')'''
 ```
 
 ```yaml case
@@ -4046,12 +3983,6 @@ expect:
     diagnostics:
         - { level: error, marks: $$f(2), quotes: [$$f(2)], code: doenet-e0104 }
         - { level: error, marks: $$g.bogus(2), quotes: [$$g.bogus(2)], code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#5083"
-        reason: "each point is refused, a second error at its tag"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -4131,12 +4062,6 @@ expect:
     shows: "＿ + 1, ＿ + 2 ⟦⟧ c"
     diagnostics:
         - { level: error, marks: $typo, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5088"
-        reason: "the box is after each item, inside the list"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -4158,13 +4083,6 @@ steps:
           shows: "1 ＿ ⟦⟧ 2 ＿ ⟦⟧ c"
           diagnostics:
               - { level: error, marks: $typo, code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#5088"
-        reason: "each box is in the paragraph, in the place of the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -4180,13 +4098,6 @@ expect:
 steps:
     - { do: typeMath, name: mi, value: x, expect: { diagnostics: *e } }
     - { do: submit, name: a, expect: { shows: "[answer] good ＿ ⟦⟧ 1", diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#5081, #5088"
-        reason: "no box while the feedback isn't shown, and once it is, the box is in the paragraph, in the place of the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after step 2 (submit): shows'
 ```
 
 ```yaml case
@@ -4890,11 +4801,6 @@ expectedFailures:
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$g[3]": `$g[3]`: the `<repeat>` made only 2 iterations.'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$r[3]": `$r[3]`: the `<repeat>` made only 2 iterations.'
-    cells:
-        ref: "#3853, #4586"
-        reason: "an index past the picks taken from an iteration's own value gives no error"
-        fails:
-            - 'after the load: no error at "$s[$i].x"'
 ```
 
 ```yaml case
@@ -5000,11 +4906,6 @@ expectedFailures:
         reason: "the error box is alone, with no blank before it"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4900"
-        reason: "the graph is made with what is written in it, its box after it, and the name in it is found"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5092,18 +4993,6 @@ expectedFailures:
             - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[1].bad.latex"'
             - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[0][1]"'
             - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[1][0]"'
-    cells:
-        ref: "#3075"
-        reason: "an index past a point's coordinates is a blank with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$l.points[1][3]"'
-            - 'after the load: no error at "$l.points[1].xs[3]"'
-            - 'after the load: no error at "$l.points[1].xs[3].latex"'
-            - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): no error at "$l.points[1][3]"'
-            - 'after step 1 (drag): no error at "$l.points[1].xs[3]"'
-            - 'after step 1 (drag): no error at "$l.points[1].xs[3].latex"'
 ```
 
 ```yaml case
@@ -5175,14 +5064,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "<number extend=\"$l.points[1][0]\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[1][3]\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[3][1]\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "a third coordinate of a point is a silent blank"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: no error at "$l.points[1].xs[3]"'
-            - 'after the load: no error at "$l.points[1].xs[3].latex"'
-            - 'after the load: no error at "$l.points[1][3]"'
 ```
 
 ```yaml case
@@ -5200,11 +5081,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$p.badProp"'
             - 'after the load: unexpected error doenet-e0106 at "<p extend=\"$p.badProp\"> there</p>"'
-    cells:
-        ref: "#4900"
-        reason: "the paragraph is made with what is written in it"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6218,12 +6094,6 @@ expectedFailures:
         reason: "no error box after an attribute in error"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4187"
-        reason: "a tag between the brackets is refused as an index"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "bogusAttr=\"1\""'
 ```
 
 ```yaml case
@@ -6375,13 +6245,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: no warning at "displayDigits=\"\""'
-    cells:
-        ref: "#5105"
-        reason: "the digits are read as 1, with no warning"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: no warning at "displayDigits=\"\""'
 ```
 
 ```yaml case
@@ -6509,13 +6372,6 @@ expectedFailures:
             - 'after the load: no warning at "withReplacement=\"\""'
             - 'after the load: no warning at "hide=\"\""'
             - 'after the load: unexpected info doenet-i0024 at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
-    cells:
-        ref: "#5099"
-        reason: "each is read as true, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "withReplacement=\"\""'
-            - 'after the load: no error at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
 ```
 
 ```yaml case

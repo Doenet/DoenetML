@@ -26,6 +26,10 @@ impl Planning<'_> {
         else {
             return Ok(());
         };
+        // Not planned (a copy of an element refused, boxed): no label.
+        if self.tables[t.index()].plans[e.index()].props.len() <= pi {
+            return Ok(());
+        }
         let d = self.rd.dast;
         // An element the author did not write: a clone aliases its
         // original's label; a list's item (a polygon's vertex as a point)

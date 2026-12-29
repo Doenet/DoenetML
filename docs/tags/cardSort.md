@@ -65,12 +65,6 @@ expect: { showsOf: [{ name: p, shows: "«o»" }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "«o»" }] } }
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠o»" }] } }
-expectedFailures:
-    cells:
-        ref: "#4907"
-        reason: "the cards are shown in the same order in every variant, and premiseOrder holds one entry"
-        fails:
-            - "after step 2 (load): p shows"
 ```
 
 ## What the reader does
@@ -121,14 +115,6 @@ expect: { showsOf: [{ name: p, shows: "0 0||0" }] }
 steps:
     - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "0 1|0, 0, 0|0.5" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "0 1|0, 0, 0|0.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4908"
-        reason: "submittedResponses holds one entry"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (submit): p shows"
-            - "after step 2 (reload): p shows"
 ```
 
 ```yaml case
@@ -206,13 +192,6 @@ expect:
 steps:
     - do: reload
       expect: { showsOf: [{ name: p, shows: "1, 2, 3|0, 0, 0|0|Cards Piles|false false false|0 0|Sort" }] }
-expectedFailures:
-    cells:
-        ref: "#4908"
-        reason: "premiseOrder and currentResponses hold one entry"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (reload): p shows"
 ```
 
 ```yaml case
@@ -272,12 +251,6 @@ doenetML: |
 expect:
     diagnostics:
         - { level: warning, marks: "<pile></pile>", code: doenet-w0245 }
-expectedFailures:
-    cells:
-        ref: "#4909"
-        reason: "no warning for an empty pile"
-        fails:
-            - 'after the load: no warning at "<pile></pile>"'
 ```
 
 ```yaml case

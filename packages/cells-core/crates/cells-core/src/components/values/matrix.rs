@@ -78,6 +78,10 @@ component! {
         createIntervals: On,
         // What a full simplify assumes (ADR 0102).
         assumptions: Math,
+        // Read only by a math's own text, which a matrix has none of, and
+        // not by its rows', as the current core's: accepted and read back
+        // (#2866).
+        format: Text,
         // How the text of its entries is read, a row's and a column's
         // too (`PlanCtx::list_read_opts`), as a math list's items'.
         splitSymbols: Bool(true),
@@ -102,7 +106,7 @@ pub(crate) mod line {
             /// `<column>` under a `<matrix>`.
             "matrixColumn",
         }
-        flags: [copyable, internal, no_num_values],
+        flags: [copyable, internal, no_num_values, copy_replaces_entries],
         // A `<cell>` in it is one entry, a math, as in a tabular's row
         // (#3241).
         child_types { cell: Math }

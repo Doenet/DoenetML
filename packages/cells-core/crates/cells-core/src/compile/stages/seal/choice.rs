@@ -217,8 +217,13 @@ impl Seal<'_> {
                         .branches
                         .iter()
                         .map(|&b| match self.names.at_path(b, path) {
+                            // A select of one pick there is what it shows,
+                            // as for one name above (#3840).
                             NameHit::One(x) => {
-                                let ty = self.view(b).row(x).component_type;
+                                let ty = match self.view(b).row(x).body {
+                                    Body::Choice(_) => self.stand_type(b, x),
+                                    _ => self.view(b).row(x).component_type,
+                                };
                                 (*component_type.get_or_insert(ty) == ty).then_some(x)
                             }
                             // A select of one pick, or a conditional, each
@@ -1020,6 +1025,41 @@ impl Seal<'_> {
             .collect()
     }
 
+    /// The types of the components named `name` that element `x` of
+    /// template `t` shows, where it is an unnamed choice (or one of another
+    /// name) holding them in its branches, through choices nested in those:
+    /// each branch's that has one. None when `x` is no such choice, or no
+    /// branch has one.
+    fn types_shown_inside(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        name: &str,
+        depth: u32,
+    ) -> Option<Vec<ComponentType>> {
+        let row = self.view(t).row(x);
+        let Body::Choice(icid) = row.body else {
+            return None;
+        };
+        if depth > 8 || (row.name != StrId::NONE && self.dast.strings.get(row.name).trim() == name)
+        {
+            return None;
+        }
+        let mut types = Vec::new();
+        for &ib in &self.choices[icid.index()].branches {
+            if let NameHit::One(w) = self.names.at(ib, ROOT_SCOPE, name) {
+                match self.types_shown_inside(ib, w, name, depth + 1) {
+                    Some(inner) => types.extend(inner),
+                    None => {
+                        let (st, sw) = self.stands_for(ib, w);
+                        types.push(self.stand_type(st, sw));
+                    }
+                }
+            }
+        }
+        (!types.is_empty()).then_some(types)
+    }
+
     /// The one component branch template `b` holds at its top, beside
     /// blank text and a `<setup>`.
     pub(super) fn one_child(&self, b: TemplateId) -> Option<ElemId> {
@@ -1271,6 +1311,32 @@ impl Seal<'_> {
                 } else {
                     format!("{what} {} of {of}", b + 1)
                 };
+                // A choice there that shows the name inside it, not one
+                // of that name, stands for what its branches hold: their
+                // types are compared, not its own (#4598).
+                if let NameHit::One(x) = hit
+                    && !name.is_empty()
+                    && let Some(types) = self.types_shown_inside(tpl, x, name, 0)
+                {
+                    let type0 = *first.get_or_insert(types[0]);
+                    if let Some(&ty) = types.iter().find(|&&ty| ty != type0) {
+                        reason = format!(
+                            "{named} is a `<{}>` in one {what} of {of} and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                            type0.tag(),
+                            ty.tag(),
+                        );
+                        args = Box::new(crate::diagnostics::type_change_args(
+                            "",
+                            name,
+                            what,
+                            &choice,
+                            ("tags", "firstType", type0.tag(), "secondType", ty.tag()),
+                        ));
+                        types_differ = true;
+                        break;
+                    }
+                    continue;
+                }
                 match hit {
                     NameHit::One(x) => {
                         let (st, sx) = self.stands_for(tpl, x);

@@ -330,3 +330,31 @@ fn a_chart_value_prefigure_cannot_draw_is_a_warning_at_it() {
     assert_eq!(series("histogram"), ["doenet-w0157"]);
     assert!(series("bar").is_empty());
 }
+
+/// A formula PreFigure can't evaluate, written as text, is a warning at
+/// what draws it, naming what it can't (`doenet-w0170`): a function on its
+/// own, a curve's, a region's or a field's; a formula it can, or one in a
+/// graph it doesn't draw, none.
+#[test]
+fn a_formula_prefigure_cannot_evaluate_is_a_warning_at_what_draws_it() {
+    let w0170 = |src: &str| -> Vec<String> {
+        coded(src)
+            .into_iter()
+            .filter(|(c, ..)| c == "doenet-w0170")
+            .map(|(_, _, m)| m)
+            .collect()
+    };
+    let got = w0170(
+        r#"<graph renderer="prefigure" decorative><function name="f">x^2 + a</function><curve name="c"><function>gcd(x, 2)</function></curve><regionBetweenCurves name="r"><function>x</function><function>x + b</function></regionBetweenCurves><slopeField name="s"><function variables="x y">x*y + c</function></slopeField><function name="g">sin(x)^2 + arcsec(x) + log(x, 2)</function></graph>"#,
+    );
+    assert_eq!(
+        got,
+        [
+            "<function> (f): the PreFigure renderer cannot evaluate 'a' in this formula; formula not drawn.",
+            "<curve> (c): the PreFigure renderer cannot evaluate 'gcd' in this formula; formula not drawn.",
+            "<regionBetweenCurves> (r): the PreFigure renderer cannot evaluate 'b' in this formula; formula not drawn.",
+            "<slopeField> (s): the PreFigure renderer cannot evaluate 'c' in this formula; formula not drawn.",
+        ]
+    );
+    assert!(w0170(r#"<graph decorative><function>x^2 + a</function></graph>"#).is_empty());
+}

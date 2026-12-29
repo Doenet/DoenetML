@@ -545,8 +545,7 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         return props([("numericalVertices", json!([]))]);
     }
     let n = SAMPLES;
-    let xmin = r.num(c, "xmin");
-    let step = (r.num(c, "xmax") - xmin) / (n as f64 - 1.0);
+    let (xmin, xmax) = (r.num(c, "xmin"), r.num(c, "xmax"));
     let ys = run(r, c, "samples", n);
     let doc = r.doc;
     let height = std::iter::successors(doc.parent(c), |&p| doc.parent(p))
@@ -555,7 +554,7 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let breaks = pole_breaks(&ys, height);
     let mut vertices: Vec<Value> = Vec::with_capacity(n + breaks.len());
     for (i, &y) in ys.iter().enumerate() {
-        vertices.push(json!([xmin + step * i as f64, y]));
+        vertices.push(json!([crate::program::sample_at(xmin, xmax, i), y]));
         if breaks.contains(&i) {
             vertices.push(json!([f64::NAN, f64::NAN]));
         }
@@ -1846,6 +1845,11 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
         let swatch = kind(k);
         if hidden {
             continue;
+        }
+        // What the object's settings written as references read (its
+        // `filled`, CORE-REQUESTS row 255): the entry follows them.
+        for cell in doc.setting_reads(k) {
+            r.follow(cell);
         }
         let style = style_of(r, k);
         let pick = |keys: &[&str]| -> Map<String, Value> {

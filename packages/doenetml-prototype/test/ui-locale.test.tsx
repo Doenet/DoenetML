@@ -20,9 +20,12 @@ import { defaultHost } from "../src/host";
 import { createDoenetStore } from "../src/state/store";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { Element } from "../src/renderers";
+import { RendererErrorBoundary } from "../src/renderers/renderer-error-boundary";
+import { loadFailedMessage } from "../src/viewer/page-viewer";
+import { CORE_START_FAILED_MESSAGE } from "../src/state/boot";
 import { DescriptionPopover } from "../src/renderers/doenet/_description";
 import { defaultFlags } from "../src/DoenetML";
-import { DocumentI18nProvider, authoredDocumentLang } from "../src/i18n";
+import { DocumentI18nProvider, authoredDocumentLang, useT } from "../src/i18n";
 import { CheckWorkButton } from "../src/renderers/doenet/_check-work";
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
@@ -121,6 +124,53 @@ describe("the prototype's UI strings in the host's uiLocale", () => {
         const documentSpanish = render(button, { documentLocale: "es" });
         expect(documentSpanish).toContain("Correcto");
         expect(documentSpanish).not.toContain("attempts remaining");
+    });
+
+    it("say why a load failed in the reader's language", () => {
+        function Message({ loadError }: { loadError: string }) {
+            const t = useT();
+            return <>{loadFailedMessage(t, loadError)}</>;
+        }
+        const shown = (loadError: string, uiLocale?: string) =>
+            stripBidiIsolates(
+                render(<Message loadError={loadError} />, { uiLocale }),
+            );
+        expect(shown("")).toBe("The document could not be loaded.");
+        expect(shown("", "es")).toBe("No se pudo cargar el documento.");
+        expect(shown(CORE_START_FAILED_MESSAGE, "es")).toBe(
+            "No se pudo iniciar el visor del documento. Recargar la página.",
+        );
+        // The core's or the worker's own words are shown as they are.
+        expect(shown("bad source", "es")).toBe("bad source");
+    });
+
+    it("say which element could not be shown in the reader's language", async () => {
+        function Throws(): React.ReactNode {
+            throw new Error("no ink");
+        }
+        const container = window.document.createElement("div");
+        const root = createRoot(container);
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        await act(async () => {
+            root.render(
+                <Provider store={store}>
+                    <DocumentI18nProvider
+                        uiLocale="es"
+                        localeResources={SPANISH}
+                    >
+                        <RendererErrorBoundary node={{ name: "em" }}>
+                            <Throws />
+                        </RendererErrorBoundary>
+                    </DocumentI18nProvider>
+                </Provider>,
+            );
+        });
+        error.mockRestore();
+        const box = container.querySelector("[data-doenet-error]");
+        expect(stripBidiIsolates(box?.textContent ?? "")).toContain(
+            "No se pudo mostrar <em>: no ink",
+        );
+        await act(async () => root.unmount());
     });
 
     it("hand the host its diagnostics in the chrome's language (#3997)", async () => {

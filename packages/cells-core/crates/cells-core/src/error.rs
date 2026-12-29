@@ -122,6 +122,20 @@ pub enum Error {
         /// The extend's tag.
         tag: String,
     },
+    /// An `extend` writes only a `<label>`, a `<shortDescription>` or a
+    /// `<description>` that its tag takes no such child for: it can't be
+    /// given one, so it is removed (REFERENCES-1.9, #5037).
+    #[error(
+        "this extend of '{referent}' writes {children}, which a <{tag}> takes none of; remove it"
+    )]
+    ExtendPresentationNotTaken {
+        /// The referent, as written.
+        referent: String,
+        /// The extend's tag.
+        tag: String,
+        /// The tags written, as `<label>, <description>`.
+        children: String,
+    },
     /// A `<module>`, or a copy of one, writes an attribute that is neither
     /// one of its own nor one its `<moduleAttributes>` declares
     /// (DIAGNOSTICS-2.8, ADR 0117).
@@ -402,6 +416,15 @@ pub enum Error {
         attr: String,
         /// Its text, or the value it came to.
         text: String,
+    },
+    /// An attribute that needs a value is written empty (`<repeat for="">`):
+    /// an error at the tag, which makes nothing (DIAGNOSTICS-2.8).
+    #[error(
+        "The `{attr}` attribute is empty, and it needs a value. Write one, as `{attr}=\"…\"`, or remove the attribute."
+    )]
+    EmptyAttribute {
+        /// The attribute.
+        attr: String,
     },
     /// An attribute that takes a reference holds a value written in place
     /// (`bindValueTo="3"`).
@@ -706,6 +729,13 @@ pub enum Error {
         /// Why it does not parse.
         reason: String,
     },
+    /// `$$s` with no inputs after it: `$$` calls a function at the inputs in
+    /// the parentheses after it, so one with none evaluates nothing
+    /// (NAMES-1.3, #5118). Holds the reference as written.
+    #[error(
+        "'{0}' evaluates nothing: $$ calls a function at the inputs in parentheses after it, as $$f(2); a value is named with one $"
+    )]
+    EvaluatesNothing(String),
     /// The source (or saved state) uses something this core does not implement,
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
@@ -766,6 +796,13 @@ pub enum Error {
         "Lists of lists aren't supported yet: a case of this `<conditionalContent>` holds several values, so it can't be one item of the list. Write them in a `<list>` in the case."
     )]
     CaseOfSeveral,
+    /// One iteration of a repeat whose iterations each hold several
+    /// values, named among a list's items (`cells-list-of-lists`,
+    /// LISTS-2.4, LISTS-2.11). The item shows the blank.
+    #[error(
+        "Lists of lists aren't supported yet: this iteration holds several values, so it can't be one item of the list. Write the iteration's values in a `<list>`, or name one of them."
+    )]
+    IterationOfSeveral,
     /// An input written as an item of a list, a sort or an operator, which
     /// reads its children as values (`doenet-e0100`, REFERENCES-1.11): an
     /// input is shown where it is written. The item shows the blank.

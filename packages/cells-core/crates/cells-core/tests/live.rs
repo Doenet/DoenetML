@@ -323,7 +323,11 @@ fn census() {
     // A repeatForSequence is a structural sequence (#3793), which counts in
     // one operator what took it nine props: 3 fewer in all, and the live cap
     // to 250.
-    assert!(golden[0] <= 250 && golden[1] == 534, "{golden:?}");
+    // A function's curve is sampled past each side of its graph by a tenth
+    // of its width, as the current core's curve (CORE-REQUESTS row 29): a
+    // graph's six props of that range, 84 more, 4 of them live where a
+    // function reads them, and the live cap to 254 (parity first, #4057).
+    assert!(golden[0] <= 254 && golden[1] == 618, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

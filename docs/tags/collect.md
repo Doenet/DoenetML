@@ -74,12 +74,6 @@ doenetML: |
     <graph><collect from="$g" componentType="polygon"/></graph>
 expect:
     shows: "[graph: triangle, polygon, point] [graph: triangle, polygon]"
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "a tag built on componentType (a triangle for polygon) isn't collected"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -154,12 +148,6 @@ doenetML: |
     <graph><collect name="c" from="$g" componentType="polygon"/></graph>
     <p name="p">$c.numItems|$c[1].numVertices|$c[2].numVertices|$c[3].numVertices|$c[4].numVertices|$c[2].area|$c[4].vertices[1]</p>
 expect: { showsOf: [{ name: p, shows: "4|3|4|5|4|8|(1,2)" }] }
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "only a `<polygon>` is gathered"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

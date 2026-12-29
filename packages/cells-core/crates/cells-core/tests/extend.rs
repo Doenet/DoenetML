@@ -658,7 +658,7 @@ fn a_math_extend_chain_reads_the_nearest_text() {
 // element is planned from its own record (ADR 0073). A bare extend of
 // nothing is the missing value (ADR 0046).
 #[test]
-fn an_extend_that_names_nothing_extends_nothing() {
+fn an_extend_that_names_nothing_extends_nothing_or_makes_a_blank() {
     let doc = load(
         r#"<p name="p">Hello</p>
            <p name="p2" extend="$p.badProp"> there</p>
@@ -677,8 +677,12 @@ fn an_extend_that_names_nothing_extends_nothing() {
         .filter(|d| d.kind == DiagnosticKind::Error)
         .count();
     assert_eq!(errors, 5, "{:?}", doc.diagnostics());
-    assert_eq!(doc.rendered_text(doc.resolve_path("p2").unwrap()), " there");
-    assert_eq!(v(&doc, "Pc", "x"), 3.0);
+    // A container with content of its own is made without it: a blank,
+    // what is written in it not made, so a point made from one in it is
+    // made from nothing (DIAGNOSTICS-2.7, #4900; ADR 0073 as amended).
+    assert_eq!(doc.rendered_text(doc.resolve_path("p2").unwrap()), "");
+    assert!(doc.resolve_path("P").is_none());
+    assert!(v(&doc, "Pc", "x").is_nan());
     assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (2.0, 5.0));
     assert_eq!(doc.rendered_text(doc.resolve_path("t").unwrap()), "＿");
     assert_eq!(doc.rendered_text(doc.resolve_path("u").unwrap()), "u");

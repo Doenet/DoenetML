@@ -538,8 +538,15 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: four coordinates" {
-        doenet r#"<graph><point name="P" xs="1 2 3 4"/></graph>"#;
+    // Four coordinates, the fourth `x4`, which its content or `xs` alone
+    // gives (#4315).
+    case "four coordinates" {
+        doenet r#"<graph><point name="P" xs="1 2 3 4"/></graph><point name="Q">(5,6,7,8)</point>"#;
+        expect { "P.numDimensions" = 4, "P.x4" = 4, "P.z" = 3, "Q.x4" = 8, "Q.numDimensions" = 4 }
+    }
+
+    case "refused: five coordinates" {
+        doenet r#"<graph><point name="P" xs="1 2 3 4 5"/></graph>"#;
         diagnostics["cells-unsupported"]
     }
 

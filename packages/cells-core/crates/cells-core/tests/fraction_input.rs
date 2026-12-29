@@ -210,13 +210,13 @@ fn its_label_sits_where_the_author_says() {
             cells_core::view::DisplayFlags::default(),
             Default::default(),
         );
-        let json = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+        let json = serde_json::to_value(view.tree(&doc)).unwrap();
         let sent = json["elements"]
             .as_object()
             .unwrap()
             .values()
-            .find(|e| e["name"] == "fractionInput")
-            .map(|e| e["data"]["props"]["labelPosition"].clone());
+            .find(|e| e["type"] == "fractionInput")
+            .map(|e| e["properties"]["labelPosition"].clone());
         assert_eq!(sent.unwrap(), want, "{attrs}");
     }
 }

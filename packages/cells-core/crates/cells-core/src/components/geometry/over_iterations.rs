@@ -25,6 +25,7 @@ fn vertex(_: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
         // A point of two coordinates (#2989).
         z: Wire::missing(),
         numDimensions: Wire::constant(2.0),
+        x4: Wire::missing(),
     }
 }
 

@@ -3,7 +3,7 @@
  * `packages/cells-core/docs/adr/0120-one-core-api-a-synchronous-call-returns-its-diff.md`).
  *
  * A consumer loads a document and changes it only by calls. Every call is
- * synchronous and returns a `CallResult`: the flat-DAST diff it caused and
+ * synchronous and returns a `CallResult`: the changes to the tree it caused and
  * everything else it produced. Nothing in a document changes except in
  * response to a call.
  *
@@ -27,19 +27,19 @@ import type {
     DocumentComponent,
     DocumentCredit,
     DocumentStructure,
-    FlatDastRoot,
     FlatPathPart,
     Flags,
     LoadInput,
     LocaleData,
     PathResolution,
     Position,
-    PropChange,
+    PropertyRequest,
     ReferenceShown,
-    SavedState,
+    Snapshot,
     SourceNodeIdx,
+    Tree,
     Variant,
-    WritableProp,
+    EditableProperty,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 export type {
@@ -54,40 +54,43 @@ export type {
     DocumentComponent,
     DocumentCredit,
     DocumentStructure,
-    ElementData,
-    ElementRef,
-    ElementRefAnnotation,
-    ErrorData,
-    ErrorType,
+    Child,
+    Element,
+    ElementChange,
+    ElementParts,
     ExternalReference,
-    FlatDastContent,
-    FlatDastDiff,
-    FlatDastElement,
-    FlatDastElementUpdate,
-    FlatDastRoot,
     FlatPathPart,
     Flags,
     GraphRenderer,
-    HostRequest,
+    HostQuestion,
     LoadInput,
     LocaleData,
     PathResolution,
     Point,
     Position,
-    PropChange,
+    PropertyRequest,
     ReferenceDiagnostic,
     ReferenceShown,
     ReferenceSite,
     ReferenceValue,
     RefusalReason,
-    RefusedChange,
-    SavedState,
+    RefusedRequest,
+    Snapshot,
+    Severity,
     SolutionDisplayMode,
     SourceNodeIdx,
     Submission,
+    Tree,
+    TreeChanges,
     Variant,
-    WritableProp,
+    EditableProperty,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
+
+/** The seed and anchor salt a load used (ADR 0120, A11): its result
+ * always reports both. */
+export type LoadRandomnessUsed = Required<
+    Pick<CallResult, "seed" | "anchorSalt">
+>;
 
 /** A path as the language server writes it: names, each with its indices. */
 export type FlatPath = FlatPathPart[];
@@ -98,8 +101,8 @@ export type FlatPath = FlatPathPart[];
  */
 export interface DoenetCore {
     /**
-     * A new, empty document. With `render: false` it builds no flat DAST
-     * and returns no diffs, for a consumer that does not render; `render`
+     * A new, empty document. With `render: false` it builds no tree
+     * and returns no changes, for a consumer that does not render; `render`
      * is fixed for the document's life.
      */
     createDocument(options?: { render?: boolean }): DoenetDocument;
@@ -116,17 +119,18 @@ export interface DoenetCore {
  * ticks, and returns everything it produced; every read changes nothing.
  */
 export interface DoenetDocument {
-    /** Load `input`; the result's diff is the whole flat DAST. */
-    load(input: LoadInput): CallResult;
+    /** Load `input`; the result's changes are the whole tree, and it
+     * reports the seed and anchor salt the load used (A11). */
+    load(input: LoadInput): CallResult & LoadRandomnessUsed;
     /**
      * Ask for new values of public properties, in one tick. A property
-     * not in its element's `writable` is refused, and so is a whole write
+     * not in its element's `editableProperties` is refused, and so is a whole write
      * its entry marks `whole: false`, or a write of one item its `items`
      * leave out. A math may be given as `{ latex }`, the LaTeX a math
      * input's editor holds, read as the input reads it (#3597): on a
      * `<mathInput>`'s `value` it is typed and entered, as Enter enters it.
      */
-    request(changes: PropChange[]): CallResult;
+    request(changes: PropertyRequest[]): CallResult;
     /**
      * Submit one answer, or every answer not just submitted, of the
      * document or of a container with section-wide check work, as its
@@ -156,18 +160,18 @@ export interface DoenetDocument {
     setStyleOverrides?(overrides: unknown | null): CallResult;
     /** Load again at another variant, from 1. */
     setVariant(variantIndex: number): CallResult;
-    /** Replace the document's state with a saved one. */
-    loadState(savedState: SavedState): CallResult;
+    /** Replace the document's state with a snapshot's (A18). */
+    restore(snapshot: Snapshot): CallResult;
     /** Tell the document the time, in ms; call again at `nextWakeAt`. */
     setTime(now: number): CallResult;
 
     /** The variant loaded, and how many there are. */
     readonly variant: Variant;
     /**
-     * The whole flat DAST as it is now. On a document made with
+     * The whole tree as it is now. On a document made with
      * `render: false` it throws a `NotRenderedError`, and builds nothing.
      */
-    getFlatDast(): FlatDastRoot;
+    getTree(): Tree;
     /** Resolve a path from the root, or from `origin`. */
     resolvePath(path: string | FlatPath, origin?: ComponentIdx): PathResolution;
     /** A component's children, in order. */
@@ -199,8 +203,9 @@ export interface DoenetDocument {
     showReference(ref: string, at?: string): ReferenceShown;
     /** The variants and component counts a host records. */
     getDocumentStructure(): DocumentStructure;
-    /** The state to save, in the envelope every core writes. */
-    saveState(): SavedState;
+    /** A snapshot to store, so a student can resume, in the envelope every
+     * core writes (A18). */
+    snapshot(): Snapshot;
     /** Free the document; it cannot be used again. */
     dispose(): void;
 }
@@ -217,7 +222,10 @@ export interface DocumentAnalysis {
     namesUnder(node: SourceNodeIdx): string[];
     /** Where every source node is, including those that failed. */
     positions(): [SourceNodeIdx, Position][];
-    /** The name-level diagnostics: lint, references, outlining, the walk. */
+    /** Every diagnostic a load would report, whatever the seed (the
+     * exhaustive view): the name-level ones (lint, references, outlining,
+     * the walk) and the build's (an unsupported attribute, a cycle). A
+     * source with a parser error has the name-level ones alone. */
     diagnostics(): DiagnosticRecord[];
     /** Free the analysis. */
     dispose(): void;

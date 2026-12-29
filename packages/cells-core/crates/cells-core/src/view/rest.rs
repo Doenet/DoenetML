@@ -26,6 +26,29 @@ fn held_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<CompIdx> {
         .collect()
 }
 
+/// A chart's series: its `<series>` children, and those of what stands as
+/// its children (a repeat's iterations, the case shown of a conditional),
+/// in order, as the current core's series children are those its
+/// composites make.
+fn chart_series(r: &mut Reader<'_>, c: CompIdx) -> Vec<CompIdx> {
+    fn under(r: &mut Reader<'_>, c: CompIdx, out: &mut Vec<CompIdx>) {
+        let doc = r.doc;
+        for k in (0..doc.n_components()).map(CompIdx::from_index) {
+            if doc.parent(k) != Some(c) {
+                continue;
+            }
+            if doc.component_type(k).tag() == "series" {
+                out.push(k);
+            } else if super::values::stands_as_shown(r, k) {
+                under(r, k, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    under(r, c, &mut out);
+    out
+}
+
 /// The first `live` cells of the capped list `c`'s entries, or of its
 /// named sequence `sequence`: none where the length is no number.
 fn live_cells(
@@ -1098,7 +1121,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 let chart_style = if chart_style == 0.0 { 1.0 } else { chart_style };
                 // A hidden one keeps its place among the style numbers and
                 // is not drawn, as the current core's.
-                let children = held_of_type(r.doc, c, "series");
+                let children = chart_series(r, c);
                 let mut shown = Vec::with_capacity(children.len());
                 for (i, &k) in children.iter().enumerate() {
                     if !super::read::hidden_by_hide(r, k) {
@@ -1411,6 +1434,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     ("justSubmitted", r.bool(c, "justSubmitted").into()),
                     ("numAttemptsLeft", r.num(c, "numAttemptsLeft").into()),
                     ("disabled", r.bool(c, "disabled").into()),
+                    // Whether it shows correctness and colors its boxes
+                    // (answer.show-correctness, answer.color-correctness).
+                    ("showCorrectness", r.bool(c, "showCorrectness").into()),
+                    (
+                        "colorCorrectness",
+                        (r.bool(c, "showCorrectness") && r.bool(c, "colorCorrectness")).into(),
+                    ),
                     ("delegateCheckWork", under_check_work(r, c).into()),
                 ])
             }),

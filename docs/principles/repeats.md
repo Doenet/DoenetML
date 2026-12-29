@@ -121,11 +121,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected info doenet-i0014 at "<sequence name=\"s\" from=\"1\" to=\"$n\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1066,10 +1061,6 @@ expectedFailures:
         ref: "#4847, #3798"
         reason: "fixed=\"false\" is ignored: the value or index takes no change; no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (drag): p shows'
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (drag): p shows'
-            - 'after step 7 (typeMath): p shows'
             - 'no info at "to=\"$b\""'
 ```
 
@@ -1523,12 +1514,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "for=\"\""'
             - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
-    cells:
-        ref: "#5234"
-        reason: "the error is at the whole repeat"
-        fails:
-            - 'after the load: no error at "for=\"\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
 ```
 
 ---

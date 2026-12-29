@@ -73,7 +73,13 @@ impl Outlining<'_> {
             // the type their items share, each list spliced in place and
             // each group's items in its place (REPEATS-2.1); items of
             // several types are an error at `for`.
-            if let Some(macros) = crate::compile::stages::plan::refs_for(self.dast, node) {
+            let several = Reader::new(self.dast, &self.settled).several_refs_for(
+                &mut self.ar,
+                t,
+                name_scope,
+                node,
+            );
+            if let Some(macros) = several {
                 // Items that are content (a `<p>`, a group of several):
                 // the item is the case of its iteration, item `k`'s
                 // components shown again (ADR 0144).
@@ -1004,6 +1010,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: false,
             by_iteration: true,
+            by_index: None,
         });
         let cid = ChoiceId::from_index(id);
         self.set_choice(sub, it, cid);

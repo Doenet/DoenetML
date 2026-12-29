@@ -363,7 +363,7 @@ fn a_shape_reads_and_writes_a_tuple_of_constants() {
 
 /// A tuple's entry that is math, `2e` or a symbolic math's reference, is
 /// its number where a shape reads it as a coordinate, a symbol no
-/// position; a drag writes it back. Its handle was read as a number,
+/// position; a drag writes it back, but for a symbol's, which stays. Its handle was read as a number,
 /// a wrong position with nothing said.
 #[test]
 fn a_shape_reads_the_number_of_a_symbolic_entry() {
@@ -406,7 +406,14 @@ fn a_shape_reads_the_number_of_a_symbolic_entry() {
             let c = doc.resolve_path("e").unwrap();
             let cells = at.map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
             let values = [5.0, 6.0];
-            doc.request_points(&[cells_core::PointRequest { cells, values }]);
+            let t = doc.request_points(&[cells_core::PointRequest { cells, values }]);
+            // A symbol is no number: a drag leaves it where it is
+            // (INTERACTION-1.4, #4775).
+            if x.is_nan() {
+                assert_eq!(t.dropped.len(), 1, "{written} {shape}");
+                assert_eq!(text(&doc, "p"), "(x, 2)", "{written} {shape}");
+                continue;
+            }
             assert_eq!(common::v(&doc, "e", at[1]), 6.0, "{written} {shape}");
             assert_eq!(common::v(&doc, "e", at[0]), 5.0, "{written} {shape}");
             let m = text(&doc, "p");

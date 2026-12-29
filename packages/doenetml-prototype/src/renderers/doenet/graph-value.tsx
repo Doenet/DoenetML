@@ -12,6 +12,12 @@ import {
 } from "./jsxgraph/use-graph-objects";
 import { useCoreAction } from "./_core-action";
 import { typesetBoardText } from "./jsxgraph/typeset";
+import { labelMaskCss } from "./jsxgraph/label";
+
+/** A value's CSS: the canvas's text color, and a `<label>`'s mask. */
+function css(props: ValueData["props"]): string {
+    return `color: var(--canvasText); ${labelMaskCss(props)}`;
+}
 
 type ValueData = {
     props: {
@@ -35,6 +41,9 @@ type ValueData = {
         value?: string;
         /** Whether its text value holds math to typeset (a `<label>`). */
         hasLatex?: boolean;
+        /** An opaque background behind it (a `<label>`'s `maskLabel`). */
+        maskLabel?: boolean;
+        layer?: number;
     };
 };
 
@@ -170,7 +179,8 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                     display: "html",
                     layer: LAYER_OFFSETS.text,
                     highlight: false,
-                    cssStyle: "color: var(--canvasText)",
+                    cssStyle: css(props),
+                    highlightCssStyle: css(props),
                 },
             );
             label.on("drag", () => {
@@ -185,7 +195,13 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
             if (hasMath) {
                 typesetBoardText(label);
             }
-            return { objects: [label], label, shown: content(props), hasMath };
+            return {
+                objects: [label],
+                label,
+                shown: content(props),
+                hasMath,
+                css: css(props),
+            };
         },
         update: (made, props) => {
             const [x, y] = props.numericalAnchor;
@@ -196,6 +212,14 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
                 if (made.hasMath) {
                     typesetBoardText(made.label);
                 }
+            }
+            const style = css(props);
+            if (style !== made.css) {
+                made.label.setAttribute({
+                    cssStyle: style,
+                    highlightCssStyle: style,
+                } as JSG.TextAttributes);
+                made.css = style;
             }
             if (made.label.visProp.fixed !== held.current) {
                 made.label.setAttribute({ fixed: held.current });

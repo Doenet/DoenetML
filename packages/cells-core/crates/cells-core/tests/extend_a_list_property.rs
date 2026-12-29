@@ -85,3 +85,19 @@ fn one_thing_made_from_a_collection_is_an_error() {
         );
     }
 }
+
+/// An entry named by its index is one thing, even where the list's
+/// entries are in error, which is said at the list alone (#4735, #2989).
+#[test]
+fn an_entry_by_index_is_one_thing_whatever_the_list() {
+    let d = load(
+        r#"<list name="l"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>
+        <point name="X" extend="$l[2]"/>"#,
+    )
+    .unwrap();
+    assert!(
+        d.diagnostics().iter().all(|d| d.code != "doenet-e0064"),
+        "{:?}",
+        d.diagnostics()
+    );
+}

@@ -275,7 +275,18 @@ impl Dast {
             u32s(&mut out, v.iter().copied());
         }
         u32s(&mut out, StrId::u32s(&self.attr_name));
-        for v in [&self.attr_c_start, &self.attr_c_count] {
+        // An attribute written with no value is written so, which loading
+        // gives its `true` again (`Dast::write_bare_true`).
+        let mut attr_c_count = self.attr_c_count.clone();
+        for (a, count) in attr_c_count.iter_mut().enumerate() {
+            let a = super::AttrId::from_index(a);
+            if let [k] = self.attr_children(a)
+                && self.is_bare_true(*k)
+            {
+                *count = 0;
+            }
+        }
+        for v in [&self.attr_c_start, &attr_c_count] {
             u32s(&mut out, v.iter().copied());
         }
         u32s(&mut out, NodeId::u32s(&self.children));

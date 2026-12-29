@@ -239,12 +239,6 @@ steps:
           showsOf:
               - { name: p, shows: "«c»" }
               - { name: q, shows: "«b»" }
-expectedFailures:
-    cells:
-        ref: "#3931"
-        reason: "a sampler without variantDeterminesSeed draws from the variant: a fresh load draws the same"
-        fails:
-            - "after step 1 (load): p shows"
 ```
 
 ```yaml case
@@ -660,13 +654,6 @@ expectedFailures:
         reason: "an error at length and at to, none at numToSelect"
         fails:
             - 'after the load: no error at "numToSelect=\"$n\""'
-    cells:
-        ref: "#3896"
-        reason: "one error per selection, at the whole tag; a length with no to that is no number is unsupported"
-        fails:
-            - 'after the load: no error at "length=\"$m\""'
-            - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
@@ -1081,14 +1068,6 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - 'unexpected error doenet-e0044 at "<selectFromSequence from=\"1\"'
             - 'unexpected error doenet-e0051 at "<selectPrimeNumbers numToSelect=\"2\"'
-    cells:
-        ref: "#4636"
-        reason: "over 70% of the combinations left out is an error at load (doenet-e0044, doenet-e0051), though one remains"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'unexpected error doenet-e0044 at "<selectFromSequence from=\"1\"'
-            - 'unexpected error doenet-e0051 at "<selectPrimeNumbers numToSelect=\"2\"'
 ```
 
 ```yaml case
@@ -1262,8 +1241,8 @@ expect:
         - { ref: "$f[1]", value: 1 }
 expectedFailures:
     cells:
-        ref: "#4348"
-        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is; past the end of $h is an error"
+        ref: "#4348, #5254"
+        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is; past the end of $h is an error, as DIAGNOSTICS-2.2 says (spec question #5254)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-entry at "$h[1001]"'
@@ -1472,8 +1451,8 @@ expect:
           code: doenet-i0027
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no info that some variants may repeat"
+        ref: "#5254"
+        reason: "no info that some variants may repeat: CHOICES-2.10 gives a selection in error none (spec question)"
         fails:
             - 'after the load: no info at "<selectFromSequence name=\"a\"'
 ```
@@ -4538,13 +4517,6 @@ expect:
     shows: "[false] 3 [⟦e0094⟧]"
     diagnostics:
         - { level: error, marks: $x, quotes: ["$x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#4598, #3045"
-        reason: "the name is counted as the nested <conditionalContent>, which its message names as the type, not the <math> and <text> in its branches"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: unexpected error doenet-e0094 at "$x"'
 ```
 
 ```yaml case
@@ -4894,13 +4866,6 @@ expectedFailures:
 name: on a tag, a name a nested case without an else holds can be absent, whatever follows it
 doenetML: <booleanInput name="b"/><math name="x">5</math><conditionalContent><case condition="$b"><conditionalContent><case condition="$b"><point name="P">(1,2)</point></case></conditionalContent></case><else><point name="P">(3,4)</point></else></conditionalContent><p><number extend="$P.x"/></p>
 expect: { shows: "[false] 5 ( 3, 4 ) 3" }
-expectedFailures:
-    cells:
-        ref: "#4598"
-        reason: "$P.x is doenet-e0106 (the nested <conditionalContent> has no prop x): a blank and an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0106 at "$P.x"'
 ```
 
 ```yaml case
@@ -5212,14 +5177,6 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$s[3].r\"/>"'
             - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
             - 'after step 1 (reload): unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
-    cells:
-        ref: "#3075, #4742, #4745"
-        reason: "a repeat made from a name one branch lacks is refused (cells-banned) at the tag, not an error at the reference"
-        fails:
-            - 'after the load: no error at "$cl.rl"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
-            - 'after step 1 (reload): no error at "$cl.rl"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
 ```
 
 ```yaml case
@@ -7185,17 +7142,6 @@ expect: { showsOf: [{ name: p, shows: "1, 2" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3, 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#5047"
-        reason: "the core stops, so the document does not load"
-        fails:
-            - "after the load: p shows \"⟦cells-internal⟧\", expected \"1, 2\""
-            - "after the load: unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
-            - "after step 1 (setBoolean): p shows \"⟦cells-internal⟧\", expected \"3, 4\""
-            - "after step 1 (setBoolean): unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
-            - "after step 2 (reload): p shows \"⟦cells-internal⟧\", expected \"3, 4\""
-            - "after step 2 (reload): unexpected error cells-internal at \"<repeat for=\\\"$cc\\\" valueName=\\\"v\\\">$v</repeat>\""
 ```
 
 ## Variants
@@ -7415,11 +7361,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -7435,11 +7376,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -7451,11 +7387,6 @@ expect:
         - { level: error, marks: numVariants="$n", code: doenet-e0085 }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#2825"
         reason: "no error box after a tag with an attribute in error"
         fails:
@@ -7537,13 +7468,6 @@ principle: LISTS-1.6
 name: a name with a space in a variantsToInclude separated by commas is one unknown name
 doenetML: <variantControl numVariants="3" variantsToInclude="a b,c"/><selectFromSequence to="1000"/>
 expect: { variantNames: [c], diagnostics: [{ level: error, marks: 'variantsToInclude="a b,c"', quotes: ["`a b`"] }] }
-expectedFailures:
-    cells:
-        ref: "#5045, #5051"
-        reason: "the names are split at spaces, so a is included, and the unknown name gives no error"
-        fails:
-            - "after the load: the variants are named"
-            - 'after the load: no error at "variantsToInclude=\"a b,c\""'
 ```
 
 ```yaml case
@@ -7591,14 +7515,6 @@ expectedFailures:
             - 'after step 2 (load): unexpected error doenet-e0072 at "numVariants=\"\""'
             - 'after step 3 (load): no warning at "numVariants=\"\""'
             - 'after step 3 (load): unexpected error doenet-e0072 at "numVariants=\"\""'
-    cells:
-        ref: "#5055"
-        reason: "an empty numVariants gives no warning"
-        fails:
-            - 'after the load: no warning at "numVariants=\"\""'
-            - 'after step 1 (load): no warning at "numVariants=\"   \""'
-            - 'after step 2 (load): no warning at "numVariants=\"\""'
-            - 'after step 3 (load): no warning at "numVariants=\"\""'
 ```
 
 ```yaml case
@@ -7611,16 +7527,6 @@ steps:
     - { do: load, variant: 2, doenetML: '<variantControl numVariants="Infinity" variantsToInclude="d b"/><selectFromSequence to="1000"/>', expect: { variantNames: [d, b], variant: b, diagnostics: [{ level: error, marks: 'numVariants="Infinity"' }] } }
     - { do: load, variant: 1, doenetML: '<variantControl numVariants="$" variantsToExclude="a"/><selectFromSequence to="1000"/>', expect: { numVariants: 99, variant: b, diagnostics: [{ level: error, marks: 'numVariants="$"' }] } }
     - { do: load, doenetML: '<variantControl numVariants="x$m"/><number name="m">3</number><selectFromSequence to="1000"/>', expect: { numVariants: 100, diagnostics: [{ level: error, marks: 'numVariants="x$m"' }, { level: error, marks: 'numVariants="x$m"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5053"
-        reason: "a numVariants that is no number gives no error"
-        fails:
-            - 'after the load: no error at "numVariants=\"abc\""'
-            - 'after step 1 (load): no error at "numVariants=\"3x\""'
-            - 'after step 2 (load): no error at "numVariants=\"Infinity\""'
-            - 'after step 3 (load): no error at "numVariants=\"$\""'
-            - 'after step 4 (load): no error at "numVariants=\"x$m\""'
 ```
 
 ```yaml case
@@ -7630,13 +7536,6 @@ doenetML: <variantControl numVariants uniqueVariants="false"/><selectFromSequenc
 expect: { numVariants: 100, variant: a, diagnostics: [{ level: error, marks: numVariants }] }
 steps:
     - { do: load, variant: 1, doenetML: '<variantControl numVariants variantsToExclude="a"/><selectFromSequence to="1000"/>', expect: { numVariants: 99, variant: b, diagnostics: [{ level: error, marks: numVariants }] } }
-expectedFailures:
-    cells:
-        ref: "#5065"
-        reason: "read as not written, with no diagnostic"
-        fails:
-            - 'after the load: no error at "numVariants"'
-            - 'after step 1 (load): no error at "numVariants"'
 ```
 
 ```yaml case
@@ -7647,15 +7546,6 @@ steps:
     - { do: load, doenetML: '<text name="v">a</text><variantControl numVariants="3" variantsToExclude="b $v"/><selectFromSequence to="1000"/>', expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b $v"' }] } }
     - { do: load, doenetML: '<text name="v">y</text><variantControl numVariants="3" variantNames="x $v"/><selectFromSequence to="1000"/>', expect: { variantNames: [x, b, c], diagnostics: [{ level: error, marks: 'variantNames="x $v"' }] } }
     - { do: load, doenetML: '<text name="v">a</text><text name="w">b</text><variantControl numVariants="3" variantsToInclude="$v $w c"/><selectFromSequence to="1000"/>', expect: { variantNames: [c], diagnostics: [{ level: error, marks: 'variantsToInclude="$v $w c"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the names written beside a reference are ignored with it"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 1 (load): the variants are named"
-            - "after step 2 (load): the variants are named"
-            - "after step 3 (load): the variants are named"
 ```
 
 ```yaml case
@@ -7663,12 +7553,6 @@ principle: LISTS-1.6
 name: a name written beside a reference and a comma in variantsToExclude is kept
 doenetML: <text name="v">a</text><variantControl numVariants="3" variantsToExclude="b, $v"/><selectFromSequence to="1000"/>
 expect: { variantNames: [a, c], diagnostics: [{ level: error, marks: 'variantsToExclude="b, $v"' }] }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the name written beside a reference is ignored with it"
-        fails:
-            - "after the load: the variants are named"
 ```
 
 ```yaml case
@@ -7693,13 +7577,6 @@ expect: { variant: b, showsOf: [{ name: p, shows: "«b»" }] }
 steps:
     # with the reference ignored, y is the second name
     - { do: load, variant: 1, doenetML: '<module name="m"><moduleAttributes><text name="nm">x</text></moduleAttributes><problem name="q"><variantControl numVariants="3" variantNames="$nm z y" variantsToInclude="y"/><p name="p"><selectFromSequence to="1000"/></p></problem></module>', expect: { numVariants: 1, showsOf: [{ name: m.q.p, shows: "«b»" }], diagnostics: [{ level: error, marks: 'variantNames="$nm z y"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the names written beside a reference are ignored with it, so y names no variant and the first one is shown"
-        fails:
-            - "after step 1 (load) (variant 2): the document has 3 variants, expected 1"
-            - "after step 1 (load) (variant 2): unexpected error doenet-e0079 at \"variantsToInclude=\\\"y\\\"\""
 ```
 
 ```yaml case
@@ -7710,12 +7587,6 @@ doenetML: <variantControl numVariants="1" seeds="50283"/><p name="p"><selectFrom
 expect: { showsOf: [{ name: p, shows: "«a»" }] }
 steps:
     - { do: load, doenetML: '<text name="v">7</text><variantControl numVariants="1" seeds="50283 $v"/><p name="p"><selectFromSequence length="10000000000"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }], diagnostics: [{ level: error, marks: 'seeds="50283 $v"' }] } }
-expectedFailures:
-    cells:
-        ref: "#5054"
-        reason: "the seed written beside a reference is ignored with it, so another number is drawn"
-        fails:
-            - "after step 1 (load): p shows"
 ```
 
 ```yaml case
@@ -7814,16 +7685,6 @@ expectedFailures:
             - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
             - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<select><option selectForVariants=\"'
-            - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
-            - 'after the load (variant 2): no info at "<select><option selectForVariants=\"'
-            - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
-            - 'after the load (variant 3): no info at "<select><option selectForVariants=\"'
-            - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
 ```
 
 ```yaml case
@@ -7831,12 +7692,11 @@ name: variants named without numVariants are as many as the names, where the sel
 doenetML: <variantControl variantNames="x y"/><selectFromSequence to="1000"/>
 expect: { variantNames: [x, y], variant: x }
 expectedFailures:
-    js: &namedCount
+    js:
         ref: "#2653"
         reason: "there are 100 variants, not 2"
         fails:
             - "after the load: the variants are named"
-    cells: *namedCount
 ```
 
 ```yaml case
@@ -7849,15 +7709,6 @@ steps:
     # the premises and the responses are each shuffled
     - { do: load, doenetML: '<matching><label>M</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match><match><premise>c</premise><response>3</response></match></matching>', expect: { numVariants: 36 } }
     - { do: load, doenetML: '<cardSort><label>M</label><pile><card>a</card><card>b</card></pile><card>c</card></cardSort>', expect: { numVariants: 6 } }
-expectedFailures:
-    cells:
-        ref: "#5068"
-        reason: "the orders aren't counted, but for a shuffle of tags"
-        fails:
-            - "after step 1 (load): the document has 1 variants"
-            - "after step 3 (load): the document has 1 variants"
-            - "after step 4 (load): the document has 1 variants"
-            - "after step 2 (load): the document has 100 variants, expected 6"
 ```
 
 ```yaml case
@@ -7867,13 +7718,12 @@ expect: { numVariants: 6 }
 steps:
     - { do: load, doenetML: '<choiceInput shuffleOrder><shortDescription>L</shortDescription><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>', expect: { numVariants: 6 } }
 expectedFailures:
-    js: &labeledChoices
+    js:
         ref: "#5069"
         reason: "the order isn't counted beside a label or a short description"
         fails:
             - "after the load: the document has 100 variants"
             - "after step 1 (load): the document has 100 variants"
-    cells: *labeledChoices
 ```
 
 ```yaml case
@@ -7886,7 +7736,7 @@ steps:
     # not unique, so there may be more variants than combinations
     - { do: load, variant: 3, doenetML: '<variantControl variantNames="x y z" uniqueVariants="false"/><select>u v</select>', expect: { variantNames: [x, y, z], variant: z } }
 expectedFailures:
-    js: &namedUncounted
+    js:
         ref: "#2653"
         reason: "there are 100 variants, not as many as the names"
         fails:
@@ -7894,7 +7744,6 @@ expectedFailures:
             - "after step 1 (load): the variants are named"
             - "after step 2 (load): the variants are named"
             - "after step 3 (load): the variants are named"
-    cells: *namedUncounted
 ```
 
 ```yaml case
@@ -8053,16 +7902,6 @@ steps:
     - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«e»" }, { name: q, shows: "true" }] } }
     - { do: load, variant: 6, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }, { name: p, shows: "«≠e»" }, { name: q, shows: "true" }] } }
     - { do: load, variant: 7, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#2942"
-        reason: "a selection of primes isn't counted, so there are 100 variants, not 6: variants 5 and 6 show what earlier ones show, and variant 7 is loaded, not 1, with a pair other than variant 1's"
-        fails:
-            - "after the load: the document has 100 variants, expected 6"
-            - "after step 4 (load): p shows"
-            - "after step 5 (load): p shows"
-            - "after step 6 (load): p shows"
-            - "after step 6 (load): variant 7 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -8212,15 +8051,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -8233,15 +8063,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -8254,12 +8075,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing makes a variant repeat: variant 3 shows what an earlier one shows"
-        fails:
-            - "after step 2 (load): p shows"
 ```
 
 ```yaml case
@@ -8272,20 +8087,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "||||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "||||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't; and there is an info at the select with a weight, at each from and to that reads a number, and at the withReplacement that reads a boolean"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
-            - "unexpected info doenet-i0025 at"
-            - 'unexpected info doenet-i0027 at "<selectFromSequence from='
-            - 'unexpected info doenet-i0027 at "<selectFromSequence numToSelect='
-            - 'unexpected info doenet-i0027 at "<selectPrimeNumbers'
-            - "unexpected info doenet-i0024 at"
 ```
 
 ```yaml case
@@ -8298,17 +8099,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3004, #5049"
-        reason: "withReplacement with a reference is an error at it, shown in place of each selection (#3004); a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't (#5049)"
-        fails:
-            - "z shows"
-            - "unexpected error doenet-e0090 at"
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -8321,15 +8111,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#2942, #5049"
-        reason: "a selection of primes isn't counted (#2942), nor is one of nothing (#5049), so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
 ```
 
 ```yaml case
@@ -8342,19 +8123,6 @@ steps:
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«b»" }, { name: z, shows: "|||||||||" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: z, shows: "|||||||||" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#5049"
-        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't; and an info says that variants may repeat"
-        fails:
-            - "after the load: the variants are named"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 3 (load): variant 4 is loaded, expected 1"
-            - "after the load: unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 1 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 2 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
-            - "after step 3 (load): unexpected info doenet-i0027 at \"<selectFromSequence from=\\\"$n\\\" to=\\\"5\\\"/>\""
 ```
 
 ```yaml case
@@ -8407,12 +8175,6 @@ expectedFailures:
             - "after step 1 (load): the document has 100 variants"
             - 'after step 1 (load): no error at "standardDeviation=\"-1\""'
             - 'after step 1 (load): unexpected error doenet-w0126 at "<selectRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
-    cells:
-        ref: "#5061"
-        reason: "there are 100 variants, not 3"
-        fails:
-            - "after the load: the document has 100 variants"
-            - "after step 1 (load): the document has 100 variants"
 ```
 
 ```yaml case
@@ -8426,11 +8188,6 @@ expectedFailures:
         fails:
             - "after the load: the document has 100 variants"
             - 'after the load: unexpected info doenet-i0026 at "<selectFromSequence from='
-    cells:
-        ref: "#5060"
-        reason: "there are 100 variants, not 3"
-        fails:
-            - "after the load: the document has 100 variants"
 ```
 
 ```yaml case
@@ -8649,16 +8406,6 @@ steps:
     - { do: load, variant: 3, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
     - { do: load, variant: 4, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }] } }
     - { do: load, variant: 5, expect: { diagnostics: *info, showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
-        fails:
-            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s.problem\" name=\"p\"/>"'
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 4 (load): p shows"
-            - "after step 5 (load): p shows"
 ```
 
 ```yaml case
@@ -8677,37 +8424,6 @@ expect:
     showsOf: [{ name: p0, shows: "NumberNumber: «x» true" }, { name: p1, shows: "«t»«t»: «y» true" }, { name: p2, shows: "«u»«u»: «z» true" }]
 steps:
     - { do: load, expect: { showsOf: [{ name: p0, shows: "NumberNumber: «x» true" }, { name: p1, shows: "«t»«t»: «y» true" }, { name: p2, shows: "«u»«u»: «z» true" }] } }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
-        fails:
-            - "after the load (variant 1): p1 shows"
-            - "after the load (variant 1): p2 shows"
-            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s[1].problem\" name=\"p1\"/>"'
-            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s[2].problem\" name=\"p2\"/>"'
-            - "after step 1 (load) (variant 1): p1 shows"
-            - "after step 1 (load) (variant 1): p2 shows"
-            - "after the load (variant 2): p1 shows"
-            - "after the load (variant 2): p2 shows"
-            - "after step 1 (load) (variant 2): p1 shows"
-            - "after step 1 (load) (variant 2): p2 shows"
-            - "after the load (variant 3): p1 shows"
-            - "after the load (variant 3): p2 shows"
-            - "after step 1 (load) (variant 3): p1 shows"
-            - "after step 1 (load) (variant 3): p2 shows"
-            - "after the load (variant 4): p1 shows"
-            - "after the load (variant 4): p2 shows"
-            - "after step 1 (load) (variant 4): p1 shows"
-            - "after step 1 (load) (variant 4): p2 shows"
-            - "after the load (variant 5): p1 shows"
-            - "after the load (variant 5): p2 shows"
-            - "after step 1 (load) (variant 5): p1 shows"
-            - "after step 1 (load) (variant 5): p2 shows"
-            - "after the load (variant 6): p1 shows"
-            - "after the load (variant 6): p2 shows"
-            - "after step 1 (load) (variant 6): p1 shows"
-            - "after step 1 (load) (variant 6): p2 shows"
 ```
 
 ```yaml case
@@ -8726,16 +8442,6 @@ steps:
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«c»" }] } }
     - { do: load, variant: 4, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«d»" }] } }
     - { do: load, variant: 5, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: p, shows: "«≠c»" }, { name: p, shows: "«≠d»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "the extend of the problem picked is refused (cells-uncopyable-type), so it shows no variant"
-        fails:
-            - 'unexpected error cells-uncopyable-type at "<problem extend=\"$s.problem\" name=\"p\"/>"'
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - "after step 4 (load): p shows"
-            - "after step 5 (load): p shows"
 ```
 
 ```yaml case

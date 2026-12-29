@@ -359,20 +359,6 @@ doenetML: |
 # with the combinations ignored, ten values drawn would have none in its place about one time in three, so eight variants
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
 expect: { shows: "«d» 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 true" }
-expectedFailures:
-    cells:
-        ref: "#4638"
-        reason: "more than 60 values and combinations' entries left out is refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - "after the load (variant 4): shows"
-            - "after the load (variant 5): shows"
-            - "after the load (variant 6): shows"
-            - "after the load (variant 7): shows"
-            - "after the load (variant 8): shows"
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"d\"'
 ```
 
 ```yaml case

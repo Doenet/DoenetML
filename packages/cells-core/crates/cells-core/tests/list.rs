@@ -722,16 +722,17 @@ fn a_shape_in_the_plane_warns_of_a_third_coordinate_it_drops() {
 }
 
 /// A list of points that can't keep a point of three coordinates beside
-/// the others (one written as a component, or beside a pair holding a
-/// reference) warns that it drops the third (#2989).
+/// the others (beside a pair holding a reference) warns that it drops the
+/// third; one written as a component keeps it, as a reference does
+/// (#2989, INTERACTION-1.6).
 #[test]
 fn a_list_of_pairs_warns_of_a_third_coordinate_it_drops() {
     let points = r#"<point name="F">(5,6,7)</point><number name="n">2</number>"#;
     for (list, expected, warns) in [
         (
             r#"<list type="point"><point>(1,2,3)</point> (3,4)</list>"#,
-            "(1, 2), (3, 4)",
-            1,
+            "(1, 2, 3), (3, 4)",
+            0,
         ),
         (
             r#"<list type="point">$F ($n,2)</list>"#,
@@ -740,8 +741,8 @@ fn a_list_of_pairs_warns_of_a_third_coordinate_it_drops() {
         ),
         (
             r#"<list type="vector"><vector>(1,2,3)</vector></list>"#,
-            "(1, 2)",
-            1,
+            "(1, 2, 3)",
+            0,
         ),
         (
             r#"<list type="point"><point>(1,2)</point> (3,4)</list>"#,
@@ -1275,10 +1276,11 @@ fn a_change_of_one_entry_counts_the_paths_of_that_entry() {
     assert_eq!(common::text(&doc, "a"), "1");
 }
 
-/// A list extending a whole repeat whose iterations hold lists is refused
-/// (`doenet-e0065`), its props not aliased to the repeat's by position,
-/// which panicked a debug build in the seal's type check: the document of
-/// references.md that indexes into what each reads.
+/// A list extending a whole repeat whose iterations hold lists loads, its
+/// props not aliased to the repeat's by position, which panicked a debug
+/// build in the seal's type check: the document of references.md that
+/// indexes into what each reads. It holds the iterations' entries
+/// (LISTS-2.5, #3853).
 #[test]
 fn a_list_extending_a_repeat_of_lists_loads() {
     for src in [
@@ -1305,9 +1307,10 @@ fn a_list_extending_a_repeat_of_lists_loads() {
         let refused = doc
             .diagnostics()
             .iter()
-            .filter(|d| d.code == "doenet-e0065" && d.message.contains("(extend=\"$rr\")"))
+            .filter(|d| d.message.contains("$rr"))
             .count();
-        assert_eq!(refused, 1, "{src}");
+        assert_eq!(refused, 0, "{src}: {:?}", doc.diagnostics());
+        assert_eq!(common::text(&doc, "e"), "1, 2, 3, 1, 2, 3", "{src}");
     }
 }
 

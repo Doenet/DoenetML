@@ -574,13 +574,57 @@ impl Document {
             && !said_at_load
             && !self.error_within(node)
         {
+            // A list whose entry has another dimension than the new
+            // value's: that entry named (INTERACTION-1.6, #4120).
+            let message = match self.entry_of_other_dimension(&out.dropped) {
+                Some((k, has, given)) => format!(
+                    "this <updateValue> changes nothing: entry {k} of its target has {has} coordinate{}, and the new value's entry {k} has {given}; an entry from elsewhere keeps its dimension, so no entry is set",
+                    if has == 1 { "" } else { "s" }
+                ),
+                None => "this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)".into(),
+            };
             out.warnings.push(crate::Diagnostic::info(
                 "doenet-w0223",
                 (node != NodeId::NONE).then_some(node),
-                "this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)".into(),
+                message,
             ));
         }
         out
+    }
+
+    /// The first entry, its count of coordinates and the new value's, of a
+    /// dropped write of a list to a list of as many entries where the two
+    /// differ: which entry kept its dimension. None for any other.
+    fn entry_of_other_dimension(&mut self, dropped: &[Request]) -> Option<(usize, usize, usize)> {
+        for r in dropped {
+            if self.value_types.get(r.cell.index()) != Some(&ValueType::Math) {
+                continue;
+            }
+            let held = self.cells.get(r.cell.index()).copied()?;
+            let engine = &mut self.math.engine;
+            // Each an entry of its own, a tuple among them: a list's items,
+            // or a tuple of tuples as a new value reads.
+            let mut points = |v: f64| {
+                let h = crate::sym::Handle::from_value(v);
+                (v >= 0.0 && v.fract() == 0.0 && (engine.is_list(v) || engine.has_entries(h)))
+                    .then(|| engine.entries(h))
+                    .flatten()
+                    .filter(|xs| xs.iter().any(|&x| engine.has_entries(x)))
+            };
+            let (Some(given), Some(held)) = (points(r.value), points(held)) else {
+                continue;
+            };
+            if given.len() != held.len() {
+                continue;
+            }
+            for (k, (&a, &b)) in given.iter().zip(&held).enumerate() {
+                let (a, b) = (engine.count(a), engine.count(b));
+                if a != b {
+                    return Some((k + 1, b, a));
+                }
+            }
+        }
+        None
     }
 
     /// Whether a load error sits at `node` or inside it (its target, a

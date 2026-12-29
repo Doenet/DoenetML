@@ -453,6 +453,7 @@ impl Error {
             | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
             | Error::BadReference { attr, .. }
+            | Error::EmptyAttribute { attr }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::Several(list) => list[0].attribute(),
             Error::RepeatForTypes { .. } => Some("for"),
@@ -683,6 +684,7 @@ impl Error {
             Error::TypeChainSeveral { types, .. } => Vec::from([("types", types.clone())]),
             Error::ListOfLists => Vec::from([("reason", "group".to_string())]),
             Error::CaseOfSeveral => Vec::from([("reason", "case".to_string())]),
+            Error::IterationOfSeveral => Vec::from([("reason", "iteration".to_string())]),
             Error::RepeatOfLists(shown) | Error::SelectOfLists(shown) => Vec::from([
                 (
                     "reason",
@@ -701,6 +703,8 @@ impl Error {
             ]),
             Error::NoConstraintObject(tag) => Vec::from([("componentType", tag.clone())]),
             Error::AmbiguousName(name) => Vec::from([("reference", format!("${name}"))]),
+            // Written with its `$$` (`$$s`).
+            Error::EvaluatesNothing(written) => Vec::from([("reference", written.clone())]),
             Error::IndexSelectsNothing { reference, tag } => {
                 Vec::from([("reference", reference.clone()), ("component", tag.clone())])
             }
@@ -747,6 +751,23 @@ impl Error {
                 ("componentType", tag.clone()),
                 ("part", part.clone()),
             ]),
+            Error::ExtendPresentationNotTaken {
+                referent,
+                tag,
+                children,
+            } => Vec::from([
+                ("componentType", tag.clone()),
+                ("kind", "presentation".to_string()),
+                ("source", referent.clone()),
+                (
+                    "children",
+                    (children.split(", "))
+                        .map(|c| format!("`{c}`"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ),
+                ("childCount", children.split(", ").count().to_string()),
+            ]),
             Error::ExtendAttributeChangesContent {
                 attribute,
                 referent,
@@ -778,6 +799,7 @@ impl Error {
                     if text.is_empty() { "some" } else { "other" }.to_string(),
                 ),
             ]),
+            Error::EmptyAttribute { attr } => Vec::from([("attribute", attr.clone())]),
             Error::BadReference { attr, text } => Vec::from([
                 ("attribute", attr.clone()),
                 ("value", text.clone()),
@@ -922,7 +944,9 @@ impl Error {
             // extend-attribute-changes-content
             ExtendAttributeChangesContent { .. } => "doenet-e0056",
             // extend-children-change-content
-            ExtendChildrenChangeContent { .. } => "doenet-e0057",
+            ExtendChildrenChangeContent { .. } | ExtendPresentationNotTaken { .. } => {
+                "doenet-e0057"
+            }
             // module-attribute-refers-to-itself
             ModuleAttributeReadsItself { .. } => "doenet-e0055",
             // reference-names-several
@@ -931,6 +955,7 @@ impl Error {
             UnknownName(name) if name.contains(['.', '[']) => "doenet-w0104",
             // reference-names-nothing
             UnknownName(_) | IndexBelowOne(_) => "doenet-e0104",
+            EvaluatesNothing(_) => "cells-evaluates-nothing",
             IndexSelectsNothing { .. } => "doenet-w0180",
             SortOfGroup { .. } => "doenet-e0077",
             // reference-property-not-on-component
@@ -965,6 +990,7 @@ impl Error {
                 "cells-bad-attribute-value"
             }
             BadKeyword { .. } => "cells-bad-keyword",
+            EmptyAttribute { .. } => "doenet-e0072",
             BadSize { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).
             BadNumber { .. } => "doenet-i0051",
@@ -1013,8 +1039,8 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
-            ListOfLists | CaseOfSeveral | RepeatOfLists(_) | CollectOfLists(..)
-            | SelectOfLists(_) => "cells-list-of-lists",
+            ListOfLists | CaseOfSeveral | IterationOfSeveral | RepeatOfLists(_)
+            | CollectOfLists(..) | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",

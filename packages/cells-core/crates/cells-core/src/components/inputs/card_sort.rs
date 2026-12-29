@@ -23,7 +23,7 @@ use crate::program::card_sort::CardSortOut;
 use crate::program::{Reduction, VecOp};
 use crate::tick::Request;
 
-use super::matching::{ItemFeedbackOf, item_feedback};
+use super::matching::{ItemFeedbackOf, closed_after, item_feedback};
 
 /// The most cards of a `<cardSort>`: its grading reads two cells a card,
 /// of at most [`crate::limits::MAX_VEC_IN`].
@@ -41,7 +41,8 @@ component! {
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(creditAchievedIfSubmit, credit),
     sequence: [premiseOrder, matchState, currentResponses, submittedResponses]
-        written [matchState, submittedResponses],
+        written [matchState, submittedResponses]
+        live [premiseOrder: numPremises, matchState: numPremises, currentResponses: numPremises, submittedResponses: numSubmittedResponses],
     props {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
@@ -49,6 +50,9 @@ component! {
         // `credit_digits`).
         displayDigitsForCreditAchieved: echo("3"),
         numPremises: by_planner { read_by_action },
+        // How many responses were submitted: none before the first
+        // submission, then one per card (#4908).
+        numSubmittedResponses: by_planner { private },
         // The cards taking part (not hidden): bit `k` for card `k + 1`,
         // in the order written.
         activeCards: by_planner { read_by_action },
@@ -75,8 +79,9 @@ component! {
         responseHasBeenSubmitted: by_planner { written_by_action, boolean },
         maxNumAttempts: by_planner { infinite },
         numAttemptsLeft: by_planner { rendered, infinite },
-        // Whether it takes no more submissions: none left. Its `disabled`
-        // holds this too (ADR 0122).
+        // Whether it takes no more submissions: none left, or, with
+        // `disableAfterCorrect`, a submission earned full credit. Its
+        // `disabled` holds this too (ADR 0122).
         closed: by_planner { boolean, unnamed },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
@@ -114,6 +119,10 @@ component! {
         handGraded: Flag(false),
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
+        // Whether a fully correct submission closes it (`closed_after`).
+        disableAfterCorrect: LiteralFlag,
+        // How its responses show, read back as written (`displayDigitsForResponses`).
+        displayDigitsForResponses: Text,
     }
     actions {
         submitAnswer: submit,
@@ -209,6 +218,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return Err(Error::Unsupported(format!(
             "<cardSort> of more than {MAX_CARDS} cards"
         )));
+    }
+    // A `<pile>` with nothing in it adds nothing to the key: a warning at
+    // it (cardSort.warnings).
+    for (i, r) in reached.iter().enumerate() {
+        let empty = r.ty == ComponentType::Pile
+            && reached.get(i + 1).is_none_or(|next| next.depth <= r.depth);
+        if empty {
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0245",
+                |_| {
+                    "A `<pile>` has no `<card>`s in it, so it adds nothing to the answer key."
+                        .into()
+                },
+                &[],
+            );
+        }
     }
     if n == 0 {
         ctx.warn("doenet-w0243", "A `<cardSort>` has no `<card>`.");
@@ -381,8 +407,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         },
     );
     let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
+    let closed = closed_after(
+        &mut wiring,
+        "cardSort",
+        attrs.disableAfterCorrect,
+        out_of_attempts,
+        at.credit,
+    )?;
+    let submitted_once = wiring.hidden(Source::computed_k(OpSpec::Min, at.numSubmissions, 1.0));
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
+        numSubmittedResponses: Source::computed_k(OpSpec::Mul, submitted_once, n as f64).into(),
         numResponses: Wire::constant(0.0),
         responseOrder: Wire::absent(),
         activeCards: active_mask,
@@ -410,7 +445,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
         responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
         numAttemptsLeft: num_attempts_left.into(),
-        closed: Wire::own(out_of_attempts),
+        closed,
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
         showCorrectness: correctness.show.into(),

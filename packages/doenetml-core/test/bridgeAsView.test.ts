@@ -1047,7 +1047,11 @@ describe("renderer actions", () => {
                     actionName: "explode",
                     componentIdx: text.data.id,
                 }),
-            ).toMatchObject({ ok: true, stateChanged: false, payload: {} });
+            ).toMatchObject({
+                ok: true,
+                snapshotChanged: false,
+                payload: {},
+            });
             expect(warn).toHaveBeenCalledWith(
                 expect.stringMatching(/no renderer action text.explode/),
             );
@@ -1068,7 +1072,7 @@ describe("renderer actions", () => {
         try {
             expect(bridge.dispatch(action)).toMatchObject({
                 ok: true,
-                stateChanged: false,
+                snapshotChanged: false,
                 payload: {},
             });
             expect(warn).toHaveBeenCalledWith(
@@ -1133,7 +1137,7 @@ describe("rebuilds", () => {
                 );
                 expect(bridge.core.last_rebuilt()).toBe(true);
                 bridge.doc._tick(bridge, changed);
-            }) ?? bridge.doc._result({ stateChanged: true });
+            }) ?? bridge.doc._result({ snapshotChanged: true });
         const { payload } = actionResponse(result);
 
         const children = payload[doc.data.id].newChildren!.filter(
@@ -1448,10 +1452,10 @@ describe("step 3 components", () => {
             (e) => (e.data as any).props.numericalVertices,
         );
         expect(f).toHaveLength(200);
-        expect(f[0]).toEqual([-1, 1]);
-        expect(f[199]).toEqual([1, 1]);
-        expect(df[0]).toEqual([-1, -2]);
-        expect(df[199]).toEqual([1, 2]);
+        expect(f[0]).toEqual([-1.2, 1.44]);
+        expect(f[199]).toEqual([1.2, 1.44]);
+        expect(df[0]).toEqual([-1.2, -2.4]);
+        expect(df[199]).toEqual([1.2, 2.4]);
         expect(vector).toEqual([]);
         expect(curves[0].children).toEqual([]);
         // In text it is drawn as its formula, inline (function.text,
@@ -1481,10 +1485,10 @@ describe("step 3 components", () => {
             (e) => (e.data as any).props.numericalVertices,
         );
         expect(f).toHaveLength(200);
-        expect(f[0]).toEqual([-1, 1]);
-        expect(f[199]).toEqual([1, 1]);
-        expect(df[0]).toEqual([-1, -2]);
-        expect(df[199]).toEqual([1, 2]);
+        expect(f[0]).toEqual([-1.2, 1.44]);
+        expect(f[199]).toEqual([1.2, 1.44]);
+        expect(df[0]).toEqual([-1.2, -2.4]);
+        expect(df[199]).toEqual([1.2, 2.4]);
         expect(vector).toEqual([]);
     });
 
@@ -2569,10 +2573,14 @@ describe("random selections, sequences, reordering and list operators", () => {
         ).toEqual([undefined, { latex: "11" }, { latex: "13" }]);
     });
 
-    it("draws the numbers a sampler or a shuffle drew, the same on every load", async () => {
+    // What the variant decides is the same on every load; a sampler without
+    // `variantDeterminesSeed` draws again on a new load (#3011,
+    // selectPrimeNumbers.md): five primes up to 10000, so the same draw by
+    // chance is negligible.
+    it("draws the numbers a sampler or a shuffle drew: a selection and a shuffle the same on every load, a sample again", async () => {
         const source = `<p><selectRandomNumbers type="discreteUniform" from="1" to="6" numToSelect="4"/></p>
 <p><sampleRandomNumbers numSamples="2"/></p>
-<p><samplePrimeNumbers numSamples="3"/></p>
+<p><samplePrimeNumbers numSamples="5" to="10000"/></p>
 <p><shuffle>1 2 3 4</shuffle></p>`;
         const first = (await open(source)).texts();
         expect(first).toHaveLength(4);
@@ -2582,7 +2590,9 @@ describe("random selections, sequences, reordering and list operators", () => {
             expect(Number.isInteger(x) && x >= 1 && x <= 6).toBe(true);
         }
         expect(first[3].split(", ").map(Number).sort()).toEqual([1, 2, 3, 4]);
-        expect((await open(source)).texts()).toEqual(first);
+        const again = (await open(source)).texts();
+        expect([again[0], again[3]]).toEqual([first[0], first[3]]);
+        expect(again[2]).not.toEqual(first[2]);
     });
 
     // A multivariate sample stands as its numbers, one per category, which
@@ -2702,18 +2712,21 @@ describe("function operators and triangles", () => {
             (e) => (e.data as any).props.numericalVertices,
         );
         expect(clamped).toHaveLength(200);
-        expect(clamped[0]).toEqual([-2, -3]);
-        expect(clamped[199]).toEqual([2, 5]);
-        // -2 + mod(f(x) + 2, 5): 2 at x = -2, -2 at x = 2.
-        expect(wrapped[0][0]).toBe(-2);
-        expect(wrapped[0][1]).toBeCloseTo(2);
-        expect(wrapped[199][1]).toBeCloseTo(-2);
+        expect(clamped[0][0]).toBe(-2.4);
+        expect(clamped[0][1]).toBeCloseTo(-3);
+        expect(clamped[199][0]).toBe(2.4);
+        expect(clamped[199][1]).toBeCloseTo(5);
+        // -2 + mod(f(x) + 2, 5): 1.176 at x = -2.4, -1.176 at x = 2.4.
+        expect(wrapped[0][0]).toBe(-2.4);
+        expect(wrapped[0][1]).toBeCloseTo(1.176);
+        expect(wrapped[199][1]).toBeCloseTo(-1.176);
         expect(curves[1].children).toEqual([]);
 
         // A bound that follows an input resamples the curve.
         const payload = send("numberInput", "updateValue", { value: 1 });
         const resampled = payload[curves[1].data.id]?.changedState as any;
-        expect(resampled.numericalVertices[199]).toEqual([2, 1]);
+        expect(resampled.numericalVertices[199][0]).toBe(2.4);
+        expect(resampled.numericalVertices[199][1]).toBeCloseTo(1);
     });
 
     it("draws a function through points as a curve through its samples, which follow the points", async () => {
@@ -2725,13 +2738,21 @@ describe("function operators and triangles", () => {
         const [curve] = all("polyline");
         const samples = (curve.data as any).props.numericalVertices;
         expect(samples).toHaveLength(200);
-        expect(samples[0][0]).toBe(0);
-        expect(samples[0][1]).toBeCloseTo(5);
-        expect(samples[199][1]).toBeCloseTo(4);
+        // Sampled a tenth past each side of the graph's 0 to 8, so
+        // through P and (8,4) between two samples.
+        expect(samples[0][0]).toBe(-0.8);
+        expect(samples[199][0]).toBeCloseTo(8.8);
+        const at = (vs: number[][], x: number) => {
+            const k = vs.findIndex((v) => v[0] > x);
+            const [[x0, y0], [x1, y1]] = [vs[k - 1], vs[k]];
+            return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+        };
+        expect(at(samples, 0)).toBeCloseTo(5);
+        expect(at(samples, 8)).toBeCloseTo(4);
         // A drag of a point it passes through resamples it.
         const payload = send("point", "move", { x: 0, y: 3 });
         const moved = payload[curve.data.id]?.changedState as any;
-        expect(moved.numericalVertices[0][1]).toBeCloseTo(3);
+        expect(at(moved.numericalVertices, 0)).toBeCloseTo(3);
     });
 
     it("draws a triangle as a polygon and moves its vertices", async () => {
@@ -2892,8 +2913,10 @@ describe("derived geometry", () => {
         const vertices = props(curve).numericalVertices;
         expect(vertices).toHaveLength(200);
         // y = x² - 3x + 4.
-        expect(vertices[0]).toEqual([-2, 14]);
-        expect(vertices[199]).toEqual([2, 2]);
+        expect(vertices[0][0]).toBe(-2.4);
+        expect(vertices[0][1]).toBeCloseTo(16.96);
+        expect(vertices[199][0]).toBe(2.4);
+        expect(vertices[199][1]).toBeCloseTo(2.56);
     });
 
     it("draws a function on its domain, a piecewise function and the curves (ADR 0049)", async () => {
@@ -2907,11 +2930,12 @@ describe("derived geometry", () => {
         const [f, pw, par, spline] = all("polyline");
         // Named for its own type, as DoenetViewer's renderer is.
         const [eq] = all("equilibriumCurve");
-        // Cut to the domain: from 0 to the graph's 2.
+        // Cut to the domain: from 0 to a tenth past the graph's 2.
         expect(props(f).numericalVertices[0]).toEqual([0, 0]);
-        expect(props(f).numericalVertices[199]).toEqual([2, 4]);
-        expect(props(pw).numericalVertices[0]).toEqual([-2, 0]);
-        expect(props(pw).numericalVertices[199]).toEqual([2, 1]);
+        expect(props(f).numericalVertices[199][0]).toBe(2.4);
+        expect(props(f).numericalVertices[199][1]).toBeCloseTo(5.76);
+        expect(props(pw).numericalVertices[0]).toEqual([-2.4, 0]);
+        expect(props(pw).numericalVertices[199]).toEqual([2.4, 1]);
         expect(props(par).numericalVertices[199]).toEqual([2, 1]);
         expect(props(spline).numericalVertices[0]).toEqual([1, 2]);
         expect(props(spline).numericalThroughPoints).toEqual([
@@ -4084,5 +4108,49 @@ describe("the graph's controls", () => {
         for (const [x, y] of vertices("h")) {
             expect(Math.hypot(x - hx, y - hy)).toBeCloseTo(3);
         }
+    });
+
+    // CORE-REQUESTS row 30: the graph controls' radius field.
+    it("sizes a circle from its radius control, a negative radius 0, one not a number nothing", async () => {
+        const { value, send } = await open(`<graph>
+<circle name="c" center="(1,2)" radius="2"/>
+</graph>
+<p name="d">$c.diameter</p>`);
+        send("c", "changeRadius", { radius: 3 });
+        expect(value("c", "radius")).toBe(3);
+        expect(value("c", "diameter")).toBe(6);
+        expect([value("c", "cx"), value("c", "cy")]).toEqual([1, 2]);
+        send("c", "changeRadius", { radius: NaN });
+        expect(value("c", "radius")).toBe(3);
+        send("c", "changeRadius", { radius: -1 });
+        expect(value("c", "radius")).toBe(0);
+    });
+
+    // CORE-REQUESTS row 66: what a video's player reports is the video's.
+    it("keeps what a video's player reports: its duration, time, state and the seconds watched", async () => {
+        const { value, send } = await open(
+            `<video name="v" youtube="tJ4ypc5L6uU"/>`,
+        );
+        send("v", "recordVideoReady", { duration: 100 });
+        expect(value("v", "duration")).toBe(100);
+        send("v", "recordVideoStarted", {
+            beginTime: 0,
+            duration: 100,
+            rate: 1,
+        });
+        send("v", "recordVideoWatched", {
+            beginTime: 0,
+            endTime: 30,
+            duration: 100,
+            rates: [],
+        });
+        send("v", "setTime", { time: 30 });
+        send("v", "recordVideoPaused", { endTime: 30, duration: 100 });
+        expect(value("v", "time")).toBe(30);
+        expect(value("v", "secondsWatched")).toBe(30);
+        expect(value("v", "fractionWatched")).toBeCloseTo(0.3);
+        send("v", "recordVideoSourceChanged", {});
+        expect(value("v", "time")).toBe(0);
+        expect(value("v", "secondsWatched")).toBeCloseTo(0);
     });
 });

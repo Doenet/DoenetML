@@ -66,4 +66,16 @@ describe("the error renderer", () => {
         );
         expect(html).toContain("<em>Found on lines 2–4.</em>");
     });
+
+    it("keeps an error with no message of its own in its div, with its id, as DoenetViewer does", () => {
+        const html = renderToString(
+            <DastErrorComponent
+                htmlId="text1"
+                errorNode={{ type: "error", message: "" } as any}
+            >
+                <span>kept</span>
+            </DastErrorComponent>,
+        );
+        expect(html).toBe('<div id="text1"><span>kept</span></div>');
+    });
 });

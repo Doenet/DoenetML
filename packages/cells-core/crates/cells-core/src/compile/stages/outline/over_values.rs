@@ -22,6 +22,14 @@ fn whole_type(ty: ComponentType) -> Option<ComponentType> {
     }
 }
 
+/// A piece of a list of points that is one point or vector: a reference
+/// to it, or the element written in the list.
+#[derive(Clone, Copy)]
+enum Piece {
+    Ref(NodeId),
+    Elem(ElemId),
+}
+
 /// Whether `ty` is a list over a value, one written whole.
 pub(in crate::compile) fn is_whole(ty: ComponentType) -> bool {
     crate::components::values::over_value::is_over_value(ty)
@@ -433,12 +441,46 @@ impl Outlining<'_> {
                 let scope = el.name_scope;
                 let kids = d.children(el.node);
                 if kids.is_empty()
-                    || !kids
-                        .iter()
-                        .all(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+                    || !kids.iter().all(|&n| {
+                        matches!(
+                            d.kind(n),
+                            NodeKind::Text | NodeKind::Macro | NodeKind::Element
+                        )
+                    })
                 {
                     continue;
                 }
+                // Each element child, a point or a vector (`<point>(7,8,9)</point>`),
+                // in order: a piece of its own, as a reference to it is.
+                let elems: Vec<ElemId> = el
+                    .children
+                    .iter()
+                    .filter_map(|c| match c {
+                        Child::Elem(k) => Some(*k),
+                        _ => None,
+                    })
+                    .collect();
+                let written = kids
+                    .iter()
+                    .filter(|&&n| d.kind(n) == NodeKind::Element)
+                    .count();
+                if elems.len() != written
+                    || elems.iter().any(|&k| {
+                        let ty = self.outlined(t).elems[k.index()].component_type;
+                        !matches!(
+                            ty.text_kind(),
+                            Some(crate::components::TextKind::Coords(..))
+                        ) && !one_coordinate(ty)
+                    })
+                {
+                    continue;
+                }
+                let elem_of: Vec<(NodeId, ElemId)> = kids
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Element)
+                    .zip(elems)
+                    .collect();
                 // A reference as a blank name: one alone is a piece of its
                 // own, and one inside brackets an entry of that piece.
                 const REF: &str = "\u{ff3f}";
@@ -446,6 +488,9 @@ impl Outlining<'_> {
                     .iter()
                     .map(|&n| match d.kind(n) {
                         NodeKind::Text => d.str(n),
+                        // An element is a piece of its own, with no space
+                        // around it written.
+                        NodeKind::Element => " \u{ff3f} ",
                         _ => REF,
                     })
                     .collect();
@@ -459,7 +504,7 @@ impl Outlining<'_> {
                 let mut macros = kids
                     .iter()
                     .copied()
-                    .filter(|&n| d.kind(n) == NodeKind::Macro);
+                    .filter(|&n| matches!(d.kind(n), NodeKind::Macro | NodeKind::Element));
                 let pieces: Vec<(String, Vec<NodeId>)> = pieces
                     .into_iter()
                     .map(|p| {
@@ -473,6 +518,12 @@ impl Outlining<'_> {
                 // coordinate (`$a+1`, #4389).
                 let (mut refs, mut planned, mut spatial) = (Vec::new(), false, false);
                 for (piece, held) in pieces {
+                    // An element child is a piece of its own, or the list is
+                    // left to its planner.
+                    if piece.trim() != REF && held.iter().any(|&n| d.kind(n) == NodeKind::Element) {
+                        planned = true;
+                        break;
+                    }
                     if piece.trim() == REF {
                         refs.extend(held);
                     } else if crate::compile::tuple_dims(&piece) == Some(2) {
@@ -485,6 +536,13 @@ impl Outlining<'_> {
                 if planned {
                     continue;
                 }
+                let refs: Vec<Piece> = refs
+                    .into_iter()
+                    .map(|n| match elem_of.iter().find(|&&(m, _)| m == n) {
+                        Some(&(_, k)) => Piece::Elem(k),
+                        None => Piece::Ref(n),
+                    })
+                    .collect();
                 if spatial || !refs.is_empty() {
                     lists.push((t, x, over, scope, refs, spatial));
                 }
@@ -499,7 +557,10 @@ impl Outlining<'_> {
                 // Each reference a point or a vector.
                 let dims: Option<Vec<bool>> = refs
                     .iter()
-                    .map(|&m| self.other_dims(t, scope, m, 0))
+                    .map(|&m| match m {
+                        Piece::Ref(m) => self.other_dims(t, scope, m, 0),
+                        Piece::Elem(k) => self.elem_other_dims(t, k, 0),
+                    })
                     .collect();
                 if dims.is_some_and(|dims| spatial || dims.contains(&true)) {
                     self.make_over_value(t, x, over);
@@ -565,7 +626,6 @@ impl Outlining<'_> {
 
     /// [`other_dims`](Self::other_dims) of the reference planned as `p`.
     fn other_dims_of(&mut self, t: TemplateId, p: RefId, depth: u8) -> Option<bool> {
-        use crate::components::TextKind;
         const DEEPEST: u8 = 32;
         if depth > DEEPEST {
             return None;
@@ -586,19 +646,30 @@ impl Outlining<'_> {
                 .then_some(over);
         }
         let (rt, e) = self.rd().static_target(&self.ar, t, p)?;
-        let el = &self.outlined(rt).elems[e.index()];
-        let (node, scope, extend, ty) = (el.node, el.name_scope, el.extend, el.component_type);
-        if !matches!(ty.text_kind(), Some(TextKind::Coords(..)))
-            || self.tables[rt.index()].is_box(e)
-        {
-            return None;
-        }
         if plan
             .prop
             .is_some_and(|rp| matches!(rp.sel, PropSel::Parts { list: true, .. }))
             || plan
                 .prop
                 .is_some_and(|rp| rp.sel.parts().len() != crate::limits::MAX_POINT_DIMS)
+        {
+            return None;
+        }
+        self.elem_other_dims(rt, e, depth)
+    }
+
+    /// [`other_dims`](Self::other_dims) of element `e` of template `rt`,
+    /// a point or a vector written so or referred to.
+    fn elem_other_dims(&mut self, rt: TemplateId, e: ElemId, depth: u8) -> Option<bool> {
+        use crate::components::TextKind;
+        let el = &self.outlined(rt).elems[e.index()];
+        let (node, scope, extend, ty) = (el.node, el.name_scope, el.extend, el.component_type);
+        // One value, a math or a number: a point of one coordinate (#4971).
+        if one_coordinate(ty) && !self.tables[rt.index()].is_box(e) {
+            return Some(true);
+        }
+        if !matches!(ty.text_kind(), Some(TextKind::Coords(..)))
+            || self.tables[rt.index()].is_box(e)
         {
             return None;
         }
@@ -2116,4 +2187,15 @@ fn one_content_macro(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
         }
     }
     found
+}
+
+/// Whether an element of type `ty` in a list of points or vectors is one
+/// value, a math or a number, which is an entry of one coordinate
+/// (LISTS-1.2, #4971).
+fn one_coordinate(ty: crate::components::ComponentType) -> bool {
+    use crate::compile::api::ValueKind;
+    matches!(
+        crate::components::PropType::Is(ty).value_kind(),
+        Some(ValueKind::Math | ValueKind::Number)
+    )
 }

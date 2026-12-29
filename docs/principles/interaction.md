@@ -2842,12 +2842,6 @@ expectedFailures:
         ref: "#4120, #5179"
         reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
         fails:
-            - "after the load: b shows"
-            - "after step 1 (click): b shows"
-            - "after step 2 (click): b shows"
-            - 'no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
             - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
@@ -2918,20 +2912,10 @@ expectedFailures:
         ref: "#4106, #5179"
         reason: "a list whose entries come from elsewhere is an arity error as a target; no info at load where a reader could cause it"
         fails:
-            - "after the load: b shows"
-            - "after step 1 (click): b shows"
-            - "after step 2 (click): b shows"
-            - 'no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
             - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
             - 'no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
             - 'no info at "coords=\"$mi\""'
             - 'no info at "coords=\"$mi2\""'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>"'
 ```
 
 ```yaml case
@@ -3059,20 +3043,9 @@ expectedFailures:
         ref: "#4857, #4850, #2989"
         reason: "arithmetic typed is refused, and in a newValue left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
         fails:
-            - 'after step 6 (typeMath): p shows'
-            - 'after step 7 (typeMath): p shows'
-            - 'after step 8 (typeMath): p shows'
-            - 'after step 9 (typeMath): p shows'
-            - 'after step 9 (typeMath): q shows'
-            - 'after step 10 (typeMath): p shows'
-            - 'after step 10 (typeMath): q shows'
-            - 'after step 11 (click): p shows'
             - 'after step 11 (click): q shows'
-            - 'after step 12 (typeMath): p shows'
             - 'after step 12 (typeMath): q shows'
-            - 'after step 13 (typeMath): p shows'
             - 'after step 13 (typeMath): q shows'
-            - 'after step 14 (typeMath): p shows'
             - 'after step 14 (typeMath): q shows'
             - 'after step 15 (typeMath): p shows'
             - 'after step 15 (typeMath): q shows'
@@ -3116,27 +3089,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(2, 2), (3, 4, 5) | (3, 3), (3, 4, 5)" }
-expectedFailures:
-    cells:
-        ref: "#4857, #2989, #4850"
-        reason: "a sum or a multiple of tuples is refused, or a blank in a list input; a list of tags of different dimensions drops a third coordinate; an input bound to the tail takes nothing"
-        fails:
-            - 'after the load: unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 2 (typeMath): t shows'
-            - 'after step 2 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 2 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): unexpected warning cells-dropped-coordinate at "<list name=\"vlc\"><vector>(1,2)</vector><vector>(3,4,5)</vector></list>"'
-            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$vl[1]\" newValue=\"(1,1)+(2,2)\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"iwc\">$vlc</mathInput>"'
-            - 'after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
 ```yaml case
@@ -3223,31 +3175,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 5 (click): b shows'
-            - 'after step 5 (click): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 5 (click): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-            - 'after step 6 (drag): b shows'
-            - 'after step 6 (drag): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 6 (drag): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the actions; an input bound to the entry has a warning at load and takes nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
@@ -3410,11 +3337,6 @@ expectedFailures:
         reason: "the case runner's reference to an entry of the list names nothing in the headless adapter"
         fails:
             - 'after step 1 (drag): Error: "vl[1]" does not resolve: notFound'
-    cells:
-        ref: "#4856"
-        reason: "the drag does nothing"
-        fails:
-            - 'after step 1 (drag): p shows'
 ```
 
 ```yaml case
@@ -3588,28 +3510,6 @@ expectedFailures:
             - 'after step 7 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 8 (typeMath): b shows'
             - 'after step 8 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-    cells:
-        ref: "#4120, #2989"
-        reason: "no error at load at the action; an entry of three components from a math is blank, with an info"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 4 (click): b shows'
-            - 'after step 4 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 6 (reload): b shows'
-            - 'after step 6 (reload): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 7 (typeMath): b shows'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 8 (typeMath): b shows'
-            - 'after step 8 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
 ```
 
 ```yaml case
@@ -3715,28 +3615,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 5 (click): b shows'
-            - 'after step 5 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 6 (drag): b shows'
-            - 'after step 6 (drag): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 7 (reload): b shows'
-            - 'after step 7 (reload): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-            - 'after step 8 (typeMath): b shows'
-            - 'after step 8 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the action; the inputs have a warning at load and take nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1]\" newValue=\"(9,9,9)\"/>"'
@@ -3975,16 +3853,6 @@ expectedFailures:
         fails:
             - 'after step 2 (click): p shows'
             - 'after step 3 (typeMath): p shows'
-    cells:
-        ref: "#4850"
-        reason: "the tail of an entry never takes a change"
-        fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 2 (click): p shows'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
 ```
 
 ```yaml case
@@ -4158,46 +4026,8 @@ expectedFailures:
         ref: "#4106, #5179"
         reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input; no info at load where a reader could cause it"
         fails:
-            - "after the load: b shows"
-            - "after step 1 (click): b shows"
-            - "after step 2 (typeMath): b shows"
-            - "after step 3 (typeMath): b shows"
-            - "after step 4 (typeMath): b shows"
-            - "after step 5 (typeMath): b shows"
-            - "after step 6 (typeMath): b shows"
-            - "after step 7 (typeMath): b shows"
-            - "after step 8 (click): b shows"
-            - "after step 9 (click): b shows"
-            - "after step 10 (click): b shows"
-            - "after step 11 (click): b shows"
-            - "after step 12 (click): b shows"
-            - "after step 13 (click): b shows"
-            - 'no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
             - 'no info at "coords=\"$mPmi\""'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 4 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 5 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 6 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 7 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 8 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 9 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 10 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 11 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 12 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 13 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
 ```
 
 ```yaml case
@@ -4301,23 +4131,6 @@ expectedFailures:
             - 'after step 4 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
             - 'after step 4 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 4 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-    cells:
-        ref: "#4106"
-        reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input"
-        fails:
-            - 'after the load: no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a1\\\" target=\\\"$l1\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"a2\\\" target=\\\"$l2\\\" newValue=\\\"(1,2,3) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b1\\\" target=\\\"$l1\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"b2\\\" target=\\\"$l2\\\" newValue=\\\"(5,6) (1,2,3)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s1\\\" target=\\\"$l1\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<updateValue name=\\\"s2\\\" target=\\\"$l2\\\" newValue=\\\"(7,8) (5,6)\\\"/>\": prop 'target' of <updateValue> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i1\\\">$l1</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - "after the load: unexpected error cells-arity-mismatch at \"<mathInput list name=\\\"i2\\\">$l2</mathInput>\": prop 'expr' of <mathInput> expects 1 cell(s) but the reference supplies 4"
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -4389,22 +4202,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 5 (click): b shows'
-            - 'after step 5 (click): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the action; the inputs have a warning at load and take nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
@@ -4490,22 +4287,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 5 (click): b shows'
-            - 'after step 5 (click): no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the action; the inputs have a warning at load and take nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$S2\" newValue=\"(7,8,9)\"/>"'
@@ -4677,44 +4458,30 @@ expectedFailures:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after the load: no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 1 (click): b shows'
             - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 2 (typeMath): b shows'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 2 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 3 (typeMath): b shows'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 3 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 4 (click): b shows'
             - 'after step 4 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 4 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 4 (click): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 4 (click): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 4 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 5 (typeMath): b shows'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
             - 'after step 6 (typeMath): b shows'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
 ```
 
@@ -4818,65 +4585,14 @@ expectedFailures:
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
     cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the actions; the tail takes no change"
+        ref: "#4850"
+        reason: "the tail of an entry that is a reference to a vector isn't that vector's tail"
         fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
             - 'after step 1 (click): p shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
             - 'after step 2 (click): p shows'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
             - 'after step 3 (click): p shows'
-            - 'after step 3 (click): b shows'
-            - 'after step 3 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
             - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 4 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 4 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 4 (typeMath): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 4 (typeMath): unexpected info doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 4 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
             - 'after step 5 (typeMath): p shows'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-            - "after step 5 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u1Three\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2,3)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 5 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3Three\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
-            - "after step 5 (typeMath): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].tail\\\" newValue=\\\"(1,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 5 (typeMath): unexpected info doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$vl[3].tail\\\" newValue=\\\"(1,1)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
-            - "after step 5 (typeMath): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].tail\\\" newValue=\\\"(1,1,1)\\\"/>\": this <updateValue> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)"
 ```
 
 ```yaml case
@@ -4926,22 +4642,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].head\" newValue=\"(1,1)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"uTwoZero\" target=\"$two[1].head\" newValue=\"(5,5,0)\"/>"'
-    cells:
-        ref: "#4120, #4857"
-        reason: "no error at load at the actions; the sum of two tuples is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$vl[1].head\" newValue=\"(1,2,3)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].head\" newValue=\"(4,4,0)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].head\" newValue=\"(1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (click): v shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].head\" newValue=\"(1,2,3)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].head\" newValue=\"(4,4,0)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].head\" newValue=\"(1,1)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].head\" newValue=\"(1,1,1)\"/>"'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].head\\\" newValue=\\\"(1,1)+(2,2)\\\"/>\": this <updateValue> changes nothing: its target can't take the new value (a list of another count whose entries come from elsewhere, a computed or fixed list, or a value its type can't hold)"
 ```
 
 ```yaml case
@@ -5121,15 +4821,6 @@ steps:
           showsOf:
               - { name: s, shows: "-1 4 1" }
               - { name: p, shows: "(4, -2, 7) (-1, -2, 7) (-1, -2, 7)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "content of one coordinate from a point or a math, beside z, is an arity error"
-        fails:
-            - 'after the load: p shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"A\\\" z=\\\"7\\\">$Q</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"B\\\" z=\\\"7\\\">$Qm</point>\": prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -5189,19 +4880,6 @@ expectedFailures:
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-    cells:
-        ref: "#4120"
-        reason: "no error at load at the actions"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): b shows'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
 ```
 
 ```yaml case
@@ -5249,19 +4927,6 @@ expectedFailures:
             - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-    cells:
-        ref: "#2989, #4120"
-        reason: "a list of tags of different dimensions is an arity error; no error at load at an action"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: k shows'
-            - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>\": prop 'coords' of <pointList> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error cells-boxed-referent at \"<constrainTo>$l</constrainTo>\": '$l' names a component with an error of its own, so this cannot be planned from it"
-            - "after the load: unexpected error doenet-e0064 at \"<point name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<point>` can't be made from `$l[2]` (a `<list>`): that is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -5322,21 +4987,6 @@ expectedFailures:
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-    cells:
-        ref: "#4120, #4856"
-        reason: "no error at load at the actions; the drag does nothing"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): b shows'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 2 (click): p shows'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
 ```
 
 ```yaml case
@@ -5385,19 +5035,6 @@ expectedFailures:
             - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-    cells:
-        ref: "#2989, #4120"
-        reason: "a list of tags of different dimensions is an arity error; no error at load at an action"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: k shows'
-            - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>" quoting ["entry 1"]'
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error cells-boxed-referent at \"<constrainTo>$l</constrainTo>\": '$l' names a component with an error of its own, so this cannot be planned from it"
-            - "after the load: unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-            - 'after step 1 (drag): Error: a <_error> has no part head to drag'
 ```
 
 ```yaml case
@@ -5451,17 +5088,6 @@ expectedFailures:
             - 'after the load: renders l1[2]: it does not resolve'
             - 'after the load: renders l3[2]: it does not resolve'
             - 'after step 1 (drag): Error: "l1[2]" does not resolve: notFound'
-    cells:
-        ref: "#2989, #4856"
-        reason: "a list of tags of different dimensions is an arity error; the drag of a vector of the list does nothing"
-        fails:
-            - 'after the load: p shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l2\\\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>\": prop 'coords' of <pointList> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l4\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 1 (drag): p shows'
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<list name=\\\"l2\\\"><point>(7,8,9)</point><point>(1,1)</point><point>2</point></list>\": prop 'coords' of <pointList> expects 2 cell(s) but the reference supplies 1"
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<list name=\\\"l4\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 2 (drag): Error: "l2[2]" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -5532,20 +5158,6 @@ steps:
           showsOf:
               - { name: p, shows: "(2, 9) 4" }
               - { name: pv, shows: "(2, 9) (2, 9, 7) (2, 9, 7) (4, 6, 7) (6, 9) (2, 9)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "content of one coordinate from a point, beside z, is an arity error"
-        fails:
-            - 'after the load: pv shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<vector name=\\\"v4\\\" z=\\\"7\\\">$Q1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 1 (drag): pv shows'
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<vector name=\\\"v4\\\" z=\\\"7\\\">$Q1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 2 (drag): pv shows'
-            - "after step 2 (drag): unexpected error cells-arity-mismatch at \"<vector name=\\\"v4\\\" z=\\\"7\\\">$Q1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 3 (drag): pv shows'
-            - "after step 3 (drag): unexpected error cells-arity-mismatch at \"<vector name=\\\"v4\\\" z=\\\"7\\\">$Q1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 4 (drag): Error: a <_error> has no part head to drag'
 ```
 
 ```yaml case
@@ -5578,14 +5190,6 @@ steps:
           showsOf:
               - { name: p, shows: "4 (3,5)" }
               - { name: pv, shows: "(4, 6, 7) (3, 5, 7)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "content of one coordinate from a math, beside z, is an arity error"
-        fails:
-            - 'after the load: pv shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<vector name=\\\"v1\\\" z=\\\"7\\\">$m1</vector>\": prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1"
-            - 'after step 1 (drag): Error: a <_error> has no part head to drag'
 ```
 
 ```yaml case
@@ -7099,16 +6703,6 @@ steps:
               r3[1].P: { coords: [6, 1] }
               r3[2].P: { coords: [7, 8] }
               r3[3].P: { coords: [8, 1] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 2 (drag): p shows'
-            - 'after step 2 (drag): renders r2[1].P: coords is'
-            - 'after step 2 (drag): renders r2[2].P: coords is'
-            - 'after step 2 (drag): renders r2[3].P: coords is'
-            - 'after step 3 (drag): p shows'
 ```
 
 ```yaml case
@@ -7147,14 +6741,17 @@ steps:
               - { name: q3, shows: "1 + 6, 2 + 6, 3 + 6" }
 expectedFailures:
     cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        ref: "#5164"
+        reason: "an input bound to a sequence value plus another under fixed=\"false\" has a warning the case doesn't list: the values match"
         fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): q1 shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 2 (typeMath): q2 shows'
-            - 'after step 3 (typeMath): p shows'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
+            - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
+            - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back
@@ -9849,11 +9446,6 @@ steps:
     - { do: drag, name: free, to: [2, 3], expect: { renders: { free: { coords: [2, 3] } } } }
 expectedFailures:
     js:
-        ref: "#4775"
-        reason: "a drag moves the point, losing its coordinate that isn't a number"
-        fails:
-            - "after step 1 (drag): p shows"
-    cells:
         ref: "#4775"
         reason: "a drag moves the point, losing its coordinate that isn't a number"
         fails:

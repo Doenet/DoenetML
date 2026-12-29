@@ -712,6 +712,10 @@ fn loop_references(
         .filter(|p| p.node != NodeId::NONE)
         .map(|p| (p.node, p))
         .collect();
+    // Whether template `t` has element `x`. A macro planned in several
+    // templates (an option of a select, each copy of it) has one plan
+    // here, which may be another's: none where it names past its rows.
+    let has = |t: TemplateId, x: ElemId| x.index() < tpls[t.index()].outlined.elems.len();
     // The element plan `p`, read from template `t`, names: the last
     // element step, in the template `p.hops` levels up.
     let target = |t: TemplateId, p: &RefPlan| -> Option<(TemplateId, ElemId)> {
@@ -726,6 +730,7 @@ fn loop_references(
             Step::Elem(x) => Some((at, *x)),
             _ => None,
         }
+        .filter(|&(at, x)| has(at, x))
     };
     // The element whose entry or item plan `p` names by an index
     // (`$a[1]` of a sequence): asked where no path names an element on
@@ -741,6 +746,7 @@ fn loop_references(
             Step::Elem(x) => Some((at, *x)),
             _ => None,
         }
+        .filter(|&(at, x)| has(at, x))
     };
     // The source in document order (an element's attributes, then its
     // children), and the elements a `<moduleAttributes>` declares.
@@ -779,8 +785,38 @@ fn loop_references(
         .iter()
         .flat_map(|tpl| tpl.view().rows().map(|r| r.node))
         .collect();
+    // Whether element `x` of template `t` holds an element on the loop: in
+    // what it holds, or in a template made inside it (a repeat's
+    // iterations, a choice's cases). Asked where no path names an element
+    // on the loop itself (`<math extend="$g"/>` of a group holding the
+    // next on the loop, #5013).
+    let holds_member = |t: TemplateId, x: ElemId| -> bool {
+        let mut todo = vec![(t, x)];
+        let mut seen: crate::fx::HashSet<(TemplateId, ElemId)> = Default::default();
+        while let Some((u, y)) = todo.pop() {
+            if !seen.insert((u, y)) {
+                continue;
+            }
+            if (u, y) != (t, x) && elems.binary_search(&(u, y)).is_ok() {
+                return true;
+            }
+            for k in &tpls[u.index()].row(y).children {
+                if let Child::Elem(k) = *k {
+                    todo.push((u, k));
+                }
+            }
+            for v in TemplateId::below(tpls.len()) {
+                if tpls[v.index()].parent == Some((u, y)) {
+                    let n = tpls[v.index()].view().rows().count();
+                    todo.extend(ElemId::below(n).map(|k| (v, k)));
+                }
+            }
+        }
+        false
+    };
     let mut marks: Vec<(bool, NodeId)> = Vec::new();
     let mut by_index: Vec<(bool, NodeId, NodeId)> = Vec::new();
+    let mut by_holder: Vec<(bool, NodeId, NodeId)> = Vec::new();
     // The member elements each mark is written on.
     let mut holders: Vec<(bool, NodeId)> = Vec::new();
     let mut boxes = Vec::new();
@@ -824,6 +860,13 @@ fn loop_references(
                     .flat_map(|&k| d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied())),
             )
             .collect();
+        // A reference that makes the element (`extend`, `copy`) is
+        // marked at the element, the tag it makes (DIAGNOSTICS-2.5, #5013).
+        let makes: Vec<NodeId> = ["extend", "copy"]
+            .into_iter()
+            .filter_map(|name| d.attr_peek(node, name))
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .collect();
         for m in written {
             if d.kind(m) != crate::dast::NodeKind::Macro {
                 continue;
@@ -832,12 +875,20 @@ fn loop_references(
             if let Some(x) = target(t, p)
                 && elems.binary_search(&x).is_ok()
             {
-                marks.push((declared(x), m));
+                let at = if makes.contains(&m) { node } else { m };
+                marks.push((declared(x), at));
                 holders.push((declared(x), node));
             } else if let Some(x) = indexed(t, p)
                 && elems.binary_search(&x).is_ok()
             {
                 by_index.push((declared(x), m, node));
+            } else if let Some(x) = target(t, p).or_else(|| indexed(t, p))
+                && holds_member(x.0, x.1)
+            {
+                // Through a conditional's case too (`<math extend="$c2"/>`
+                // of one whose case holds the next on the loop, #5013).
+                let at = if makes.contains(&m) { node } else { m };
+                by_holder.push((declared(x), at, node));
             }
             // An index on the loop (`$l[$i]` in `i`): an error at it and at
             // the reference it is written in (NAMES-1.7).
@@ -857,6 +908,12 @@ fn loop_references(
     }
     if marks.is_empty() {
         for (declared, m, node) in by_index {
+            marks.push((declared, m));
+            holders.push((declared, node));
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in by_holder {
             marks.push((declared, m));
             holders.push((declared, node));
         }

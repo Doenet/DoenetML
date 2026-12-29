@@ -87,10 +87,16 @@ pub(crate) enum VKind {
         step: f64,
         num_to_select: u32,
         with_replacement: bool,
+        /// For a `<selectPrimeNumbers>`, the range (`from`, `to`) whose
+        /// primes are the sequence, `from` and `step` then unused.
+        primes: Option<(f64, f64)>,
     },
     /// A `<shuffle>` of `n` components, or a `<choiceInput shuffleOrder>`
     /// of `n` choices of which `shuffled` are shuffled.
     Shuffle { n: u32, shuffled: u32 },
+    /// A `<matching>`: an order of its `premises` and one of its
+    /// `responses`, each drawn (`matching.order`).
+    Matching { premises: u32, responses: u32 },
     /// A section with a `<variantControl>`, or the document.
     Section(Box<SectionVariants>),
 }
@@ -269,7 +275,12 @@ impl Variants {
 
     /// `getUniqueVariant` of a section or the document with its variants
     /// `v`, at variant `index`.
-    fn unique_of_section(&self, k: usize, v: &SectionVariants, index: u64) -> Option<Desired> {
+    pub(crate) fn unique_of_section(
+        &self,
+        k: usize,
+        v: &SectionVariants,
+        index: u64,
+    ) -> Option<Desired> {
         let unique = *v.unique_indices.get(index as usize - 1)?;
         if !v.unique {
             return Some(Desired {
@@ -355,6 +366,42 @@ impl Variants {
                 num_to_select,
                 with_replacement,
             } => self.unique_of_select(k, index, *num_to_select, *with_replacement),
+            VKind::Matching {
+                premises,
+                responses,
+            } => {
+                // As the current core's `Matching.getUniqueVariant`: the
+                // last digit the two orders, the premises' the higher.
+                let kids = &node.children;
+                let (n, m) = (*premises as u64, *responses as u64);
+                let mut counts: Vec<u64> = kids
+                    .iter()
+                    .map(|&c| self.nodes[c].count.map(|n| n as u64))
+                    .collect::<Option<_>>()?;
+                counts.push(factorial(n).saturating_mul(factorial(m)));
+                let mut combo = enumerate_combinations(&counts, index as usize)
+                    .into_iter()
+                    .nth(index as usize - 1)?;
+                let perm = combo.pop()?;
+                let fm = factorial(m);
+                let mut indices = nth_permutation(n as usize, perm / fm + 1);
+                indices.extend(nth_permutation(m as usize, perm % fm + 1));
+                let mut subvariants = Vec::with_capacity(kids.len());
+                let mut nontrivial = false;
+                for (&c, i) in kids.iter().zip(combo) {
+                    if self.nodes[c].count? > 1.0 {
+                        subvariants.push(self.unique(c, i + 1)?);
+                        nontrivial = true;
+                    } else {
+                        subvariants.push(Desired::default());
+                    }
+                }
+                Some(Desired {
+                    indices: Some(indices),
+                    subvariants: if nontrivial { subvariants } else { Vec::new() },
+                    ..Desired::default()
+                })
+            }
             VKind::Shuffle { n: _, shuffled } => {
                 let kids = &node.children;
                 let mut counts: Vec<u64> = kids
@@ -507,8 +554,9 @@ fn splitmix(x: u64) -> u64 {
     z ^ (z >> 31)
 }
 
+/// `n!`, saturating at `u64::MAX`: past every count that is enumerated.
 fn factorial(n: u64) -> u64 {
-    (2..=n).product::<u64>().max(1)
+    (2..=n).fold(1u64, u64::saturating_mul)
 }
 
 /// The `index`-th (from 1) permutation of `1..=n` in the order the current
@@ -684,15 +732,23 @@ fn count_options(by_item: &[f64], n_items: u32) -> f64 {
 struct Analysis<'a> {
     rd: Reader<'a>,
     settled: &'a Settled,
+    /// The selections whose parameters a planner found unusable, which
+    /// draw nothing ([`crate::compile::Attempt::draws_nothing`]).
+    draws_nothing: &'a HashSet<NodeId>,
     out: Variants,
 }
 
 /// The document's variants, from outlining's elements. Reads (and so
 /// accepts) every `<variantControl>`'s attributes.
-pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
+pub(in crate::compile) fn analyze(
+    dast: &Dast,
+    settled: &Settled,
+    draws_nothing: &HashSet<NodeId>,
+) -> Variants {
     let mut a = Analysis {
         rd: Reader::new(dast, settled),
         settled,
+        draws_nothing,
         out: Variants::default(),
     };
     let t0 = TemplateId::new(0);
@@ -703,6 +759,25 @@ pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
             if el.component_type.creates_variants() == Some(VariantDecl::Control)
                 && el.node != NodeId::NONE
             {
+                if a.made_from(el.node) {
+                    // One error at the tag, and the whole of it, the
+                    // attributes written on it with it, is ignored
+                    // (variantControl.written-out).
+                    a.out.diagnostics.push(crate::Diagnostic {
+                        kind: crate::DiagnosticKind::Error,
+                        level: None,
+                        code: "doenet-e0088",
+                        message: "A `<variantControl>` can't be made with `extend`, `copy` or `copyWithState`. A document's variants are decided before any reference in it can be read. Write the attributes on the `<variantControl>` itself.".to_string(),
+                        node: Some(el.node),
+                        args: Default::default(),
+                        attribute: None,
+                    });
+                    let d = a.rd.dast;
+                    for at in d.attrs(el.node) {
+                        let _ = d.attr(el.node, d.attr_name(at));
+                    }
+                    continue;
+                }
                 let _ = a.control(el.node);
                 let found = a.control_diagnostics(el.node);
                 a.out.diagnostics.extend(found);
@@ -890,16 +965,41 @@ impl<'a> Analysis<'a> {
     /// literal.
     fn words(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
         let a = self.rd.dast.attr(n, name)?;
-        let text = self.rd.attr_text(a)?;
+        let text = self.beside_refs(a)?;
         Some(text.split_whitespace().map(str::to_string).collect())
     }
 
+    /// The text of `<variantControl>` attribute `a` with each reference in
+    /// it ignored, as a space: what is written beside one is kept
+    /// (CHOICES-2.9). Always some: the `Option` is to read as `attr_text`.
+    fn beside_refs(&self, a: crate::dast::AttrId) -> Option<String> {
+        let d = self.rd.dast;
+        let mut s = String::new();
+        for &c in d.attr_children(a) {
+            match d.kind(c) {
+                crate::dast::NodeKind::Text => s.push_str(d.str(c)),
+                crate::dast::NodeKind::Macro | crate::dast::NodeKind::Element => s.push(' '),
+                crate::dast::NodeKind::Other => {}
+            }
+        }
+        Some(s)
+    }
+
+    /// The entries of attribute `name` of `n`, split as a list's text is
+    /// (LISTS-1.6: at commas where there is one, else at spaces); None
+    /// when absent or not literal.
+    fn list(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
+        let a = self.rd.dast.attr(n, name)?;
+        let text = self.beside_refs(a)?;
+        Some(crate::components::values::list::split_pieces(&text))
+    }
+
     /// The variant names `variantsToInclude` or `variantsToExclude` of the
-    /// element at `n` lists, between spaces or commas, as the current
-    /// core's (`a, c, d`).
+    /// element at `n` lists, between commas where there is one, else
+    /// between spaces (`a, c, d`; LISTS-1.6).
     fn listed_names(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
         let a = self.rd.dast.attr(n, name)?;
-        let text = self.rd.attr_text(a)?;
+        let text = self.beside_refs(a)?;
         Some(split_names(&text))
     }
 
@@ -938,16 +1038,16 @@ impl<'a> Analysis<'a> {
             }
         }
         if let Some(a) = d.attr_peek(n, "variantNames")
-            && let Some(text) = self.rd.attr_text(a)
+            && let Some(text) = self.beside_refs(a)
         {
             let mut seen: Vec<String> = Vec::new();
             let mut repeated: Vec<String> = Vec::new();
-            for w in text.split_whitespace() {
+            for w in crate::components::values::list::split_pieces(&text) {
                 let lower = w.to_lowercase();
                 if !seen.contains(&lower) {
                     seen.push(lower);
                 } else if !repeated.iter().any(|r| r.to_lowercase() == lower) {
-                    repeated.push(w.to_string());
+                    repeated.push(w);
                 }
             }
             if !repeated.is_empty() {
@@ -970,6 +1070,37 @@ impl<'a> Analysis<'a> {
                 ));
             }
         }
+        // A `numVariants` that is no number is an error at it, and one
+        // that is empty a warning; each is read as not written
+        // (ATTRIBUTES-1.1, DIAGNOSTICS-2.8, #5053, #5055, #5065). Written
+        // with no value, it is `true`, no number.
+        if let Some(a) = d.attr_peek(n, "numVariants")
+            && let Some(text) = self.beside_refs(a)
+        {
+            let name = d.attr_name(a);
+            let value = text.trim();
+            if value.is_empty() {
+                // A reference alone has its error.
+                if self.rd.attr_text(a).is_some() {
+                    out.push(crate::Diagnostic {
+                        kind: crate::DiagnosticKind::Warning,
+                        ..error(
+                            name,
+                            "doenet-w0277",
+                            format!("The `{name}` attribute is empty, so it is read as not written. Write a value, or remove the attribute."),
+                            &[("attribute", name.to_string())],
+                        )
+                    });
+                }
+            } else if num_variants_number(value).is_none() {
+                out.push(error(
+                    name,
+                    "doenet-e0089",
+                    format!("The `{name}` attribute needs a number, and `{value}` isn't one, so the attribute is ignored. Write a number, or remove the attribute."),
+                    &[("attribute", name.to_string()), ("value", value.to_string())],
+                ));
+            }
+        }
         if let Some(a) = d.attr_peek(n, "variantsToInclude")
             && self.rd.attr_text(a).is_some_and(|t| t.trim().is_empty())
         {
@@ -980,6 +1111,105 @@ impl<'a> Analysis<'a> {
                 format!("The `{name}` attribute is empty, and it needs a value. Write one, as `{name}=\"…\"`, or remove the attribute."),
                 &[("attribute", name.to_string())],
             ));
+        }
+        out
+    }
+
+    /// The warnings at what the `<variantControl>` at `n` writes that is
+    /// changed or not used, its section's variants being `variants`
+    /// (#5059): a `numVariants` past 1 to 1000
+    /// (`variantControl.num-variants-limits`), names past the variants
+    /// there are (`variantControl.names`), and `seeds` where the variants
+    /// are unique or too few to follow (`variantControl.seeds`). Each is
+    /// decided from what is written alone, at compile.
+    fn limit_diagnostics(
+        &self,
+        n: NodeId,
+        control: &Control,
+        variants: &SectionVariants,
+    ) -> Vec<crate::Diagnostic> {
+        let d = self.rd.dast;
+        let warning = |attribute: &str,
+                       code: &'static str,
+                       message: String,
+                       args: Vec<(&'static str, String)>| crate::Diagnostic {
+            kind: crate::DiagnosticKind::Warning,
+            level: None,
+            code,
+            message,
+            node: Some(n),
+            args: crate::diagnostics::texts(args),
+            attribute: Some(attribute.to_string()),
+        };
+        let plural =
+            |k: usize, one: &str, many: String| if k == 1 { one.to_string() } else { many };
+        let mut out = Vec::new();
+        if let Some(v) = control.num_variants.filter(|v| v.is_finite()) {
+            let rounded = (v + 0.5).floor();
+            if !(1.0..=1000.0).contains(&rounded)
+                && let Some(a) = d.attr_peek(n, "numVariants")
+            {
+                let value = self.beside_refs(a).unwrap_or_default().trim().to_string();
+                let num = rounded.clamp(1.0, 1000.0);
+                out.push(warning(
+                    d.attr_name(a),
+                    "doenet-w0273",
+                    format!("`numVariants` is {value}, but a document has from 1 to 1000 variants, so it has {num}."),
+                    vec![("value", value.clone()), ("numVariants", num.to_string())],
+                ));
+            }
+        }
+        let names = control.variant_names.as_deref().unwrap_or_default();
+        if names.len() > variants.available
+            && let Some(a) = d.attr_peek(n, "variantNames")
+        {
+            let unused: Vec<String> = names[variants.available..]
+                .iter()
+                .map(|x| format!("`{x}`"))
+                .collect();
+            let listed = match unused.as_slice() {
+                [one] => one.clone(),
+                [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                [] => unreachable!(),
+            };
+            let k = variants.available;
+            out.push(warning(
+                d.attr_name(a),
+                "doenet-w0274",
+                format!(
+                    "`variantNames` names more variants than there are, so these names are not used: {listed}. There {}.",
+                    plural(k, "is one variant", format!("are {k} variants")),
+                ),
+                vec![
+                    ("names", listed.clone()),
+                    ("count", unused.len().to_string()),
+                    ("numVariants", k.to_string()),
+                ],
+            ));
+        }
+        if let Some(a) = d.attr_peek(n, "seeds") {
+            let given = control.seeds.as_ref().map_or(0, Vec::len);
+            let needed = variants.all_names.len();
+            if variants.unique {
+                out.push(warning(
+                    d.attr_name(a),
+                    "doenet-w0275",
+                    "`seeds` has no effect: the variants are unique, each a combination of the selections rather than a draw from a seed. To draw each variant from its seed, write `uniqueVariants=\"false\"`.".to_string(),
+                    Vec::new(),
+                ));
+            } else if given < needed && self.rd.attr_text(a).is_some() {
+                // With a reference among them, the error at it is enough.
+                out.push(warning(
+                    d.attr_name(a),
+                    "doenet-w0276",
+                    format!(
+                        "`seeds` lists {}, but there {}, so none is used. Write a seed for each variant.",
+                        plural(given, "one seed", format!("{given} seeds")),
+                        plural(needed, "is one variant", format!("are {needed} variants")),
+                    ),
+                    vec![("given", given.to_string()), ("numVariants", needed.to_string())],
+                ));
+            }
         }
         out
     }
@@ -997,9 +1227,10 @@ impl<'a> Analysis<'a> {
         let available = &variants.all_names[..variants.available];
         // Each as its author wrote it.
         let as_written = |names: &str| -> Vec<String> {
-            (d.attr_peek(n, names).and_then(|a| self.rd.attr_text(a)))
+            (d.attr_peek(n, names).and_then(|a| self.beside_refs(a)))
                 .map(|t| match names {
                     "variantsToInclude" | "variantsToExclude" => split_names(&t),
+                    "variantNames" => crate::components::values::list::split_pieces(&t),
                     _ => t.split_whitespace().map(str::to_string).collect(),
                 })
                 .unwrap_or_default()
@@ -1111,8 +1342,8 @@ impl<'a> Analysis<'a> {
         let d = self.rd.dast;
         let num_variants = d
             .attr(n, "numVariants")
-            .and_then(|a| self.rd.attr_text(a))
-            .and_then(|t| t.trim().parse::<f64>().ok());
+            .and_then(|a| self.beside_refs(a))
+            .and_then(|t| num_variants_number(&t));
         let unique = d.attr(n, "uniqueVariants").map(|a| {
             let text = self.rd.attr_text(a).unwrap_or_default();
             let text = text.trim();
@@ -1123,7 +1354,7 @@ impl<'a> Analysis<'a> {
             num_variants,
             // A repeated name is kept where it is first written.
             variant_names: self
-                .words(n, "variantNames")
+                .list(n, "variantNames")
                 .map(lower)
                 .map(|v: Vec<String>| {
                     let mut kept: Vec<String> = Vec::new();
@@ -1145,10 +1376,23 @@ impl<'a> Analysis<'a> {
         }
     }
 
-    /// The `<variantControl>` child of element `(t, e)`, if any.
+    /// Whether the `<variantControl>` at `n` is made from another, with
+    /// `extend`, `copy` or `copyWithState`: an error, and ignored
+    /// (variantControl.written-out).
+    fn made_from(&self, n: NodeId) -> bool {
+        self.rd.dast.attr_peek(n, "extend").is_some()
+    }
+
+    /// The `<variantControl>` child of element `(t, e)` written out, if
+    /// any: one made from another is passed over.
     fn control_child(&self, t: TemplateId, e: ElemId) -> Option<NodeId> {
         self.elem(t, e).children.iter().find_map(|c| match c {
-            Child::Elem(k) if self.is(t, *k, VariantDecl::Control) => Some(self.elem(t, *k).node),
+            Child::Elem(k)
+                if self.is(t, *k, VariantDecl::Control)
+                    && !self.made_from(self.elem(t, *k).node) =>
+            {
+                Some(self.elem(t, *k).node)
+            }
             _ => None,
         })
     }
@@ -1232,6 +1476,25 @@ impl<'a> Analysis<'a> {
         }
         let d = self.rd.dast;
         use VariantDecl as V;
+        // A selection of nothing, its `numToSelect` a literal 0 or less,
+        // adds no variants and stops no count, whatever else it holds or
+        // reads, in error or not (CHOICES-2.10, #5049). Options that name
+        // variants are checked first: at 0 they are always in error.
+        let names_variants = |n: NodeId| {
+            d.children(n).iter().any(|&o| {
+                d.kind(o) == NodeKind::Element && d.attr_peek(o, "selectForVariants").is_some()
+            })
+        };
+        let checked_first = !el.component_type.plays(Role::Refused) && names_variants(n);
+        if !checked_first
+            && matches!(
+                ComponentType::from_tag(d.str(n)).and_then(ComponentType::creates_variants),
+                Some(V::Select | V::Sequence | V::Primes | V::Uncounted(_))
+            )
+            && (self.selects_none(n) || self.draws_nothing.contains(&n))
+        {
+            return Some(self.none_selected(t, e));
+        }
         // A select boxed for an error (a cycle through its count, #4346)
         // still can't count its selections when they are given by no
         // literal: the info is the current core's, beside the error
@@ -1248,6 +1511,29 @@ impl<'a> Analysis<'a> {
                 self.stop_info(n, Stop::not_literal("numToSelect"));
             } else if not_literal("withReplacement") {
                 self.stop_info(n, Stop::not_literal("withReplacement"));
+            }
+            // Options that pick by variant or by weight can't be counted
+            // in error either, as without one; the error says enough, so
+            // no info (select.option-select-for-variants). One that
+            // selects none adds no variants all the same (CHOICES-2.10).
+            let none = d
+                .attr_peek(n, "numToSelect")
+                .and_then(|a| self.rd.attr_text(a))
+                .is_some_and(|t| t.trim().parse::<f64>().is_ok_and(|v| v == 0.0));
+            let weighted = !none
+                && d.children(n).iter().any(|&o| {
+                    d.kind(o) == NodeKind::Element
+                        && (d.attr_peek(o, "selectForVariants").is_some()
+                            || d.attr_peek(o, "selectWeight").is_some())
+                });
+            if weighted {
+                return Some(self.push(VNode {
+                    node: NodeId::NONE,
+                    at: (t, e),
+                    kind: VKind::Product,
+                    children: Vec::new(),
+                    count: None,
+                }));
             }
         }
         // What its type is to the variants: its definition says (ADR 0038).
@@ -1291,6 +1577,7 @@ impl<'a> Analysis<'a> {
                 self.opaque((t, e), under)
             }
             V::Sequence => self.sequence(t, e),
+            V::Primes => self.primes(t, e),
             V::Uncounted(stops) => {
                 if let Some(stop) = self.uncounted_stop(n, stops) {
                     self.stop_info(n, stop);
@@ -1345,8 +1632,20 @@ impl<'a> Analysis<'a> {
                 });
                 let simple = !written && kids.iter().all(one);
                 let n_comps = kids.iter().filter(|c| matches!(c, Child::Elem(_))).count() as u32;
+                // Items written as text alone are as many as its pieces,
+                // as a list's text splits (#5068).
+                let text_items = (d.children(n).iter())
+                    .all(|&k| d.kind(k) == NodeKind::Text)
+                    .then(|| {
+                        let text: String = d.children(n).iter().map(|&k| d.str(k)).collect();
+                        crate::components::values::list::split_pieces(&text).len() as u32
+                    });
+                let items = match text_items {
+                    Some(k) => Some((k, k)),
+                    None => simple.then_some((n_comps, n_comps)),
+                };
                 let under = self.gather(t, &kids);
-                self.shuffle((t, e), under, simple.then_some((n_comps, n_comps)))
+                self.shuffle((t, e), under, items)
             }
             V::ChoiceInput => {
                 let kids = el.children.clone();
@@ -1359,8 +1658,15 @@ impl<'a> Analysis<'a> {
                     .iter()
                     .filter(|c| matches!(c, Child::Elem(k) if self.is(t, *k, V::Choice)))
                     .count() as u32;
+                // Beside the choices, only what makes none: a label, a
+                // short description (#5069).
                 let simple = kids.iter().all(|c| match c {
-                    Child::Elem(k) => self.is(t, *k, V::Choice),
+                    Child::Elem(k) => {
+                        let el = self.elem(t, *k);
+                        self.is(t, *k, V::Choice)
+                            || el.component_type.creates_variants().is_none()
+                                && el.node != NodeId::NONE
+                    }
                     Child::Text(s) => d.strings.get(*s).trim().is_empty(),
                     Child::Macro(_) => false,
                 });
@@ -1371,6 +1677,56 @@ impl<'a> Analysis<'a> {
                 };
                 self.shuffle((t, e), under, simple.then_some((n_choices, shuffled)))
             }
+            V::Arranged(crate::components::Arrangement {
+                item,
+                group,
+                shuffle_attr,
+                fixed_first,
+                second,
+            }) => {
+                let kids = el.children.clone();
+                let under = self.gather(t, &kids);
+                // Shuffled unless the attribute says false; one that holds
+                // a reference isn't counted.
+                let shuffled = match shuffle_attr
+                    .and_then(|attr| d.attr_peek(n, attr))
+                    .map(|a| self.rd.attr_text(a))
+                {
+                    None => Some(true),
+                    Some(None) => None,
+                    Some(Some(text)) => Some(!text.trim().eq_ignore_ascii_case("false")),
+                };
+                if shuffled == Some(false) {
+                    return Some(self.product((t, e), under));
+                }
+                let items = shuffled.and_then(|_| self.arranged_items(t, &kids, item, group, true));
+                match second {
+                    None => {
+                        // The first kept first: the rest shuffled. A mode
+                        // from a reference isn't counted.
+                        let first = match fixed_first
+                            .and_then(|(attr, _)| d.attr_peek(n, attr))
+                            .map(|a| self.rd.attr_text(a))
+                        {
+                            None => Some(false),
+                            Some(None) => None,
+                            Some(Some(text)) => Some(
+                                fixed_first
+                                    .is_some_and(|(_, v)| text.trim().eq_ignore_ascii_case(v)),
+                            ),
+                        };
+                        let items = items
+                            .zip(first)
+                            .map(|(k, first)| (k, if first { k.saturating_sub(1) } else { k }));
+                        self.shuffle((t, e), under, items)
+                    }
+                    Some(second) => {
+                        let seconds =
+                            items.and_then(|_| self.arranged_items(t, &kids, second, group, true));
+                        self.matching((t, e), under, items.zip(seconds))
+                    }
+                }
+            }
             V::Section | V::Document => self.section(t, e)?,
             V::Product => {
                 let kids = el.children.clone();
@@ -1380,6 +1736,40 @@ impl<'a> Analysis<'a> {
             // Read where they sit, no variant component.
             V::Control | V::Choice => return None,
         })
+    }
+
+    /// How many `item`s a `<cardSort>` or a `<parsons>` holds among
+    /// `children` of template `t`, those inside a `group` too (at the top
+    /// only); None where something there may make items, so they can't be
+    /// counted from what is written (a reference, a repeat, a select).
+    fn arranged_items(
+        &self,
+        t: TemplateId,
+        children: &[Child],
+        item: ComponentType,
+        group: ComponentType,
+        top: bool,
+    ) -> Option<u32> {
+        let mut count = 0;
+        for c in children {
+            match c {
+                Child::Text(_) => {}
+                Child::Macro(_) => return None,
+                Child::Elem(k) => {
+                    let el = self.elem(t, *k);
+                    let ty = el.component_type;
+                    if ty == item {
+                        count += 1;
+                    } else if top && ty == group {
+                        let kids = el.children.clone();
+                        count += self.arranged_items(t, &kids, item, group, false)?;
+                    } else if ty.creates_variants().is_some() || el.node == NodeId::NONE {
+                        return None;
+                    }
+                }
+            }
+        }
+        Some(count)
     }
 
     /// Whether the element at `(t, e)` is `decl` to the variants.
@@ -1412,11 +1802,68 @@ impl<'a> Analysis<'a> {
         })
     }
 
+    /// A matching of `premises` and `responses`, each shuffled, with the
+    /// components `under` it: none counted when either can't be.
+    fn matching(
+        &mut self,
+        at: (TemplateId, ElemId),
+        under: Vec<usize>,
+        items: Option<(u32, u32)>,
+    ) -> usize {
+        let product = under
+            .iter()
+            .try_fold(1.0, |a, &k| self.out.nodes[k].count.map(|c| a * c));
+        let count = match (items, product) {
+            (Some((n, m)), Some(p)) => {
+                Some(p * factorial(n as u64).saturating_mul(factorial(m as u64)) as f64)
+                    .filter(|&v| v > 0.0)
+            }
+            _ => None,
+        };
+        let (premises, responses) = items.unwrap_or((0, 0));
+        self.push(VNode {
+            node: NodeId::NONE,
+            at,
+            kind: VKind::Matching {
+                premises,
+                responses,
+            },
+            children: under,
+            count,
+        })
+    }
+
     /// A select: one product node per option.
+    /// Whether the selection at `n` writes a `numToSelect` that is a
+    /// literal whole number of 0 or less: it selects nothing.
+    fn selects_none(&self, n: NodeId) -> bool {
+        self.rd
+            .dast
+            .attr_peek(n, "numToSelect")
+            .and_then(|a| self.rd.attr_text(a))
+            .and_then(|t| t.trim().parse::<f64>().ok())
+            .is_some_and(|v| v <= 0.0 && v.fract() == 0.0)
+    }
+
+    /// The node of a selection of nothing at `(t, e)`: one combination.
+    fn none_selected(&mut self, t: TemplateId, e: ElemId) -> usize {
+        self.push(VNode {
+            node: NodeId::NONE,
+            at: (t, e),
+            kind: VKind::Product,
+            children: Vec::new(),
+            count: Some(1.0),
+        })
+    }
+
     fn select(&mut self, t: TemplateId, e: ElemId, cid: ChoiceId) -> usize {
         let def = &self.settled.choices[cid.index()];
         let n = self.elem(t, e).node;
         let d = self.rd.dast;
+        // One made from a select of nothing selects nothing too.
+        if d.attr_peek(n, "numToSelect").is_none() && def.num_to_select == Some(0) {
+            return self.none_selected(t, e);
+        }
         let branches = def.branches.clone();
         let weighted = def.weights.iter().any(|&w| w != 1.0) || !def.for_variants.is_empty();
         // Literal `numToSelect` and `withReplacement` only, its own or
@@ -1512,6 +1959,28 @@ impl<'a> Analysis<'a> {
     fn sequence(&mut self, t: TemplateId, e: ElemId) -> usize {
         let n = self.elem(t, e).node;
         let counted = self.sequence_count(n);
+        self.sequence_node(t, e, counted, None)
+    }
+
+    /// A selection of primes, its parameters literal, as one from the
+    /// sequence of the primes in its range (`SelectPrimeNumbers.js`).
+    fn primes(&mut self, t: TemplateId, e: ElemId) -> usize {
+        let n = self.elem(t, e).node;
+        let counted = self.primes_count(n);
+        let range = counted.as_ref().ok().map(|c| (c.4, c.5));
+        self.sequence_node(t, e, counted, range)
+    }
+
+    /// The node of a selection from a sequence counted as `counted`, of
+    /// the primes in `primes` if given.
+    fn sequence_node(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        counted: std::result::Result<SequenceCount, Option<Stop>>,
+        primes: Option<(f64, f64)>,
+    ) -> usize {
+        let n = self.elem(t, e).node;
         if let Err(Some(stop)) = counted {
             self.stop_info(n, stop);
         }
@@ -1541,6 +2010,7 @@ impl<'a> Analysis<'a> {
                         step,
                         num_to_select,
                         with_replacement,
+                        primes,
                     },
                     Some(count).filter(|&v| v > 0.0),
                 )
@@ -1567,23 +2037,6 @@ impl<'a> Analysis<'a> {
                 .is_some_and(|a| self.rd.attr_text(a).is_none())
         };
         match stops {
-            S::Parameters => {
-                if not_literal("numToSelect") {
-                    return Some(Stop::not_literal("numToSelect"));
-                }
-                for name in ["from", "to"] {
-                    if not_literal(name) {
-                        return Some(Stop::not_literal(name));
-                    }
-                }
-                if d.attr_peek(n, "excludeCombinations").is_some() {
-                    return Some(Stop {
-                        code: "doenet-i0032",
-                        attribute: "excludeCombinations",
-                    });
-                }
-                not_literal("exclude").then(|| Stop::not_literal("exclude"))
-            }
             S::DiscreteNumToSelect => {
                 let discrete = d
                     .attr_peek(n, "type")
@@ -1728,6 +2181,88 @@ impl<'a> Analysis<'a> {
         Ok((length as u64, exclude, num, with_replacement, from, step))
     }
 
+    /// A selection of primes' (number of primes in its range, excluded
+    /// positions, numToSelect, withReplacement, from, to), from literal
+    /// attributes as the current core reads them
+    /// (`SelectPrimeNumbers.determineNumberOfUniqueVariants`); when it
+    /// cannot tell, what stops the count, none for an invalid literal,
+    /// which is an error.
+    fn primes_count(&self, n: NodeId) -> std::result::Result<SequenceCount, Option<Stop>> {
+        let d = self.rd.dast;
+        let text = |name: &'static str| -> std::result::Result<Option<String>, Option<Stop>> {
+            match d.attr_peek(n, name) {
+                None => Ok(None),
+                Some(a) => match self.rd.attr_text(a) {
+                    Some(t) => Ok(Some(t.trim().to_string())),
+                    None => Err(Some(Stop::not_literal(name))),
+                },
+            }
+        };
+        let invalid = || None::<Stop>;
+        let num = match text("numToSelect")? {
+            None => 1.0,
+            Some(s) => s
+                .parse::<f64>()
+                .ok()
+                .filter(|v| *v >= 0.0 && v.fract() == 0.0)
+                .ok_or_else(invalid)?,
+        } as u32;
+        let with_replacement = match text("withReplacement")?.map(|s| s.to_lowercase()) {
+            None => false,
+            Some(s) if s.is_empty() || s == "true" => true,
+            Some(s) if s == "false" => false,
+            Some(_) => return Err(invalid()),
+        };
+        let number = |s: Option<String>, default: f64| match s {
+            None => Some(default),
+            Some(s) => s.parse::<f64>().ok().filter(|v| v.is_finite()),
+        };
+        let from = number(text("from")?, 2.0).ok_or_else(invalid)?;
+        let to = number(text("to")?, 100.0).ok_or_else(invalid)?;
+        if d.attr_peek(n, "excludeCombinations").is_some() {
+            return Err(Some(Stop {
+                code: "doenet-i0032",
+                attribute: "excludeCombinations",
+            }));
+        }
+        let excluded: Vec<f64> = match text("exclude")? {
+            None => Vec::new(),
+            Some(words) => words
+                .split_whitespace()
+                .map(|w| w.parse::<f64>().ok().filter(|v| v.is_finite()))
+                .collect::<Option<_>>()
+                .ok_or_else(invalid)?,
+        };
+        // A sort of more than one pick is not counted yet: no info, as
+        // for a selection from a sequence (CHOICES-2.10).
+        if let Some(sort) = text("sort").map_err(|_| None)?
+            && sort.to_lowercase() != "unsorted"
+            && num > 1
+        {
+            return Err(None);
+        }
+        let primes = crate::program::primes_between(from, to).ok_or_else(invalid)?;
+        let mut exclude: Vec<u64> = excluded
+            .iter()
+            .filter(|x| x.fract() == 0.0 && **x >= 0.0)
+            .filter_map(|&x| primes.binary_search(&(x as u64)).ok())
+            .map(|k| k as u64)
+            .collect();
+        exclude.order();
+        exclude.dedup();
+        if primes.len() as u64 <= exclude.len() as u64 {
+            return Err(invalid());
+        }
+        Ok((
+            primes.len() as u64,
+            exclude,
+            num,
+            with_replacement,
+            from,
+            to,
+        ))
+    }
+
     /// The document, or a section: `getNumVariants` and
     /// `determineVariantsForSection`. None for a section without a
     /// control that is to be gathered as a product, which it returns as
@@ -1817,6 +2352,8 @@ impl<'a> Analysis<'a> {
                     .map_or_else(|| d.str(el).to_string(), |ty| ty.trim().to_string())
             };
             self.name_diagnostics(n, &tag, &variants);
+            let found = self.limit_diagnostics(n, &control, &variants);
+            self.out.diagnostics.extend(found);
         }
         let count = Some(variants.names.len() as f64);
         Some(self.push(VNode {
@@ -1829,6 +2366,16 @@ impl<'a> Analysis<'a> {
     }
 }
 
+/// A `numVariants` read as any number is (ATTRIBUTES-1.1): `2+2` is 4; None
+/// for one that is no finite number.
+fn num_variants_number(text: &str) -> Option<f64> {
+    let t = text.trim();
+    t.parse::<f64>()
+        .ok()
+        .or_else(|| crate::components::operators::sort::real_number(t))
+        .filter(|v| v.is_finite())
+}
+
 /// `determineVariantsForSection` from a control's attributes and the
 /// unique combinations of what the section gathers (None: not counted).
 fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants {
@@ -1836,10 +2383,17 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
     let mut specified_unique = specified_names.clone();
     specified_unique.order();
     specified_unique.dedup();
+    // With no `numVariants`, as many as the names written, else 100
+    // (`variantControl.num-variants`, #2653).
+    let unwritten = if specified_unique.is_empty() {
+        100.0
+    } else {
+        specified_unique.len() as f64
+    };
     let num_specified = control
         .num_variants
         .filter(|v| v.is_finite())
-        .map_or(100.0, |v| (v + 0.5).floor())
+        .map_or(unwritten, |v| (v + 0.5).floor())
         .clamp(1.0, 1000.0) as usize;
     let mut names = specified_names.clone();
     if names.len() < num_specified {
@@ -1884,7 +2438,12 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
     if all_excluded {
         include = available.to_vec();
     }
-    let mut seeds = control.seeds.clone().unwrap_or_default();
+    // Where the variants are unique, `seeds` does nothing: they are 1, 2,
+    // 3 and so on (`variantControl.seeds`).
+    let mut seeds = match unique {
+        Some(_) => Vec::new(),
+        None => control.seeds.clone().unwrap_or_default(),
+    };
     if seeds.len() < num_specified {
         seeds = (1..=num_specified).map(|i| i.to_string()).collect();
     } else {
@@ -1949,12 +2508,12 @@ fn unique_order(n: u64, max_index: u64) -> Vec<u64> {
     out
 }
 
-/// The names in `text`, between spaces or commas.
+/// The names in `text`: between commas where there is one, else between
+/// spaces.
 fn split_names(text: &str) -> Vec<String> {
-    text.split(|c: char| c.is_whitespace() || c == ',')
-        .filter(|w| !w.is_empty())
-        .map(str::to_string)
-        .collect()
+    // As a list's text splits (LISTS-1.6): at the commas where there is
+    // one, so a name with a space between commas is one name (#5045).
+    crate::components::values::list::split_pieces(text)
 }
 
 #[cfg(test)]

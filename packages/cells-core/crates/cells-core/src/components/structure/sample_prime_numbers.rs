@@ -74,6 +74,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         resample: Some(Props::PORTS.resampleCount),
     };
     let mut wiring = plan_primes(ctx, n, range, true, Order::Unsorted, Vec::new(), on, live)?;
+    super::select_random_numbers::written_over_if_fixed(ctx, &mut wiring);
     wiring.set_planned(Planned {
         resampleCount: Wire::param(param::RESAMPLES, 0.0),
     });

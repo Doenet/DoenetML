@@ -22,7 +22,8 @@
         }
     },
     "scripts": {
-        "test": "wireit"
+        "test": "wireit",
+        "renderer-protocol": "RENDERER_PROTOCOL_WRITE=1 vitest run test/rendererProtocol.test.ts"
     },
     "wireit": {
         "test": {

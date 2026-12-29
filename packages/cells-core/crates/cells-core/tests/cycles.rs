@@ -261,3 +261,45 @@ fn a_repeat_over_a_cycle_leaves_the_rest() {
     assert_eq!(doc.diagnostics().len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(v(&doc, "after", "value"), 2.0);
 }
+
+/// A ring of extends, each of a component another extend makes or holds
+/// (a math extending a group that holds the next math, a text holding the
+/// next text's extend), is an error at each extend, the tag it makes, not
+/// at its reference and not one for the ring (DIAGNOSTICS-2.5, #5013).
+#[test]
+fn a_ring_of_extends_is_an_error_at_each_extend() {
+    for (src, n) in [
+        (
+            r#"<p name="p"><group name="k"><math extend="$l"/></group><group name="l"><math extend="$k"/></group></p><p name="q">after</p>"#,
+            2,
+        ),
+        (
+            r#"<p><group name="k1"><math extend="$k2"/></group><group name="k2"><math extend="$k3"/></group><group name="k3"><math extend="$k1"/></group></p>"#,
+            3,
+        ),
+        (
+            r#"<text name="w1"><text extend="$w2"/></text><text name="w2"><text extend="$w1"/></text><p name="q">after</p>"#,
+            2,
+        ),
+        (r#"<text name="v1"><text extend="$v1"/></text>"#, 1),
+        // Through the cases of two conditionals, each case's math
+        // extending the other conditional (#5013).
+        (
+            r#"<booleanInput name="b"/><p name="p2"><conditionalContent name="c1"><case condition="$b"><math extend="$c2"/></case><else><math>1</math></else></conditionalContent>|<conditionalContent name="c2"><case condition="$b"><math extend="$c1"/></case><else><math>2</math></else></conditionalContent></p>"#,
+            2,
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.code == "doenet-e0005")
+            .collect();
+        let mut nodes: Vec<_> = errors.iter().map(|d| d.node).collect();
+        nodes.dedup();
+        assert_eq!(nodes.len(), n, "{src}: {errors:?}");
+        // At the tag, which the message names by no reference.
+        assert!(
+            errors.iter().all(|d| !d.message.contains("(at `$")),
+            "{src}: {errors:?}"
+        );
+    }
+}

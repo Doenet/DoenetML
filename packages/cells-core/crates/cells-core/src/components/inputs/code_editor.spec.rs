@@ -52,6 +52,12 @@ spec! {
         expect { "ce.immediateValue" = "other", "ce.value" = "other" }
     }
 
+    case "its sizes read back, as written, else the current core's defaults" {
+        doenet r#"<codeEditor name="a"/><codeEditor name="b" width="600px" height="20%"/>
+                  <text name="t">$a.width $a.height $b.width $b.height</text>"#;
+        expect { "t.value" = "100% 400px 600px 20%" }
+    }
+
     case "prefill" {
         doenet r#"<codeEditor name="ce" prefill="apple" />
                   <codeEditor name="ce2" bindValueTo="$ce.immediateValue" />"#;

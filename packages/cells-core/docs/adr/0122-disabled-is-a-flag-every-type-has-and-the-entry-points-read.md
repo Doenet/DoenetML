@@ -124,3 +124,25 @@ fixed button, or one in a fixed section, still acts.
 - An extend with an attribute of its own does not share its source's
   entry (`<mathInput extend="$mi" disabled="false"/>`), a copy rule, not
   this ADR's.
+
+## Addendum (2026-12-29): a graphical's `disabled` is a held flag
+
+`tags/graph.md` binds an input to an image's `disabled`
+(`<booleanInput bindValueTo="$u.disabled"/>`) and expects the image's
+`fixed` to hold it, with no warning that the write lands nowhere (#4253).
+A graphical had no flag, so `$u.disabled` read its containers' (ADR 0133)
+and a write to it reached nothing.
+
+- **A graphical (`flags: [located]`) ends its table with the `disabled`
+  flag too** (`ComponentDef::has_disabled`), but **takes no `disabled`
+  attribute** (`ComponentType::takes_disabled`): `<point disabled>` is
+  still refused (INHERITANCE-1.4, DIAGNOSTICS-2.8).
+- **It is a value of its own** (`ComponentType::disabled_holds_nothing`,
+  `plan_holds`): 0 to start, which a request sets where a reference names
+  `disabled` (else the constant 0). It takes no container's `disabled`
+  and no referent's.
+- **`fixed` holds it** as it holds every cell of the graphical.
+- **It stops nothing.** No action reads it (`stopped_by`), and no renderer
+  draws it (`draws_disabled`, and a graphical's rendered hold flags are
+  still `fixed` and `fixLocation`). A disabled point is still dragged, as
+  INHERITANCE-1.4 says a graphical ignores `disabled`.

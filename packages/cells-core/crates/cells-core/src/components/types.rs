@@ -365,6 +365,22 @@ impl ComponentType {
         wanted == ComponentType::Math && self.plays(crate::components::Role::MathValue)
     }
 
+    /// Whether a `<collect>` of `wanted` gathers a component of this type:
+    /// one of the tag, a math as [`Self::gathered_as_math`] says, or one of
+    /// a tag built on it, an object that declares it is one (a
+    /// `<triangle>` is a `<polygon>`, `collect.component-type`, #3846).
+    pub fn gathered_by(self, wanted: ComponentType) -> bool {
+        self == wanted || self.gathered_as_math(wanted) || self.built_on(wanted)
+    }
+
+    /// Whether this is an object type built on object type `base`, by the
+    /// relation the types declare, transitively.
+    pub fn built_on(self, base: ComponentType) -> bool {
+        self != base
+            && self.typing().is_some_and(|t| t.kind == TypeKind::Object)
+            && supertypes(self).contains(&base)
+    }
+
     /// Whether the made rows of a list of this type are maths a `<collect>`
     /// of `wanted` gathers ([`Self::gathered_as_math`]).
     pub fn rows_gathered_as_math(self, wanted: ComponentType) -> bool {
@@ -408,11 +424,14 @@ impl ComponentType {
             both(Point),
             both(Vector),
             both(Angle),
+            // A tuple's entries as coords (#5010).
+            one_way(Coords),
         ];
         const SHOWN: &[Converts] = &[one_way(Text)];
         const PARSED: &[Converts] = &[one_way(Number), one_way(Math), one_way(Angle)];
-        const POINT: &[Converts] = &[both(Vector), both(Math)];
-        const VECTOR: &[Converts] = &[both(Point), both(Math)];
+        // A point's or a vector's coordinates as a coords (#5010).
+        const POINT: &[Converts] = &[both(Vector), both(Math), one_way(Coords)];
+        const VECTOR: &[Converts] = &[both(Point), both(Math), one_way(Coords)];
         match self {
             // The five value types (LISTS-2.5), and REFERENCES-2.2's pairs among them: math,
             // number and text among each other, text from a boolean. A
@@ -483,8 +502,14 @@ impl ComponentType {
                 prop: "submitted",
                 ty: Boolean,
             })),
+            // A function made into a math is its formula (REFERENCES-2.2,
+            // #4511), and into nothing else.
+            Function => {
+                const FUNCTION: &[Converts] = &[one_way(Math)];
+                Named(Typing::of(Object).converts_to(FUNCTION))
+            }
             Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
-            | Function | Answer | UpdateValue | CallAction | TriggerSet
+            | Answer | UpdateValue | CallAction | TriggerSet
             | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
             | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
             | BezierControls | ControlVectors
@@ -571,11 +596,19 @@ impl ComponentType {
                 ty: Text,
             })),
             // An `<m>` shows its math: read where a value is, it is the
-            // math of its LaTeX (#4267).
-            InlineMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
-                prop: "math",
-                ty: Math,
-            })),
+            // math of its LaTeX (#4267). Made into a text, it is the text of
+            // that math (REFERENCES-2.2, #4511).
+            InlineMath => {
+                const INLINE_MATH: &[Converts] = &[one_way(Text)];
+                Named(
+                    Typing::of(Content)
+                        .stands_in(StandsIn::Shows {
+                            prop: "math",
+                            ty: Math,
+                        })
+                        .converts_to(INLINE_MATH),
+                )
+            }
             // A `<latex>` is the math its LaTeX writes, and that math's
             // number (VALUES-2.7, #4516).
             Latex => Named(Typing::of(Content).stands_in(StandsIn::IsItsValue {
@@ -893,6 +926,8 @@ impl Conversion {
             return None;
         };
         let prop = match (from, to) {
+            (C::Function, C::Math) => "formula",
+            (C::InlineMath, C::Text) => "text",
             (C::Math, C::Number) => return x_type.default_prop(),
             // The text, which the number reads as the number it writes
             // (`SymKind::TextAsNumber`; REFERENCES-2.2).
@@ -904,11 +939,14 @@ impl Conversion {
             // An angle of that measure (REFERENCES-2.2): the value, which
             // the angle reads as its `radians`.
             (C::Math | C::Number | C::Text, C::Angle) => return x_type.default_prop(),
-            (C::Point, C::Vector | C::Math) => "coords",
-            (C::Vector, C::Point | C::Math) => "displacement",
+            (C::Point, C::Vector | C::Math | C::Coords) => "coords",
+            (C::Vector, C::Point | C::Math | C::Coords) => "displacement",
             // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),
             // which outlining checks are two.
             (C::Math, C::Point | C::Vector) => "entries",
+            // A tuple as coords: its entries, which outlining checks are
+            // a tuple, as a point's.
+            (C::Math, C::Coords) => "entries",
             // chemistry group
             // The ion of an atom's element: its atomic number, which the
             // ion reads as its `atomicNumber`.
@@ -975,6 +1013,19 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     if to == ComponentType::Angle && matches!(from, ComponentType::Coords | ComponentType::Matrix) {
         return ExtendAs::NotA(Some(format!(
             "An angle is made only from its measure, a math, a number or a text: to show it as it is, write ${referent}"
+        )));
+    }
+    // A math of an atom or an ion is its symbol, its `math`, though it
+    // stands in as a text elsewhere (REFERENCES-2.2, #4654).
+    if to == ComponentType::Math && from.def().flags.math_in_math {
+        return read(Some("math"));
+    }
+    // A number is no tuple of coordinates, which a coords always is
+    // (#5010).
+    if from == ComponentType::Coords && matches!(to, ComponentType::Number | ComponentType::Integer)
+    {
+        return ExtendAs::NotA(Some(format!(
+            "A number is not made from coords, which are a tuple: to show them as they are, write ${referent}"
         )));
     }
     match fit(have, want) {

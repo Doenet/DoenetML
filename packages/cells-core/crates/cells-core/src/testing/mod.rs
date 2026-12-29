@@ -371,7 +371,7 @@ pub fn views_agree(full: &crate::Document, pruned: &crate::Document) -> Result<(
             DisplayFlags::default(),
             std::collections::HashMap::new(),
         )
-        .flat_dast(doc);
+        .tree(doc);
         serde_json::to_value(root).expect("a view is JSON")
     };
     let shown = view(full);

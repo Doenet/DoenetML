@@ -12,7 +12,7 @@
 //! `Flow::SymExpr`), or never (`forceNumeric`, no value).
 
 use crate::compile::api::{
-    ChildValue, ElemWiring, ExprId, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren,
+    ChildValue, ElemWiring, ExprId, Flow, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren,
     ValueKind, Wire,
 };
 use crate::error::{Error, Result};
@@ -64,7 +64,7 @@ pub(crate) fn simplify_post(simplify: crate::program::Simplify, expand: bool) ->
 /// `createVectors` and `createIntervals` done to it after the operator,
 /// as the current core's (`<convertSetToList simplify>{x+x, 2x}` is
 /// `2 x, 2 x`); `expr` itself when it writes none of them.
-pub(super) fn done_after(
+pub(crate) fn done_after(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     expr: Wire,
@@ -559,7 +559,18 @@ fn one_input(
     };
     // One value, as a `<math>`'s own text: a list outside brackets is the
     // blank, with a warning (LISTS-1.7).
+    // A reference to a list, with an operator over math: the list, which
+    // the operator applies to each entry of (LISTS-1.9).
+    let listed = match children.value {
+        ChildValue::Reference(p) if post.is_some() && ctx.is_a_list_given(p) => {
+            listed_operand(ctx, p)
+        }
+        _ => None,
+    };
     let source = ctx.reading_one_value(|ctx| -> Result<Source> {
+        if let Some(whole) = listed {
+            return Ok(Source::Flow(Flow::Math(whole)));
+        }
         Ok(match children.value {
             // Text read as a `<math>`'s own text is, with the element's
             // `format`, `splitSymbols`, `functionSymbols`,
@@ -583,12 +594,22 @@ fn one_input(
             // Spelled as its operand, so read as the operand is.
             let id = ctx.operand_expr(&source).map(|operand| {
                 number = (ctx.may_be_number(operand), ctx.math_shape(operand).0);
-                let id = ctx.operator_expr(&[operand], |texts| texts[0].clone());
+                // A list stays one, outside brackets (LISTS-1.9).
+                let id = ctx.operator_expr(&[operand], |texts| match listed {
+                    Some(_) => texts[0]
+                        .strip_prefix('(')
+                        .and_then(|t| t.strip_suffix(')'))
+                        .unwrap_or(&texts[0])
+                        .to_string(),
+                    None => texts[0].clone(),
+                });
                 ctx.read_as_operand(id, operand);
                 id
             });
             // A blank in an expression is math, whatever is around it.
             let kind = match id {
+                // A list is no number.
+                Some(_) if listed.is_some() => Kind::Symbolic,
                 Some(id) if ctx.around_nothing(id) => Kind::Symbolic,
                 _ => Kind::ByOperands,
             };
@@ -602,6 +623,31 @@ fn one_input(
         symbolic,
         number,
     ))
+}
+
+/// The list reference `p` names, of entries fixed at the load, as the math
+/// of its entries joined (`a, b, c`), which the engine reads as a list:
+/// an operator on one value applies to each (LISTS-1.9). None for a list
+/// of a live count, or an entry that holds no math.
+fn listed_operand(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> Option<ExprId> {
+    let entries = ctx.reference_entries(p)?;
+    if entries.is_empty() {
+        return None;
+    }
+    let mut ids = Vec::with_capacity(entries.len());
+    for entry in &entries {
+        let ListEntry::Ref(q) = entry else {
+            return None;
+        };
+        if !matches!(
+            ctx.entry_kind(entry),
+            Some(ValueKind::Math | ValueKind::Number)
+        ) {
+            return None;
+        }
+        ids.push(ctx.operand_expr(&Source::reference(*q))?);
+    }
+    Some(ctx.operator_expr(&ids, |texts| texts.join(", ")))
 }
 
 /// How far an operator over math simplifies its value, from its

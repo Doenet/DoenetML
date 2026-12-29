@@ -1,6 +1,6 @@
 {
     "reference/controlVectors.mdx#36a4a10a4d": {
         "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'preSelect' is not supported on <choice> in this core: nothing reads it, so the tag is made without it"
+        "reason": "cells-unsupported: unsupported: <list> among the vectors"
     }
 }

@@ -487,59 +487,68 @@ fn is_read_as_entry(ty: ComponentType) -> bool {
     .any(|c| is_a(ty, c))
 }
 
-/// The error of a `<list>` whose literal `type` is `written` for a
-/// component written in it of type `item` that the type's tag can't read
-/// (LISTS-2.8, `doenet-e0076`): an object other than a point, a vector or
-/// an interval, or content. A `<line>` or a `<label>` among them is refused
-/// even where the type's tag reads the value it shows (a `<label>` among
-/// texts, a `<line>` among maths): this core's `<text>` and `<math>` read
-/// neither written in them, and a list let through here would leave it
-/// out (#3163). `None` where it is read, or where its type is decided by
-/// what is in it (a `<sort>`), which the list reads as it plans.
-pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
+/// The error of a `<list>` whose literal `type` is `written` for an
+/// entry of type `item`, written in it or named by a reference, that the
+/// type's tag can't read (LISTS-2.8, `doenet-e0076`), the same either way
+/// (VALUES-1.1, #4970). What each tag reads of an object or of content
+/// that is not a value:
+///
+/// - a `<math>`, one with a math to show (a `<line>`'s equation, an
+///   `<m>`'s math), an object with a value (a `<function>`'s formula) and
+///   one that stands in as another (an `<ion>`, #4654);
+/// - a `<number>`, none;
+/// - a `<text>`, one with a text to show (a `<label>`, an `<ion>`'s name)
+///   and notation (an `<m>`'s text);
+/// - a `<boolean>`, any with a value or one to show, false with a warning;
+/// - a `<point>`, a `<vector>` or an `<interval>`, an object or notation
+///   with no value but one to show (an `<atom>`, an `<m>`, a `<line>`), a
+///   blank with a warning (#3263).
+///
+/// One with nothing to show (a `<circle>`, a `<p>`) is refused by each.
+/// `in_place` where it is written in the list, not named by a reference.
+/// `None` where it is read, or where its type is decided by what is in it
+/// (a `<sort>`), which the list reads as it plans.
+pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Option<Error> {
     use crate::components::types::{StandsIn, TypeKind};
     let w = written.trim();
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
-    // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
-    // reads it (#3163).
-    if *t == "math"
-        && item.def().default_prop.is_none_or(|p| p == "math")
-        && item.prop_index("math").is_some()
+    if is_read_as_entry(item) {
+        return None;
+    }
+    let typing = item.typing()?;
+    if matches!(typing.stands_in, Some(StandsIn::IsItsValue { .. }))
+        || !matches!(typing.kind, TypeKind::Object | TypeKind::Content)
     {
         return None;
     }
-    // One that shows as a math or a text (a `<line>`, an `<m>`) among
-    // booleans is false, with a warning, as in a `<boolean>`; one that
-    // shows as neither (a `<circle>`) is refused (#3163).
-    if *t == "boolean"
-        && crate::components::values::boolean::valueless(item.tag())
-        && item.typing().is_some_and(|ty| ty.stands_in.is_some())
-    {
-        return None;
-    }
-    // An object or notation with no value (an `<atom>`, an `<m>`, a
-    // `<line>`) among points, vectors or intervals is a blank with a
-    // warning, as the type's tag makes it (#3263).
-    if matches!(*t, "point" | "vector" | "interval")
-        && crate::components::values::boolean::valueless(item.tag())
-    {
-        return None;
-    }
-    // A component whose value is a text (a `<label>`) among texts is that
-    // text, as a `<text>` reads it (#3163).
-    if *t == "text"
-        && item.def().default_prop.is_some_and(|p| {
-            item.prop_type(p) == Some(crate::components::PropType::Is(ComponentType::Text))
-        })
-    {
-        return None;
-    }
-    let refused = !is_read_as_entry(item)
-        && item.typing().is_some_and(|ty| {
-            !matches!(ty.stands_in, Some(StandsIn::IsItsValue { .. }))
-                && matches!(ty.kind, TypeKind::Object | TypeKind::Content)
-        });
-    refused.then(|| Error::ListKindsMix {
+    let shows = typing.stands_in.map(StandsIn::ty);
+    let object = typing.kind == TypeKind::Object;
+    let default = item.def().default_prop;
+    let function = crate::components::types::is_a(item, ComponentType::Function);
+    // Notation shown as its math (an `<m>`) or content shown as its text
+    // (a `<label>`), written in place, this core's list still reads as no
+    // entry of a text or a boolean (#4970): refused, not a blank.
+    let unread_in_place = in_place && !object && shows.is_some();
+    let read = match *t {
+        "math" => {
+            shows == Some(ComponentType::Math)
+                || function
+                || object && shows == Some(ComponentType::Text)
+        }
+        "number" => false,
+        "text" if unread_in_place && shows != Some(ComponentType::Text) => false,
+        "text" => {
+            shows == Some(ComponentType::Text)
+                || !object && shows.is_some()
+                || default.is_some_and(|p| {
+                    item.prop_type(p) == Some(crate::components::PropType::Is(ComponentType::Text))
+                })
+        }
+        "boolean" if unread_in_place && shows == Some(ComponentType::Text) => false,
+        "boolean" => shows.is_some() || function,
+        _ => crate::components::values::boolean::valueless(item.tag()) && shows.is_some(),
+    };
+    (!read).then(|| Error::ListKindsMix {
         tag: "list".into(),
         kinds: format!("{t}, {}", item.tag()),
         args: Box::new(crate::diagnostics::list_mix_args(

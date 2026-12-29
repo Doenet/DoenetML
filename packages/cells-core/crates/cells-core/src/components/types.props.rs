@@ -294,6 +294,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("x", Is(C::Number)),
     ("y", Is(C::Number)),
     ("z", Is(C::Number)),
+    // A point's or a vector's fourth coordinate (#4315).
+    ("x4", Is(C::Number)),
     ("x1", Is(C::Number)),
     ("y1", Is(C::Number)),
     ("x2", Is(C::Number)),
@@ -825,6 +827,8 @@ impl ComponentType {
                 ("resultsLocation", Is(Text)),
                 ("initialOpenTab", Is(Text)),
                 ("prefill", Is(Text)),
+                ("width", Is(Text)),
+                ("height", Is(Text)),
             ],
             SubsetOfRealsInput => &[
                 ("subsetValue", Is(SubsetOfReals)),
@@ -839,9 +843,12 @@ impl ComponentType {
                 ("dx", Is(Number)),
             ],
             OdeSystem => &[
-                // An echo (ADR 0124): whether it numbers its equations, not
-                // the count COMMON says `number` is.
+                // Whether it numbers its equations, not the count COMMON
+                // says `number` is.
                 ("number", Is(Boolean)),
+                ("numbered", Is(Boolean)),
+                ("equationNumber", Is(Integer)),
+                ("equationTag", Is(Text)),
                 ("independentVariable", Is(Math)),
                 ("initialIndependentVariableValue", Is(Number)),
                 ("chunkSize", Is(Number)),
@@ -978,7 +985,6 @@ impl ComponentType {
             // A math held as a tuple (ADR 0064 §1).
             Tuple => &[
                 ("n", Is(Integer)),
-                ("x4", Is(Number)),
                 ("x5", Is(Number)),
                 ("x6", Is(Number)),
                 ("x7", Is(Number)),
@@ -1273,6 +1279,8 @@ impl ComponentType {
                 ("headY", Is(Number)),
                 ("tailZ", Is(Number)),
                 ("headZ", Is(Number)),
+                ("tailX4", Is(Number)),
+                ("headX4", Is(Number)),
                 ("magnitude", Is(Number)),
                 ("tail", Is(Point)),
                 ("head", Is(Point)),
@@ -1738,6 +1746,9 @@ impl ComponentType {
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
+                ("showLegend", Is(Boolean)),
+                ("xLabel", Is(Text)),
+                ("yLabel", Is(Text)),
                 // Its `closed` attribute read back (ADR 0124): which end
                 // of its bins is closed, not COMMON's boolean.
                 ("closed", Is(Text)),

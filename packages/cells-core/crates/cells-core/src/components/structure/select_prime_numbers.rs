@@ -51,7 +51,7 @@ component! {
         to: Scalar,
         exclude: Scalars,
         numToSelect: Literal(1.0),
-        withReplacement: Bool(false),
+        withReplacement: Flag(false),
         sort: Text,
         excludeCombinations: Entries,
     }
@@ -81,8 +81,8 @@ pub(super) fn order(sort: Option<String>) -> Result<Order> {
 /// A prime sampler's list of `n` primes from `from` to `to` less the
 /// excludes ([`plan_draws_avoiding`]), avoiding the combinations `combos`
 /// (ADR 0079): refused, as the current core refuses them before it draws,
-/// when the parameters are literals and the combinations exclude over 70%
-/// of the draws (`doenet-e0051`).
+/// when the parameters are literals and the combinations leave no draw,
+/// or exclude over 70% of more draws than are searched (`doenet-e0051`).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn plan_primes(
     ctx: &mut PlanCtx<'_, '_>,
@@ -106,12 +106,11 @@ pub(super) fn plan_primes(
         excluded,
     ) && let Some(primes) = primes_between(f, t)
     {
-        let left = primes
-            .iter()
-            .filter(|&&p| !ex.contains(&(p as f64)))
-            .count() as f64;
-        let merged = combinations::merged(lits);
-        if combinations::too_many(&merged, left, left, replace, n) {
+        let left: Vec<f64> = (primes.iter())
+            .map(|&p| p as f64)
+            .filter(|p| !ex.contains(p))
+            .collect();
+        if combinations::none_left(lits, left.len() as f64, &left, replace, n) {
             return Err(combinations::refused(
                 "doenet-e0051",
                 "Excluded over 70% of combinations in selectPrimeNumbers",
@@ -177,8 +176,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         children: false,
         resample: None,
     };
-    let replace = attrs.withReplacement;
+    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
     let mut wiring = plan_primes(ctx, n, range, replace, order, combos, on, live)?;
+    super::select_random_numbers::written_over_if_fixed(ctx, &mut wiring);
     wiring.set_planned(Planned {});
     Ok(wiring)
 }

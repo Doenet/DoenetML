@@ -1519,3 +1519,25 @@ fn a_math_in_a_repeat_with_content_written_in_is_extended() {
     assert_eq!(text(&doc, "e"), text(&doc, "r[1].m"));
     assert_eq!(text(&doc, "c"), text(&doc, "r[1].m"));
 }
+
+/// A repeat made from an entry of a `<list>` is an error at the repeat that
+/// names both, as one made from a property is, not an error at the index
+/// that says the list has no entries (COPIES-2.4, #4992).
+#[test]
+fn a_repeat_made_from_a_lists_entry_is_an_error_at_the_repeat() {
+    let doc = load(
+        r#"<list name="l" type="number">1 2</list><p name="p"><repeat extend="$l[2]"/>|after</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].contains("`<repeat>`") && errors[0].contains("$l[2]"),
+        "{errors:?}"
+    );
+}

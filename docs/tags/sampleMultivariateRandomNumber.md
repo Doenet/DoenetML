@@ -159,13 +159,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0137 at "<sampleMultivariateRandomNumber name=\"a\"'
             - 'after the load: unexpected info doenet-i0051 at "<sampleMultivariateRandomNumber name=\"b\"'
             - 'after the load: unexpected warning doenet-w0137 at "<sampleMultivariateRandomNumber name=\"b\"'
-    cells:
-        ref: "#3936, #3913, #4355"
-        reason: "an unknown type is an error at the tag, not at type; each sampler shows only an error box, numCategories and numTotal are blanks, each list of moments shows one entry, and there is no type property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"gaussian\""'
-            - 'after the load: unexpected error cells-unsupported at "<sampleMultivariateRandomNumber name=\"b\"'
 ```
 
 ### sampleMultivariateRandomNumber.unusable-parameters: parameters that describe no population sample nothing, an error at the attribute the DoenetML writes
@@ -235,20 +228,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"g\"'
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"h\"'
             - 'after the load: unexpected warning doenet-w0136 at "<sampleMultivariateRandomNumber name=\"i\"'
-    cells:
-        ref: "#3914, #3074, #3913"
-        reason: "no diagnostic, NaN for each category and moment, and each list of moments shows one entry"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"a\"'
-            - 'after the load: no error at "numDraws=\"11\""'
-            - 'after the load: no error at "numDraws=\"-1\""'
-            - 'after the load: no error at "numDraws=\"2.5\""'
-            - 'after the load: no error at "numInCategories=\"5.5 3 2\""'
-            - 'after the load: no error at "numInCategories=\"5 -3 2\""'
-            - 'after the load: no error at "numInCategories=\"1e308 5e307\""'
-            - 'after the load: no error at "numInCategories=\"9007199254740991 9007199254740991\""'
-            - 'after the load: no error at "numDraws=\"1500000000\""'
 ```
 
 ```yaml case
@@ -257,12 +236,6 @@ doenetML: |
     <p><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="1000000000 1000000000 1000000000" numDraws="2999999990"/></p>
     <boolean>$s.numItems = 3 and $s[1] >= 999999990 and $s[2] >= 999999990 and $s[3] >= 999999990 and $s[1] + $s[2] + $s[3] = 2999999990</boolean>
 expect: { shows: "«a» true" }
-expectedFailures:
-    cells:
-        ref: "#3927"
-        reason: "refused: NaN for each category, with no diagnostic"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -315,16 +288,6 @@ expectedFailures:
             - "after step 2 (reload): shows"
             - 'after step 2 (reload): no error at "numDraws=\"11\""'
             - 'after step 2 (reload): unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\"'
-    cells:
-        ref: "#3914, #3074, #3011"
-        reason: "each category shows NaN, not a blank, with no error box; and a callAction's label is not in the text"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "numDraws=\"11\""'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "numDraws=\"11\""'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): no error at "numDraws=\"11\""'
 ```
 
 ```yaml case
@@ -389,9 +352,8 @@ expectedFailures:
         ref: "#5284"
         reason: "a warning, not an error"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
-            - 'after the load: no error at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
 ```

@@ -585,6 +585,17 @@ scalar_ops! {
         eval: a,
         drops,
     }
+    /// `a`, read where a change is refused, though what it reads takes
+    /// one elsewhere: a flag of a list's entry, or of a tag made from it,
+    /// reads the entry's source (LISTS-1.4, #4998). Unlike [`Op::Shown`]
+    /// it is no formula with no way back, so a binding to it is no
+    /// warning (INTERACTION-2.2): a request on it is dropped as it runs.
+    ReadOnly(a) {
+        missing: reads,
+        eval: a,
+        exact |_d| None,
+        range: a,
+    }
     /// `a < b`, for conditions: 1 or 0, and 0 when either side is NaN. A
     /// request cannot change a condition.
     Lt(a, b) {

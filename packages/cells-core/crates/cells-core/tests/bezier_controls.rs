@@ -159,3 +159,35 @@ fn a_control_vector_given_by_a_point_is_written_through_it() {
     assert!(drag(&mut doc, "c", 1, 1, (2., -3.)));
     assert_eq!((v(&doc, "P", "x"), v(&doc, "P", "y")), (-2., 3.));
 }
+
+/// A drag of a control vector, and a change of a point's direction, are
+/// saved, and a reload keeps them (SAVING-2.1): each control is state the
+/// curve's controls give by their place.
+#[test]
+fn a_dragged_control_and_a_direction_are_kept_through_a_reload() {
+    let src = r#"<graph name="g"><curve name="c" through="(1, 2) (3, 4) (-5, 6) (2, 1)">
+             <bezierControls>
+               <controlVectors direction="both">(1,0) (0,1)</controlVectors>
+               (2,2)
+             </bezierControls>
+           </curve></graph>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(
+        cells_core::testing::unsaved_essentials(&doc),
+        Vec::<String>::new()
+    );
+    assert!(drag(&mut doc, "g.c", 1, 1, (5., 5.)));
+    assert!(drag(&mut doc, "g.c", 2, 0, (-1., 3.)));
+    assert!(set_direction(&mut doc, "g.c", 3, NEXT));
+    assert!(drag(&mut doc, "g.c", 3, 1, (-4., 2.)));
+    let mut reloaded = load(src).unwrap();
+    reloaded.restore_state(&doc.save_state()).unwrap();
+    for (k, side) in [(1, 0), (1, 1), (2, 0), (2, 1), (3, 1), (4, 0)] {
+        assert_eq!(
+            vector(&reloaded, "g.c", k, side),
+            vector(&doc, "g.c", k, side),
+            "{k} {side}"
+        );
+    }
+    assert_eq!(get(&reloaded, "g.c", "vectorControlDirections", 3), NEXT);
+}

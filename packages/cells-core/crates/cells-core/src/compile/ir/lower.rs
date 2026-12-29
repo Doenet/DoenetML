@@ -129,7 +129,7 @@ pub(crate) fn parse(toks: &[Token], arena: &mut Arena<RefId>) -> Result<ExprId, 
 
 /// Spelled math text as the engine parses it, flattened: a sum or product
 /// one node of its terms.
-fn engine_parse(text: &str) -> Result<me::Expr, String> {
+pub(crate) fn engine_parse(text: &str) -> Result<me::Expr, String> {
     // The engine recurses through a long chain of terms (request 4).
     if longest_chain(text) > MAX_MATH_DEPTH {
         return Err(too_deep(MAX_MATH_DEPTH));

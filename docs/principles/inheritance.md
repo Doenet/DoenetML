@@ -3073,12 +3073,6 @@ expectedFailures:
         fails:
             - "after step 1 (click): p shows"
             - "after step 2 (click): p shows"
-    cells:
-        ref: "#4819"
-        reason: "a write to a styleNumber taken from the graph goes to the graph"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (click): p shows"
 ```
 
 ```yaml case
@@ -3662,14 +3656,6 @@ expectedFailures:
             - "after the load: renders s: textColorDarkMode"
             - "after the load: renders s.ti: textColor"
             - "after the load: renders s.p: textColor"
-            - "after the load: renders s.li: textColor"
-    cells:
-        ref: "#4227 (#4042 comment 8003857821)"
-        reason: "the core sends the section its style, but names it `division`, which textStyles.ts reads as a renderer that reads no style: the element name and the renderer map are the prototype team's to agree"
-        fails:
-            - "after the load: renders s: textColor"
-            - "after the load: renders s: textColorDarkMode"
-            - "after the load: renders s.ti: textColor"
             - "after the load: renders s.li: textColor"
 ```
 
@@ -4295,13 +4281,6 @@ steps:
               r6[1].P: { coords: [1, 1] }
               r6[2].P: { coords: [7, 8] }
               r6[3].P: { coords: [3, 3] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 5 (drag): renders r5[2].P: coords is'
-            - 'after step 6 (drag): renders r6[2].P: coords is'
 ```
 
 ```yaml case
@@ -4386,17 +4365,6 @@ steps:
               r6[1].P: { coords: [1, 1] }
               r6[2].P: { coords: [7, 8] }
               r6[3].P: { coords: [3, 3] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 1 (drag): renders r1[2].P: coords is'
-            - 'after step 2 (drag): renders r2[2].P: coords is'
-            - 'after step 3 (drag): renders r3[2].P: coords is'
-            - 'after step 4 (drag): renders r4[2].P: coords is'
-            - 'after step 5 (drag): renders r5[2].P: coords is'
-            - 'after step 6 (drag): renders r6[2].P: coords is'
 ```
 
 ```yaml case
@@ -4568,16 +4536,6 @@ steps:
       expect:
           showsOf:
               - { name: p6, shows: "a, zz, c" }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 1 (typeMath): p1 shows'
-            - 'after step 2 (typeMath): p2 shows'
-            - 'after step 4 (typeMath): p4 shows'
-            - 'after step 6 (typeText): p6 shows'
-            - "after a save and reload: <span> (<p> (<document> (the document's child 1)'s child 5)'s child 1)'s child 3 is {\"element\":\"math\",\"props\":{\"latex\":\"x + y\",\"renderMode\":\"inline\"},\"children\":[]}, was {\"element\":\"math\",\"props\":{\"latex\":\"z\",\"renderMode\":\"inline\"},\"children\":[]}"
 ```
 
 ```yaml case
@@ -4633,10 +4591,14 @@ steps:
               - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
 expectedFailures:
     cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
+        ref: "#5164"
+        reason: "an input bound to a sequence value plus another under fixed=\"false\" has a warning the case doesn't list: the values match"
         fails:
-            - 'after step 3 (drag): renders r3[2].P: coords is'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
+            - 'after step 1 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
+            - 'after step 2 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
+            - 'after step 3 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
+            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
 ```
 
 ```yaml case
@@ -4705,18 +4667,6 @@ steps:
       expect:
           renders:
               P7: { coords: [7, 8] }
-expectedFailures:
-    cells:
-        ref: "#4848"
-        reason: "fixed=\"false\" is ignored: the numbers take no drag"
-        fails:
-            - 'after step 1 (drag): renders P1: coords is'
-            - 'after step 2 (drag): renders P2: coords is'
-            - 'after step 3 (drag): renders P3: coords is'
-            - 'after step 4 (drag): renders P4: coords is'
-            - 'after step 5 (drag): renders P5: coords is'
-            - 'after step 6 (drag): renders P6: coords is'
-            - 'after step 7 (drag): renders P7: coords is'
 ```
 
 ```yaml case
@@ -4811,12 +4761,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 1) (7, 2) (1, 3)" }
-expectedFailures:
-    cells:
-        ref: "#4848"
-        reason: "fixed=\"false\" is ignored: the number takes no drag"
-        fails:
-            - 'after step 1 (drag): p shows'
 ```
 
 ```yaml case
@@ -4833,9 +4777,8 @@ expect: { showsOf: [{ name: p, shows: "true false false|false" }, { name: q, sho
 expectedFailures:
     cells:
         ref: "#4999, #3803"
-        reason: "an extend of a repeat's value isn't fixed, and a copy of an extend of a sequence's entry is"
+        reason: "an extend of a repeat's value isn't fixed"
         fails:
-            - 'after the load: q shows'
             - 'after the load: t shows'
 ```
 
@@ -5623,12 +5566,6 @@ doenetML: |
     <p name="p">$s.i.fixed $s2.i.fixed $s4.i.fixed|$s.j.fixed $s2.j.fixed $s3.j.fixed $s4.j.fixed</p>
     <p name="p3">$s3.i.fixed</p>
 expect: { showsOf: [{ name: p, shows: "true true true|false false false true" }, { name: p3, shows: "true" }] }
-expectedFailures:
-    cells:
-        ref: "#4996"
-        reason: "an extend of a fixed math in a section's copy that writes false isn't fixed"
-        fails:
-            - 'after the load: p3 shows'
 ```
 
 ```yaml case
@@ -6475,20 +6412,6 @@ steps:
         - { ref: $oE1.fixed, value: true }
         - { ref: $o2C1.fixed, value: true }
         - { ref: $o2E1.fixed, value: true }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "an entry reached through another list (an extend of the list, a list of references to it) doesn't follow the flags written on its source"
-        fails:
-            - "after the load: $jC2.fixLocation is"
-            - "after the load: $oC2.fixLocation is"
-            - "after the load: $o2C2.fixLocation is"
-            - "after step 1 (setBoolean): $jC1.fixed is"
-            - "after step 1 (setBoolean): $jE1.fixed is"
-            - "after step 1 (setBoolean): $oC1.fixed is"
-            - "after step 1 (setBoolean): $oE1.fixed is"
-            - "after step 1 (setBoolean): $o2C1.fixed is"
-            - "after step 1 (setBoolean): $o2E1.fixed is"
 ```
 
 ```yaml case
@@ -6518,14 +6441,6 @@ expect:
         - { name: vg, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
         - { name: vhe, shows: "true true true" }
         - { name: vh, shows: "true true true true|true true true true true true true|false false false false false false false" }
-expectedFailures:
-    cells:
-        ref: "#4995"
-        reason: "a copy of an entry isn't fixed by where it sits"
-        fails:
-            - 'after the load: vpe shows'
-            - 'after the load: vge shows'
-            - 'after the load: vhe shows'
 ```
 
 ```yaml case
@@ -6549,46 +6464,6 @@ expect:
         - { name: vu, shows: "false false|true true|false false" }
         - { name: vg, shows: "true true|true true|false false" }
         - { name: vh, shows: "true true|true true|false false" }
-expectedFailures:
-    cells:
-        ref: "#5001"
-        reason: "a math or a vector copied from a point is refused"
-        fails:
-            - 'after the load: vn shows'
-            - 'after the load: vp shows'
-            - 'after the load: vu shows'
-            - 'after the load: vg shows'
-            - 'after the load: vh shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"no0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"no1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"nf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"nf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"nu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"nu1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"po0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"po1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"pf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"pf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"pu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"pu1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"uo0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"uo1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"uf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"uf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"uu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"uu1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"go0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"go1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"gf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"gf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"gu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"gu1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"ho0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"ho1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"hf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"hf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"hu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"hu1\"/>"'
 ```
 
 ```yaml case
@@ -6622,16 +6497,6 @@ expect:
         - { name: vg2, shows: "true true true" }
         - { name: vh, shows: "true true true|true true true" }
         - { name: vh2, shows: "true true true" }
-expectedFailures:
-    cells:
-        ref: "#4994"
-        reason: "a copy of a property takes the fixed written on its source"
-        fails:
-            - 'after the load: vn2 shows'
-            - 'after the load: vp2 shows'
-            - 'after the load: vu2 shows'
-            - 'after the load: vg2 shows'
-            - 'after the load: vh2 shows'
 ```
 
 ```yaml case
@@ -6661,14 +6526,6 @@ expect:
         - { name: vg, shows: "true true true true true true|true true true true true true true true true|false false false false false false false false false" }
         - { name: vhe, shows: "true true true" }
         - { name: vh, shows: "true true true true|true true true true true true true|false false false false false false false" }
-expectedFailures:
-    cells:
-        ref: "#4995"
-        reason: "a copy of an entry isn't fixed in place by where it sits"
-        fails:
-            - 'after the load: vpe shows'
-            - 'after the load: vge shows'
-            - 'after the load: vhe shows'
 ```
 
 ```yaml case
@@ -6692,46 +6549,6 @@ expect:
         - { name: vu, shows: "false false|true true|false false" }
         - { name: vg, shows: "true true|true true|false false" }
         - { name: vh, shows: "true true|true true|false false" }
-expectedFailures:
-    cells:
-        ref: "#5001"
-        reason: "a math or a vector copied from a point is refused"
-        fails:
-            - 'after the load: vn shows'
-            - 'after the load: vp shows'
-            - 'after the load: vu shows'
-            - 'after the load: vg shows'
-            - 'after the load: vh shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"no0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"no1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"nf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"nf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"nu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"nu1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"po0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"po1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"pf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"pf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"pu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"pu1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"uo0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"uo1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"uf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"uf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"uu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"uu1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"go0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"go1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"gf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"gf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"gu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"gu1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P\" name=\"ho0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$P\" name=\"ho1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pf\" name=\"hf0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pf\" name=\"hf1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$Pu\" name=\"hu0\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<vector copy=\"$Pu\" name=\"hu1\"/>"'
 ```
 
 ```yaml case
@@ -6765,16 +6582,6 @@ expect:
         - { name: vg2, shows: "true true true" }
         - { name: vh, shows: "true true true|true true true" }
         - { name: vh2, shows: "true true true" }
-expectedFailures:
-    cells:
-        ref: "#4994"
-        reason: "a copy of a property takes the fixLocation written on its source"
-        fails:
-            - 'after the load: vn2 shows'
-            - 'after the load: vp2 shows'
-            - 'after the load: vu2 shows'
-            - 'after the load: vg2 shows'
-            - 'after the load: vh2 shows'
 ```
 
 ```yaml case
@@ -6810,12 +6617,6 @@ steps:
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "true true true|true true|true true true" }] } }
     - { do: setBoolean, name: bi2, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }] } }
     - { do: setBoolean, name: bf, value: false, expect: { showsOf: [{ name: p, shows: "true true true|true true|false false false" }, { name: q, shows: "false false|false true" }, { name: r, shows: "false" }] } }
-expectedFailures:
-    cells:
-        ref: "#5000"
-        reason: "the extend stays fixed when its source is unfixed"
-        fails:
-            - "after step 3 (setBoolean): q shows \"false false|false false\", expected \"false false|false true\""
 ```
 
 ```yaml case
@@ -6830,13 +6631,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "false false|false" }, { name: q, shows: "false false" }] }
 steps:
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "false false|true" }, { name: q, shows: "false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4995, #3803"
-        reason: "a copy of an entry is fixed by the paragraph the list sits in, and so is one of a sequence's entry"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): q shows'
 ```
 
 ```yaml case

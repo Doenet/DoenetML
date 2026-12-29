@@ -54,7 +54,7 @@ fn a_list_made_short_enough_is_read() {
             let id = doc.typed_text("typed");
             common::set(&mut doc, "ti", "value", id);
             let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-            view.flat_dast(&doc);
+            view.tree(&doc);
             for n in ["5", "2", "40", "3"] {
                 let tick = type_into(&mut doc, "n", n);
                 assert_eq!(tick.dropped, vec![], "{body} at {n}");

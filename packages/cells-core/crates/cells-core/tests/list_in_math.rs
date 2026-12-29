@@ -258,7 +258,8 @@ fn coordinates_past_a_points_most_are_refused_beside_a_live_list() {
             .collect()
     };
     for tag in ["point", "vector"] {
-        for coords in ["(1, 2, 3, 4, $l)", "($k, 3, 4, $l)"] {
+        // Five at least, past a point's four (#4315).
+        for coords in ["(1, 2, 3, 4, 5, $l)", "($k, 3, 4, 5, $l)"] {
             let body = format!("<{tag}>{coords}</{tag}>");
             assert_eq!(codes(&body), ["cells-unsupported"], "{body}");
         }

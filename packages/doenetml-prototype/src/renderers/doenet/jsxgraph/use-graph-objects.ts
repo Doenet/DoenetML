@@ -270,8 +270,15 @@ export function setVisible(o: JSG.GeometryElement, visible: boolean) {
 }
 
 /** Call `handler` when `o` is clicked: pressed and let go without being
- * dragged in between. */
+ * dragged in between, or, focused, given Enter, as `DoenetViewer` takes
+ * Enter on a graph object for its click (#2927). The board hands an
+ * object its keys (`forwardKeys`). */
 export function onClick(o: JSG.GeometryElement, handler: () => void) {
+    o.on("keydown", (e: Event) => {
+        if ((e as KeyboardEvent).key === "Enter") {
+            handler();
+        }
+    });
     let dragged = false;
     o.on("down", () => {
         dragged = false;

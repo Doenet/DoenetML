@@ -1125,8 +1125,10 @@ fn a_group_extends_the_iteration_a_cell_names() {
         r#"<numberInput name="k" value="2"/><repeat name="r" for="5 6 7" valueName="v"><math hide>$v</math></repeat><p name="p">[<group extend="$r[$k]"/>]</p>"#,
     )
     .unwrap();
+    // An iteration whose component writes its own `hide` is copied whole,
+    // case by case (#3811), so that is kept: no refusal.
     assert!(
-        doc.diagnostics()
+        !doc.diagnostics()
             .iter()
             .any(|d| d.code == "cells-uncopyable-type")
     );

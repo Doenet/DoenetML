@@ -394,3 +394,106 @@ fn an_evaluation_of_a_function_a_choice_makes() {
     assert_eq!(shown(&doc, "pc"), "9, 9, y²");
     assert_eq!(shown(&doc, "po"), "9 9");
 }
+
+/// The `samples` of `name`, all `SAMPLES` of them.
+fn samples(doc: &Document, name: &str) -> Vec<f64> {
+    let s = doc.cell(name, "samples").unwrap();
+    (0..cells_core::program::SAMPLES)
+        .map(|k| doc.cells[s.offset(k).index()])
+        .collect()
+}
+
+/// A function extended into a graph from outside any is sampled over the
+/// graph it sits in, as a function written there is, not over the
+/// [-10, 10] of one in no graph.
+#[test]
+fn an_extend_into_a_graph_is_sampled_over_the_graph() {
+    let doc = load(
+        r#"<function name="lin">x</function>
+           <graph xMin="-2" xMax="20"><function name="g" extend="$lin"/></graph>
+           <graph xMin="1" xMax="3"><function name="h" extend="$g"/></graph>"#,
+    )
+    .unwrap();
+    // Each graph's range and a tenth of it past each side (CORE-REQUESTS
+    // row 29).
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    let g = samples(&doc, "g");
+    assert!(near(g[0], -4.2) && near(g[g.len() - 1], 22.2), "{g:?}");
+    let h = samples(&doc, "h");
+    assert!(near(h[0], 0.8) && near(h[h.len() - 1], 3.2), "{h:?}");
+}
+
+/// An `<odeSystem>`'s solution drawn in a graph over [-2, 20] has a value
+/// from its initial time on, through the graph's right edge, and none
+/// before it (the odeSystem Cypress test: 100 samples of 200 were NaN when
+/// the curve was sampled over [-10, 10]).
+#[test]
+fn an_ode_solution_in_a_graph_is_sampled_over_the_graph() {
+    let doc = load(
+        r#"<odeSystem name="ode" initialConditions="512" tolerance="0.01">
+             <rightHandSide>0.0000006*x*(x-2000)(500-x)</rightHandSide>
+           </odeSystem>
+           <function name="f" extend="$ode.numericalSolution"/>
+           <graph xMin="-2" xMax="20"><function extend="$f" name="curve"/></graph>"#,
+    )
+    .unwrap();
+    // Over the graph's range and a tenth of it past each side
+    // (CORE-REQUESTS row 29).
+    let ys = samples(&doc, "curve");
+    let (lo, hi) = (-2.0 - 2.2, 20.0 + 2.2);
+    let dx = (hi - lo) / (ys.len() - 1) as f64;
+    for (k, y) in ys.iter().enumerate() {
+        let t = lo + k as f64 * dx;
+        assert_eq!(y.is_nan(), t < 0.0, "at t = {t}: {y}");
+    }
+    assert!(
+        (ys[ys.len() - 1] - 2000.0).abs() < 1.0,
+        "{}",
+        ys[ys.len() - 1]
+    );
+}
+
+/// A parabola extended into a graph from outside any is sampled over that
+/// graph too, as a function is.
+#[test]
+fn a_parabola_extended_into_a_graph_is_sampled_over_the_graph() {
+    let doc = load(
+        r#"<parabola name="p"/>
+           <graph xMin="-2" xMax="20"><parabola name="q" extend="$p"/></graph>"#,
+    )
+    .unwrap();
+    let q = samples(&doc, "q");
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(
+        near(q[0], 4.2 * 4.2) && near(q[q.len() - 1], 22.2 * 22.2),
+        "{q:?}"
+    );
+}
+
+/// A derivative of a function of several variables that writes none takes
+/// that function's, in their order, through a function and a derivative
+/// of it too, and is its formula's derivative in the first (#2998).
+#[test]
+fn a_derivative_takes_its_function_s_variables_in_their_order() {
+    let doc = load(
+        r#"<setup>
+      <function name="f" variables="x y z">sin(x+y^2)z</function>
+      <function name="f2" variables="z y x">$f</function>
+      <derivative name="d1">$f</derivative>
+      <derivative name="d2">$f2</derivative>
+      <derivative name="d3" derivVariables="x x y">$f</derivative>
+      <derivative name="d4">$d2</derivative>
+      <function name="g" variables="x_1 x_2 x_3">sin(x_1+x_2^2)x_3</function>
+      <function name="g2" variables="x_3 x_2 x_1">$g</function>
+      <derivative name="d5">$g2</derivative>
+    </setup>
+    <p name="q">$d1.variables|$d1.numInputs|$d2.variables|$d2.formula|$d3.derivVariables|$d4.formula|$d5.formula</p>
+    <p name="p">$$d1(0,0,2) $$d2(1,0,0) $$d2(1,0,3)|$$d5(0,0,1)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "2 0 sin(3)|sin(1)");
+    assert_eq!(
+        common::text(&doc, "q"),
+        "x, y, z|3|z, y, x|sin(y² + x)|x, x, y|0|sin(x₂² + x₁)"
+    );
+}

@@ -9,7 +9,7 @@ mod common;
 use std::collections::{BTreeMap, HashMap};
 
 use cells_core::Document;
-use cells_core::api::{FlatDastContent, FlatDastElement};
+use cells_core::api::{Child, Element};
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use common::*;
@@ -37,12 +37,16 @@ fn loaded(src: &str) -> Document {
 /// nothing where it is hidden.
 fn sent(doc: &Document, name: &str) -> Option<BTreeMap<String, Value>> {
     let mut view = View::new(doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(doc);
+    let root = view.tree(doc);
     let id = view.id_of(doc.resolve_path(name).unwrap()).unwrap();
-    let FlatDastElement::Element { data, .. } = root.elements.get(&id)? else {
+    let Element::Component {
+        properties: data_props,
+        ..
+    } = root.elements.get(&id)?
+    else {
         panic!("an error box")
     };
-    let mut props = data.props.clone();
+    let mut props = data_props.clone();
     // Sent, though the default, where an index chooses it.
     if props.get("labelPosition") == Some(&Value::from("upperright")) {
         props.remove("labelPosition");
@@ -88,7 +92,7 @@ fn it_is_drawn_as_an_extend_of_the_one_named_is() {
         <point name="w1" extend="$r[1].P"/><point name="w2" extend="$r[2].P"/><point name="w3" extend="$r[3].P"/></graph>"#
     ));
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    view.flat_dast(&doc);
+    view.tree(&doc);
     for i in ["1", "2", "3", "2", "1"] {
         let tick = type_into(&mut doc, "i", i);
         for z in ["z", "w", "v"] {
@@ -180,17 +184,17 @@ fn one_that_names_nothing_now_is_a_blank() {
         <section name="s"><p extend="$r[$i].q">note</p>|<mathInput extend="$r[$i].mi"/></section><graph name="g"><mathInput extend="$r[$i].mi"/></graph>"#,
     );
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    view.flat_dast(&doc);
+    view.tree(&doc);
     let shown = |doc: &Document, view: &mut View, name: &str| -> Vec<String> {
         let id = view.id_of(doc.resolve_path(name).unwrap()).unwrap();
-        let root = view.flat_dast(doc);
-        let FlatDastElement::Element { children, .. } = &root.elements[&id] else {
+        let root = view.tree(doc);
+        let Element::Component { children, .. } = &root.elements[&id] else {
             panic!("an error box")
         };
         (children.iter())
             .map(|c| match c {
-                FlatDastContent::Text(t) => t.clone(),
-                FlatDastContent::Element(_) => "[]".into(),
+                Child::Text(t) => t.clone(),
+                Child::Element(_) => "[]".into(),
             })
             .collect()
     };

@@ -603,7 +603,8 @@ pub(crate) mod wrap_number_periodic {
             // `parseScientificNotation` reads `1E3` as one number. The
             // others change no number (a symbol in it is NaN however it
             // is read): accepted and read back, as the current core's
-            // (#2866). `format` is not taken yet.
+            // (#2866). `format="latex"` reads its text as LaTeX.
+            format: Text,
             parseScientificNotation: Bool(false),
             splitSymbols: Bool(true),
             functionSymbols: Text,

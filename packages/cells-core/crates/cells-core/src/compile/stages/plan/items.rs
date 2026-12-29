@@ -25,6 +25,9 @@ pub(crate) struct ItemCtx<'p> {
     /// made), for what attributes it writes.
     dast: &'p crate::dast::Dast,
     owner_node: NodeId,
+    /// Whether `fixed` is written around the repeat (a group's
+    /// `fixed="false"`), which its items take as one written on it.
+    fixed_around: bool,
     /// What makes the item: the repeat, or, for a row a type makes, the
     /// element that makes it: its node, then those of what it is made from
     /// (`extend`, `copy`) in turn.
@@ -50,8 +53,11 @@ impl ItemCtx<'_> {
 
     /// Whether the repeat writes attribute `name`: with `fixed` its items
     /// may take writes, which its hold decides (a sequence's, #3799).
+    /// So does one written around it (`<group fixed="false">`, #4847).
     pub(crate) fn owner_writes(&self, name: &str) -> bool {
-        self.owner_node != NodeId::NONE && self.dast.attr_peek(self.owner_node, name).is_some()
+        (name == "fixed" && self.fixed_around)
+            || (self.owner_node != NodeId::NONE
+                && self.dast.attr_peek(self.owner_node, name).is_some())
     }
 
     /// Whether attribute `name` of the element that makes the item, through
@@ -149,6 +155,12 @@ impl ItemCtx<'_> {
     pub(crate) fn computed(&mut self, op: crate::program::OpSpec, args: Vec<Port>) -> Port {
         self.wiring.hidden(Source::computed(op, args))
     }
+
+    /// The hidden ports of the item a vector instruction `op` over its
+    /// ports `args` fills, one per output (a vector's tail and head).
+    pub(crate) fn vector(&mut self, op: crate::program::VecOp, args: Vec<Port>) -> Vec<Port> {
+        self.wiring.hidden_vector(op, args)
+    }
 }
 
 /// Planning, the hidden elements of a repeat's body. Reads the repeat's
@@ -170,6 +182,12 @@ impl Planning<'_> {
         let (maker_nodes, maker_source) = self.maker_of(t, e);
         let owner_writes_fixed =
             owner_node != NodeId::NONE && self.rd.dast.attr_peek(owner_node, "fixed").is_some();
+        // Or a container of it: what is inside takes the container's
+        // `fixed` (INHERITANCE-2.3, #4847).
+        let fixed_around = owner_node != NodeId::NONE
+            && !owner_writes_fixed
+            && self.rd.nearest_attr(t, e, "fixed", true).is_some();
+        let owner_writes_fixed = owner_writes_fixed || fixed_around;
         let has_item = self.has_item(t, e);
         let item = has_item.then(|| owner_ty.def().item).flatten();
         for (i, el) in body.iter().enumerate() {
@@ -192,6 +210,7 @@ impl Planning<'_> {
                         wiring: ElemWiring::of(item_ty),
                         dast: self.rd.dast,
                         owner_node,
+                        fixed_around,
                         maker_nodes: maker_nodes.clone(),
                         maker_source,
                     };
@@ -224,21 +243,42 @@ impl Planning<'_> {
                     }
                     props
                 }
-                _ if ty.plays(Role::Index) => prop::number::Props {
-                    value: Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)),
-                    // An iteration's index shows as numbers do, and is
-                    // never drawn in a graph.
-                    displayDigits: Source::absent(),
-                    displayDecimals: Source::absent(),
-                    displaySmallAsZero: Source::absent(),
-                    padZeros: Source::absent(),
-                    avoidScientificNotation: Source::absent(),
-                    displayBlanks: Source::absent(),
-                    hide: Source::absent(),
-                    anchorX: Source::constant(0.0),
-                    anchorY: Source::constant(0.0),
+                _ if ty.plays(Role::Index) => {
+                    let mut wiring = ElemWiring::of(ty);
+                    let index = Source::Leaf(Leaf::Scope(ScopeConst::IterIndex));
+                    // Where `fixed` is written on the repeat or around it,
+                    // the index takes a write, which its hold decides: a
+                    // value written, kept by a reload, else the position
+                    // (INHERITANCE-2.3, #4847).
+                    let value = if owner_writes_fixed {
+                        let written =
+                            wiring.hidden_wire(Wire::given(GivenId::Children(0), NO_VALUE));
+                        let index = wiring.hidden(index);
+                        Source::computed(crate::program::OpSpec::NanTo, vec![written, index])
+                    } else {
+                        index
+                    };
+                    wiring.set_public_sources(prop::number::Props {
+                        value,
+                        // An iteration's index shows as numbers do, and is
+                        // never drawn in a graph.
+                        displayDigits: Source::absent(),
+                        displayDecimals: Source::absent(),
+                        displaySmallAsZero: Source::absent(),
+                        padZeros: Source::absent(),
+                        avoidScientificNotation: Source::absent(),
+                        displayBlanks: Source::absent(),
+                        hide: Source::absent(),
+                        anchorX: Source::constant(0.0),
+                        anchorY: Source::constant(0.0),
+                    });
+                    if !wiring.given().is_empty() {
+                        self.planned
+                            .given
+                            .insert((sub, ElemId::from_index(i)), wiring.given().clone());
+                    }
+                    wiring.finish().0
                 }
-                .into_vec(),
                 _ => continue,
             };
             self.tables[sub.index()].plans[i].props = props;
@@ -246,7 +286,7 @@ impl Planning<'_> {
             // what is written inside a container is (a sequence's entry
             // with `fixed="$fx"`, #3799). An error in the flag is the
             // repeat's, which its own hold reports.
-            if i == 0 && owner_writes_fixed {
+            if (i == 0 || ty.plays(Role::Index)) && owner_writes_fixed {
                 let at = ElemId::from_index(i);
                 if let Ok(hold) = self.plan_hold(sub, at) {
                     self.tables[sub.index()].plans[i].hold = hold;

@@ -33,6 +33,42 @@ export type CheckWorkProps = {
     showCorrectness?: boolean;
 };
 
+/** What an answer whose credit falls with each incorrect submission
+ * (`creditByAttempt`) tells its check-work button, for "Max credit
+ * available" (CORE-REQUESTS row 252). */
+export type CreditByAttempt = {
+    creditIsReducedByAttempt?: boolean;
+    /** Its incorrect submissions, the last one included. */
+    numIncorrectSubmissions?: number;
+    /** The factor its credit was given with. */
+    creditFactorUsed?: number;
+    /** The factor its next submission would be given credit with. */
+    nextCreditFactor?: number;
+};
+
+/** The most credit left, in percent, as `DoenetViewer`'s `checkWork.tsx`
+ * says it: all of it before an incorrect submission, then the factor its
+ * credit was given with once it has some, else the next one; null when its
+ * credit does not fall by attempt. */
+export function maxCreditPercent(
+    credit: CreditByAttempt | undefined,
+    creditAchieved?: number,
+): number | null {
+    if (!credit?.creditIsReducedByAttempt) {
+        return null;
+    }
+    if (!credit.numIncorrectSubmissions) {
+        return 100;
+    }
+    const factor =
+        creditOf(creditAchieved) > 0
+            ? credit.creditFactorUsed
+            : credit.nextCreditFactor;
+    return typeof factor === "number" && Number.isFinite(factor)
+        ? Math.round(100 * factor)
+        : null;
+}
+
 /** Whether a check-work button reports a submission, and how it did. */
 export type ValidationState =
     "unvalidated" | "correct" | "incorrect" | "partialcorrect";
@@ -128,6 +164,7 @@ export function CheckWorkButton({
     showText,
     disabled,
     numAttemptsLeft,
+    creditByAttempt,
     pending,
     onSubmit,
 }: {
@@ -141,6 +178,8 @@ export function CheckWorkButton({
     showText: boolean;
     disabled?: boolean;
     numAttemptsLeft?: number | null;
+    /** Said after the button when its credit falls by attempt. */
+    creditByAttempt?: CreditByAttempt;
     pending: boolean;
     onSubmit: () => void;
 }) {
@@ -197,11 +236,12 @@ export function CheckWorkButton({
         kind = "partialcorrect";
         const percent = Math.round(creditOf(creditAchieved) * 100);
         icon = null;
-        text = liveLabel = t(
-            "answer-percent-correct",
-            { percent },
-            `${percent}% Correct`,
-        );
+        // "Credit" where the credit is reduced by attempt, as
+        // `DoenetViewer`'s: the percent is not of the response's
+        // correctness then.
+        text = liveLabel = creditByAttempt?.creditIsReducedByAttempt
+            ? t("answer-percent-credit", { percent }, `${percent}% Credit`)
+            : t("answer-percent-correct", { percent }, `${percent}% Correct`);
         if (!showText) {
             text = t("answer-percent-short", { percent }, `${percent} %`);
         }
@@ -217,6 +257,20 @@ export function CheckWorkButton({
                 `${numAttemptsLeft} attempt${numAttemptsLeft === 1 ? "" : "s"} remaining`,
             )
           : null;
+
+    // As `DoenetViewer`'s: the most credit left, then the attempts left,
+    // joined in one parenthesis.
+    const maxPercent = maxCreditPercent(creditByAttempt, creditAchieved);
+    const messages = [
+        maxPercent === null
+            ? null
+            : t(
+                  "max-credit-available",
+                  { percent: maxPercent },
+                  `Max credit available: ${maxPercent}%`,
+              ),
+        attempts,
+    ].filter((m): m is string => m !== null);
 
     return (
         <>
@@ -244,8 +298,10 @@ export function CheckWorkButton({
                     <span>{otherLabel}</span>
                 </span>
             </button>
-            {attempts ? (
-                <span data-test="attempts-remaining">({attempts})</span>
+            {messages.length > 0 ? (
+                <span data-test="attempts-remaining">
+                    ({messages.join("; ")})
+                </span>
             ) : null}
         </>
     );

@@ -55,14 +55,16 @@ impl<'c> Stamp<'c> {
             // A loop of copies, each placed before the one it copies: the
             // referent is one this walk is still placing, with no ports
             // yet.
-            let on_loop = visiting.contains(&(rt, re));
-            let placed = on_loop || self.place_list_copy(rt, re, visiting);
-            visiting.pop();
-            if on_loop {
-                self.fail(Error::Cycle(self.comp_label(referent)));
+            let on_loop = visiting.iter().position(|&k| k == (rt, re));
+            let placed = on_loop.is_some() || self.place_list_copy(rt, re, visiting);
+            if let Some(from) = on_loop {
+                let copies = visiting[from..].to_vec();
+                visiting.pop();
+                self.fail_loop_of_copies(referent, &copies);
                 self.element_ports(t, e, plan.props.len());
                 return true;
             }
+            visiting.pop();
             if !placed {
                 self.need = need;
                 self.wait_for_collects(t, e);
@@ -110,6 +112,36 @@ impl<'c> Stamp<'c> {
             self.set(s, Def::Const(Known::of(v)));
         }
         true
+    }
+
+    /// A loop of copies of a list type (`copies`, each placing the next,
+    /// the last placing the first), which `referent` names: an error at
+    /// each copy written on it, each boxed, and the rest shown
+    /// (DIAGNOSTICS-2.4, 2.5, #5013). Where only one is written, one error
+    /// at it.
+    fn fail_loop_of_copies(&mut self, referent: Comp, copies: &[(TemplateId, ElemId)]) {
+        let label = self.comp_label(referent);
+        let tpls = &self.c.plans.templates;
+        let mut marks: Vec<NodeId> = copies
+            .iter()
+            .map(|&(t, e)| tpls[t.index()].row(e).node)
+            .filter(|&n| n != NodeId::NONE)
+            .collect();
+        marks.order();
+        marks.dedup();
+        if marks.len() < 2 || self.failure.is_some() {
+            self.fail(Error::Cycle(label));
+            return;
+        }
+        let boxes = marks[1..].to_vec();
+        self.failure = Some(Failure {
+            error: Error::CycleAt {
+                label,
+                marks: marks.clone(),
+                boxes,
+            },
+            node: Some(marks[0]),
+        });
     }
 
     /// Copy `e` of template `t` waits for the collects (`place_list_copy`).
@@ -553,6 +585,14 @@ impl<'c> Stamp<'c> {
                         .map(|digits| self.slot(*c, digits)),
                     _ => None,
                 };
+                // The component whose property it is, whose display
+                // settings it shows with (PROPERTIES-1.1); an entry has
+                // its own first (LISTS-1.5).
+                let owner = match &at {
+                    // Not a count, as planning's `owner_setting` has it.
+                    At::Comp(c) if !entries && !prop.of.prop_is_integer(&prop.name()) => Some(*c),
+                    _ => None,
+                };
                 // Or an entry of a list that decides its entries are
                 // booleans (a sort's), as the build has it.
                 let boolean = match &at {
@@ -633,6 +673,10 @@ impl<'c> Stamp<'c> {
                 {
                     let d = self.slot(Comp::Made(m), pi);
                     self.set(d, Def::Alias(digits));
+                } else if let Some(owner) = owner {
+                    // Its owner's display settings, as the view reads them
+                    // through it, so a copy of it holds them (#4418).
+                    self.owner_settings(Comp::Made(m), component_type, owner);
                 }
             }
             (at, None) => {
@@ -835,6 +879,23 @@ impl<'c> Stamp<'c> {
 
     /// A copy of component `c` in template `t`: of its type, each public
     /// port aliasing `c`'s, unlabelled.
+    /// The display settings of `made`, a value of type `ty` placed for a
+    /// property of `owner`, aliased to the owner's, where it has them
+    /// (PROPERTIES-1.1, #4418).
+    fn owner_settings(&mut self, made: Comp, ty: ComponentType, owner: Comp) {
+        let owner_ty = self.component_type(owner);
+        for name in crate::document::DISPLAY_SETTINGS {
+            let (Some(pi), Some(oi)) = (ty.prop_index(name), owner_ty.prop_index(name)) else {
+                continue;
+            };
+            if pi >= self.n_public(made) || !self.has_port(owner, oi) {
+                continue;
+            }
+            let (s, from) = (self.slot(made, pi), self.slot(owner, oi));
+            self.set(s, Def::Alias(from));
+        }
+    }
+
     pub(super) fn copy_of(&mut self, c: Comp, t: TemplateId) -> Comp {
         let n = self.n_public(c);
         let m = self.make(self.component_type(c), t, n, MadeKind::Alias);
@@ -900,6 +961,8 @@ impl<'c> Stamp<'c> {
             Some(self.slot(list, at))
         });
         let of = |kind, n| Def::op(GraphOp::Spec(OpSpec::Sym(kind)), vec![n]);
+        let anchor = ty.anchor_props().unwrap_or([usize::MAX; 2]);
+        let row_anchor = self.component_type(row).anchor_props();
         for pi in 0..ty.prop_defs().len() {
             let def = if pi == expr {
                 match self.value_type(held) {
@@ -927,6 +990,13 @@ impl<'c> Stamp<'c> {
                 Def::Alias(h)
             } else if Some(pi) == ty.prop_index("written") {
                 Def::Const(Known::of(f64::NAN))
+            } else if let Some(k) = anchor.iter().position(|&a| a == pi) {
+                // Where it is drawn in a graph: where its value is, else
+                // the origin, as a math written there with none is.
+                match row_anchor {
+                    Some(at) => Def::Alias(self.slot(row, at[k])),
+                    None => Def::Const(Known::of(0.0)),
+                }
             } else {
                 Def::Alias(missing)
             };
@@ -967,7 +1037,7 @@ impl<'c> Stamp<'c> {
             }
             At::Iter(s) => {
                 for root in self.root_children(s) {
-                    if self.component_type(root) == component_type {
+                    if self.component_type(root).gathered_by(component_type) {
                         found.push(root);
                     } else {
                         self.descendants(root, component_type, &mut found, &mut gates);
@@ -1000,17 +1070,21 @@ impl<'c> Stamp<'c> {
         self.check_gathered_count(t, e, &found, !gates.is_empty());
         let copies: Vec<Comp> = found
             .iter()
-            .map(|&f| match self.component_type(f) == component_type {
-                true => {
-                    let copy = self.copy_of(f, t);
-                    // One of a list has rows of its own over its entries.
-                    let rows = self.rows_of(copy, t, &[], &[]);
-                    if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
-                        self.g.made[m as usize].children = rows;
+            .map(|&f| {
+                match self.component_type(f) == component_type
+                    || self.component_type(f).built_on(component_type)
+                {
+                    true => {
+                        let copy = self.copy_of(f, t);
+                        // One of a list has rows of its own over its entries.
+                        let rows = self.rows_of(copy, t, &[], &[]);
+                        if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
+                            self.g.made[m as usize].children = rows;
+                        }
+                        copy
                     }
-                    copy
+                    false => self.math_of_row(f, t, component_type),
                 }
-                false => self.math_of_row(f, t, component_type),
             })
             .collect();
         for (&copy, &f) in copies.iter().zip(&found) {
@@ -1145,7 +1219,7 @@ impl<'c> Stamp<'c> {
         let first = out.len();
         for k in self.children(c) {
             let ty = self.component_type(k);
-            if ty == component_type || ty.gathered_as_math(component_type) {
+            if ty.gathered_by(component_type) {
                 out.push(k);
             } else if ty.collected_through() {
                 let before = out.len();

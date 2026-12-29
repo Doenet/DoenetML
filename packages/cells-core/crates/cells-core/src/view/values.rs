@@ -159,7 +159,11 @@ impl Reader<'_> {
         let value = self.num(c, "value");
         // The exact number a reader typed, beside its number (ADR 0141),
         // where the math shows no formula of its own (`2 * 25`, #3471).
-        let formula = prop_cell(self.doc, c, "written").is_some_and(|w| !self.cell(w).is_nan());
+        // Nor where it shows a formula as its expression: a math input
+        // bound to `$x+1`, which shows `4 + 1` once typing writes `x`
+        // (INTERACTION-1.3, #4951), and what reads it.
+        let formula = prop_cell(self.doc, c, "written").is_some_and(|w| !self.cell(w).is_nan())
+            || prop_cell(self.doc, c, "expr").is_some_and(|e| self.doc.holds_formula(e));
         if !formula
             && let Some(cell) = prop_cell(self.doc, c, "value")
             && let Some(&h) = self.doc.sym.exact.get(&cell)
@@ -337,8 +341,9 @@ impl Reader<'_> {
             return doc.display_latex(cell, &display);
         }
         // A point goes in as its coordinates, a tuple, as it is drawn on
-        // its own (`<m>$P</m>`, `<m>$P.coords</m>`, CORE-REQUESTS row 205).
-        if tag == "point" {
+        // its own (`<m>$P</m>`, `<m>$P.coords</m>`, CORE-REQUESTS row 205),
+        // an endpoint's and an equilibrium point's too.
+        if matches!(tag, "point" | "endpoint" | "equilibriumPoint") {
             return super::graph::point_latex(self, c);
         }
         // So do a vector (its displacement), a line (its equation), an

@@ -197,4 +197,34 @@ spec! {
             "n.showCorrectness" = 0, "o.showCorrectness" = 1, "o.colorCorrectness" = 0
         }
     }
+
+    // As the current core's `disabled`: with `disableAfterCorrect`, a
+    // submission that earns full credit closes it (`closed_after`);
+    // `displayDigitsForResponses` is read back as written.
+    case "disableAfterCorrect closes it once a submission earns full credit" {
+        doenet r#"<matching name="m" shuffleOrder="false" disableAfterCorrect displayDigitsForResponses="4">
+                    <match><premise>A</premise><response>1</response></match>
+                    <match><premise>B</premise><response>2</response></match>
+                  </matching>
+                  <boolean name="d">$m.disableAfterCorrect</boolean>
+                  <integer name="g">$m.displayDigitsForResponses</integer>"#;
+        expect { "d.value" = 1, "g.value" = 4, "m.disabled" = 0 }
+        act("m", "setMatch", [1, 1])
+        act("m", "submitAnswer")
+        expect { "m.credit" = 0.5, "m.disabled" = 0 }
+        act("m", "setMatch", [2, 2])
+        act("m", "submitAnswer")
+        expect { "m.credit" = 1, "m.disabled" = 1 }
+        act("m", "setMatch", [2, 1])
+        act("m", "submitAnswer")
+        expect { "m.matchState" = [1, 2], "m.numSubmissions" = 2 }
+    }
+
+    case "disableAfterCorrect written with a reference is refused" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <matching name="m" disableAfterCorrect="$b">
+                    <match><premise>A</premise><response>1</response></match>
+                  </matching>"#;
+        diagnostics ["cells-unsupported"]
+    }
 }

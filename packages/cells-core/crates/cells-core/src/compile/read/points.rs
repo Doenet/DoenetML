@@ -1079,16 +1079,15 @@ impl<'a> SourceReader<'a> {
                     if row.is_value() {
                         continue;
                     }
-                    if row.component_type == ty {
+                    if row.component_type == ty || row.component_type.built_on(ty) {
                         found.push((t, x));
                     } else if ty != crate::components::Role::ListPoint.ty()
                         && !ty.container()
                         && (row.component_type.lists_entries()
                             || crate::components::types::is_a(row.component_type, ty))
                     {
-                        // A list's entries (#3849), and a tag built on the
-                        // collect's (#3846), are items it doesn't gather
-                        // yet.
+                        // A list's entries (#3849), and a value built on
+                        // the collect's, are items it doesn't gather yet.
                         return None;
                     } else if row.component_type.collected_through() {
                         self.found_under(ar, t, x, ty, found)?;

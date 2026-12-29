@@ -321,6 +321,106 @@ pub(crate) fn matches_combination(values: &[f64], combos: &[f64]) -> bool {
     })
 }
 
+/// The most ordered draws of values that are searched for one that avoids
+/// what a selection must (CHOICES-2.4): past it, a selection that avoids
+/// too many of them to be sure of finding one by trying is refused at
+/// load, as the current core refuses it.
+pub(crate) const MAX_SEARCHED: f64 = (1u64 << 20) as f64;
+
+/// Combinations as a draw reads them: their entries in turn, NaN for an
+/// entry that is any value.
+pub(crate) fn combination_entries(combos: &[Vec<Option<f64>>]) -> Vec<f64> {
+    (combos.iter().flatten())
+        .map(|v| v.unwrap_or(f64::NAN))
+        .collect()
+}
+
+/// How many ordered draws of `n` of `avail` values there are, with or
+/// without replacement.
+pub(crate) fn draws_of(avail: usize, n: usize, replace: bool) -> f64 {
+    if replace {
+        (avail as f64).powi(n as i32)
+    } else {
+        (0..n)
+            .map(|i| avail as f64 - i as f64)
+            .product::<f64>()
+            .max(0.0)
+    }
+}
+
+/// The draws of `n` of the `values`, in order, with or without
+/// replacement, that match none of `combos` (`n` entries each, NaN for
+/// any value): how many there are, and the one at `pick(count)` among
+/// them, counted in the order of the values' places. None where there are
+/// more draws than [`MAX_SEARCHED`] to search.
+pub(crate) fn draw_avoiding(
+    values: &[f64],
+    n: usize,
+    replace: bool,
+    combos: &[f64],
+    pick: impl FnOnce(u64) -> u64,
+) -> Option<(u64, Option<Vec<f64>>)> {
+    if draws_of(values.len(), n, replace) > MAX_SEARCHED {
+        return None;
+    }
+    // Drawing none is one draw, of nothing, which no combination is.
+    if n == 0 {
+        return Some((1, Some(Vec::new())));
+    }
+    // Each draw's places in turn, the last changing fastest.
+    let visit = |found: &mut dyn FnMut(&[f64]) -> bool| {
+        let k = values.len();
+        if k == 0 || (!replace && n > k) {
+            return;
+        }
+        let mut at = vec![0usize; n];
+        let mut drawn = vec![0.0; n];
+        let distinct = |at: &[usize]| replace || (1..at.len()).all(|i| !at[..i].contains(&at[i]));
+        loop {
+            if distinct(&at) {
+                for (d, &i) in drawn.iter_mut().zip(&at) {
+                    *d = values[i];
+                }
+                if !matches_combination(&drawn, combos) && found(&drawn) {
+                    return;
+                }
+            }
+            // The next places.
+            let mut i = n;
+            loop {
+                if i == 0 {
+                    return;
+                }
+                i -= 1;
+                at[i] += 1;
+                if at[i] < k {
+                    break;
+                }
+                at[i] = 0;
+            }
+        }
+    };
+    let mut count = 0u64;
+    visit(&mut |_| {
+        count += 1;
+        false
+    });
+    if count == 0 {
+        return Some((0, None));
+    }
+    let target = pick(count).min(count - 1);
+    let (mut seen, mut out) = (0u64, None);
+    visit(&mut |drawn| {
+        if seen == target {
+            out = Some(drawn.to_vec());
+            return true;
+        }
+        seen += 1;
+        false
+    });
+    Some((count, out))
+}
+
 /// Each distribution's values, over many draws, have the moments it
 /// reports, and parameters that describe none give NaN.
 #[cfg(test)]
@@ -427,5 +527,27 @@ mod tests {
         assert_eq!(gcd(&[15.0, 21.0]), 3.0);
         assert_eq!(gcd(&[15.0, 17.0, 21.0]), 1.0);
         assert!(gcd(&[1.5, 2.0]).is_nan());
+    }
+
+    #[test]
+    fn a_draw_avoiding_combinations_is_found_among_those_left() {
+        // Of the six ordered pairs of 1, 2, 3, five are left out: (2, 3)
+        // is the one left (#4636).
+        let combos = [1.0, 2.0, 1.0, 3.0, 2.0, 1.0, 3.0, 1.0, 3.0, 2.0];
+        let found = draw_avoiding(&[1.0, 2.0, 3.0], 2, false, &combos, |_| 0);
+        assert_eq!(found, Some((1, Some(vec![2.0, 3.0]))));
+        // Every one left out, with a value at any place.
+        let all = [f64::NAN, f64::NAN];
+        assert_eq!(
+            draw_avoiding(&[1.0, 2.0], 2, true, &all, |_| 0),
+            Some((0, None))
+        );
+        // With replacement, the four pairs of 1, 2 less (1, 1): the last
+        // of the three left is (2, 2).
+        let found = draw_avoiding(&[1.0, 2.0], 2, true, &[1.0, 1.0], |count| count - 1);
+        assert_eq!(found, Some((3, Some(vec![2.0, 2.0]))));
+        // Too many draws to search.
+        let many: Vec<f64> = (0..2000).map(f64::from).collect();
+        assert_eq!(draw_avoiding(&many, 2, false, &[], |_| 0), None);
     }
 }

@@ -157,7 +157,7 @@ fn failure(source: &str) -> Option<String> {
     let tried = catch_unwind(AssertUnwindSafe(|| match load(source) {
         Ok(document) => {
             let mut view = View::new(&document, DisplayFlags::default(), Default::default());
-            view.flat_dast(&document);
+            view.tree(&document);
             document
                 .diagnostics()
                 .iter()

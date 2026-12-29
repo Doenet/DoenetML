@@ -496,7 +496,7 @@ impl ListShape {
 
 /// The row type of an entry of kind `entry`: a number, a text, a boolean,
 /// a math value (what the cell holds, read as it holds it) or a point.
-pub(super) fn entry_row_type(entry: EntryKind) -> ComponentType {
+pub(crate) fn entry_row_type(entry: EntryKind) -> ComponentType {
     match entry {
         EntryKind::Number => Role::Value,
         EntryKind::Text => Role::TextValue,

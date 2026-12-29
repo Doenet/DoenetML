@@ -11,7 +11,7 @@ import {
 import { preprocessDastForPretext } from "./utils/pretext/preprocess-dast";
 import { toXml as xastToXml } from "xast-util-to-xml";
 import { prefixIds } from "./utils/pretext/prefix-ids";
-import { fromApiFlatDast, type ApiCore } from "./utils/pretext/api-flat-dast";
+import { fromApiTree, type ApiCore } from "./utils/pretext/api-flat-dast";
 import { loadDefaultCellsCore } from "./cells-core";
 
 export type { ApiCore } from "./utils/pretext/api-flat-dast";
@@ -233,7 +233,7 @@ export class DoenetMLToPretext {
     /**
      * The flat DAST of DoenetML source computed by the cells core, in a
      * document of its own, in the shape the renderers read
-     * (`fromApiFlatDast`). A load the core refuses throws its diagnostics.
+     * (`fromApiTree`). A load the core refuses throws its diagnostics.
      */
     _throughCellsCore(
         doenetML: string,
@@ -254,7 +254,7 @@ export class DoenetMLToPretext {
                         "The cells core did not load the document.",
                 );
             }
-            return fromApiFlatDast(doc.getFlatDast());
+            return fromApiTree(doc.getTree());
         } finally {
             doc.dispose();
         }

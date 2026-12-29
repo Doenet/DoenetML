@@ -4,6 +4,8 @@
 //! It was a tuple padded to eight entries, `(2, ＿, ＿, …)` (#3417). Its
 //! entries are still read by index, as numbers.
 
+mod common;
+
 use cells_core::testing::prop_value;
 use cells_core::testing::test_utils::load;
 
@@ -66,4 +68,33 @@ fn function_iterates_read_whole_are_their_lists() {
     assert_eq!(text("p3"), "1, 2, 4, 8");
     assert_eq!(text("p4"), "2 4 8 3");
     assert_eq!(text("p5"), "(2, 2)");
+}
+
+/// A `<functionIterates>` shows its iterates separated by commas unless
+/// `asList="false"`, as a list does (LISTS-1.1), and takes `forceSymbolic`:
+/// a function with a formula is iterated symbolically already.
+#[test]
+fn function_iterates_take_as_list_and_force_symbolic() {
+    let f = r#"<function name="f">x^2</function>"#;
+    for (iterates, expected) in [
+        (r#"initialValue="2" numIterates="3""#, "4, 16, 256"),
+        (
+            r#"initialValue="2" numIterates="3" asList="false""#,
+            "416256",
+        ),
+        (
+            r#"initialValue="2" numIterates="3" forceSymbolic"#,
+            "4, 16, 256",
+        ),
+        (
+            r#"initialValue="a" numIterates="2" forceSymbolic"#,
+            "a², a⁴",
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load(&format!(
+            r#"{f}<p name="q"><functionIterates function="$f" {iterates}/></p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "q"), expected, "{iterates}");
+    }
 }

@@ -593,9 +593,12 @@ pub enum VecOp {
     /// to 3), in that order; outputs `from`, `step` and `length` as the
     /// current core's `calculateSequenceParameters` gives them from
     /// whichever are given ([`sequence_parameters`]), a length of 0 when
-    /// one is no number. No inverse.
+    /// one is no number. With bit 4 ([`WHOLE_STEPS`]), a sequence of
+    /// letters': a step worked out from `from`, `to` and `length` is
+    /// rounded toward 0, and where that makes a step of 0 between two
+    /// values the length is 0 (`sequence.letters`). No inverse.
     SequenceParams {
-        /// Which of the four are given, a bit each.
+        /// Which of the four are given, a bit each, and [`WHOLE_STEPS`].
         given: u8,
     },
     /// Inputs `from`, `step`, `length` and `n_exclude` values to leave out;
@@ -658,6 +661,10 @@ pub enum VecOp {
         axis: u8,
     },
 }
+
+/// The bit of [`VecOp::SequenceParams`]'s `given` that makes its steps
+/// whole, as a sequence of letters' are.
+pub const WHOLE_STEPS: u8 = 1 << 4;
 
 /// The most values a sequence written in literals has (ADR 0041), an error
 /// past it.
@@ -1032,9 +1039,9 @@ impl Dist {
 }
 
 /// The most items a [`Dist::MultivariateHypergeometric`] draws one at a
-/// time; more is no value, as the current core refuses a draw too large to
-/// make promptly.
-const MAX_HYPERGEOMETRIC_DRAWS: f64 = 1e7;
+/// time, of those it takes or, fewer, those it leaves; more is no value,
+/// as a draw too large to make promptly is refused.
+pub(crate) const MAX_HYPERGEOMETRIC_DRAWS: f64 = 1e7;
 
 /// How many of each category `draws` items drawn without replacement
 /// take from a population of the sizes in `sizes`, into `out` (one per
@@ -1047,6 +1054,10 @@ fn multivariate_hypergeometric(draw: f64, draws: f64, sizes: &[f64], out: &mut [
         return;
     }
     let total: f64 = sizes.iter().sum();
+    // Past the most draws, the items left are drawn instead, fewer
+    // (`sampleMultivariateRandomNumber.unusable-parameters`, #3927).
+    let complement = draws > MAX_HYPERGEOMETRIC_DRAWS;
+    let draws = if complement { total - draws } else { draws };
     let mut left: Vec<u64> = sizes.iter().map(|&v| v as u64).collect();
     let mut remaining = total as u64;
     out.fill(0.0);
@@ -1061,6 +1072,11 @@ fn multivariate_hypergeometric(draw: f64, draws: f64, sizes: &[f64], out: &mut [
             k -= *n;
         }
         remaining -= 1;
+    }
+    if complement {
+        for (o, &size) in out.iter_mut().zip(sizes) {
+            *o = size - *o;
+        }
     }
 }
 
@@ -1644,7 +1660,8 @@ impl Reduction {
             Reduction::IndexOf => match inp.split_first() {
                 Some((&target, xs)) => xs
                     .iter()
-                    .position(|&x| rank(x, target) == Some(Ordering::Equal))
+                    // A NaN equals nothing, another NaN included (#4342).
+                    .position(|&x| !x.is_nan() && rank(x, target) == Some(Ordering::Equal))
                     .map_or(0.0, |k| (k + 1) as f64),
                 None => f64::NAN,
             },
@@ -2260,7 +2277,19 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
                         .collect(),
                 )
             };
-            avoiding(valid, draw, avoid, combos, pick, order, out);
+            // The values left to draw, where few enough to search.
+            let left = || {
+                let avail = (count as u64).checked_sub(excluded.len() as u64)?;
+                (super::dists::draws_of(avail as usize, n, replace) <= super::dists::MAX_SEARCHED)
+                    .then(|| {
+                        let values = (0..count as u64)
+                            .filter(|k| excluded.binary_search(k).is_err())
+                            .map(|k| sequence_value_at(from, step, to, count, k))
+                            .collect();
+                        (values, replace)
+                    })
+            };
+            avoiding(valid, draw, avoid, combos, pick, left, order, out);
         }
         Dist::Primes {
             replace,
@@ -2290,7 +2319,14 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
                         .collect(),
                 )
             };
-            avoiding(valid, draw, avoid, combos, pick, order, out);
+            let left = || {
+                let values: Vec<f64> = (0..primes.len() as u64)
+                    .filter(|k| excluded.binary_search(k).is_err())
+                    .map(|k| primes[k as usize] as f64)
+                    .collect();
+                Some((values, replace))
+            };
+            avoiding(valid, draw, avoid, combos, pick, left, order, out);
         }
     }
 }
@@ -2305,12 +2341,14 @@ const AVOID_TRIES: usize = 200;
 /// distribution is no distribution (`valid` false), `pick` finds too few
 /// values, or no draw avoids it. Without anything to avoid the first draw
 /// is the values, as it always was.
+#[allow(clippy::too_many_arguments)]
 fn avoiding(
     valid: bool,
     draw: f64,
     avoid: Avoid,
     combos: &[f64],
     pick: impl Fn(f64) -> Option<Vec<f64>>,
+    left: impl FnOnce() -> Option<(Vec<f64>, bool)>,
     order: Order,
     out: &mut [f64],
 ) {
@@ -2345,6 +2383,19 @@ fn avoiding(
             return;
         }
     }
+    // None of the tries avoids the combinations: one of the draws that
+    // do, picked from the draw, where they are few enough to search, so a
+    // selection never fails by chance (CHOICES-2.4, #4636).
+    if let Avoid::Combinations { .. } = avoid
+        && let Some((values, replace)) = left()
+        && let Some((_, Some(found))) =
+            super::dists::draw_avoiding(&values, out.len(), replace, combos, |count| {
+                (draw_stream(draw, AVOID_STREAM + tries) * count as f64) as u64
+            })
+    {
+        out.copy_from_slice(&found);
+        sort_values(out, order);
+    }
 }
 
 /// Where in a draw's stream the seeds of the tries [`avoiding`] makes
@@ -2362,7 +2413,7 @@ fn multivariate_hypergeometric_valid(draws: f64, sizes: &[f64]) -> bool {
         && whole(draws)
         && draws <= total
         && total <= (1u64 << 53) as f64
-        && draws <= MAX_HYPERGEOMETRIC_DRAWS
+        && draws.min(total - draws) <= MAX_HYPERGEOMETRIC_DRAWS
 }
 
 /// Each category's mean, then each one's variance, into `out`, of how
@@ -2607,7 +2658,7 @@ impl VecOp {
             VecOp::IntoDomain => 5,
             VecOp::DomainRange => 4,
             VecOp::DomainHull { n } => 4 * n as usize,
-            VecOp::SequenceParams { given } => given.count_ones() as usize,
+            VecOp::SequenceParams { given } => (given & 0xF).count_ones() as usize,
             VecOp::SequenceCount { n_exclude } => 3 + n_exclude as usize,
             VecOp::SequenceEntry { n_exclude } => 4 + n_exclude as usize,
             VecOp::SequenceWritten => 6,
@@ -3285,8 +3336,13 @@ impl VecOp {
             }
             VecOp::Parabola { through, vertex } => {
                 let [a, b, c] = parabola(inp, through as usize, vertex);
-                let [vx, vy] = parabola_vertex(a, b, c);
-                out.copy_from_slice(&[a, b, c, vx, vy]);
+                // No parabola goes through the points: blank (VALUES-1.2).
+                if [a, b, c].iter().any(|v| v.is_nan()) {
+                    out.fill(crate::program::MISSING);
+                } else {
+                    let [vx, vy] = parabola_vertex(a, b, c);
+                    out.copy_from_slice(&[a, b, c, vx, vy]);
+                }
             }
             VecOp::IntoDomain => out[0] = into_domain(inp[0], &inp[1..5]),
             VecOp::DomainRange => {
@@ -3308,8 +3364,19 @@ impl VecOp {
                 let mut take =
                     |bit: u8| (given & (1 << bit) != 0).then(|| it.next().unwrap_or(f64::NAN));
                 let (from, to, step, length) = (take(0), take(1), take(2), take(3));
-                let [f, s, l] = sequence_parameters(from, to, step, length)
+                let [f, mut s, mut l] = sequence_parameters(from, to, step, length)
                     .map_or([f64::NAN; 3], |(f, s, l)| [f, s, l]);
+                // A whole step, toward 0 so the values never pass `to`; one
+                // of 0 between two values honors no length: nothing.
+                if given & WHOLE_STEPS != 0
+                    && let (Some(a), Some(b), None, Some(_)) = (from, to, step, length)
+                    && s.is_finite()
+                {
+                    if s.trunc() == 0.0 && a != b {
+                        l = 0.0;
+                    }
+                    s = s.trunc();
+                }
                 // A value that is no number makes no sequence; a step
                 // only counts when there is a second value, so a run of
                 // one from `from` to `to` (a step of `(to - from) / 0`) is

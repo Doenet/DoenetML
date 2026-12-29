@@ -6,6 +6,12 @@ Revised).
 
 ## Revised
 
+Superseded in part by [ADR 0147](0147-the-prototype-viewer-is-the-product-viewer.md)
+(accepted 2026-12-29): the prototype viewer on the cells core is the
+product viewer in 0.8, and `@doenet/doenetml` ships the cells core from
+the switch. The `dist-cells/` split described below holds only until
+then. ADR 0146 already superseded this ADR's rule on a component's props.
+
 The viewer (`packages/cells-viewer`) was retired in December 2026: the
 prototype's renderers are the cells core's only ones. Before it was
 removed, what it did that the prototype path did not was listed; the error

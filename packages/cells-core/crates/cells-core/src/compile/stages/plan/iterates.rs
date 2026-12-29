@@ -743,15 +743,18 @@ impl<'a> Planning<'a> {
     /// else a tuple of a blank.
     pub(super) fn plan_repeat_of_nothing(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Some((sub, _)) = self.rd.body_rows(t, e) else {
-            unreachable!("a repeat has a body template")
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose body could not be built",
+                self.rd.own_row(t, e).component_type.tag()
+            )));
         };
         // Read, so a written `type` is not refused as unread.
         let el = self.rd.own_row(t, e).attr_node(self.rd.dast, "type");
         self.rd.dast.attr(el, "type");
         if let Ok(kind) = self.item_kind(t, e) {
-            return self.plan_repeat_over_pieces(t, e, kind, Vec::new(), false);
+            return self.plan_repeat_over_pieces(t, e, kind, Vec::new(), false, false);
         }
-        self.plan_repeat_over_pieces(t, e, EntryKind::Number, Vec::new(), false)?;
+        self.plan_repeat_over_pieces(t, e, EntryKind::Number, Vec::new(), false, false)?;
         let blank = Source::constant(crate::program::MISSING);
         self.tables[sub.index()].plans[0].props = prop::tuple::props_of(vec![blank]);
         Ok(())
@@ -973,7 +976,10 @@ impl<'a> Planning<'a> {
         cid: ChoiceId,
     ) -> Result<()> {
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
-            unreachable!("a repeat has a body template")
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose body could not be built",
+                self.rd.own_row(t, e).component_type.tag()
+            )));
         };
         crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         // As many as it picks: a literal, or its `numItems`.
@@ -1018,8 +1024,13 @@ impl<'a> Planning<'a> {
         let scope = row.name_scope;
         // `for` as written, or as the repeat a copy rebuilds writes it.
         let el = row.attr_node(self.rd.dast, "for");
+        // A copy of a repeat whose outline was refused (its error is
+        // there) has none: refused too, not planned.
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
-            unreachable!("a repeat has a body template")
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose body could not be built",
+                row.component_type.tag()
+            )));
         };
         // Items that are content: as many as its item has cases, the
         // item planned as the choice it is (ADR 0144).
@@ -1048,7 +1059,10 @@ impl<'a> Planning<'a> {
         }
         // Several references (`for="$l $m8 $m7"`): their items, as a
         // literal list's references are (REPEATS-2.1).
-        if super::repeat_literal::refs_for(self.rd.dast, el).is_some() {
+        if (self.rd)
+            .several_refs_for(&mut self.ar, t, scope, el)
+            .is_some()
+        {
             // Read, so a written `type` is not refused as unread.
             self.rd.dast.attr(el, "type");
             // Items that each hold several components: as many as there
@@ -1067,6 +1081,14 @@ impl<'a> Planning<'a> {
             }
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
+        }
+        // Written empty, it names nothing to repeat over: an error at the
+        // tag (DIAGNOSTICS-2.8), as the current core's.
+        let d = self.rd.dast;
+        if let Some(a) = d.attr(el, "for")
+            && (d.attr_is_blank(a) || d.attr_children(a).iter().all(|&n| d.is_bare_true(n)))
+        {
+            return Err(Error::EmptyAttribute { attr: "for".into() });
         }
         let m = self.attr_macro(el, "repeat", "for")?;
         if let Some(set) = self.rd.record_set(sub) {
@@ -2069,7 +2091,7 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         d.attr(el, "for");
         let scope = self.rd.own_row(t, e).name_scope;
-        let macros = super::repeat_literal::refs_for(d, el).expect("several references");
+        let macros = super::repeat_literal::refs_of_for(d, el).expect("references");
         let mut refs = Vec::with_capacity(macros.len());
         for m in macros {
             let q = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
