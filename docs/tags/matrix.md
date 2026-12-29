@@ -6,9 +6,9 @@ under it the cases that check it, run on the JavaScript core and the cells core.
 
 What it shares with other tags is the principles': one index gives a row, as a vector, and two an
 entry, and a change through an index changes that entry (NAMES-1.3); of several maths in it the
-last is used, with a warning (REFERENCES-1.7); a `<repeat>` or a `<group>` of rows makes rows
-(PLACEMENT-1.1); a row's entries are a list's (LISTS-1.6); an entry written in a copy's row
-replaces the source's (COPIES-1.10). A result reads as the principle cases do, a matrix as
+last is used, with an info at each other (REFERENCES-1.7); a `<repeat>` or a `<group>` of rows
+makes rows (PLACEMENT-1.1); a row's entries are a list's (LISTS-1.6); an entry written in a copy's
+row replaces the source's (COPIES-1.10). A result reads as the principle cases do, a matrix as
 `\begin{bmatrix} a & b \\ c & d \end{bmatrix}`.
 
 ## Its entries
@@ -21,11 +21,10 @@ columns, as are written, and as many entries in each as the longest has: a short
 with `defaultEntry`, `0` unless written. With no row and no column, its content is a math: one whose
 value is a matrix is that matrix, and any other is its one entry, `<matrix>2x</matrix>`. Of
 several `<math>`s with nothing around them the last is used, with an info at each other
-(REFERENCES-1.7). A `<math>`
-beside rows or columns is ignored, with a warning at it (DIAGNOSTICS-2.1). A matrix with nothing in it and no
-size has no rows and no columns. Rows or columns in a `<group>`, or that a selection or a conditional
-shows, are the matrix's as if written in its place (PLACEMENT-1.1), and one in a `<setup>` isn't
-(PLACEMENT-1.4).
+(REFERENCES-1.7). A `<math>` beside rows or columns is ignored, with a warning at it
+(DIAGNOSTICS-2.1). A matrix with nothing in it and no size has no rows and no columns. Rows or
+columns in a `<group>`, or that a selection or a conditional shows, are the matrix's as if written
+in its place (PLACEMENT-1.1), and one in a `<setup>` isn't (PLACEMENT-1.4).
 
 ```yaml case
 name: by rows, by columns, one entry, and nothing

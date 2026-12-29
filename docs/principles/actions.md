@@ -1997,7 +1997,8 @@ SAVING-2.1.
 **Status.** Known violations: #4120 (the JavaScript core: a `<sort>`, `<sequence>` or fixed target
 is a warning when clicked, not an error at load), #4112 (the JavaScript core: a count or a
 `maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #5419 (both cores:
-a point's or a vector's `xs` takes a tuple, and refuses a list), #2674 (a name after a collection in
+a point's or a vector's `xs` takes a tuple, and refuses a list, but for one written with commas on
+the cells core), #2674 (a name after a collection in
 a target is a warning, `w0200`, with no error box).
 
 **Cases.**

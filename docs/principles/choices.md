@@ -1583,9 +1583,9 @@ iteration that can exist: 1 to 10 for `to="10"`, and 1, 2, 3, … with no end wh
 from an input. So a failure is always an error, wherever it would happen. A `numToSelect` of
 0 or below selects nothing.
 
-- **A parameter that isn't a number** (`numToSelect="x"`) is an error at it, and nothing is selected:
-  the error box shows alone. A selection can't be made as if the parameter weren't written, so this is
-  an exception to DIAGNOSTICS-2.8.
+- **A parameter that reads a number, and is given none** (`numToSelect="x"`), is an error at it, and
+  nothing is selected: the error box shows alone. A selection can't be made as if the parameter
+  weren't written, so this is an exception to DIAGNOSTICS-2.8.
 - **A reference that names nothing in a parameter** (`to="$nothing"`) is one error, at the reference,
   also where the selection can't be made without it (DIAGNOSTICS-2.4).
 - **A module whose copy gives its selection what it can't be made with** (`k="4"` for a
@@ -1615,7 +1615,10 @@ fails when it is made, in some variants only; false errors), #5296 (the cells co
 of a module that a selection can't be made in puts the module and its other copies in error), #5393,
 #5394, #5395 (the cells core: a computed count that isn't whole picks nothing, except on a
 `<select>`; no error for a selection that `coprime`, `excludeCombinations` or its options for
-variants make impossible; and an error on many that can always be made).
+variants make impossible; and an error on many that can always be made), #5401 (both cores: the error
+of a parameter that is no number is at the whole tag, on the cells core for some), #2857, #5398 (a
+reference that names nothing: the JavaScript core adds an error at the selection, and the cells
+core's is at the parameter or the tag, not at the reference).
 
 **Cases.**
 

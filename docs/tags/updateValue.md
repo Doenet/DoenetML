@@ -119,7 +119,7 @@ name: the xs of a point or a vector is set as a list, and a tuple, one entry, is
 principle: [ACTIONS-1.4, INTERACTION-1.6]
 doenetML: |
     <setup><point name="P">(1,2)</point><vector name="v">(1,2)</vector></setup>
-    <p name="q"><updateValue name="a" target="$P.xs" newValue="3 4"/><updateValue name="b" target="$P.xs" newValue="(5,6)"/><updateValue name="c" target="$v.xs" newValue="3 4"/><updateValue name="d" target="$v.xs" newValue="(5,6)"/></p>
+    <p name="q"><updateValue name="a" target="$P.xs" newValue="3 4"/><updateValue name="b" target="$P.xs" newValue="(5,6)"/><updateValue name="c" target="$v.xs" newValue="3 4"/><updateValue name="d" target="$v.xs" newValue="(5,6)"/><updateValue name="e" target="$P.xs" newValue="7, 8"/></p>
     <p name="p">$P $v</p>
 expect:
     showsOf: [{ name: q, shows: "⟦⟧⟦⟧" }, { name: p, shows: "(1, 2) (1, 2)" }]
@@ -129,10 +129,11 @@ expect:
 steps:
     - { do: click, name: a, expect: { showsOf: [{ name: p, shows: "(3, 4) (1, 2)" }] } }
     - { do: click, name: c, expect: { showsOf: [{ name: p, shows: "(3, 4) (3, 4)" }] } }
+    - { do: click, name: e, expect: { showsOf: [{ name: p, shows: "(7, 8) (3, 4)" }] } }
 expectedFailures:
     js:
         ref: "#5419"
-        reason: "a tuple is applied, and a list is refused when clicked"
+        reason: "a tuple is applied, and a list is refused: with commas, by an error at load, and with spaces when clicked"
         fails:
             - "after the load: q shows"
             - 'no error at "<updateValue name=\"b\" target=\"$P.xs\" newValue=\"(5,6)\"/>"'
@@ -142,9 +143,14 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"a\" target=\"$P.xs\" newValue=\"3 4\"/>"'
             - "after step 2 (click): p shows"
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"c\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'unexpected error doenet-e0098 at "<updateValue name=\"e\" target=\"$P.xs\" newValue=\"7, 8\"/>"'
+            - "after step 3 (click): p shows"
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"a\" target=\"$P.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"c\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"e\" target=\"$P.xs\" newValue=\"7, 8\"/>"'
     cells:
         ref: "#5419"
-        reason: "a tuple is applied, and a list is refused when clicked"
+        reason: "a tuple is applied, and a list written with spaces is refused when clicked"
         fails:
             - "after the load: q shows"
             - 'no error at "<updateValue name=\"b\" target=\"$P.xs\" newValue=\"(5,6)\"/>"'
@@ -154,6 +160,9 @@ expectedFailures:
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"a\" target=\"$P.xs\" newValue=\"3 4\"/>"'
             - "after step 2 (click): p shows"
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"c\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - "after step 3 (click): p shows"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"a\" target=\"$P.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"c\" target=\"$v.xs\" newValue=\"3 4\"/>"'
 ```
 
 ```yaml case

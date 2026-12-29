@@ -530,6 +530,30 @@ expectedFailures:
 ```
 
 ```yaml case
+name: numInputs from the numOutputs of the function, of its extend or of another is that count
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <setup>
+      <function name="f" numInputs="$f.numOutputs" variables="x y">(x+y, x-y)</function><function name="g" extend="$f"/>
+      <function name="h" numInputs="$k.numOutputs" variables="x y">(x+y, x-y)</function><function name="k" extend="$h"/>
+      <function name="v">(2x,2)</function><function name="j" numInputs="$v.numOutputs">x+y</function>
+    </setup>
+    <p name="p">$f.numInputs|$$f(3,1)|$$g(5,2)</p><p name="q">$k.numInputs|$$h(3,1)|$$k(5,2)</p><p name="r">$j.numInputs|$$j(1,2)</p>
+expect: { showsOf: [{ name: p, shows: "2|(4, 2)|(7, 3)" }, { name: q, shows: "2|(4, 2)|(7, 3)" }, { name: r, shows: "2|3" }] }
+expectedFailures:
+    cells:
+        ref: "#5383"
+        reason: "a numInputs computed from a value is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - 'after the load: unexpected error cells-banned at "<function name=\"f\" numInputs=\"$f.numOutputs\" variables=\"x y\">(x+y, x-y)</function>"'
+            - 'after the load: unexpected error cells-banned at "<function name=\"h\" numInputs=\"$k.numOutputs\" variables=\"x y\">(x+y, x-y)</function>"'
+            - 'after the load: unexpected error cells-banned at "<function name=\"j\" numInputs=\"$v.numOutputs\">x+y</function>"'
+```
+
+```yaml case
 principle: REFERENCES-1.5
 name: an extend's numInputs is its own
 doenetML: |

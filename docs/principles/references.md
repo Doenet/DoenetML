@@ -3639,9 +3639,9 @@ makes, why an extend can't change it, and what to write instead.
   `<sortIndices>`, `<collect>`, `<sequence>`, `<conditionalContent>`, `<intersection>`,
   `<substitute>`, `<split>`, `<lorem>`, `<idx>`, `<pretzel>`): an attribute that decides the content
   (`for`, `numToSelect`, `condition`, `from`, …) and children written inside are errors; its extend
-  is made only from a reference that always names the same written tag of its kind (COPIES-2.4). An
-  attribute that is written with a reference where the tag takes none (`sortByProp="$t"`, TYPES-2.5)
-  is the same one error, at the extend.
+  is made only from a reference that always names the same written tag of its kind (COPIES-2.4). A
+  `sortByProp` on a `<sort>`'s extend is this one error, at the extend, also when it is written with
+  a reference, which the tag doesn't take (`sortByProp="$t"`, TYPES-2.5).
 - **A `<module>`:** an attribute it declares in `<moduleAttributes>` is an error (PLACEMENT-1.3).
 - **A `<choiceInput>`:** choices written inside, and `shuffleOrder`, are errors.
 - **An `<answer>`:** an attribute that decides what it records or how it grades (`type`, `weight`,

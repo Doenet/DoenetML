@@ -6429,7 +6429,8 @@ match, with no warning (`substitute.text`). A value that comes from a reference 
 judged as the document runs: while it is invalid, the attribute is read as not written. That is an
 info at the attribute, at load, wherever a reader could make the value invalid (DIAGNOSTICS-2.9):
 `<number displayDigits="$n">` with `n` from a math input is an info, not an error. A selection's
-parameter that isn't a number is an error, and nothing is selected (CHOICES-2.5). A `credit` and a
+parameter that reads a number, and is given none, is an error, and nothing is selected
+(CHOICES-2.5). A `credit` and a
 `condition` that can't be used are errors, but aren't read as not written, which would give full
 credit, or show the case: `credit="abc"` is 0, `credit="2"` is 1 (`answer.credit-formula`), and the
 case with `condition="1"` isn't shown. A `<slider>` whose `step` is 0 or less because of a value

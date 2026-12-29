@@ -1078,7 +1078,9 @@ an error. `letters`, which a `<sequence>`, a `<repeatForSequence>`, a `<selectFr
 type="uniform">`) and of an `<extractMath>` chooses a kind of something, not a type, so it is a
 keyword, matched without case (ATTRIBUTES-1.1). It is written literally too: a reference there is an
 error at the attribute, as in every attribute named `type`. To let a reader choose the distribution or
-the kind of chart, write one for each case of a `<conditionalContent>`.
+the kind of chart, write one for each case of a `<conditionalContent>`. On an `extend` that can't
+change what its source holds, a `sortByProp` written with a reference is an error at the extend
+(REFERENCES-1.9).
 
 **Why.** So every type is in what is written (TYPES-2.1), and an author meets one rule wherever a
 type is named. A sampler's `type` decides which of its other attributes are read, so a parameter that
