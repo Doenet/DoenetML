@@ -140,7 +140,7 @@ from a template, which a record can't list yet.
 | 299 | one cause, one diagnostic: an array beside another piece of a vector or ray, and a copy | tag spec case | `vector.head-tail: one cause, one diagnostic, at the vector that writes the pieces, not at a copy or an extend` | The vectors of the test: an array beside another piece, and a copy, an extend and a copy that writes a tail of a vector whose pieces disagree, one diagnostic each. The rays beside them are `<ray>`'s. | DIAGNOSTICS-2.4 |
 | 332 | the diagnostic of an entry of a list is at the list, also inside a repeat or a group | open: another spec | `<pointList>`, `<vectorList>` | An entry of a list, in a repeat and a group. | DIAGNOSTICS-2.4 |
 | 352 | says what was written: x and z, with y 0; a blank head is a blank | open: another spec | `<point>`, `vector.displacement: an array, a set or an interval isn't coordinates, and a blank takes no drag` | The point's `w0202` message is the `<point>` spec's; a vector's head of an array is a blank, as the case named has its content. | DIAGNOSTICS-2.3 |
-| 370 | w0006 names the ray's attributes that disagree, as w0008 names a vector's | open: another spec | `<ray>` | No vector. | DIAGNOSTICS-2.3 |
+| 370 | w0006 names the ray's attributes that disagree, as w0008 names a vector's | tag spec case | `ray.dimensions: parts with different numbers of coordinates give no value, with an error at the ray` | No vector: the same three rays. The test has a warning naming both attributes; the case an error that quotes them. | DIAGNOSTICS-2.3 |
 
 ## [`vectorMatrixInverse.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/vectorMatrixInverse.test.ts)
 

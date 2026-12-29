@@ -42,7 +42,6 @@ prefigure/graph-prefigure-text.test.ts
 prefigure/grid.test.ts
 prefigure/style.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
-tagSpecific/angle.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
@@ -51,8 +50,6 @@ tagSpecific/lorem.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/pretzel.test.ts
-tagSpecific/ray.test.ts
-tagSpecific/regularPolygon.test.ts
 tagSpecific/singlecharactercomponents.test.ts
 tagSpecific/solveequations.test.ts
 utils/collectionsAtLoad.test.ts

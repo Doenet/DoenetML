@@ -30,7 +30,7 @@ of the document is still there.
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 28 | attaches a code to a message with no arguments | open: another spec | ``<ray>`` | A `through` beside an `endpoint` and a `direction` is ignored, with a warning: `<ray>`'s. |  |
+| 28 | attaches a code to a message with no arguments | tag spec case | `ray.parts: a through point beside an endpoint and a direction is ignored, with a warning` | A `through` beside an `endpoint` and a `direction` is ignored, with a warning. Its code and wording aren't compared. |  |
 | 46 | carries the list a message names, not the sentence it built | tag spec case | `lineSegment.overspecified: a slope and a midpoint beside two endpoints are ignored, with a warning at each` | A slope and a length beside two endpoints are ignored, with a warning at each, where the test expects one info at the segment that names both. |  |
 | 69 | agrees the verb with a one-attribute list | tag spec case | `lineSegment.overspecified: slope and length beside an endpoint and a midpoint, and midpointOffset with no midpoint, are ignored, with a warning at each` | A slope beside an endpoint and a midpoint is ignored, with a warning at it. |  |
 | 87 | attaches a code to the midpointOffset notice | tag spec case | `lineSegment.overspecified: slope and length beside an endpoint and a midpoint, and midpointOffset with no midpoint, are ignored, with a warning at each` | A `midpointOffset` with no midpoint is ignored, with a warning at it. |  |

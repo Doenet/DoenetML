@@ -492,7 +492,9 @@ function dragReleased(
             throw Error("a circle is dragged by its center to a point, [x, y]");
         }
         if (
-            (componentType === "line" || componentType === "lineSegment") &&
+            (componentType === "line" ||
+                componentType === "lineSegment" ||
+                componentType === "ray") &&
             !(to.length === 2 && to.every((p) => isPoint(p)))
         ) {
             throw Error(
@@ -519,9 +521,13 @@ function dragReleased(
                     : componentType === "line" ||
                         componentType === "lineSegment"
                       ? { point1coords: first, point2coords: second }
-                      : componentType in VERTEX_DRAGS
-                        ? { pointCoords: wholeShape(to) }
-                        : {};
+                      : componentType === "ray"
+                        ? // `ray.tsx` sends both of its points: a reader
+                          // drags a ray whole, with no handle at either.
+                          { endpointcoords: first, throughcoords: second }
+                        : componentType in VERTEX_DRAGS
+                          ? { pointCoords: wholeShape(to) }
+                          : {};
         const actionName =
             componentType === "point"
                 ? pointAction
@@ -529,11 +535,13 @@ function dragReleased(
                   ? "moveLine"
                   : componentType === "lineSegment"
                     ? "moveLineSegment"
-                    : componentType === "vector"
-                      ? "moveVector"
-                      : componentType === "circle"
-                        ? "moveCircle"
-                        : VERTEX_DRAGS[componentType];
+                    : componentType === "ray"
+                      ? "moveRay"
+                      : componentType === "vector"
+                        ? "moveVector"
+                        : componentType === "circle"
+                          ? "moveCircle"
+                          : VERTEX_DRAGS[componentType];
         if (!actionName) throw Error(`no drag for a <${componentType}>`);
         return [{ componentIdx, actionName, args }];
     };
@@ -1319,9 +1327,10 @@ async function checkRigid(
 }
 
 /** Throws unless a drag of the whole shape `componentIdx` (a polygon or
- * one of its kinds, a polyline, a segment, a line) to `to` is one its
+ * one of its kinds, a polyline, a segment, a line, a ray) to `to` is one its
  * renderer can send: as a vector's (`checkRigid`), the renderer moves every
- * vertex or endpoint drawn (a line's two points) by the same amount and
+ * vertex or endpoint drawn (a line's two points, a ray's endpoint and the
+ * point it goes through) by the same amount and
  * sends each, so `to` has one point per vertex, each moved as the first
  * is. A shape not drawn, or drawn with a coordinate that isn't a number,
  * isn't checked. */
@@ -1340,13 +1349,15 @@ async function checkTranslation(
               ? drawn.endpoints
               : drawn.kind === "line"
                 ? drawn.points
-                : undefined;
+                : drawn.kind === "ray"
+                  ? [drawn.endpoint, drawn.through]
+                  : undefined;
     if (!from || !Array.isArray(to) || !to.every((v) => isPoint(v))) return;
     const points = to as number[][];
     const what =
         "endpoints" in drawn
             ? "endpoints"
-            : drawn.kind === "line"
+            : drawn.kind === "line" || drawn.kind === "ray"
               ? "points"
               : "vertices";
     if (points.length !== from.length) {
@@ -1599,7 +1610,8 @@ export async function takeStep(
         step.part === undefined &&
         (componentType in VERTEX_DRAGS ||
             componentType === "lineSegment" ||
-            componentType === "line")
+            componentType === "line" ||
+            componentType === "ray")
     ) {
         await checkTranslation(core, idx, step.to);
     }

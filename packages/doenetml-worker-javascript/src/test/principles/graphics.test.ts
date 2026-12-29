@@ -8,6 +8,7 @@ import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 import {
     adaptedInGraphs,
     describe as describeDrawn,
+    describeAngle,
     describeCircle,
     describeCurve,
     describeGraph,
@@ -488,6 +489,198 @@ describe("describeRay", () => {
     });
 });
 
+describe("describeAngle", () => {
+    const js = {
+        labelForGraph: "",
+        labelHasLatex: false,
+        numericalPoints: [
+            [1, 0],
+            [0, 0],
+            [0, 1],
+        ],
+        numericalRadius: 2,
+        swapPointOrder: false,
+        emphasizeRightAngle: true,
+    };
+
+    it("describes an angle from either core's props alike: its vertex, its two sides, its radius, a square for a right angle", () => {
+        const described = {
+            kind: "angle",
+            vertex: [0, 0],
+            arc: [0, 90],
+            radius: 2,
+            square: true,
+            label: "",
+            labelHasLatex: false,
+            style: {},
+        };
+        const fromJs = describeAngle(js);
+        expect(fromJs).toEqual({ ...described, arc: fromJs.arc });
+        const fromCells = describeAngle({
+            numericalFirstPoint: [1, 0],
+            numericalVertex: [0, 0],
+            radians: Math.PI / 2,
+            radius: 2,
+        });
+        expect(fromCells).toEqual({ ...described, arc: fromCells.arc });
+        for (const { arc } of [fromJs, fromCells]) {
+            expect(arc![0]).toBeCloseTo(0, 9);
+            expect(arc![1]).toBeCloseTo(90, 9);
+        }
+    });
+
+    it("draws the arc from the second side when the core swaps them, and turns the first by the measure", () => {
+        expect(describeAngle({ ...js, swapPointOrder: true }).arc).toEqual([
+            90, 0,
+        ]);
+        const down = describeAngle({
+            numericalFirstPoint: [0, -1],
+            numericalVertex: [0, 0],
+            radians: Math.PI / 2,
+            radius: 1,
+        });
+        expect(down.arc![0]).toBeCloseTo(270, 9);
+        expect(down.arc![1]).toBeCloseTo(0, 9);
+        expect(down.square).toBe(true);
+    });
+
+    it("draws no square with emphasizeRightAngle false, nor for the reflex angle of a right one", () => {
+        expect(
+            describeAngle({ ...js, emphasizeRightAngle: false }).square,
+        ).toBe(false);
+        expect(describeAngle({ ...js, swapPointOrder: true }).square).toBe(
+            false,
+        );
+    });
+
+    it("draws the square within a degree of a right angle, as JSXGraph does", () => {
+        const square = (degrees: number) =>
+            describeAngle({
+                numericalFirstPoint: [1, 0],
+                numericalVertex: [0, 0],
+                radians: (degrees * Math.PI) / 180,
+                radius: 1,
+            }).square;
+        expect([88.9, 89, 91, 91.1].map(square)).toEqual([
+            false,
+            true,
+            true,
+            false,
+        ]);
+    });
+
+    it("has no arc when a side has no direction: a coordinate or a measure that isn't a number, or its first side's point at the vertex", () => {
+        const blank = describeAngle({
+            ...js,
+            numericalPoints: [
+                [1, 0],
+                [0, 0],
+                [NaN, NaN],
+            ],
+        });
+        expect(blank).toMatchObject({
+            vertex: [0, 0],
+            arc: null,
+            square: false,
+        });
+        expect(
+            describeAngle({
+                ...js,
+                numericalPoints: [
+                    [0, 0],
+                    [0, 0],
+                    [0, 1],
+                ],
+            }).arc,
+        ).toBe(null);
+        expect(
+            describeAngle({
+                numericalFirstPoint: [0, 0],
+                numericalVertex: [0, 0],
+                radians: 1,
+                radius: 1,
+            }).arc,
+        ).toBe(null);
+        expect(
+            describeAngle({
+                numericalFirstPoint: [1, 0],
+                numericalVertex: [0, 0],
+                radians: NaN,
+                radius: NaN,
+            }),
+        ).toMatchObject({ vertex: [0, 0], arc: null, radius: null });
+    });
+
+    it("has an arc to direction 0 from the JavaScript core when the side it is drawn to has its point at the vertex, as JSXGraph draws it", () => {
+        const down = [0, -1];
+        const vertex = [0, 0];
+        expect(
+            describeAngle({ ...js, numericalPoints: [down, vertex, vertex] })
+                .arc,
+        ).toEqual([270, 0]);
+        const swapped = { ...js, swapPointOrder: true };
+        expect(
+            describeAngle({
+                ...swapped,
+                numericalPoints: [vertex, vertex, down],
+            }).arc,
+        ).toEqual([270, 0]);
+        expect(
+            describeAngle({
+                ...swapped,
+                numericalPoints: [down, vertex, vertex],
+            }).arc,
+        ).toBe(null);
+    });
+
+    it("has the style its renderer reads: the line's color, the fill, the label's color", () => {
+        const selectedStyle = {
+            lineColor: "#111111",
+            lineColorDarkMode: "#222222",
+            lineWidth: 4,
+            lineStyle: "dashed",
+            lineOpacity: 0.7,
+            fillColor: "#333333",
+            fillColorDarkMode: "#444444",
+            fillOpacity: 0.3,
+        };
+        expect(describeAngle({ ...js, selectedStyle }).style).toEqual({
+            lineColor: "#111111",
+            lineColorDarkMode: "#222222",
+            fillColor: "#333333",
+            fillColorDarkMode: "#444444",
+            fillOpacity: 0.3,
+        });
+        expect(
+            describeAngle({
+                ...js,
+                selectedStyle,
+                labelForGraph: "A",
+                labelTextStyle: { textColor: "black", textColorDarkMode: "w" },
+            }).style.labelColor,
+        ).toBe("black");
+    });
+
+    it("is what describe gives an angle's element, whose fields a check compares", () => {
+        const drawn = describeDrawn({
+            type: "element",
+            name: "angle",
+            children: [],
+            data: { id: 1, props: js },
+        } as any);
+        expect(
+            rendersDifferences(
+                { arc: [0, 45], square: false, radius: 2, movable: true },
+                drawn,
+            ),
+        ).toEqual([
+            "arc is [0,90], expected [0,45]",
+            "square is true, expected false",
+            "it is drawn as an angle, which has no movable",
+        ]);
+    });
+});
+
 describe("describeCircle", () => {
     it("describes a filled circle from the JavaScript core's props, with its fill", () => {
         expect(
@@ -880,7 +1073,9 @@ describe("kindOf", () => {
             kind: "curve",
             extent: undefined,
         });
-        expect(describeDrawn(element("angle"))).toEqual({ kind: "angle" });
+        expect(describeDrawn(element("cobwebPolyline"))).toEqual({
+            kind: "cobwebPolyline",
+        });
     });
 
     it("describes each kind drawn by the polygon's renderer as a polygon, keeping its kind", () => {
@@ -1553,11 +1748,11 @@ describe("rendersDifferences", () => {
         expect(
             rendersDifferences(
                 { kind: "point", coords: [0, 0] },
-                { kind: "angle" },
+                { kind: "image" },
             ),
         ).toEqual([
-            "it is drawn as an angle, expected a point",
-            "it is drawn as an angle, which has no description yet: no coords to check",
+            "it is drawn as an image, expected a point",
+            "it is drawn as an image, which has no description yet: no coords to check",
         ]);
     });
 

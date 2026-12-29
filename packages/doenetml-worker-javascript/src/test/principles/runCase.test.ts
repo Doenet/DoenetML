@@ -926,6 +926,59 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a whole ray dragged to its endpoint and the point it goes through, rigidly", async () => {
+                const run = (to: unknown, claim: number[], part?: number) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<graph><ray name="r" endpoint="(0,0)" through="(4,0)"/></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "r",
+                                    to: to as number[][],
+                                    ...(part ? { part } : {}),
+                                    expect: {
+                                        renders: {
+                                            r: {
+                                                endpoint: [1, 1],
+                                                through: claim,
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const moved = [
+                    [1, 1],
+                    [5, 1],
+                ];
+                expect(await run(moved, [5, 1])).eq("");
+                expect(await run(moved, [4, 0])).eq(
+                    "after step 1 (drag): renders r: through is [5,1], expected [4,0]",
+                );
+                expect(
+                    await run(
+                        [
+                            [0, 0],
+                            [0, 4],
+                        ],
+                        [5, 1],
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <ray> is dragged rigidly: from \[\[0,0\],\[4,0\]\], its points can't end at \[\[0,0\],\[0,4\]\]/,
+                );
+                expect(await run([1, 1], [5, 1])).toMatch(
+                    /^after step 1 \(drag\): Error: a whole <ray> is dragged to its two points, \[\[x1, y1\], \[x2, y2\]\]/,
+                );
+                expect(await run([1, 1], [5, 1], 1)).toMatch(
+                    /^after step 1 \(drag\): Error: a <ray> has no part 1 to drag/,
+                );
+            });
+
             it("a circle dragged by its center, with the points it passes through", async () => {
                 // `c` passes through `A` and `B`, so its drag moves them with
                 // its center: (0,0) to (1,1) moves A (-2,0) to (-1,1) and
