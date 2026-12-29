@@ -72,6 +72,11 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         // A prop the type declares: not a coordinate of an entry of its
         // list (`x1`, a polygon's first vertex's).
         && ty.prop_index(name).is_some()
+        // Nor one named for a coordinate of an entry by rule (`y2` of a
+        // line, its second point's).
+        && !ty
+            .table_points()
+            .is_some_and(|pts| pts.iter().flatten().any(|&n| n == &**name))
         && matches!(ty.prop_type(name), Some(PropType::Is(T::Number | T::Math)))
         && !ty.combined_names().any(|n| {
             ty.combined_prop(n)

@@ -12,3 +12,22 @@ fn a_coefficient_sharing_the_vertexs_constant_is_a_number() {
     let pruned = load(src).unwrap();
     assert_eq!(cells_core::testing::views_agree(&full, &pruned), Ok(()));
 }
+
+/// A coordinate of a line's point read by index (`$l.points[2][2]`) reads
+/// the line's own `y2`, a coordinate of its point: a math, as it shows in
+/// the current core.
+#[test]
+fn a_coordinate_of_a_lines_point_is_a_math() {
+    use std::collections::HashMap;
+
+    use cells_core::view::{DisplayFlags, View};
+    let doc = load(r#"<line name="l" through="(-4, -2) (5,2)"/><p name="q">$l.points[2][2]</p>"#)
+        .unwrap();
+    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    let root = serde_json::to_value(view.tree(&doc)).unwrap();
+    let q = view.id_of(doc.resolve_path("q").unwrap()).unwrap();
+    let child = &root["elements"][q.to_string()]["children"][0];
+    let shown = &root["elements"][child.to_string()];
+    assert_eq!(shown["type"], "math", "{shown}");
+    assert_eq!(shown["properties"]["latex"], "2");
+}
