@@ -942,6 +942,7 @@ impl<'c> Builder<'c> {
                 operands: Default::default(),
                 operand_around: Default::default(),
                 entry_of: Default::default(),
+                prop_of: Default::default(),
                 row_of_entry: Default::default(),
                 entry_by_cell: Default::default(),
                 settings_by_cell: Default::default(),
@@ -2253,6 +2254,11 @@ impl<'c> Builder<'c> {
         if let (Resolved::Comp(owner), Some(rp)) = (&target, &prop) {
             if !rp.of.prop_is_integer(&rp.name()) {
                 self.components.settings_from.insert(idx, *owner);
+            }
+            // One of the owner's own props, not one of a part of it
+            // (`$g.vertices[1].x`).
+            if rp.of == self.components.component_type[owner.index()] {
+                self.components.prop_of.insert(idx, rp.name());
             }
             self.note_response_copy(idx, *owner, rp.sel);
             self.note_entry(idx, *owner, rp.sel, plan);

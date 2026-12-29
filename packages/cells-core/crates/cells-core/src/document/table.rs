@@ -102,6 +102,10 @@ pub struct ComponentTable {
     /// (0-based): it is hidden while the entry is by its own hide
     /// (LISTS-1.5, #4378).
     pub entry_of: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each component a reference to a prop of a component shows or
+    /// extends by (`$q.a`), with the prop's name: which of its owner's
+    /// props it is, where the owner's props share a cell (a constant).
+    pub prop_of: crate::fx::HashMap<CompIdx, std::borrow::Cow<'static, str>>,
     /// Each row of a list that one entry of a list gives (`<list>$l[2]
     /// </list>`), with that list and the entry's place (0-based): it
     /// shows by the entry's display settings (LISTS-1.5, #4658).

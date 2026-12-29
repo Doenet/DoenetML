@@ -139,13 +139,7 @@ const KNOWN_PANICS: &[&str] = &[];
 /// Spec cases whose two views are known to differ, by file and the case's
 /// `name:` (not its line, which moves), until the core is fixed. One that no
 /// longer differs, or is no longer there, is to be taken out.
-const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
-    // A property that is `NaN` is null in the pruned load (#5283).
-    (
-        "docs/tags/parabola.md",
-        "too many points, the first three are used, or the vertex and the first, with a warning at through",
-    ),
-];
+const KNOWN_DIFFERENCES: &[(&str, &str)] = &[];
 
 /// Whether the document `name`, as `corpus` names it, is the case `case` of
 /// `file`.
