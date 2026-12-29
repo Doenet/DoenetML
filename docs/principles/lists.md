@@ -1239,11 +1239,6 @@ expectedFailures:
             - 'no info at "$which[2]"'
             - 'no info at "$which"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$which"'
 ```
 
 ```yaml case
