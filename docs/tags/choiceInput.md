@@ -112,11 +112,10 @@ checkboxes: checking one adds it, unchecking it takes it away. `$ci.selectedValu
 `$ci.selectedIndices` list the choices chosen, in the order the reader's choice sends them: as shown,
 for checkboxes, and in the order picked, for a dropdown that takes several (`inline`). `$ci` is the
 list of values chosen (REFERENCES-1.3; a choice answer's response is that list, ANSWERS-1.2), and
-`$ci.selectedValue` and `$ci.selectedIndex` the first of them. A tag of one value, such as a
-`<point>`, made from `$ci`, or from any choice input's `selectedValues`, is an error at load, as from
-any list, whatever is chosen (LISTS-1.3, REFERENCES-2.2); one made from an entry,
-`$ci.selectedValues[1]`, isn't. A reload keeps them, in their order
-(SAVING-2.1).
+`$ci.selectedValue` and `$ci.selectedIndex` the first of them. A reload keeps them, in their order
+(SAVING-2.1). A tag of one value, such as a `<point>`, made from `$ci`, or from any choice input's
+`selectedValues`, is an error at load, as from any list, whatever is chosen (LISTS-1.3,
+REFERENCES-2.2); one made from an entry, `$ci.selectedValues[1]`, isn't.
 
 ```yaml case
 name: checking and unchecking choices, listed in the order shown

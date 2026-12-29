@@ -194,9 +194,10 @@ JavaScript core: before the first submission, the record of one response shows n
 boolean response `false`), #4383 (the JavaScript core: an input named also by
 `referencesAreResponses`, or read twice by the awards, counts twice), #4482 (the JavaScript core: an
 input's name is no error when the response is its entry), #2991 (the cells core: no `numResponses`),
-#3886 (the JavaScript core: an error in the reference of an `extend` is marked at the tag). Open:
-#3192. `numResponses`, a boolean response before a submission, and an input as one response: decided
-on #3250.
+#3886 (the JavaScript core: an error in the reference of an `extend` is marked at the tag), #5234
+(both cores: a warning, or nothing, where the diagnostic is an error at the attribute). Open: #3192.
+`numResponses`, a boolean response before a submission, and an input as one response: decided on
+#3250.
 
 **Cases.**
 
@@ -991,7 +992,9 @@ DIAGNOSTICS-2.4.
 error, has no input), #2580 (an answer adds a `<mathInput>` for a copied award whose source isn't
 known at load), #2647 (`type` in another case has no `w0197` yet), #3670 (a `type` that names no
 type is also an info at the whole answer when the answer adds a math input), #2825 (no error box
-after an answer whose `type` is in error).
+after an answer whose `type` is in error), #5234 (both cores: a warning, or nothing, where the
+diagnostic is an error at the attribute), #5232 (both cores: the warning for a misplaced tag is at
+what holds it, not at the tag).
 
 **Cases.**
 
@@ -2119,7 +2122,7 @@ nothing to answer shouldn't change the score around it.
 **Status.** Known violations: #2811 (a section that doesn't aggregate reads `creditAchieved` `0`),
 #2757 (`colorCorrectness="false"` doesn't turn off a section title's completion color), #4818 (the
 cells core: beside an answer broken by an error, the document's credit is 1 until another is
-submitted).
+submitted), #5236 (both cores: an answer in a `<solution>` counts).
 
 **Cases.**
 

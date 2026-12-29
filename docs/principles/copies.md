@@ -4231,8 +4231,9 @@ the component gathered: a copy of it keeps everything its source wrote, `styleNu
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy of
-a tag made from a property keeps following it).
+value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy
+of a tag made from a property keeps following it), #5241 (the cells core: a copy of an entry of a
+`<collect>` loses what its source wrote).
 
 **Cases.**
 
@@ -4718,8 +4719,9 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
 `y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a `<choice>` of words
-written in a copy of a `<choiceInput>` of maths is an error).
+error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a
+`<choice>` of words written in a copy of a `<choiceInput>` of maths is an error), #5232 (both cores:
+the warning for a misplaced tag is at what holds it, not at the tag).
 
 **Cases.**
 

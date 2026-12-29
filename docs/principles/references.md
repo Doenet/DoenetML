@@ -5053,15 +5053,16 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
 integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
-#4520 (and refuses a number copied from a text),
-#4522 (the JavaScript core makes a number from a list of one entry), #4425 (the cells core: a
-`<text>` made from an entry of a `<sort>` or of a tally's categories shows a tag name), #4457 (the
-cells core refuses a tag made from a `<conditionalContent>` with no `<else>`), #4654 (the cells core
-refuses an atom or an ion in a `<math>`, and a `<math>` made from one), #5108 (the JavaScript core
-makes a polygon from a rectangle, a triangle or a regular polygon with no vertices, and a warning),
-#5109 (the cells core refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript
-core: no error box in a case that isn't shown), #5187 (both cores: a line in a text or a label is a
-blank with a warning, not its equation).
+#4520 (and refuses a number copied from a text), #4522 (the JavaScript core makes a number from a
+list of one entry), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a
+tally's categories shows a tag name), #4457 (the cells core refuses a tag made from a
+`<conditionalContent>` with no `<else>`), #4654 (the cells core refuses an atom or an ion in a
+`<math>`, and a `<math>` made from one), #5108 (the JavaScript core makes a polygon from a
+rectangle, a triangle or a regular polygon with no vertices, and a warning), #5109 (the cells core
+refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript core: no error box in
+a case that isn't shown), #5187 (both cores: a line in a text or a label is a blank with a warning,
+not its equation), #5252 (the JavaScript core: a module made from a math holding an error is no
+error).
 
 **Cases.**
 

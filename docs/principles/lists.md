@@ -3216,11 +3216,13 @@ function: LISTS-1.7.
 
 **Related.** LISTS-1.3, LISTS-2.3, PLACEMENT-1.2, VALUES-1.7, CHOICES-1.8.
 
-**Status.** Known violations: #2674 (an index or property after a wrapper of several is a
-warning), #2569 (a reference whose one item goes away keeps its value in a `<text>`, a `<math>`,
-an attribute or `bindValueTo`, where a `<p>` and a reload show nothing), #4710 (the JavaScript core
-gives a group of one its component's `fixed`), #4711 (it reads `$g.Fixed`), #4712 (it warns at an
-index through a reference in error, and at a cycle).
+**Status.** Known violations: #2674 (an index or property after a wrapper of several is a warning),
+#2569 (a reference whose one item goes away keeps its value in a `<text>`, a `<math>`, an attribute
+or `bindValueTo`, where a `<p>` and a reload show nothing), #4710 (the JavaScript core gives a group
+of one its component's `fixed`), #4711 (it reads `$g.Fixed`), #4712 (it warns at an index through a
+reference in error, and at a cycle), #5009 (a component in error, or that holds nothing, is counted
+among what a group holds), #5234 (both cores: a warning, or nothing, where the diagnostic is an
+error at the attribute).
 
 **Cases.**
 
@@ -6194,8 +6196,9 @@ another elsewhere before.
 **Status.** Known violations: #2747 (an entry that is half an expression is silent, except in
 `<constrainToAngles>`; an empty angle entry and a `<number>` child among angles), #3072, #4708 and
 #4690 (a value the ignored brackets leave unusable is a warning, not an error, beside the bracket
-warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a `<variantControl>` at
-spaces, also when they have commas).
+warning, a grid's at the whole graph), #5045 (the cells core splits the lists of a
+`<variantControl>` at spaces, also when they have commas), #5234 (both cores: a warning, or nothing,
+where the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -12112,7 +12115,8 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 
 **Related.** LISTS-1.4, ACTIONS-1.4.
 
-**Status.** Holds.
+**Status.** Known violations: #5234 (both cores: a warning, or nothing, where the diagnostic is an
+error at the attribute).
 
 **Cases.**
 

@@ -57,7 +57,7 @@ To show a `<matrixInput/>{:dn}` of a specific, unchangeable size,
 use the `numRows` and the `numColumns` attributes. Set the `showSizeControls` 
 attribute to `false` to prevent the user from altering the size.
 An `<updateValue>{:dn}` that sets the input to a matrix of another size then isn't made
-either, with a warning, though one that sets its `numRows` or `numColumns` still changes the size.
+either, and is an error if it can never work, though one that sets its `numRows` or `numColumns` still changes the size.
 With the size controls shown, such an `<updateValue>{:dn}` resizes the input.
 
 

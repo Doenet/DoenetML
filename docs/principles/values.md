@@ -1042,7 +1042,9 @@ to give, so what comes after it must not move when it is given.
 
 **Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2.
 
-**Status.** Known violations: #5009 (@@V17@@).
+**Status.** Known violations: #5009 (both cores: what holds nothing, or is in error, is counted among
+what a group holds), #5253 (the cells core: a `<conditionalContent>` with no case shown is a blank
+item of a `for`).
 
 **Cases.**
 
@@ -2445,7 +2447,8 @@ warning, suggesting a tuple: DIAGNOSTICS-2.2 says when it is an info.
 
 **Status.** Known violations: #3210 (a point whose content is a blank list entry, beside `x`, is
 one-dimensional in the JavaScript core), #4569 and #4570 (attributes are lost beside an invalid tag
-in the content: a vector's in the JavaScript core, `x` and `y` in the cells core).
+in the content: a vector's in the JavaScript core, `x` and `y` in the cells core), #5234 (both
+cores: a warning, or nothing, where the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -3048,10 +3051,11 @@ programming notation, not math.
 **Status.** Known violations: #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
-warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such as
-`abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a value tag can't read is an
-error or has no warning), #4542 (and a number in
-`<and>`, `<or>` or `<not>` as true).
+warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
+as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a
+value tag can't read is an error or has no warning), #4542 (and a number in `<and>`, `<or>` or
+`<not>` as true), #5234 (both cores: a warning, or nothing, where the diagnostic is an error at the
+attribute).
 
 **Cases.**
 

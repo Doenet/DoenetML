@@ -7901,7 +7901,8 @@ directly.
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
 **Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
-drag moves a point with a coordinate that isn't a number, and the coordinate is lost).
+drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886 (the
+cells core refuses a drag of a shape with a coordinate that can't move).
 
 **Cases.**
 

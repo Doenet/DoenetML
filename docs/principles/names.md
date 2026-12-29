@@ -485,11 +485,13 @@ action's target with an index after a property, an index then a property, a vect
 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
 matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
 the iteration, not by its value), #4546 (an index after an entry of a list of points is a silent
-blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response is
-refused), #4572 (a `<callAction>` that moves a point, named through an extend or a copy too, is a
+blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response
+is refused), #4572 (a `<callAction>` that moves a point, named through an extend or a copy too, is a
 warning, `w0102`), #4895 (a child whose name is also a property's isn't found by a bare reference
-through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates nothing as `$s`),
-#5118 (the cells core makes it a blank with no diagnostic, or an error that doesn't quote it).
+through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates nothing as
+`$s`), #5118 (the cells core makes it a blank with no diagnostic, or an error that doesn't quote
+it), #5252 and #5253 (`$$n(2)` of a number in the JavaScript core, and `$$$t` in both, are read as
+something else, not an error).
 
 **Cases.**
 
@@ -3172,12 +3174,13 @@ one error of two for a point held to a line through it), #5129, #5130, #5132, #5
 #5136 (the cells core: false cycles, through a name in another branch and an index from a fixed
 number), #5143 (the cells core: a `copyWithState` of itself, or a `copy` of the group it is in,
 never finishes loading), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber`
-or a display setting read in its own content is a cycle), #5177 (the cells core: a slider's `initialValue` that reads its
-value is no error), #5186 (the JavaScript core: a label that reads its object in an `<em>`, or a
-paragraph that shows an extend of the object, is a cycle), #5188 (both cores: a reference to a
-`<setup>` in it, a `<controlVectors>`'s `hide` and an index into a `<collect>` in what it gathers from
-aren't one error at the reference), #5189 (the cells core: a math in an `<evaluate>` that reads it is
-a cycle).
+or a display setting read in its own content is a cycle), #5177 (the cells core: a slider's
+`initialValue` that reads its value is no error), #5186 (the JavaScript core: a label that reads its
+object in an `<em>`, or a paragraph that shows an extend of the object, is a cycle), #5188 (both
+cores: a reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an index into a
+`<collect>` in what it gathers from aren't one error at the reference), #5189 (the cells core: a
+math in an `<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or
+a copy is marked at the tag, not at the reference).
 
 **Cases.**
 

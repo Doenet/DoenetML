@@ -52,7 +52,8 @@ CHOICES-1.2, CHOICES-2.5.
 
 **Status.** Known violations: #2563 (selections that still error in some variants only), #3071
 (errors still decided as the document runs, in content made after load), #3949 (the JavaScript core:
-an info comes when a value makes its condition true, and goes when it no longer is).
+an info comes when a value makes its condition true, and goes when it no longer is), #5233 (both
+cores: a cycle through an `extend` or a copy is marked at the tag, not at the reference).
 
 **Cases.**
 
@@ -881,8 +882,9 @@ case not chosen is reported only once it is shown), #4248 (a `<slider>` with no 
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>`
 written after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the
-cells core gives no warning for a label that labels nothing), #4374 (the JavaScript core gives no warning for a
-`for` on the label of a graph object).
+cells core gives no warning for a label that labels nothing), #4374 (the JavaScript core gives no
+warning for a `for` on the label of a graph object), #5244 (a `<parsons>` with no label isn't
+reported).
 
 **Cases.**
 
@@ -1514,13 +1516,14 @@ drawn either, with a warning that suggests an input in the math answered with `f
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
-**Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with
-no `componentType` is a warning, `w0252`, with no error box), #4035 (no warning for a `<cell>`
-outside a `<row>`, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a
-shape in a `<p>`), #4263 (the cells core: nor for a `<slider>` there), #4359 (the cells core: nor
-for what a `<sideBySide>` doesn't take directly), #4384 (the JavaScript core: that warning doesn't
-say to use a `<stack>`, and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>`
-whose `from` is above its `to` is no error).
+**Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
+warning, `w0252`, with no error box), #4035 (no warning for a `<cell>` outside a `<row>`, nor for a
+`<row>` at the top level), #4061 (the cells core: no warning for a shape in a `<p>`), #4263 (the
+cells core: nor for a `<slider>` there), #4359 (the cells core: nor for what a `<sideBySide>`
+doesn't take directly), #4384 (the JavaScript core: that warning doesn't say to use a `<stack>`, and
+a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its
+`to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
+the tag).
 
 **Cases.**
 
@@ -2409,9 +2412,9 @@ an author learns the rule, so it is part of the rule.
 
 **Related.** DIAGNOSTICS-2.4.
 
-**Status.** Known violations: #2854 (`w0203` says a `<mathList>` holds numbers; `w0193`'s,
-`e0095`'s and `w0191`'s advice in some options), #2857 (the article in `e0106`'s and `w0200`'s
-messages).
+**Status.** Known violations: #2854 (`w0203` says a `<mathList>` holds numbers; `w0193`'s, `e0095`'s
+and `w0191`'s advice in some options), #2857 (the article in `e0106`'s and `w0200`'s messages),
+#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -5451,18 +5454,20 @@ tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 **Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`;
 `<sort type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's
 `type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
-silent; so are an alignment or a border a table tag doesn't take, read as the default and not as
-not written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and
-`colNum` on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope`
-or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s
-`step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (the JavaScript core: `from`,
-`to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
-written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
-#4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`),
-#5055 (an empty `numVariants` of a `<variantControl>` is an error on the JavaScript core and silent on
-the cells core), #5104, #5105 (`displayDigits=""`
-has no warning, and isn't read as not written), #5099, #5100 (nor have `withReplacement=""` and
-`hide=""`, which the cells core reads as true).
+silent; so are an alignment or a border a table tag doesn't take, read as the default and not as not
+written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and `colNum`
+on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope` or
+`equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s `step` of 0 or
+less is no error), #4270 (one blank for now isn't read as not written), #4271 (the JavaScript core:
+`from`, `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style
+attribute written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no
+warning), #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is
+`convertBoolean=""`), #5055 (an empty `numVariants` of a `<variantControl>` is an error on the
+JavaScript core and silent on the cells core), #5104, #5105 (`displayDigits=""` has no warning, and
+isn't read as not written), #5099, #5100 (nor have `withReplacement=""` and `hide=""`, which the
+cells core reads as true), #5234 (both cores: more values that are errors now are a warning, or
+silent), #5253 (the cells core: an attribute written twice on an unknown tag gives a warning beside
+the tag's error).
 
 **Cases.**
 
