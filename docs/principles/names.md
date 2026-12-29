@@ -918,11 +918,6 @@ expectedFailures:
         fails:
             - 'no info at "$r[1][2]"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#4642, #5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$r[1][2]"'
 ```
 
 ```yaml case

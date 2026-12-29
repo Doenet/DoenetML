@@ -1748,3 +1748,39 @@ fn a_samplers_parameter_from_an_input_is_an_info_at_the_tag() {
             .is_empty()
     );
 }
+
+/// An index into what an iteration holds, a sequence whose length is an
+/// input's, is an info at load; into one of a written length, none
+/// (#4642, #3798).
+#[test]
+fn an_index_into_an_iterations_sequence_from_an_input_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/><sequence name="f" length="3"/></setup><repeatForSequence name="r" length="1">$s</repeatForSequence><repeatForSequence name="q" length="1">$f</repeatForSequence><p>$r[1][2] $q[1][2]</p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0054")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$r[1][2]"]);
+}
+
+/// An index into a repeat that is a copy, or inside a copy of the section
+/// holding it, follows the source's count: an info at load where that is
+/// read from an input (#3798).
+#[test]
+fn an_index_into_a_copy_of_a_repeat_counted_by_an_input_is_an_info() {
+    let doc = load(
+        r#"<section name="sec1"><mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/></setup><repeat for="$s" valueName="v" name="r"><math name="m">2$v</math></repeat></section><section name="sec2"><repeat copy="$sec1.r" name="r"/></section><section name="sec3" copy="$sec1"/><p>$sec1.r[1].m $sec2.r[1].m $sec3.r[1].m</p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0054")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$sec1.r[1].m", "$sec2.r[1].m", "$sec3.r[1].m"]);
+}

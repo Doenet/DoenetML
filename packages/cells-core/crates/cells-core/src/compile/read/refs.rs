@@ -2488,7 +2488,15 @@ impl<'a> SourceReader<'a> {
                 let rt = self.template_up(t, plan.hops);
                 // The attributes a count follows: a repeat's, or what a
                 // type whose count is structural declares (a sequence's).
-                let length = match (&plan.steps[..], plan.entries.is_empty()) {
+                // Through a name path (`$sec1.r[1]`): from the last
+                // element of the template the reference starts in.
+                let lead = plan
+                    .steps
+                    .iter()
+                    .take_while(|s| matches!(s, Step::Elem(_)))
+                    .count();
+                let steps = &plan.steps[lead.saturating_sub(1)..];
+                let length = match (steps, plan.entries.is_empty()) {
                     // The first of a repeat for the list that a repeat
                     // around the reference is for: there while it is read.
                     ([Step::Elem(x), Step::Iter(ip), ..], _)
@@ -2496,8 +2504,29 @@ impl<'a> SourceReader<'a> {
                     {
                         None
                     }
+                    // Into what an iteration holds that is counted by an
+                    // input (`$r[1][2]` of a repeat of `$s`, #3798).
+                    (
+                        [
+                            Step::Elem(x),
+                            Step::Iter(_),
+                            Step::Elem(y),
+                            Step::Iter(_),
+                            ..,
+                        ],
+                        _,
+                    ) if self.length_from_input(rt, *x, REPEAT_COUNT_ATTRS).is_none() => (|| {
+                        let Body::Repeat { template: it } = self.outlined(rt).elems[x.index()].body
+                        else {
+                            return None;
+                        };
+                        let (st, s) = self.copy_source(ar, it, *y)?;
+                        let count = self.count_attrs(self.elem(st, s).component_type)?;
+                        self.length_from_input(st, s, count)
+                    })(
+                    ),
                     ([Step::Elem(x), Step::Iter(_), ..], _) => {
-                        self.length_from_input(rt, *x, REPEAT_COUNT_ATTRS)
+                        self.repeat_length_from_input(ar, rt, *x)
                     }
                     ([Step::Elem(x)], false) => self
                         .count_attrs(self.elem(rt, *x).component_type)
@@ -2762,6 +2791,37 @@ impl<'a> SourceReader<'a> {
                     .is_input()
                     .then(|| d.macro_written(k).to_string())
             })
+    }
+
+    /// The input repeat `x` of template `t` reads its count from, or the
+    /// repeat it is a copy of does (`<repeat copy="$sec1.r"/>`, a repeat in
+    /// a copy of a section).
+    fn repeat_length_from_input(
+        &self,
+        ar: &Arenas,
+        mut t: TemplateId,
+        mut x: ElemId,
+    ) -> Option<String> {
+        for _ in 0..16 {
+            if let Some(length) = self.length_from_input(t, x, REPEAT_COUNT_ATTRS) {
+                return Some(length);
+            }
+            let source = self.copy_source(ar, t, x)?;
+            if source == (t, x) {
+                return None;
+            }
+            (t, x) = source;
+        }
+        None
+    }
+
+    /// What element `y` of template `t` is a copy of, by its `extend`, or
+    /// `y` itself where it is no copy.
+    fn copy_source(&self, ar: &Arenas, t: TemplateId, y: ElemId) -> Option<(TemplateId, ElemId)> {
+        match self.elem(t, y).extend {
+            Some(p) => self.static_target(ar, t, p),
+            None => Some((t, y)),
+        }
     }
 
     /// The group that collect `x` of template `t` is `from`, when it names
@@ -3078,12 +3138,19 @@ impl<'a> SourceReader<'a> {
                     .lookup_in_doc(t, el.name_scope, names[0], 0, k)
                     .ok()
                     .flatten()?;
-                if self
-                    .elem(self.template_up(t, hops), e)
-                    .component_type
-                    .is_input()
-                {
-                    return Some(d.macro_written(k));
+                let ty = self.elem(self.template_up(t, hops), e).component_type;
+                if ty.is_input() {
+                    // A repeat for a text or a boolean a reader enters has
+                    // one item, whatever it holds.
+                    let one = d.attr_name(a) == "for"
+                        && names.len() == 1
+                        && matches!(
+                            ty.default_prop()
+                                .and_then(|n| ty.prop_type(n))
+                                .and_then(|p| p.value_kind()),
+                            Some(ValueKind::Text | ValueKind::Boolean)
+                        );
+                    return (!one).then(|| d.macro_written(k));
                 }
                 let (at, e) = (d.attr_name(a) == "for").then(|| self.for_named(t, x))??;
                 let count = self.count_attrs(self.elem(at, e).component_type)?;

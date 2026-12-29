@@ -310,14 +310,6 @@ expectedFailures:
             - 'no info at "$sec2.r[1].ans.creditAchieved"'
             - 'no info at "$sec3.r[1].ans.creditAchieved"'
             - 'no info at "$sec4.r[1].ans.creditAchieved"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$sec1.r[1].ans.creditAchieved"'
-            - 'no info at "$sec2.r[1].ans.creditAchieved"'
-            - 'no info at "$sec3.r[1].ans.creditAchieved"'
-            - 'no info at "$sec4.r[1].ans.creditAchieved"'
 ```
 
 ```yaml case
@@ -406,14 +398,6 @@ expectedFailures:
         fails:
             - 'after step 12 (reload): $sec4.r[1].ans.submittedResponse is'
             - 'no info at "length=\"$n\""'
-            - 'no info at "$sec1.r[1].ans.creditAchieved"'
-            - 'no info at "$sec2.r[1].ans.creditAchieved"'
-            - 'no info at "$sec3.r[1].ans.creditAchieved"'
-            - 'no info at "$sec4.r[1].ans.creditAchieved"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$sec1.r[1].ans.creditAchieved"'
             - 'no info at "$sec2.r[1].ans.creditAchieved"'
             - 'no info at "$sec3.r[1].ans.creditAchieved"'
