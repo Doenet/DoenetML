@@ -317,19 +317,29 @@ pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Ve
         return Vec::new();
     }
     let mut requests = Vec::new();
-    let mut submitted = Vec::new();
-    for a in view.descendants_acting("submitAnswer") {
-        // Its `justSubmitted`, where its type scores it: an answer's, a
-        // pretzel's.
-        let just = match view.type_of(a).scored() {
-            Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
-            _ => answer::Props::AT.justSubmitted,
-        };
-        let cell = view.cell_of(a, just);
-        if view.value_of(a, just) == 1.0 || submitted.contains(&cell) {
+    let answers = view.descendants_acting("submitAnswer");
+    // Its `justSubmitted`, where its type scores it: an answer's, a
+    // pretzel's; the cell an extend shares with its source.
+    let just = |a: crate::CompIdx| match view.type_of(a).scored() {
+        Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
+        _ => answer::Props::AT.justSubmitted,
+    };
+    let state = |a: crate::CompIdx| view.cell_of(a, just(a));
+    // Of those sharing one state, the one that submits: the source, which
+    // a host knows the answer by (its number and its name), when it is
+    // among them; else the first.
+    let submits = |a: crate::CompIdx| {
+        let mine = state(a);
+        let sharing = || answers.iter().copied().filter(|&b| state(b) == mine);
+        match sharing().find(|&b| view.referent_of(b).is_none()) {
+            Some(source) => source == a,
+            None => sharing().next() == Some(a),
+        }
+    };
+    for &a in &answers {
+        if view.value_of(a, just(a)) == 1.0 || !submits(a) {
             continue;
         }
-        submitted.push(cell);
         requests.extend(view.act(a, "submitAnswer"));
     }
     requests.push(view.request(count, view.value(count) + 1.0));
