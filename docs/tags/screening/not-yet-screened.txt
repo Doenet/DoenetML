@@ -23,13 +23,9 @@ math/mathExpressionsEquality.test.ts
 math/normalizeLatexString.test.ts
 math/periodicSetEquality.test.ts
 math/stripAlignmentMarkers.test.ts
-prefigure/chart-bar.test.ts
 prefigure/chart-box.test.ts
 prefigure/chart-histogram.test.ts
-prefigure/chart-pie.test.ts
-prefigure/chart-point.test.ts
 prefigure/chart-prefigure-live-validation.test.ts
-prefigure/chart-scale.test.ts
 prefigure/formula-utils.test.ts
 prefigure/graph-prefigure-core.test.ts
 prefigure/graph-prefigure-field.test.ts

@@ -260,6 +260,7 @@ doenetML: |
     <p name="q">$b.values</p>
 expect:
     showsOf: [{ name: p, shows: "2|1, 2|4, 5|2|4, 9, 6, 1" }, { name: q, shows: "4, 9" }]
+    renders: { c: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 2] }] } }
 ```
 
 ```yaml case
@@ -342,6 +343,7 @@ doenetML: |
     <p name="p">$c.type|$d.type</p>
 expect:
     showsOf: [{ name: p, shows: "bar|line" }]
+    renders: { c: { kind: chart, bars: [{}], lines: [] }, d: { kind: chart, bars: [], lines: [{}] } }
 ```
 
 ```yaml case
@@ -378,6 +380,7 @@ doenetML: |
     <p name="p">$copy.type|$copy.values</p>
 expect:
     showsOf: [{ name: p, shows: "bar|4, 5" }]
+    renders: { copy: { kind: chart, bars: [{ y: [0, 4] }, { y: [0, 5] }] } }
 ```
 
 ```yaml case
@@ -387,6 +390,7 @@ doenetML: |
     <p name="p">[$c.type]|$c.values</p>
 expect:
     showsOf: [{ name: p, shows: "[＿]|4" }]
+    renders: { c: { kind: chart, drawn: false } }
     diagnostics:
         - { level: error, marks: 'type="donut"' }
 expectedFailures:
@@ -427,7 +431,10 @@ name: a type written empty is one warning, at type
 principle: DIAGNOSTICS-2.8
 doenetML: |
     <chart name="c" type=""><shortDescription>S</shortDescription>4 9</chart><p name="p">$c.type</p>
-expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: warning, marks: 'type=""' }] }
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    renders: { c: { kind: chart, drawn: false } }
+    diagnostics: [{ level: warning, marks: 'type=""' }]
 expectedFailures:
     js:
         ref: "#5250"
@@ -840,12 +847,18 @@ name: the largest numbers, and the smallest, are drawn
 doenetML: |
     <chart name="a" type="bar">1e308</chart>
     <chart name="s" type="bar" layout="stacked"><series>1e308</series><series>1e308</series><series>5</series></chart>
+    <chart name="u" type="bar" layout="stacked"><series>1e300</series><series>1.7976931348623157e308</series></chart>
     <chart name="b" type="bar">5e-324</chart>
+    <chart name="t" type="scatter"><series x="1 2">1.7976931348623157e308 1.7976931348623157e308</series></chart>
+    <chart name="v" type="scatter" legendPosition="outsideBottom"><title>T</title><series x="1e308 1.7e308"><label>s</label>4 9</series></chart>
 expect:
     renders:
         a: { kind: chart, yRange: [0, 1.5e+308], bars: [{ y: [0, 1e+308] }] }
         s: { kind: chart, bars: [{ y: [0, 1e+308] }, {}, {}] }
-        b: { kind: chart, drawn: true, bars: [{}] }
+        u: { kind: chart, bars: [{ y: [0, 1e+300] }, {}] }
+        b: { kind: chart, bars: [{}] }
+        t: { kind: chart, points: [{}, {}] }
+        v: { kind: chart, title: T, points: [{ at: [1e+308, 4] }, { at: [1.7e+308, 9] }], legend: { position: outsidebottom, entries: [{ label: s }] } }
 ```
 
 ```yaml case
@@ -946,11 +959,16 @@ principle: DIAGNOSTICS-2.1
 doenetML: |
     <chart name="a" type="pie"><number>4</number><number>-2</number><number>6</number></chart>
     <chart name="b" type="pie">4 <math>x</math> 6</chart>
+    <chart name="d" type="pie"><number>-1</number></chart>
 expect:
     renders:
         a: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }] }
         b: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }] }
-    diagnostics: [{ level: warning, marks: "<number>-2</number>" }, { level: warning, marks: "<math>x</math>" }]
+        d: { kind: chart, slices: [] }
+    diagnostics:
+        - { level: warning, marks: "<number>-2</number>" }
+        - { level: warning, marks: "<math>x</math>" }
+        - { level: warning, marks: "<number>-1</number>" }
 expectedFailures:
     js:
         ref: "#5581"
@@ -958,14 +976,17 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<number>-2</number>"'
             - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: no warning at "<number>-1</number>"'
             - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"a\" type=\"pie\"><number>4</number><number>-2</number><number>6</number></chart>"'
             - 'after the load: unexpected warning doenet-w0149 at "<chart name=\"b\" type=\"pie\">4 <math>x</math> 6</chart>"'
+            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"d\" type=\"pie\"><number>-1</number></chart>"'
     cells:
         ref: "#5581"
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<number>-2</number>"'
             - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: no warning at "<number>-1</number>"'
 ```
 
 ```yaml case
@@ -1044,6 +1065,7 @@ doenetML: |
     <chart name="r" type="pie" categories="A B C D" legend="false">4 4 4 4</chart>
     <chart name="v" type="pie" categories="A B C D" displayValues>4 4 4 4</chart>
     <chart name="w" type="pie" categories="A B" legend="false" displayValues>7 7</chart>
+    <chart name="o" type="pie" categories="A B C D E F G H" legend="false">1 1 1 1 1 1 1 1</chart>
 expect:
     renders:
         g: { kind: chart, legend: { entries: [{ label: A }, { label: B }, { label: C }, { label: D }] }, printed: [] }
@@ -1053,6 +1075,17 @@ expect:
             printed: [{ text: A, side: upperright }, { text: B, side: lowerright }, { text: C, side: lowerleft }, { text: D, side: upperleft }]
         v: { kind: chart, printed: [{ text: "4", side: upperright }, { text: "4", side: lowerright }, { text: "4", side: lowerleft }, { text: "4", side: upperleft }] }
         w: { kind: chart, printed: [{ text: "A (7)", side: right }, { text: "B (7)", side: left }] }
+        o:
+            kind: chart
+            printed:
+                - { text: A, side: top }
+                - { text: B, side: upperright }
+                - { text: C, side: right }
+                - { text: D, side: lowerright }
+                - { text: E, side: bottom }
+                - { text: F, side: lowerleft }
+                - { text: G, side: left }
+                - { text: H, side: upperleft }
 ```
 
 ### chart.spoken: a screen reader steps through a chart's marks, each by its name and its value
@@ -1193,21 +1226,40 @@ expectedFailures:
 name: a barWidth outside (0, 1] is an error at it
 principle: DIAGNOSTICS-2.8
 doenetML: |
-    <chart type="bar" barWidth="5"><shortDescription>S</shortDescription>4 9</chart>
-expect: { diagnostics: [{ level: error, marks: 'barWidth="5"' }] }
+    <chart name="a" type="bar" barWidth="5"><shortDescription>S</shortDescription>4 9</chart>
+    <chart name="b" type="bar" barWidth="0"><shortDescription>S</shortDescription>4 9</chart>
+    <chart name="c" type="bar" barWidth="-0.5"><shortDescription>S</shortDescription>4 9</chart>
+expect:
+    renders:
+        a: { kind: chart, bars: [{ x: [0.6, 1.4] }, {}] }
+        b: { kind: chart, bars: [{ x: [0.6, 1.4] }, {}] }
+        c: { kind: chart, bars: [{ x: [0.6, 1.4] }, {}] }
+    references: [{ ref: $a.barWidth, value: 0.8 }]
+    diagnostics:
+        - { level: error, marks: 'barWidth="5"' }
+        - { level: error, marks: 'barWidth="0"' }
+        - { level: error, marks: 'barWidth="-0.5"' }
 expectedFailures:
     js:
         ref: "#5234"
         reason: "a warning at the chart"
         fails:
             - 'after the load: no error at "barWidth=\"5\""'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: no error at "barWidth=\"0\""'
+            - 'after the load: no error at "barWidth=\"-0.5\""'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"a\" type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"b\" type=\"bar\" barWidth=\"0\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"c\" type=\"bar\" barWidth=\"-0.5\"><shortDescription>S</shortDescription>4 9</chart>"'
     cells:
         ref: "#5234"
         reason: "a warning at the chart"
         fails:
             - 'after the load: no error at "barWidth=\"5\""'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: no error at "barWidth=\"0\""'
+            - 'after the load: no error at "barWidth=\"-0.5\""'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"a\" type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"b\" type=\"bar\" barWidth=\"0\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"c\" type=\"bar\" barWidth=\"-0.5\"><shortDescription>S</shortDescription>4 9</chart>"'
 ```
 
 ```yaml case

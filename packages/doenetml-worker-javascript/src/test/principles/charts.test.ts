@@ -206,6 +206,7 @@ describe("what a diagram draws", () => {
         for (const [drawing, message] of [
             [bar("(null,0)", "(1,1)"), /"null" for a number/],
             [bar("(1,1)", "(Infinity,1)"), /"Infinity" for a number/],
+            [bar("(1,1e308)", "(1,1.7e308)"), /past the largest number/],
             ["<circle />", /<circle>/],
             [`<tick-mark location="2">B</tick-mark>`, /a name at 2/],
             [
@@ -266,15 +267,25 @@ describe("a chart", () => {
     it("is read from the diagram the JavaScript core sends", () => {
         const flatDast = dast("chart", {
             ...CELLS,
-            prefigureXML: diagram(AXES + bar("(0,0)", "(1,1)")),
+            prefigureXML: diagram(AXES + bar("(0,0)", "(1,1)")).replace(
+                "</annotation>",
+                `<annotation ref="b" text="A: 1" /></annotation>`,
+            ),
+            hasAuthorAnnotations: true,
         });
         expect(
             chartFailures(flatDast, 0, {
                 kind: "chart",
                 shortDescription: "two series",
                 bars: [{ x: [0, 1], y: [0, 1] }],
+                spoken: ["A: 1"],
             }),
         ).toEqual([]);
+        // Its renderer lets a screen reader step through the marks only when
+        // the core says so.
+        const element = flatDast.elements[0] as any;
+        element.data.props.hasAuthorAnnotations = false;
+        expect(describeChart(flatDast, element).spoken).toEqual([]);
     });
 
     it("that draws nothing says so, and has no drawing to check", () => {

@@ -281,6 +281,9 @@ export function describeDiagram(
         } else if (name === "rectangle") {
             const [left, bottom] = pairIn(attributes["lower-left"]);
             const [width, height] = pairIn(attributes.dimensions);
+            if (!Number.isFinite(left + width + (bottom + height))) {
+                throw Error("a bar ends past the largest number");
+            }
             const across = within([left, left + width], x);
             const up = within([bottom, bottom + height], y);
             if (attributes.cliptobbox !== "yes") {
@@ -315,6 +318,7 @@ export function describeDiagram(
             names.push(textOf(tag));
         } else if (name === "label") {
             const text = textOf(tag);
+            const at = pairIn(attributes.anchor);
             // The title is written large above the drawing, and is its
             // caption too.
             if (attributes.scale !== undefined && text === caption) {
@@ -323,7 +327,7 @@ export function describeDiagram(
             }
             printed.push({
                 text,
-                at: pairIn(attributes.anchor),
+                at,
                 side: SIDES[attributes.alignment] ?? attributes.alignment,
             });
         } else if (name !== "axes" && name !== "legend") {
@@ -413,13 +417,19 @@ function spokenOf(diagram: Tag): ChartSpoken[] {
 
 // ---- A chart ----------------------------------------------------------------
 
-/** The diagram a chart is drawn from, `null` for one that draws nothing. */
+/** The diagram a chart is drawn from, `null` for one that draws nothing, and
+ * whether a screen reader can step through its marks. */
 function diagramOf(
     flatDast: HeadlessFlatDast,
     element: HeadlessFlatDastElement,
-): string | null {
-    const props = element.data?.props as Record<string, unknown>;
-    if ("prefigureXML" in props) return props.prefigureXML as string | null;
+): { xml: string | null; hasAuthorAnnotations: boolean } {
+    const props = element.data?.props as any;
+    if ("prefigureXML" in props) {
+        return {
+            xml: props.prefigureXML,
+            hasAuthorAnnotations: props.hasAuthorAnnotations === true,
+        };
+    }
     return graphToPrefigure(
         {
             elements: flatDast.elements as any,
@@ -430,7 +440,7 @@ function diagramOf(
             // In English, as a case loads no translations.
             translate: createTranslator(["en"], {}),
         },
-    ).xml;
+    );
 }
 
 /** What `element`, a `<chart>`'s, draws. */
@@ -439,7 +449,7 @@ export function describeChart(
     element: HeadlessFlatDastElement,
 ): ChartDescription {
     const props = (element.data?.props ?? {}) as Record<string, any>;
-    const xml = diagramOf(flatDast, element);
+    const { xml, hasAuthorAnnotations } = diagramOf(flatDast, element);
     const ratio = Number(props.aspectRatio);
     return {
         kind: "chart",
@@ -449,6 +459,7 @@ export function describeChart(
         width: cssSize(props.width),
         aspectRatio: Number.isFinite(ratio) ? ratio : null,
         ...(xml === null ? {} : describeDiagram(xml)),
+        ...(xml === null || hasAuthorAnnotations ? {} : { spoken: [] }),
     };
 }
 
