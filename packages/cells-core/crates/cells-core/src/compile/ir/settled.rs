@@ -188,6 +188,10 @@ pub(in crate::compile) struct Settled {
     /// By (choice, property), a property references read after the choice
     /// whose branches' components are of different types (`$cc.x`, #4514).
     pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
+    /// By conditional whose cases each hold a math or a text, not all one
+    /// type, read bare in a math: the name of the math made in each case,
+    /// which the math reads through it (CHOICES-1.8, #5017).
+    pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,

@@ -382,6 +382,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("branch props").run(|| {
             self.make_inner_names(0);
             self.make_branch_props(0);
+            self.make_case_maths(0);
             self.make_branch_items(0);
         });
         let with_props = self.settled.choices.len();
@@ -422,6 +423,7 @@ impl<'a> Outlining<'a> {
         // And the choices those made.
         self.make_inner_names(with_props);
         self.make_branch_props(with_props);
+        self.make_case_maths(with_props);
         self.make_branch_items(with_props);
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its

@@ -6496,15 +6496,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "2" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5017"
-        reason: "the math is refused (cells-no-default-prop)"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$mixed</math>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<math>$mixed</math>"'
 ```
 
 ```yaml case
