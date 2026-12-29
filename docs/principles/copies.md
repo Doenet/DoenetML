@@ -1126,12 +1126,6 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point copy=\"$g\"/>"'
-            - 'no info at "<point extend=\"$g\"/>"'
 ```
 
 ```yaml case

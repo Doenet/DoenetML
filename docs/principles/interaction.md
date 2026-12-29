@@ -2848,6 +2848,9 @@ expectedFailures:
             - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
             - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
             - 'no info at "coords=\"$mi\""'
+            - 'after step 1 (click): no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
 ```
 
 ```yaml case
@@ -4028,7 +4031,7 @@ expectedFailures:
         ref: "#4106, #5179"
         reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input; no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
             - 'no info at "coords=\"$mPmi\""'
 ```
 
@@ -5212,10 +5215,11 @@ expectedFailures:
         ref: "#5322"
         reason: "the symbol is a number in the head, and a warning that the list drops the third component"
         fails:
-            - "after the load: p shows"
-            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(1,2,pi)</vector> <vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
+            - 'after the load: p shows'
+            - 'after step 1 (drag): p shows'
+            - 'after step 2 (drag): p shows'
+            - 'after step 3 (drag): q shows "( 1, 1, a ) ( 1, 2, 3.14 ) | ( 0, 0, a ) ( 1, 2, \\pi )", expected "(1, 1, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)"'
+            - 'after step 4 (drag): q shows "( 1, 1, a ) ( 1, 2, 3.14 ) | ( 0, 0, a ) ( 1, 2, \\pi )", expected "(1, 1, a) (1, 2, \\pi) | (1, 1, a) (1, 2, \\pi)"'
 ```
 
 ```yaml case
@@ -5237,13 +5241,12 @@ expectedFailures:
         ref: "#5322, #5326"
         reason: "a symbol is a number in the head, with a warning that the list drops the third component, and the end not dragged follows the other"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\" head=\"(1,2,pi)\" displacement=\"(1,1,a)\"/> <vector name=\"t\" tail=\"(0,0,a)\" displacement=\"(1,2,pi)\"/></list>"'
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (drag): q shows"
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after step 1 (drag): p shows'
+            - 'after step 2 (drag): p shows'
+            - 'after step 3 (drag): q shows'
+            - 'after step 4 (drag): q shows'
 ```
 
 ```yaml case
@@ -5256,14 +5259,6 @@ steps:
     - { do: drag, name: V, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (4, 5, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] } }
     - { do: drag, name: W, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (7, 8, 6)" }] } }
     - { do: drag, name: V, part: whole, to: [[2, 2], [2, 3]], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (2, 2, 0) (2, 3, 3) | (0, 0, 0) (7, 8, 6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4856"
-        reason: "a drag of a vector extending an entry written as text does nothing"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set
@@ -9466,10 +9461,9 @@ expectedFailures:
         ref: "#5330, #5322"
         reason: "a vector of three components moves, and the list warns that it drops the third"
         fails:
-            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
+            - 'after step 1 (drag): p shows'
+            - 'after step 2 (drag): p shows'
+            - 'after step 3 (drag): p shows'
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

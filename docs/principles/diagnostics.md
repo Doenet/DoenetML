@@ -1868,12 +1868,8 @@ expectedFailures:
         ref: "#5232, #5290"
         reason: "the warning for a graph is at the tag that holds it, and there is none for a paragraph or a figure"
         fails:
-            - 'after the load: no warning at "<graph name=\"g\"/>"'
-            - 'after the load: no warning at "<graph name=\"h\"/>"'
             - 'after the load: no warning at "<p>c</p>"'
             - 'after the load: no warning at "<figure name=\"f\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p1\">a<graph name=\"g\"/></p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p3\" extend=\"$p2\"><graph name=\"h\"/><p>c</p></p>"'
 ```
 
 ```yaml case

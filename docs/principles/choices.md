@@ -1470,11 +1470,6 @@ expectedFailures:
             - 'after the load: no warning at "<tally categories=\"1 1\">1</tally>"'
             - 'after the load: no warning at "<tally categories=\"2 2\">2</tally>"'
             - 'after step 1 (setBoolean): no warning at "<tally categories=\"2 2\">2</tally>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ---

@@ -3968,10 +3968,8 @@ expectedFailures:
         ref: "#5013, #5233"
         reason: "another error, or one of several, at a tag or a conditional, not at each reference"
         fails:
-            - 'after the load: no error at "$Y"'
             - 'after the load: no error at "$W"'
             - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$W\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"c\" extend=\"$Y\"/>"'
 ```
 
 ```yaml case

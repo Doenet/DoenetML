@@ -180,7 +180,6 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "through=\"$V (3,4)\""'
             - 'no info at "x=\"$mi\""'
             - 'no info at "vertex=\"$V\""'
 ```

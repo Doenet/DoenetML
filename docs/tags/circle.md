@@ -440,7 +440,6 @@ expectedFailures:
         fails:
             - 'after the load: q shows'
             - 'after step 2 (typeMath): q shows'
-            - 'no info at "radius=\"$r\""'
 ```
 
 ### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points
@@ -576,7 +575,6 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "radius=\"$mr\""'
             - 'no info at "center=\"$mc\""'
 ```
 

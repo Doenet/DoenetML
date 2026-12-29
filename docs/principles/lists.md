@@ -8320,12 +8320,11 @@ expectedFailures:
         ref: "#5320"
         reason: "an entry of a list of objects or content is refused in another list"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: t shows"
-            - 'unexpected error cells-no-default-prop at "<list name=\"l1\">$a[2] $a[1]</list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"l2\" extend=\"$a[2]\"/>"'
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: t shows'
             - 'unexpected error cells-no-default-prop at "<list name=\"l8\">$c[2] $c[1]</list>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l2[1].name"'
 ```
 
 ```yaml case
@@ -10473,13 +10472,6 @@ doenetML: <p name="p"><list type="number"><atom symbol="H"/></list></p><p name="
 expect:
     showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "Hydrogen" }]
     diagnostics: [{ level: error, marks: '<list type="number"><atom symbol="H"/></list>' }]
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "an atom in a list of texts is refused"
-        fails:
-            - "after the load: q shows"
-            - 'unexpected error doenet-e0076 at "<list type=\"text\"><atom symbol=\"H\"/></list>"'
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there
@@ -12310,12 +12302,6 @@ steps:
     - { do: drag, name: A2, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(5, 6), (1, 2), (3, 4), (7, 8)" }] } }
     - { do: drag, name: B1, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(7, 7), (1, 2), (3, 4), (7, 8)" }] } }
     - { do: drag, name: W2, to: [8, 8], expect: { renders: { V2: { head: [8, 8] } } } }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a copy of what extends an entry doesn't take headDraggable from the entry's source"
-        fails:
-            - "after the load: renders W3: headMovable"
 ```
 
 ```yaml case

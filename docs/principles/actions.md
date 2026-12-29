@@ -3903,10 +3903,6 @@ expectedFailures:
         fails:
             - 'no warning at "$l[1][$n]"'
             - 'no info at "$k[1][5]"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"d\" target=\"$k[1][5]\" newValue=\"7\"/>"'
 ```
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before

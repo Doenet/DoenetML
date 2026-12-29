@@ -836,23 +836,18 @@ expectedFailures:
         ref: "#5262, #3798"
         reason: "the curve is refused, and no info at load"
         fails:
-            - 'no info at "length=\"$n\""'
-            - "after the load: p shows"
-            - "after the load: renders c: it"
+            - 'after the load: p shows'
+            - 'after the load: renders c: it'
             - 'after the load: unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): renders c: it"
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 1 (typeMath): renders c: it'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): renders c: it"
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 2 (typeMath): renders c: it'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): renders c: it"
+            - 'after step 3 (typeMath): p shows'
+            - 'after step 3 (typeMath): renders c: it'
             - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
-            - 'after the load: unexpected info cells-parameter-may-empty at "length=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
-            - 'after step 2 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
-            - 'after step 3 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
 ```
 
 ```yaml case

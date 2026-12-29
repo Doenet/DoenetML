@@ -347,9 +347,8 @@ expectedFailures:
         ref: "#5284"
         reason: "a warning, not an error"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
-            - 'after the load: no error at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
             - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
 ```
