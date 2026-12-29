@@ -1171,6 +1171,7 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
             - 'after step 2 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
             - 'after step 3 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
 ```
 
 ## Errors

@@ -3505,6 +3505,33 @@ impl<'a> PlanCtx<'_, 'a> {
             .map(|&n| format!("${}", d.macro_written(n)))
     }
 
+    /// Whether reference `p` names an element whole, with no property.
+    pub(crate) fn ref_prop_is_none(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].prop.is_none()
+    }
+
+    /// Whether the point or vector reference `p` names takes its
+    /// coordinates from a value that can change (`coords="$mi"` of a
+    /// `<mathInput>`, or of a `<math>`): its dimension is that value's
+    /// (#5179).
+    pub(crate) fn dims_from_a_value(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (rd, node) = (&self.p.rd, row.node);
+        if node == NodeId::NONE {
+            return false;
+        }
+        let d = rd.dast;
+        ["coords", "displacement", "head", "tail"]
+            .iter()
+            .any(|name| {
+                d.attr_peek(node, name).is_some_and(|a| {
+                    (d.attr_children(a).iter()).any(|&n| d.kind(n) == NodeKind::Macro)
+                })
+            })
+    }
+
     /// The entry `[k]` reference `p` names of a list written in it, as text,
     /// with fewer entries at load than `k`, and how many it has (#5179): an
     /// entry that is not there until the list grows. None for any other.

@@ -3713,7 +3713,9 @@ mod tests {
         // error at it (#5234).
         // `written_as_call`: an evaluate's miscount is an error at its
         // `input` when written as a tag, a warning in a call (#5234).
-        const PLAN_CTX_METHODS: usize = 331;
+        // `ref_prop_is_none`, `dims_from_a_value`: a new value a reader
+        // decides that its target may not hold (#5179).
+        const PLAN_CTX_METHODS: usize = 333;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

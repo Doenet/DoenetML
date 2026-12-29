@@ -518,6 +518,63 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => {}
         }
     }
+    // A new value a reader decides that the target may not hold, or a
+    // target whose dimension a value decides given a tuple: an info at
+    // load, there for good, since a click with one it can't hold changes
+    // nothing (#5179, ACTIONS-1.4, INTERACTION-1.6).
+    if attrs.r#type.is_none()
+        && let Some(v) = attrs.newValue.as_ref()
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+    {
+        let p = *p;
+        let input = match &v.value {
+            ChildValue::Reference(q) if ctx.ref_prop_is_none(*q) => ctx
+                .reference_type(*q)
+                .ok()
+                .flatten()
+                .filter(|t| matches!(t, ComponentType::MathInput | ComponentType::TextInput)),
+            _ => None,
+        };
+        let why = match (kind, input) {
+            // A coordinate takes a text as a math does (INTERACTION-1.1).
+            (Some(ValueKind::Number), Some(ComponentType::TextInput))
+                if ctx.ref_prop_is_none(p)
+                    && ctx.reference_type(p).ok().flatten() == Some(ComponentType::Number) =>
+            {
+                Some(
+                    "what a reader enters in its newValue may be no number, which its number target can't hold",
+                )
+            }
+            (Some(ValueKind::Point), Some(ComponentType::MathInput))
+                if ctx.ref_decided_dims(p).is_some() =>
+            {
+                Some(
+                    "what a reader enters in its newValue may have another dimension than its target, which keeps its own",
+                )
+            }
+            (Some(ValueKind::Point), _)
+                if ctx.ref_decided_dims(p).is_none()
+                    && ctx.dims_from_a_value(p)
+                    && ctx
+                        .literal_text(&v.nodes)
+                        .and_then(|t| crate::compile::tuple_dims(&t))
+                        .is_some() =>
+            {
+                Some(
+                    "its target's dimension is a value's that can change, and while it is another than its newValue's it keeps it",
+                )
+            }
+            _ => None,
+        };
+        if let Some(why) = why {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!("this <updateValue> may change nothing: {why}"),
+                &[],
+            );
+        }
+    }
     // A written `type` that disagrees with the target's is an error at
     // it, and ignored: the target's is used. A number and a math agree
     // (`doenet-e0096`, ACTIONS-1.3).
