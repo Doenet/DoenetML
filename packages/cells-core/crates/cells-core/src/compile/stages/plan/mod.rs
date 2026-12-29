@@ -113,6 +113,9 @@ struct Planning<'a> {
     /// Whether a reference names an `anchor`, which is then planned outside
     /// a graph too.
     anchor_named: bool,
+    /// How deep `referent_flag` is in the references a list's entries are
+    /// (`written_entry_reference`), which it bounds.
+    entry_flag_depth: u8,
     /// Whether any element writes `styleNumber`: where none does, every
     /// style number is its type's default (ADR 0126).
     style_written: bool,
@@ -280,6 +283,7 @@ impl<'a> Planning<'a> {
             digits_said,
             settings_said,
             anchor_named,
+            entry_flag_depth: 0,
             rd: Rows::new(rd),
             parsed,
             tables,

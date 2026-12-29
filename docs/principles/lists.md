@@ -11553,13 +11553,6 @@ doenetML: |
     <p><math name="e1" extend="$l[1]"/> <math name="e2" extend="$l[2]"/> <math name="e3" extend="$l[3]"/> <math name="e4" extend="$l[4]"/> <math name="e5" extend="$l[5]"/> <math name="e6" extend="$s[1]"/> <math name="e7" extend="$s[2]"/> <math name="e8" extend="$m[1]"/> <math name="e9" extend="$m[2]"/> <math name="e10" extend="$m[3]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true true true true true false true true" }, { name: q, shows: "false true false false false false false false false false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case

@@ -87,3 +87,27 @@ fn a_sort_of_a_list_of_references_has_their_sources_fixed() {
         "true false true"
     );
 }
+
+/// An entry of a list an author writes that is a reference written there
+/// is fixed, and fixed in place, as what the reference names: a point's
+/// coordinate, a sequence's entry, an entry of a fixed list, through a list
+/// named whole too; a sort of a fixed list of numbers has its fixed
+/// (INHERITANCE-1.6, #3844).
+#[test]
+fn an_entry_that_is_a_reference_is_held_as_what_it_names() {
+    let doc = load(
+        r#"<setup><graph><point name="P" fixed>(1,2)</point><point name="Q" fixLocation>(3,4)</point></graph><sequence name="seq" from="1" to="3"/><list type="math" name="ml" fixed>a b</list><list type="number" name="nl" fixed>1 2</list><list type="math" name="l">$P.x $Q.y $seq[1] $ml[2] $P.y</list><sort name="s">$nl</sort><list type="math" name="m">x $ml</list></setup>
+<p><math name="e1" extend="$l[1]"/> <math name="e2" extend="$l[2]"/> <math name="e3" extend="$l[3]"/> <math name="e4" extend="$l[4]"/> <math name="e5" extend="$l[5]"/> <math name="e6" extend="$s[1]"/> <math name="e7" extend="$s[2]"/> <math name="e8" extend="$m[1]"/> <math name="e9" extend="$m[2]"/> <math name="e10" extend="$m[3]"/></p>
+<p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation</p>"#,
+    )
+    .unwrap();
+    let shown = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(
+        shown("p"),
+        "true false true true true true true false true true"
+    );
+    assert_eq!(
+        shown("q"),
+        "false true false false false false false false false false"
+    );
+}

@@ -332,7 +332,7 @@ Parked:
 - #4273 (L): a list through a conditional, with writes from a list input over 14 steps.
 
 
-## 6. `fixed` doesn't flow through derived values (12 markers)
+## 6. `fixed` doesn't flow through derived values (9 markers)
 
 **Owner:** C4.
 
@@ -366,13 +366,10 @@ exists for a reload.
 - `principles/inheritance.md#the numbers a selectRandomNumbers, sampleRandomNumbers, selectPrimeNumbers or samplePrimeNumbers picks take a drag with fixed="false"` (#4848)
 - `principles/inheritance.md#a sampler with fixed="false" in each iteration of a repeat takes a drag there alone` (#4848)
 - `principles/inheritance.md#an extend of a sequence's entry or a repeat's value is fixed, a copy of it or of that extend isn't, nor an extend of an entry of a sequence written fixed="false"` (#4999, #3803)
-- `principles/inheritance.md#a copy of a component made from an entry takes what is written on the entry's source` (#3844)
-- `principles/inheritance.md#a copy of an entry of a list of points, or of one reached through another list, takes what is written on the entry's source` (#3844)
+- `principles/inheritance.md#a copy of a component made from an entry takes what is written on the entry's source` (#3844: a copy of an extend of an entry, `copy="$EV"` with EV `extend="$cv[1]"` or `"$lv[1]"`, doesn't take the `headDraggable` written on the entry's source; a copy of the entry itself does)
 - `principles/interaction.md#a math that adds a repeat's value to another number takes what is typed only where the value is fixed` (#5164)
-- `principles/lists.md#a boolean made from an entry of a list, a collect, a sort or a list of a list is fixed as the entry's source is, one made by copy not by the group its list sits in` (#3844, #4995)
-- `principles/lists.md#the true entry of a shuffle of a list of booleans, the one written fixed, is the one that's fixed` (#3844)
-- `principles/lists.md#an entry of a list or a sort of another list's entries follows its source's fixed, and which entry an index picks` (#3844)
-- `principles/lists.md#a math made from an entry of a list that is a coordinate, a sequence's entry or an entry of a fixed list is fixed, or fixed in place, as that is, in a sort of the list or beside a value too` (#3844)
+- `principles/lists.md#a boolean made from an entry of a list, a collect, a sort or a list of a list is fixed as the entry's source is, one made by copy not by the group its list sits in` (#4995)
+- `principles/lists.md#an entry of a list or a sort of another list's entries follows its source's fixed, and which entry an index picks` (#3844: `$l[$i]`, an index from a value; `$l[$i].fixed` is `cells-path-too-deep`, cluster 2)
 
 **Deferred: a vector entry kind for sorts and shuffles of vectors** (1 marker,
 `principles/copies.md#a copy of an entry of a sort of vectors is a vector with the
