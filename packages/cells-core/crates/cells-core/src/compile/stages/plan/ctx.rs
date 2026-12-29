@@ -7122,7 +7122,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // The reference written in that math, as its own template plans
         // it: a math cloned into several templates (a setup's group, read
         // in each case) has a plan of it in each (#5300).
-        let q = math.children.iter().find_map(|c| match *c {
+        let planned = math.children.iter().find_map(|c| match *c {
             Child::Macro(id) if self.p.rd.ref_children(mt)[id.index()].node == lone => {
                 match self.p.tables[mt.index()].ref_child_plans.get(id.index()) {
                     Some(&RefChildPlan::Ref(q)) => Some(q),
@@ -7130,6 +7130,13 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
             }
             _ => None,
+        });
+        // Not planned there yet: a plan of the node that names rows that
+        // template has, read from it.
+        let q = planned.or_else(|| {
+            (0..self.p.ar.refs.len())
+                .map(RefId::from_index)
+                .find(|q| self.p.ar.refs[q.index()].node == lone && self.fits(mt, *q))
         })?;
         let r = &self.p.ar.refs[q.index()];
         let whole =
@@ -7137,6 +7144,30 @@ impl<'a> PlanCtx<'_, 'a> {
         whole
             .then(|| self.starts_as_within(mt, q, hops - 1))
             .flatten()
+    }
+
+    /// Whether every element plan `q` names by its steps, read from template
+    /// `from`, is a row of the template it is read in: a plan of a node
+    /// cloned into several templates may be another's.
+    fn fits(&self, from: TemplateId, q: RefId) -> bool {
+        let rd = &self.p.rd;
+        let plan = &self.p.ar.refs[q.index()];
+        let mut at = from;
+        for _ in 0..plan.hops {
+            match rd.template_parent(at) {
+                Some((pt, _)) => at = pt,
+                None => return false,
+            }
+        }
+        for step in &plan.steps {
+            match *step {
+                Step::Elem(x) if x.index() >= rd.elem_count(at) => return false,
+                Step::Elem(_) => {}
+                // Past an element step into another template: not followed.
+                _ => break,
+            }
+        }
+        true
     }
 
     /// Whether the choice input `p` names, and no property of it, starts
