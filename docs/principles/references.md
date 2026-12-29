@@ -6983,7 +6983,7 @@ expectedFailures:
             - 'after step 2 (reload): p2 shows'
     cells:
         ref: "#4896"
-        reason: "a point from a conditional whose cases hold references is refused"
+        reason: "a point from a conditional whose cases hold references is refused (parked: a point extending a group that holds the conditional reads the group whole, not the case shown)"
         fails:
             - 'after the load: p2 shows'
             - 'after the load: no info at "<point extend=\"$cc\"/>"'
@@ -7282,7 +7282,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4896"
-        reason: "a point from a conditional whose cases hold references is refused, and so is all that is made from it, so nothing can be dragged"
+        reason: "a point from a conditional whose cases hold references is refused, and so is all that is made from it, so nothing can be dragged (parked: a point extending a group that holds the conditional reads the group whole, not the case shown)"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\" name=\"C\"/>"'

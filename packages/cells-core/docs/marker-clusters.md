@@ -1062,6 +1062,26 @@ The cases are in principles/diagnostics.md, copies.md, answers.md, and 17 tag pa
 
 **Estimate:** M.
 
+## 23. An attribute value that can't be used is an error at the attribute (#5234, 63 markers)
+
+**Owner:** C7.
+
+**Decided on #3250** (item 9 of the first group, and the third, fourth and last groups). An
+attribute value the attribute can't use is an error at the attribute: the tag is made as if
+the attribute weren't written, and an error box follows the tag (DIAGNOSTICS-2.1, 2.8). Two
+exceptions: a `credit` that isn't a number gives no credit, and a case whose `condition` is in
+error isn't shown. The core gives a warning, a diagnostic at the tag, or none. Kinds: an
+answer's `type`, `credit`, `hide` and `condition`, `preselectChoice`, `maxNumber`,
+`feedbackCodes`, a line's `equation`, a polygon's `vertices` and a circle's `center`, a
+`width` or `height`, an evaluate's `input` count, a vector's `head`, a repeat's `for`, an
+indexOf's `target`, `for` and `forAnswer`, a premise's `matches`, a block's `indent`,
+`boundaryValues`, a parabola's `through` and `vertex`, a matrixInput's `prefill`, and a chart's
+`barWidth`. Reuse C3's bare text/list attribute error (`doenet-e0072`, 75ac3085) and C11's
+load-time attribute infos. The cases are in principles/values.md, lists.md, answers.md,
+repeats.md, diagnostics.md and 16 tag pages. Pushed by family.
+
+**Estimate:** L.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones
