@@ -3236,7 +3236,14 @@ impl<'a> PlanCtx<'_, 'a> {
             self.p.ar.ref_mut(p).prop = Some(prop);
             return;
         }
-        if !crate::components::values::boolean::valueless_in_math(ty) {
+        // What a math, a number or an integer reads no value of, as one
+        // with none (VALUES-1.3, #4513): a label's text, and a function's
+        // formula, which a number is not.
+        let reads_a_number = matches!(what, "number" | "integer");
+        let label = matches!(what, "math" | "number" | "integer")
+            && crate::components::values::boolean::shows_its_text(ty);
+        let function = reads_a_number && ty.plays(crate::components::Role::Function);
+        if !crate::components::values::boolean::valueless_in_math(ty) && !label && !function {
             return;
         }
         let shown = self.ref_shown(p);

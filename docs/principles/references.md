@@ -5243,14 +5243,6 @@ expectedFailures:
             - 'after the load: no warning at "$e"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$l</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
-    cells:
-        ref: "#4513"
-        reason: "a function in a number is NaN with no warning, and a label in a math is read as math"
-        fails:
-            - 'after the load: n shows'
-            - 'after the load: m shows'
-            - 'after the load: no warning at "$f"'
-            - 'after the load: no warning at "$lb"'
 ```
 
 ```yaml case
