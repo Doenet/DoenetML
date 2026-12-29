@@ -1829,6 +1829,23 @@ impl SourceReader<'_> {
             .or_else(|| self.cases_in_math(ar, t, p))
     }
 
+    /// Whether reference `p`, planned from `t`, names a conditional whole.
+    pub(in crate::compile) fn names_reactive_choice(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+                matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
+                    && matches!(self.outlined(rt).elems[re.index()].body,
+                        Body::Choice(c) if self.choice(c).reactive)
+            })
+    }
+
     /// The conditional reference `p`, planned from `t`, names bare, with
     /// no else and every case holding one element of types that join:
     /// the shown case's value, read through its interface by its default

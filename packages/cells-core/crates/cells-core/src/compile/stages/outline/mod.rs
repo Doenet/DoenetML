@@ -1897,6 +1897,14 @@ impl<'a> Outlining<'a> {
                         && o_node != NodeId::NONE
                         && ComponentType::from_tag(d.str(o_node)).is_some_and(|ty| {
                             matches!(ty.def().settle, Some(Settle::FromMathText(_)))
+                                // An input of math holding it reads it as a
+                                // math reads it: nothing while no case is
+                                // shown (#5217).
+                                || ty.is_input()
+                                    && matches!(
+                                        ty.text_kind(),
+                                        Some(crate::components::TextKind::Math(..))
+                                    )
                         })
                     {
                         self.math_choices.insert(n, o_node);

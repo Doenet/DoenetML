@@ -2043,7 +2043,15 @@ impl Reader<'_> {
             // content) is no text of its own.
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
                 let p = self.plan_value_ref(ar, t, scope, macro_node, "a value")?;
-                ChildValue::Reference(self.shown_by_choice(ar, t, p).unwrap_or(p))
+                match self.shown_by_choice(ar, t, p) {
+                    Some(q) => ChildValue::Reference(q),
+                    // A conditional no stand-in reads, a case holding a
+                    // `$ref`: its content as written, which shows nothing
+                    // while no case is shown, not what a case holds back
+                    // (CHOICES-1.8, #5217).
+                    None if self.names_reactive_choice(ar, t, p) => ChildValue::Math,
+                    None => ChildValue::Reference(p),
+                }
             }
             (0, 1..) => ChildValue::Text {
                 text: texts.iter().map(|&n| d.str(n)).collect(),
