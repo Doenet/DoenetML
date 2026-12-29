@@ -1352,15 +1352,6 @@ expectedFailures:
             - "after step 3 (typeMath): renders b: arc"
             - "after step 4 (reload): renders a: arc"
             - "after step 4 (reload): renders b: arc"
-    cells:
-        ref: "#5432"
-        reason: "a change to a measure written with math, or in degrees, is refused"
-        fails:
-            - "after step 1 (typeMath): renders a: arc"
-            - "after step 2 (typeMath): renders a: arc"
-            - "after step 3 (typeMath): renders b: arc"
-            - "after step 4 (reload): renders a: arc"
-            - "after step 4 (reload): renders b: arc"
 ```
 
 ```yaml case

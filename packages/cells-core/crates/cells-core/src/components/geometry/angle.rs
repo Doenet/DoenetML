@@ -84,14 +84,22 @@ component! {
         radius: Math,
         emphasizeRightAngle: Flag(true),
     }
+    // A measure written as math: what a change wrote to it, and whether
+    // one did (#5432).
+    params { MEASURE, MEASURE_ENTERED }
     children: Math,
     planner: Plan(plan),
 }
 
+/// A measure's expression, how it is kept, and whether it is written as
+/// math rather than a reference.
+type MeasureExpr = (ExprId, Kind, bool);
+
 /// A measure written as `nodes`: its number, as a given leaf of `given`,
 /// and, unless it is a number as written in radians, its expression and
 /// what decides whether it is one: math text always is, and a reference is
-/// one when what it names can be. A number of degrees is an
+/// one when what it names can be, and whether it is written as math, not
+/// a reference. A number of degrees is an
 /// expression, so the radians it converts to are a multiple of `pi`
 /// (`degrees="90"` is `pi/2` radians), as the current core has them.
 fn measure(
@@ -99,7 +107,7 @@ fn measure(
     nodes: &[NodeId],
     given: GivenId,
     in_degrees: bool,
-) -> Result<(Wire, Option<(ExprId, Kind)>)> {
+) -> Result<(Wire, Option<MeasureExpr>)> {
     let source = ctx.scalar_of(nodes)?;
     let mt = ctx.math_text(nodes)?;
     // `pi` is a number to the tokenizer: a measure of it is math text.
@@ -115,9 +123,9 @@ fn measure(
             } else {
                 Kind::ByOperands
             };
-            (id, kind)
+            (id, kind, false)
         }),
-        _ => Some((ctx.sym_math(nodes, &mt)?, Kind::Symbolic)),
+        _ => Some((ctx.sym_math(nodes, &mt)?, Kind::Symbolic, true)),
     };
     Ok((Wire::scalar(ctx.number_of_text(source), given), expr))
 }
@@ -219,15 +227,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => Post::Simplify,
     };
     // The other unit's expression: the engine's conversion, simplified.
+    let other_unit = |t: &[String]| {
+        if in_degrees {
+            format!("pi {} / 180", t[0])
+        } else {
+            format!("180 {} / pi", t[0])
+        }
+    };
     let (own_expr, other_expr) = match expr {
-        Some((id, kind)) => {
-            let other = ctx.operator_expr(&[id], |t| {
-                if in_degrees {
-                    format!("pi {} / 180", t[0])
-                } else {
-                    format!("180 {} / pi", t[0])
-                }
-            });
+        // Written as math: as written until a change is written to it in
+        // either unit, then that, saved (ATTRIBUTES-2.1, #5432); the other
+        // unit is solved for it.
+        Some((id, kind, true)) if made_from.is_none() => {
+            let entered =
+                wiring.hidden_wire(Wire::given(GivenId::Param(param::MEASURE_ENTERED), 0.0));
+            let followed = wiring.hidden(kind.expr(Some(id), post).source);
+            let held = wiring.hidden_wire(Wire::given_math(GivenId::Param(param::MEASURE), None));
+            let own = wiring.hidden(Source::vector(VecOp::Follow, vec![entered, followed, held]));
+            let leaf = ctx.own_port_leaf(own);
+            let other = ctx.operator_expr(&[leaf], other_unit);
+            (Wire::own(own), kind.expr(Some(other), post))
+        }
+        Some((id, kind, _)) => {
+            let other = ctx.operator_expr(&[id], other_unit);
             (kind.expr(Some(id), post), kind.expr(Some(other), post))
         }
         None => (Wire::absent(), Wire::absent()),
@@ -260,7 +282,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (radius, radius_expr) = match &attrs.radius {
         Some(nodes) => {
             let (n, e) = measure(ctx, nodes, GivenId::Attr(attr::radius, 0), false)?;
-            let expr = e.map_or_else(Wire::absent, |(id, kind)| kind.expr(Some(id), Post::None));
+            let expr = e.map_or_else(Wire::absent, |(id, kind, _)| {
+                kind.expr(Some(id), Post::None)
+            });
             (over_math::value(&mut wiring, at.radiusExpr, n), expr)
         }
         None => (Wire::given_by(attr::radius, 1.0), Wire::absent()),
