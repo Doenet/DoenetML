@@ -184,12 +184,18 @@ impl<'a> Planning<'a> {
                         wiring.hidden(Source::constant(0.0)),
                         wiring.hidden(Source::constant(1.0)),
                     );
-                    if by.blank {
+                    let shown = if by.blank {
                         // 1 while it names none: what it picks is missing.
                         let none = wiring.hidden(Source::computed(OpSpec::Mul, vec![picked, zero]));
                         Source::computed(OpSpec::NanTo, vec![none, one])
                     } else {
                         Source::computed(OpSpec::NanTo, vec![picked, zero])
+                    };
+                    if by.held {
+                        let shown = wiring.hidden(shown);
+                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(shown))))
+                    } else {
+                        shown
                     }
                 }
                 Some(f) => {

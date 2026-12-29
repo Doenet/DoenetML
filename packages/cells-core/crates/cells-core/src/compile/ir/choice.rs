@@ -27,6 +27,8 @@ pub(crate) struct ByIndex {
     /// iteration. Else branch `k` is shown while the index is `k`, and
     /// none while it names no iteration.
     pub(crate) blank: bool,
+    /// A copy's: the case the index names at load, held (COPIES-2.2).
+    pub(crate) held: bool,
 }
 
 /// A choice as compiled: one template per branch, its

@@ -967,19 +967,6 @@ expectedFailures:
             - 'after the load: p1 shows'
             - 'after step 1 (typeMath): p1 shows'
             - 'after step 2 (reload): p1 shows'
-    cells:
-        ref: "#3794, #3811"
-        reason: "a text copied from an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: no info at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after the load: unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after step 1 (typeMath): p1 shows'
-            - 'after step 1 (typeMath): no info at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after step 2 (reload): p1 shows'
-            - 'after step 2 (reload): no info at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
 ```
 
 ```yaml case
@@ -5773,13 +5760,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿|after" }]
     diagnostics: [{ level: warning, marks: '<sequence extend="$rs[$n]"/>', code: doenet-w0181 }]
-expectedFailures:
-    cells:
-        ref: "#3811, #3794"
-        reason: "an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "<sequence extend=\"$rs[$n]\"/>"'
 ```
 
 ```yaml case
