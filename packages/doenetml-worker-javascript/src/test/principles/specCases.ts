@@ -132,7 +132,14 @@ export type Expectation = {
 export type Step = (
     | { do: "typeMath"; name: string; value: string }
     | { do: "editMath"; name: string; value: string }
-    | { do: "typeText"; name: string; value: string }
+    | {
+          do: "typeText";
+          name: string;
+          value: string;
+          /** In a `<pretzel>`, whose boxes have no names: what the statement
+           * beside the box typed into shows. */
+          beside?: string;
+      }
     | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
     /** A reader typing `value` into the cell at `cell` (`B3`) of the
@@ -448,6 +455,17 @@ export function caseProblems(c: any): string[] {
             problems.push(...typeCellProblems(step, i));
         } else if (step?.cell !== undefined) {
             problems.push(`step ${i + 1}: only a typeCell step has a cell`);
+        }
+        if (step?.beside !== undefined) {
+            if (step.do !== "typeText") {
+                problems.push(
+                    `step ${i + 1}: only a typeText step has a beside`,
+                );
+            } else if (typeof step.beside !== "string" || step.beside === "") {
+                problems.push(
+                    `step ${i + 1} (typeText): beside is not the text of a pretzel's statement (quote a number)`,
+                );
+            }
         }
         if (step?.do === "choose") {
             problems.push(...chooseProblems(step, i));

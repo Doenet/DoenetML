@@ -742,6 +742,50 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an angle extending a submitted angle takes its measure, turned from its own points or line, unless it writes a measure, through a reload
+principle: REFERENCES-1.5
+doenetML: |
+    <mathInput name="mi"/><setup><angle name="A" radians="$mi"/></setup>
+    <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
+    <graph>
+      <line name="l" through="(0,0) (1,1)"/>
+      <angle name="a" extend="$ans.submittedResponse"/>
+      <angle name="p" extend="$ans.submittedResponse" through="(1,1) (0,0)"/>
+      <angle name="d" extend="$ans.submittedResponse" degrees="30"/>
+      <angle name="b" extend="$ans.submittedResponse" betweenLines="$l"/>
+    </graph>
+expect:
+    diagnostics: [{ level: info, marks: 'radians="$mi"' }]
+steps:
+    - { do: typeMath, name: mi, value: \pi/3, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, d: { arc: [0, 30] }, b: { arc: [45, 105] } }
+          references: [{ ref: $a.radians, value: pi/3 }]
+    - do: reload
+      expect:
+          renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, d: { arc: [0, 30] }, b: { arc: [45, 105] } }
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders: { a: { arc: null }, p: { arc: null }, d: { arc: [0, 30] }, b: { arc: null } }
+          references: [{ ref: $p.radians, value: x }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radians=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radians=\"$mi\""'
+```
+
+```yaml case
 name: a measure along one line, at its point nearest the origin, as the line changes
 doenetML: |
     <graph>

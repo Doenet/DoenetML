@@ -5,8 +5,112 @@ told. This is a tag spec ([README](README.md)): each statement has an id from wh
 `lorem.words-from-variant`, and under it the cases that check it, run on the JavaScript core and the
 cells core. That the value of a choice holding a `<lorem>` is a text is in a case of TYPES-2.1.
 
-Which words a variant gives isn't stated, and a case compares them with `«≠a»` only where several are
+Which words a variant gives isn't stated, nor whether its words so far stay when it is told to write more or fewer, and a case compares them with `«≠a»` only where several are
 drawn, so that a repeat by chance is negligible.
+
+## How much
+
+### lorem.count: `generateWords`, `generateSentences` or `generateParagraphs` is how many it writes
+
+**Statement.** A `<lorem>` writes that many words or sentences where it is written, or that many paragraphs. The number may come
+from an input, or from a section's number (PROPERTIES-1.4) before or after the section, and the lorem
+writes as many as it is now, none for 0. Text written for one of them that isn't a number is an error at the attribute, and nothing is written (ATTRIBUTES-1.1). While the numbers it reads stay as they are, so do its words.
+An index after it picks a word, a sentence or a paragraph. With none of the three it is an error at it (DIAGNOSTICS-2.1).
+
+```yaml case
+name: a lorem writes as many words and sentences as an input says, and none for 0
+doenetML: |
+    <mathInput name="n" prefill="3"/>
+    <setup><text name="w"><lorem generateWords="$n"/></text><text name="t"><lorem generateSentences="$n" minWordsPerSentence="2" maxWordsPerSentence="2"/></text></setup>
+    <p name="c">$w.numWords $t.numWords</p><p name="z">[<lorem generateWords="$n"/>]</p>
+expect: { showsOf: [{ name: c, shows: 3 6 }] }
+steps:
+    - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: c, shows: 5 10 }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: c, shows: 2 4 }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: z, shows: "[]" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: c, shows: 1 2 }] } }
+    - { do: reload, expect: { showsOf: [{ name: c, shows: 1 2 }] } }
+```
+
+```yaml case
+name: a lorem writes as many paragraphs as an input says, which a collect gathers
+principle: collect.follows
+doenetML: <mathInput name="n" prefill="3"/><section name="s"><title>T</title><lorem generateParagraphs="$n"/></section><setup><collect name="ps" from="$s" componentType="p"/></setup><p name="c">$ps.numItems</p>
+expect: { showsOf: [{ name: c, shows: "3" }] }
+steps:
+    - { do: typeMath, name: n, value: "5", expect: { showsOf: [{ name: c, shows: "5" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: c, shows: "0" }] } }
+expectedFailures:
+    cells:
+        ref: "#5507"
+        reason: "the collect gathers none of them"
+        fails:
+            - 'after the load: c shows'
+            - 'after step 1 (typeMath): c shows'
+```
+
+```yaml case
+name: a section's number says how much, read before or after the section, and through a number
+principle: PROPERTIES-1.4
+doenetML: |
+    <setup><text name="a"><lorem generateWords="$s.ownNumber"/></text></setup>
+    <section><title>A</title></section><section name="s"><title>B</title></section>
+    <setup><text name="b"><lorem generateWords="$s.sectionNumber"/></text><number name="k">$s.sectionNumber</number><text name="c"><lorem generateSentences="$k" minWordsPerSentence="3" maxWordsPerSentence="3"/></text></setup>
+    <p name="n">$a.numWords $b.numWords $c.numWords</p>
+expect: { showsOf: [{ name: n, shows: 2 2 6 }] }
+```
+
+```yaml case
+name: a lorem told nothing is an error at it
+principle: DIAGNOSTICS-2.1
+doenetML: <p>[<lorem/>]</p>
+expect: { shows: "[⟦⟧]", diagnostics: [{ level: error, marks: <lorem/> }] }
+expectedFailures:
+    js:
+        ref: "#5557"
+        reason: "nothing is written, with no error and no box"
+        fails:
+            - 'shows'
+            - 'no error at "<lorem/>"'
+    cells:
+        ref: "#5557"
+        reason: "nothing is written, with no error and no box"
+        fails:
+            - 'shows'
+            - 'no error at "<lorem/>"'
+```
+
+```yaml case
+name: a number of words that isn't a number is an error at it, and nothing is written
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
+doenetML: <p>[<lorem generateWords="x"/>]</p>
+expect: { shows: "[⟦⟧]", diagnostics: [{ level: error, marks: 'generateWords="x"' }] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "nothing is written, with no error and no box"
+        fails:
+            - 'shows'
+            - 'no error at "generateWords=\"x\""'
+    cells:
+        ref: "#5549"
+        reason: "nothing is written, with no error and no box"
+        fails:
+            - 'shows'
+            - 'no error at "generateWords=\"x\""'
+```
+
+```yaml case
+name: the words stay when a value they don't read changes, or the same number is entered again, through a reload, and an index picks one of them
+doenetML: |
+    <mathInput name="n" prefill="6"/><mathInput name="k" prefill="1"/><p name="w"><lorem name="l" generateWords="$n"/></p><p name="i"><lorem name="m" generateWords="1"/>|$m[1]</p>
+    <p name="j"><lorem name="o" generateSentences="2"/></p><p name="j2">$o[1] $o[2]</p><div name="d"><lorem name="q" generateParagraphs="2"/></div><div name="d2">$q[1]$q[2]</div>
+expect: { showsOf: [{ name: w, shows: "«a»" }, { name: i, shows: "«i»|«i»" }, { name: j, shows: "«j»" }, { name: j2, shows: "«j»" }, { name: d, shows: "«d»" }, { name: d2, shows: "«d»" }] }
+steps:
+    - { do: typeMath, name: n, value: "6", expect: { showsOf: [{ name: w, shows: "«a»" }] } }
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: w, shows: "«a»" }] } }
+    - { do: reload, expect: { showsOf: [{ name: w, shows: "«a»" }, { name: i, shows: "«i»|«i»" }] } }
+```
 
 ## Variants
 
