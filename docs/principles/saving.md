@@ -47,7 +47,7 @@ back.
 ```yaml case
 name: an iteration removed and brought back keeps what was typed in it
 doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>
-expect: { shows: "[2] [], []" }
+expect: { shows: "[2] [], []", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: r[2].mi
@@ -61,6 +61,17 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] [], [x]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -392,6 +403,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "[1, 1] 5" }
+    diagnostics:
+        - { level: info, marks: 'numIterates="$n"' }
 steps:
     - do: typeMath
       name: a
@@ -413,6 +426,17 @@ steps:
               - { name: p, shows: "[2, 4, 8] 10" }
           renders:
               f: { passesThrough: [[1, 2], [3, 6]] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
 ```
 
 ```yaml case
@@ -1171,9 +1195,20 @@ doenetML: |
     <conditionalContent><case condition="$mi.immediateValue > 3"><mathInput name="other" prefill="2"/></case></conditionalContent>
     <repeatForSequence length="$mi.immediateValue"><mathInput/></repeatForSequence>
     <p>$mi</p>
-expect: { shows: "[1] [] 1" }
+expect: { shows: "[1] [] 1", diagnostics: [{ level: info, marks: 'length="$mi.immediateValue"' }] }
 steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [2] [], [], [], [] 1" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$mi.immediateValue\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$mi.immediateValue\""'
 ```
 
 ```yaml case

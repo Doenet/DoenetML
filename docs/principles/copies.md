@@ -264,7 +264,7 @@ doenetML: |
     <section name="sec3" copy="$sec1" />
     <section name="sec4" copy="$sec2" />
     <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
-expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0" }
+expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
     - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
@@ -299,6 +299,17 @@ steps:
               - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
               - { ref: "$sec4.r[2].ans.submittedResponse", value: 14 }
               - { ref: "$sec2.r[1].ans.submittedResponse", value: 12 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -307,7 +318,7 @@ doenetML: |
     <mathInput name="n" prefill="1" />
     <repeatForSequence length="$n" name="r" valueName="v"><answer name="ans">2$v</answer></repeatForSequence>
     <repeatForSequence copy="$r" name="r2" />
-expect: { shows: "[1] [answer] [answer]" }
+expect: { shows: "[1] [answer] [answer]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: r[1].ans
@@ -344,6 +355,17 @@ steps:
           references:
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r2[2].ans.creditAchieved", value: 0 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -354,7 +376,7 @@ doenetML: |
     <section name="sec3" copy="$sec1"/>
     <section name="sec4" copy="$sec2"/>
     <p name="c">$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
-expect: { showsOf: [{ name: c, shows: "0 0 0 0" }] }
+expect: { showsOf: [{ name: c, shows: "0 0 0 0" }], diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
     - { do: submit, name: "sec1.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 0 0 0" }] } }
@@ -376,10 +398,16 @@ steps:
               - { ref: "$sec3.r[2].ans.creditAchieved", value: 1 }
 expectedFailures:
     js:
-        ref: "#4628"
-        reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
+        ref: "#4628, #3949"
+        reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it; no info at load where a reader could cause it"
         fails:
-            - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
+            - 'after step 12 (reload): $sec4.r[1].ans.submittedResponse is'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1291,7 +1319,7 @@ doenetML: |
     <mathInput name="n" prefill="0" />
     <graph><repeatForSequence from="1" to="2" name="r"><point name="P">(1,1)</point></repeatForSequence></graph>
     <repeatForSequence length="$n" name="outer"><graph><repeatForSequence copyWithState="$r" name="r2"><point name="Q">(5,5)</point></repeatForSequence></graph></repeatForSequence>
-expect: { shows: "[0] [graph]" }
+expect: { shows: "[0] [graph]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: drag
       name: r[1].P
@@ -1307,19 +1335,23 @@ steps:
               - { ref: "$outer[1].r2[2].P", value: "(1,1)" }
               - { ref: "$outer[1].r2[1].Q", value: "(5,5)" }
 expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
-            - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $outer[1].r2[1].P is"
-            - "after step 2 (typeMath): $outer[1].r2[2].P is"
-            - "after step 2 (typeMath): $outer[1].r2[1].Q is"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "ADR 0128, #3798"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences); no info at load where a reader could cause it"
+        fails:
+            - 'after the load: shows'
+            - 'after step 1 (drag): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): $outer[1].r2[1].P is'
+            - 'after step 2 (typeMath): $outer[1].r2[2].P is'
+            - 'after step 2 (typeMath): $outer[1].r2[1].Q is'
+            - 'no info at "length=\"$n\""'
+            - 'unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\" name=\"r2\"><point name=\"Q\">(5,5)</point></repeatForSequence>"'
 ```
 
 ```yaml case
@@ -1327,7 +1359,7 @@ name: a copyWithState in an iteration starts from the value when the iteration i
 doenetML: |
     <mathInput name="n" prefill="1" />
     <repeatForSequence valueName="v" length="$n" name="r"><graph><point name="P">(<number copyWithState="$n" />, <number copyWithState="$v" />)</point></graph></repeatForSequence>
-expect: { shows: "[1] [graph]", references: [{ ref: "$r[1].P", value: "(1,1)" }] }
+expect: { shows: "[1] [graph]", references: [{ ref: "$r[1].P", value: "(1,1)" }], diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -1346,6 +1378,17 @@ steps:
           references:
               - { ref: "$r[1].P", value: "(1,1)" }
               - { ref: "$r[3].P", value: "(7,3)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -3400,17 +3443,23 @@ steps:
 name: a copied group's tag made from a property of a point in it takes the copy's own point, with its display settings; an extend's, the source's
 doenetML: |
     <group name="g"><mathInput name="k" prefill="3"/><point name="Q" displayDigits="$k" hide>(1.23456,2)</point><math extend="$Q.x" name="c"/></group>|<group extend="$g" name="g2"/>|<group copy="$g" name="g3"/>
-expect: { shows: "[3] 1.23|[3] 1.23|[3] 1.23" }
+expect: { shows: "[3] 1.23|[3] 1.23|[3] 1.23", diagnostics: [{ level: info, marks: 'displayDigits="$k"' }] }
 steps:
     - { do: typeMath, name: g.k, value: "5", expect: { shows: "[5] 1.2346|[5] 1.2346|[3] 1.23" } }
     - { do: typeMath, name: g3.k, value: "2", expect: { shows: "[5] 1.2346|[5] 1.2346|[2] 1.2" } }
 expectedFailures:
-    cells:
-        ref: "#4419"
-        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
+            - 'no info at "displayDigits=\"$k\""'
+    cells:
+        ref: "#4419, #3494"
+        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346; no info at load where a reader could cause it"
+        fails:
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -3579,11 +3628,22 @@ doenetML: |
     <setup><collect name="col" componentType="math" from="$src"/></setup>
     <p name="p"><repeatForSequence name="r" from="1" to="2" indexName="i"><math extend="$P.x" simplify/>;<math extend="$col[$i]" simplify/></repeatForSequence></p>
     <p name="q"><repeatForSequence copy="$r"/></p><p name="s"><conditionalContent condition="$show"><repeatForSequence copy="$r"/></conditionalContent></p>
-expect: { showsOf: [{ name: p, shows: "1.235;2.346, 1.235;3.46" }, { name: q, shows: "1.235;2.346, 1.235;3.46" }] }
+expect: { showsOf: [{ name: p, shows: "1.235;2.346, 1.235;3.46" }, { name: q, shows: "1.235;2.346, 1.235;3.46" }], diagnostics: [{ level: info, marks: 'displayDigits="$k"' }, { level: info, marks: 'displayDigits="$k"' }] }
 steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2;2.3, 1.2;3.46" }, { name: q, shows: "1.2;2.3, 1.2;3.46" }] } }
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "1.2;, 1.2;3.46" }, { name: q, shows: "1.2;, 1.2;3.46" }] } }
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -4213,7 +4273,7 @@ expect:
 principle: INHERITANCE-2.3
 name: a copy of a sequence's entry isn't fixed, takes what is typed, and no longer follows the sequence
 doenetML: <mathInput name="from" prefill="1"/><p><sequence name="s" from="$from" to="7" step="2"/></p><mathInput name="a"><number copy="$s[1]"/></mathInput>
-expect: { shows: "[1] 1, 3, 5, 7 [1]", diagnostics: [{ level: info, marks: '<number copy="$s[1]"/>' }] }
+expect: { shows: "[1] 1, 3, 5, 7 [1]", diagnostics: [{ level: info, marks: '<number copy="$s[1]"/>' }, { level: info, marks: 'from="$from"' }] }
 steps:
     - do: typeMath
       name: a
@@ -4241,6 +4301,12 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<number copy=\"$s[1]\"/>"'
+            - 'no info at "from=\"$from\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
 ```
 
 ```yaml case
@@ -4286,16 +4352,22 @@ doenetML: |
     <setup><point name="P" displayDigits="$k">(1.23456,2)</point><math extend="$P.x" name="c"/><math extend="$mi.value" name="miv"/></setup>
     <p name="p">$c|<math copy="$c"/>|<math copy="$c" displayDigits="5"/></p>
     <p name="q">$miv|<math copy="$miv"/></p>
-expect: { showsOf: [{ name: p, shows: "1.235|1.235|1.2346" }, { name: q, shows: "1.23456789|1.23456789" }] }
+expect: { showsOf: [{ name: p, shows: "1.235|1.235|1.2346" }, { name: q, shows: "1.23456789|1.23456789" }], diagnostics: [{ level: info, marks: 'displayDigits="$k"' }] }
 steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2|1.235|1.2346" }] } }
     - { do: typeMath, name: mi, value: "9.87654321", expect: { showsOf: [{ name: q, shows: "9.87654321|1.23456789" }] } }
 expectedFailures:
-    cells:
-        ref: "#4418"
-        reason: "a copy of a math made from a property follows the source's rounding"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after step 1 (typeMath): p shows"
+            - 'no info at "displayDigits=\"$k\""'
+    cells:
+        ref: "#4418, #3494"
+        reason: "a copy of a math made from a property follows the source's rounding; no info at load where a reader could cause it"
+        fails:
+            - 'after step 1 (typeMath): p shows'
+            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -4306,16 +4378,22 @@ doenetML: |
     <graph><polygon name="pg" vertices="(1.23456,2.34567) (3,4) (5,6)" displayDigits="$k"/></graph><number name="n" displayDigits="$k">1.23456</number></setup>
     <p name="pn">$n.value</p><setup><collect name="g" componentType="number" from="$pn"/></setup>
     <p name="p">$P.xs|$pg.vertices[1]|<number extend="$g[1]"/>|<number copy="$g[1]"/></p>
-expect: { showsOf: [{ name: p, shows: "1.235, 2.346|(1.235, 2.346)|1.235|1.235" }] }
+expect: { showsOf: [{ name: p, shows: "1.235, 2.346|(1.235, 2.346)|1.235|1.235" }], diagnostics: [{ level: info, marks: 'displayDigits="$k"' }, { level: info, marks: 'displayDigits="$k"' }, { level: info, marks: 'displayDigits="$k"' }] }
 steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2, 2.3|(1.2, 2.3)|1.2|1.235" }] } }
 expectedFailures:
-    cells:
-        ref: "#4419, #4418"
-        reason: "the point's displayDigits from a reference is ignored, and the copy follows the rounding"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
+            - 'no info at "displayDigits=\"$k\""'
+    cells:
+        ref: "#4419, #4418, #3494"
+        reason: "the point's displayDigits from a reference is ignored, and the copy follows the rounding; no info at load where a reader could cause it"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -5330,9 +5408,20 @@ doenetML: |
     <p><repeatForSequence from="1" to="2" name="r4"><number>7</number></repeatForSequence></p>
     <p><repeatForSequence copy="$r4" valueName="u"><number>2$u</number></repeatForSequence></p>
     <p><repeatForSequence copy="$r" valueName="v"><number>2$v</number></repeatForSequence></p>
-expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74 12, 24, 36" }
+expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74 12, 24, 36", diagnostics: [{ level: info, marks: 'from="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 2, 3 2x4, 3x6 210, 320 1, 2 11, 24 7, 7 72, 74 24, 36" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "from=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$n\""'
 ```
 
 ```yaml case

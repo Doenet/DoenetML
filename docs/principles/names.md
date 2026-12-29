@@ -846,7 +846,7 @@ doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="tn" prefill="1"/><mathInput name="pn" prefill="1"/><mathInput name="cn" prefill="1"/>
     <repeatForSequence name="r" from="1" to="$n" valueName="v"><p><m>P=<point name="P">($v+1,$v+2)</point></m> and <m>Q=<point name="Q">($v+4,$v-1)</point></m>: <line name="l" through="$P $Q"/></p></repeatForSequence>
     <p name="p">$r[$tn].P|$r[$tn].Q|$r[$tn].l.points[$pn]|$r[$tn].l.points[$pn].xs[$cn]</p>
-expect: { showsOf: [{ name: p, shows: "(2, 3)|(5, 0)|(2, 3)|2" }], diagnostics: [{ level: info, marks: '$r[$tn].P' }, { level: info, marks: '$r[$tn].Q' }, { level: info, marks: '$r[$tn].l.points[$pn]' }, { level: info, marks: '$r[$tn].l.points[$pn].xs[$cn]' }] }
+expect: { showsOf: [{ name: p, shows: "(2, 3)|(5, 0)|(2, 3)|2" }], diagnostics: [{ level: info, marks: '$r[$tn].P' }, { level: info, marks: '$r[$tn].Q' }, { level: info, marks: '$r[$tn].l.points[$pn]' }, { level: info, marks: '$r[$tn].l.points[$pn].xs[$cn]' }, { level: info, marks: 'to="$n"' }] }
 steps:
     - { do: typeMath, name: tn, value: "2", expect: { showsOf: [{ name: p, shows: "(3, 4)|(6, 1)|(3, 4)|3" }] } }
     - { do: typeMath, name: tn, value: "3", expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }] } }
@@ -867,12 +867,14 @@ expectedFailures:
             - 'no info at "$r[$tn].Q"'
             - 'no info at "$r[$tn].l.points[$pn]"'
             - 'no info at "$r[$tn].l.points[$pn].xs[$cn]"'
+            - 'no info at "to=\"$n\""'
     cells:
         ref: "#4592"
         reason: "a point of the line in an iteration that isn't there is a point of two blanks"
         fails:
             - 'after step 2 (typeMath): p shows'
             - 'after step 9 (typeMath): p shows'
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -898,7 +900,7 @@ name: an index after an iteration that is one reference to a sequence selects it
 doenetML: |
     <mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/></setup>
     <p><repeatForSequence name="r" length="1">$s</repeatForSequence></p><p name="v">$r[1][2]</p><p name="w" extend="$v"/>
-expect: { showsOf: [{ name: v, shows: "＿" }, { name: w, shows: "＿" }], diagnostics: [{ level: info, marks: "$r[1][2]" }] }
+expect: { showsOf: [{ name: v, shows: "＿" }, { name: w, shows: "＿" }], diagnostics: [{ level: info, marks: "$r[1][2]" }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: v, shows: "2" }, { name: w, shows: "2" }] } }
     - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: v, shows: "＿" }, { name: w, shows: "＿" }] } }
@@ -909,11 +911,13 @@ expectedFailures:
         reason: "no info: an index past an end that can change is silent"
         fails:
             - 'no info at "$r[1][2]"'
+            - 'no info at "length=\"$n\""'
     cells:
-        ref: "#4642, #5180"
+        ref: "#4642, #5180, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$r[1][2]"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -2361,6 +2365,8 @@ expect:
         - { level: info, marks: "$r[3].dd.h", code: doenet-w0181 }
         - { level: info, marks: "$s[3].d.h", code: doenet-w0181 }
         - { level: info, marks: "$s[3].dd.h", code: doenet-w0181 }
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -2381,10 +2387,16 @@ expectedFailures:
         ref: "#3395, #3949"
         reason: "after the repeat shrinks to one iteration, a reference past it reports no info; an info comes and goes with the value, instead of being there from the load"
         fails:
+            - 'no info at "length=\"$n\""'
             - 'no info at "$r[3].d.h"'
             - 'no info at "$r[3].dd.h"'
             - 'no info at "$s[3].d.h"'
             - 'no info at "$s[3].dd.h"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -3343,7 +3355,7 @@ doenetML: |
     <p><list name="m"><math>1</math><list><math>2</math><math>3</math></list><math simplify>$m[1]+7</math></list></p>
     <p><list name="r" type="number"><number>1</number><repeat for="1 2" valueName="v"><number>$v</number></repeat><number>$r[1]+5</number></list></p>
     <p>$s[4] $t[4] $m[4] $r[4]</p>
-expect: { shows: "[2] 1, 1, 2, 6 z, a, b, z 1, 2, 3, 8 1, 1, 2, 6 6 z 8 6", diagnostics: [{ level: info, marks: "$s[4]" }, { level: info, marks: "$t[4]" }] }
+expect: { shows: "[2] 1, 1, 2, 6 z, a, b, z 1, 2, 3, 8 1, 1, 2, 6 6 z 8 6", diagnostics: [{ level: info, marks: "$s[4]" }, { level: info, marks: "$t[4]" }, { level: info, marks: 'length="$k"' }, { level: info, marks: 'length="$k"' }] }
 steps:
     - do: typeMath
       name: k
@@ -3361,12 +3373,14 @@ expectedFailures:
         fails:
             - 'no info at "$s[4]"'
             - 'no info at "$t[4]"'
+            - 'no info at "length=\"$k\""'
     cells:
-        ref: "#5180"
+        ref: "#5180, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$s[4]"'
             - 'no info at "$t[4]"'
+            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -3380,6 +3394,8 @@ expect:
     diagnostics:
         - { level: info, marks: "$l[4]" }
         - { level: info, marks: "$t[4]" }
+        - { level: info, marks: 'length="$k"' }
+        - { level: info, marks: 'length="$k"' }
 steps:
     - do: typeMath
       name: k
@@ -3397,12 +3413,14 @@ expectedFailures:
         fails:
             - 'no info at "$l[4]"'
             - 'no info at "$t[4]"'
+            - 'no info at "length=\"$k\""'
     cells:
-        ref: "#5180"
+        ref: "#5180, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$l[4]"'
             - 'no info at "$t[4]"'
+            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -4382,9 +4400,23 @@ doenetML: |
     <p name="end">end</p>
 expect: &e
     showsOf: [{ name: end, shows: end }]
-    diagnostics: [{ level: error, marks: $b }, { level: error, marks: $a }]
+    diagnostics:
+        - { level: error, marks: $b }
+        - { level: error, marks: $a }
+        - { level: info, marks: 'length="$n"' }
 steps:
     - { do: typeMath, name: n, value: "2", expect: *e }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

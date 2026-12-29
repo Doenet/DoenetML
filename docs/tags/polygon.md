@@ -122,6 +122,8 @@ doenetML: |
     <p>$g1.pg.numVertices $g2.pg.numVertices $g3.pg.numVertices</p>
 expect:
     shows: "[0] [graph: polygon] [graph: polygon] [graph: polygon] 0 0 0"
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -158,6 +160,17 @@ steps:
           renders:
               g2.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6]] }
               g3.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6]] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

@@ -88,7 +88,7 @@ expectedFailures:
 principle: DIAGNOSTICS-2.2
 name: no items for now, from a value, is 0, with nothing said
 doenetML: <mathInput name="n" prefill="2"/><p><sum><sequence length="$n"/></sum></p>
-expect: { shows: "[2] 3" }
+expect: { shows: "[2] 3", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -96,10 +96,16 @@ steps:
       expect: { shows: "[0] 0" }
 expectedFailures:
     js:
-        ref: "#4235"
-        reason: "a blank, not 0"
+        ref: "#4235, #3949"
+        reason: "a blank, not 0; no info at load where a reader could cause it"
         fails:
-            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): shows'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

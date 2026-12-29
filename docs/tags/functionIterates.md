@@ -171,6 +171,7 @@ expect:
         - { name: p, shows: "[＿]" }
     diagnostics:
         - { level: info, marks: "$fi[4]" }
+        - { level: info, marks: 'numIterates="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -184,6 +185,12 @@ expectedFailures:
         reason: "no info: an index past an end that can change is silent"
         fails:
             - 'no info at "$fi[4]"'
+            - 'no info at "numIterates=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
 ```
 
 ```yaml case
@@ -228,6 +235,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "[2, 4] [4]" }
+    diagnostics:
+        - { level: info, marks: 'initialValue="$x0"' }
+        - { level: info, marks: 'numIterates="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -257,6 +267,19 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "[] [3]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "initialValue=\"$x0\""'
+            - 'no info at "numIterates=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "initialValue=\"$x0\""'
+            - 'no info at "numIterates=\"$n\""'
 ```
 
 ```yaml case
@@ -268,12 +291,25 @@ doenetML: |
       <functionIterates name="fi" function="$f" initialValue="$u" numIterates="$n"/>
     </setup>
     <p name="p">$fi.iterates</p>
-expect: { showsOf: [{ name: p, shows: "( 4, 6 ), ( 0, 28 )" }] }
+expect: { showsOf: [{ name: p, shows: "( 4, 6 ), ( 0, 28 )" }], diagnostics: [{ level: info, marks: 'initialValue="$u"' }, { level: info, marks: 'numIterates="$n"' }] }
 steps:
     - { do: typeMath, name: x, value: q, expect: { showsOf: [{ name: p, shows: "( 4, 6 ), ( 0, 28 )" }] } }
     - { do: typeMath, name: a, value: "-4", expect: { showsOf: [{ name: p, shows: "( -10, 6 ), ( 28, 14 )" }] } }
     - { do: typeMath, name: u, value: "(-8,9)", expect: { showsOf: [{ name: p, shows: "( 14, 28 ), ( -112, 126 )" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "( 14, 28 ), ( -112, 126 ), ( 196, 392 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "initialValue=\"$u\""'
+            - 'no info at "numIterates=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "initialValue=\"$u\""'
+            - 'no info at "numIterates=\"$n\""'
 ```
 
 ## Read as numbers
@@ -507,11 +543,24 @@ doenetML: |
     </setup>
     <p name="p">$fi.iterates</p>
     <p name="q">$gi.iterates|$gi.allIteratesWithInitial</p>
-expect: { showsOf: [{ name: p, shows: "(4, 6), (0, 28)" }, { name: q, shows: "(1, 2), (2, 3)|\\langle 1, 1 \\rangle, (1, 2), (2, 3)" }] }
+expect: { showsOf: [{ name: p, shows: "(4, 6), (0, 28)" }, { name: q, shows: "(1, 2), (2, 3)|\\langle 1, 1 \\rangle, (1, 2), (2, 3)" }], diagnostics: [{ level: info, marks: 'initialValue="$u"' }, { level: info, marks: 'numIterates="$n"' }] }
 steps:
     - { do: typeMath, name: u, value: "\\langle -8,9 \\rangle", expect: { showsOf: [{ name: p, shows: "(-42, 28), (-182, 70)" }] } }
     - { do: typeMath, name: a, value: "-4", expect: { showsOf: [{ name: p, shows: "(14, 28), (-112, 126)" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(14, 28), (-112, 126), (196, 392)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "initialValue=\"$u\""'
+            - 'no info at "numIterates=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "initialValue=\"$u\""'
+            - 'no info at "numIterates=\"$n\""'
 ```
 
 ## Attributes
@@ -782,6 +831,7 @@ expect:
         - { name: p, shows: "[( 1, 2 ), ( 2, 3 )]" }
     diagnostics:
         - { level: info, marks: 'function="$f"' }
+        - { level: info, marks: 'initialValue="$x0"' }
 steps:
     - do: typeMath
       name: x0
@@ -801,12 +851,14 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'no info at "function=\"$f\""'
+            - 'no info at "initialValue=\"$x0\""'
     cells:
         ref: "#4299, #5180"
         reason: "an initial value of another size gives iterates of blank pairs, not blanks, and has no info"
         fails:
             - 'after step 1 (typeMath): p shows'
             - 'no info at "function=\"$f\""'
+            - 'no info at "initialValue=\"$x0\""'
 ```
 
 ```yaml case
@@ -818,7 +870,7 @@ doenetML: |
       <functionIterates name="fi" function="$f" initialValue="$u" numIterates="2"/>
     </setup>
     <p name="p">[$fi.iterates]</p>
-expect: { showsOf: [{ name: p, shows: "[( 2, 3 ), ( 6, 5 )]" }], diagnostics: [{ level: info, marks: function="$f" }] }
+expect: { showsOf: [{ name: p, shows: "[( 2, 3 ), ( 6, 5 )]" }], diagnostics: [{ level: info, marks: function="$f" }, { level: info, marks: 'initialValue="$u"' }] }
 steps:
     - { do: typeMath, name: k, value: "(xy, x+yz, x-z)", expect: { showsOf: [{ name: p, shows: "[＿, ＿]" }] } }
     - { do: typeMath, name: vars, value: "x,y,z", expect: { showsOf: [{ name: p, shows: "[＿, ＿]" }] } }
@@ -829,6 +881,7 @@ expectedFailures:
         reason: "no info for an initial value of another size; an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "function=\"$f\""'
+            - 'no info at "initialValue=\"$u\""'
     cells:
         ref: "#4404, #4299"
         reason: "one variable is read from the reference, and the iterates are blank with no info"
@@ -836,6 +889,7 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after step 3 (typeMath): p shows'
             - 'no info at "function=\"$f\""'
+            - 'no info at "initialValue=\"$u\""'
 ```
 
 ## Open items

@@ -287,7 +287,7 @@ steps:
 ```yaml case
 name: a sort sorts again when it has more or fewer items
 doenetML: <mathInput name="n" prefill="2"/><p><sort>3 <sequence length="$n" from="10" step="-4"/></sort></p>
-expect: { shows: "[2] 3, 6, 10" }
+expect: { shows: "[2] 3, 6, 10", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -297,6 +297,17 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] 3" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -384,7 +395,7 @@ expectedFailures:
 ```yaml case
 name: a sort of a referenced sequence is empty, grows, empties and has one item
 doenetML: <mathInput name="n" prefill="0"/><setup><sequence name="seq" to="$n"/></setup><p>[<sort>$seq</sort>]</p>
-expect: { shows: "[0] []" }
+expect: { shows: "[0] []", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -402,6 +413,17 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] [1]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case

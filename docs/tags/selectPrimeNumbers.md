@@ -326,7 +326,7 @@ doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="m" prefill="10"/>
     <p><samplePrimeNumbers name="s" from="$m" to="$m+3" numSamples="$n"/></p>
     <p>$s.numItems <boolean>$s[1] >= $m and $s[1] &lt;= $m+3 and $s[2] >= $m and $s[2] &lt;= $m+3</boolean></p>
-expect: { shows: "[2] [10] «a» 2 true" }
+expect: { shows: "[2] [10] «a» 2 true", diagnostics: [{ level: info, marks: 'numSamples="$n"' }] }
 steps:
     - do: typeMath
       name: m
@@ -336,6 +336,17 @@ steps:
       name: n
       value: "4"
       expect: { shows: "[4] [20] 23, 23, 23, 23 4 true" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
+    cells:
+        ref: "#3222, #3906"
+        reason: "the info that variants may repeat is at the tag, and none at an index past this variant's count"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
 ```
 
 ```yaml case
@@ -458,6 +469,8 @@ expect:
     showsOf:
         - { name: q, shows: "«a»" }
         - { name: r, shows: "7, 7, 7" }
+    diagnostics:
+        - { level: info, marks: 'numSamples="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -472,6 +485,17 @@ steps:
       expect:
           showsOf:
               - { name: r, shows: "5, 5, 5" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
+    cells:
+        ref: "#3222, #3906"
+        reason: "the info that variants may repeat is at the tag, and none at an index past this variant's count"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
 ```
 
 ```yaml case

@@ -6735,7 +6735,7 @@ doenetML: |
     <sequence name="l" length="$n" hide/>
     <p><math name="written">(<sequence length="$n"/>, x)</math> <mathInput name="wi" bindValueTo="$written"/></p>
     <p><math name="referenced">($l, x)</math> <mathInput name="ri" bindValueTo="$referenced"/></p>
-expect: { shows: "[2] (1, 2, x) [(1, 2, x)] (1, 2, x) [(1, 2, x)]" }
+expect: { shows: "[2] (1, 2, x) [(1, 2, x)] (1, 2, x) [(1, 2, x)]", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: wi, value: "(1, 2, y)", expect: { shows: "[2] (1, 2, y) [(1, 2, y)] (1, 2, x) [(1, 2, x)]" } }
     - { do: typeMath, name: ri, value: "(1, 2, y)", expect: { shows: "[2] (1, 2, y) [(1, 2, y)] (1, 2, y) [(1, 2, y)]" } }
@@ -6746,6 +6746,17 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
     - { do: reload, expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1, 2, z) [(1, 2, z)] (1, 2, z) [(1, 2, z)]" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

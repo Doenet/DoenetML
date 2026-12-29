@@ -84,10 +84,21 @@ doenetML: |
     <p name="p"><selectFromSequence length="2"/></p>
     <div name="t"><repeatForSequence type="letters" length="$n" valueName="v"><p>letter: $v</p></repeatForSequence></div>
     <p>N: <mathInput name="n" prefill="1"/></p>
-expect: { numVariants: 2, showsOf: [{ name: p, shows: "«a»" }, { name: t, shows: "letter: a" }] }
+expect: { numVariants: 2, showsOf: [{ name: p, shows: "«a»" }, { name: t, shows: "letter: a" }], diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "«a»" }, { name: t, shows: "letter: a letter: b letter: c letter: d" }] } }
     - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«≠a»" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ### repeatForSequence.follows: its iterations follow the values as what its attributes read changes
@@ -104,7 +115,7 @@ name: the iterations follow a length read from an input
 doenetML: |
     <mathInput name="n" prefill="0"/>
     <p><repeatForSequence from="2" length="$n" valueName="v"><math simplify>$v^2</math></repeatForSequence></p>
-expect: { shows: "[0]" }
+expect: { shows: "[0]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -118,6 +129,17 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] 4" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -189,7 +211,7 @@ doenetML: |
     <p><repeatForSequence name="r" type="letters" from="$start" length="3" exclude="b" valueName="v"><text>$v</text></repeatForSequence></p>
     <p><repeatForSequence name="r2" type="letters" from="$start" length="2" valueName="v"><text>$v</text></repeatForSequence></p>
     <p>$r[1].v $r[2].v $r2[1].v $r2[2].v</p>
-expect: { shows: "[a] a, c a, b a c a b", diagnostics: [{ level: info, marks: '$r[1].v' }, { level: info, marks: '$r[2].v' }, { level: info, marks: '$r2[1].v' }, { level: info, marks: '$r2[2].v' }] }
+expect: { shows: "[a] a, c a, b a c a b", diagnostics: [{ level: info, marks: '$r[1].v' }, { level: info, marks: '$r[2].v' }, { level: info, marks: '$r2[1].v' }, { level: info, marks: '$r2[2].v' }, { level: info, marks: 'from="$start"' }, { level: info, marks: 'from="$start"' }] }
 steps:
     - do: typeText
       name: start
@@ -204,6 +226,12 @@ expectedFailures:
             - 'no info at "$r[2].v"'
             - 'no info at "$r2[1].v"'
             - 'no info at "$r2[2].v"'
+            - 'no info at "from=\"$start\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$start\""'
 ```
 
 ```yaml case
@@ -211,13 +239,28 @@ name: the values follow a from and a step read from inputs, and a longer repeat 
 doenetML: |
     <mathInput name="from" prefill="1"/><mathInput name="step" prefill="1"/><mathInput name="n" prefill="3"/>
     <p><repeatForSequence from="$from" step="$step" length="$n" valueName="v" indexName="i"><text>$i:$v</text></repeatForSequence></p>
-expect: { shows: "[1] [1] [3] 1:1, 2:2, 3:3" }
+expect: { shows: "[1] [1] [3] 1:1, 2:2, 3:3", diagnostics: [{ level: info, marks: 'from="$from"' }, { level: info, marks: 'step="$step"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: from, value: "2", expect: { shows: "[2] [1] [3] 1:2, 2:3, 3:4" } }
     - { do: typeMath, name: step, value: "3", expect: { shows: "[2] [3] [3] 1:2, 2:5, 3:8" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[2] [3] [1] 1:2" } }
     - { do: typeMath, name: from, value: "0", expect: { shows: "[0] [3] [1] 1:0" } }
     - { do: typeMath, name: n, value: "4", expect: { shows: "[0] [3] [4] 1:0, 2:3, 3:6, 4:9" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "step=\"$step\""'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "step=\"$step\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ## Hiding
@@ -235,7 +278,7 @@ doenetML: |
     <mathInput name="n" prefill="2" />
     <p>r: <repeatForSequence hide="$h" length="$n" valueName="a">hi$a</repeatForSequence></p>
     <p>q: <repeatForSequence hide="$h2" length="$n" valueName="a">ho$a</repeatForSequence></p>
-expect: { shows: "[false] [true] [2] r: hi1, hi2 q:" }
+expect: { shows: "[false] [true] [2] r: hi1, hi2 q:", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true] [2] r: q:" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [true] [3] r: q:" } }
@@ -244,4 +287,15 @@ steps:
     - { do: setBoolean, name: h2, value: true, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[false] [true] [1] r: hi1 q:" } }
     - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [1] r: hi1 q: ho1" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```

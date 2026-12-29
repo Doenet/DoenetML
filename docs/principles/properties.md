@@ -1328,7 +1328,7 @@ doenetML: |
     <section name="s"/>
     <section name="later"/>
     <p name="p">$r[2].x.sectionNumber $c.sectionNumber $s.sectionNumber $later.sectionNumber</p>
-expect: { showsOf: [{ name: p, shows: "3 4 5 6" }], diagnostics: [{ level: info, marks: '<section extend="$r[2].x" name="c"/>' }, { level: info, marks: '$r[2].x.sectionNumber' }] }
+expect: { showsOf: [{ name: p, shows: "3 4 5 6" }], diagnostics: [{ level: info, marks: '<section extend="$r[2].x" name="c"/>' }, { level: info, marks: '$r[2].x.sectionNumber' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
@@ -1339,6 +1339,12 @@ expectedFailures:
         fails:
             - 'no info at "<section extend=\"$r[2].x\" name=\"c\"/>"'
             - 'no info at "$r[2].x.sectionNumber"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

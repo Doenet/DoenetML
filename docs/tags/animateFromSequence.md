@@ -501,7 +501,7 @@ doenetML: |
     <p name="o"><number name="n">1</number></p>
     <animateFromSequence name="a" target="$n" from="1" to="99" animationInterval="$mi"/>
     <callAction name="start" target="$a" actionName="startAnimation"/>
-expect: { showsOf: [{ name: o, shows: "1" }] }
+expect: { showsOf: [{ name: o, shows: "1" }], diagnostics: [{ level: info, marks: 'animationInterval="$mi"' }] }
 steps:
     - { do: click, name: start, expect: {} }
     - { do: wait, ms: 500, expect: { showsOf: [{ name: o, shows: "1" }] } }
@@ -514,16 +514,22 @@ steps:
     - { do: wait, ms: 999, expect: { showsOf: [{ name: o, shows: "4" }] } }
     - { do: wait, ms: 1, expect: { showsOf: [{ name: o, shows: "5" }] } }
 expectedFailures:
-    cells:
-        ref: "#4174"
-        reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after step 4 (wait): o shows"
-            - "after step 5 (wait): o shows"
-            - "after step 6 (wait): o shows"
-            - "after step 8 (wait): o shows"
-            - "after step 9 (wait): o shows"
-            - "after step 10 (wait): o shows"
+            - 'no info at "animationInterval=\"$mi\""'
+    cells:
+        ref: "#4174, #4173"
+        reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late; no info at load where a reader could cause it"
+        fails:
+            - 'after step 4 (wait): o shows'
+            - 'after step 5 (wait): o shows'
+            - 'after step 6 (wait): o shows'
+            - 'after step 8 (wait): o shows'
+            - 'after step 9 (wait): o shows'
+            - 'after step 10 (wait): o shows'
+            - 'no info at "animationInterval=\"$mi\""'
 ```
 
 ## Its settings

@@ -136,11 +136,22 @@ doenetML: |
     <p name="p1"><repeat for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
     <p extend="$p1" name="p3"/>
     <p extend="$p3"/>
-expect: { shows: "[1] |«a» |«a» |«a»" }
+expect: { shows: "[1] |«a» |«a» |«a»", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -153,11 +164,22 @@ doenetML: |
     <p name="p2">$r</p>
     <p extend="$p2" name="p4"/>
     <p extend="$p4"/>
-expect: { shows: "[1] |«a» |«a» |«a» |«a»" }
+expect: { shows: "[1] |«a» |«a» |«a» |«a»", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -271,6 +293,8 @@ expect:
     references:
         - { ref: $a.logMean, value: 1 }
         - { ref: $b.mean, value: 5 }
+    diagnostics:
+        - { level: info, marks: 'logMean="$m"' }
 steps:
     - do: typeMath
       name: m
@@ -288,6 +312,17 @@ steps:
           references:
               - { ref: $b.numTrials, value: 40 }
               - { ref: $b.mean, value: 20 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "logMean=\"$m\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "logMean=\"$m\""'
 ```
 
 ```yaml case
@@ -296,7 +331,7 @@ doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="m" prefill="10"/>
     <p>|<sampleRandomNumbers name="s" to="$m" numSamples="$n"/>|</p>
     <p>$s.numItems <boolean><min>$s</min> >= 0 and <max>$s</max> < $m</boolean></p>
-expect: { shows: "[2] [10] |«a»| 2 true" }
+expect: { shows: "[2] [10] |«a»| 2 true", diagnostics: [{ level: info, marks: 'numSamples="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -308,6 +343,17 @@ steps:
       expect: { shows: "[3] [0.01] |«c»| 3 true" }
     - do: reload
       expect: { shows: "[3] [0.01] |«c»| 3 true" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
 ```
 
 ```yaml case
@@ -623,12 +669,23 @@ The condition and the count are not parameters of the selection.
 ```yaml case
 name: iterations an input adds make their selections
 doenetML: <mathInput name="n" prefill="1"/><repeatForSequence to="$n"><selectFromSequence from="7" to="7"/></repeatForSequence>
-expect: { shows: "[1] 7" }
+expect: { shows: "[1] 7", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "3"
       expect: { shows: "[3] 7, 7, 7" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ### CHOICES-2.3: a selection made later is the one its position gives
@@ -656,7 +713,7 @@ draws again when the condition switches).
 principle: CHOICES-1.7
 name: an iteration's selection depends only on its position
 doenetML: <mathInput name="n" prefill="1"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
-expect: { shows: "[1] |«a»" }
+expect: { shows: "[1] |«a»", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -675,6 +732,17 @@ steps:
     - do: load
       doenetML: <mathInput name="n" prefill="3"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
       expect: { shows: "[3] |«a», |«b», |«c»" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -684,7 +752,7 @@ doenetML: |
     <mathInput name="n" prefill="0"/>
     <p name="p1"><repeatForSequence name="r" to="$n">|<selectRandomNumbers/></repeatForSequence></p>
     <p>$r</p>
-expect: { shows: "[0]" }
+expect: { shows: "[0]", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
@@ -693,6 +761,17 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: reload, expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -702,7 +781,7 @@ doenetML: |
     <mathInput name="n" prefill="0"/>
     <p name="p1"><repeatForSequence name="r" to="$n">|<sampleRandomNumbers/></repeatForSequence></p>
     <p>$r</p>
-expect: { shows: "[0]" }
+expect: { shows: "[0]", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
@@ -711,6 +790,17 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: reload, expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -721,7 +811,7 @@ doenetML: |
     <setup><sequence name="seq" length="$n"/></setup>
     <p><repeat name="r" for="$seq">|<selectRandomNumbers/>/<sampleRandomNumbers/></repeat></p>
     <p>$r</p>
-expect: { shows: "[0]" }
+expect: { shows: "[0]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
@@ -730,6 +820,17 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
     - { do: reload, expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -738,13 +839,24 @@ doenetML: |
     <mathInput name="n" prefill="1"/>
     <setup><sequence length="$n" name="s"/></setup>
     <p><repeat for="$s">|<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select></repeat></p>
-expect: { shows: "[1] |«a»" }
+expect: { shows: "[1] |«a»", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b»" } }
     - { do: typeMath, name: n, value: "4", expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
     - { do: reload, expect: { shows: "[4] |«a», |«b», |«c», |«d»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -758,7 +870,7 @@ doenetML: |
     <p extend="$p2" name="p4"/>
     <p extend="$p3"/>
     <p extend="$p4"/>
-expect: { shows: "[0]" }
+expect: { shows: "[0]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» |«a» |«a» |«a» |«a» |«a»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
@@ -769,6 +881,17 @@ steps:
     - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f» |«a», |«b», |«c», |«d», |«e», |«f»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -779,7 +902,7 @@ doenetML: |
     <p name="p1"><repeat for="$seq" name="r">|<selectPrimeNumbers to="100"/>/<samplePrimeNumbers to="1000"/></repeat></p>
     <p>$r</p>
     <p extend="$p1"/>
-expect: { shows: "[0]" }
+expect: { shows: "[0]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x» |«a»/«x»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
@@ -788,6 +911,17 @@ steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y» |«a»/«x», |«b»/«y»" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z» |«a»/«x», |«b»/«y», |«c»/«z»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -801,7 +935,7 @@ doenetML: |
     <p extend="$p2" name="p4"/>
     <p extend="$p3"/>
     <p extend="$p4"/>
-expect: { shows: "[0]" }
+expect: { shows: "[0]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x» |«a»/«x»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
@@ -812,6 +946,17 @@ steps:
     - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "6", expect: { shows: "[6] |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w» |«a»/«x», |«b»/«y», |«c»/«z», |«d»/«u», |«e»/«v», |«f»/«w»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -823,12 +968,23 @@ doenetML: |
     <group><p name="c"><repeat for="$seq" valueName="v"><selectFromSequence from="1" to="1000"/></repeat></p><p>x</p></group>
     <shuffle><p name="d"><repeat for="$seq" valueName="v"><selectFromSequence from="1" to="1000"/></repeat></p><p>x</p></shuffle>
 variants: [1, 2, 3]
-expect: { shows: "[2] «all»", showsOf: [{ name: a, shows: "«a», «b»" }, { name: c, shows: "«e», «f»" }] }
+expect: { shows: "[2] «all»", showsOf: [{ name: a, shows: "«a», «b»" }, { name: c, shows: "«e», «f»" }], diagnostics: [{ level: info, marks: 'to="$mi"' }, { level: info, marks: 'to="$mi"' }, { level: info, marks: 'to="$mi"' }] }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { shows: "[3] «grown»", showsOf: [{ name: a, shows: "«a», «b», «i»" }, { name: c, shows: "«e», «f», «k»" }] } }
     - { do: reload, expect: { shows: "[3] «grown»" } }
     - { do: load, expect: { shows: "[2] «all»" } }
     - { do: typeMath, name: mi, value: "3", expect: { shows: "[3] «grown»" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$mi\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case
@@ -7857,7 +8013,7 @@ doenetML: |
     <div name="r"><repeat for="$seq" valueName="v"><p>letter: $v</p></repeat></div>
     <div name="t"><repeatForSequence from="1" length="$n" valueName="v"><p>number: $v</p></repeatForSequence></div>
     <p>N: <mathInput name="n" prefill="1"/></p>
-expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }, { name: r, shows: "letter: a" }, { name: t, shows: "number: 1" }] }
+expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: q, shows: "true" }, { name: r, shows: "letter: a" }, { name: t, shows: "number: 1" }], diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "3", expect: { variantNames: [a, b, c], showsOf: [{ name: p, shows: "«a»" }, { name: r, shows: "letter: a letter: b letter: c" }, { name: t, shows: "number: 1 number: 2 number: 3" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "«a»" }, { name: r, shows: "letter: a letter: b letter: c letter: d" }, { name: t, shows: "number: 1 number: 2 number: 3 number: 4" }] } }
@@ -7865,6 +8021,17 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "«b»" }, { name: r, shows: "letter: a letter: b letter: c" }] } }
     - { do: load, variant: 3, expect: { showsOf: [{ name: p, shows: "«≠a»" }, { name: p, shows: "«≠b»" }, { name: q, shows: "true" }] } }
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

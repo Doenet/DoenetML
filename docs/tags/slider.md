@@ -471,6 +471,10 @@ doenetML: |
     <slider name="s" from="$a" to="$b" step="$st" initialValue="8"/>
 expect:
     renders: { s: { value: 8 } }
+    diagnostics:
+        - { level: info, marks: 'from="$a"' }
+        - { level: info, marks: 'to="$b"' }
+        - { level: info, marks: 'step="$st"' }
 steps:
     - do: typeMath
       name: b
@@ -492,6 +496,21 @@ steps:
       name: st
       value: "3"
       expect: { renders: { s: { value: 9 } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "from=\"$a\""'
+            - 'no info at "to=\"$b\""'
+            - 'no info at "step=\"$st\""'
+    cells:
+        ref: "#4270"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$a\""'
+            - 'no info at "to=\"$b\""'
+            - 'no info at "step=\"$st\""'
 ```
 
 ```yaml case
@@ -500,6 +519,8 @@ doenetML: |
     <mathInput name="b" prefill="10"/><slider name="s" to="$b"/>
 expect:
     renders: { s: { value: 0 } }
+    diagnostics:
+        - { level: info, marks: 'to="$b"' }
 steps:
     - do: slide
       name: s
@@ -513,6 +534,17 @@ steps:
       name: b
       value: "10"
       expect: { renders: { s: { value: 7 } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$b\""'
+    cells:
+        ref: "#4270"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$b\""'
 ```
 
 ```yaml case
@@ -521,6 +553,8 @@ doenetML: |
     <mathInput name="a" prefill="5"/><slider name="s" from="$a" to="20"/>
 expect:
     renders: { s: { value: 5 } }
+    diagnostics:
+        - { level: info, marks: 'from="$a"' }
 steps:
     - do: typeMath
       name: a
@@ -538,6 +572,17 @@ steps:
       name: a
       value: "2"
       expect: { renders: { s: { value: 12 } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "from=\"$a\""'
+    cells:
+        ref: "#4270"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$a\""'
 ```
 
 ```yaml case

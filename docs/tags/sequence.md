@@ -115,7 +115,7 @@ name: a parameter and hide read from inputs follow them
 doenetML: |
     <mathInput name="n" prefill="2"/><booleanInput name="h"/>
     <p>a<sequence length="$n" hide="$h"/>b</p>
-expect: { shows: "[2] [false] a1, 2b" }
+expect: { shows: "[2] [false] a1, 2b", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -133,6 +133,17 @@ steps:
       name: h
       value: false
       expect: { shows: "[3] [false] a1, 2, 3b" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -489,7 +500,7 @@ doenetML: |
     <mathInput name="from" prefill="1"/>
     <p><sequence name="s" from="$from" to="5" fixed="false"/></p>
     <mathInput name="a" bindValueTo="$s[2]"/>
-expect: { shows: "[1] 1, 2, 3, 4, 5 [2]", diagnostics: [{ level: info, marks: '$s[2]' }] }
+expect: { shows: "[1] 1, 2, 3, 4, 5 [2]", diagnostics: [{ level: info, marks: '$s[2]' }, { level: info, marks: 'from="$from"' }] }
 steps:
     - do: typeMath
       name: a
@@ -507,6 +518,12 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$s[2]"'
+            - 'no info at "from=\"$from\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
 ```
 
 ```yaml case
@@ -518,7 +535,7 @@ doenetML: |
     <mathInput name="t" prefill="3"/>
     <p><sequence name="u" from="1" to="$t" fixed="false"/></p>
     <mathInput name="b" bindValueTo="$u[2]"/>
-expect: { shows: "[2] [1] 1, 2 [1] [] [3] 1, 2, 3 [2]", diagnostics: [{ level: info, marks: '$s[1]' }, { level: info, marks: '$s[3]' }, { level: info, marks: '$u[2]' }] }
+expect: { shows: "[2] [1] 1, 2 [1] [] [3] 1, 2, 3 [2]", diagnostics: [{ level: info, marks: '$s[1]' }, { level: info, marks: '$s[3]' }, { level: info, marks: '$u[2]' }, { level: info, marks: 'from="$from"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'to="$t"' }] }
 steps:
     - do: typeMath
       name: a
@@ -570,6 +587,16 @@ expectedFailures:
             - 'no info at "$s[1]"'
             - 'no info at "$s[3]"'
             - 'no info at "$u[2]"'
+            - 'no info at "from=\"$from\""'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "to=\"$t\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "to=\"$t\""'
 ```
 
 ```yaml case
@@ -578,7 +605,7 @@ doenetML: |
     <mathInput name="n" prefill="4"/><mathInput name="t" prefill="10"/>
     <p><sequence name="s" from="1" to="$t" length="$n" fixed="false"/></p>
     <mathInput name="a" bindValueTo="$s[2]"/>
-expect: { shows: "[4] [10] 1, 4, 7, 10 [4]", diagnostics: [{ level: info, marks: '$s[2]' }] }
+expect: { shows: "[4] [10] 1, 4, 7, 10 [4]", diagnostics: [{ level: info, marks: '$s[2]' }, { level: info, marks: 'to="$t"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: a
@@ -602,6 +629,14 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$s[2]"'
+            - 'no info at "to=\"$t\""'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$t\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -611,7 +646,7 @@ doenetML: |
     <booleanInput name="fx"/><mathInput name="step" prefill="2"/>
     <p><sequence name="s" from="1" step="$step" to="7" fixed="$fx"/></p>
     <mathInput name="a" bindValueTo="$s[1]"/><mathInput name="b" bindValueTo="$s[2]"/>
-expect: { shows: "[false] [2] 1, 3, 5, 7 [1] [3]", diagnostics: [{ level: info, marks: '$s[1]' }, { level: info, marks: '$s[2]' }] }
+expect: { shows: "[false] [2] 1, 3, 5, 7 [1] [3]", diagnostics: [{ level: info, marks: '$s[1]' }, { level: info, marks: '$s[2]' }, { level: info, marks: 'step="$step"' }] }
 steps:
     - do: typeMath
       name: b
@@ -668,6 +703,12 @@ expectedFailures:
         fails:
             - 'no info at "$s[1]"'
             - 'no info at "$s[2]"'
+            - 'no info at "step=\"$step\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "step=\"$step\""'
 ```
 
 ## When a parameter is invalid

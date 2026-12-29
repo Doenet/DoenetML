@@ -82,6 +82,7 @@ expect:
         g: { xMin: -3, xMax: 5, yMin: -3.141592653589793, yMax: 6.283185307179586 }
     diagnostics:
         - { level: info, marks: 'xMin="$n"' }
+        - { level: info, marks: 'xMax="2-$n"' }
 steps:
     - do: typeMath
       name: n
@@ -98,6 +99,12 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "xMin=\"$n\""'
+            - 'no info at "xMax=\"2-$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "xMax=\"2-$n\""'
 ```
 
 ```yaml case
@@ -1559,6 +1566,8 @@ expect:
     references:
         - { ref: $g1.size, value: tiny }
         - { ref: $g2.size, value: small }
+    diagnostics:
+        - { level: info, marks: 'width="$w"' }
 steps:
     - do: typeMath
       name: w
@@ -1576,6 +1585,17 @@ steps:
               g2: { width: 850px }
           references:
               - { ref: $g2.size, value: full }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "width=\"$w\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "width=\"$w\""'
 ```
 
 ```yaml case
@@ -1725,6 +1745,9 @@ expect:
     renders:
         g1: { xMin: -5, xMax: 15, yMin: -10, yMax: 10, aspectRatio: 1 }
         g2: { xMin: -30, xMax: 30, yMin: -20, yMax: 40, aspectRatio: 1 }
+    diagnostics:
+        - { level: info, marks: 'aspectRatio="$r"' }
+        - { level: info, marks: 'aspectRatio="$r"' }
 steps:
     - do: typeMath
       name: r
@@ -1740,6 +1763,17 @@ steps:
           renders:
               g1: { xMin: -5, xMax: 15, yMin: -20, yMax: 20, aspectRatio: 0.5 }
               g2: { xMin: -30, xMax: 0, yMin: -20, yMax: 40, aspectRatio: 0.5 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "aspectRatio=\"$r\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "aspectRatio=\"$r\""'
 ```
 
 ```yaml case
@@ -2404,6 +2438,8 @@ doenetML: |
 expect:
     renders:
         t: { anchor: [1, null] }
+    diagnostics:
+        - { level: info, marks: 'anchor="(1,$y)"' }
 steps:
     - do: typeMath
       name: y
@@ -2411,6 +2447,17 @@ steps:
       expect:
           renders:
               t: { anchor: [1, 3] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"(1,$y)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"(1,$y)\""'
 ```
 
 ```yaml case
@@ -2510,6 +2557,9 @@ expect:
     renders:
         t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
         u: { anchor: [0, 0], movable: true }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: t
@@ -2591,6 +2641,19 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 0] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -2608,6 +2671,9 @@ expect:
     renders:
         t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
         u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: typeMath
       name: a
@@ -2675,6 +2741,19 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 1] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -2785,6 +2864,13 @@ expect:
         d: { anchor: [3, 3], positionFromAnchor: top, movable: true }
         e0: { anchor: [0, 0], positionFromAnchor: center }
         d0: { anchor: [0, 0], positionFromAnchor: center }
+    diagnostics:
+        - { level: info, marks: 'anchor="$am"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
+        - { level: info, marks: 'anchor="$ae"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
+        - { level: info, marks: 'anchor="$ad"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: m
@@ -2867,6 +2953,23 @@ steps:
               m: { movable: true }
               e: { movable: true }
               d: { movable: true }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$am\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+            - 'no info at "anchor=\"$ae\""'
+            - 'no info at "anchor=\"$ad\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$am\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+            - 'no info at "anchor=\"$ae\""'
+            - 'no info at "anchor=\"$ad\""'
 ```
 
 ```yaml case
@@ -2889,6 +2992,9 @@ expect:
         m: { anchor: [1, 2], positionFromAnchor: top, movable: true }
         m2: { anchor: [0, 0], positionFromAnchor: center, movable: true }
     showsOf: [{ name: bm, shows: "[(0, 0)]" }, { name: pm, shows: "[center]" }]
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - { do: typeMath, name: bm, value: "(8,9)", expect: { renders: { m2: { anchor: [8, 9] } } } }
     - { do: typeText, name: pm, value: lowerright, expect: { renders: { m2: { positionFromAnchor: lowerright } } } }
@@ -2934,6 +3040,19 @@ steps:
     - { do: typeMath, name: bd, value: "(-8,-7)", expect: { renders: { d: { anchor: [6, 7] } } } }
     - { do: typeMath, name: a, value: "(1,2)", expect: { renders: { m: { anchor: [1, 2] } } } }
     - { do: typeText, name: pos, value: top, expect: { renders: { m: { positionFromAnchor: top } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3176,6 +3295,9 @@ expect:
         item1: { kind: math, anchor: [1, 3], positionFromAnchor: upperright, movable: true }
         item2: { kind: math, anchor: [0, 0], positionFromAnchor: center, movable: true }
     showsOf: [ { name: pos2, shows: "[center]" }, { name: d2, shows: "[true]" }, { name: f2, shows: "[false]" }, { name: fl2, shows: "[false]" } ]
+    diagnostics:
+        - { level: info, marks: 'anchor="$a1"' }
+        - { level: info, marks: 'positionFromAnchor="$pos1"' }
 steps:
     - { do: drag, name: item1, to: [-2, 5], expect: { showsOf: [ { name: a1, shows: "[(-2, 5)]" } ], renders: { item1: { anchor: [-2, 5] } } } }
     - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
@@ -3209,6 +3331,19 @@ steps:
     - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
     - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
 ```yaml case
@@ -3229,6 +3364,9 @@ expect:
         item1: { kind: number, anchor: [1, 3], positionFromAnchor: upperright, movable: true }
         item2: { kind: number, anchor: [0, 0], positionFromAnchor: center, movable: true }
     showsOf: [ { name: pos2, shows: "[center]" }, { name: d2, shows: "[true]" }, { name: f2, shows: "[false]" }, { name: fl2, shows: "[false]" } ]
+    diagnostics:
+        - { level: info, marks: 'anchor="$a1"' }
+        - { level: info, marks: 'positionFromAnchor="$pos1"' }
 steps:
     - { do: drag, name: item1, to: [-2, 5], expect: { showsOf: [ { name: a1, shows: "[(-2, 5)]" } ], renders: { item1: { anchor: [-2, 5] } } } }
     - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
@@ -3262,6 +3400,19 @@ steps:
     - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
     - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
 ```yaml case
@@ -3301,6 +3452,8 @@ expect:
         ti: { anchor: [3, 4], positionFromAnchor: left, movable: true }
         mi: { anchor: [1, 2], positionFromAnchor: center, movable: true }
         bi: { anchor: [5, 6], movable: false }
+    diagnostics:
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: ti
@@ -3326,6 +3479,17 @@ steps:
       expect:
           renders:
               ti: { positionFromAnchor: top }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3434,6 +3598,9 @@ expect:
     references:
         - { ref: $item1.disabled, value: true }
         - { ref: $item2.disabled, value: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a1"' }
+        - { level: info, marks: 'positionFromAnchor="$pos1"' }
 steps:
     - { do: drag, name: item1, to: [-2, 3], expect: { showsOf: [ { name: a1, shows: "[(-2, 3)]" } ], renders: { item1: { anchor: [-2, 3] } } } }
     - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
@@ -3467,6 +3634,19 @@ steps:
     - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
     - { do: setBoolean, name: dis1, value: true, expect: { references: [ { ref: $item1.disabled, value: true } ] } }
     - { do: setBoolean, name: dis2, value: false, expect: { references: [ { ref: $item2.disabled, value: true } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
 ```yaml case
@@ -3488,6 +3668,9 @@ expect:
     references:
         - { ref: $ti.disabled, value: true }
         - { ref: $u.disabled, value: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: ti
@@ -3679,6 +3862,19 @@ steps:
       value: false
       expect:
           references: [{ ref: $u.disabled, value: true }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3700,6 +3896,9 @@ expect:
     references:
         - { ref: $ti.disabled, value: true }
         - { ref: $u.disabled, value: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: ti
@@ -3891,6 +4090,19 @@ steps:
       value: false
       expect:
           references: [{ ref: $u.disabled, value: true }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3918,6 +4130,11 @@ expect:
     references:
         - { ref: $c2.disabled, value: false }
         - { ref: $t2.disabled, value: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - { do: drag, name: c1, to: [-2, 3], expect: { showsOf: [{ name: p1, shows: "[(-2, 3)] [upperRight] [true]" }], renders: { c1: { anchor: [-2, 3] }, t1: { anchor: [-2, 3] } } } }
     - { do: drag, name: t1, to: [-1, 4], expect: { showsOf: [{ name: p1, shows: "[(-1, 4)] [upperRight] [true]" }], renders: { c1: { anchor: [-1, 4] }, t1: { anchor: [-1, 4] } } } }
@@ -3956,6 +4173,19 @@ steps:
     - { do: typeText, name: pos, value: right, expect: { renders: { c1: { positionFromAnchor: right }, t1: { positionFromAnchor: right } } } }
     - { do: setBoolean, name: bdis, value: false, expect: { references: [{ ref: $c2.disabled, value: true }] } }
     - { do: setBoolean, name: tbdis, value: false, expect: { references: [{ ref: $t2.disabled, value: true }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3999,6 +4229,9 @@ expect:
     renders:
         t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
         u: { anchor: [0, 0], movable: true }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: t
@@ -4080,6 +4313,19 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 0] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4097,6 +4343,9 @@ expect:
     renders:
         t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
         u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: typeMath
       name: a
@@ -4170,23 +4419,19 @@ steps:
           renders:
               t: { anchor: [0, 1] }
 expectedFailures:
-    cells:
-        ref: "#4253"
-        reason: "an image's disabled is not a property, so an input bound to it lands nowhere"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 3 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 4 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 6 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 7 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 8 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 9 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 10 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 11 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 12 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#4253, #5180, #4238"
+        reason: "an image's disabled is not a property, so an input bound to it lands nowhere; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bdis\" bindValueTo=\"$u.disabled\"/>"'
 ```
 
 ```yaml case

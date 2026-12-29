@@ -414,6 +414,9 @@ expect:
     shows: "[20] [10] [10] [middle] l r"
     renders:
         s: { widths: [20, 10], margins: [10, 10], valigns: [middle, bottom], gapWidth: 30 }
+    diagnostics:
+        - { level: info, marks: 'widths="$(w1)% $(w2)%"' }
+        - { level: info, marks: 'margins="$(m)%"' }
 steps:
     - do: typeMath
       name: w1
@@ -431,6 +434,19 @@ steps:
       name: w2
       value: "90"
       expect: { renders: { s: { widths: [21.428571428571427, 64.28571428571429], margins: [3.5714285714285716, 3.5714285714285716], gapWidth: 0 } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "widths=\"$(w1)% $(w2)%\""'
+            - 'no info at "margins=\"$(m)%\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "widths=\"$(w1)% $(w2)%\""'
+            - 'no info at "margins=\"$(m)%\""'
 ```
 
 ```yaml case

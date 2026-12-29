@@ -919,10 +919,27 @@ principle: VALUES-1.1
 doenetML: |
     <mathInput name="mi" prefill="6"/><textInput name="ti" prefill="5px"/>
     <textInput name="a" expanded width="$mi%"/><textInput name="b" expanded width="$mi PX" height="$mi In"/><textInput name="c" expanded width="$ti"/>
-expect: { renders: { a: { width: "6%" }, b: { width: "6px", height: "576px" }, c: { width: "5px" } } }
+expect: { renders: { a: { width: "6%" }, b: { width: "6px", height: "576px" }, c: { width: "5px" } }, diagnostics: [{ level: info, marks: 'width="$mi%"' }, { level: info, marks: 'width="$mi PX"' }, { level: info, marks: 'height="$mi In"' }, { level: info, marks: 'width="$ti"' }] }
 steps:
     - { do: typeMath, name: mi, value: "0.5", expect: { renders: { a: { width: "0.5%" }, b: { width: "0.5px", height: "48px" } } } }
     - { do: typeText, name: ti, value: "40%", expect: { renders: { c: { width: "40%" } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "width=\"$mi%\""'
+            - 'no info at "width=\"$mi PX\""'
+            - 'no info at "height=\"$mi In\""'
+            - 'no info at "width=\"$ti\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "width=\"$mi%\""'
+            - 'no info at "width=\"$mi PX\""'
+            - 'no info at "height=\"$mi In\""'
+            - 'no info at "width=\"$ti\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -962,7 +979,8 @@ doenetML: |
 expect:
     renders:
         tb: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -970,14 +988,23 @@ steps:
       expect:
           renders:
               tb: { labelPosition: start }
-          diagnostics: []
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               tb: { labelPosition: end }
-          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case

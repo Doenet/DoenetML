@@ -4236,7 +4236,7 @@ doenetML: |
   </graph>
   <p><answer name="a"><award matchPartial unorderedCompare referencesAreResponses="$r"><when><list>$r</list> = <list>$goal1 $goal2</list></when></award></answer></p>
   <p>$a.creditAchieved</p>
-expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [graph:] [answer] 0" }
+expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [graph:] [answer] 0", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
   - { do: typeMath, name: n, value: "1", expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [1] [graph: point] [answer] 0" } }
@@ -4252,6 +4252,17 @@ steps:
   - { do: typeMath, name: n, value: "3", expect: {} }
   - { do: drag, name: "r[3].P", to: [-4, 7.6], expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.6666666666666666 } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -4270,7 +4281,7 @@ doenetML: |
   <setup><collect name="c" componentType="point" from="$r"/></setup>
   <p><answer name="a"><award matchPartial unorderedCompare><when><list type="math">$c</list> = <list type="math">$goal1 $goal2</list></when></award></answer></p>
   <p>$a.creditAchieved</p>
-expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [0] [graph:] [answer] 0" }
+expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [0] [graph:] [answer] 0", diagnostics: [{ level: info, marks: 'to="$n"' }, { level: info, marks: 'to="$m"' }] }
 steps:
   - { do: typeMath, name: n, value: "1", expect: {} }
   - { do: drag, name: "r[1].P", to: [-4.1, 7.4], expect: {} }
@@ -4287,6 +4298,19 @@ steps:
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
   - { do: drag, name: "r[2].P", to: [2, 1], expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0 } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+            - 'no info at "to=\"$m\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
+            - 'no info at "to=\"$m\""'
 ```
 
 ```yaml case
@@ -5926,7 +5950,7 @@ name: justSubmitted stays true when a list whose entry the award reads grows, an
 doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="f" prefill="1"/><setup><sequence name="s" from="$f" length="$n"/></setup>
     <answer name="a"><mathInput name="mi"/><award><math>$s[1]+1</math></award></answer><p name="p">$a.creditAchieved $a.justSubmitted</p>
-expect: { showsOf: [{ name: p, shows: "0 false" }], diagnostics: [{ level: info, marks: '$s[1]' }] }
+expect: { showsOf: [{ name: p, shows: "0 false" }], diagnostics: [{ level: info, marks: '$s[1]' }, { level: info, marks: 'from="$f"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 true" }] } }
@@ -5938,6 +5962,14 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$s[1]"'
+            - 'no info at "from=\"$f\""'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$f\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -6811,7 +6843,7 @@ doenetML: |
       </choiceInput>
     </answer>
     <p>$a.creditAchieved</p>
-expect: { shows: "[3] [answer] 0" }
+expect: { shows: "[3] [answer] 0", diagnostics: [{ level: info, marks: 'to="$num-1"' }] }
 steps:
     - { do: choose, name: ci, text: Get 1, expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [answer] 1" } }
@@ -6833,15 +6865,21 @@ steps:
     - { do: choose, name: ci, text: Get 1, expect: {} }
     - { do: submit, name: a, expect: { shows: "[6] [answer] 1" } }
 expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is cells-unsupported"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load (variant 1): shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'no info at "to=\"$num-1\""'
+    cells:
+        ref: "#3694, #3798"
+        reason: "a repeat among the choices is cells-unsupported; no info at load where a reader could cause it"
+        fails:
+            - 'after the load (variant 1): shows'
             - 'after step 1 (choose) (variant 1): Error: "ci"'
-            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): shows'
             - 'after step 1 (choose) (variant 2): Error: "ci"'
+            - 'no info at "to=\"$num-1\""'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <choiceInput name=\"ci\" shuffleOrder>\n    <repeatForSequence from=\"0\" to=\"$num-1\" valueName=\"m\">\n      <choice credit=\"$m/($num-1)\">Get <number displayDigits=\"3\">$m/($num-1)</number></choice>\n    </repeatForSequence>\n  </choiceInput>\n</answer>"'
 ```
 
 ```yaml case

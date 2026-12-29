@@ -2102,7 +2102,8 @@ doenetML: |
 expect:
     renders:
         mi: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -2110,14 +2111,23 @@ steps:
       expect:
           renders:
               mi: { labelPosition: start }
-          diagnostics: []
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               mi: { labelPosition: end }
-          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case

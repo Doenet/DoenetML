@@ -848,7 +848,7 @@ expect:
 name: in a repeat, an index past the end of a list that shrinks is a blank until it grows back
 principle: VALUES-2.3
 doenetML: <mathInput name="m" prefill="3"/><sequence name="l" from="10" step="10" length="$m"/><p><repeatForSequence from="1" to="3" indexName="i"><number>$l[$i] + 1</number></repeatForSequence></p>
-expect: { shows: "[3] 10, 20, 30 11, 21, 31", diagnostics: [{ level: info, marks: "$l[$i]" }] }
+expect: { shows: "[3] 10, 20, 30 11, 21, 31", diagnostics: [{ level: info, marks: "$l[$i]" }, { level: info, marks: 'length="$m"' }] }
 steps:
     - do: typeMath
       name: m
@@ -865,6 +865,12 @@ expectedFailures:
         reason: "an index past an end that can change has no info"
         fails:
             - 'no info at "$l[$i]"'
+            - 'no info at "length=\"$m\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$m\""'
 ```
 
 ```yaml case
@@ -1806,6 +1812,7 @@ expect:
         - { level: error, marks: "$t[3]" }
         - { level: error, marks: "$s[4]" }
         - { level: info, marks: "$l[$k]" }
+        - { level: info, marks: 'maxNumber="$max"' }
     references:
         - { ref: $r.numItems, value: 3 }
         - { ref: $r2.numItems, value: 3 }
@@ -1841,6 +1848,12 @@ expectedFailures:
             - 'no error at "$t[3]"'
             - 'no error at "$s[4]"'
             - 'no info at "$l[$k]"'
+            - 'no info at "maxNumber=\"$max\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumber=\"$max\""'
 ```
 
 ```yaml case

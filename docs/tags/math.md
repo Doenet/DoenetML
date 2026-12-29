@@ -1268,12 +1268,23 @@ doenetML: |
     <math name="n">35203423.02352343201</math>
     <mathInput name="d" prefill="3"/>
     <p><math extend="$n" displayDigits="$d"/></p>
-expect: { shows: "35203423.02 [3] 35200000" }
+expect: { shows: "35203423.02 [3] 35200000", diagnostics: [{ level: info, marks: 'displayDigits="$d"' }] }
 steps:
     - do: typeMath
       name: d
       value: "10"
       expect: { shows: "35203423.02 [10] 35203423.02" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
@@ -1353,12 +1364,25 @@ doenetML: |
     <setup><math name="n">35203423.02352343201</math></setup>
     <mathInput name="d" prefill="1"/><mathInput name="e" prefill="y"/>
     <p name="p"><math extend="$n" displayDigits="$d" displayDecimals="$e"/></p>
-expect: { showsOf: [{ name: p, shows: "40000000" }] }
+expect: { showsOf: [{ name: p, shows: "40000000" }], diagnostics: [{ level: info, marks: 'displayDigits="$d"' }, { level: info, marks: 'displayDecimals="$e"' }] }
 steps:
     - { do: typeMath, name: e, value: "-8", expect: { showsOf: [{ name: p, shows: "40000000" }] } }
     - { do: typeMath, name: d, value: "0", expect: { showsOf: [{ name: p, shows: "0" }] } }
     - { do: typeMath, name: e, value: "-6", expect: { showsOf: [{ name: p, shows: "35000000" }] } }
     - { do: typeMath, name: d, value: "12", expect: { showsOf: [{ name: p, shows: "35203423.0235" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+            - 'no info at "displayDecimals=\"$e\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+            - 'no info at "displayDecimals=\"$e\""'
 ```
 
 ### math.pad-zeros: `padZeros` writes the zeros rounding leaves off

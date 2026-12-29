@@ -748,6 +748,8 @@ doenetML: |
     <section extend="$s"/>
 expect:
     shows: "[2] 1, 2|1, 2|1, 2 1, 2|1, 2|1, 2"
+    diagnostics:
+        - { level: info, marks: 'maxNumber="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -757,6 +759,17 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] 1|1|1 1|1|1" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -805,6 +818,12 @@ doenetML: |
     <p><list extend="$a"/>|<list extend="$b"/>|<list extend="$c"/>|<list extend="$d"/>|<list extend="$e"/></p>
 expect:
     shows: "[2] 1, 2|1, 2|1, 2|1, 2|1, 2 1, 2|1, 2|1, 2|1, 2|1, 2"
+    diagnostics:
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -818,6 +837,17 @@ steps:
       name: n
       value: "5"
       expect: { shows: "[5] 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4, 5 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4, 5" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case

@@ -142,7 +142,7 @@ steps:
 ```yaml case
 name: the positions follow how many items there are
 doenetML: <mathInput name="n" prefill="2"/><p><sortIndices><sequence length="$n" from="9" step="-1"/></sortIndices></p>
-expect: { shows: "[2] 2, 1" }
+expect: { shows: "[2] 2, 1", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -152,4 +152,15 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] 2, 1" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```

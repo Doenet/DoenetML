@@ -179,16 +179,28 @@ doenetML: |
     <p name="after">c</p>
 expect:
     showsOf: [{ name: p1, shows: "[⟦⟧] [⟦⟧] [⟦⟧]" }, { name: after, shows: "c" }]
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: '<math extend="$r[1].q"/>', code: doenet-e0063 }
         - { level: error, marks: '<mathInput extend="$m"/>', code: doenet-e0062 }
         - { level: error, marks: '<text extend="$P"/>', code: doenet-e0065 }
         - { level: error, marks: '<p extend="$m"/>', code: doenet-e0065 }
         - { level: error, marks: '<p extend="$cc.m"/>', code: doenet-e0065 }
         - { level: error, marks: '<p extend="$r[1].k"/>', code: doenet-e0065 }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p1, shows: "[⟦⟧] [⟦⟧] [⟦⟧]" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p1, shows: "[⟦⟧] [⟦⟧] [⟦⟧]" }], diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p1, shows: "[⟦⟧] [⟦⟧] [⟦⟧]" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p1, shows: "[⟦⟧] [⟦⟧] [⟦⟧]" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -202,7 +214,7 @@ doenetML: |
     <p name="after">c</p>
 expect:
     showsOf: [{ name: after, shows: "c" }]
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: '<p extend="$mm"/>', code: doenet-e0065 }
         - { level: error, marks: '<math extend="$g2"/>', code: doenet-e0064 }
         - { level: error, marks: '<module extend="$mm"/>', code: doenet-e0065 }
@@ -210,9 +222,21 @@ expect:
         - { level: error, marks: '<p extend="$v"/>', code: doenet-e0065 }
         - { level: error, marks: '<math extend="$gg"/>', code: doenet-e0064 }
         - { level: error, marks: '<module extend="$g"/>', code: doenet-e0065 }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: u, shows: "w" }, { name: after, shows: "c" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: after, shows: "c" }], diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: u, shows: "w" }, { name: after, shows: "c" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: after, shows: "c" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -224,13 +248,25 @@ doenetML: |
     <conditionalContent><case condition="$b"><p name="p">[<bogus/>] [$x]</p></case></conditionalContent>
     <p name="q">[<repeatForSequence length="$n"><foo/></repeatForSequence>]</p>
 expect:
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: <bogus/>, code: doenet-e0002 }
         - { level: error, marks: $x, code: doenet-e0094 }
         - { level: error, marks: <foo/>, code: doenet-e0002 }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "[⟦⟧]" }], diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "[⟦⟧]" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -257,7 +293,7 @@ doenetML: |
     <p name="after">c</p>
 expect:
     showsOf: [{ name: after, shows: "c" }]
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: '<choiceInput extend="$ci" shuffleOrder/>', code: doenet-e0059 }
         - { level: error, marks: '<choiceInput extend="$ci"><choice>c</choice></choiceInput>', code: doenet-e0058 }
         - { level: error, marks: '<module extend="$mod" title="u"/>', code: doenet-e0060 }
@@ -265,9 +301,21 @@ expect:
         - { level: error, marks: '<group extend="$rr"><text>z</text></group>', code: doenet-e0065 }
         - { level: error, marks: '<repeat extend="$nn"/>', code: doenet-e0071 }
         - { level: error, marks: '<repeat extend="$rr"><text>z</text></repeat>', code: doenet-e0057 }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: after, shows: "c" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: after, shows: "c" }], diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: after, shows: "c" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: after, shows: "c" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -322,13 +370,25 @@ doenetML: |
     <p name="after">c</p>
 expect:
     showsOf: [{ name: after, shows: "c" }]
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: '<award extend="$aw"/>', code: doenet-e0078 }
         - { level: error, marks: '<award copyWithState="$aw"/>', code: doenet-e0078 }
         - { level: error, marks: '<choice extend="$c"/>', code: doenet-e0078 }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: after, shows: "c" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: after, shows: "c" }], diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: after, shows: "c" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: after, shows: "c" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -341,14 +401,26 @@ doenetML: |
     <p><select><option><select numToSelect="3"><option>h</option></select></option><option>other</option></select></p>
 variants: [1, 2]
 expect:
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: <select numToSelect="3"><option>a</option></select>, code: doenet-e0035 }
         - { level: error, marks: '<select numToSelect="3" withReplacement="False"><option>c</option></select>', code: doenet-e0035 }
         - { level: error, marks: '<select numToSelect="2" withReplacement="false"><option>g</option></select>', code: doenet-e0035 }
         - { level: error, marks: <select numToSelect="3"><option>h</option></select>, code: doenet-e0035 }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [e, e, e]" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "2", expect: { diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [e, e, e]" }] } }
+    - { do: typeMath, name: n, value: "2", expect: {} }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -405,7 +477,7 @@ doenetML: |
     <p><select><option><math extend="$l7"/></option><option><math extend="$l8"/></option></select></p>
 variants: [1, 2]
 expect:
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: '<math extend="$l1"/>', code: doenet-e0064 }
         - { level: error, marks: '<math extend="$l3"/>', code: doenet-e0064 }
         - { level: error, marks: '<point extend="$l5"/>', code: doenet-e0064 }
@@ -415,9 +487,21 @@ expect:
         - { level: error, marks: '<math extend="$l6"/>', code: doenet-e0064 }
         - { level: error, marks: '<math extend="$l7"/>', code: doenet-e0064 }
         - { level: error, marks: '<math extend="$l8"/>', code: doenet-e0064 }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "[⟦⟧⟦⟧⟦⟧]" }], diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "[⟦⟧⟦⟧⟦⟧]" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -446,7 +530,7 @@ doenetML: |
     <p name="q">[<repeatForSequence length="$n"><text>$l[-1]</text><text>$typo</text></repeatForSequence>]</p>
     <repeatForSequence length="$n"><p><math extend="$m1" baz="1"/></p></repeatForSequence>
 expect:
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: "$l[0]", code: doenet-e0104 }
         - { level: error, marks: $nothing, code: doenet-e0104 }
         - { level: error, marks: $t, code: doenet-e0105 }
@@ -455,9 +539,22 @@ expect:
         - { level: error, marks: "$l[-1]", code: doenet-e0104 }
         - { level: error, marks: $typo, code: doenet-e0104 }
         - { level: error, marks: baz="1", code: doenet-e0004 }
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "1", expect: { diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }] } }
+    - { do: typeMath, name: n, value: "1", expect: {} }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -468,13 +565,25 @@ doenetML: |
     <conditionalContent><case condition="$b"><p name="p">[<number displayDigits="$typo">5</number>] [<math>$typo2 + 1</math>]</p></case></conditionalContent>
     <p name="q">[<repeatForSequence length="$n"><number displayDigits="$mm.bogus">6</number></repeatForSequence>]</p>
 expect:
-    diagnostics: &e
+    diagnostics:
         - { level: error, marks: $typo, code: doenet-e0104 }
         - { level: error, marks: $typo2, code: doenet-e0104 }
         - { level: error, marks: $mm.bogus, code: doenet-e0106 }
+        - { level: info, marks: 'length="$n"' }
 steps:
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[5 ⟦⟧] [＿ + 1 ⟦⟧]" }], diagnostics: *e } }
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "[6 ⟦⟧]" }], diagnostics: *e } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[5 ⟦⟧] [＿ + 1 ⟦⟧]" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "[6 ⟦⟧]" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ### DIAGNOSTICS-1.2: every error shows as an error box
@@ -4000,12 +4109,19 @@ expect:
     shows: "[2] 1, 2 ＿"
     diagnostics:
         - { level: info, marks: "$r[3]" }
+        - { level: info, marks: 'length="$n"' }
 expectedFailures:
     js:
         ref: "#1499"
         reason: "no info: an index past an end that can change is silent"
         fails:
             - 'after the load: no info at "$r[3]"'
+            - 'after the load: no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "length=\"$n\""'
 ```
 
 ```yaml case

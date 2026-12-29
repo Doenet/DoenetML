@@ -2737,6 +2737,8 @@ expect:
         - { ref: $a.textColor, value: black }
         - { ref: $a.backgroundColor, value: none }
         - { ref: $b.textStyleDescription, value: blue }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
       name: sn
@@ -2756,6 +2758,17 @@ steps:
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
               - { ref: $b.textStyleDescription, value: red with a blue background }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
+    cells:
+        ref: "#2983"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2793,6 +2806,10 @@ expect:
         - { ref: $d.textColor, value: blue }
         - { ref: $d.backgroundColor, value: none }
         - { ref: $d.textStyleDescription, value: blue }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="$sn"' }
+        - { level: info, marks: 'styleNumber="$sn"' }
+        - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
       name: sn
@@ -2845,6 +2862,17 @@ steps:
               - { ref: $d.textColor, value: red }
               - { ref: $d.backgroundColor, value: blue }
               - { ref: $d.textStyleDescription, value: red with a blue background }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
+    cells:
+        ref: "#2983"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2865,6 +2893,8 @@ expect:
         - { ref: $b.textColor, value: blue }
         - { ref: $b.backgroundColor, value: none }
         - { ref: $b.textStyleDescription, value: blue }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
       name: sn
@@ -2894,6 +2924,17 @@ steps:
               - { ref: $b.textColor, value: red }
               - { ref: $b.backgroundColor, value: blue }
               - { ref: $b.textStyleDescription, value: red with a blue background }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
+    cells:
+        ref: "#2983"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -2936,7 +2977,7 @@ doenetML: |
     <setup><sequence name="s" length="$n"/></setup>
     <p>r: <repeat hide="$h" for="$s" valueName="a">hi$a</repeat></p>
     <p>q: <repeat hide="$h2" for="$s" valueName="a">ho$a</repeat></p>
-expect: { shows: "[false] [true] [2] r: hi1, hi2 q:" }
+expect: { shows: "[false] [true] [2] r: hi1, hi2 q:", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: setBoolean, name: h, value: true, expect: { shows: "[true] [true] [2] r: q:" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[true] [true] [3] r: q:" } }
@@ -2945,6 +2986,17 @@ steps:
     - { do: setBoolean, name: h2, value: true, expect: { shows: "[false] [true] [3] r: hi1, hi2, hi3 q:" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[false] [true] [1] r: hi1 q:" } }
     - { do: setBoolean, name: h2, value: false, expect: { shows: "[false] [false] [1] r: hi1 q: ho1" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -3236,6 +3288,8 @@ doenetML: |
 expect:
     renders:
         P: { style: { markerColor: "#D4042D", markerStyle: square } }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
       name: sn
@@ -3243,6 +3297,17 @@ steps:
       expect:
           renders:
               P: { style: { markerColor: "#a6510c", markerStyle: triangle } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
+    cells:
+        ref: "#2983"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3269,6 +3334,8 @@ expect:
         B: { style: { markerColor: "#a6510c" } }
         C: { style: { markerColor: "#644CD6" } }
         E: { style: { markerColor: "#D4042D" } }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="$g"' }
 steps:
     - do: typeMath
       name: g
@@ -3276,6 +3343,17 @@ steps:
       expect:
           renders:
               E: { style: { markerColor: "#a6510c" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "styleNumber=\"$g\""'
+    cells:
+        ref: "#2983"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "styleNumber=\"$g\""'
 ```
 
 ```yaml case
@@ -3665,6 +3743,9 @@ expect:
         P: { textColor: "#D4042D" }
     diagnostics:
         - { level: info, marks: styleNumber="5" }
+        - { level: info, marks: 'styleNumber="$sn"' }
+        - { level: info, marks: 'styleNumber="$sn"' }
+        - { level: info, marks: 'styleNumber="$sn"' }
 steps:
     - do: typeMath
       name: sn
@@ -3674,15 +3755,19 @@ steps:
             t: { textColor: "#BE5A0E", textColorDarkMode: "#FFA94D" }
             f: { textColor: "#BE5A0E" }
             P: { textColor: "#BE5A0E" }
-        diagnostics:
-            - { level: info, marks: styleNumber="5" }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "styleNumber=\"$sn\""'
     cells:
         ref: "#4227, #2983"
         reason: "no text color is sent for a <text>, or a <function> or a <point> drawn as text (#4227); no info at a styleNumber outside a graph (#2983)"
         fails:
-            - "after the load: renders P: textColor"
-            - "after step 1 (typeMath): renders P: textColor"
+            - 'after the load: renders P: textColor'
+            - 'after step 1 (typeMath): renders P: textColor'
+            - 'no info at "styleNumber=\"$sn\""'
 ```
 
 ```yaml case
@@ -3968,6 +4053,8 @@ expect:
         - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
         - { level: info, marks: '$s[1]' }
         - { level: info, marks: '$s[4]' }
+        - { level: info, marks: 'from="$from"' }
+        - { level: info, marks: 'step="$step"' }
 steps:
     - do: typeMath
       name: a
@@ -4008,6 +4095,14 @@ expectedFailures:
             - 'no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
             - 'no info at "$s[1]"'
             - 'no info at "$s[4]"'
+            - 'no info at "from=\"$from\""'
+            - 'no info at "step=\"$step\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "step=\"$step\""'
 ```
 
 ```yaml case
@@ -6933,21 +7028,27 @@ expect:
     shows: "[6] 2.71828 3.14 6 2.71828 3.14 2.71828, 3.14 ⟦⟧"
     diagnostics:
         - { level: error, marks: $ml.number, code: doenet-w0200 }
+        - { level: info, marks: 'displayDigits="$dd"' }
+        - { level: info, marks: 'displayDigits="$dd"' }
 steps:
     - do: typeMath
       name: dd
       value: "2"
       expect:
           shows: "[2] 2.7 3.14 2 2.7 3.14 2.7, 3.14 ⟦⟧"
-          diagnostics:
-              - { level: error, marks: $ml.number, code: doenet-w0200 }
 expectedFailures:
     js:
-        ref: "#2674"
-        reason: "the error shows no box: ＿ in its place"
+        ref: "#2674, #3949"
+        reason: "the error shows no box: ＿ in its place; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'no info at "displayDigits=\"$dd\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$dd\""'
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it

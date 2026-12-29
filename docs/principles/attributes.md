@@ -558,9 +558,20 @@ expectedFailures:
 ```yaml case
 name: a display setting that is one reference is its value, and follows it
 doenetML: <mathInput name="mi" prefill="4"/><number name="n">$mi</number><math displayDigits="$n">3.123456x</math>
-expect: { shows: "[4] 4 3.123x" }
+expect: { shows: "[4] 4 3.123x", diagnostics: [{ level: info, marks: 'displayDigits="$n"' }] }
 steps:
     - { do: typeMath, name: mi, value: "2", expect: { shows: "[2] 2 3.1x" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$n\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$n\""'
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references

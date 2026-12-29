@@ -637,6 +637,8 @@ expect:
         g3.pg: { vertices: [] }
     references:
         - { ref: $g3.pg.numVertices, value: 0 }
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -726,6 +728,17 @@ steps:
               g3.pg: { vertices: [[0, 0]] }
           references:
               - { ref: $g3.pg.numVertices, value: 1 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

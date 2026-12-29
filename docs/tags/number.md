@@ -287,7 +287,7 @@ doenetML: |
     <mathInput name="d" prefill="3"/>
     <mathInput name="e" prefill="3"/>
     <p><number extend="$n" displayDigits="$d" displayDecimals="$e"/></p>
-expect: { shows: "35203423.02 [3] [3] 35203423.024" }
+expect: { shows: "35203423.02 [3] [3] 35203423.024", diagnostics: [{ level: info, marks: 'displayDigits="$d"' }, { level: info, marks: 'displayDecimals="$e"' }] }
 steps:
     - do: typeMath
       name: e
@@ -305,6 +305,19 @@ steps:
       name: e
       value: "-3"
       expect: { shows: "35203423.02 [1] [-3] 35203000" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+            - 'no info at "displayDecimals=\"$e\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+            - 'no info at "displayDecimals=\"$e\""'
 ```
 
 ```yaml case

@@ -190,6 +190,8 @@ name: a graph's size and aspectRatio given by a copy follow their inputs
 doenetML: <module name="m"><moduleAttributes><text name="size">medium</text><number name="aspectRatio">1</number></moduleAttributes><graph name="g" size="$size" aspectRatio="$aspectRatio"/></module><textInput name="s" prefill="small"/><mathInput name="ar" prefill="1/2"/><module name="m2" copy="$m" size="$s" aspectRatio="$ar"/>
 expect:
     renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 255px, aspectRatio: 0.5 } }
+    diagnostics:
+        - { level: info, marks: 'aspectRatio="$ar"' }
 steps:
     - do: typeText
       name: s
@@ -201,6 +203,17 @@ steps:
       value: "3/2"
       expect:
           renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 595px, aspectRatio: 1.5 } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "aspectRatio=\"$ar\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "aspectRatio=\"$ar\""'
 ```
 
 ```yaml case
@@ -322,6 +335,8 @@ name: a drag of a module copy's point in each iteration writes to that iteration
 doenetML: <module name="p"><moduleAttributes><point name="vertex">(0,0)</point></moduleAttributes><point name="vertex2" extend="$vertex"/></module><number name="y">3</number><mathInput name="n" prefill="1"/><graph><repeatForSequence length="$n" valueName="v" name="r"><setup><number copy="$v" name="v2"/></setup><module copy="$p" vertex="($v2,$y)" name="p2"/></repeatForSequence></graph>
 expect:
     renders: { "r[1].p2.vertex2": { coords: [1, 3] } }
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -343,6 +358,17 @@ steps:
       expect:
           shows: "(0, 0) -3 [2] [graph]"
           renders: { "r[1].p2.vertex2": { coords: [5, -3] }, "r[2].p2.vertex2": { coords: [9, -3] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
