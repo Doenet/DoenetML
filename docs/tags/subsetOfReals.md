@@ -8,7 +8,7 @@ run on the JavaScript core and the cells core.
 What it shares with other tags is stated by the principles; a statement here names the principle:
 
 - a bare reference to it is the subset, and one compared or in another math is a set
-  (REFERENCES-1.3, boolean.intervals).
+  (REFERENCES-1.3, boolean.intervals), but for one shown as inequalities (see Open items).
 
 How a subset of ℝⁿ is written is a question of its own (#4757); nothing here is about one.
 
@@ -117,8 +117,8 @@ expect: { showsOf: [{ name: p, shows: "(-9,-6) \\cup (-1,8) | [-9,-6] \\cup (-1,
 
 ### subsetOfReals.inequalities: an inequality in its variable is the numbers it holds for
 
-**Statement.** An inequality, an equation or `!=` in the variable is the set of the numbers it holds
-for, and so is a membership of the variable: `x elementof (4,5)`, `(4,5) containselement x` and their
+**Statement.** An inequality, an equation or `!=` between the variable itself and numbers is the set of
+the numbers it holds for, and so is a membership of the variable: `x elementof (4,5)`, `(4,5) containselement x` and their
 negations. `and` and `or` combine them. `variable` names the variable, `x` when it isn't written; one
 in another variable is a blank. A `variable` that isn't a symbol is an error at it, read as not
 written, and an empty one is read as not written with a warning (DIAGNOSTICS-2.8); one a reader enters,
@@ -219,8 +219,8 @@ expectedFailures:
 **Statement.** `displayMode` is `intervals`, the default, or `inequalities`, which shows the subset as
 what its variable satisfies: an interval as an inequality, with `or` between two, all the real numbers as
 `x ∈ R`, and the empty set as `x ∈ ∅`. It may be a reference, which it follows (ATTRIBUTES-1.2). Another
-value is an error at the attribute, read as not written (DIAGNOSTICS-2.8). It changes only what is
-shown, not the subset.
+value is an error at the attribute, read as not written (DIAGNOSTICS-2.8). Its `points`, its `intervals`
+and a subset written from it are the same either way.
 
 ```yaml case
 name: intervals as inequalities
@@ -240,6 +240,12 @@ doenetML: |
 expect:
     shows: |-
         4 < v < 5 | v = 5 | v \in \varnothing | v \in R
+```
+
+```yaml case
+name: one shown as inequalities has the points and the intervals it has otherwise, and so does one written from it
+doenetML: <p><subsetOfReals name="s" displayMode="inequalities">(4,5)</subsetOfReals> | $s.points | $s.intervals | <subsetOfReals>$s</subsetOfReals></p>
+expect: { shows: "4 < x < 5 | 4, 5 | (4,5) | (4,5)" }
 ```
 
 ```yaml case
@@ -340,7 +346,7 @@ expectedFailures:
 
 ### subsetOfReals.change: a subset typed for it goes to what it is written from
 
-**Statement.** An input bound to a subset, to its `value`, or to one written from it or extending it
+**Statement.** An input bound to a subset, to its `value`, or to one that holds it alone or extends it
 changes what the first is written from (INTERACTION-1.2). What is typed may be in any form a subset is
 written in, and becomes the subset it is: `x ≥ 3` typed is `[3,∞)` in every other input bound to it. An
 input cleared makes it a blank. It is kept through a reload (SAVING-2.1).
@@ -416,4 +422,6 @@ steps:
 ## Open items
 
 - **What else a `<subsetOfReals>` does**: not stated yet, as what an end typed as `π` becomes in another
-  input bound to it.
+  input bound to it, an inequality that has to be solved (`2x < 4`, `x + 1 = 5`), which both cores make a
+  blank, and what a comparison or another math reads of one shown as inequalities: on both cores it is the
+  inequality, so with `displayMode="inequalities"` on `s`, `(4,5)`, `4.5 elementof $s` is `false`.

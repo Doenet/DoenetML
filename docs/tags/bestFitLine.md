@@ -158,19 +158,23 @@ list (`$l[3]`), makes the line blank (VALUES-2.3). Whether a point with a coordi
 is left out or makes the line blank is open (#5463).
 
 ```yaml case
-name: numbers in data are an error at it
+name: a number in data, alone or beside points, is an error at it, and the line is blank
 principle: DIAGNOSTICS-2.8
 doenetML: |
-    <graph><bestFitLine name="l" data="1 2 3"/></graph><p name="p">$l.equation</p>
+    <graph><bestFitLine name="l" data="1 2 3"/><bestFitLine name="m" data="(1,2) 3"/></graph><p name="p">$l.equation | $m.equation</p>
 expect:
-    showsOf: [{ name: p, shows: ＿ }]
-    diagnostics: [{ level: error, marks: 'data="1 2 3"' }]
+    showsOf: [{ name: p, shows: "＿ | ＿" }]
+    diagnostics:
+        - { level: error, marks: 'data="1 2 3"' }
+        - { level: error, marks: 'data="(1,2) 3"' }
 expectedFailures:
     js:
         ref: "#4070"
-        reason: "no diagnostic"
+        reason: "no diagnostic, and a number beside a point is a point on the horizontal axis"
         fails:
+            - "after the load: p shows"
             - 'after the load: no error at "data=\"1 2 3\""'
+            - 'after the load: no error at "data=\"(1,2) 3\""'
 ```
 
 ```yaml case
@@ -202,7 +206,7 @@ expectedFailures:
 
 **Statement.** Its properties are a line's (line.properties): its `equation`, `slope`, `xIntercept`,
 `yIntercept` and coefficients. `data` is its points, one by an index and a coordinate by a second
-(PROPERTIES-1.5). Its display settings are its values', and its data's (PROPERTIES-2.1).
+(PROPERTIES-1.5). Its display settings are its values', and its data's (PROPERTIES-1.1).
 
 ```yaml case
 name: the equation, the slope, the intercepts, the coefficients and the data
@@ -223,7 +227,7 @@ expect:
 ```
 
 ```yaml case
-principle: PROPERTIES-2.1
+principle: PROPERTIES-1.1
 name: its digits are those of its equation, its slope and its data
 doenetML: |
     <setup><list type="point" name="pts">(1.2345678,2.3456789) (1.2345678,6.7891234) (7.8912345,3.4567891) (7.8912345,-1.2345678)</list></setup>

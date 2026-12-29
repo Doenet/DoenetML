@@ -671,7 +671,7 @@ every other measure follows. A change to how many vertices it has, through `numV
 are written from, keeps what places and sizes it: a polygon written with a measure keeps that measure, one
 written with its first two vertices keeps them, and any other keeps its center and its first vertex. A
 change to its `center`, or a point that extends it, dragged, moves the whole polygon. Each is restored on
-a reload (SAVING-2.1). A negative measure typed is refused, and the entry snaps back (INTERACTION-2.2).
+a reload (SAVING-2.1). A negative measure typed is refused, and the entry snaps back (INTERACTION-1.1).
 
 ```yaml case
 name: a negative measure typed for the polygon is refused, and one typed for the value a measure is written from is read as not written

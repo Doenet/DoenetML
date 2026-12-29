@@ -11,7 +11,7 @@ principle:
 - its points are entries, read by an index (`$i[2]`, `$i[2].x`, NAMES-1.3), and a bare
   reference to it is all of them (REFERENCES-1.3);
 - an extend of it is the same points, a copy the points worked out again from what it is written
-  from (REFERENCES-1.5, COPIES-1.1), each in a style of its own when it writes one
+  from (REFERENCES-1.2, COPIES-1.1), each in a style of its own when it writes one
   (INHERITANCE-1.11);
 - `hide` hides them (INHERITANCE-1.12);
 - a reload keeps where a reader left the objects, and so the points (SAVING-2.1).

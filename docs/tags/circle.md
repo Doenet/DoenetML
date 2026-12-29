@@ -778,7 +778,7 @@ an index reaching one point and a second index one coordinate (`$c.throughPoints
 to it (PROPERTIES-1.2), through an input bound to it, scales the circle about its center, moving
 the points it passes through, and the points they are written from; a circle through a single
 point with no `center` written keeps the point instead, its center moving. A negative radius
-written to it is refused, and the entry snaps back (INTERACTION-2.2). A center written to a circle whose center isn't
+written to it is refused, and the entry snaps back (INTERACTION-1.1). A center written to a circle whose center isn't
 written (through a point extending its `center`) moves it as a drag does (circle.drag): the points
 it passes through, and the points they are written from, move by the same amount, and the radius
 stays. Where one of those points is constrained to a grid, the circle moves whole, by where that
