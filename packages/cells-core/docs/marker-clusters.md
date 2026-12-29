@@ -1127,6 +1127,22 @@ already did this; its 18 markers wanted the info at load where either setting re
 **Status:** done (cells side). #5247 has 5 markers cleared and 1 narrowed to #5234. #3494 has
 17 cleared; its one combined marker in lists.md stays for its other issues.
 
+## 29. Geometry: missing points, held coordinates, degenerate shapes, cycle marks (C12)
+
+**Owner:** C12 (taken 2026-12-29), in this order:
+
+1. #4592: a missing point shows as `(＿, ＿)`, where the case expects `＿`. The
+   cases other streams hold stay theirs: types.md's choices (cluster 14, the
+   maintainer), references.md's list entry (cluster 11) and submitted responses
+   (cluster 16). C12 takes names.md "names in the iteration an input picks…"
+   (#4592, #3798) and the shown value under them all.
+2. #4886 (interaction.md, 3): a segment, polygon, line, polyline, circle or
+   triangle with one coordinate held by a fixed number isn't moved by a drag of
+   the whole; it should move in the free coordinate.
+3. #4168 (circle.md 2, line.md 2): no info at load for a line through one point
+   twice or a circle through three points in a line, where a reader can cause it.
+4. #5130 (names.md, 5): a cycle's error is at the tag, not at the reference.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones
