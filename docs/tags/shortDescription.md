@@ -652,6 +652,18 @@ expect:
     accessibility: []
 ```
 
+```yaml case
+name: the description attribute of a math input and of a graph is their short description, with a deprecation warning that names the tag
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <mathInput name="mi" description="Enter a number"/><graph name="g" description="A graph"/>
+expect:
+    renders: { mi: { shortDescription: Enter a number }, g: { shortDescription: A graph } }
+    diagnostics:
+        - { level: warning, marks: 'description="Enter a number"', quotes: ['description', '<mathInput>', '<shortDescription>'] }
+        - { level: warning, marks: 'description="A graph"', quotes: ['description', '<graph>', '<shortDescription>'] }
+```
+
 ### shortDescription.decorative: a graph, an image or a chart can be decorative
 
 **Statement.** A `<graph>`, an `<image>` and a `<chart>` take `decorative`: written, the component

@@ -67,7 +67,8 @@ SAVING-2.1, INHERITANCE-1.7.
 
 **Status.** Known violations: #2580 (an `<award copy>` whose source isn't known at load, or written
 in an `<answer copy>`, still gets the input an answer adds), #3885 (a copy made as its source's case
-changes, written before the source, is made from the case shown before the change).
+changes, written before the source, is made from the case shown before the change), #5324 (the
+JavaScript core: a copy of an entry of a math is lost at a reload once the math has no such entry).
 
 **Cases.**
 
@@ -1067,6 +1068,88 @@ expect: { showsOf: [{ name: p, shows: "4, 5|2, 3" }], renders: { "r[1].P": { coo
 steps:
     - { do: drag, name: "r[1].P", to: [10, 9], expect: { showsOf: [{ name: p, shows: "4, 5|2, 3" }], renders: { "r[1].P": { coords: [10, 9] }, "r[2].P": { coords: [5, 3] } } } }
     - { do: drag, name: "r[2].P", to: [8, 7], expect: { showsOf: [{ name: p, shows: "4, 5|2, 3" }], renders: { "r[1].P": { coords: [10, 9] }, "r[2].P": { coords: [8, 7] } } } }
+```
+
+```yaml case
+name: a math copied by an index into a math that is one number, or blank, stays missing, with an info, once the math changes, and one copied from an entry keeps it, through a reload
+principle: DIAGNOSTICS-2.6
+doenetML: |
+    <mathInput name="a" prefill="5"/><mathInput name="b" prefill="(1,2)"/><mathInput name="c"/><setup><math name="m">$a</math><math name="n">$b</math><math name="k">$c</math></setup>
+    <p name="p">[<math copy="$m[2]"/>]</p><p name="q">[<math copy="$n[2]"/>]</p><p name="r">[<math copy="$n[2][1]"/>]</p><p name="s">[<math copy="$k[2]"/>]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[＿]" }
+        - { name: q, shows: "[2]" }
+        - { name: r, shows: "[＿]" }
+        - { name: s, shows: "[＿]" }
+    diagnostics:
+        - { level: info, marks: '<math copy="$m[2]"/>' }
+        - { level: info, marks: '<math copy="$n[2][1]"/>' }
+        - { level: info, marks: '<math copy="$k[2]"/>' }
+steps:
+    - { do: typeMath, name: a, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "[＿]" }] } }
+    - { do: typeMath, name: b, value: "3", expect: { showsOf: [{ name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
+    - { do: typeMath, name: b, value: "((1,2),(3,4))", expect: { showsOf: [{ name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
+    - { do: typeMath, name: c, value: "5", expect: { showsOf: [{ name: s, shows: "[＿]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[2]" }, { name: r, shows: "[＿]" }, { name: s, shows: "[＿]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<math copy=\"$m[2]\"/>"'
+            - 'no info at "<math copy=\"$n[2][1]\"/>"'
+            - 'no info at "<math copy=\"$k[2]\"/>"'
+```
+
+```yaml case
+name: a point copied from a group whose math is no tuple when it is made stays missing, with an info, once the math is one, through a reload
+principle: [DIAGNOSTICS-2.6, REFERENCES-2.2]
+doenetML: |
+    <mathInput name="mi" prefill="x"/><setup><group name="g"><math>$mi</math></group></setup><p name="p">[<point copy="$g"/>]</p><p name="q">[<point extend="$g"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[＿]" }]
+    diagnostics:
+        - { level: info, marks: '<point copy="$g"/>' }
+        - { level: info, marks: '<point extend="$g"/>' }
+steps:
+    - { do: typeMath, name: mi, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[(1, 2)]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[(1, 2)]" }] } }
+expectedFailures:
+    js:
+        ref: "#3235, #3949"
+        reason: "a missing point shows (0, 0), and an info goes with the value"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (reload): p shows'
+            - 'after the load: q shows'
+            - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
+            - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point copy=\"$g\"/>"'
+            - 'no info at "<point extend=\"$g\"/>"'
+```
+
+```yaml case
+name: a math copied from an entry of a math keeps the entry once the math has none, through a reload
+principle: SAVING-2.1
+doenetML: |
+    <mathInput name="b" prefill="(1,2)"/><setup><math name="n">$b</math></setup><p name="p">[<math copy="$n[2]"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[2]" }] }
+steps:
+    - { do: typeMath, name: b, value: "3", expect: { showsOf: [{ name: p, shows: "[2]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[2]" }] } }
+expectedFailures:
+    js:
+        ref: "#5324"
+        reason: "after the reload the copy is a blank, with an info"
+        fails:
+            - 'after step 2 (reload): p shows'
+            - 'after step 2 (reload): unexpected info doenet-i0054 at "<math copy=\"$n[2]\"/>"'
 ```
 
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
@@ -3424,21 +3507,27 @@ principle: COPIES-1.5
 doenetML: |
     <mathInput name="mi"/><setup><number name="j">$mi</number><math name="m">$mi</math><number name="k">$mi+1</number><point name="P">($mi,2)</point></setup>
     <p name="p"><number copy="$j"/>|<number copy="$k"/></p><p name="q"><math copy="$m"/>|<point copy="$P"/></p><p name="r"><number copy="$j.value"/></p>
-expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "＿|(＿,2)" }, { name: r, shows: "＿" }] }
+expect: { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "＿|(＿,2)" }, { name: r, shows: "＿" }], diagnostics: [{ level: info, marks: '<point name="P">($mi,2)</point>' }] }
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7|8" }, { name: q, shows: "7|(7,2)" }, { name: r, shows: "＿" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "7|8" }, { name: q, shows: "7|(7,2)" }, { name: r, shows: "＿" }] } }
 expectedFailures:
     js:
-        ref: "#4474, #3210"
-        reason: "a copy of a number made while it is a blank stays NaN"
+        ref: "#4474, #3210, #3949"
+        reason: "a copy of a number made while it is a blank stays NaN; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: p shows"
-            - "after the load: r shows"
             - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): r shows"
             - "after step 2 (reload): p shows"
+            - "after the load: r shows"
+            - "after step 1 (typeMath): r shows"
             - "after step 2 (reload): r shows"
+            - 'no info at "<point name=\"P\">($mi,2)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($mi,2)</point>"'
 ```
 
 ```yaml case
@@ -4522,9 +4611,20 @@ doenetML: |
     <p name="p"><conditionalContent condition="true"><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></conditionalContent></p>
     <p name="q"><select><option><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></option></select></p>
     <repeatForSequence name="r" length="1"><p name="s"><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></p></repeatForSequence>
-expect: { showsOf: [{ name: p, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: q, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: "r[1].s", shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }] }
+expect: { showsOf: [{ name: p, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: q, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: "r[1].s", shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }], diagnostics: [{ level: info, marks: '<point name="P">(1,$mi)</point>' }] }
 steps:
     - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }, { name: q, shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }, { name: "r[1].s", shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">(1,$mi)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">(1,$mi)</point>"'
 ```
 
 ```yaml case
@@ -5117,12 +5217,23 @@ expect: { shows: 1.23 1.2 1.2 }
 ```yaml case
 name: a copy of an extend of a line follows what the line's equation refers to
 doenetML: <mathInput name="a" prefill="2"/><setup><line name="l" equation="y=$a x"/><line name="r" extend="$l"/><line copy="$r" name="c"/></setup><p>$c.equation</p>
-expect: { shows: "[2] y = 2 x" }
+expect: { shows: "[2] y = 2 x", diagnostics: [{ level: info, marks: 'equation="y=$a x"' }] }
 steps:
     - do: typeMath
       name: a
       value: "3"
       expect: { shows: "[3] y = 3 x" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "equation=\"y=$a x\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "equation=\"y=$a x\""'
 ```
 
 ```yaml case
@@ -5251,7 +5362,7 @@ doenetML: |
     <mathInput name="mi" prefill="1"/><setup><number name="a">$mi</number></setup>
     <graph><point name="P">($a, 0)</point><point name="Q" extend="$P"/><point name="C" copy="$Q"/></graph>
     <p name="p">$P $Q $C</p>
-expect: { showsOf: [{ name: p, shows: "(1,0) (1,0) (1,0)" }] }
+expect: { showsOf: [{ name: p, shows: "(1,0) (1,0) (1,0)" }], diagnostics: [{ level: info, marks: '<point name="P">($a, 0)</point>' }] }
 steps:
     - do: drag
       name: P
@@ -5265,6 +5376,17 @@ steps:
       name: C
       to: [9, 3]
       expect: { shows: "[9] [graph] (9,7) (9,7) (9,3)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($a, 0)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($a, 0)</point>"'
 ```
 
 ```yaml case
@@ -5290,7 +5412,7 @@ doenetML: |
     <mathInput name="mi" prefill="3"/><setup><number name="a">$mi</number></setup>
     <graph><vector name="V">($a, 2)</vector><vector name="W" extend="$V"/><vector name="X" copy="$W"/></graph>
     <p name="p">$V.head $W.head $X.head</p>
-expect: { showsOf: [{ name: p, shows: "(3,2) (3,2) (3,2)" }] }
+expect: { showsOf: [{ name: p, shows: "(3,2) (3,2) (3,2)" }], diagnostics: [{ level: info, marks: '<vector name="V">($a, 2)</vector>' }] }
 steps:
     - do: typeMath
       name: mi
@@ -5304,6 +5426,17 @@ steps:
       name: X
       to: [9, 4]
       expect: { shows: "[9] [graph] (9,7) (9,7) (9,4)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<vector name=\"V\">($a, 2)</vector>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<vector name=\"V\">($a, 2)</vector>"'
 ```
 
 ```yaml case

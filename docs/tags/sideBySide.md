@@ -189,11 +189,11 @@ and the margins add up to the width or more, a panel with no width gets none, an
 scaled down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or
 `bottom`; a panel `vAligns` leaves out is at the top. `width` gives every panel the same width, as
 `widths` would with that width once per panel. `margins="auto"` is as if no margins were written. A
-`width`, `margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`), or a
-`widths`, `margins` or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read
-as not written, whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error
-at the attribute and a box after the side by side; from a value that can change, such as an input's,
-an info at load.
+`width`, `margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`, or a
+length such as `width="50px"`, as a side by side's widths are percentages), or a `widths`, `margins`
+or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read as not written,
+whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
+and a box after the side by side; from a value that can change, such as an input's, an info at load.
 
 ```yaml case
 name: two panels share the width equally, with no margins, at the top
@@ -562,4 +562,34 @@ expectedFailures:
             - 'after the load: renders gW: widths'
             - 'after the load: no error at "width=\"-20%\""'
             - 'after the load: no error at "width=\"-30%\""'
+```
+
+```yaml case
+name: a width in pixels is an error at it, and read as not written
+principle: [sideBySide.widths, DIAGNOSTICS-2.8]
+doenetML: |
+    <sideBySide name="s" width="30px"><p>a</p><p>b</p></sideBySide>
+expect:
+    shows: a b ⟦⟧
+    renders: { s: { widths: [50, 50], margins: [0, 0] } }
+    diagnostics: [{ level: error, marks: width="30px" }]
+expectedFailures:
+    js:
+        ref: "#5284"
+        reason: "a warning at the tag, and the width is read as a percentage"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s: widths"
+            - "after the load: renders s: margins"
+            - 'after the load: no error at "width=\"30px\""'
+            - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"s\" width=\"30px\"><p>a</p><p>b</p></sideBySide>"'
+    cells:
+        ref: "#5284"
+        reason: "a warning at the tag, and the width is read as a percentage"
+        fails:
+            - "after the load: shows"
+            - "after the load: renders s: widths"
+            - "after the load: renders s: margins"
+            - 'after the load: no error at "width=\"30px\""'
+            - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"s\" width=\"30px\"><p>a</p><p>b</p></sideBySide>"'
 ```

@@ -134,7 +134,10 @@ fn corpus() -> Vec<(String, String)> {
 
 /// Documents whose load is known to panic, by how their names start, until
 /// what makes them panic is fixed. One that no longer does is to be taken out.
-const KNOWN_PANICS: &[&str] = &[];
+const KNOWN_PANICS: &[&str] = &[
+    // A `pointNumber` given by a reference on a named `<controlVectors>` (#5336).
+    "<controlVectors pointNumber=",
+];
 
 /// Spec cases whose two views are known to differ, by file and the case's
 /// `name:` (not its line, which moves), until the core is fixed. One that no

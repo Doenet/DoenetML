@@ -23,10 +23,10 @@ check is a reference's exact `value`, written at the end of the document without
 commas. In a graph the segment is drawn from the first to the second, with a handle at each. An
 endpoint may be a reference to a point, which it then is (ATTRIBUTES-1.2: a drag of the endpoint
 moves the point, INTERACTION-1.2); a list of two points written as `endpoints` gives one endpoint
-per entry (LISTS-2.2). With nothing else written, a segment has no label, its label would be drawn
-at its `center`, and a reader can drag it whole and by each endpoint. Outside a graph a segment
-draws nothing, and its properties can still be read (DIAGNOSTICS-2.1, whose cases have shapes among
-them).
+per entry (LISTS-2.2). One read from what a reader enters has an info at `endpoints`, at load
+(DIAGNOSTICS-2.9). With nothing else written, a segment has no label, its label would be drawn at
+its `center`, and a reader can drag it whole and by each endpoint. Outside a graph a segment draws
+nothing, and its properties can still be read (DIAGNOSTICS-2.1, whose cases have shapes among them).
 
 ```yaml case
 name: a segment between two endpoints
@@ -177,6 +177,8 @@ expect:
     references:
         - { ref: "$s.endpoints[1]", value: "(q,2)" }
         - { ref: "$s.endpoints[2]", value: "(-2,3)" }
+    diagnostics:
+        - { level: info, marks: 'endpoints="($x,2) (-2,3)"' }
 steps:
     - do: typeMath
       name: x
@@ -184,6 +186,17 @@ steps:
       expect:
           renders:
               s: { endpoints: [[5, 2], [-2, 3]] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "endpoints=\"($x,2) (-2,3)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "endpoints=\"($x,2) (-2,3)\""'
 ```
 
 ### lineSegment.dimensions: a segment's endpoints may have three coordinates
@@ -806,6 +819,8 @@ expect:
     references:
         - { ref: $s.midpoint, value: "(2,0)" }
         - { ref: $cx, value: "(q+2)/2" }
+    diagnostics:
+        - { level: info, marks: 'endpoints="($a,0) (2,0)"' }
 steps:
     - do: typeMath
       name: ms
@@ -826,6 +841,17 @@ steps:
               - { ref: "$l.endpoints[1]", value: "((q+8)/2,0)" }
               - { ref: "$l.endpoints[2]", value: "((12-q)/2,0)" }
               - { ref: $a, value: "(q+8)/2" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "endpoints=\"($a,0) (2,0)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "endpoints=\"($a,0) (2,0)\""'
 ```
 
 ```yaml case
@@ -839,6 +865,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "＿, ＿, 1" }
+    diagnostics:
+        - { level: info, marks: 'endpoints="($mi,1) (3,4)"' }
 steps:
     - do: typeMath
       name: mi
@@ -850,11 +878,17 @@ steps:
               - { ref: $blank.slope, value: 1 }
 expectedFailures:
     js:
-        ref: "#4407"
-        reason: "the slope is NaN, not a blank"
+        ref: "#4407, #3949"
+        reason: "the slope is NaN, not a blank; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
+            - 'no info at "endpoints=\"($mi,1) (3,4)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "endpoints=\"($mi,1) (3,4)\""'
 ```
 
 ```yaml case

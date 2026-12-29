@@ -267,10 +267,10 @@ expectedFailures:
 **Statement.** `coords="(1, 2)"` gives the whole location as one value, as the content does
 (point.coordinates), so a comma outside brackets, `coords="1, 2"`, is an error there too.
 `coords="$mi"` of a `<mathInput>` has an info at it, at load: an entry that isn't coordinates, such
-as `[5,6]`, leaves the point a blank (DIAGNOSTICS-2.9). `xs="1 2"` gives the location as a list of
-coordinates. `x`, `y` and `z` give one coordinate each. A coordinate nothing gives is 0, and one
-that is a reference in error a blank (DIAGNOSTICS-2.5): `<point x="1"/>` is (1, 0), and
-`<point z="7" xs="1"/>` is (1, 0, 7).
+as `[5,6]`, leaves the point a blank (DIAGNOSTICS-2.9). So has an `x`, a `y` or a `z` a reader
+enters. `xs="1 2"` gives the location as a list of coordinates. `x`, `y` and `z` give one coordinate
+each. A coordinate nothing gives is 0, and one that is a reference in error a blank
+(DIAGNOSTICS-2.5): `<point x="1"/>` is (1, 0), and `<point z="7" xs="1"/>` is (1, 0, 7).
 
 ```yaml case
 name: coords, xs, and x and y
@@ -1842,6 +1842,8 @@ expect:
     diagnostics:
         - { level: info, marks: <constrainToAngles>$a</constrainToAngles> }
         - { level: warning, marks: <constrainToAngles>t</constrainToAngles>, code: doenet-w0222 }
+        - { level: info, marks: 'center="($a,0)"' }
+        - { level: info, marks: 'center="($a,0)"' }
 steps:
     - do: typeMath
       name: a
@@ -1858,17 +1860,19 @@ steps:
               - { ref: $T, value: "(3,4,2)" }
 expectedFailures:
     js:
-        ref: "#2747"
-        reason: "an angle dropped because of a value is a warning, not an info"
+        ref: "#2747, #3949"
+        reason: "an angle dropped because of a value is a warning, not an info; no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
             - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
+            - 'no info at "center=\"($a,0)\""'
+            - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #4612, #4240"
-        reason: "no info where an input gives the only angle, and no warning for an angle written as a symbol"
+        ref: "#2962, #4612, #4240, #5180"
+        reason: "no info where an input gives the only angle, and no warning for an angle written as a symbol; no info at load where a reader could cause it"
         fails:
             - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'no warning at "<constrainToAngles>t</constrainToAngles>"'
+            - 'no info at "center=\"($a,0)\""'
 ```
 
 ```yaml case
@@ -1934,6 +1938,79 @@ steps:
       expect:
           renders:
               D: { coords: [3.4430487335085456, 2.744650346010859] }
+```
+
+```yaml case
+name: a constraint in a list of points holds each as it is dragged, a point written in it too
+doenetML: |
+    <graph><list name="pl" type="point"><constrainToGrid dx="2"/>(1.2,3.7) <point name="A">(4.6,2.1)</point></list></graph>
+    <graph><point name="E1" extend="$pl[1]"/><point name="E2" extend="$pl[2]"/></graph>
+    <p name="p">$pl | $pl.numItems</p>
+expect: { showsOf: [{ name: p, shows: "(2, 4), (4, 2) | 2" }] }
+steps:
+    - { do: drag, name: E1, to: [-3.2, 1.4], expect: { showsOf: [{ name: p, shows: "(-4, 1), (4, 2) | 2" }] } }
+    - { do: drag, name: E2, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(-4, 1), (6, -1) | 2" }] } }
+```
+
+```yaml case
+name: constraintUsed of an entry of a list says whether the list's constraint, or its point's own, applied to it
+doenetML: |
+    <list name="pl" type="point">(1,2) <point>(1.2,3.7)<constrainToGrid/></point></list><list name="pc" type="point">(1.2,2.7) <point>(8.1,4)</point><constrainToGrid/></list>
+    <p name="p">$pl[1].constraintUsed $pl[2].constraintUsed | $pc[1].constraintUsed $pc[2].constraintUsed</p>
+expect: { showsOf: [{ name: p, shows: "false true | true true" }] }
+expectedFailures:
+    cells:
+        ref: "#5309"
+        reason: "a blank for an entry written as text, and false where the list's constraint applied"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a constraint in a list of points reads the graph the list is in, as in a point
+doenetML: |
+    <graph xMin="-10" xMax="10" yMin="-10" yMax="10"><list name="pl" type="point"><constrainToGraph/>(20,3) (1,2)</list><point name="P">(20,3)<constrainToGraph/></point></graph>
+    <graph xMin="0" xMax="100" yMin="0" yMax="1">
+      <list name="pl2" type="point"><attractTo threshold="0.05" relativeToGraphScales><point>(50,0.5)</point></attractTo>(53,0.5) (50,0.6)</list>
+      <point name="Q1">(53,0.5)<attractTo threshold="0.05" relativeToGraphScales><point>(50,0.5)</point></attractTo></point>
+    </graph>
+    <p name="p"><boolean>$pl[1] = $P</boolean> <boolean>$pl[1].x < 20</boolean> $pl[2] | $pl2 $Q1</p>
+expect: { showsOf: [{ name: p, shows: "true true (1, 2) | (50, 0.5), (50, 0.6) (50, 0.5)" }] }
+expectedFailures:
+    cells:
+        ref: "#5314"
+        reason: "an attractTo holding a point, in a list, is an internal error"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-internal at "<list name=\"pl2\" type=\"point\"><attractTo threshold=\"0.05\" relativeToGraphScales><point>(50,0.5)</point></attractTo>(53,0.5) (50,0.6)</list>"'
+```
+
+```yaml case
+name: a point constrained to a list of points is at the nearest of them, and follows it; vectors of one dimension hold none
+doenetML: |
+    <graph><list name="pl" type="point">(1,2) <point name="A">(3,4)</point> (5,6)</list><polygon name="pg" vertices="$pl"/><point name="Q">(3.2,4.1)<constrainTo>$pl</constrainTo></point></graph>
+    <list name="vl" type="vector">(1) (2)</list><graph><point name="P">(3,4)<constrainTo>$vl</constrainTo></point></graph>
+    <p name="p">$Q | $pl | $pg.vertices | $P</p>
+expect: { showsOf: [{ name: p, shows: "(3, 4) | (1, 2), (3, 4), (5, 6) | (1, 2), (3, 4), (5, 6) | (3, 4)" }] }
+steps:
+    - { do: drag, name: pg, part: 2, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(5, 6) | (1, 2), (7, 8), (5, 6) | (1, 2), (7, 8), (5, 6) | (3, 4)" }] } }
+    - { do: drag, name: Q, to: [6.8, 8.3], expect: { showsOf: [{ name: p, shows: "(7, 8) | (1, 2), (7, 8), (5, 6) | (1, 2), (7, 8), (5, 6) | (3, 4)" }] } }
+```
+
+```yaml case
+name: an entry of a list with a constraint, by its index and extended, is where the constraint puts it, and a drag of the extend is constrained
+doenetML: |
+    <graph><list name="pl" type="point"><constrainToGrid/><point>(4.6,2.1)</point></list></graph><graph><point name="E" extend="$pl[1]"/></graph><p name="p">$pl | $pl[1] $pl[1].x | $E</p>
+expect: { showsOf: [{ name: p, shows: "(5, 2) | (5, 2) 5 | (5, 2)" }] }
+steps:
+    - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1) 7 | (7, -1)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5332"
+        reason: "neither the entry by its index nor the extend is constrained"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (drag): p shows"
 ```
 
 ### point.attraction: an attraction moves a point only when it is near

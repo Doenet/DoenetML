@@ -1078,7 +1078,8 @@ rounded up ends at `to` exactly.
 
 **Status.** Known violations: #2563 (a `<selectRandomNumbers>`'s parameters aren't checked; a
 selection whose parameters read nothing from the variant, or a `copy` with parameters of its own,
-fails when it is made, in some variants only; false errors).
+fails when it is made, in some variants only; false errors), #5296 (the cells core: no error
+for a `<selectRandomNumbers>` that another selection makes impossible).
 
 **Cases.**
 
@@ -1212,6 +1213,37 @@ expect:
         - { ref: "$c[5]", value: 1.4 }
         - { ref: "$d[1]", value: 1 }
         - { ref: "$d[5]", value: 1.4 }
+```
+
+```yaml case
+name: a selectRandomNumbers whose parameter another selection makes impossible is an error at the attribute, its pick a blank, after a reload too
+principle: DIAGNOSTICS-2.6
+doenetML: |
+    <setup><selectFromSequence name="sd" from="-1" to="-1"/></setup>
+    <p name="p"><selectRandomNumbers type="gaussian" standardDeviation="$sd"/></p><booleanInput name="b"/>
+expect:
+    showsOf: [{ name: p, shows: "＿ ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'standardDeviation="$sd"' }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: {} }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "＿ ⟦⟧" }] } }
+expectedFailures:
+    js:
+        ref: "#3918, #3938"
+        reason: "the error is at the tag, and the pick shows NaN"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 2 (reload): p shows'
+            - 'no error at "standardDeviation=\"$sd\""'
+            - 'unexpected error doenet-w0126 at "<selectRandomNumbers type=\"gaussian\" standardDeviation=\"$sd\"/>"'
+    cells:
+        ref: "#5296"
+        reason: "no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 2 (reload): p shows'
+            - 'no error at "standardDeviation=\"$sd\""'
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check
@@ -1407,6 +1439,42 @@ variants: [1, 2]
 expect:
     diagnostics:
         - { level: warning, marks: simplify="none", code: doenet-w0201 }
+```
+
+```yaml case
+name: a warning written in a case, a repeat's template or an option is there at load, once, and stays as the case is shown and hidden and the iterations come and go
+principle: [DIAGNOSTICS-1.1, DIAGNOSTICS-2.2]
+doenetML: |
+    <booleanInput name="b"/><mathInput name="n" prefill="0"/>
+    <p name="p"><conditionalContent><case condition="$b"><tally categories="1 1">1</tally></case></conditionalContent></p>
+    <p name="q"><repeatForSequence length="$n"><tally categories="2 2">2</tally></repeatForSequence></p>
+    <p name="r"><select><option><tally categories="3 3">3</tally></option></select></p>
+expect:
+    showsOf: [{ name: p, shows: "" }, { name: q, shows: "" }, { name: r, shows: "1, 1" }]
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
+        - { level: warning, marks: '<tally categories="1 1">1</tally>' }
+        - { level: warning, marks: '<tally categories="2 2">2</tally>' }
+        - { level: warning, marks: '<tally categories="3 3">3</tally>' }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1, 1" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "1, 1" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: q, shows: "" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "" }] } }
+expectedFailures:
+    js:
+        ref: "#2506, #3949"
+        reason: "a warning is there only once its content is made, and there is no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'after the load: no warning at "<tally categories=\"1 1\">1</tally>"'
+            - 'after the load: no warning at "<tally categories=\"2 2\">2</tally>"'
+            - 'after step 1 (setBoolean): no warning at "<tally categories=\"2 2\">2</tally>"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ---

@@ -117,7 +117,8 @@ it, written to a `<boolean>`); #3633 (the JavaScript core keeps a check in a
 boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math);
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
 following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
-input bound to a graph's bound, makes the bound `NaN`).
+input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no
+warning for an input bound to the radius of a circle that can never have one).
 
 **Cases.**
 
@@ -749,6 +750,34 @@ steps:
     - { do: typeMath, name: m, value: x, expect: { shows: "x [x] 2 [2]" } }
     - { do: typeMath, name: m, value: z, expect: { shows: "z [z] 2 [2]" } }
     - { do: typeMath, name: n, value: y, expect: { shows: "z [z] y [y]" } }
+```
+
+```yaml case
+name: a math input bound to the radius of a circle through points with letters for coordinates can never write, a warning at it, and an entry snaps back
+principle: circle.point-not-a-point
+doenetML: |
+    <graph><circle name="c" through="(a,b) (c,d)"/></graph><mathInput name="mi">$c.radius</mathInput><mathInput name="free"/>
+expect:
+    shows: "[graph] [] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi">$c.radius</mathInput>' }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { shows: "[graph] [] []" } }
+    - { do: typeMath, name: free, value: "1", expect: { shows: "[graph] [] [1]" } }
+expectedFailures:
+    js:
+        ref: "#3178, #5297"
+        reason: "no warning at the input, and a warning at the circle"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'unexpected warning doenet-w0027 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0035 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0035 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+    cells:
+        ref: "#5299"
+        reason: "no warning at the input"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
@@ -1929,7 +1958,8 @@ point turned 3D by a reader would leave its graph.
 **Related.** INTERACTION-1.1, INTERACTION-1.7, ACTIONS-1.4, DIAGNOSTICS-2.2.
 
 **Status.** Known violations: #4120 (on both cores, an `<updateValue>` that would change a
-dimension both written is a warning when clicked, not an error at load).
+dimension both written is a warning when clicked, not an error at load), #5322 (the cells core: a
+list of vectors written with `<vector>` tags drops their third components).
 
 **Cases.**
 
@@ -5164,6 +5194,78 @@ steps:
               - { name: pv, shows: "(4, 6, 7) (3, 5, 7)" }
 ```
 
+```yaml case
+name: a vector of three components with a symbol for its third keeps it when it is dragged, alone or written in a list
+doenetML: |
+    <graph><vector name="w">(1,2,pi)</vector><vector name="u" tail="(0,0,a)" head="(1,2,pi)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="v">(1,2,pi)</vector> <vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="T" extend="$vl[2]"/></graph>
+    <p name="p">$w.tail $w.head | $v.tail $v.head</p><p name="q">$u.tail $u.head | $t.tail $t.head</p>
+expect:
+    showsOf: [{ name: p, shows: "(0, 0, 0) (1, 2, \\pi) | (0, 0, 0) (1, 2, \\pi)" }, { name: q, shows: "(0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }]
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (1, 2, \\pi)" }] } }
+    - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (5, 6, \\pi)" }] } }
+    - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }] } }
+    - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (1, 1, a) (1, 2, \\pi)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5322"
+        reason: "the symbol is a number in the head, and a warning that the list drops the third component"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(1,2,pi)</vector> <vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+```
+
+```yaml case
+name: a vector of three components with symbols among them, written with its displacement, keeps them when an end is dragged, alone or written in a list
+principle: vector.drag
+doenetML: |
+    <graph><vector name="w" head="(1,2,pi)" displacement="(1,1,a)"/><vector name="u" tail="(0,0,a)" displacement="(1,2,pi)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="v" head="(1,2,pi)" displacement="(1,1,a)"/> <vector name="t" tail="(0,0,a)" displacement="(1,2,pi)"/></list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="T" extend="$vl[2]"/></graph>
+    <p name="p">$w.tail $w.head | $v.tail $v.head</p><p name="q">$u.tail $u.head | $t.tail $t.head</p>
+expect:
+    showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (1, 2, \\pi) | (0, 1, -a + \\pi) (1, 2, \\pi)" }, { name: q, shows: "(0, 0, a) (1, 2, a + \\pi) | (0, 0, a) (1, 2, a + \\pi)" }]
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (5, 6, \\pi) | (0, 1, -a + \\pi) (1, 2, \\pi)" }] } }
+    - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (5, 6, \\pi) | (0, 1, -a + \\pi) (5, 6, \\pi)" }] } }
+    - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (0, 0, a) (1, 2, a + \\pi)" }] } }
+    - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (1, 1, a) (1, 2, a + \\pi)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5322, #5326"
+        reason: "a symbol is a number in the head, with a warning that the list drops the third component, and the end not dragged follows the other"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\" head=\"(1,2,pi)\" displacement=\"(1,1,a)\"/> <vector name=\"t\" tail=\"(0,0,a)\" displacement=\"(1,2,pi)\"/></list>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): q shows"
+            - "after step 4 (drag): q shows"
+```
+
+```yaml case
+name: a vector of three components extending an entry written as text of a list of vectors keeps the third of each end, dragged by its tail, its head or whole
+doenetML: |
+    <graph><list name="vl" type="vector">(1,2,3) (4,5,6)</list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="W" extend="$vl[2]"/></graph>
+    <p name="p">$vl | $vl[1].tail $vl[1].head | $vl[2].tail $vl[2].head</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2, 3), (4, 5, 6) | (0, 0, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] }
+steps:
+    - { do: drag, name: V, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (4, 5, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] } }
+    - { do: drag, name: W, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (7, 8, 6)" }] } }
+    - { do: drag, name: V, part: whole, to: [[2, 2], [2, 3]], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (2, 2, 0) (2, 3, 3) | (0, 0, 0) (7, 8, 6)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4856"
+        reason: "a drag of a vector extending an entry written as text does nothing"
+        fails:
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
+```
+
 ### INTERACTION-1.2: a change travels back to what the author or reader set
 
 **Rule.** A change to a value computed from others is passed back, through each formula and
@@ -5216,6 +5318,8 @@ expect:
     shows: "[1] [2] [graph]"
     renders:
         P: { coords: [1, 2] }
+    diagnostics:
+        - { level: info, marks: '<point name="P">($x,$y)</point>' }
 steps:
     - do: typeMath
       name: x
@@ -5231,6 +5335,17 @@ steps:
           shows: "[5] [-6] [graph]"
           renders:
               P: { coords: [5, -6] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($x,$y)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($x,$y)</point>"'
 ```
 
 ```yaml case
@@ -5662,9 +5777,24 @@ steps:
 ```yaml case
 name: a point coordinate that is a formula of what an input holds follows an entry
 doenetML: <mathInput name="a" prefill="2"/><graph><point name="P" x="$a^2" y="1"/><point name="Q" x="$a" y="$a*3"/></graph>
-expect: { renders: { P: { coords: [4, 1] }, Q: { coords: [2, 6] } } }
+expect: { renders: { P: { coords: [4, 1] }, Q: { coords: [2, 6] } }, diagnostics: [{ level: info, marks: 'x="$a^2"' }, { level: info, marks: 'x="$a"' }, { level: info, marks: 'y="$a*3"' }] }
 steps:
     - { do: typeMath, name: a, value: "-1.5", expect: { renders: { P: { coords: [2.25, 1] }, Q: { coords: [-1.5, -4.5] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "x=\"$a^2\""'
+            - 'no info at "x=\"$a\""'
+            - 'no info at "y=\"$a*3\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"$a^2\""'
+            - 'no info at "x=\"$a\""'
+            - 'no info at "y=\"$a*3\""'
 ```
 
 ### INTERACTION-1.3: a formula runs backward in the common cases
@@ -6114,6 +6244,8 @@ expect:
     renders:
         original: { tail: [0, 0], head: [1, 3] }
         multiplied: { tail: [0, 0], head: [2, 6] }
+    diagnostics:
+        - { level: info, marks: 'head="($aFixed $original.head.x, $aFixed $original.head.y)"' }
 steps:
     - do: drag
       name: multiplied
@@ -6143,6 +6275,17 @@ steps:
           renders:
               original: { head: [-5, 1] }
               multiplied: { head: [5, -1] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
 ```
 
 ```yaml case
@@ -6191,19 +6334,27 @@ steps:
 name: a drag back through a product writes a decimal in the input, not a fraction
 doenetML: |
     <mathInput name="a" prefill="-3"/><mathInput name="b" prefill="2"/><mathInput name="c" prefill="1"/><graph><point name="P">($a<math extend="$b" fixed/>, -7)</point><point name="Q" x="2$c" y="1"/></graph><p name="p">$a|$b|$c</p>
-expect: { showsOf: [{ name: p, shows: "-3|2|1" }], renders: { P: { coords: [-6, -7] }, Q: { coords: [2, 1] } } }
+expect: { showsOf: [{ name: p, shows: "-3|2|1" }], renders: { P: { coords: [-6, -7] }, Q: { coords: [2, 1] } }, diagnostics: [{ level: info, marks: 'x="2$c"' }, { level: info, marks: '<point name="P">($a<math extend="$b" fixed/>, -7)</point>' }] }
 steps:
     - { do: drag, name: P, to: [5, 6], expect: { showsOf: [{ name: a, shows: "[2.5]" }, { name: p, shows: "2.5|2|1" }], renders: { P: { coords: [5, 6] } } } }
     - { do: drag, name: Q, to: [7, 1], expect: { showsOf: [{ name: c, shows: "[3.5]" }, { name: p, shows: "2.5|2|3.5" }], renders: { Q: { coords: [7, 1] } } } }
 expectedFailures:
     js:
-        ref: "#4351"
-        reason: "a fraction is written: 5/2"
+        ref: "#4351, #3949"
+        reason: "a fraction is written: 5/2; no info: a reader could leave something missing, and nothing says so at load"
         fails:
+            - 'no info at "x=\"2$c\""'
+            - 'no info at "<point name=\"P\">($a<math extend=\"$b\" fixed/>, -7)</point>"'
             - "after step 1 (drag): a shows"
             - "after step 1 (drag): p shows"
-            - "after step 2 (drag): c shows"
             - "after step 2 (drag): p shows"
+            - "after step 2 (drag): c shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"2$c\""'
+            - 'no info at "<point name=\"P\">($a<math extend=\"$b\" fixed/>, -7)</point>"'
 ```
 
 ```yaml case
@@ -6239,7 +6390,7 @@ steps:
 ```yaml case
 name: a point's coordinate written as a product, typed, keeps the kind of number typed, and dragged, writes a decimal
 doenetML: <mathInput name="f" prefill="1"/><graph><point name="P" x="2$f" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/><p name="p">$f</p>
-expect: { showsOf: [{ name: p, shows: "1" }], renders: { P: { coords: [2, 1] } } }
+expect: { showsOf: [{ name: p, shows: "1" }], renders: { P: { coords: [2, 1] } }, diagnostics: [{ level: info, marks: 'x="2$f"' }] }
 steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}" }], renders: { P: { coords: [5, 1] } } } }
     - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}" }] } }
@@ -6247,10 +6398,16 @@ steps:
     - { do: drag, name: P, to: [5, 1], expect: { showsOf: [{ name: p, shows: "2.5" }], renders: { P: { coords: [5, 1] } } } }
 expectedFailures:
     js:
-        ref: "#4351"
-        reason: "a drag writes a fraction"
+        ref: "#4351, #3949"
+        reason: "a drag writes a fraction; no info: a reader could leave something missing, and nothing says so at load"
         fails:
+            - 'no info at "x=\"2$f\""'
             - "after step 4 (drag): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"2$f\""'
 ```
 
 ```yaml case
@@ -6808,6 +6965,9 @@ expect:
     renders:
         P: { coords: [9, 2] }
         Q: { coords: [-6, -7] }
+    diagnostics:
+        - { level: info, marks: '<point name="P">($x^2,$y)</point>' }
+        - { level: info, marks: '<point name="Q">($a$b, -7)</point>' }
 steps:
     - do: drag
       name: P
@@ -6823,6 +6983,19 @@ steps:
           shows: "[3] [6] [-3] [2] [graph]"
           renders:
               Q: { coords: [-6, 6] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
+            - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
+            - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
 ```
 
 ```yaml case
@@ -7015,12 +7188,14 @@ follows.
 |---|---|
 | `<number name="a">1</number><graph><point name="P">($a,$a)</point></graph>` | drag `P` to (3, 5): `3 [graph]` |
 | `<number name="a">1</number><math name="m">($a,$a)</math><mathInput name="mi">$m</mathInput>` | type `(3,5)` in `mi`: `3 (3,3) [(3,3)]` |
+| `<graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>` | drag the corner at (3, 3) to (5, 4): a square from (0, 0), of side 5 or 4 (rectangle.drag) |
 
 **Exceptions.** A whole object whose points' writes disagree: INTERACTION-1.4.
 
 **Related.** INTERACTION-1.3, INTERACTION-1.4.
 
-**Status.** Holds.
+**Status.** Known violation: #5285 (both cores: a square dragged by a corner moves the opposite
+corner).
 
 **Cases.**
 
@@ -7548,7 +7723,8 @@ directly.
 
 **Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
 drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886 (the
-cells core refuses a drag of a shape with a coordinate that can't move).
+cells core refuses a drag of a shape with a coordinate that can't move), #5330 (the cells core: a
+vector of three components with a symbol in an end moves when it is dragged whole).
 
 **Cases.**
 
@@ -8564,6 +8740,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\frac{1}{3} 0 0 0" }
+    diagnostics:
+        - { level: info, marks: 'vertices="($x,1) (2$x,3) (5,5)"' }
+        - { level: info, marks: 'vertices="($x,1) (2$x,3) (5,5)"' }
 steps:
     - do: drag
       name: pg
@@ -8583,6 +8762,17 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "2 1 1 1" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "vertices=\"($x,1) (2$x,3) (5,5)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "vertices=\"($x,1) (2$x,3) (5,5)\""'
 ```
 
 ```yaml case
@@ -9180,10 +9370,23 @@ expectedFailures:
 name: a vector whose head and displacement read one value doesn't move when dragged whole, and its head is dragged alone
 doenetML: |
     <mathInput name="mi" prefill="(3,4)"/><graph><vector name="v" head="$mi" displacement="$mi"/></graph>
-expect: { renders: { v: { tail: [0, 0], head: [3, 4] } } }
+expect: { renders: { v: { tail: [0, 0], head: [3, 4] } }, diagnostics: [{ level: info, marks: 'head="$mi"' }, { level: info, marks: 'displacement="$mi"' }] }
 steps:
     - { do: drag, name: v, part: whole, to: [[1, 1], [4, 5]], expect: { renders: { v: { tail: [0, 0], head: [3, 4] } } } }
     - { do: drag, name: v, part: head, to: [5, 6], expect: { renders: { v: { tail: [0, 0], head: [5, 6] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "head=\"$mi\""'
+            - 'no info at "displacement=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "head=\"$mi\""'
+            - 'no info at "displacement=\"$mi\""'
 ```
 
 ```yaml case
@@ -9245,6 +9448,28 @@ expectedFailures:
             - "after step 2 (drag): renders p: vertices"
             - "after step 3 (drag): renders c: center"
             - "after step 4 (drag): renders t: vertices"
+```
+
+```yaml case
+name: a whole vector with a symbol for a component of an end doesn't move, in two components or three, alone or written in a list
+doenetML: |
+    <graph><vector name="u" tail="(0,a)" head="(1,2)"/><vector name="v" tail="(0,0,a)" head="(1,2,pi)"/><vector name="free" tail="(0,0,1)" head="(1,2,3)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="T" extend="$vl[1]"/></graph>
+    <p name="p">$u.tail $u.head | $v.tail $v.head | $t.tail $t.head | $free.tail $free.head</p>
+expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] }
+steps:
+    - { do: drag, name: v, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: T, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: free, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (2, 2, 1) (3, 4, 3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5330, #5322"
+        reason: "a vector of three components moves, and the list warns that it drops the third"
+        fails:
+            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
@@ -9490,8 +9715,8 @@ child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the ac
   of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2); a
   move that would leave a value that isn't a number, or that a `rigid` shape's attributes and
   constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is written from its
-  own displacement, which is always the origin; a line written as an equation no constant of which can
-  take the drag (line.drag). Otherwise the object moves. Where it lands may be
+  own displacement, which is always the origin; a line written as an equation whose constant can't take
+  the drag, as when it is fixed (line.drag). Otherwise the object moves. Where it lands may be
   left unspecified, as for a vector written from its own displacement (vector.drag).
 
 **Examples.**

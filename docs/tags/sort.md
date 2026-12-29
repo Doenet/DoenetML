@@ -257,6 +257,26 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"nope\""'
 ```
 
+```yaml case
+name: lists of points and of vectors sort as their points and vectors do, and text beside them is read as a point
+doenetML: |
+    <list name="pl" type="point">(3,1) (1,2) (2,0)</list>
+    <list name="vl" type="vector"><vector tail="(5,6)" head="(7,9)"/><vector tail="(1,1)" head="(2,0)"/><vector tail="(3,0)" head="(3,5)"/></list>
+    <p name="a"><sort>$pl</sort> | <sort sortByComponent="2">$pl</sort> | <sort sortByProp="y">$pl</sort> | <sort>$pl (0,5) <point>(2.5,1)</point></sort> | <sortIndices>$pl</sortIndices></p>
+    <p name="b"><sort>$vl</sort></p><p name="c"><sort sortVectorsBy="tail">$vl</sort> | <sort sortVectorsBy="tail" sortByComponent="2">$vl</sort></p>
+expect:
+    showsOf:
+        - { name: a, shows: "(1, 2), (2, 0), (3, 1) | (2, 0), (3, 1), (1, 2) | (2, 0), (3, 1), (1, 2) | (0, 5), (1, 2), (2, 0), (2.5, 1), (3, 1) | 2, 3, 1" }
+        - { name: b, shows: "(0, 5), (1, -1), (2, 3)" }
+        - { name: c, shows: "(1, -1), (0, 5), (2, 3) | (0, 5), (1, -1), (2, 3)" }
+expectedFailures:
+    cells:
+        ref: "#5315"
+        reason: "a list of vectors is sorted by displacement"
+        fails:
+            - "after the load: c shows"
+```
+
 ## As the document runs
 
 ### sort.follows: a sort sorts again when an item changes, and when it has more or fewer items

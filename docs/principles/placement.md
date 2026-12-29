@@ -51,7 +51,8 @@ is its content, with or without commas.
 
 **Related.** PLACEMENT-1.2, PLACEMENT-1.4, LISTS-1.1, LISTS-2.4, LISTS-2.5, VALUES-1.1.
 
-**Status.** Known violation: #2747 (`asList` makes a `<group>` in a `<math>` a list).
+**Status.** Known violations: #2747 (`asList` makes a `<group>` in a `<math>` a list), #5318 (the
+cells core: a `<module>` in a `<math>` is a blank).
 
 **Cases.**
 
@@ -156,13 +157,41 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & \operatorname{xy} \ 2 & \operatorname{xy} \end{bmatrix}' }] }
 ```
 
+```yaml case
+name: a module in a math is what it holds, written there or by reference
+doenetML: <setup><module name="m"><math>1</math></module></setup><p name="p"><math><module><math>1</math></module> + 2</math> <math>$m + 3</math></p>
+expect: { showsOf: [{ name: p, shows: "1 + 2 1 + 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5318"
+        reason: "a module is a blank in a math, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected warning doenet-w0203 at "<module><math>1</math></module>"'
+            - 'unexpected warning doenet-w0203 at "$m"'
+```
+
+```yaml case
+principle: PLACEMENT-1.4
+name: in a list, a setup adds nothing, and a sort, a shuffle or a repeat its items
+doenetML: <p name="q"><list type="number"><setup><number name="m">3</number></setup>1 2</list> | <list type="number"><sort>3 1 2</sort> 5</list> | <list type="number"><shuffle>4 4 4</shuffle> 6</list> | <list type="number"><repeat for="1 2" valueName="v">$v</repeat> 7</list></p>
+expect: { showsOf: [{ name: q, shows: "1, 2 | 1, 2, 3, 5 | 4, 4, 4, 6 | 1, 2, 7" }] }
+```
+
+```yaml case
+name: the points of an intersection are drawn in the graph it is written in, and a split's pieces are texts in the paragraph
+doenetML: <graph><line name="l1">y=x</line><line name="l2">y=-x</line><intersection name="i">$l1 $l2</intersection></graph><p name="p"><split name="s">a b</split></p><p name="q">$i[1] $s[1]</p>
+expect: { shows: "[graph: line, line, point] a, , b (0, 0) a" }
+```
+
 ### PLACEMENT-1.2: a `<group>` is its children
 
 **Rule.** A `<group>` shows what is written in it, in its place, and adds nothing of its own:
 no box, no line, no value but its content. `rendered="false"` withholds its children while it
 holds; when it no longer does, they come back as they were, with what the reader entered in them.
 An `extend` of a group shows the same children again, and children written inside the extend come
-after them.
+after them. A `rendered` written on the extend is the extend's own (REFERENCES-1.5), and withholds
+both.
 
 **Examples.**
 | Written | Result |
@@ -179,7 +208,8 @@ after them.
 
 **Related.** PLACEMENT-1.1, PLACEMENT-1.3, LISTS-2.4, REFERENCES-1.6, SAVING-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #5294 (both cores: `rendered` written on an extend withholds only what is
+written in it, or isn't read).
 
 **Cases.**
 
@@ -338,6 +368,29 @@ expectedFailures:
         reason: "the award gives no credit"
         fails:
             - 'after step 2 (submit): p shows'
+```
+
+```yaml case
+name: a rendered written on an extend of a group is the extend's own, and withholds what is written in the extend too
+principle: REFERENCES-1.5
+doenetML: |
+    <group name="g"><text>a</text></group><group name="h" rendered="false"><text>b</text></group>
+    <p name="p">[<group extend="$h" rendered="true"/>]</p><p name="q">[<group extend="$h"/>]</p><p name="r">[<group extend="$g" rendered="false"><text>x</text></group>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[b]" }, { name: q, shows: "[]" }, { name: r, shows: "[]" }]
+expectedFailures:
+    js:
+        ref: "#5294"
+        reason: "only what is written in the extend is withheld"
+        fails:
+            - 'after the load: r shows'
+    cells:
+        ref: "#5294"
+        reason: "rendered isn't read on the extend, and one with a child in it is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'after the load: unexpected error cells-banned at "<group extend=\"$g\" rendered=\"false\"><text>x</text></group>"'
 ```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
@@ -599,6 +652,18 @@ expectedFailures:
         reason: "an undeclared attribute has no error box"
         fails:
             - 'after the load: sh shows'
+```
+
+```yaml case
+name: a module's attribute named like a number's display setting is its own, set by a copy, and an error on an extend
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><module name="m"><moduleAttributes><text name="displayDigits">hi</text></moduleAttributes><text>$displayDigits</text></module></setup>
+    <p name="p">[<module extend="$m" displayDigits="bye"/>]</p><p name="q">[<module copy="$m" displayDigits="bye"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[bye]" }]
+    diagnostics:
+        - { level: error, marks: '<module extend="$m" displayDigits="bye"/>', quotes: ['displayDigits'] }
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown

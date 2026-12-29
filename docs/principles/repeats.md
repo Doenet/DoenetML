@@ -266,6 +266,32 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0104 at "$i"'
 ```
 
+```yaml case
+name: a repeat's value and index of one name are an error at the attribute, in a case never shown too, and names that differ in letter case are two
+principle: [DIAGNOSTICS-1.1, NAMES-1.1]
+doenetML: |
+    <p name="p"><repeat for="a b" valueName="v" indexName="v"><text>$v</text></repeat></p>
+    <conditionalContent condition="false"><repeatForSequence length="2" valueName="j" indexName="j"><number>$j</number></repeatForSequence></conditionalContent>
+    <p name="q"><repeatForSequence from="5" to="6" valueName="Q" indexName="q"><number>$q</number></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "a, b ⟦⟧" }, { name: q, shows: "1, 2" }]
+    diagnostics:
+        - { level: error, marks: 'indexName="v"' }
+        - { level: error, marks: 'indexName="j"' }
+expectedFailures:
+    js:
+        ref: "#3189"
+        reason: "a warning at the repeat, then an error at each reference to the name"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "indexName=\"v\""'
+            - 'after the load: no error at "indexName=\"j\""'
+            - 'after the load: unexpected error doenet-e0105 at "$v"'
+            - 'after the load: unexpected error doenet-e0105 at "$j"'
+            - 'after the load: unexpected warning doenet-w0189 at "<repeat for=\"a b\" valueName=\"v\" indexName=\"v\"><text>$v</text></repeat>"'
+            - 'after the load: unexpected warning doenet-w0189 at "<repeatForSequence length=\"2\" valueName=\"j\" indexName=\"j\"><number>$j</number></repeatForSequence>"'
+```
+
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
 
 **Rule.** An index after a repeat selects an iteration, and a name after that reaches what is

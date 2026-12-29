@@ -265,6 +265,19 @@ expect: { shows: "ab 0 c1, 1, 1d 3 e1, 1f 2" }
 ```
 
 ```yaml case
+name: a numToSelect written as a number that isn't whole doesn't stop the count of variants, with no diagnostic
+principle: CHOICES-2.10
+doenetML: <p><selectFromSequence from="1" to="1" withReplacement numToSelect="2.5"/></p>
+expect: { shows: "1, 1, 1" }
+expectedFailures:
+    js:
+        ref: "#3888"
+        reason: "an info that its variants can't be counted"
+        fails:
+            - 'after the load: unexpected info doenet-i0022 at "<selectFromSequence from=\"1\" to=\"1\" withReplacement numToSelect=\"2.5\"/>"'
+```
+
+```yaml case
 principle: ANSWERS-1.1
 name: an award that is one of two values selected gives credit for that one, a number, a math or a letter, and not for the other
 doenetML: |

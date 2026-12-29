@@ -30,8 +30,9 @@ it nor the tail and the head together give it. So `<vector/>` goes from (0, 0) t
 the head is ignored, with a warning at `head` (DIAGNOSTICS-2.2). When what is written gives
 different numbers of coordinates (`tail="(3,4,5)"` with `head="(1,2)"`), the vector has no value,
 with an error at the vector that names both, as attributes that contradict each other can't be used
-(DIAGNOSTICS-2.8), or a warning there where one of the two is its content. One part may be written
-from another of the vector's own (`head="$(v.tail)"`): it is that part, and follows it.
+(DIAGNOSTICS-2.8), or a warning there where one of the two is its content. A part read from what a
+reader enters has an info at its attribute, at load (DIAGNOSTICS-2.9). One part may be written from
+another of the vector's own (`head="$(v.tail)"`): it is that part, and follows it.
 
 ```yaml case
 name: nothing written is from the origin to (1,0)
@@ -2385,6 +2386,22 @@ steps:
     - { do: drag, name: v, part: whole, to: [[4, 1], [5, 3]], expect: { showsOf: [{ name: p, shows: "(4,1); (4,1); (8,2)" }] } }
 ```
 
+```yaml case
+name: a head dragged alone keeps the tail of a vector of three components too, written with its head and displacement
+doenetML: <graph><vector name="v" head="(1,2,3)" displacement="(1,1,1)"/><vector name="w" tail="(0,0,1)" displacement="(1,2,3)"/></graph><p name="p">$v.tail $v.head</p><p name="q">$w.tail $w.head</p>
+expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (1, 2, 3)" }, { name: q, shows: "(0, 0, 1) (1, 2, 4)" }] }
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: q, shows: "(0, 0, 1) (5, 6, 4)" }] } }
+    - { do: drag, name: v, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (5, 6, 3)" }] } }
+    - { do: drag, name: v, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(1, 1, 2) (5, 6, 3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5326"
+        reason: "the tail follows the head"
+        fails:
+            - "after step 2 (drag): p shows"
+```
+
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end
 
 **Statement.** `draggable="false"` refuses the reader's drag of the whole vector, and
@@ -2841,6 +2858,9 @@ expect:
     references:
         - { ref: $v.x, value: -2 }
         - { ref: $v.y, value: 2 }
+    diagnostics:
+        - { level: info, marks: 'tail="(3,$b)"' }
+        - { level: info, marks: 'head="($a,4)"' }
 steps:
     - do: typeMath
       name: a
@@ -2856,6 +2876,19 @@ steps:
           references:
               - { ref: $v.x, value: 4 }
               - { ref: $v.y, value: 5 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "tail=\"(3,$b)\""'
+            - 'no info at "head=\"($a,4)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "tail=\"(3,$b)\""'
+            - 'no info at "head=\"($a,4)\""'
 ```
 
 ```yaml case
@@ -2871,6 +2904,25 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0106 at "$v.value[2]"'
             - 'after the load: unexpected error doenet-e0106 at "$w.value[2]"'
+```
+
+```yaml case
+name: an index past the last component of a head written in two is an error
+doenetML: <vector name="v" head="(1,2)"/><p name="q">$v.head[3]</p><p name="r">$v.head[2]</p>
+expect: { showsOf: [{ name: q, shows: "⟦⟧" }, { name: r, shows: "2" }], diagnostics: [{ level: error, marks: "$v.head[3]" }] }
+expectedFailures:
+    js:
+        ref: "#5333"
+        reason: "a blank, with no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - 'no error at "$v.head[3]"'
+    cells:
+        ref: "#5333"
+        reason: "a blank, with no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - 'no error at "$v.head[3]"'
 ```
 
 ## Its value

@@ -1136,6 +1136,22 @@ expectedFailures:
             - 'no info at "domain=\"$i\""'
 ```
 
+```yaml case
+name: a domain closed by a brace is an error, and the function is defined everywhere
+doenetML: <function name="f" domain="[0,2}">x^2</function><p name="p">$$f(-1)</p>
+expect:
+    showsOf: [{ name: p, shows: "1" }]
+    diagnostics:
+        - { level: error, marks: 'domain="[0,2}"' }
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "a warning, not an error"
+        fails:
+            - 'after the load: no error at "domain=\"[0,2}\""'
+            - 'after the load: unexpected warning doenet-w0039 at "domain=\"[0,2}\""'
+```
+
 ## Drawing
 
 ### function.graph: in a graph a function is drawn as a curve, in its style, with its label
@@ -1915,6 +1931,29 @@ expectedFailures:
             - 'after the load: no error at "minima=\"(,) (2,3)\""'
             - 'after the load: no error at "extrema=\"(,)\""'
             - 'after the load: no error at "through=\"(,) (1,2)\""'
+```
+
+```yaml case
+name: a through point whose coordinate an input gives is an info at load, and the function goes through it once it is a number
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="a" prefill="0"/><function name="f" through="($a,1) (2,3)"/><p name="p">$$f(5)</p>
+expect:
+    diagnostics:
+        - { level: info, marks: 'through="($a,1) (2,3)"' }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: { showsOf: [{ name: p, shows: "9" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load, only one at the function while the coordinate isn't a number"
+        fails:
+            - 'no info at "through=\"($a,1) (2,3)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"($a,1) (2,3)\""'
 ```
 
 ### function.same-x: two of its points at one `x` make it no function, a blank everywhere

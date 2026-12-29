@@ -82,11 +82,11 @@ expectedFailures:
 point in it: its `x` is put into the interval (the nearest end when it is outside), then its `y`
 between the two functions' values at that `x` (the nearer of them when it is outside). With
 `flipFunctions`, `y` is put into the interval and `x` between the functions' values at that `y`. A
-point inside stays where it is, and one with a coordinate that isn't a number keeps its coordinates. A
-drag rests where the constraint puts the drop point
-(point.drag-constrained), and a reload restores it (SAVING-2.1). The constraint follows what the
-region is written from: `boundaryValues` from an input move the interval, and the point with it when
-it would be outside.
+point inside stays where it is, and one with a coordinate that isn't a number keeps its coordinates.
+A drag rests where the constraint puts the drop point (point.drag-constrained), and a reload
+restores it (SAVING-2.1). The constraint follows what the region is written from: `boundaryValues`
+from an input move the interval, and the point with it when it would be outside. While one of them
+is a blank, the region holds no point: one constrained to it stays where it was put.
 
 ```yaml case
 principle: SAVING-2.1
@@ -205,6 +205,31 @@ expectedFailures:
             - "after the load: $B is"
 ```
 
+```yaml case
+name: while a boundary is blank, a region holds no point
+doenetML: |
+    <mathInput name="b" prefill="4"/><setup><function name="f">x</function></setup>
+    <graph><regionBetweenCurves name="r" boundaryValues="1 $b">$f <function>0</function></regionBetweenCurves><regionBetweenCurveXAxis name="s" boundaryValues="1 $b" function="$f"/><point name="P">(0,5)<constrainTo>$r</constrainTo></point><point name="Q">(0,5)<constrainTo>$s</constrainTo></point></graph>
+expect:
+    renders: { P: { coords: [1, 1] }, Q: { coords: [1, 1] } }
+    diagnostics: [{ level: info, marks: 'boundaryValues="1 $b"' }, { level: info, marks: 'boundaryValues="1 $b"' }]
+steps:
+    - { do: typeMath, name: b, value: "", expect: { renders: { P: { coords: [0, 5] }, Q: { coords: [0, 5] } } } }
+    - { do: drag, name: P, to: [-6, 3], expect: { renders: { P: { coords: [-6, 3] } } } }
+    - { do: typeMath, name: b, value: "3", expect: { renders: { P: { coords: [1, 1] }, Q: { coords: [1, 1] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "boundaryValues=\"1 $b\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "boundaryValues=\"1 $b\""'
+```
+
 ### regionBetweenCurves.boundary-input: an input bound to `boundaryValues` sets them
 
 **Statement.** `boundaryValues` is a list: a list input bound to it shows the two values, and two
@@ -248,13 +273,15 @@ steps:
 
 ## Diagnostics
 
-### regionBetweenCurves.diagnostics: too few functions, extra ones, and a region outside a graph are warnings; `boundaryValues` that aren't two numbers an error
+### regionBetweenCurves.diagnostics: too few functions, extra ones, and a region in a paragraph are warnings; `boundaryValues` that aren't two numbers an error
 
 **Statement.** A region needs two functions as its content: with fewer, there is no region, a point
-constrained to it stays where it is, and there is a warning at the region (DIAGNOSTICS-2.1). Functions
-past the second are ignored, with a warning at each. `boundaryValues` that isn't two numbers (`3`,
-`1 2 3`, `a 2`) is an error at the attribute, read as not written (DIAGNOSTICS-2.8), and written empty
-it is read as not written, with a warning. Outside a graph a region shows nothing, with a warning at it.
+constrained to it stays where it is, and there is a warning at the region (DIAGNOSTICS-2.1).
+Functions past the second are ignored, with a warning at each. `boundaryValues` that isn't two
+numbers (`3`, `1 2 3`, `a 2`) is an error at the attribute, read as not written (DIAGNOSTICS-2.8),
+and written empty it is read as not written, with a warning. Outside a graph a region shows nothing:
+in a paragraph with a warning at it, and at the document's top level with no diagnostic, as for the
+other shapes (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: fewer than two functions is a warning at the region
@@ -299,10 +326,11 @@ expectedFailures:
 ```
 
 ```yaml case
-name: outside a graph a region shows nothing, with a warning at it
+name: outside a graph a region shows nothing, with a warning at it in a paragraph, and none at the top level
 principle: DIAGNOSTICS-2.1
 doenetML: |
     <setup><function name="f">x</function></setup>
+    <regionBetweenCurveXAxis function="$f"/><regionBetweenCurves>$f <function>2</function></regionBetweenCurves>
     <p name="p">a <regionBetweenCurveXAxis name="reg" function="$f"/> b <regionBetweenCurves>$f <function>1</function></regionBetweenCurves> c</p>
 expect:
     showsOf: [{ name: p, shows: "a b c" }]

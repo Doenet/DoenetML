@@ -19,17 +19,18 @@ check is a reference's exact `value`, written at the end of the document without
 
 ### polygon.vertices: a polygon is drawn through its `vertices`, in the order written, and closed
 
-**Statement.** `vertices` lists a polygon's vertices as points, separated by spaces or by commas.
-In a graph the polygon is drawn through them in the order written, with a side from the last back
-to the first, and a handle at each vertex. A vertex may be a reference to a point, which it then is
+**Statement.** `vertices` lists a polygon's vertices as points, separated by spaces or by commas. In
+a graph the polygon is drawn through them in the order written, with a side from the last back to
+the first, and a handle at each vertex. A vertex may be a reference to a point, which it then is
 (ATTRIBUTES-1.2: a drag of the vertex moves the point, INTERACTION-1.2), or a vertex of another
-polygon; a list of points written as `vertices` gives one vertex per entry (LISTS-2.2). With
-nothing else written, a polygon isn't filled, has no label, and a reader can drag it whole and by
-each vertex. An empty `vertices` (`vertices=""`) is a list of no points, a value a polygon takes,
-with no diagnostic: the polygon has no vertices, as with none written (polygon.properties). Outside
-a graph a polygon draws nothing, and its properties can still be read: at
-the document's top level with no diagnostic, and in a paragraph with a warning that it does
-nothing there (DIAGNOSTICS-2.1, whose cases have shapes among them).
+polygon; a list of points written as `vertices` gives one vertex per entry (LISTS-2.2). One read
+from what a reader enters has an info at `vertices`, at load (DIAGNOSTICS-2.9). With nothing else
+written, a polygon isn't filled, has no label, and a reader can drag it whole and by each vertex. An
+empty `vertices` (`vertices=""`) is a list of no points, a value a polygon takes, with no
+diagnostic: the polygon has no vertices, as with none written (polygon.properties). Outside a graph
+a polygon draws nothing, and its properties can still be read: at the document's top level with no
+diagnostic, and in a paragraph with a warning that it does nothing there (DIAGNOSTICS-2.1, whose
+cases have shapes among them).
 
 ```yaml case
 name: a polygon through three vertices
@@ -260,6 +261,8 @@ expect:
         - { ref: $g1.pg.numVertices, value: 3 }
         - { ref: $g2.pg.numVertices, value: 3 }
         - { ref: $g3.pg.numVertices, value: 3 }
+    diagnostics:
+        - { level: info, marks: 'vertices="(1,2) ($mi,7) (3,-5)"' }
 steps:
     - do: typeMath
       name: mi
@@ -275,12 +278,18 @@ steps:
               g3.pg: { vertices: [[1, 2], [-2, 7], [3, -5]] }
 expectedFailures:
     js:
-        ref: "#4408"
-        reason: "the vertex with a blank coordinate is given with both coordinates null"
+        ref: "#4408, #3949"
+        reason: "the vertex with a blank coordinate is given with both coordinates null; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: renders g1.pg: vertices"
             - "after the load: renders g2.pg: vertices"
             - "after the load: renders g3.pg: vertices"
+            - 'no info at "vertices=\"(1,2) ($mi,7) (3,-5)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "vertices=\"(1,2) ($mi,7) (3,-5)\""'
 ```
 
 ```yaml case

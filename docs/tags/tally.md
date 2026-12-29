@@ -163,7 +163,8 @@ steps:
 
 **Statement.** With `categories`, the tally gives, for each category in the order written, how many
 items are equal to it, `0` for one no item equals. A category named twice is counted in each of its
-places, the same, and is a warning at the tally. An item equal to no category isn't counted, and
+places, the same, and is a warning at the tally, or, where a value a reader enters or chooses could
+name one twice, an info there, at load (DIAGNOSTICS-2.9). An item equal to no category isn't counted, and
 is an info at the tally (DIAGNOSTICS-2.2): `NaN` is equal to no category, a category `NaN` included
 (LISTS-2.5). `categories=""`, an empty list, could only give an
 empty tally, so it is an invalid value: an error at the attribute, and the tally counts as if
@@ -302,6 +303,30 @@ steps:
               - { level: info, marks: '<tally categories="$c">xy</tally>', code: doenet-i0050 }
               - { level: warning, marks: '<tally categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
               - { level: warning, marks: '<tally type="math" categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
+```
+
+```yaml case
+name: a category from an input, which may name one twice, is an info at load
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="a" prefill="2"/><p name="p"><tally categories="1 $a">1 1</tally></p>
+expect:
+    showsOf: [{ name: p, shows: "2, 0" }]
+    diagnostics:
+        - { level: info, marks: '<tally categories="1 $a">1 1</tally>' }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: { showsOf: [{ name: p, shows: "2, 2" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<tally categories=\"1 $a\">1 1</tally>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<tally categories=\"1 $a\">1 1</tally>"'
 ```
 
 ## As the document runs

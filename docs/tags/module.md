@@ -157,6 +157,9 @@ doenetML: <module name="m"><moduleAttributes><math name="x">3</math><math name="
 expect:
     shows: "[graph] [3] [7] [-7] [graph] [7]"
     renders: { m.p: { coords: [3, 5] }, m2.p: { coords: [7, -7] } }
+    diagnostics:
+        - { level: info, marks: 'x="$px"' }
+        - { level: info, marks: 'y="$py"' }
 steps:
     - do: typeMath
       name: m.x2
@@ -194,6 +197,19 @@ steps:
       expect:
           shows: "[graph] [-8] [6] [-10] [graph] [6]"
           renders: { m.p: { coords: [-8, 9] }, m2.p: { coords: [6, -10] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "x=\"$px\""'
+            - 'no info at "y=\"$py\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"$px\""'
+            - 'no info at "y=\"$py\""'
 ```
 
 ```yaml case

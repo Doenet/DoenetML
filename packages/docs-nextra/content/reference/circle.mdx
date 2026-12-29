@@ -211,6 +211,8 @@ restricting the movement of the `<circle>{:dn}` to a grid.
 expect:
     renders:
         circle1: { center: [0, 0], radius: null }
+    diagnostics:
+        - { level: info, marks: 'radius="$r"' }
 steps:
     - do: typeMath
       name: r

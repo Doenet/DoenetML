@@ -1191,12 +1191,29 @@ doenetML: |
       </choiceInput>
     </answer>
     <div>$ans.feedbacks | $ans.creditAchieved</div>
-expect: { shows: "[answer] | 0" }
+expect: { shows: "[answer] ⟦⟧ | 0", diagnostics: [{ level: error, marks: 'credit="-1"' }] }
 steps:
     - { do: choose, name: ci, text: cat, expect: {} }
-    - { do: submit, name: ans, expect: { shows: "[answer] meow | 0.5" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] ⟦⟧ meow | 0.5" } }
     - { do: choose, name: ci, text: dog, expect: {} }
-    - { do: submit, name: ans, expect: { shows: "[answer] grr | 0" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] ⟦⟧ grr | 0" } }
+expectedFailures:
+    js:
+        ref: "#5284"
+        reason: "no error at a credit out of range"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+            - 'no error at "credit=\"-1\""'
+    cells:
+        ref: "#5284"
+        reason: "no error at a credit out of range"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+            - 'no error at "credit=\"-1\""'
 ```
 
 ```yaml case

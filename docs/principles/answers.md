@@ -4929,6 +4929,41 @@ expectedFailures:
             - 'after step 1 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
 ```
 
+```yaml case
+name: a referencesAreResponses written with no $ is an error at it, and the answer works as if it weren't written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <mathInput name="n1"/> <mathInput name="n2"/> <answer name="a"><award referencesAreResponses="n1 n2"><when>$n1+$n2=3</when></award></answer> <p name="p">$a.creditAchieved</p>
+expect:
+    shows: "[] [] [answer] ⟦⟧ 0"
+    diagnostics:
+        - { level: error, marks: 'referencesAreResponses="n1 n2"' }
+steps:
+    - { do: typeMath, name: n1, value: "1", expect: {} }
+    - { do: typeMath, name: n2, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "referencesAreResponses=\"n1 n2\""'
+            - 'unexpected warning doenet-w0077 at "referencesAreResponses=\"n1 n2\""'
+    cells:
+        ref: "#5234"
+        reason: "the answer is refused, an error box in its place"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "referencesAreResponses=\"n1 n2\""'
+            - 'after step 1 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
+            - 'after step 2 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
+            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that'
+```
+
 ### ANSWERS-2.2: an award or a choice can only be copied
 
 **Rule.** An `<award>` records the submissions of the answer holding it, and a `<choice>` those
@@ -5213,27 +5248,34 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an award that reads an input written in an answer in a case is copied into that answer, shown or not, with no diagnostic
+name: an award that reads an input written in an answer in a case is copied into that answer, shown or not, with an info at the award's reference
 doenetML: |
     <booleanInput name="b"/>
     <award name="aw"><when>$mi = x</when></award>
     <conditionalContent><case condition="$b"><answer name="ans"><mathInput name="mi"/><award copy="$aw"/></answer><p name="p">$ans.creditAchieved</p></case></conditionalContent>
-expect: { shows: "[false]" }
+expect: { shows: "[false]", diagnostics: [{ level: info, marks: '$mi' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "0" }] } }
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1" }] } }
 expectedFailures:
-    cells:
-        ref: "#5078"
-        reason: "an award reading an input written in a case is refused, and the answer copying it"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: shows'
+            - 'no info at "$mi"'
+    cells:
+        ref: "#5078, #5180"
+        reason: "an award reading an input written in a case is refused, and the answer copying it; no info at load where a reader could cause it"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$mi"'
+            - 'after step 1 (setBoolean): no info at "$mi"'
             - 'after the load: unexpected error cells-unsupported at "<when>$mi = x</when>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
-            - 'after step 1 (setBoolean): p shows'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<when>$mi = x</when>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
+            - "after step 1 (setBoolean): p shows"
             - 'after step 2 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 

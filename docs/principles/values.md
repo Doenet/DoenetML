@@ -1600,15 +1600,27 @@ name: a point, a vector and a shape made from a blank entry of a list are blanks
 doenetML: |
     <mathInput name="mi"/><setup><list name="l">$mi (3,4)</list><point name="M">$l[1]</point></setup>
     <graph name="g"><polygon name="pg" vertices="(1,0) (0,0) $M"/><point name="Q">$l[1]</point><vector name="w">$l[1]</vector></graph><p name="p">$M|$Q|$w|$pg.area</p><p name="q"><boolean>$M = $M</boolean></p>
-expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }, { name: q, shows: "false" }] }
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }, { name: q, shows: "false" }], diagnostics: [{ level: info, marks: 'vertices="(1,0) (0,0) $M"' }, { level: info, marks: '<point name="M">$l[1]</point>' }, { level: info, marks: '<point name="Q">$l[1]</point>' }, { level: info, marks: '<vector name="w">$l[1]</vector>' }] }
 steps:
     - { do: typeMath, name: mi, value: "(5,1)", expect: { showsOf: [{ name: p, shows: "(5,1)|(5,1)|(5,1)|0.5" }, { name: q, shows: "true" }] } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the area of a polygon with a blank vertex is NaN"
+        ref: "#3210, #3949"
+        reason: "the area of a polygon with a blank vertex is NaN; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: p shows"
+            - 'no info at "vertices=\"(1,0) (0,0) $M\""'
+            - 'no info at "<point name=\"M\">$l[1]</point>"'
+            - 'no info at "<point name=\"Q\">$l[1]</point>"'
+            - 'no info at "<vector name=\"w\">$l[1]</vector>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "vertices=\"(1,0) (0,0) $M\""'
+            - 'no info at "<point name=\"M\">$l[1]</point>"'
+            - 'no info at "<point name=\"Q\">$l[1]</point>"'
+            - 'no info at "<vector name=\"w\">$l[1]</vector>"'
 ```
 
 ```yaml case
@@ -1811,17 +1823,35 @@ doenetML: |
     <mathInput name="mi"/><setup><list name="l">$mi 2</list><point name="M">$l[1]</point></setup>
     <graph><vector name="A" tail="$M" head="(5,5)"/><vector name="B" head="$M"/><vector name="C" tail="$M" displacement="(1,1)"/><vector name="D" head="$M" tail="(0,0)" displacement="(1,1)"/><point name="E" coords="$M"/><vector name="F" displacement="$M"/><circle name="c" center="$M"/><circle name="d" center="$c.center"/></graph>
     <p name="p">$A|$B|$C|$E|$F</p><p name="q">$D</p>
-expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "(1,1)" }], renders: { c: { center: [null, null] }, d: { center: [null, null] } }, diagnostics: [{ level: warning, marks: 'head="$M"' }] }
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "(1,1)" }], renders: { c: { center: [null, null] }, d: { center: [null, null] } }, diagnostics: [{ level: warning, marks: 'head="$M"' }, { level: info, marks: 'tail="$M"' }, { level: info, marks: 'tail="$M"' }, { level: info, marks: 'head="$M"' }, { level: info, marks: 'coords="$M"' }, { level: info, marks: 'displacement="$M"' }, { level: info, marks: 'center="$M"' }, { level: info, marks: 'center="$c.center"' }, { level: info, marks: '<point name="M">$l[1]</point>' }] }
 steps:
-    - { do: typeMath, name: mi, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "(2,1)|(3,4)|(1,1)|(3,4)|(3,4)" }, { name: q, shows: "(1,1)" }], renders: { c: { center: [3, 4] }, d: { center: [3, 4] } }, diagnostics: [{ level: warning, marks: 'head="$M"' }] } }
+    - { do: typeMath, name: mi, value: "(3,4)", expect: { showsOf: [{ name: p, shows: "(2,1)|(3,4)|(1,1)|(3,4)|(3,4)" }, { name: q, shows: "(1,1)" }], renders: { c: { center: [3, 4] }, d: { center: [3, 4] } } } }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a point made from a blank has one coordinate, so an info says that two of the vectors have no value, and one shows its displacement"
+        ref: "#3210, #3949"
+        reason: "a point made from a blank has one coordinate, so an info says that two of the vectors have no value, and one shows its displacement; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"A\"'
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"C\"'
+            - 'no info at "tail=\"$M\""'
+            - 'no info at "head=\"$M\""'
+            - 'no info at "coords=\"$M\""'
+            - 'no info at "displacement=\"$M\""'
+            - 'no info at "center=\"$M\""'
+            - 'no info at "center=\"$c.center\""'
+            - 'no info at "<point name=\"M\">$l[1]</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "tail=\"$M\""'
+            - 'no info at "head=\"$M\""'
+            - 'no info at "coords=\"$M\""'
+            - 'no info at "displacement=\"$M\""'
+            - 'no info at "center=\"$M\""'
+            - 'no info at "center=\"$c.center\""'
+            - 'no info at "<point name=\"M\">$l[1]</point>"'
 ```
 
 ```yaml case
@@ -1830,13 +1860,19 @@ principle: REPEATS-1.1
 doenetML: |
     <mathInput name="mi"/><setup><list name="l">(1,2) (3,4)</list></setup>
     <repeatForSequence name="r" from="2" to="3" valueName="v"><setup><point name="P">$l[$v]</point><vector name="w">$l[$v]</vector><point name="Q" x="$v">$l[$v]</point><point name="S">($v, $mi)</point></setup><p name="p">$P|$w</p><p name="q">$Q</p><p name="t">$S</p></repeatForSequence>
-expect: { showsOf: [{ name: "r[1].p", shows: "(3,4)|(3,4)" }, { name: "r[1].q", shows: "(2,4)" }, { name: "r[1].t", shows: "(2,＿)" }, { name: "r[2].p", shows: "＿|＿" }, { name: "r[2].q", shows: "＿" }, { name: "r[2].t", shows: "(3,＿)" }] }
+expect: { showsOf: [{ name: "r[1].p", shows: "(3,4)|(3,4)" }, { name: "r[1].q", shows: "(2,4)" }, { name: "r[1].t", shows: "(2,＿)" }, { name: "r[2].p", shows: "＿|＿" }, { name: "r[2].q", shows: "＿" }, { name: "r[2].t", shows: "(3,＿)" }], diagnostics: [{ level: info, marks: '<point name="S">($v, $mi)</point>' }] }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a point beside a blank it uses has only the coordinates written"
+        ref: "#3210, #3949"
+        reason: "a point beside a blank it uses has only the coordinates written; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: r[2].q shows"
+            - 'after the load: no info at "<point name=\"S\">($v, $mi)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<point name=\"S\">($v, $mi)</point>"'
 ```
 
 ```yaml case
@@ -2613,7 +2649,7 @@ name: a point whose attributes give every coordinate it has uses no blank conten
 doenetML: |
     <mathInput name="mi"/><setup><list name="l">$mi 2</list></setup><graph name="g"><point name="A" x="3" y="4">$l[1]</point><point name="B" x="3">$l[1]</point><point name="C" x="3" z="5">$l[1]</point><point name="D" x="3" y="4" z="5">$l[1]</point><point name="E" coords="$l[1]" x="3" y="4"/><point name="F" coords="(3,4)">$l[1]</point><point name="G" xs="3 4">$l[1]</point></graph>
     <p name="p">$A|$E|$F|$G</p><p name="q">$B</p><p name="r">$C|$D</p>
-expect: { diagnostics: [{ level: warning, marks: '<point name="F" coords="(3,4)">$l[1]</point>' }, { level: warning, marks: '<point name="G" xs="3 4">$l[1]</point>' }, { level: info, marks: '<point name="A" x="3" y="4">$l[1]</point>' }, { level: info, marks: '<point name="D" x="3" y="4" z="5">$l[1]</point>' }], showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)" }, { name: q, shows: "＿" }, { name: r, shows: "＿|(3,4,5)" }] }
+expect: { diagnostics: [{ level: warning, marks: '<point name="F" coords="(3,4)">$l[1]</point>' }, { level: warning, marks: '<point name="G" xs="3 4">$l[1]</point>' }, { level: info, marks: '<point name="A" x="3" y="4">$l[1]</point>' }, { level: info, marks: '<point name="D" x="3" y="4" z="5">$l[1]</point>' }, { level: info, marks: '<point name="B" x="3">$l[1]</point>' }, { level: info, marks: '<point name="C" x="3" z="5">$l[1]</point>' }], showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)" }, { name: q, shows: "＿" }, { name: r, shows: "＿|(3,4,5)" }] }
 expectedFailures:
     js:
         ref: "#3210"
@@ -2621,8 +2657,12 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after the load: r shows"
-            - 'after the load: unexpected info doenet-w0202 at "<point name=\"B\"'
-            - 'after the load: unexpected info doenet-w0202 at "<point name=\"C\"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"B\" x=\"3\">$l[1]</point>"'
+            - 'no info at "<point name=\"C\" x=\"3\" z=\"5\">$l[1]</point>"'
 ```
 
 ```yaml case
@@ -2630,17 +2670,21 @@ name: a vector whose attributes give every component uses no blank content; its 
 doenetML: |
     <mathInput name="mi"/><setup><list name="l">$mi 2</list></setup><graph name="g"><vector name="A" x="3" y="4">$l[1]</vector><vector name="B" x="3">$l[1]</vector><vector name="C" x="3" z="5">$l[1]</vector><vector name="D" x="3" y="4" z="5">$l[1]</vector><vector name="E" displacement="$l[1]" x="3" y="4"/><vector name="F" displacement="(3,4)">$l[1]</vector><vector name="G" xs="3 4">$l[1]</vector><vector name="H" head="(1,2)" tail="(3,4)">$l[1]</vector></graph>
     <p name="p">$A|$E|$F|$G</p><p name="q">$B|$H</p><p name="r">$C|$D</p>
-expect: { diagnostics: [{ level: warning, marks: '<vector name="F" displacement="(3,4)">$l[1]</vector>' }, { level: warning, marks: '<vector name="G" xs="3 4">$l[1]</vector>' }, { level: info, marks: '<vector name="A" x="3" y="4">$l[1]</vector>' }, { level: info, marks: '<vector name="D" x="3" y="4" z="5">$l[1]</vector>' }, { level: warning, marks: 'head="(1,2)"' }], showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)" }, { name: q, shows: "＿|＿" }, { name: r, shows: "＿|(3,4,5)" }] }
+expect: { diagnostics: [{ level: warning, marks: '<vector name="F" displacement="(3,4)">$l[1]</vector>' }, { level: warning, marks: '<vector name="G" xs="3 4">$l[1]</vector>' }, { level: info, marks: '<vector name="A" x="3" y="4">$l[1]</vector>' }, { level: info, marks: '<vector name="D" x="3" y="4" z="5">$l[1]</vector>' }, { level: warning, marks: 'head="(1,2)"' }, { level: info, marks: '<vector name="B" x="3">$l[1]</vector>' }, { level: info, marks: '<vector name="C" x="3" z="5">$l[1]</vector>' }, { level: info, marks: '<vector name="H" head="(1,2)" tail="(3,4)">$l[1]</vector>' }], showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)" }, { name: q, shows: "＿|＿" }, { name: r, shows: "＿|(3,4,5)" }] }
 expectedFailures:
     js:
         ref: "#3210"
-        reason: "a vector beside a blank it uses has only the components written, and an info says its content gives one"
+        reason: "a vector beside a blank it uses has only the components written"
         fails:
             - "after the load: q shows"
             - "after the load: r shows"
-            - 'after the load: unexpected info doenet-w0202 at "<vector name=\"B\"'
-            - 'after the load: unexpected info doenet-w0202 at "<vector name=\"C\"'
-            - 'after the load: unexpected info doenet-w0008 at "<vector name=\"H\"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<vector name=\"B\" x=\"3\">$l[1]</vector>"'
+            - 'no info at "<vector name=\"C\" x=\"3\" z=\"5\">$l[1]</vector>"'
+            - 'no info at "<vector name=\"H\" head=\"(1,2)\" tail=\"(3,4)\">$l[1]</vector>"'
 ```
 
 ```yaml case
@@ -2648,7 +2692,24 @@ name: a blank in one coordinate stays in it, written as content, coords or displ
 principle: VALUES-2.3
 doenetML: |
     <mathInput name="mi"/><graph><point name="C">($mi, 2)</point><point name="D">(1, $mi + 2)</point><point name="E" coords="($mi, 2)"/><vector name="F" displacement="(1, $mi)"/></graph><p name="p">$C|$D|$E|$F</p>
-expect: { showsOf: [{ name: p, shows: "(＿,2)|(1,＿+2)|(＿,2)|(1,＿)" }] }
+expect: { showsOf: [{ name: p, shows: "(＿,2)|(1,＿+2)|(＿,2)|(1,＿)" }], diagnostics: [{ level: info, marks: 'coords="($mi, 2)"' }, { level: info, marks: 'displacement="(1, $mi)"' }, { level: info, marks: '<point name="C">($mi, 2)</point>' }, { level: info, marks: '<point name="D">(1, $mi + 2)</point>' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'after the load: no info at "coords=\"($mi, 2)\""'
+            - 'after the load: no info at "displacement=\"(1, $mi)\""'
+            - 'after the load: no info at "<point name=\"C\">($mi, 2)</point>"'
+            - 'after the load: no info at "<point name=\"D\">(1, $mi + 2)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "coords=\"($mi, 2)\""'
+            - 'after the load: no info at "displacement=\"(1, $mi)\""'
+            - 'after the load: no info at "<point name=\"C\">($mi, 2)</point>"'
+            - 'after the load: no info at "<point name=\"D\">(1, $mi + 2)</point>"'
 ```
 
 ```yaml case

@@ -116,6 +116,8 @@ expect:
         - { ref: $g3.pg.numVertices, value: 5 }
     renders:
         g1.pg: { vertices: [[1, 2], [-1, 5], [null, 7], [3, -5], [-4, -3]] }
+    diagnostics:
+        - { level: info, marks: 'vertices="(1,2) (-1,5) ($mi,7) (3,-5) (-4,-3)"' }
 steps:
     - do: typeMath
       name: mi
@@ -131,10 +133,16 @@ steps:
               g3.pg: { vertices: [[1, 2], [-1, 5], [-2, 7], [3, -5], [-4, -3]] }
 expectedFailures:
     js:
-        ref: "#4408"
-        reason: "a vertex with a blank coordinate is sent with both coordinates null"
+        ref: "#4408, #3949"
+        reason: "a vertex with a blank coordinate is sent with both coordinates null; no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: renders"
+            - "after the load: renders g1.pg: vertices"
+            - 'no info at "vertices=\"(1,2) (-1,5) ($mi,7) (3,-5) (-4,-3)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "vertices=\"(1,2) (-1,5) ($mi,7) (3,-5) (-4,-3)\""'
 ```
 
 ## Properties
