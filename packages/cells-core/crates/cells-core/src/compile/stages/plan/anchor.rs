@@ -59,7 +59,11 @@ impl Planning<'_> {
                         self.ar.error_at(node, &error);
                         None
                     }
-                    (given, _) => Some(given?),
+                    (given, _) => {
+                        let given = given?;
+                        self.info_anchor_from_input(t, scope, node, a, &given);
+                        Some(given)
+                    }
                 }
             }
             _ => None,
@@ -115,6 +119,33 @@ impl Planning<'_> {
             }),
             _ => coords,
         })
+    }
+
+    /// An anchor that is a math a reader enters (`anchor="$ai"` of a
+    /// `<mathInput>`), which may be no point: an info at the attribute, at
+    /// the load whatever the value is then (DIAGNOSTICS-2.9, #3488).
+    fn info_anchor_from_input(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        a: crate::dast::AttrId,
+        given: &GivenPoint,
+    ) {
+        let GivenPoint::Ref(p) = *given else { return };
+        let d = self.rd.dast;
+        if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math)
+            || !self.rd.reads_an_input(t, scope, d.attr_children(a))
+        {
+            return;
+        }
+        let mut info = Diagnostic::info(
+            "cells-anchor-may-be-no-point",
+            Some(node),
+            "`anchor` is read from what a reader enters. While that is no point, the anchor keeps none.".into(),
+        );
+        info.attribute = Some("anchor".into());
+        self.ar.report(info);
     }
 
     /// The coordinates of an anchor written as `given` in template `t`.

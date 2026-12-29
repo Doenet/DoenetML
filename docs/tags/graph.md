@@ -2741,7 +2741,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -2841,7 +2840,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -3055,10 +3053,7 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$am\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
-            - 'no info at "anchor=\"$ae\""'
-            - 'no info at "anchor=\"$ad\""'
 ```
 
 ```yaml case
@@ -3140,7 +3135,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -3431,7 +3425,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a1\""'
             - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
@@ -3500,7 +3493,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a1\""'
             - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
@@ -3734,7 +3726,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a1\""'
             - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
@@ -3962,7 +3953,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -4190,7 +4180,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -4273,7 +4262,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -4413,7 +4401,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
@@ -4518,7 +4505,6 @@ expectedFailures:
         ref: "#5180, #4238"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "anchor=\"$a\""'
             - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 

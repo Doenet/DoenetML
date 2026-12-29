@@ -1566,3 +1566,28 @@ fn a_list_a_reader_can_empty_alone_in_brackets_is_an_info() {
         .collect();
     assert_eq!(marked, ["$l", "$c"]);
 }
+
+/// An anchor read from a math input, which a reader can make no point, is
+/// an info at the attribute at load; one from a point, or written, none
+/// (DIAGNOSTICS-2.9, #3488).
+#[test]
+fn an_anchor_from_a_math_input_is_an_info_at_load() {
+    let doc = load(
+        r#"<graph><math anchor="$ai">x^2</math><point name="P"/><text anchor="$P">b</text><text anchor="(1,2)">c</text></graph><mathInput name="ai" prefill="(1,2)"/>"#,
+    )
+    .unwrap();
+    let found: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| (d.kind, d.code, d.attribute.clone()))
+        .collect();
+    assert_eq!(
+        found,
+        [(
+            DiagnosticKind::Info,
+            "cells-anchor-may-be-no-point",
+            Some("anchor".to_string())
+        )]
+    );
+}
