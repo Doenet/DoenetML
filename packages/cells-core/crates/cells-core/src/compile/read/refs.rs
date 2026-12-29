@@ -2706,16 +2706,20 @@ impl<'a> SourceReader<'a> {
                 }
             }
         };
-        // An extend's reference is marked at its element, which it makes.
+        ar.warn(self.extend_mark(m), "doenet-i0054", &message);
+    }
+
+    /// Where a diagnostic at reference `m` is marked: an extend's
+    /// reference at its element, which it makes.
+    fn extend_mark(&self, m: NodeId) -> NodeId {
         let d = self.dast;
-        let at = NodeId::below(d.len())
+        NodeId::below(d.len())
             .find(|&n| {
                 d.kind(n) == NodeKind::Element
                     && d.attr_peek(n, "extend")
                         .is_some_and(|a| d.attr_children(a).contains(&m))
             })
-            .unwrap_or(m);
-        ar.warn(at, "doenet-i0054", &message);
+            .unwrap_or(m)
     }
 
     /// Whether `<matchesPattern>` `x` of template `t` matches what a
@@ -6049,6 +6053,15 @@ impl<'a> SourceReader<'a> {
                         indices.push(self.plan_index(ar, t, scope, expr, display)?);
                     }
                     let unindexed = indices.is_empty();
+                    // A whole row or column an index names (`$s.rows[$n]`,
+                    // #3367), where a copy reads it as cells: the reference
+                    // ends at that index of the grid.
+                    let line = (indices.len() == 1
+                        && matches!(address, GridAddress::Rows | GridAddress::Columns)
+                        && read_as.is_none()
+                        && ar.whole_grid
+                        && i + 1 == parts.len())
+                    .then(|| indices[0].clone());
                     let placed = address.place(indices);
                     // A whole row, column, range or grid, where a copy
                     // reads it as cells: the reference ends at the grid,
@@ -6056,7 +6069,7 @@ impl<'a> SourceReader<'a> {
                     let whole = placed.is_none()
                         && (read_as.is_none() && ar.whole_grid
                             || read_as == Some(ReadAs::Point) && ar.whole_points)
-                        && unindexed
+                        && (unindexed || line.is_some())
                         && i + 1 == parts.len();
                     if placed.is_none() && !whole {
                         return Err(Error::UnsupportedFor {
@@ -6111,6 +6124,9 @@ impl<'a> SourceReader<'a> {
                     if whole {
                         steps.push(Step::Elem(grid));
                         at = At::Elem(grid);
+                        if let Some(line) = line {
+                            steps.push(Step::Iter(line));
+                        }
                         break;
                     }
                     let (row, col) = placed.expect("a place");
@@ -14408,15 +14424,25 @@ enum ReadAs {
 pub(in crate::compile) struct GridLines {
     pub(in crate::compile) part: crate::components::containers::spreadsheet::placement::Part,
     pub(in crate::compile) lines: Vec<Vec<(i64, i64)>>,
+    /// The row of a `Part::Row`, or the column of a `Part::Column`, that an
+    /// index a value gives names (`$s.rows[$n]`, #3367): its place in
+    /// `lines` is 0, and the reference ends at this index.
+    pub(in crate::compile) at: Option<IndexPlan>,
 }
 
 /// A spreadsheet's element tree as outlining made it, for placing its
 /// cells at compile: `unknown` once something a build decides is met (a
-/// `$ref` child, a copy).
+/// `$ref` child, a copy); `going` once it holds a whole row or column an
+/// index a value gives names (`$s.rows[$n]`, #3367), whose cells are there
+/// only while the index names one, and are not placed here.
 struct OutlinePlaces<'r, 'a> {
     rd: &'r SourceReader<'a>,
     t: TemplateId,
     unknown: std::cell::Cell<bool>,
+    going: std::cell::Cell<bool>,
+    /// The references planned so far, where a cell made of such a row or
+    /// column is told by its own.
+    refs: &'r [RefPlan],
 }
 
 impl crate::components::containers::spreadsheet::placement::PlaceTree for OutlinePlaces<'_, '_> {
@@ -14426,6 +14452,21 @@ impl crate::components::containers::spreadsheet::placement::PlaceTree for Outlin
         use crate::components::containers::spreadsheet::placement::{Part, part_of};
         let el = &self.rd.outlined(self.t).elems[c.index()];
         let part = part_of(el.component_type);
+        // A cell a whole row or column an index names made: there only
+        // while the index names one.
+        if part == Part::Cell
+            && el.node == NodeId::NONE
+            && el.extend.is_some_and(|p| {
+                self.refs.get(p.index()).is_some_and(|plan| {
+                    plan.steps
+                        .iter()
+                        .any(|s| matches!(s, Step::Iter(ix) if ix.constant_value().is_none()))
+                })
+            })
+        {
+            self.going.set(true);
+            return Part::Other;
+        }
         // What places: a copy, a repeat or a choice is a build's.
         if part != Part::Other && (el.extend.is_some() || !matches!(el.body, Body::Plain)) {
             self.unknown.set(true);
@@ -14439,8 +14480,13 @@ impl crate::components::containers::spreadsheet::placement::PlaceTree for Outlin
             .iter()
             .filter_map(|k| match k {
                 Child::Elem(k) => Some(*k),
-                Child::Macro(_) => {
-                    self.unknown.set(true);
+                Child::Macro(k) => {
+                    let m = self.rd.outlined(self.t).ref_children[k.index()].node;
+                    if names_whole_grid(self.rd.dast, m) && self.rd.dast.macro_has_index(m) {
+                        self.going.set(true);
+                    } else {
+                        self.unknown.set(true);
+                    }
                     None
                 }
                 Child::Text(_) => None,
@@ -14974,8 +15020,11 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || plan.node == NodeId::NONE {
             return None;
         }
-        let Some(&Step::Elem(grid)) = plan.steps.last() else {
-            return None;
+        // A row or column an index names ends at that index (#3367).
+        let (grid, at) = match plan.steps[..] {
+            [.., Step::Elem(grid), Step::Iter(ref ix)] => (grid, Some(ix.clone())),
+            [.., Step::Elem(grid)] => (grid, None),
+            _ => return None,
         };
         let rt = self.template_up(t, plan.hops);
         let els = &self.outlined(rt).elems;
@@ -15011,19 +15060,39 @@ impl SourceReader<'_> {
         };
         let lines = (|| -> Result<GridLines> {
             Ok(match address {
+                _ if at.is_some()
+                    && !matches!(address, GridAddress::Rows | GridAddress::Columns) =>
+                {
+                    return Err(Error::Internal(
+                        "an index ends only a grid's rows or columns".into(),
+                    ));
+                }
                 GridAddress::Range((r1, c1), (r2, c2)) => GridLines {
                     part: Part::Block,
                     lines: span(r1, r2)
                         .map(|r| span(c1, c2).map(|c| (r, c)).collect())
                         .collect(),
+                    at: None,
                 },
                 GridAddress::Row(r) => GridLines {
                     part: Part::Row,
                     lines: vec![(1..=size()?.1).map(|c| (r, c)).collect()],
+                    at: None,
                 },
                 GridAddress::Column(c) => GridLines {
                     part: Part::Column,
                     lines: (1..=size()?.0).map(|r| vec![(r, c)]).collect(),
+                    at: None,
+                },
+                GridAddress::Rows if at.is_some() => GridLines {
+                    part: Part::Row,
+                    lines: vec![(1..=size()?.1).map(|c| (0, c)).collect()],
+                    at: at.clone(),
+                },
+                GridAddress::Columns if at.is_some() => GridLines {
+                    part: Part::Column,
+                    lines: (1..=size()?.0).map(|r| vec![(r, 0)]).collect(),
+                    at: at.clone(),
                 },
                 GridAddress::Rows | GridAddress::Columns => {
                     let (rows, cols) = size()?;
@@ -15032,6 +15101,7 @@ impl SourceReader<'_> {
                         lines: (1..=rows)
                             .map(|r| (1..=cols).map(|c| (r, c)).collect())
                             .collect(),
+                        at: None,
                     }
                 }
                 GridAddress::Cell(..) => {
@@ -15111,9 +15181,11 @@ impl SourceReader<'_> {
             rd: self,
             t,
             unknown: std::cell::Cell::new(false),
+            going: std::cell::Cell::new(false),
+            refs: &[],
         };
         let placed = placement::place(&tree, e);
-        if tree.unknown.get() || placed.looked_through {
+        if tree.unknown.get() || tree.going.get() || placed.looked_through {
             return None;
         }
         let least = |name: &str| -> Option<i64> {
@@ -15154,11 +15226,16 @@ impl SourceReader<'_> {
             rd: self,
             t,
             unknown: std::cell::Cell::new(false),
+            going: std::cell::Cell::new(false),
+            refs: &ar.refs,
         };
         let placed = placement::place(&tree, e);
         if tree.unknown.get() || placed.looked_through {
             return;
         }
+        // Past the rest, a place is named only while the row or column an
+        // index names is there (#3367).
+        let going = tree.going.get();
         // A least size: its literal number, rounded a half up, the default
         // when below 0 or not a number; None when a value decides it.
         let least = |name: &str| -> Option<i64> {
@@ -15179,7 +15256,7 @@ impl SourceReader<'_> {
         };
         let (min_rows, min_cols) = (least("minNumRows"), least("minNumColumns"));
         let past = |min: Option<i64>, reach: i64, k: i64| match min {
-            Some(min) => (k > min.max(reach)).then_some(true),
+            Some(min) => (k > min.max(reach)).then_some(!going),
             None => (k > reach).then_some(false),
         };
         let (pr, pc) = (
@@ -15190,10 +15267,18 @@ impl SourceReader<'_> {
         if pr == Some(true) || pc == Some(true) {
             ar.error_at(m, &Error::IndexPastEnd(written));
         } else if pr.is_some() || pc.is_some() {
-            let message = format!(
-                "'${written}' names nothing while the spreadsheet is smaller, and its size is read from a value: it shows a blank then"
-            );
-            ar.warn(m, "doenet-i0054", &message);
+            let message = if going {
+                format!(
+                    "'${written}' names nothing while the row or column an index gives in the spreadsheet isn't there: it shows a blank then"
+                )
+            } else {
+                format!(
+                    "'${written}' names nothing while the spreadsheet is smaller, and its size is read from a value: it shows a blank then"
+                )
+            };
+            // Marked as an index a reader enters is (#3367).
+            let at = if going { self.extend_mark(m) } else { m };
+            ar.warn(at, "doenet-i0054", &message);
         }
     }
 }
@@ -15275,12 +15360,24 @@ impl GridAddress {
 /// column, range or grid (`$s.rangeB2C3`, `$s.row2`, `$s.cells`), with no
 /// index: what a copy may read as cells.
 pub(in crate::compile) fn names_whole_grid(d: &Dast, m: NodeId) -> bool {
-    !d.macro_has_index(m)
-        && d.macro_path(m).len() > 1
-        && d.macro_path(m)
-            .last()
-            .and_then(|&n| GridAddress::of(d.strings.get(n).trim()))
-            .is_some_and(|a| !matches!(a, GridAddress::Cell(..)))
+    let address = d
+        .macro_path(m)
+        .last()
+        .and_then(|&n| GridAddress::of(d.strings.get(n).trim()));
+    d.macro_path(m).len() > 1
+        && match address {
+            None | Some(GridAddress::Cell(..)) => false,
+            // A row or column an index names (`$s.rows[$n]`, #3367), its
+            // one index at the end.
+            Some(GridAddress::Rows | GridAddress::Columns) if d.macro_has_index(m) => {
+                d.macro_ends_in_index(m)
+                    && d.macro_parts(m)
+                        .rev()
+                        .skip(1)
+                        .all(|p| d.part_indices(p).next().is_none())
+            }
+            Some(_) => !d.macro_has_index(m),
+        }
 }
 
 /// A place's letters and digits at the start of `rest` (`B2` of

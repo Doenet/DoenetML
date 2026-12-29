@@ -82,12 +82,50 @@ impl<'c> Builder<'c> {
                 continue;
             };
             let placed = placement::place(&*self, c);
-            let s = self.slot(c, sheet.rows_at);
-            let rows = self.counted(s, placed.rows as f64);
-            self.fill_aggregate(s, AggOp::PlacedRows, rows);
-            let s = self.slot(c, sheet.cols_at);
-            let cols = self.counted(s, placed.cols as f64);
-            self.fill_aggregate(s, AggOp::PlacedColumns, cols);
+            // The cells a whole row or column an index names made
+            // (`$s.rows[$n]`, #3367) are there only while the index names
+            // one: the grid reaches as far as the rest, and they, while
+            // there.
+            let going: Vec<((i64, i64), CompIdx)> = placed
+                .at
+                .iter()
+                .filter(|&(_, &cell)| self.made_by_index(cell, sheet.cell_text))
+                .map(|(&at, &cell)| (at, cell))
+                .collect();
+            let scope = self.components.scope[c.index()];
+            for (axis, at, n) in [
+                (0, sheet.rows_at, placed.rows),
+                (1, sheet.cols_at, placed.cols),
+            ] {
+                let s = self.slot(c, at);
+                let source = if going.is_empty() {
+                    self.counted(s, n as f64)
+                } else {
+                    let rest = placed
+                        .at
+                        .iter()
+                        .filter(|(_, cell)| !going.iter().any(|(_, g)| g == *cell))
+                        .map(|(&(r, k), _)| if axis == 0 { r } else { k } + 1)
+                        .max()
+                        .unwrap_or(0);
+                    let mut far = self.const_slot(rest as f64);
+                    let none = self.const_slot(0.0);
+                    for &((r, k), cell) in &going {
+                        let text = self.slot(cell, sheet.cell_text);
+                        let reach = self.const_slot((if axis == 0 { r } else { k } + 1) as f64);
+                        let there = self.op_slot(OpSpec::BlankWith, &[text, reach], scope);
+                        let reach = self.op_slot(OpSpec::BlankTo, &[there, none], scope);
+                        far = self.op_slot(OpSpec::Max, &[far, reach], scope);
+                    }
+                    BuiltSource::Alias(far)
+                };
+                let op = if axis == 0 {
+                    AggOp::PlacedRows
+                } else {
+                    AggOp::PlacedColumns
+                };
+                self.fill_aggregate(s, op, source);
+            }
             let grids: Vec<CompIdx> = self
                 .child_comps(c)
                 .into_iter()
@@ -99,15 +137,59 @@ impl<'c> Builder<'c> {
                         if self.components.component_type[p.index()] != sheet.place {
                             continue;
                         }
-                        let from = match placed.at.get(&(i as i64, j as i64)) {
-                            Some(&cell) => self.slot(cell, sheet.cell_text),
-                            None => self.slot(p, sheet.place_typed),
+                        let source = match placed.at.get(&(i as i64, j as i64)) {
+                            // A cell that extends through an index a value
+                            // gives, while it names nothing: the place as
+                            // if no cell were there (#3367).
+                            Some(&cell) if self.extends_by_index(cell, sheet.cell_text) => {
+                                let text = self.slot(cell, sheet.cell_text);
+                                let typed = self.slot(p, sheet.place_typed);
+                                self.op_source(OpSpec::BlankTo, &[text, typed])
+                            }
+                            Some(&cell) => BuiltSource::Alias(self.slot(cell, sheet.cell_text)),
+                            None => BuiltSource::Alias(self.slot(p, sheet.place_typed)),
                         };
                         let s = self.slot(p, sheet.place_text);
-                        self.fill_aggregate(s, AggOp::PlaceText, BuiltSource::Alias(from));
+                        self.fill_aggregate(s, AggOp::PlaceText, source);
                     }
                 }
             }
+        }
+    }
+
+    /// Whether cell `c` extends a place through an index a value gives
+    /// (`<cell extend="$s.cells[$n][2]"/>`): it names nothing while the
+    /// index is past the end.
+    fn extends_by_index(&self, c: CompIdx, text: usize) -> bool {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return false;
+        }
+        let inst = self.instances[i.index()];
+        let plans = self.compiled.plans;
+        let plan = plans.templates[inst.template.index()].plan(inst.elem);
+        matches!(
+            plan.props.get(text),
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _))))
+                if plans.refs[p.index()]
+                    .steps
+                    .iter()
+                    .any(|s| matches!(s, Step::Iter(ix) if ix.constant_value().is_none()))
+        )
+    }
+
+    /// Whether cell `c` is one a whole row or column an index names made
+    /// (`$s.rows[$n]`, #3367): no DoenetML of its own, and extending
+    /// through that index.
+    fn made_by_index(&self, c: CompIdx, text: usize) -> bool {
+        let i = self.comp_instance[c.index()];
+        !i.is_none() && {
+            let inst = self.instances[i.index()];
+            self.compiled.plans.templates[inst.template.index()]
+                .row(inst.elem)
+                .node
+                == NodeId::NONE
+                && self.extends_by_index(c, text)
         }
     }
 

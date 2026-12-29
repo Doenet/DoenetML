@@ -1732,19 +1732,6 @@ expectedFailures:
             - 'no info at "<cell extend=\"$s.cells[1][$n]\"/>"'
             - 'no info at "$s.columns[$n]"'
             - 'no info at "$s.rows[$n]"'
-    cells:
-        ref: "#3367"
-        reason: "an extend of a spreadsheet's cell by an index, and a whole row or column by an index, are refused (cells-unsupported)"
-        fails:
-            - 'after the load: $w.cellA3.text is'
-            - 'after the load: $v.cellC1.text is'
-            - 'after step 1 (typeMath): $w.cellA3.text is'
-            - 'after step 1 (typeMath): $v.cellC1.text is'
-            - 'after step 2 (typeMath): $r.cellA1.text is'
-            - 'no info at "$s.columns[$n]"'
-            - 'no info at "$s.rows[$n]"'
-            - 'unexpected error cells-unsupported at "$s.columns[$n]"'
-            - 'unexpected error cells-unsupported at "$s.rows[$n]"'
 ```
 
 ```yaml case
@@ -1840,15 +1827,6 @@ expectedFailures:
         fails:
             - 'no info at "$s.rows[$n]"'
             - 'no info at "<cell name=\"e\" extend=\"$v.cellB1\"/>"'
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has none of its grid's properties"
-        fails:
-            - 'after the load: p shows "[＿]", expected "[B]"'
-            - 'after step 2 (typeMath): p shows "[＿]", expected "[E]"'
-            - 'no info at "$s.rows[$n]"'
-            - 'no info at "<cell name=\"e\" extend=\"$v.cellB1\"/>"'
-            - 'unexpected error cells-unsupported at "$s.rows[$n]"'
 ```
 
 ## Open items

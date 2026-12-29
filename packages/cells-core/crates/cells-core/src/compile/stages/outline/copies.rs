@@ -4277,12 +4277,23 @@ impl Outlining<'_> {
             part_type(Part::Row).expect("a row"),
         );
         let item = ElemId::from_index(0);
+        // A row or column an index names (#3367): that index in its places.
+        let at = lines.at.clone();
+        let part = lines.part;
         let cell = |this: &mut Self, (r, c): (i64, i64)| -> ElemId {
             let mut plan = this.ar.refs[p.index()].clone();
+            let (row, col) = match (&at, part) {
+                (Some(ix), Part::Row) => (ix.clone(), IndexPlan::constant(c)),
+                (Some(ix), _) => (IndexPlan::constant(r), ix.clone()),
+                (None, _) => (IndexPlan::constant(r), IndexPlan::constant(c)),
+            };
+            if at.is_some() {
+                plan.steps.pop();
+            }
             plan.steps.extend([
-                Step::Iter(IndexPlan::constant(r)),
+                Step::Iter(row),
                 Step::Elem(item),
-                Step::Iter(IndexPlan::constant(c)),
+                Step::Iter(col),
                 Step::Elem(item),
             ]);
             let cp = this.ar.push_ref(plan);
