@@ -6,13 +6,14 @@ cells core. `packages/doenetml-prototype` becomes `@doenet/doenetml`.
 `@doenet/v06-to-v07` is no longer published from `main`. The JavaScript core
 and the legacy viewer ship in nothing, and still run locally.
 
-**Status.** Proposed, 2026-12-29. Nothing here is implemented.
+**Status.** The five [decisions](#decisions) were made on 2026-12-29. Nothing
+here is implemented yet.
 
 **Starting points.** Issues #2862, #2875, #2868, #2953 and #1962;
 [ADR 0147](../packages/cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md);
 and [`switch-plan.md`](../packages/doenetml-prototype/docs/switch-plan.md),
 which stays the detailed reference for API parity and each consumer's opt-in.
-Where the two pages differ, this one is the proposal. They differ mainly on
+Where the two pages differ, this one is the plan. They differ mainly on
 these points:
 
 | Earlier plan                                                                            | This plan                                                                                              |
@@ -153,7 +154,7 @@ deleted changes that 0.7 users need must be backported there.
   ships `main` as a pre-release, so testers get cells there.
 - **PyPI.** `publish-doenetml-to-pretext-python.yml` also runs on every GitHub
   release. `0.8.0-alpha.1` becomes `0.8.0a1`, which `pip` skips unless asked
-  for. I recommend letting it publish, after PR 5.
+  for. Let it publish, after PR 5.
 - Document the alpha channel in `docs/RELEASING.md`.
 
 ### PR 3. Move the editor to an internal package
@@ -229,7 +230,7 @@ A docs page and the changeset text. Include:
 
 - Saved work from 0.7 doesn't load in 0.8 (#2940).
 - A variant number shows different values than in 0.7 (see
-  [Decisions](#decisions-needed)).
+  [Decisions](#decisions)).
 - What was removed: headless's JS options, `doenetWorkerUrl`, and the
   attributes listed in #4057 (C56, C57).
 
@@ -313,17 +314,21 @@ on `0.7`.
   route; retiring the JS core and legacy viewer once parity work no longer
   needs them.
 
-## Decisions needed
+## Decisions
 
-| #   | Question                                                                                                      | Recommendation                                                                     |
-| --- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 1   | Must the exit criteria be met before the alpha? Criterion 5 alone asks for two clean weeks of fuzzing         | No, only before stable 0.8.0. An alpha is how we find what they miss               |
-| 2   | Is it fine for `dev` to become cells as soon as PR 9 merges?                                                  | Yes, with notice. The alternative is a long-lived release branch                   |
-| 3   | Rename the directories, or only the npm names?                                                                | Rename. A `packages/doenetml` that isn't `@doenet/doenetml` would mislead everyone |
-| 4   | Publish the Python wheel for alphas?                                                                          | Yes, so PreTeXt can test                                                           |
-| 5   | Accept that variants show different values than in 0.7 (#4057)? Matching JS later would change them all again | Accept, unless courses need their existing variants kept. Decide before the alpha  |
+Made by the maintainer on 2026-12-29:
 
-Once agreed, #3064 can close, and #3066 and #2875 need their text updated.
+1. **The alpha doesn't wait for the exit criteria.** Only stable 0.8.0 does.
+2. **`dev` becomes cells as soon as PR 9 merges**, with notice to hosts that use
+   it.
+3. **The directories are renamed, not only the npm names**, in two separate
+   merges (PR 7 and PR 9).
+4. **The Python wheel is published for alphas**, so PreTeXt can test.
+5. **Variants may show different values than in 0.7** (#4057). The cells core
+   keeps its own random generator, and the release notes say so.
+
+Still to do on GitHub: close #3064, update the text of #3066 and #2875, and
+record decision 5 on #4057.
 
 ## Trial flip
 
