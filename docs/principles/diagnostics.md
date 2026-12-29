@@ -607,11 +607,9 @@ does when the tag still works.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825, #4552 (the cells core draws the box of an index below 1 after
-the paragraph). Of the examples, the answer shows no error box; so does an error in a hidden
-component or a case not shown. #5073 (the JavaScript core shows the text inside an unknown tag after its
-box), #5081, #5088 (the cells core: errors with no box, and boxes drawn inside a list, a feedback or a
-cell).
+**Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an
+error in a hidden component or a case not shown. #5073 (the JavaScript core shows the text inside an
+unknown tag after its box).
 
 **Cases.**
 
@@ -845,12 +843,10 @@ is shown would tell the author after a reader had met it.
 
 **Status.** Known violations: #4244 (a component hidden for now, held back by a cascade, or in a
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
-reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
-has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>`
-written after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the
-cells core gives no warning for a label that labels nothing), #4374 (the JavaScript core gives no
-warning for a `for` on the label of a graph object), #5244 (the cells core
-doesn't report a `<parsons>` with no label).
+reported), #4289 (typing that blanks a label that is a reference adds one), #4381 (the JavaScript
+core doesn't count a `<label for>` written after its input), #4374 (the JavaScript core gives no
+warning for a `for` on the label of a graph object), #5244 (the cells core doesn't report a
+`<parsons>` with no label).
 
 **Cases.**
 
@@ -1400,6 +1396,7 @@ What the author wrote decides the level:
 | Content inside a tag that can't be read, such as `<math>@</math>`                               | warning, with a blank there        |
 | A tag without content it needs                                                                  | warning, at the tag                |
 | Something valid that is ignored or does nothing, such as a fourth vertex of a triangle          | warning, at what is ignored        |
+| A child that a later one of its kind replaces, such as the first of two titles (REFERENCES-1.7) | info, at the child replaced        |
 | What depends on what a reader does                                                              | info, at load (DIAGNOSTICS-2.9)    |
 
 An attribute value and content that can't be read differ because of what the author sees. Content
@@ -1479,16 +1476,17 @@ drawn either, with a warning that suggests an input in the math answered with `f
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
-warning, `w0252`, with no error box), #4035 (no warning for a `<cell>` outside a `<row>`, nor for a
-`<row>` at the top level), #4061 (the cells core: no warning for a shape in a `<p>`), #4263 (the
-cells core: nor for a `<slider>` there), #4359 (the cells core: nor for what a `<sideBySide>`
-doesn't take directly), #4384 (the JavaScript core: that warning doesn't say to use a `<stack>`, and
-a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its
+warning, `w0252`, with no error box), #4035 (the JavaScript core: no warning for a `<cell>` outside
+a table, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a `<point>` in a
+shape other than a `<polygon>` or a `<polyline>`, such as a `<lineSegment>` or a `<circle>`, nor for
+some shapes in a `<p>`, such as a `<lineSegment>`, a `<ray>` or a `<curve>`), #4384 (the JavaScript
+core: the warning for what a `<sideBySide>` doesn't take directly doesn't say to use a `<stack>`,
+and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its
 `to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
 the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
 attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
-`<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351
-(the cells core: a tag a `<point>` doesn't take makes the point the error).
+`<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351 (the
+cells core: a tag a `<point>` doesn't take makes the point the error).
 
 **Cases.**
 
@@ -3028,9 +3026,51 @@ an author learns the rule, so it is part of the rule.
 
 **Status.** Known violations: #2854 (`w0203` says a `<mathList>` holds numbers; `w0193`'s, `e0095`'s
 and `w0191`'s advice in some options), #2857 (the article in `e0106`'s and `w0200`'s messages),
+#4101 (the cells core: the info of an action that changes nothing names neither its target nor why),
 #5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
 
 **Cases.**
+
+```yaml case
+name: the info of an updateValue that a value keeps from changing anything names its target and why, a fixed list, a point of another dimension or a maxNumber
+principle: [DIAGNOSTICS-2.2, ACTIONS-1.4]
+doenetML: |
+    <booleanInput name="bi" prefill="true"/><list name="f" type="number" fixed="$bi">1 2</list><point name="P">(1,2)</point><mathInput name="mi" prefill="(4,5,6)"/><list name="l" maxNumber="3">1 2 3</list>
+    <updateValue name="u1" target="$f" newValue="5 6"/><updateValue name="u2" target="$P" newValue="$mi"/><updateValue name="u3" target="$l" newValue="$l 4"/>
+expect:
+    diagnostics:
+        - &a { level: info, marks: '<updateValue name="u1" target="$f" newValue="5 6"/>', quotes: ["$f", fixed] }
+        - &b { level: info, marks: '<updateValue name="u2" target="$P" newValue="$mi"/>', quotes: ["$P"] }
+        - &c { level: info, marks: '<updateValue name="u3" target="$l" newValue="$l 4"/>', quotes: ["$l", maxNumber] }
+steps:
+    - { do: click, name: u1, expect: { diagnostics: [*a, *b, *c] } }
+    - { do: click, name: u2, expect: { diagnostics: [*a, *b, *c] } }
+    - { do: click, name: u3, expect: { diagnostics: [*a, *b, *c] } }
+expectedFailures:
+    js:
+        ref: "#4139, #3949"
+        reason: "the info comes when the button is clicked"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>" quoting ["$f","fixed"]'
+            - 'after the load: no info at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>" quoting ["$P"]'
+            - 'after step 1 (click): no info at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>" quoting ["$P"]'
+            - 'after the load: no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
+            - 'after step 1 (click): no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
+            - 'after step 2 (click): no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
+    cells:
+        ref: "#4101, #5180"
+        reason: "the info names neither, and comes when the button is clicked"
+        fails:
+            - 'no info at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>" quoting ["$f","fixed"]'
+            - 'no info at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>" quoting ["$P"]'
+            - 'no info at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>" quoting ["$l","maxNumber"]'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$f\" newValue=\"5 6\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$P\" newValue=\"$mi\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u3\" target=\"$l\" newValue=\"$l 4\"/>"'
+```
 
 ```yaml case
 principle: DIAGNOSTICS-2.7
@@ -3114,7 +3154,8 @@ expectedFailures:
 is marked itself, not what holds it (DIAGNOSTICS-2.1). A cycle is marked at each reference on it. An
 error is reported once, at its cause. A reference to a component in error shows a blank
 (DIAGNOSTICS-2.5), and a copy of content holding one shows the error box again; neither reports
-anything more.
+anything more. Nor does a selection that can't be made because a parameter holds a reference in
+error (CHOICES-2.5).
 
 **Examples.**
 
@@ -3129,17 +3170,18 @@ anything more.
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
 **Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
-`extend="$cc.x"` at the tag, not at the reference), #3903 (a select with no options is no error at
-the select; both cores report at the references into it instead, bare and through groups holding
-it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
-again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
-that collect is a warning, and a reference to it shows nothing), #5138 (the cells core: an index
-after a select in error is a second error), #5354 (the cells core: no warning at a function's
-`variables` that is a reference to a text that isn't a symbol), #5404 (the JavaScript core: a copy of a
-selection that can't be made as written has the error again, and an extend of one has no error box),
-#5398 (the cells core: a selection that reads one in error is an error too, and the error of a reference
-that names nothing in a selection's parameter is at the parameter or the tag). Open: #2857 (whether a
-tag made with a blank for a reference in error also reports what the blank does to it).
+`extend="$cc.x"` at the tag, not at the reference), #3903 (the JavaScript core: a select with no
+options is no error at the select; an index into it is reported instead, bare and through groups
+holding it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no
+`componentType` again at the reference, and shows that error's box there, not a blank), #3872 (the
+JavaScript core: that collect is a warning, and a reference to it shows nothing), #5138 (the cells
+core: an index after a select in error is a second error), #5354 (the cells core: no warning at a
+function's `variables` that is a reference to a text that isn't a symbol), #5404 (the JavaScript
+core: a copy of a selection that can't be made as written has the error again, and an extend of one
+has no error box), #5398 (the cells core: a selection that reads one in error is an error too, and
+the error of a reference that names nothing in a selection's parameter is at the parameter or the
+tag). Open: #2857 (whether another tag than a selection, made with a blank for a reference in error,
+also reports what the blank does to it).
 
 **Cases.**
 
@@ -4059,21 +4101,18 @@ from a reader.
 
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, VALUES-1.2, NAMES-1.7.
 
-**Status.** Known violations: #3306 (the cells core: an error in a `<math>` in a repeat's template is boxed only in the first
-iteration), #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes
-the whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
+**Status.** Known violations: #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes the
+whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
 cycle after an update, or one where no composite can be singled out, still stops the document),
-#4620 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its
-pieces as text), #4621 (the cells core: a repeat over that `<tally>` reads three items, and its
-`categories` is `1`), #5072 (the JavaScript core: a reference to a name in a conditional stays a blank
-after the case that has it in error is left), #5077, #5080, #5082, #5083 (the cells core: an unknown tag
-in a point, a function in error evaluated, an index that isn't math after a name in error, and a function
-reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
+#4620 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its pieces
+as text), #5072 (the JavaScript core: a reference to a name in a conditional stays a blank after the
+case that has it in error is left), #5077, #5080 (the cells core: an unknown tag in a point, and a
+function in error evaluated), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
 cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
-unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the cells
-core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after a
-`<matrix>` holding any item in error).
+unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the
+cells core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after
+a `<matrix>` holding any item in error).
 
 **Cases.**
 
@@ -4938,20 +4977,18 @@ shown.
 
 **Status.** Known violations: #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
 two dimensions is an info when clicked), #3886 (it marks the error of a property a component doesn't
-have, on a tag made from it, at the tag). #2674. `$P.z` of a point written in two dimensions is a silent
-`＿`. An index into a group of several
-(`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`) is warning `w0188`; a literal
-index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`; so are the other forms of an
-index or a name after a property or collection. A tag of one component made from a reference in
-error (`<math extend="$nothing"/>`) is an error box in place of the tag, not the tag as `＿` with its
-error box after it, and a `<list>` made from `$nothing` has `numItems` `＿`, not 0. #3075 (the cells
-core: a `<list>` made from a reference in error has `numItems` `＿`, and a tag made from an index
-right after an answer's record, `$a.submittedResponses[1]`, is the error box alone). #4594 (the
-cells core: a tag made from a reference that is an error by the branch rule is the error box alone).
-#1499: an index past an end that can change is a silent `＿`, with no info. #5057 (the cells core:
-`$vc.hide` and `$vc.hidden` of a `<variantControl>` show `false`, with no error), #5295 (the cells core:
-a collect whose `from` only one option holds is an error), #5378 (the cells core: an index into a math
-made from a text or a coordinate that is one number is a silent `＿`).
+have, on a tag made from it, at the tag). #2674. `$P.z` of a point written in two dimensions is a
+silent `＿`. An index into a group of several (`<group
+name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`) is warning `w0188`; a literal index past
+a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`; so are the other forms of an index or a
+name after a property or collection. A tag of one component made from a reference in error (`<math
+extend="$nothing"/>`) is an error box in place of the tag, not the tag as `＿` with its error box
+after it, and a `<list>` made from `$nothing` has `numItems` `＿`, not 0. #3075 (the cells core: a
+`<list>` made from a reference in error has `numItems` `＿`). #1499: an index past an end that can
+change is a silent `＿`, with no info. #5057 (the cells core: `$vc.hide` and `$vc.hidden` of a
+`<variantControl>` show `false`, with no error), #5295 (the cells core: a collect whose `from` only
+one option holds is an error), #5378 (the cells core: an index into a math made from a text or a
+coordinate that is one number is a silent `＿`).
 
 **Cases.**
 
@@ -6204,10 +6241,13 @@ expectedFailures:
 | `<graph><line slope=""/></graph>`                                                                                                                                                                                             | the line written with no slope, the x-axis; warning at `slope=""`                                       |
 | `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer><p>$a.numResponses</p>` | shows `[x] [t] [answer] 1`: the math is no response; warning at `isResponse=" "`                        |
 
-**Exceptions.** A value that comes from a reference that can change is judged as the document runs:
-while it is invalid, the attribute is read as not written. That is an info at the attribute, at
-load, wherever a reader could make the value invalid (DIAGNOSTICS-2.9):
-`<number displayDigits="$n">` with `n` from a math input is an info, not an error. A `credit` and a
+**Exceptions.** An empty `replacement` of a text `<substitute>` is an empty text, which deletes each
+match, with no warning (`substitute.text`). A value that comes from a reference that can change is
+judged as the document runs: while it is invalid, the attribute is read as not written. That is an
+info at the attribute, at load, wherever a reader could make the value invalid (DIAGNOSTICS-2.9):
+`<number displayDigits="$n">` with `n` from a math input is an info, not an error. A selection's
+parameter that reads a number, and is given none, is an error, and nothing is selected
+(CHOICES-2.5). A `credit` and a
 `condition` that can't be used are errors, but aren't read as not written, which would give full
 credit, or show the case: `credit="abc"` is 0, `credit="2"` is 1 (`answer.credit-formula`), and the
 case with `condition="1"` isn't shown. A `<slider>` whose `step` is 0 or less because of a value
@@ -6220,10 +6260,10 @@ tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, REFERENCES-1.9, COPIES-1.9.
 
-**Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`;
-`<sort type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's
-`type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
-silent; so are an alignment or a border a table tag doesn't take, read as the default and not as not
+**Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`; `<sort
+type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's `type`
+are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are silent;
+so are an alignment or a border a table tag doesn't take, read as the default and not as not
 written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and `colNum`
 on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope` or
 `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s `step` of 0 or
@@ -6231,18 +6271,18 @@ less is no error), #4270 (one blank for now isn't read as not written), #4271 (t
 `from`, `to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style
 attribute written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no
 warning), #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is
-`convertBoolean=""`), #5055 (an empty `numVariants` of a `<variantControl>` is an error on the
-JavaScript core and silent on the cells core), #5104, #5105 (`displayDigits=""` has no warning, and
-isn't read as not written), #5099, #5100 (nor have `withReplacement=""` and `hide=""`, which the
-cells core reads as true), #5234 (both cores: more values that are errors now are a warning, or
-silent), #5253 (the cells core: an attribute written twice on an unknown tag gives a warning beside
-the tag's error), #5400, #5401 (both cores: an empty number parameter of a selection is an error, and
-the error of one that is no number is at the whole tag, on the cells core for some), #5226 (the
-JavaScript core: an entry of a selection's `exclude` that is no number is ignored with no error),
-#5292 (the cells core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>`
-without `symbolicEquality` has no warning), #5293 (the cells core: a `type` that names no
-distribution refuses the sampler), #5344 (the cells core: a second `name` on a `<division>` whose
-`type` names no division gives a warning beside the tag's error).
+`convertBoolean=""`), #5055 (the JavaScript core: an empty `numVariants` of a `<variantControl>` is
+an error, not a warning), #5104 (the JavaScript core: `displayDigits=""` has no warning, and isn't
+read as not written), #5100 (nor have `withReplacement=""` and `hide=""` a warning), #5234 (both
+cores: more values that are errors now are a warning, or silent), #5253 (the cells core: an
+attribute written twice on an unknown tag gives a warning beside the tag's error), #5400, #5401
+(both cores: an empty number parameter of a selection is an error, and the error of one that is no
+number is at the whole tag, on the cells core for some), #5226 (the JavaScript core: an entry of a
+selection's `exclude` that is no number is ignored with no error), #5292 (the cells core:
+`simplifyOnCompare` or `expandOnCompare` on a `<boolean>` without `symbolicEquality` has no
+warning), #5293 (the cells core: a `type` that names no distribution refuses the sampler), #5344
+(the cells core: a second `name` on a `<division>` whose `type` names no division gives a warning
+beside the tag's error).
 
 **Cases.**
 

@@ -79,16 +79,15 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 **Related.** ACTIONS-1.5, ACTIONS-2.1, ACTIONS-2.2, DIAGNOSTICS-2.5, SAVING-1.1, INTERACTION-1.5,
 INTERACTION-1.8.
 
-**Status.** Known violations: #4114 (neither core warns at a `triggerWith` or
-`triggerWhenObjectsClicked` that a `triggerWhen` beside it overrides); #3014 (the cells core fires
-on an edit not entered, and more than once for an entry); #3632 (the JavaScript core fires when a
-boolean input is set to the value it has); #3726 (both cores fire when a choice input is given the
+**Status.** Known violations: #4114 (the JavaScript core gives no warning at a `triggerWith` or
+`triggerWhenObjectsClicked` that a `triggerWhen` beside it overrides); #3632 (the JavaScript core
+fires when a boolean input is set to the value it has); #3726 (and when a choice input is given the
 choice it has); #3940 (the JavaScript core doesn't run what is chained to an action whose target
 isn't shown); #3942 (the JavaScript core fires an action in a repeat iteration that isn't shown, and
-what is chained to it); #3941 (the cells core warns, instead of the info, at an action whose target
-isn't shown); #4120 (the JavaScript core: an action whose target the DoenetML never shows is a
-button, not an error at load); #4017 (the cells core: a name declared in a case is an unknown
-reference outside it), #3202 (the JavaScript core: a number takes an entry it can't hold as `NaN`), #5291 (the cells core: an
+what is chained to it); #4120 (an action whose target the DoenetML never shows is a button, not an
+error at load: on the JavaScript core, and on the cells core where the target is named in the case);
+#4017 (the cells core: a name declared in a case is an unknown reference outside it), #3202 (the
+JavaScript core: a number takes an entry it can't hold as `NaN`), #5291 (the cells core: an
 `<updateValue>` of a conditional that shows nothing changes the math in the case not shown).
 
 **Cases.**
@@ -995,8 +994,9 @@ SAVING-2.1.
 
 **Status.** Known violations: #4120 (an `<updateValue>` whose target can never take a change is a
 button, not an error at load: the JavaScript core's click changes nothing, and the cells core warns,
-`w0223`, at load), #4139 (the JavaScript core gives no info where a `fixed` a value decides could
-refuse a click), #4101 (the cells core's is a warning, not an info).
+`w0223`, at load, where the target is an operator such as a `<sum>` or a `<min>`), #4139 (the
+JavaScript core gives no info where a `fixed` a value decides could refuse a click), #4101 (the
+cells core's info names neither the target nor why it takes no change, DIAGNOSTICS-2.3).
 
 **Cases.**
 
@@ -1247,14 +1247,12 @@ DIAGNOSTICS-1.2.
 
 **Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
-errors show no error box), #4120 (a literal `newValue` the target can't hold is a warning at load,
-`w0203`, not an error, and the `<updateValue>` a button; one reference of a type the target can't
-hold is the same on the JavaScript core, and on the cells core has no diagnostic, and sets a
-`<boolean>` from a number or a text), #3190 (the JavaScript core: a `newValue` from a value that can
-change that the target can't hold isn't refused: a `<number>` shows `NaN`), #3949 (the
-JavaScript core) and #5179 (the cells core: the info of a click that could be refused is given when it is
-refused, not at load), #2647 (a `type` in
-another case is applied with no warning).
+errors show no error box), #4120 (the JavaScript core: a literal `newValue` the target can't hold is
+a warning at load, `w0203`, not an error, and the `<updateValue>` a button; one reference of a type
+the target can't hold is the same), #3190 (the JavaScript core: a `newValue` from a value that can
+change that the target can't hold isn't refused: a `<number>` shows `NaN`), #3949 (the JavaScript
+core) and #5179 (the cells core: the info of a click that could be refused is given when it is
+refused, not at load), #2647 (a `type` in another case is applied with no warning).
 
 **Cases.**
 
@@ -1933,6 +1931,9 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
   error box in its place, naming the references and how to add entries. When a value decides either
   count, it is an info at load (DIAGNOSTICS-2.9). To add to such a list, write a list of its own in
   it, `<list name="l">$a $b <list name="l2"/></list>`, and set that one, `$l2`.
+- **The `xs` of a point or a vector** is such a list: `target="$P.xs" newValue="3 4"` moves the point
+  to (3, 4), and `newValue="(3,4)"`, one entry, a tuple, can't be applied to a list of two. A tuple
+  goes to `$P` or `$P.coords` (`updateValue.coordinates`).
 - **A list whose whole content is one list** (`<list>$l</list>`, an extend of `l`, or a wrapper
   showing one list) passes the write to that list, whose own rule decides.
 - **A `<sequence>`, `<collect>`, `<sort>`, `<shuffle>` or `fixed` list** takes no write: its entries
@@ -1973,11 +1974,12 @@ list. A point's or vector's dimension: INTERACTION-1.6. A list's own actions: AC
 **Related.** ACTIONS-1.2, ACTIONS-1.3, ACTIONS-1.5, LISTS-1.2, LISTS-1.6, LISTS-2.3, LISTS-2.5,
 SAVING-2.1.
 
-**Status.** Known violations: #4120 (a `<sort>`, `<sequence>` or fixed target is a warning, not an
-error: the JavaScript core's only when clicked; the cells core's at load for a sort or a sequence,
-and for a shuffle or a fixed list only when clicked, #4108), #4112 (the JavaScript core: a count or a
-`maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #2674 (a name after a
-collection in a target is a warning, `w0200`, with no error box).
+**Status.** Known violations: #4120 (the JavaScript core: a `<sort>`, `<sequence>` or fixed target
+is a warning when clicked, not an error at load), #4112 (the JavaScript core: a count or a
+`maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #5419 (both cores:
+a point's or a vector's `xs` takes a tuple, and refuses a list, but for one written with commas on
+the cells core), #2674 (a name after a collection in
+a target is a warning, `w0200`, with no error box).
 
 **Cases.**
 
@@ -3164,11 +3166,11 @@ container, and the checks on the children added: INTERACTION-1.5.
 DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2690 (no `value`, and no list actions: `deleteChildren` takes
-`number` or `numbers`, which the converter, #2457, will rewrite); #3934 (an
-action the target's tag doesn't have is a button with a warning, given at the click by the
-JavaScript core and at load by the cells core, not an error at load, and what is chained to it
-runs); #4120 (a `<callAction>` of an action its target refuses as written, as
-`reflectPolygon` with `allowReflection="false"`, is a button whose click changes nothing).
+`number` or `numbers`, which the converter, #2457, will rewrite); #3934 (the JavaScript core: an
+action the target's tag doesn't have is a button with a warning, given at the click, not an error at
+load, and what is chained to it runs); #4120 (the JavaScript core: a `<callAction>` of an action its
+target refuses as written, as `reflectPolygon` with `allowReflection="false"`, is a button whose
+click changes nothing).
 
 **Cases.**
 
@@ -3426,11 +3428,10 @@ author to the component they meant.
 **Related.** ACTIONS-1.2, ACTIONS-1.4, LISTS-2.3, LISTS-2.4, DIAGNOSTICS-2.1.
 
 **Status.** Known violations: #4120 (the JavaScript core: a wrapper of several is a warning,
-`w0195`, with no error box; neither core reports an `<updateValue>` with no `target`); #4096 (the
-cells core refuses a wrapper of one as a target); #3045 (the cells core's error at a wrapper of
-several doesn't quote the target); #4571 (the JavaScript core: a `<callAction>` target that names a
-property is a warning, `w0211`, with no error box); #4573 (the cells core's error at it quotes an
-empty `target`); #4572 (the cells core: a `<callAction>` that moves a point is a warning, `w0102`).
+`w0195`, with no error box, and an `<updateValue>` with no `target` isn't reported); #3045 (the
+cells core's error at a `<conditionalContent>` that shows several doesn't quote the target); #4571
+(the JavaScript core: a `<callAction>` target that names a property is a warning, `w0211`, with no
+error box).
 
 **Cases.**
 

@@ -45,7 +45,7 @@ reference written inside a value component: VALUES-1.5.
 REFERENCES-1.3, ATTRIBUTES-1.2.
 
 **Status.** Known violations: #3254 (the JavaScript core leaves a vector out of a `<text>`, with a
-warning), #4556 (the cells core refuses a comparison of a point with another point).
+warning).
 
 **Cases.**
 
@@ -316,8 +316,7 @@ shown again, so it is shown as its source shows it; an operand is part of a new 
 
 **Related.** PROPERTIES-1.1, INHERITANCE-1.8.
 
-**Status.** Known violations: #4450 (the cells core: a value tag holding a point's coordinate drops
-the point's display settings), #4456 (the JavaScript core: a sum takes an item's digits beside a
+**Status.** Known violation: #4456 (the JavaScript core: a sum takes an item's digits beside a
 missing list entry).
 
 **Cases.**
@@ -1452,11 +1451,10 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 
 **Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
-extend="$P.z"/>`), #3949 and #5180 (no info at load at `$P.z` of a point whose dimension can change), #4475 (the cells core: a symbolic function at a blank is a blank), #4478 (and a
-coordinate computed from one drops the rest), #4448 (the JavaScript core gives an empty text for the
-value of a text choice no longer shown), #3235 (the JavaScript core's flat document shows a missing
-tag as the tag written empty), #3202 (the cells core: clearing an input bound to a number property
-makes it a blank).
+extend="$P.z"/>`), #3949 and #5180 (no info at load at `$P.z` of a point whose dimension can
+change), #4448 (the JavaScript core gives an empty text for the value of a text choice no longer
+shown), #3235 (the JavaScript core's flat document shows a missing tag as the tag written empty),
+#3202 (both cores: clearing an input bound to a number property makes it a blank).
 
 **Cases.**
 
@@ -2496,12 +2494,13 @@ steps:
 
 ### VALUES-2.6: a point takes each coordinate from its attributes first, and is blank only when a coordinate it uses is
 
-**Rule.** A point takes each coordinate from `x`, `y` and `z` first, then from `coords` (or
-`xs`), then from its content, coordinate by coordinate. Content those override entirely isn't used,
-with a warning, or an info when a value decides it. Content whose size a value decides gives as
-many coordinates as its value has; a number never fills `y`. The point is a blank only when a
-coordinate it uses is one. A vector takes the same order, with `displacement` in place of `coords`;
-`x`, `y` or `z` written alone give it at least two coordinates, the rest `0`.
+**Rule.** A point takes each coordinate from `x`, `y` and `z` first, then from `coords` (or `xs`),
+then from its content, coordinate by coordinate. Content those override entirely isn't used, with a
+warning, or an info when a value decides it; nor is a `coords` or an `xs` that `x`, `y` and `z`
+override entirely, with the warning at it (point.attribute-order). Content whose size a value
+decides gives as many coordinates as its value has; a number never fills `y`. The point is a blank
+only when a coordinate it uses is one. A vector takes the same order, with `displacement` in place
+of `coords`; `x`, `y` or `z` written alone give it at least two coordinates, the rest `0`.
 
 **Examples.**
 | Written | Result |
@@ -2519,9 +2518,9 @@ DIAGNOSTICS-2.2 says when it is an info.
 **Related.** VALUES-2.3, INTERACTION-1.4.
 
 **Status.** Known violations: #3210 (a point whose content is a blank list entry, beside `x`, is
-one-dimensional in the JavaScript core), #4569 and #4570 (attributes are lost beside an invalid tag
-in the content: a vector's in the JavaScript core, `x` and `y` in the cells core), #5234 (both
-cores: a warning, or nothing, where the diagnostic is an error at the attribute).
+one-dimensional in the JavaScript core), #4569 (the JavaScript core: a vector's attributes are lost
+beside an invalid tag in its content), #5234 (both cores: a warning, or nothing, where the
+diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -3119,9 +3118,8 @@ not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
 as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a
-value tag can't read is an error or has no warning), #4542 (and a number in `<and>`, `<or>` or
-`<not>` as true), #5234 (both cores: a warning, or nothing, where the diagnostic is an error at the
-attribute).
+value tag can't read is an error or has no warning), #5234 (both cores: a warning, or nothing, where
+the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -4226,8 +4224,8 @@ input `t` holding `xy`.
 **Related.** VALUES-1.1, TYPES-1.1, ATTRIBUTES-1.1.
 
 **Status.** Known violations: #1849 (`<number>` reads JavaScript number literals, so `0x10` is 16
-and `1E3` is 1000, and takes no `parseScientificNotation`); #4365 (the JavaScript core gives an
-info at a `<number>` reading a text that isn't a number); #4335 (the cells core makes it a blank).
+and `1E3` is 1000, and takes no `parseScientificNotation`); #4365 (the JavaScript core gives an info
+at a `<number>` reading a text that isn't a number).
 
 **Cases.**
 

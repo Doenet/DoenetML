@@ -76,17 +76,15 @@ the entry left out (matchesPattern.parameter-warnings, mathInput.function-names)
 
 **Related.** ATTRIBUTES-2.1, DIAGNOSTICS-2.8, NAMES-1.1, TYPES-2.5.
 
-**Status.** Known violations: #3072 (text that isn't a valid value is read as `NaN` or the
-default, silently or with a warning or info at the whole tag), #2825 (no error box after a tag with
-an attribute in error),
-#5062 (`numVariants="2+2"` on a `<variantControl>` is ignored), #5074 (`numToSelect="1+1"` is read, with an
-info that it isn't a whole number), #5114, #5115 (one bad entry of a list
-attribute is a warning: on the JavaScript core in `parameters`, `variables` and a math input's
-function names, on the cells core in the function names), #5096 (the cells core
-doesn't compute an expression with no reference in a boolean attribute: it is false), #5065 (an
-attribute written with no value is read as one written empty: on the JavaScript core an error at
-the whole tag, unless it is a boolean or a keyword; on the cells core silently empty, or read as not
-written with a warning).
+**Status.** Known violations: #3072 (text that isn't a valid value is read as `NaN` or the default,
+silently or with a warning or info at the whole tag), #2825 (no error box after a tag with an
+attribute in error), #5062 (`numVariants="2+2"` on a `<variantControl>` is ignored), #5074
+(`numToSelect="1+1"` is read, with an info that it isn't a whole number), #5085 (the cells core
+refuses it), #5114, #5115 (one bad entry of a list attribute is a warning: on the JavaScript core in
+`parameters`, `variables` and a math input's function names, on the cells core in the function
+names), #5065 (an attribute written with no value is read as one written empty: on the JavaScript
+core an error at the whole tag, unless it is a boolean or a keyword; on the cells core silently
+empty, or read as not written with a warning).
 
 **Cases.**
 
@@ -94,6 +92,20 @@ written with a warning).
 name: a number attribute written as text is read as math
 doenetML: <number displayDigits="2+2">1.23456</number>
 expect: { shows: "1.235" }
+```
+
+```yaml case
+name: a selection's numToSelect written as a sum is read as math
+doenetML: |
+    <variantControl uniqueVariants="false"/><p>[<selectFromSequence to="3" numToSelect="1+2" sort/>|<selectPrimeNumbers to="6" numToSelect="1+2" sort/>|<select numToSelect="1+1" type="text">u u</select>]</p>
+expect: { shows: "[1, 2, 3|2, 3, 5|u, u]" }
+expectedFailures:
+    cells:
+        ref: "#5085"
+        reason: "it is refused where the selection isn't a select"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"1+2\""'
 ```
 
 ```yaml case
@@ -485,13 +497,21 @@ steps:
 ### ATTRIBUTES-1.2: an attribute that is exactly one reference reads as that reference
 
 **Rule.** An attribute whose whole value is one reference (`hide="$b"`, `xMin="$n"`) is the value
-of what it references, read as the attribute's type, and follows it as it changes.
+of what it references, read as the attribute's type, and follows it as it changes. **So does a
+count:** `numInputs`, `numOutputs`, `numRows`, `numColumns`, `numIterates`, `numSides`,
+`numVertices` and `maxNumber` are values like any other, and `numRows="$n"` gives the matrix more or
+fewer rows as `n` changes. The attributes read when the document loads instead, before any
+reference, are those of TYPES-2.5 and of a `<variantControl>`, the `styleNumber` of a
+`<styleDefinition>` (styleDefinition.style-number) and a `<choiceInput>`'s `inline`
+(REFERENCES-1.11), all written literally, and a selection's parameters, which take only a reference
+the load can read (CHOICES-2.6).
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<booleanInput name="b"/><p hide="$b">a</p>` | shows `[false] a`; checking `b` shows `[true]` |
 | `<number name="n">-3</number><graph name="g" xMin="$n"/><p>$g.xMin</p>` | shows `-3 [graph] -3` |
+| `<mathInput name="n" prefill="2"/><p><list maxNumber="$n">1 2 3 4</list></p>` | shows `[2] 1, 2`. Type `3`: `[3] 1, 2, 3` |
 
 **Exceptions.**
 - An attribute that names a type, a tag or a property, or decides whether a value is one value or
@@ -501,7 +521,11 @@ of what it references, read as the attribute's type, and follows it as it change
 
 **Related.** ATTRIBUTES-2.2, ATTRIBUTES-1.3, REFERENCES-2.2, TYPES-2.5.
 
-**Status.** Holds.
+**Status.** Known violations, all of the cells core: #5383 (a function's `numInputs` or `numOutputs`
+read from an input is refused, and a `numInputs` read from a number a reader changes keeps its first
+value), #5412 (so does a list's `maxNumber`), #2965 (a `<matrix>`'s size that follows a value is
+refused), #3832 (and so is a `<collect>`'s `maxNumber`), #3010 (and so is a reference in some
+attributes, as a curve's `splineForm` or an image's `width`).
 
 **Cases.**
 
@@ -526,6 +550,38 @@ expect: { shows: "c" }
 name: a number attribute that is one reference is its value
 doenetML: <number name="n">-3</number><graph name="g" xMin="$n"/><p>$g.xMin</p>
 expect: { shows: "-3 [graph] -3" }
+```
+
+```yaml case
+name: a count that is one reference to a number a reader can change follows it
+doenetML: |
+    <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/>
+    <setup><function name="f">2x</function><functionIterates name="it" function="$f" initialValue="1" numIterates="$n"/></setup>
+    <graph><regularPolygon name="s" numSides="$n"/><regularPolygon name="v" numVertices="$n"/></graph><matrixInput name="m" numRows="$n" numColumns="1"/>
+    <p name="p">$it.iterates|$s.numSides|$v.numVertices|$m.numRows</p><p name="q"><list maxNumber="$n">1 2 3 4</list></p>
+expect: { showsOf: [{ name: p, shows: "2, 4|2|2|2" }, { name: q, shows: "1, 2" }], diagnostics: [{ level: info, marks: 'numIterates="$n"' }, { level: info, marks: 'numSides="$n"' }, { level: info, marks: 'numVertices="$n"' }, { level: info, marks: 'numRows="$n"' }, { level: info, marks: 'maxNumber="$n"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "2, 4, 8|3|3|3" }, { name: q, shows: "1, 2, 3" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
+            - 'no info at "numSides=\"$n\""'
+            - 'no info at "numVertices=\"$n\""'
+            - 'no info at "numRows=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#5412, #5180"
+        reason: "the list keeps its first count; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
+            - 'no info at "numSides=\"$n\""'
+            - 'no info at "numVertices=\"$n\""'
+            - 'no info at "numRows=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
+            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -645,9 +701,7 @@ of the attribute's type would be, and is recomputed whenever a reference changes
 
 **Related.** ATTRIBUTES-1.2, ATTRIBUTES-2.3, VALUES-1.1.
 
-**Status.** Known violations: #3010 (the cells core refuses an expression in a point's `hide`, and
-a reference in a sideBySide's `widths`, an error with a box), #5356 (the cells core: a `hide`
-compares an unordered math in order).
+**Status.** Known violation: #5356 (the cells core: a `hide` compares an unordered math in order).
 
 **Cases.**
 
@@ -1109,7 +1163,8 @@ and every reference that reads it agrees.
 
 **Related.** ATTRIBUTES-2.1, ATTRIBUTES-2.2, INHERITANCE-1.6, INHERITANCE-1.7, COPIES-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #4998 (the cells core: a `fixed` changed through a tag made from a
+list's entry written as a tag is taken).
 
 **Cases.**
 
@@ -1300,6 +1355,27 @@ steps:
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
     - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+```
+
+```yaml case
+name: a change to the fixed of a tag made from a list's entry written as a math is refused, there and at the entry
+doenetML: |
+    <list type="math" name="l"><math>1</math> <math>2</math></list> <math extend="$l[2]" name="e"/> <booleanInput name="i" bindValueTo="$e.fixed"/> <booleanInput name="j" bindValueTo="$l[2].fixed"/>
+    <p name="p">$l[2].fixed $e.fixed</p><booleanInput name="free"/>
+expect: { showsOf: [{ name: p, shows: "false false" }] }
+steps:
+    - { do: setBoolean, name: i, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: i, shows: "[false]" }] } }
+    - { do: setBoolean, name: j, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: j, shows: "[false]" }] } }
+    - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "the change is taken, at the entry too"
+        fails:
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): i shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 2 (setBoolean): j shows"
 ```
 
 ```yaml case

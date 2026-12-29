@@ -11,10 +11,7 @@ a statement here names the principle, and its cases check only what is particula
 
 A result reads as the principle cases do: `shows` is what the document shows; `showsOf` what one
 paragraph shows; a reference check is a reference's exact `value`, written at the end of the
-document without changing it. The cells core reads no value from a reference to an iterate (a math
-property or an entry of one, #3474), so the cases check what the iterates show in a paragraph. Most
-cases use functions whose iterates are whole numbers: the cells core doesn't round iterates for
-display (#3983).
+document without changing it. The cases check what the iterates show in a paragraph.
 
 ## Iterates
 

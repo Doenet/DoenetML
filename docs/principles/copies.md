@@ -1171,8 +1171,7 @@ with the reader's answers.
 
 **Status.** Known violations: #2485 (a source made by a composite inside a case, `$cc.r[2].p`, is
 made after a reload from what the reference names then), #3243 (the reader's `fixed`, and a value
-written as text in a repeat iteration such as `xMin`, aren't carried), #3803 (the cells core
-refuses a change to a `copyWithState` of a generated value).
+written as text in a repeat iteration such as `xMin`, aren't carried).
 
 **Cases.**
 
@@ -3331,8 +3330,8 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$k\""'
     cells:
-        ref: "#4419, #3494"
-        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346; no info at load where a reader could cause it"
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -4000,10 +3999,8 @@ the component gathered: a copy of it keeps everything its source wrote, `styleNu
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
-**Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy
-of a tag made from a property keeps following it), #5241 (the cells core: a copy of an entry of a
-`<collect>` loses what its source wrote).
+**Status.** Known violation: #5241 (the cells core: a copy of an entry of a `<collect>` loses what
+its source wrote).
 
 **Cases.**
 
@@ -4118,8 +4115,8 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$k\""'
     cells:
-        ref: "#4418, #3494"
-        reason: "a copy of a math made from a property follows the source's rounding; no info at load where a reader could cause it"
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -4446,11 +4443,8 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
-blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
-`y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a
-`<choice>` of words written in a copy of a `<choiceInput>` of maths is an error), #5232 (both cores:
-the warning for a misplaced tag is at what holds it, not at the tag).
+blank with no message), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
+error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag).
 
 **Cases.**
 
@@ -5156,8 +5150,7 @@ tag it is, and the attributes on the copy reach its content as they would on m. 
 
 **Related.** COPIES-1.1, COPIES-1.5, REFERENCES-1.9, INHERITANCE-1.5.
 
-**Status.** Known violation: #4418 (the cells core: a copy of an `extend` of a property keeps
-following it).
+**Status.** Holds.
 
 **Cases.**
 

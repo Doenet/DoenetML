@@ -18,9 +18,12 @@ COPIES-1.10); `simplify` is a math's (math.simplify).
 `replacement` in every place the symbol `match` is. The replacement is put in as one piece, so in
 `x^2` a sum is squared whole, `(y + 1)^2`. A symbol with a subscript is a symbol of its own: `x`
 isn't replaced in `x_1`, and `x_1` is replaced by a match of `x_1`. A function's name is a symbol
-too. The result isn't simplified unless `simplify` says so (substitute.display). A substitute in a
-substitute replaces in what the inner one makes. Content written as a tag, a `<math>` or a
-`<text>`, is read as a math the same way.
+too. `match` is one symbol, with or without a subscript. Anything else written there, a number, a
+power, a product or a sum, is an error at `match` (DIAGNOSTICS-2.8), with an error box in the
+substitute's place; where a reader could make it something else, there is an info at load
+(DIAGNOSTICS-2.9). The result isn't simplified unless `simplify` says so (substitute.display). A
+substitute in a substitute replaces in what the inner one makes. Content written as a tag, a
+`<math>` or a `<text>`, is read as a math the same way.
 
 ```yaml case
 name: every place of a symbol, in text, in a math and in a substitute
@@ -37,11 +40,70 @@ doenetML: |
 expect: { shows: "(y + 1)^{2} + 2 (y + 1)|x_{1} + y_{3}|y + x + x_{2}|g(x) + g" }
 ```
 
+```yaml case
+name: a match that isn't one symbol is an error at it, a number, a power, a product, a sum or a reference to one
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><math name="sq">x^2</math></setup>
+    <p name="p">[<substitute match="1" replacement="2">x+1</substitute>|<substitute match="x^2" replacement="y">x^2+x</substitute>|<substitute match="xy" replacement="z">xy+x</substitute>|<substitute match="x+1" replacement="z">x+1</substitute>|<substitute match="$sq" replacement="y">x^2+x</substitute>|<substitute match="x" replacement="y">x^2+x</substitute>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|y^{2} + y]" }]
+    diagnostics:
+        - { level: error, marks: 'match="1"' }
+        - { level: error, marks: 'match="x^2"' }
+        - { level: error, marks: 'match="xy"' }
+        - { level: error, marks: 'match="x+1"' }
+        - { level: error, marks: 'match="$sq"' }
+expectedFailures:
+    js:
+        ref: "#5420"
+        reason: "nothing is replaced, with no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "match=\"1\""'
+            - 'after the load: no error at "match=\"x^2\""'
+            - 'after the load: no error at "match=\"xy\""'
+            - 'after the load: no error at "match=\"x+1\""'
+            - 'after the load: no error at "match=\"$sq\""'
+    cells:
+        ref: "#5420"
+        reason: "nothing is replaced, with no error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "match=\"1\""'
+            - 'after the load: no error at "match=\"x^2\""'
+            - 'after the load: no error at "match=\"xy\""'
+            - 'after the load: no error at "match=\"x+1\""'
+            - 'after the load: no error at "match=\"$sq\""'
+```
+
+```yaml case
+name: a match from an input is an info at load, as a reader could make it more than one symbol
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="mi" prefill="x"/><p name="p"><substitute match="$mi" replacement="z">x+y+x_1</substitute></p>
+expect: { showsOf: [{ name: p, shows: "z + y + x_{1}" }], diagnostics: [{ level: info, marks: 'match="$mi"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "x_1", expect: { showsOf: [{ name: p, shows: "x + y + z" }] } }
+expectedFailures:
+    js:
+        ref: "#5420"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "match=\"$mi\""'
+    cells:
+        ref: "#5420"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "match=\"$mi\""'
+```
+
 ### substitute.text: with `type="text"`, every place a text is in a text holds the replacement
 
 **Statement.** With `type="text"` a substitute reads its content, `match` and `replacement` as
 texts, and its value is the text with `replacement` in every place `match` is, inside a word too,
-in whatever case it is written there. A space in `match` or `replacement` is part of it. Content
+in whatever case it is written there. A space in `match` or `replacement` is part of it. An empty
+`replacement` is an empty text, so each match is deleted. Content
 written as a math is read as its text.
 
 ```yaml case
@@ -50,6 +112,13 @@ doenetML: |
     <p>[<substitute name="s" type="text" match="Be" replacement="cHe"> Big banana BerAtes brown bErry. </substitute>]|<substitute type="text" match="Be" replacement="cHe"><substitute type="text" match=" berateS " replacement=" chideS"><text>Big banana BerAtes brown bErry.</text></substitute></substitute>|<substitute type="text" match="b" replacement="c">Big babana</substitute>|<substitute type="text" match="x" replacement="y"><math>x+1</math></substitute></p>
     <p>[$s]</p>
 expect: { shows: "[ Big banana cHerAtes brown cHerry. ]|Big banana chideSbrown cHerry.|cig cacana|y + 1 [ Big banana cHerAtes brown cHerry. ]" }
+```
+
+```yaml case
+name: an empty replacement deletes each match, with no diagnostic
+doenetML: |
+    <p>[<substitute type="text" match="a" replacement="">banana</substitute>]|[<substitute type="text" match=" " replacement="">a b c</substitute>]</p>
+expect: { shows: "[bnn]|[abc]" }
 ```
 
 ```yaml case
@@ -431,7 +500,8 @@ expectedFailures:
 ### substitute.missing: with no `match` or no `replacement`, it is an error
 
 **Statement.** A substitute can't work without both `match` and `replacement`: one that leaves out
-either is an error at the substitute, with an error box in its place (DIAGNOSTICS-2.1).
+either is an error at the substitute, with an error box in its place (DIAGNOSTICS-2.1). An empty
+`replacement` of a text is written (substitute.text).
 
 ```yaml case
 name: a substitute with no match, no replacement or neither is an error at it, of a math or a text
@@ -465,15 +535,16 @@ expectedFailures:
 
 ## Open items
 
-- **A `match` that isn't one symbol, in a math** (`match="1"`, `match="x^2"`): not stated, #5366. Both
-  cores replace nothing, with no diagnostic.
+- **What a substitute shows while the value its `match` reads isn't one symbol**: not stated. Both cores
+  show its content, with nothing replaced.
 - **A substitute with nothing in it** (`<substitute match="x" replacement="y"/>`): not stated. Both cores
   show a blank, with no diagnostic.
 - **An index after a reference to a substitute** (`$s[1]`): not stated. The JavaScript core shows what the
   substitute makes, the cells core a blank, neither with a diagnostic.
-- **An empty `match` or `replacement`**: not stated. `replacement=""` on a text, which would delete each
-  match, does so on both cores; by DIAGNOSTICS-2.8 it is read as not written, and so an error
-  (substitute.missing). An empty `match` puts the replacement between the letters of a text.
+- **An empty `match`, or an empty `replacement` in a math**: not stated. By DIAGNOSTICS-2.8 each is read
+  as not written, with a warning, and a substitute without either is an error (substitute.missing).
+  Neither core gives a diagnostic: an empty `match` puts the replacement between the letters of a text,
+  and an empty `replacement` in a math is a blank.
 - **Settings of the other type** (`matchCase`, `matchWholeWord` or `preserveCase` on a math, `simplify` on a
   text): not stated here; by DIAGNOSTICS-2.8 each is ignored with a warning. Neither core gives one, and
   the cells core refuses `simplify` on a text.

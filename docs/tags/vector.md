@@ -124,6 +124,17 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'after the load: no error at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: no error at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
 ```
 
 ```yaml case
@@ -140,6 +151,15 @@ expectedFailures:
     js:
         ref: "#5234, #3426"
         reason: "a warning at the vector, which shows the displacement written"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
+            - 'after the load: no error at "tail=\"[1,2]\""'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
+            - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
@@ -194,6 +214,15 @@ expectedFailures:
             - 'after the load: no error at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
+            - 'after the load: no error at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
 ```
 
 ```yaml case
@@ -217,6 +246,14 @@ expect:
         - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
 expectedFailures:
     js:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'after the load: no error at "tail=\"[1,2]\""'
+            - 'after the load: no error at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
+            - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
+    cells:
         ref: "#5234"
         reason: "a warning at the vector, with no error box"
         fails:
@@ -363,6 +400,24 @@ steps:
               - { level: error, marks: '<vector x="3" head="(5,6,7)"/>', quotes: ["`x`", "`head`", "`z`"] }
 expectedFailures:
     js:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'no error at "<vector tail=\"(1,2)\" displacement=\"(3,4,5)\"/>" quoting ["`displacement`","`tail`"]'
+            - 'no error at "<vector head=\"(1,2)\" tail=\"(3,4,5)\"/>" quoting ["`tail`","`head`"]'
+            - 'no error at "<vector xs=\"3\" head=\"(5,6,7)\"/>" quoting ["`xs`","`head`"]'
+            - 'no error at "<vector x=\"3\" y=\"4\" z=\"5\" head=\"(5,6)\"/>" quoting ["`x`","`y`","`z`","`head`"]'
+            - 'no error at "<vector y=\"3\" head=\"(5,6,7)\"/>" quoting ["`y`","`head`","`z`"]'
+            - 'no error at "<vector x=\"3\" z=\"5\" head=\"(5,6)\"/>" quoting ["`x`","`z`","`head`"]'
+            - 'no error at "<vector x=\"3\" head=\"(5,6,7)\"/>" quoting ["`x`","`head`","`z`"]'
+            - 'unexpected warning doenet-w0008 at "<vector tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector xs=\"3\" head=\"(5,6,7)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" y=\"4\" z=\"5\" head=\"(5,6)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector y=\"3\" head=\"(5,6,7)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" z=\"5\" head=\"(5,6)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" head=\"(5,6,7)\"/>"'
+    cells:
         ref: "#5234"
         reason: "a warning at the vector, with no error box"
         fails:
@@ -671,6 +726,13 @@ expect:
     shows: "(1, 2), ＿"
     diagnostics:
         - { level: warning, marks: '<list name="lv" type="vector">(1,2) [5,6]</list>' }
+expectedFailures:
+    cells:
+        ref: "#4868"
+        reason: "doenet-i0053 is an info, as everywhere else (REFERENCES-2.2); the case and the JS core give a warning here"
+        fails:
+            - "after the load: no warning at"
+            - "after the load: unexpected info doenet-i0053 at"
 ```
 
 ## Changing it
@@ -2824,6 +2886,12 @@ expectedFailures:
         fails:
             - 'no info at "tail=\"(3,$b)\""'
             - 'no info at "head=\"($a,4)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "tail=\"(3,$b)\""'
+            - 'no info at "head=\"($a,4)\""'
 ```
 
 ```yaml case
@@ -2831,6 +2899,14 @@ name: an index into the value of a vector written with displacement or a point i
 doenetML: |
     <graph><vector name="v" displacement="(3,4)"/><vector name="w" tail="(1,1)" head="(3,4)"/><point name="P">(5,6)</point></graph><p name="p">$v.value[2] $w.value[2] $P.value[2]</p>
 expect: { showsOf: [{ name: p, shows: "4 3 6" }] }
+expectedFailures:
+    cells:
+        ref: "#5253"
+        reason: "a vector has no property value"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$v.value[2]"'
+            - 'after the load: unexpected error doenet-e0106 at "$w.value[2]"'
 ```
 
 ```yaml case
@@ -2866,7 +2942,7 @@ name: a change to xs, whole by an action or an entry through a list made from it
 principle: [INTERACTION-1.2, INTERACTION-1.6]
 doenetML: |
     <graph><vector name="v" displacement="(1,2)"/><vector name="w" head="(5,7)" tail="(1,2)"/><point name="P" x="$w.xs[1]" y="$w.xs[2]"/></graph>
-    <updateValue name="u" target="$v.xs" newValue="(3,4)"/><updateValue name="u2" target="$v.xs" newValue="3"/><setup><list name="l" extend="$v.xs"/></setup><mathInput name="mi" bindValueTo="$l[2]"/>
+    <updateValue name="u" target="$v.xs" newValue="3 4"/><updateValue name="u2" target="$v.xs" newValue="3"/><setup><list name="l" extend="$v.xs"/></setup><mathInput name="mi" bindValueTo="$l[2]"/>
     <p name="p">$v.xs|$v.displacement|$w.xs|$w.tail|$w.head</p>
 expect: { showsOf: [{ name: p, shows: "1, 2|(1, 2)|4, 5|(1, 2)|(5, 7)" }], diagnostics: [{ level: error, marks: '<updateValue name="u2" target="$v.xs" newValue="3"/>' }] }
 steps:
@@ -2876,16 +2952,37 @@ steps:
     - { do: drag, name: P, to: [6, 1], expect: { showsOf: [{ name: p, shows: "3, 9|(3, 9)|6, 1|(1, 2)|(7, 3)" }] } }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        ref: "#5419, #4120"
+        reason: "a list is refused; an <updateValue> that would change a dimension is no error at load: the click is refused"
         fails:
             - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 4 (drag): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'after step 4 (drag): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (drag): p shows"
     cells:
-        ref: "#4120"
-        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        ref: "#5419, #4120"
+        reason: "a list is refused; an <updateValue> that would change a dimension is no error at load: the click is refused"
         fails:
             - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 4 (drag): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'after step 4 (drag): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (drag): p shows"
 ```
 
 ## Its value

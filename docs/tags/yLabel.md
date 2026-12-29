@@ -62,8 +62,20 @@ name: of two, the last written is the label
 principle: REFERENCES-1.7
 doenetML: <graph name="g"><yLabel>a</yLabel><yLabel>b</yLabel></graph>
 expect:
+    diagnostics: [{ level: info, marks: "<yLabel>a</yLabel>" }]
     renders:
         g: { yLabel: b }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<yLabel>a</yLabel>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<yLabel>a</yLabel>"'
 ```
 
 ```yaml case

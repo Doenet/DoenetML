@@ -1910,7 +1910,8 @@ are typed (`erf`), `removedFunctionNames` removes built-in ones (`min`), and `re
 replaces the whole list, the other two then unused. A name is two or more letters: an entry that
 isn't one is left out, with an error at the attribute that quotes it, as one bad entry of any
 list attribute is (ATTRIBUTES-1.1), and an error box after the input; an attribute that isn't used
-gives none. They change how the editor formats what is typed, not how an entry is read: `erf(x)`
+gives none. The three are written literally (TYPES-2.5): a reference in one, alone or among other
+names, is an error at the attribute, which is read as not written. They change how the editor formats what is typed, not how an entry is read: `erf(x)`
 is read the same with or without `erf` as a name. How the editor formats it isn't checked here: the
 input sends the names to its editor, which a case doesn't read.
 
@@ -1949,6 +1950,35 @@ expectedFailures:
             - 'after the load: no error at "resetFunctionNames=\"abc a x1\"" quoting ["a","x1"]'
             - 'after the load: unexpected warning doenet-w0082 at "additionalFunctionNames=\"erf e f1\""'
             - 'after the load: unexpected warning doenet-w0082 at "resetFunctionNames=\"abc a x1\""'
+```
+
+```yaml case
+principle: TYPES-2.5
+name: function names written with a reference, alone or beside a name, are an error at the attribute
+doenetML: |
+    <setup><text name="t">erf</text></setup><mathInput additionalFunctionNames="$t"/> <mathInput removedFunctionNames="$t"/> <mathInput resetFunctionNames="$t"/> <mathInput additionalFunctionNames="abc $t"/>
+expect:
+    shows: "[]⟦⟧ []⟦⟧ []⟦⟧ []⟦⟧"
+    diagnostics:
+        - { level: error, marks: 'additionalFunctionNames="$t"' }
+        - { level: error, marks: 'removedFunctionNames="$t"' }
+        - { level: error, marks: 'resetFunctionNames="$t"' }
+        - { level: error, marks: 'additionalFunctionNames="abc $t"' }
+expectedFailures:
+    js:
+        ref: "#5408"
+        reason: "no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "additionalFunctionNames=\"$t\""'
+            - 'after the load: no error at "removedFunctionNames=\"$t\""'
+            - 'after the load: no error at "resetFunctionNames=\"$t\""'
+            - 'after the load: no error at "additionalFunctionNames=\"abc $t\""'
+    cells:
+        ref: "#5408"
+        reason: "the errors are there, but the input isn't made"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

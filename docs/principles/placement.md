@@ -187,18 +187,17 @@ expect: { shows: "[graph: line, line, point] a, , b (0, 0) a" }
 ### PLACEMENT-1.2: a `<group>` is its children
 
 **Rule.** A `<group>` shows what is written in it, in its place, and adds nothing of its own:
-no box, no line, no value but its content. `rendered="false"` withholds its children while it
-holds; when it no longer does, they come back as they were, with what the reader entered in them.
-An `extend` of a group shows the same children again, and children written inside the extend come
-after them. A `rendered` written on the extend is the extend's own (REFERENCES-1.5), and withholds
-both.
+no box, no line, no value but its content. An `extend` of a group shows the same children again,
+and children written inside the extend come after them. Neither a `<group>` nor a `<module>` has an
+attribute that says when its children are there: `rendered` on one is an attribute the tag doesn't
+have (DIAGNOSTICS-2.8). Write its content in a `<conditionalContent>`, or write `hide` on it.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<group name="g"><text>a</text></group><group extend="$g"><text>b</text></group>` | shows `a a b` |
-| `<booleanInput name="r"/><group rendered="$r"><p>a</p></group><p>b</p>` | shows `[false] b` |
-| `<booleanInput name="r" prefill="true"/><group rendered="$r"><mathInput name="mi"/></group>` | shows `[true] []`; typing `5` into `mi` shows `[true] [5]`; unchecking `r` shows `[false]`; checking it again shows `[true] [5]` |
+| `<booleanInput name="r"/><group rendered="$r"><p>a</p></group><p>b</p>` | shows `[false] a`, an error box, then `b`: an error at `rendered="$r"` |
+| `<booleanInput name="r" prefill="true"/><group name="g"><conditionalContent condition="$r"><mathInput name="mi"/></conditionalContent></group><group extend="$g"/>` | shows `[true] [] []`; typing `5` into the first shows `[true] [5] [5]`; unchecking `r` shows `[false]`; checking it again shows `[true] [5] [5]` |
 
 **Exceptions.**
 - A group holding one component stands for it; an empty group shows nothing, bare or by
@@ -208,8 +207,8 @@ both.
 
 **Related.** PLACEMENT-1.1, PLACEMENT-1.3, LISTS-2.4, REFERENCES-1.6, SAVING-1.1.
 
-**Status.** Known violation: #5294 (both cores: `rendered` written on an extend withholds only what is
-written in it, or isn't read).
+**Status.** Known violation: #5406 (`rendered` is still read: by both cores on a `<group>`, and by
+the JavaScript core on a `<module>`).
 
 **Cases.**
 
@@ -220,36 +219,37 @@ expect: { shows: a a b }
 ```
 
 ```yaml case
-name: a group not rendered withholds its children
-doenetML: <booleanInput name="r"/><group rendered="$r"><p>a</p></group><p>b</p>
-expect: { shows: "[false] b" }
-```
-
-```yaml case
-name: children withheld come back as they were
-doenetML: <booleanInput name="r" prefill="true"/><group rendered="$r"><mathInput name="mi"/></group>
-expect: { shows: "[true] []" }
+name: rendered on a group is an attribute it doesn't have, an error at it, and the group shows its content whatever it holds
+principle: DIAGNOSTICS-2.8
+doenetML: <booleanInput name="r"/><group rendered="$r"><p>a</p></group><p>b</p><group rendered="false"><p>c</p></group><p>d</p>
+expect: { shows: "[false] a ⟦⟧ b c ⟦⟧ d", diagnostics: [{ level: error, marks: 'rendered="$r"' }, { level: error, marks: 'rendered="false"' }] }
 steps:
-    - do: typeMath
-      name: mi
-      value: "5"
-      expect: { shows: "[true] [5]" }
-    - do: setBoolean
-      name: r
-      value: false
-      expect: { shows: "[false]" }
-    - do: setBoolean
-      name: r
-      value: true
-      expect: { shows: "[true] [5]" }
+    - { do: setBoolean, name: r, value: true, expect: { shows: "[true] a ⟦⟧ b c ⟦⟧ d" } }
+expectedFailures:
+    js:
+        ref: "#5406"
+        reason: "rendered is read, with no error"
+        fails:
+            - "after the load: shows"
+            - 'no error at "rendered=\"$r\""'
+            - 'no error at "rendered=\"false\""'
+            - "after step 1 (setBoolean): shows"
+    cells:
+        ref: "#5406"
+        reason: "rendered is read, with no error"
+        fails:
+            - "after the load: shows"
+            - 'no error at "rendered=\"$r\""'
+            - 'no error at "rendered=\"false\""'
+            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
-principle: REFERENCES-1.5
-name: an extend of a group not rendered withholds its children too, and they come back as they were
+principle: SAVING-1.1
+name: a group and its extend holding a conditional show its content while it is shown, and what was typed in it comes back
 doenetML: |
     <booleanInput name="r" prefill="true"/>
-    <group name="g" rendered="$r"><mathInput name="mi"/></group>
+    <group name="g"><conditionalContent condition="$r"><mathInput name="mi"/></conditionalContent></group>
     <group extend="$g" name="e"/>
     <p>end</p>
 expect: { shows: "[true] [] [] end" }
@@ -330,11 +330,11 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: REFERENCES-1.5
-name: an extend of a group not rendered at load withholds its children until it is rendered, and again when it isn't
+principle: CHOICES-1.3
+name: a group and its extend holding a conditional not shown at load show its content once it is shown, and not when it no longer is
 doenetML: |
     <booleanInput name="r"/>
-    <group name="g" rendered="$r"><p>Hello</p></group>
+    <group name="g"><conditionalContent condition="$r"><p>Hello</p></conditionalContent></group>
     <group extend="$g" name="e"/>
     <p>end</p>
 expect: { shows: "[false] end" }
@@ -371,26 +371,57 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a rendered written on an extend of a group is the extend's own, and withholds what is written in the extend too
-principle: REFERENCES-1.5
+name: rendered on an extend or a copy of a group, or on a module, its copy or its extend, is an error at it, and all is shown
+principle: [DIAGNOSTICS-2.8, PLACEMENT-1.3]
 doenetML: |
-    <group name="g"><text>a</text></group><group name="h" rendered="false"><text>b</text></group>
-    <p name="p">[<group extend="$h" rendered="true"/>]</p><p name="q">[<group extend="$h"/>]</p><p name="r">[<group extend="$g" rendered="false"><text>x</text></group>]</p>
+    <group name="g"><text>a</text></group><module name="m" rendered="false"><text>c</text></module>
+    <p name="p">[<group extend="$g" rendered="false"><text>x</text></group>] [<group copy="$g" rendered="false"/>] [<module copy="$m" rendered="true"/>] [<module extend="$m" rendered/>]</p>
 expect:
-    showsOf: [{ name: p, shows: "[b]" }, { name: q, shows: "[]" }, { name: r, shows: "[]" }]
+    shows: "a c⟦⟧ [ax⟦⟧] [a⟦⟧] [c⟦⟧] [c⟦⟧]"
+    diagnostics:
+        - { level: error, marks: 'rendered="false"' }
+        - { level: error, marks: 'rendered="false"' }
+        - { level: error, marks: 'rendered="false"' }
+        - { level: error, marks: 'rendered="true"' }
+        - { level: error, marks: rendered }
 expectedFailures:
     js:
-        ref: "#5294"
-        reason: "only what is written in the extend is withheld"
+        ref: "#5406"
+        reason: "rendered is read, with no error"
         fails:
-            - 'after the load: r shows'
+            - "after the load: shows"
+            - 'after the load: no error at "rendered=\"false\""'
+            - 'after the load: no error at "rendered=\"true\""'
+            - 'after the load: no error at "rendered"'
     cells:
-        ref: "#5294"
-        reason: "rendered isn't read on the extend, and one with a child in it is refused"
+        ref: "#5406"
+        reason: "on an extend or a copy of a group, the group is refused; on a module it is an error, as it should be"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: r shows'
+            - "after the load: shows"
+            - 'after the load: no error at "rendered=\"false\""'
             - 'after the load: unexpected error cells-banned at "<group extend=\"$g\" rendered=\"false\"><text>x</text></group>"'
+            - 'after the load: unexpected error cells-banned at "<group copy=\"$g\" rendered=\"false\"/>"'
+```
+
+```yaml case
+name: a module that declares an attribute rendered has it, as any it declares, and a copy sets it
+principle: PLACEMENT-1.3
+doenetML: <module name="m"><moduleAttributes><boolean name="rendered">false</boolean></moduleAttributes><p>[$rendered]</p></module><module copy="$m" rendered="true"/>
+expect: { shows: "[false] [true]" }
+expectedFailures:
+    js:
+        ref: "#5406"
+        reason: "rendered is taken for an attribute every module has, so the one declared is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0075 at "<boolean name=\"rendered\">false</boolean>"'
+    cells:
+        ref: "#5406"
+        reason: "rendered is taken for an attribute every module has, so the one declared is refused, and the copy's is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0075 at "<boolean name=\"rendered\">false</boolean>"'
+            - 'after the load: unexpected error doenet-e0004 at "rendered=\"true\""'
 ```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
@@ -433,11 +464,9 @@ component written there is a default, and its name is an attribute of the module
 **Related.** PLACEMENT-1.2, PLACEMENT-1.4, COPIES-1.12, REFERENCES-1.9, NAMES-1.5, ATTRIBUTES-1.1.
 
 **Status.** Known violations: #2013 (a declared boolean written with no value or empty is `false`,
-and an empty number is `NaN`, with no diagnostic), #4214 (the cells core: an empty number is an error at
-the whole tag, not a warning at the attribute), #4633 (and an empty boolean is `true`, with none),
-#5065 (a declared number or text written with no value is read as one written empty: on the
-JavaScript core `NaN` or an empty text, with no diagnostic; on the cells core an error at the whole
-tag).
+and an empty number is `NaN`, with no diagnostic), #5065 (a declared number or text written with no
+value is read as one written empty: on the JavaScript core `NaN` or an empty text, with no
+diagnostic; on the cells core an error at the whole tag).
 
 **Cases.**
 

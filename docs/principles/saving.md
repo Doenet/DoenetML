@@ -322,7 +322,7 @@ COPIES-1.2.
 
 **Status.** Known violations: #2485 (a copy of a source that a repeat or select in a case makes,
 `$cc.r[2].p`, is made again at a reload from the case shown then, and copies' saved ids can
-collide), #4550 (the cells core loses a change to an entry of a matrix).
+collide).
 
 **Cases.**
 
@@ -856,9 +856,8 @@ their own state: COPIES-1.2.
 **Related.** SAVING-2.1, COPIES-1.2, REFERENCES-2.3.
 
 **Status.** Known violations: #4132 (the JavaScript core: an extended solution or collapsible
-section shares its source's `open`); #4133 (the cells core: an extended hint or solution shares
-it). Through 0.7 an extended section or solution shared its source's `open`; the migration note is
-in #2457.
+section shares its source's `open`). Through 0.7 an extended section or solution shared its source's
+`open`; the migration note is in #2457.
 
 **Cases.**
 
