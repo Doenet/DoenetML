@@ -589,8 +589,26 @@ pub(super) fn plan_draws_avoiding(
     on: DrawOn,
     live: Option<Source>,
 ) -> Result<(ElemWiring, Vec<Port>)> {
+    plan_draws_with(ctx, dist, n, |_| params, excludes, combos, on, live)
+}
+
+/// As [`plan_draws_avoiding`], the parameters made by `params` in the
+/// wiring, before anything else: ones worked out from what is written (a
+/// sequence's `to` from its `length`).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn plan_draws_with(
+    ctx: &mut PlanCtx<'_, '_>,
+    dist: Dist,
+    n: usize,
+    params: impl FnOnce(&mut ElemWiring) -> Vec<Source>,
+    excludes: Vec<Source>,
+    combos: Vec<Source>,
+    on: DrawOn,
+    live: Option<Source>,
+) -> Result<(ElemWiring, Vec<Port>)> {
     let ty = ctx.component_type();
     let mut wiring = ElemWiring::with_list(ty, n);
+    let params = params(&mut wiring);
     // A multivariate hypergeometric's "excludes" are its categories'
     // counts, one per value it draws, which its planner counts as
     // written: no list among them is spliced here.

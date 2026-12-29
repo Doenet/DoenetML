@@ -654,13 +654,6 @@ expectedFailures:
         reason: "an error at length and at to, none at numToSelect"
         fails:
             - 'after the load: no error at "numToSelect=\"$n\""'
-    cells:
-        ref: "#3896"
-        reason: "one error per selection, at the whole tag; a length with no to that is no number is unsupported"
-        fails:
-            - 'after the load: no error at "length=\"$m\""'
-            - 'after the load: no error at "numToSelect=\"$n\""'
-            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence withReplacement length=\"$m\" numToSelect=\"$n\"/>"'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
