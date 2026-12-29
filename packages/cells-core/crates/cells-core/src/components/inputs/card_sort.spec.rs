@@ -6,6 +6,15 @@ use crate::spec;
 spec! {
     card_sort;
 
+    case "a pile in a pile, and what a pile holds that is no card, are each a warning at it" {
+        doenet r#"<cardSort name="s" shuffleOrder="false"><label>a</label>
+                    <pile><card>p</card><card>q</card><p>x</p><response>y</response>
+                      <pile><card>r</card><card>s</card></pile></pile>
+                  </cardSort>"#;
+        diagnostics["doenet-w0246", "doenet-w0250", "doenet-w0247"]
+        expect { "s.numPremises" = 4, "s.numKeyPiles" = 2 }
+    }
+
     case "cards sorted into the piles written earn credit; pile numbers do not matter" {
         doenet r#"<cardSort name="s" shuffleOrder="false">
                     <pile><card>a1</card><card>a2</card></pile>

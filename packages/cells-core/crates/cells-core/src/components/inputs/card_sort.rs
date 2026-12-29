@@ -184,6 +184,10 @@ pub(crate) mod pile {
         tags: ["pile"],
         flags: [container],
         structure: Transparent,
+        // A `<response>` in it, which a card sort doesn't use, is content
+        // with a warning at it (cardSort.diagnostics, #5243), not an
+        // unknown tag.
+        child_types { response: MatchResponse }
         props {
             hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
@@ -235,6 +239,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 &[],
             );
         }
+    }
+    // What a `<pile>` holds that is no card: a warning at it, one for
+    // each (cardSort.diagnostics, #5243). A pile inside another makes a
+    // pile of its own; a group or a repeat is looked through for cards.
+    for r in reached.iter().filter(|r| r.depth > 0) {
+        let (code, message) = match r.ty {
+            ComponentType::Card => continue,
+            ComponentType::Pile => (
+                "doenet-w0247",
+                "A `<pile>` is inside another `<pile>`. Its cards make a pile of their own in the answer key, not part of the outer pile.",
+            ),
+            ComponentType::MatchResponse => (
+                "doenet-w0250",
+                "A `<pile>` contains a `<response>`, which a `<cardSort>` does not use. A card sort has only `<card>`s; to match items to responses, use `<matching>`.",
+            ),
+            ty if ty.structure_kind().is_some() => continue,
+            _ => (
+                "doenet-w0246",
+                "A `<pile>` contains content that is not in a `<card>`. Only cards are sorted, so that content is not shown as part of the problem; put it inside a `<card>`. Cards that a `<repeat>`, `<group>` or reference inside the pile makes do belong to the pile.",
+            ),
+        };
+        ctx.warn_at_child(&r.inner, code, |_| message.into(), &[]);
     }
     if n == 0 {
         ctx.warn("doenet-w0243", "A `<cardSort>` has no `<card>`.");
