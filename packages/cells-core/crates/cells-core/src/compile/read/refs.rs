@@ -6260,6 +6260,24 @@ impl<'a> SourceReader<'a> {
                                 }
                             }
                         }
+                        // The vertices of a shape over iterations read
+                        // whole: not yet read so (ADR 0075, #3847), a
+                        // refusal that says how to read them, not that the
+                        // shape is a collection.
+                        At::Elem(e)
+                            if !after_iface
+                                && self.item_by_name(cur_t, e, name) == Some(None)
+                                && d.part_indices(part).next().is_none()
+                                && {
+                                    let ty = self.outlined(cur_t).elems[e.index()].component_type;
+                                    ty.def().machinery == Some(Machinery::OverIterations)
+                                        && ty.is_graphical()
+                                } =>
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "`${display}` read whole, the {name} of a shape through points a build counts: read each by its index, as `${display}[1]`"
+                            )));
+                        }
                         // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
                         // repeat-like type's items by the names it gives them
                         // (ADR 0091), read as `$rp` and `$rp[2]` are.
