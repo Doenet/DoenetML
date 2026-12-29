@@ -129,6 +129,19 @@ impl Outlining<'_> {
                 break;
             }
         }
+        // A row linked to a list settled so (a linked rebuild's, ADR
+        // 0128) is that list again: of its type, over its value (#5178).
+        let mut linked: Vec<_> = (self.work.clones.linked.iter())
+            .filter(|&(_, x)| settled.contains(x))
+            .map(|(&y, &x)| (y, x))
+            .collect();
+        linked.sort_unstable_by_key(|&((t, e), _)| (t.index(), e.index()));
+        for ((t, e), (xt, x)) in linked {
+            let over = self.outlined(xt).elems[x.index()].component_type;
+            if self.outlined(t).elems[e.index()].component_type != over {
+                self.make_list_over(t, e, over);
+            }
+        }
         if !settled.is_empty() {
             self.retype_extended_props();
             self.restep_extended_entries();
@@ -1212,7 +1225,10 @@ impl Outlining<'_> {
     /// Settle element `e` of template `t` ([`settle_over_values`](
     /// Self::settle_over_values)): whether it is a list over a math value.
     fn settle_over_value(&mut self, t: TemplateId, e: ElemId) -> bool {
-        if self.tables[t.index()].is_box(e) {
+        // One linked to its counterpart in the repeat it is rebuilt from
+        // is that list, which settles itself (ADR 0128): read again from
+        // its DoenetML, it lost its link (#5178).
+        if self.tables[t.index()].is_box(e) || self.work.clones.linked.contains_key(&(t, e)) {
             return false;
         }
         let node = self.source_node(t, e);
