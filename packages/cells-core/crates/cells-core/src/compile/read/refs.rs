@@ -2567,6 +2567,9 @@ impl<'a> SourceReader<'a> {
                     _ => None,
                 };
                 match (length, &plan.steps[..], plan.entries.is_empty()) {
+                    // One an action reads: what it does then is the
+                    // action's (#5179).
+                    (Some(_), ..) if self.in_action_attr(m) => return,
                     (Some(length), ..) => format!(
                         "'${}' names nothing while what it indexes is shorter, and its length is read from '${length}', which a reader enters: it shows a blank then",
                         written()
@@ -3039,6 +3042,40 @@ impl<'a> SourceReader<'a> {
         self.length_from_input_within(t, x, count, 0)
     }
 
+    /// Whether reference `m` is written in an attribute of an action
+    /// (`target`, `triggerWith`).
+    fn in_action_attr(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && matches!(d.str(n), "updateValue" | "callAction" | "triggerSet")
+                && d.attrs(n).any(|a| d.attr_children(a).contains(&m))
+        })
+    }
+
+    /// Whether an `<updateValue>` a reader clicks writes element `x` of
+    /// template `t` (`target="$k"`): its value is the reader's to change,
+    /// as an input's is (DIAGNOSTICS-2.9). Told by name, one written
+    /// whole.
+    fn action_writes(&self, t: TemplateId, x: ElemId) -> bool {
+        let d = self.dast;
+        let name = self.elem(t, x).name;
+        if self.elem(t, x).node == NodeId::NONE {
+            return false;
+        }
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.str(n) == "updateValue"
+                && d.attr_peek(n, "target").is_some_and(|a| {
+                    d.attr_children(a).iter().any(|&k| {
+                        d.kind(k) == NodeKind::Macro
+                            && d.macro_path(k) == [name]
+                            && !d.macro_has_index(k)
+                    })
+                })
+        })
+    }
+
     /// Whether element `x` of template `t` is an input of a list a reader
     /// enters (`<mathInput list>`).
     fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
@@ -3247,7 +3284,10 @@ impl<'a> SourceReader<'a> {
                     .ok()
                     .flatten()?;
                 let ty = self.elem(self.template_up(t, hops), e).component_type;
-                if ty.is_input() {
+                if ty.is_input()
+                    || (d.attr_name(a) == "length"
+                        && self.action_writes(self.template_up(t, hops), e))
+                {
                     // A repeat for a text or a boolean a reader enters has
                     // one item, whatever it holds.
                     let one = d.attr_name(a) == "for"
