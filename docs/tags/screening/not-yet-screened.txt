@@ -15,7 +15,6 @@ chemistry/ion.test.ts
 chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
 copying/external_references.test.ts
-diagnostics/blanksPerItem.test.ts
 diagnostics/choiceFeasibility.test.ts
 diagnostics/choicesNeverBreak.test.ts
 diagnostics/choicesNeverFailByChance.test.ts
@@ -27,12 +26,7 @@ diagnostics/inputsWrittenWhereNotShown.test.ts
 diagnostics/namesAreCaseSensitive.test.ts
 diagnostics/selectErrorCodes.test.ts
 diagnostics/selectionParameters.test.ts
-diagnostics/valueDrivenDiagnostics.test.ts
-diagnostics/warningLevels.test.ts
-diagnostics/warningLevelsGeometry.test.ts
 diagnostics/warningLevelsReferences.test.ts
-diagnostics/warningLevelsSampling.test.ts
-diagnostics/warningsInfos.test.ts
 dynamicalsystem/cobwebpolyline.test.ts
 dynamicalsystem/equilibriumcurve.test.ts
 dynamicalsystem/equilibriumline.test.ts

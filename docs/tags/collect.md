@@ -907,15 +907,54 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
 ```
 
+### collect.no-from: a collect with no `from` is an error at it
+
+**Statement.** A `<collect>` with no `from` has nothing to gather from, so it can't do what it is
+for: an error at the collect, which gathers nothing, with an error box in its place, as with no
+`componentType` (collect.no-component-type). A `from` written with no value is an error at `from`
+(ATTRIBUTES-1.1), the one error: the collect reports nothing more (DIAGNOSTICS-2.4).
+
+```yaml case
+name: no from is an error at the collect, and a from with no value one at from, each with an error box in its place
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.1]
+doenetML: |
+    <math>x</math><p name="p">[<collect componentType="math"/>]</p><p name="q">[<collect componentType="math" from/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: '<collect componentType="math"/>' }
+        - { level: error, marks: 'from' }
+expectedFailures:
+    js:
+        ref: "#5235, #5065"
+        reason: "a warning at each collect, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no error at "<collect componentType=\"math\"/>"'
+            - 'after the load: no error at "from"'
+            - 'after the load: unexpected warning doenet-w0072 at "<collect componentType=\"math\"/>"'
+            - 'after the load: unexpected warning doenet-w0072 at "<collect componentType=\"math\" from/>"'
+    cells:
+        ref: "#5065"
+        reason: "the error for a from with no value is at the whole tag"
+        fails:
+            - 'after the load: no error at "from"'
+            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\" from/>"'
+```
+
 ### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning, and a `maxNumber` of 0 an error
 
 **Statement.** A collect that, by the DoenetML alone, can gather nothing does nothing, so it is a
 warning at the collect (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4), and it shows nothing: a source whose
 content, as written, holds no component of the `componentType` and nothing that could make one (no
-repeat, selection, conditional, reference, copy or collect inside it). A `maxNumber` written as `0`
+repeat, selection, conditional, reference, copy or collect inside it), or a source that is only in a
+case whose `condition` is written `false`. A `maxNumber` written as `0`
 is a value it can't use: an error at the attribute, read as not written (DIAGNOSTICS-2.8). Where
 what it gathers depends on values, as when a repeat inside the source makes its iterations from an
-input, nothing is said, also while it gathers nothing.
+input, nothing is said, also while it gathers nothing. A `from` naming what only some cases or
+options hold, where one of them may be shown or picked, is an info at the collect, at load, in every
+variant (DIAGNOSTICS-2.7's exception, DIAGNOSTICS-1.1).
 
 ```yaml case
 name: a maxNumber written as 0 is an error at it, read as not written
@@ -985,6 +1024,48 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: a from naming a section only a case the DoenetML never shows holds is a warning at the collect
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <conditionalContent name="cc"><case condition="false"><section name="S"><math>x</math></section></case></conditionalContent>
+    <p name="p">[<collect componentType="math" from="$cc.S"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[]" }]
+    diagnostics:
+        - { level: warning, marks: '<collect componentType="math" from="$cc.S"/>' }
+expectedFailures:
+    cells:
+        ref: "#5295"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<collect componentType=\"math\" from=\"$cc.S\"/>"'
+```
+
+```yaml case
+name: a from naming a group only one option of a select holds is an info at the collect, in every variant
+principle: [DIAGNOSTICS-1.1, DIAGNOSTICS-2.2]
+variants: [1, 2]
+doenetML: |
+    <setup><select name="s"><option><group name="S"><math>1</math><math>2</math></group></option><option><math>3</math></option></select></setup>
+    <p name="p">[<collect componentType="math" from="$s.S"/>]</p>
+expect:
+    diagnostics:
+        - { level: info, marks: '<collect componentType="math" from="$s.S"/>' }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "the info is there only in the variant that doesn't pick that option"
+        fails:
+            - 'after the load (variant 2): no info at "<collect componentType=\"math\" from=\"$s.S\"/>"'
+    cells:
+        ref: "#5295"
+        reason: "an error at the reference"
+        fails:
+            - 'no info at "<collect componentType=\"math\" from=\"$s.S\"/>"'
+            - 'unexpected error doenet-e0093 at "$s.S"'
 ```
 
 ### collect.unknown-type: a `componentType` that names no tag is an error at it

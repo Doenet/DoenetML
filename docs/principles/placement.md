@@ -197,7 +197,8 @@ expect: { shows: "[graph: line, line, point] a, , b (0, 0) a" }
 no box, no line, no value but its content. `rendered="false"` withholds its children while it
 holds; when it no longer does, they come back as they were, with what the reader entered in them.
 An `extend` of a group shows the same children again, and children written inside the extend come
-after them.
+after them. A `rendered` written on the extend is the extend's own (REFERENCES-1.5), and withholds
+both.
 
 **Examples.**
 | Written | Result |
@@ -214,7 +215,8 @@ after them.
 
 **Related.** PLACEMENT-1.1, PLACEMENT-1.3, LISTS-2.4, REFERENCES-1.6, SAVING-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #5294 (both cores: `rendered` written on an extend withholds only what is
+written in it, or isn't read).
 
 **Cases.**
 
@@ -387,6 +389,29 @@ expectedFailures:
         reason: "the award gives no credit"
         fails:
             - 'after step 2 (submit): p shows'
+```
+
+```yaml case
+name: a rendered written on an extend of a group is the extend's own, and withholds what is written in the extend too
+principle: REFERENCES-1.5
+doenetML: |
+    <group name="g"><text>a</text></group><group name="h" rendered="false"><text>b</text></group>
+    <p name="p">[<group extend="$h" rendered="true"/>]</p><p name="q">[<group extend="$h"/>]</p><p name="r">[<group extend="$g" rendered="false"><text>x</text></group>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[b]" }, { name: q, shows: "[]" }, { name: r, shows: "[]" }]
+expectedFailures:
+    js:
+        ref: "#5294"
+        reason: "only what is written in the extend is withheld"
+        fails:
+            - 'after the load: r shows'
+    cells:
+        ref: "#5294"
+        reason: "rendered isn't read on the extend, and one with a child in it is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'after the load: unexpected error cells-banned at "<group extend=\"$g\" rendered=\"false\"><text>x</text></group>"'
 ```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
@@ -650,6 +675,18 @@ expectedFailures:
         reason: "an undeclared attribute has no error box"
         fails:
             - 'after the load: sh shows'
+```
+
+```yaml case
+name: a module's attribute named like a number's display setting is its own, set by a copy, and an error on an extend
+principle: REFERENCES-1.9
+doenetML: |
+    <setup><module name="m"><moduleAttributes><text name="displayDigits">hi</text></moduleAttributes><text>$displayDigits</text></module></setup>
+    <p name="p">[<module extend="$m" displayDigits="bye"/>]</p><p name="q">[<module copy="$m" displayDigits="bye"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[bye]" }]
+    diagnostics:
+        - { level: error, marks: '<module extend="$m" displayDigits="bye"/>', quotes: ['displayDigits'] }
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown
