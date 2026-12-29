@@ -1490,11 +1490,6 @@ expectedFailures:
         reason: "no info at an index past another variant's count"
         fails:
             - 'no info at "$nums[2]"'
-    cells:
-        ref: "#5474"
-        reason: "the info at an index past some variants' count is in every variant, as select.md and selectFromSequence.md ask"
-        fails:
-            - 'unexpected info doenet-i0054 at "$nums[2]"'
 ```
 
 ```yaml case

@@ -1656,11 +1656,11 @@ expectedFailures:
             - 'after the load: no error at "$h[1001]"'
             - 'after the load: no error at "$f[9995]"'
     cells:
-        ref: "#4348, #5254"
-        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is; past the end of $h is an error, as DIAGNOSTICS-2.2 says (spec question #5254)"
+        ref: "#4348"
+        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is, so $f holds one entry fewer and $f[9995] is a blank with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-entry at "$h[1001]"'
+            - 'after the load: no error at "$f[9995]"'
 ```
 
 ```yaml case
@@ -3289,11 +3289,6 @@ expectedFailures:
         reason: "an info that variants may repeat at the first, though it is in error"
         fails:
             - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence name=\"a\" from=\"1\" to=\"$b\"/>"'
-    cells:
-        ref: "#5254"
-        reason: "no info that some variants may repeat: CHOICES-2.10 gives a selection in error none (spec question)"
-        fails:
-            - 'after the load: no info at "<selectFromSequence name=\"a\"'
 ```
 
 ```yaml case

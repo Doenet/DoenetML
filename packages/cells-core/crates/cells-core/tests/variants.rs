@@ -662,25 +662,3 @@ fn a_selection_finds_its_one_valid_combination() {
         }
     }
 }
-
-/// A selection whose `numToSelect` reads one whose count has stopped has
-/// no info of its own: that one's says so. One reading a selection that
-/// is counted has its own (CHOICES-2.10).
-#[test]
-fn a_count_read_from_a_selection_whose_count_stopped_has_no_info_of_its_own() {
-    let codes = |source: &str| -> Vec<String> {
-        load_variant(source, 1.0)
-            .diagnostics()
-            .iter()
-            .filter(|d| d.code.starts_with("doenet-i002"))
-            .map(|d| d.code.to_string())
-            .collect()
-    };
-    let stopped = r#"<variantControl numVariants="2"/>
-        <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
-        <selectFromSequence name="s" from="5" to="5" withReplacement numToSelect="$n"/>"#;
-    assert_eq!(codes(stopped), ["doenet-i0025"]);
-    let counted = r#"<selectFromSequence name="n" from="1" to="3"/>
-        <selectFromSequence name="s" from="5" to="9" numToSelect="$n"/>"#;
-    assert_eq!(codes(counted), ["doenet-i0023"]);
-}

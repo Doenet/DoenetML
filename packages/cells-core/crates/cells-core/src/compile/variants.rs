@@ -939,9 +939,6 @@ impl<'a> Analysis<'a> {
     /// plain words, with the page on unique variants; the current core's
     /// wording for its code.
     fn stop_info(&mut self, n: NodeId, stop: Stop) {
-        if stop.code == "doenet-i0023" && self.count_read_from_a_stop(n) {
-            return;
-        }
         let tag = self.rd.dast.str(n).to_string();
         let what = match stop.code {
             // A weight is written on the options.
@@ -964,39 +961,6 @@ impl<'a> Analysis<'a> {
             args: crate::diagnostics::texts(args),
             attribute: None,
         });
-    }
-
-    /// Whether `n`'s `numToSelect` is one reference, by name alone, to a
-    /// selection whose own count has stopped, with its info: the count of
-    /// `n` with it is stopped there, and that info says so
-    /// (CHOICES-2.10). Names are matched as written.
-    fn count_read_from_a_stop(&self, n: NodeId) -> bool {
-        let d = self.rd.dast;
-        let Some(a) = d.attr_peek(n, "numToSelect") else {
-            return false;
-        };
-        let mut read = d
-            .attr_children(a)
-            .iter()
-            .filter(|&&c| d.kind(c) != crate::dast::NodeKind::Text || !d.str(c).trim().is_empty());
-        let (Some(&m), None) = (read.next(), read.next()) else {
-            return false;
-        };
-        let [name] = d.macro_path(m) else {
-            return false;
-        };
-        if d.macro_has_index(m) {
-            return false;
-        }
-        let name = d.strings.get(*name);
-        self.out.diagnostics.iter().any(|x| {
-            is_variant_stop(x.code)
-                && x.node.is_some_and(|s| {
-                    d.attr_peek(s, "name")
-                        .and_then(|a| self.rd.attr_text(a))
-                        .is_some_and(|t| t.trim() == name)
-                })
-        })
     }
 
     /// The words of attribute `name` of `n`, read; None when absent or not
