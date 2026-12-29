@@ -244,6 +244,8 @@ spec! {
                     <point name="a">(1,2)</point>
                     <line name="l" through="$a" slope="$m"/>
                   </graph>"#;
+        // A value a reader clears is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect {
             "l.point2" = (1.0 + 0.5f64.sqrt(), 2.0 + 0.5f64.sqrt()),
             "l.basedOnDirection" = 1,
@@ -263,6 +265,8 @@ spec! {
     case "a point and a slope, the second point dragged onto the first: the slope undefined" {
         doenet r#"<graph><line name="l" through="$p" slope="$m"/></graph>
                   <point name="p">(1,7)</point><mathInput name="m" prefill="1"/>"#;
+        // A value a reader clears is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         request { "l.point2" = (1, 12) }
         expect { "l.slope" = f64::INFINITY }
         // The points coincide, as the current core has them, not missing.

@@ -260,6 +260,8 @@ pub(super) fn plan_as(
         }
     } else if through.len() >= 2 && attrs.slope.is_some() {
         ignore(ctx, "slope", "two points place the line", "through");
+    } else {
+        super::info_if_reader_clears(ctx, "slope", attrs.slope.as_ref(), |m| !m.is_nan(), "line");
     }
     if through.len() > 2 {
         ctx.warn_at_attribute(

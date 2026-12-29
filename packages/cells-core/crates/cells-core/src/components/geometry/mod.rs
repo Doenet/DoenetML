@@ -10,6 +10,31 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::error::Result;
 
+/// An info at attribute `name`, at load, where its value `source` is read
+/// from what a reader enters and they can clear it, or make it a value
+/// `valid` refuses, which leaves the shape blank (DIAGNOSTICS-2.9, #5180):
+/// a circle's `radius`, a line's `slope`. A slider of values `valid`
+/// takes gives none.
+fn info_if_reader_clears(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    source: Option<&Source>,
+    valid: impl Fn(f64) -> bool,
+    shape: &str,
+) {
+    let Some(source) = source else { return };
+    if ctx.written_attr_nodes(name).is_some()
+        && ctx.input_may_leave_invalid(source, valid).is_some()
+    {
+        ctx.info_at_attribute(
+            Some(name),
+            "cells-setting-default",
+            &format!("`{name}` is read from what a reader enters: while it is blank, the {shape} is blank"),
+            &crate::diagnostics::meanwhile_args(name, crate::diagnostics::Meanwhile::Blank),
+        );
+    }
+}
+
 /// The point `given` for attribute `name` of a shape drawn in the plane:
 /// one of three coordinates, written or named by a reference, loses its
 /// third, with a warning at the attribute (#2989, #4072).

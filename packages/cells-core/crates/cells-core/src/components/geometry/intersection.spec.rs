@@ -76,6 +76,8 @@ spec! {
                     <line name="l" through="$A $B"/>
                     <intersection name="int">$l $c</intersection>
                   </graph>"#;
+        // A value a reader clears is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "int.numPoints" = 1, "int.point1" = (4, 4), "int[1].hide" = 0 }
         request { "P.coords" = (4, 5) }
         expect { "int.numPoints" = 2, "int.points" = [4, 6, 4, 4], "int[1].hide" = 0, "int[2].hide" = 0 }
@@ -169,7 +171,7 @@ spec! {
                   <intersection name="two"><line equation="y=$a"/><line name="k" equation="x=1"/></intersection>
                   <intersection name="one">$l<line equation="x=5"/></intersection>
                   <intersection name="c"><circle radius="$a"/><line equation="x=0"/></intersection>"#;
-        diagnostics[]
+        diagnostics ["cells-setting-default"]
         expect { "two.points" = [1, 3], "one.points" = [5, 5], "c.numPoints" = 2 }
         request { "a.value" = 2 }
         expect { "two.points" = [1, 2] }

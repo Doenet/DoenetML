@@ -269,10 +269,10 @@ expectedFailures:
         fails:
             - 'no info at "numIterates=\"$n\""'
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at function for an initial value a reader enters"
         fails:
-            - 'no info at "numIterates=\"$n\""'
+            - 'unexpected info cells-iterates-cannot at "function='
 ```
 
 ```yaml case

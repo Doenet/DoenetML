@@ -188,6 +188,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         given => super::in_plane(ctx, "center", given)?,
     };
     let radius = attrs.radius;
+    super::info_if_reader_clears(
+        ctx,
+        "radius",
+        radius.as_ref(),
+        |r| r.is_finite() && r >= 0.0,
+        "circle",
+    );
     let through = attrs.through;
     let n = through.len();
     let (hc, hr) = (center.is_some(), radius.is_some());
