@@ -2169,6 +2169,11 @@ impl<'c> Stamp<'c> {
                 if nodes.is_empty() || nodes[..] == [None] || nodes[..] == [Some(missing)] {
                     return (missing, None);
                 }
+                // The fourth of a point of three is the blank, as the build
+                // reads it (#4315).
+                if j >= 3 && nodes.len() <= j as usize {
+                    return (missing, None);
+                }
                 if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {

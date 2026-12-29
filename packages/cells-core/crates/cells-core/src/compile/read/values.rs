@@ -1288,7 +1288,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Math text that is a point of other than two dimensions (#2989): a
-    /// tuple of one or three entries, `(1)`, `(1, 2, 3)`, or a single
+    /// tuple of one, three or four entries, `(1)`, `(1, 2, 3)`, or a single
     /// value, `1`, as its coordinates. `None` for anything else, a pair
     /// or arithmetic over pairs included, which [`Self::plan_tuple`] reads.
     pub(in crate::compile) fn plan_other_dims(
@@ -1323,7 +1323,8 @@ impl<'a> SourceReader<'a> {
         }
         match expr::tuple_entries(&toks) {
             Some(entries)
-                if entries.len() == 1 || entries.len() == crate::limits::MAX_POINT_DIMS =>
+                if entries.len() == 1
+                    || (3..=crate::limits::MAX_POINT_DIMS).contains(&entries.len()) =>
             {
                 self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());

@@ -1240,7 +1240,12 @@ impl ComponentDef {
                 };
                 super::StickyPoints::Props {
                     first: at(self.props, parts[0]),
-                    n: parts.len() / 2,
+                    // A point is one, whatever its count of coordinates
+                    // (#4315).
+                    n: match shape {
+                        crate::tick::snap::Shape::Point => 1,
+                        _ => parts.len() / 2,
+                    },
                 }
             }
         };

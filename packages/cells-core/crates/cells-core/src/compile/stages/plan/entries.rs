@@ -46,7 +46,10 @@ impl Planning<'_> {
             let Some(held) = self.rd.held_entries(&self.ar, rt, e) else {
                 continue;
             };
-            if held == wanted {
+            // A point reads a fourth coordinate of what may hold four: of
+            // a triple, the blank (#4315).
+            let fourth_of_three = held == 3 && wanted == crate::limits::MAX_POINT_DIMS;
+            if held == wanted || fourth_of_three {
                 let Ok(el) = self.rd.outlined_elem(rt, e) else {
                     continue;
                 };

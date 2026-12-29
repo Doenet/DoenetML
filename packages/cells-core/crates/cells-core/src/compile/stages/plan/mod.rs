@@ -697,7 +697,7 @@ impl<'a> Planning<'a> {
         let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
             return None;
         };
-        let &[_, _, third] = sel.parts() else {
+        let &[_, _, third, ..] = sel.parts() else {
             return None;
         };
         let names = [n, usize::from(third)].map(|pi| ty.prop_defs()[pi].name);

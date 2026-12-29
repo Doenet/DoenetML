@@ -911,9 +911,9 @@ pub enum TextKind {
     /// the second on, each as its cell holds it.
     Tuple(usize, usize),
     /// A point's coordinates (#2989): as many as the first prop holds, of
-    /// the next three, rounded as [`TextKind::Pair`]'s; one alone is that
+    /// the next four, rounded as [`TextKind::Pair`]'s; one alone is that
     /// coordinate, `1`, and more a tuple, `(1, 2, 3)`.
-    Coords(usize, usize, usize, usize),
+    Coords(usize, usize, usize, usize, usize),
 }
 
 /// What a component changes about where its descendants are (ADR 0038):

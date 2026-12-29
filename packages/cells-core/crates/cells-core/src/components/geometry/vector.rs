@@ -19,7 +19,7 @@ component! {
     flags: [copyable, located],
     // It shows as its displacement, rounded by its settings (ADR 0107), as
     // many coordinates as it has (#2989).
-    text: Coords(numDimensions, x, y, z),
+    text: Coords(numDimensions, x, y, z, x4),
     // `<vector extend="$r.direction"/>`: the value is its displacement
     // (ADR 0073).
     extend_value: Attr(displacement),
@@ -49,7 +49,7 @@ component! {
         tailZ: by_planner { interactive, rendered },
         headZ: by_planner { interactive, rendered },
         z: by_planner { rendered },
-        // How many coordinates it has, 1 to 3, fixed at the load; the
+        // How many coordinates it has, 1 to 4, fixed at the load; the
         // blank when its pieces disagree (#2989).
         numDimensions: by_planner { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
@@ -67,14 +67,19 @@ component! {
         displayWithAngleBrackets: by_planner { rendered, boolean },
         showCoordsWhenDragging: echo("true"),
         controlOrder: echo("0"),
+        // The fourth coordinates, the blank for a vector of fewer: given by
+        // its content alone (#4315).
+        tailX4: by_planner { interactive, rendered },
+        headX4: by_planner { interactive, rendered },
+        x4: by_planner { rendered },
     }
     combined_props {
         // Each its first `numDimensions` (`TextKind::Coords`).
-        tail: [tailX, tailY, tailZ],
-        head: [headX, headY, headZ],
-        displacement: [x, y, z],
+        tail: [tailX, tailY, tailZ, tailX4],
+        head: [headX, headY, headZ, headX4],
+        displacement: [x, y, z, x4],
         // The displacement's components, as a list (#2989).
-        xs: [x, y, z],
+        xs: [x, y, z, x4],
     }
     alternate_names {
         tailX1: tailX,
@@ -301,15 +306,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             [one] => one.to_string(),
             [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
         };
-        let covered = ["`x`", "`y`", "`z`"][..content_dims.min(MAX_POINT_DIMS)].to_vec();
+        // A fourth coordinate no attribute names (#4315).
+        let named = content_dims.min(3);
+        let covered = ["`x`", "`y`", "`z`"][..named].to_vec();
         let unused = if has_displacement {
             Some(("displacement", "`displacement` gives this `<vector>` its whole value, so its content isn't used. Remove the content or `displacement`.".to_string(), None))
         } else if has_xs {
             Some(("xs", "`xs` gives every coordinate of this `<vector>`, so its content isn't used. Remove the content or `xs`.".to_string(), None))
-        } else if coordinate_attrs[..content_dims.min(MAX_POINT_DIMS)]
-            .iter()
-            .all(Option::is_some)
-        {
+        } else if content_dims == named && coordinate_attrs[..named].iter().all(Option::is_some) {
             let attributes = list(&covered);
             Some((
                 "coordinates",
@@ -344,7 +348,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(b) => {
             let n = b.len().max(last_given);
             let mut b = b.into_iter();
-            let coords = coordinate_attrs
+            let mut coords: Vec<Wire> = coordinate_attrs
                 .into_iter()
                 .zip(names)
                 .take(n)
@@ -355,6 +359,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         .unwrap_or_else(|| Wire::given_by(a, 0.0))
                 })
                 .collect();
+            // The fourth, which no attribute names, its content's (#4315).
+            coords.extend(b);
             (Some(coords), base_named)
         }
         None if last_given > 0 => {
@@ -554,6 +560,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             headZ: Wire::missing(),
             z: Wire::missing(),
             numDimensions: Wire::missing(),
+            tailX4: Wire::missing(),
+            headX4: Wire::missing(),
+            x4: Wire::missing(),
         });
         return Ok(wiring);
     }
@@ -650,29 +659,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         vec![at.tailX, at.tailY, at.headX, at.headY],
     );
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
-    // A third coordinate, and a length, for the count the content has.
-    let (num_dims, [tail_z, head_z, z], magnitude) = match live {
+    // A third and a fourth coordinate, and a length, for the count the
+    // content has.
+    let (num_dims, [tail_z, head_z, z], [tail_x4, head_x4, x4], magnitude) = match live {
         Some(live) => {
             let num_dims = num_dimensions(&mut wiring, MAX_POINT_DIMS, Some(live.blank));
             let [tail_z, head_z] = axis_pair(&mut wiring, Wire::constant(0.0), at.z);
-            let [one, two, three] = [
+            let [tail_x4, head_x4] = axis_pair(&mut wiring, Wire::constant(0.0), at.x4);
+            let [one, two, three, four] = [
                 length(&mut wiring, &[at.x]),
                 Source::computed(OpSpec::Length, vec![circle[2]]),
                 length(&mut wiring, &[at.x, at.y, at.z]),
+                length(&mut wiring, &[at.x, at.y, at.z, at.x4]),
             ]
             .map(|source| wiring.hidden(source));
             let magnitude = Source::computed(
-                OpSpec::Vec(VecOp::Choose { n: 3 }),
-                vec![at.numDimensions, one, two, three],
+                OpSpec::Vec(VecOp::Choose { n: 4 }),
+                vec![at.numDimensions, one, two, three, four],
             );
             (
                 num_dims,
                 [tail_z, head_z, live.third.into()],
+                [tail_x4, head_x4, live.fourth.into()],
                 magnitude.into(),
             )
         }
         None => (
             num_dimensions(&mut wiring, 2, blank),
+            [Wire::missing(), Wire::missing(), Wire::missing()],
             [Wire::missing(), Wire::missing(), Wire::missing()],
             Source::computed(OpSpec::Length, vec![circle[2]]).into(),
         ),
@@ -695,11 +709,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         headZ: head_z,
         z,
         numDimensions: num_dims,
+        tailX4: tail_x4,
+        headX4: head_x4,
+        x4,
     });
     Ok(wiring)
 }
 
-/// The length of the displacement `coords`, of one coordinate or three; a
+/// The length of the displacement `coords`, of one coordinate or more; a
 /// request on it changes nothing.
 fn length(wiring: &mut ElemWiring, coords: &[Port]) -> Source {
     let mut squares = coords
@@ -730,6 +747,8 @@ struct Live {
     coords: Option<[Source; 2]>,
     /// Its third, the blank while it has fewer.
     third: Source,
+    /// Its fourth, likewise (#4315).
+    fourth: Source,
     /// Whether it is wholly blank, and its count ([`num_dimensions`]).
     blank: [Port; 2],
 }
@@ -751,7 +770,7 @@ fn live_content(
                 .into(),
         ))
     };
-    if let Some(([x, y, third], expr)) = ctx.live_coords(nodes, wiring)? {
+    if let Some(([x, y, third, fourth], expr)) = ctx.live_coords(nodes, wiring)? {
         if !alone {
             return refused();
         }
@@ -760,6 +779,7 @@ fn live_content(
         return Ok(Some(Live {
             coords: Some([x, y]),
             third,
+            fourth,
             blank: [blank, dims],
         }));
     }
@@ -790,6 +810,7 @@ fn live_content(
     Ok(Some(Live {
         coords: listed.then(|| [Source::coord(p, 0), Source::coord(p, 1)]),
         third: Source::coord(p, 2),
+        fourth: Source::coord(p, 3),
         blank: [blank, dims],
     }))
 }
@@ -905,9 +926,9 @@ fn plan_dims(
     blank: Option<[Port; 2]>,
 ) -> Result<ElemWiring> {
     let at = Props::PORTS;
-    let tail_ports = [at.tailX, at.tailY, at.tailZ];
-    let head_ports = [at.headX, at.headY, at.headZ];
-    let offset_ports = [at.x, at.y, at.z];
+    let tail_ports = [at.tailX, at.tailY, at.tailZ, at.tailX4];
+    let head_ports = [at.headX, at.headY, at.headZ, at.headX4];
+    let offset_ports = [at.x, at.y, at.z, at.x4];
     let default = |param: Param, v: &[f64]| -> Vec<Wire> {
         (0..n)
             .map(|j| {
@@ -959,12 +980,12 @@ fn plan_dims(
             offset_default,
         ),
     };
-    let coords = |from: &[Wire]| -> [Wire; 3] {
+    let coords = |from: &[Wire]| -> [Wire; MAX_POINT_DIMS] {
         std::array::from_fn(|j| from.get(j).cloned().unwrap_or_else(Wire::missing))
     };
-    let [tx, ty, tz] = coords(&points[..n]);
-    let [hx, hy, hz] = coords(&points[n..]);
-    let [x, y, z] = coords(&offset);
+    let [tx, ty, tz, tx4] = coords(&points[..n]);
+    let [hx, hy, hz, hx4] = coords(&points[n..]);
+    let [x, y, z, x4] = coords(&offset);
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let num_dims = num_dimensions(&mut wiring, n, blank);
     let magnitude = length(&mut wiring, &offset_ports[..n]);
@@ -985,6 +1006,9 @@ fn plan_dims(
         headZ: hz,
         z,
         numDimensions: num_dims,
+        tailX4: tx4,
+        headX4: hx4,
+        x4,
     });
     Ok(wiring)
 }
@@ -1130,6 +1154,10 @@ fn plan_live(
         headZ: head_z,
         z,
         numDimensions: Wire::own(num_dims),
+        // A piece of four beside another isn't planned here.
+        tailX4: Wire::missing(),
+        headX4: Wire::missing(),
+        x4: Wire::missing(),
     });
     Ok(wiring)
 }

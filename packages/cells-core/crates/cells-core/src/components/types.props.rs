@@ -294,6 +294,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("x", Is(C::Number)),
     ("y", Is(C::Number)),
     ("z", Is(C::Number)),
+    // A point's or a vector's fourth coordinate (#4315).
+    ("x4", Is(C::Number)),
     ("x1", Is(C::Number)),
     ("y1", Is(C::Number)),
     ("x2", Is(C::Number)),
@@ -980,7 +982,6 @@ impl ComponentType {
             // A math held as a tuple (ADR 0064 §1).
             Tuple => &[
                 ("n", Is(Integer)),
-                ("x4", Is(Number)),
                 ("x5", Is(Number)),
                 ("x6", Is(Number)),
                 ("x7", Is(Number)),
@@ -1275,6 +1276,8 @@ impl ComponentType {
                 ("headY", Is(Number)),
                 ("tailZ", Is(Number)),
                 ("headZ", Is(Number)),
+                ("tailX4", Is(Number)),
+                ("headX4", Is(Number)),
                 ("magnitude", Is(Number)),
                 ("tail", Is(Point)),
                 ("head", Is(Point)),
