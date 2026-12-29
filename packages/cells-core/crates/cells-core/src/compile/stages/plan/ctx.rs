@@ -5307,8 +5307,11 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The texts of the `<choice>` children of the `<choiceInput>` that
     /// reference `p` names by a path of names alone, white space collapsed,
-    /// when it writes one or more and each is text alone: None otherwise.
-    pub(crate) fn ref_written_choice_texts(&self, p: RefId) -> Option<Vec<String>> {
+    /// when it writes one or more: None for a choice whose text holds a
+    /// reference (`<choice>$t</choice>`), a value that can change (#5179).
+    /// None when a choice holds an element, or the input writes anything
+    /// else beside its choices and a label.
+    pub(crate) fn ref_written_choice_texts(&self, p: RefId) -> Option<Vec<Option<String>>> {
         let node = self.ref_written_row(p)?.node;
         let d = self.p.rd.dast;
         if node == NodeId::NONE {
@@ -5318,12 +5321,18 @@ impl<'a> PlanCtx<'_, 'a> {
         for &k in d.children(node) {
             match d.kind(k) {
                 NodeKind::Element if d.str(k) == "choice" => {
-                    let text: String = d
-                        .children(k)
+                    let kids = d.children(k);
+                    if kids.iter().all(|&n| d.kind(n) == NodeKind::Text) {
+                        let text: String = kids.iter().map(|&n| d.str(n)).collect();
+                        texts.push(Some(text.split_whitespace().collect::<Vec<_>>().join(" ")));
+                    } else if kids
                         .iter()
-                        .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
-                        .collect::<Option<String>>()?;
-                    texts.push(text.split_whitespace().collect::<Vec<_>>().join(" "));
+                        .all(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+                    {
+                        texts.push(None);
+                    } else {
+                        return None;
+                    }
                 }
                 NodeKind::Text if d.str(k).trim().is_empty() => {}
                 NodeKind::Element if d.str(k) == "label" => {}
@@ -5855,6 +5864,32 @@ impl<'a> PlanCtx<'_, 'a> {
                     _ => false,
                 })
         })
+    }
+
+    /// The tags of the elements a document writes with the name that
+    /// reference `p` ends on, as written: the components a target whose
+    /// type a value decides may be (`$t`, one in each case of a
+    /// conditional, #5179). Names are matched as written, wherever they
+    /// are.
+    pub(crate) fn ref_named_tags(&self, p: RefId) -> Vec<String> {
+        let plan = &self.p.ar.refs[p.index()];
+        let d = self.p.rd.dast;
+        let Some(&last) = d.macro_path(plan.node).last() else {
+            return Vec::new();
+        };
+        let name = d.strings.get(last).trim();
+        (0..d.len() as u32)
+            .map(NodeId::new)
+            .filter(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && d.attr_peek(n, "name")
+                        .is_some_and(|a| match d.attr_children(a) {
+                            [k] => d.kind(*k) == NodeKind::Text && d.str(*k).trim() == name,
+                            _ => false,
+                        })
+            })
+            .map(|n| d.str(n).to_string())
+            .collect()
     }
 
     /// The tag written for the element reference `p` names by a path of

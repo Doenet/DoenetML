@@ -3758,7 +3758,9 @@ mod tests {
         // `warn_at_attribute_of`: a warning at a member's attribute (#5193).
         // `error_at_child_attribute`: a premise's `matches` naming no response
         // is an error at it (#5234).
-        const PLAN_CTX_METHODS: usize = 349;
+        // `ref_named_tags`: a target whose type a value decides may lack the
+        // action, an info at load (#5179).
+        const PLAN_CTX_METHODS: usize = 350;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -1,9 +1,0 @@
-{
-    "reference/polyline.mdx#cc7b9041ad": {
-        "ref": "#5179",
-        "reason": "the info at a reflection a reader can have refused comes at the first refused click, not at load",
-        "fails": [
-            "after the load: no info at \"<callAction target=\\\"$poly2\\\" actionName=\\\"reflectPolyline\\\" triggerWhenObjectsClicked=\\\"$poly2\\\"/>\""
-        ]
-    }
-}

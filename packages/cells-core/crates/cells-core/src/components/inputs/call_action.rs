@@ -73,6 +73,33 @@ const CHANGES_COMPONENTS: &[&str] = &["addChildren", "deleteChildren"];
 /// DoenetML decides the target's type (ACTIONS-1.5).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    // A target whose type a value decides (one of several components of
+    // its name, as the cases of a conditional write them), some of which
+    // have the action and some not: an info at load at `actionName`, as a
+    // click does nothing while the one without it is there (#5179,
+    // ACTIONS-1.5).
+    if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
+        && ctx.reference_type(target)?.is_none()
+    {
+        let name = name.trim();
+        let has = |ty: ComponentType| {
+            (ty.def().actions.iter()).any(|a| a.name.eq_ignore_ascii_case(name))
+        };
+        let types: Vec<ComponentType> = (ctx.ref_named_tags(target).iter())
+            .filter_map(|tag| ComponentType::from_tag(tag))
+            .collect();
+        if types.len() > 1 && types.iter().any(|&t| has(t)) && types.iter().any(|&t| !has(t)) {
+            let reference = ctx.ref_shown(target);
+            ctx.info_at_attribute(
+                Some("actionName"),
+                NO_SUCH_ACTION,
+                &format!(
+                    "`{reference}` may be a component with no action {name}, as a value that can change decides which it is: a click then does nothing"
+                ),
+                &[("action", name.to_string()), ("reference", reference.clone())],
+            );
+        }
+    }
     if let (Some(target), Some(name)) = (attrs.target, &attrs.actionName)
         && let Some(ty) = ctx.reference_type(target)?
     {
@@ -91,6 +118,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 reason: "refused",
                 args: vec![("target", target), ("attribute", allows.to_string())],
             });
+        }
+        // One a value that can change decides (`allowReflection="$b"`): an
+        // info at load, as a click does nothing while it is false (#5179,
+        // DIAGNOSTICS-2.9).
+        if let Some(action) = (ty.def().actions.iter()).find(|a| a.name.eq_ignore_ascii_case(name))
+            && let Some(prop) = action.only_if
+            && let allows = ty.prop_defs()[prop].name
+            && ctx.ref_written_tag(target).is_some()
+            && ctx.ref_attr_written(target, allows).is_none()
+        {
+            let shown = ctx.ref_shown(target);
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!(
+                    "this <callAction> may change nothing: a value that can change decides the {allows} of `{shown}`, and while it is false a click does nothing"
+                ),
+                &[("target", shown.clone()), ("attribute", allows.to_string())],
+            );
         }
         // An adder with a static target, and a deleter of a target the
         // DoenetML names, act (ADR 0138); any other is a gap.

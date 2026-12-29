@@ -1186,14 +1186,6 @@ expectedFailures:
             - 'after step 3 (click): shows'
             - 'no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
             - 'unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - 'after step 2 (typeText): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case

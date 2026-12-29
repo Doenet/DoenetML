@@ -3358,11 +3358,6 @@ expectedFailures:
         fails:
             - 'no info at "actionName=\"resample\""'
             - 'unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$t\" actionName=\"resample\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "actionName=\"resample\""'
 ```
 
 ```yaml case

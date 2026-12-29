@@ -712,18 +712,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .as_ref()
             .and_then(|v| ctx.literal_text(&v.nodes))
         && let Some(choices) = ctx.ref_written_choice_texts(*p)
-        && !choices
-            .iter()
-            .any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
+        && !(choices.iter().flatten()).any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
     {
-        return Err(cannot_act(
-            "noSuchChoice",
-            &format!(
-                "its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
-                literal.trim()
-            ),
-            vec![("value", literal.trim().to_string())],
-        ));
+        // A choice whose text a value decides may become it: an info at
+        // load, as the click chooses nothing until then (#5179).
+        if choices.iter().any(Option::is_none) {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!(
+                    "this <updateValue> may change nothing: its newValue \"{}\" is the text of none of its target's choices now, and a value that can change decides the text of one",
+                    literal.trim()
+                ),
+                &[("value", literal.trim().to_string())],
+            );
+        } else {
+            return Err(cannot_act(
+                "noSuchChoice",
+                &format!(
+                    "its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
+                    literal.trim()
+                ),
+                vec![("value", literal.trim().to_string())],
+            ));
+        }
     }
     let target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
