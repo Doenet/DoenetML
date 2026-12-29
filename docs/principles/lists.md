@@ -10307,13 +10307,6 @@ doenetML: |
     <p><point name="P2">($l2, 7)</point>|<vector name="V2">($l2, 7)</vector>|<point name="Q2">($l2)</point>|<point name="R2">($l2, $e)</point>|<point name="S2">(1, $l2, $e, 2)</point>|<math>$P2</math>|<math>$P2.x</math>|<math>($P2.xs)</math>|<number>$P2.numDimensions</number></p>
     <p><point name="P7">(7)</point>|<math>$P7</math>|<number>$P7.numDimensions</number></p>
 expect: { shows: "7|7|＿|＿|( 1, 2 )|7|7|7|1 ( 1, 7 )|( 1, 7 )|1|1|( 1, 1, 2 )|( 1, 7 )|1|( 1, 7 )|2 ( 1, 2, 7 )|( 1, 2, 7 )|( 1, 2 )|( 1, 2 )|( 1, 1, 2, 2 )|( 1, 2, 7 )|1|( 1, 2, 7 )|3 7|7|1", diagnostics: [{ level: info, marks: '$l0' }, { level: info, marks: '$l0' }, { level: info, marks: '$e' }] }
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "a point of four coordinates is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"S2\">(1, $l2, $e, 2)</point>"'
 ```
 
 ```yaml case
@@ -10333,14 +10326,12 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] ( 1, 7 )|( 1, 7 )|1|1|( 1, 1, 2 )|( 1, 7 )|1|( 1, 7 )|2 ( 1, 7 )|( 1, 7 )|1|1|( 1, 1, 2 )|( 1, 7 )|1|( 1, 7 )|2" } }
 expectedFailures:
     cells:
-        ref: "#4315"
-        reason: "a point of four coordinates is blank, with an info at the sequence from the load; none of the infos while the sequence or the list is empty, which the sequence becomes after the load (decided 2026-12-21; ADR 0013)"
+        ref: "#4315, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an info at the sequence from the load, that past four coordinates, which this core does not support, each shows a blank; none of the infos while the sequence or the list is empty, which the sequence becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
-            - "after the load: shows"
             - 'no info at "$e"'
             - 'unexpected info cells-unsupported at "$l"'
             - 'unexpected info cells-unsupported at "<sequence length=\"$n\"/>"'
-            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case
@@ -10391,14 +10382,6 @@ doenetML: |
     <graph><point name="P3">⟨$l3, 7⟩</point><vector name="V3">⟨$l3, 7⟩</vector><point name="P1">⟨$l1, 7⟩</point><vector name="V1">⟨$l1, 7⟩</vector><point name="P0">⟨$l0, 7⟩</point><vector name="V0">⟨$l0, 7⟩</vector></graph>
     <p>$P3|$V3|$P1|$V1|$P0|$V0</p>
 expect: { shows: "\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle 5|\\langle 5, 7 \\rangle|5|\\langle 5, 7 \\rangle|5|\\langle 5, 7 \\rangle ＿|7|＿|7|＿|7 [graph: point, vector, point, vector, point, vector] ( 3, 1, 3, 7 )|( 3, 1, 3, 7 )|( 5, 7 )|( 5, 7 )|7|7", diagnostics: [{ level: info, marks: '$l0' }, { level: info, marks: '$l0' }, { level: info, marks: '$l0' }] }
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "a point and a vector of four coordinates are refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<point name=\"P3\">⟨$l3, 7⟩</point>"'
-            - 'unexpected error cells-unsupported at "<vector name=\"V3\">⟨$l3, 7⟩</vector>"'
 ```
 
 ```yaml case

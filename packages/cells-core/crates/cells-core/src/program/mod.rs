@@ -1766,6 +1766,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
+        | SymKind::NormalizeBy { .. }
         | SymKind::TextListAsMath
         | SymKind::ShownTextAsMath
         | SymKind::EntryAsMath { .. }
@@ -2657,6 +2658,20 @@ fn run_text(
         SymKind::DirectionWord => {
             let word = bezier_controls::word(v(0));
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
+        }
+        SymKind::NormalizeBy { expand } => {
+            let text = texts.as_deref().and_then(|t| t.get(v(1))).unwrap_or("none");
+            let level = simplify_level(text).unwrap_or(Simplify::None);
+            // Expanded rather than simplified when both are asked, as a
+            // math whose `simplify` is written (`math::level_post`).
+            let post = match level {
+                Simplify::Full if expand => Post::Expand,
+                level => Post::of_level(level, expand),
+            };
+            out[0] = match handle(v(0)) {
+                Some(h) => post.apply(engine, h).to_value(),
+                None => v(0),
+            };
         }
         SymKind::DirectionCode => {
             let text = if is_missing(v(0)) {

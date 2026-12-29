@@ -2121,16 +2121,6 @@ expect:
         - { level: error, marks: '<select copyWithState="$s" numToSelect="2"/>', quotes: [numToSelect] }
         - { level: error, marks: '<select copyWithState="$s" numToSelect="$n"/>', quotes: [numToSelect] }
         - { level: error, marks: '<select copyWithState="$s1" withReplacement/>', quotes: [withReplacement] }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a copyWithState of a select takes numToSelect and withReplacement with no error and shows the source's picks"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"3\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"$n\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s1\" withReplacement/>"'
 ```
 
 ```yaml case
@@ -2675,23 +2665,6 @@ expect:
         - { name: zt, shows: "«y1», «y2»|«y1», «y2»|«y1», «y2»|«g1», «g2»|«h1», «h2»|«g1», «g2»|«h1», «h2»" }
 steps:
     - { do: reload, expect: { showsOf: *iterations } }
-expectedFailures:
-    cells:
-        ref: "#5033"
-        reason: "in the copy of the div, a copyWithState with a child of its own, in a repeat, of a paragraph of the div, is refused, so zs and zt show nothing for it"
-        fails:
-            - "after the load (variant 1): zs shows"
-            - "after the load (variant 1): zt shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 1): zs shows"
-            - "after step 1 (reload) (variant 1): zt shows"
-            - 'after step 1 (reload) (variant 1): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after the load (variant 2): zs shows"
-            - "after the load (variant 2): zt shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 2): zs shows"
-            - "after step 1 (reload) (variant 2): zt shows"
-            - 'after step 1 (reload) (variant 2): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
 ```
 
 ```yaml case
@@ -2708,19 +2681,6 @@ expect:
         - { name: s2, shows: "«a» «a»;«z»|«q»|«u»" }
 steps:
     - { do: reload, expect: { showsOf: *shown } }
-expectedFailures:
-    cells:
-        ref: "#5033"
-        reason: "in the copy of the div, a copyWithState with a child of its own, in a <case>, of a paragraph of the div, is refused, so s2 shows an error there"
-        fails:
-            - "after the load (variant 1): s2 shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 1): s2 shows"
-            - 'after step 1 (reload) (variant 1): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after the load (variant 2): s2 shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 2): s2 shows"
-            - 'after step 1 (reload) (variant 2): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
 ```
 
 ```yaml case
@@ -3401,19 +3361,6 @@ steps:
     - { do: typeText, name: g.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [full] x+x|2x|3x [full] x+x|2x|3x" } }
     - { do: typeText, name: g2.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x [full] x+x|2x|3x" } }
     - { do: typeText, name: g3.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x" } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "simplify written as a reference is an error on a math, so those maths show an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$sim\""'
-            - 'after step 1 (typeText): shows'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
-            - 'after step 2 (typeText): shows'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
-            - 'after step 3 (typeText): shows'
-            - 'after step 3 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
 ```
 
 ```yaml case
@@ -3612,14 +3559,11 @@ expect:
     references: [{ ref: $T.c.simplify, value: full }, { ref: $U.c.simplify, value: full }]
 expectedFailures:
     cells:
-        ref: "#3010, #4554"
-        reason: "simplify written as a reference is an error on a math, and simplify is no property of one"
+        ref: "#4554"
+        reason: "a copy of a math's value takes no content written in it, so the second copy shows the first's math"
         fails:
             - 'after the load: T.p shows'
             - 'after the load: U.p shows'
-            - 'after the load: $T.c.simplify is'
-            - 'after the load: $U.c.simplify is'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s\""'
 ```
 
 ```yaml case
@@ -4418,32 +4362,6 @@ steps:
     - { do: click, name: uc, expect: { showsOf: [{ name: p, shows: "2 (x + x)|4 x|4 x" }] } }
     - { do: click, name: ue, expect: { showsOf: [{ name: p, shows: "2 4 x|4 x|8 x" }] } }
     - { do: typeText, name: s2, value: "none", expect: { showsOf: [{ name: p, shows: "2 4 x|2 2 x|2 4 x" }] } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "simplify written as a reference is an error on a math, so the three show an error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 1 (typeText): p shows'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 3 (click): p shows'
-            - 'after step 3 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 3 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 4 (click): p shows'
-            - 'after step 4 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 4 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 5 (click): p shows'
-            - 'after step 5 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 5 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 6 (typeText): p shows'
-            - 'after step 6 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 6 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -4721,12 +4639,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1|7|1+1|1+1|1+1|y" }] }
 steps:
     - { do: typeMath, name: child, value: "5", expect: { showsOf: [{ name: p, shows: "4|7|4+1|4+1|4+1|y" }] } }
-expectedFailures:
-    cells:
-        ref: "#4951"
-        reason: "typing 5 into an input bound to $x+1 writes x = 4, but each input bound to it shows the 5 typed, not 4+1, the input written alone too"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -5352,7 +5264,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2982, #4597, #4747, #4749, #4766"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
+        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; the extend of a copy of a copy of the list shows 0, 1"
         fails:
             - 'after the load: v shows'
             - 'after the load: unexpected error cells-list-of-lists at "$g"'

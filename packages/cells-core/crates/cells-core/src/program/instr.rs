@@ -1049,6 +1049,15 @@ pub enum SymKind {
         /// What to do to the input.
         post: Post,
     },
+    /// Input 0, a math, simplified as input 1, a string id, says, as a
+    /// math's `simplify` reads it ([`simplify_level`]; text it does not
+    /// name is no simplify), and expanded if `expand`: a `<math>` whose
+    /// `simplify` is a reference (ATTRIBUTES-1.2, #3010). A request
+    /// writes its input.
+    NormalizeBy {
+        /// Whether the math is expanded too.
+        expand: bool,
+    },
     /// Inputs (math, assumptions): the math simplified under the
     /// assumptions (a relation, an `and` of them, or a list of either;
     /// none when not a math), expanded first when the flag says: a
@@ -1935,7 +1944,9 @@ impl SymKind {
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             // A matrix input's boxes, not its size (#4549).
             SymKind::Grid => !0b11,
-            SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
+            SymKind::Substitute { .. }
+            | SymKind::Normalize { .. }
+            | SymKind::NormalizeBy { .. } => 1,
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).
             SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
@@ -2078,6 +2089,7 @@ impl SymKind {
                 | SymKind::BooleanWord { .. }
                 | SymKind::DirectionWord
                 | SymKind::DirectionCode
+                | SymKind::NormalizeBy { .. }
                 | SymKind::Order { .. }
                 | SymKind::Tally { .. }
                 | SymKind::TallyDistinct { .. }
@@ -2243,6 +2255,7 @@ impl SymKind {
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
                 | SymKind::Normalize { .. }
+                | SymKind::NormalizeBy { .. }
                 | SymKind::MathOnBlank
                 // Its first output, the set; the second a number; the
                 // third its listing.
@@ -2488,6 +2501,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathOperator | SymKind::Unapplied) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
+            OpSpec::Sym(SymKind::NormalizeBy { .. }) => 2,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
@@ -2958,6 +2972,7 @@ mod arity {
             OpSpec::Sym(SymKind::Normalize {
                 post: Post::Simplify,
             }),
+            OpSpec::Sym(SymKind::NormalizeBy { expand: false }),
             OpSpec::Sym(SymKind::MathOnBlank),
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
@@ -3205,6 +3220,7 @@ mod arity {
                     SymKind::EmptyIfMissing { .. } => 137,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
+                    SymKind::NormalizeBy { .. } => 165,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
                     SymKind::EntryNumber => 164,
@@ -3249,7 +3265,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 193;
+    const N_TAGS: usize = 194;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

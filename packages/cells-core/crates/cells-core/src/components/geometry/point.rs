@@ -17,7 +17,7 @@ component! {
     flags: [copyable, located],
     roles: [ListPoint],
     // Its coordinates, as many as it has (#2989).
-    text: Coords(numDimensions, x, y, z),
+    text: Coords(numDimensions, x, y, z, x4),
     extend_value: Point(props_of),
     default_prop: coords,
     props {
@@ -40,12 +40,15 @@ component! {
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
+        // Its fourth coordinate, the blank for a point of fewer: given by
+        // its content alone (#4315).
+        x4: by_planner { interactive, rendered },
     }
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
-        coords: [x, y, z],
+        coords: [x, y, z, x4],
         // The same, as a list (#2989).
-        xs: [x, y, z],
+        xs: [x, y, z, x4],
     }
     // The current core's names of its coordinates.
     alternate_names {
@@ -133,6 +136,7 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
         draggable: Wire::constant(1.0),
         z: Wire::missing(),
         numDimensions: Wire::constant(2.0),
+        x4: Wire::missing(),
     });
     wiring
 }
@@ -294,7 +298,7 @@ pub(super) fn plan_as(
         Some(vec![Wire::missing()])
     } else if let (Some(x), Some(p)) = (made_from, follows) {
         Some(vec![x.into(), Source::coord(p, 1).into()])
-    } else if let Some([x, y, _]) = &live {
+    } else if let Some([x, y, ..]) = &live {
         Some(vec![x.clone().into(), y.clone().into()])
     } else if let Some(p) =
         follows.filter(|&p| ctx.names_a_listed_tuple(p) || ctx.names_live_math(p))
@@ -308,7 +312,7 @@ pub(super) fn plan_as(
         let other = match lone {
             Some(p) if any_dims && ctx.ref_kind(p) == Some(ValueKind::Point) => {
                 match ctx.referent_dims(p, component_type) {
-                    Some(n @ (1 | 3)) => Some((p, n)),
+                    Some(n @ (1 | 3 | 4)) => Some((p, n)),
                     _ => None,
                 }
             }
@@ -327,7 +331,7 @@ pub(super) fn plan_as(
             vec![Source::reference(p)]
         } else if let Some((p, n)) = other {
             let mut out = Vec::with_capacity(n);
-            for name in &["x", "y", "z"][..n] {
+            for name in &["x", "y", "z", "x4"][..n] {
                 out.push(Source::reference(ctx.with_prop(p, name)?));
             }
             out
@@ -364,7 +368,9 @@ pub(super) fn plan_as(
         } else {
             2
         };
-        let overridden = overrides[..content_dims].iter().all(Option::is_some);
+        // A fourth coordinate no attribute names (#4315).
+        let overridden = content_dims <= overrides.len()
+            && overrides[..content_dims].iter().all(Option::is_some);
         let unused = if writes("coords") {
             Some((
                 "coords",
@@ -423,9 +429,14 @@ pub(super) fn plan_as(
         if j >= n {
             return Wire::missing();
         }
-        Wire::attr(names[j], source)
+        // The fourth, which no attribute names, only its content gives
+        // (#4315).
+        let Some(&name) = names.get(j) else {
+            return from_base.unwrap_or_else(Wire::missing);
+        };
+        Wire::attr(name, source)
             .or(from_base)
-            .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
+            .unwrap_or_else(|| Wire::given_by(name, 0.0))
     };
     let overrides_given = overrides.each_ref().map(Option::is_some);
     // Coordinates that are one reference to a point: its dimension, and its
@@ -444,6 +455,7 @@ pub(super) fn plan_as(
     }
     let [ox, oy, oz] = overrides.map(|o| o.map(|o| as_coordinate(ctx, &mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
+    let mut x4 = coord(3, None);
     let (z, num_dimensions) = match follows {
         Some(p) => {
             // At least as many as the last of `x`, `y` and `z` given; and
@@ -478,13 +490,15 @@ pub(super) fn plan_as(
             } else {
                 Wire::from(Source::coord(p, 2))
             };
+            x4 = Wire::from(Source::coord(p, 3));
             (z, num_dimensions)
         }
         None => match (live.take(), live_expr) {
-            (Some([_, _, last]), Some(expr)) => {
+            (Some([_, _, third, fourth]), Some(expr)) => {
                 let dims = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Count), vec![expr]));
                 let num_dimensions = Source::computed_k(OpSpec::Max, dims, last_given as f64);
-                let z = if overrides_given[2] { z } else { last.into() };
+                let z = if overrides_given[2] { z } else { third.into() };
+                x4 = fourth.into();
                 (z, num_dimensions.into())
             }
             _ => (z, Wire::constant(n as f64)),
@@ -574,6 +588,7 @@ pub(super) fn plan_as(
         z,
         numDimensions: num_dimensions,
         label: Wire::absent(),
+        x4,
     };
     wiring.set_public(
         own.into_iter()
@@ -585,7 +600,8 @@ pub(super) fn plan_as(
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition") == Some(i))
                     && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
-                    && (i != Props::AT.z && i != Props::AT.numDimensions || any_dims)
+                    && (i != Props::AT.z && i != Props::AT.numDimensions && i != Props::AT.x4
+                        || any_dims)
             })
             .map(|(_, w)| w)
             .chain(extra),

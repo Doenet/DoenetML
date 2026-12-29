@@ -228,17 +228,6 @@ steps:
       name: cs
       value: "(3,4,5)"
       expect: { shows: "[(3, 4, 5)] (a, b), (x, y, z), (3, 4, 5), (s, t, u, v)" }
-expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - "after the load: unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
 ```
 
 ```yaml case

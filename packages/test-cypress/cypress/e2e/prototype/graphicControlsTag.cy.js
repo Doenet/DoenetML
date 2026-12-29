@@ -1966,12 +1966,11 @@ describe(
             cy.get(radiusInput).should("have.attr", "value", "6");
         });
 
-        knownFailure(
-            "CORE-REQUESTS row 253",
-            "a transient radius step is shown at once (Cr 4); the JS core skips the renderer update, so the case pins Cr 3",
-            "clears transient constrained circle radius slider value on blur",
-            () => {
-                loadGraphTest(`
+        // A transient step is applied: the third (3.6) snaps P.x, and so
+        // the radius, to 4 at once (CORE-REQUESTS row 253, decided: the
+        // value the core holds; the JS core's stale 3 is its display bug).
+        it("clears transient constrained circle radius slider value on blur", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <circle name="C" labelIsName center="(1,2)" radius="$P.x" addControls="centerAndRadius" />
@@ -1980,24 +1979,22 @@ describe(
 <number name="Cr" extend="$C.radius" />
 `);
 
-                const radiusSlider = '[aria-label="radius for C"]';
-                const centerXSlider =
-                    '[aria-label="center x coordinate for C"]';
+            const radiusSlider = '[aria-label="radius for C"]';
+            const centerXSlider = '[aria-label="center x coordinate for C"]';
 
-                cy.get(radiusSlider).focus();
-                keyboardStepRangeRight(radiusSlider);
-                keyboardStepRangeRight(radiusSlider);
-                keyboardStepRangeRight(radiusSlider);
+            cy.get(radiusSlider).focus();
+            keyboardStepRangeRight(radiusSlider);
+            keyboardStepRangeRight(radiusSlider);
+            keyboardStepRangeRight(radiusSlider);
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "3");
-                cy.get(radiusSlider).should("have.attr", "value", "3.6");
+            cy.get("#Cr").scrollIntoView().should("have.text", "4");
+            cy.get(radiusSlider).should("have.attr", "value", "3.6");
 
-                cy.get(centerXSlider).focus();
+            cy.get(centerXSlider).focus();
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "3");
-                cy.get(radiusSlider).should("have.attr", "value", "3");
-            },
-        );
+            cy.get("#Cr").scrollIntoView().should("have.text", "4");
+            cy.get(radiusSlider).should("have.attr", "value", "4");
+        });
 
         it("snaps constrained circle center slider and input to grid-constrained value", () => {
             loadGraphTest(`

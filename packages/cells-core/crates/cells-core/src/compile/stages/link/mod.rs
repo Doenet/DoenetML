@@ -288,13 +288,25 @@ fn math_text(
             if s.port == value {
                 return Some((None, value));
             }
-            let own = matches!(
-                plan.props.get(expr.index()),
-                Some(Source::Flow(
-                    Flow::MathHandle(..) | Flow::Alias(Arg::Elem(..))
-                ))
-            );
-            return own.then_some((None, expr));
+            return match plan.props.get(expr.index()) {
+                Some(Source::Flow(Flow::MathHandle(..) | Flow::Alias(Arg::Elem(..)))) => {
+                    Some((None, expr))
+                }
+                // A math whose `simplify` is a reference holds its text
+                // under the simplify (`SymKind::NormalizeBy`).
+                Some(Source::Flow(Flow::Op(op, args)))
+                    if matches!(
+                        **op,
+                        crate::compile::OpSpec::Sym(crate::program::SymKind::NormalizeBy { .. })
+                    ) =>
+                {
+                    match args.first() {
+                        Some(&Arg::Own(made)) => Some((None, made)),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
         }
         // A tuple's entry, held as the extend's is.
         let shape = ty.shape();

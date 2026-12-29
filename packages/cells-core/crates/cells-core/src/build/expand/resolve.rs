@@ -66,6 +66,10 @@ impl<'c> Builder<'c> {
                 if targets.is_empty() || targets == [missing] {
                     return Ok(missing);
                 }
+                // The fourth of a point of three is the blank (#4315).
+                if j >= 3 && targets.len() <= j as usize {
+                    return Ok(missing);
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),

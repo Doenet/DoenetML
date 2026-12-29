@@ -118,6 +118,21 @@ impl<'a> Planning<'a> {
             component_type: own_type,
             ..
         } = *self.rd.own_row(t, e);
+        // A copy with state keeps the picks it copies: one that writes what
+        // decides them would pick again, an error (COPIES-1.3, ADR 0056).
+        let row = self.rd.own_row(t, e);
+        if row.copy == CopyKind::CopyWithState
+            && node != NodeId::NONE
+            && let Some(p) = row.extend
+            && let Some(attr) = ["numToSelect", "withReplacement"]
+                .into_iter()
+                .find(|a| d.attr_peek(node, a).is_some())
+        {
+            return Err(Error::CopyWithStateRedraws {
+                referent: self.ar.ref_display(d, p),
+                attr: attr.into(),
+            });
+        }
         // A conditional following another (a copy of an interface name,
         // #3840): its case is that one's, held at load for a copy. The item
         // of a repeat over content (ADR 0144): its case is the iteration's

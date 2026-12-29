@@ -356,6 +356,9 @@ pub enum AttrKind {
     Content,
     /// Literal text, none when it holds a reference.
     Text,
+    /// Literal text as written, or one reference, read as the document
+    /// runs (a math's `simplify`, ATTRIBUTES-1.2, #3010): [`OrRef`].
+    TextOrRef,
     /// Literal text among `choices`, trimmed and lower-cased; text that
     /// is none of them is none, as if the attribute were not written, with
     /// an error at the attribute (`cells-bad-keyword`). None when absent.
@@ -908,9 +911,9 @@ pub enum TextKind {
     /// the second on, each as its cell holds it.
     Tuple(usize, usize),
     /// A point's coordinates (#2989): as many as the first prop holds, of
-    /// the next three, rounded as [`TextKind::Pair`]'s; one alone is that
+    /// the next four, rounded as [`TextKind::Pair`]'s; one alone is that
     /// coordinate, `1`, and more a tuple, `(1, 2, 3)`.
-    Coords(usize, usize, usize, usize),
+    Coords(usize, usize, usize, usize, usize),
 }
 
 /// What a component changes about where its descendants are (ADR 0038):

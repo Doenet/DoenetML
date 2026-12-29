@@ -121,7 +121,9 @@ fn inheritance_1_1_a_fixed_math_extend_follows_its_referent() {
 #[test]
 fn attributes_1_2_a_literal_only_attribute_refuses_a_reference() {
     for src in [
-        r#"<booleanInput name="b"/><math simplify="$b">x+x</math>"#,
+        // (A math's `simplify` follows a reference, #3010; its `expand`
+        // is read as written.)
+        r#"<booleanInput name="b"/><math expand="$b">x+x</math>"#,
         r#"<text name="t">number</text><selectFromSequence type="$t" from="1" to="3"/>"#,
     ] {
         let (code, message) = load_error(src);

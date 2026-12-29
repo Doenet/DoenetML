@@ -2582,31 +2582,6 @@ steps:
     - { do: drag, name: h1.g.P, to: [3, 5], expect: { renders: { h2.g3.c: { center: [3, 5] }, h3.h2.g4.s: { endpoints: [[0, 0], [3, 5]] }, h3.g5.P: { coords: [3, 5] }, h3.g5.c: { center: [3, 5] } } } }
     - { do: drag, name: h1.g2.v, part: head, to: [5, 1], expect: { renders: { h3.h2.g4.v: { tail: [0, 0], head: [5, 1] }, h3.g5.w: { tail: [0, 0], head: [5, 1] } } } }
     - { do: drag, name: h1.g3.d, to: [-6, 2], expect: { renders: { h2.g4.s: { endpoints: [[-6, 2], [3, 5]] }, h3.g5.d: { center: [-6, 2] }, h3.g5.w: { tail: [-6, 2], head: [5, 1] } } } }
-expectedFailures:
-    cells:
-        ref: "#4897"
-        reason: "content written on an extend of what an extend made is refused"
-        fails:
-            - 'after the load: renders h3.h2.g4.s: it does not resolve (notFound)'
-            - 'after the load: renders h3.g5.P: it does not resolve (notFound)'
-            - 'after the load: renders h3.g5.c: it does not resolve (notFound)'
-            - 'after the load: renders h3.g5.w: it does not resolve (notFound)'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
-            - 'after step 1 (drag): renders h3.h2.g4.s: it does not resolve (notFound)'
-            - 'after step 1 (drag): renders h3.g5.P: it does not resolve (notFound)'
-            - 'after step 1 (drag): renders h3.g5.c: it does not resolve (notFound)'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
-            - 'after step 2 (drag): renders h3.h2.g4.v: it does not resolve (notFound)'
-            - 'after step 2 (drag): renders h3.g5.w: it does not resolve (notFound)'
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
-            - 'after step 3 (drag): renders h2.g4.s: it does not resolve (notFound)'
-            - 'after step 3 (drag): renders h3.g5.d: it does not resolve (notFound)'
-            - 'after step 3 (drag): renders h3.g5.w: it does not resolve (notFound)'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
 ```
 
 ```yaml case
@@ -4117,14 +4092,6 @@ expectedFailures:
             - 'no warning at "prefill=\"b\""'
             - 'no warning at "prefill=\"true\""'
             - 'no warning at "bindValueTo=\"$m\""'
-    cells:
-        ref: "#4827"
-        reason: "a starting value on an extend is ignored with no warning"
-        fails:
-            - 'no warning at "prefill=\"4\""'
-            - 'no warning at "prefill=\"b\""'
-            - 'no warning at "prefill=\"true\""'
-            - 'no warning at "bindValueTo=\"$m\""'
 ```
 
 ```yaml case
@@ -4151,12 +4118,6 @@ expectedFailures:
             - 'no warning at "initialValue=\"4\""'
             - 'no warning at "preselectChoice=\"2\""'
             - "after step 1 (slide): p shows"
-    cells:
-        ref: "#4827"
-        reason: "a starting value on an extend is ignored with no warning"
-        fails:
-            - 'no warning at "initialValue=\"4\""'
-            - 'no warning at "preselectChoice=\"2\""'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -6113,14 +6074,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(x, y)|(x, y)|(x, y)|(x, y)" }, { name: q, shows: "2|2" }] }
 steps:
     - { do: typeMath, name: mi, value: a, expect: { showsOf: [{ name: q, shows: "a|NaN" }] } }
-expectedFailures:
-    cells:
-        ref: "#4899"
-        reason: "a <coords> can't be made from a point"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
 ```
 
 ```yaml case
@@ -6189,15 +6142,6 @@ doenetML: |
     <setup><math name="m">(5,6)</math><vector name="v">(1,2)</vector><point name="P">(3,4)</point></setup>
     <p name="p"><coords extend="$v"/>|<coords extend="$P"/>|<coords extend="$m"/></p>
 expect: { showsOf: [{ name: p, shows: "(1, 2)|(3, 4)|(5, 6)" }] }
-expectedFailures:
-    cells:
-        ref: "#4899, #5010"
-        reason: "a coords from a vector, a point or a math is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$v\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$P\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -6207,16 +6151,6 @@ doenetML: |
     <setup><math name="m">x+1</math></setup>
     <p name="p"><coords extend="$m"/>|<coords copy="$m"/></p>
 expect: { showsOf: [{ name: p, shows: "＿|＿" }], diagnostics: [{ level: info, marks: <coords extend="$m"/> }, { level: info, marks: <coords copy="$m"/> }] }
-expectedFailures:
-    cells:
-        ref: "#5010"
-        reason: "a coords from a math is an error, not missing with an info"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<coords extend=\"$m\"/>"'
-            - 'after the load: no info at "<coords copy=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<coords extend=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<coords copy=\"$m\"/>"'
 ```
 
 ```yaml case
@@ -6395,13 +6329,6 @@ name: a number from coords is an error
 doenetML: |
     <setup><coords name="c">(3,4)</coords></setup><p name="p"><number extend="$c"/></p>
 expect: { showsOf: [{ name: p, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<number extend="$c"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5010"
-        reason: "the number is made, NaN, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<number extend=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -7276,15 +7203,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: &d16 [{ level: error, marks: '<point extend="$t.categories"/>' }, { level: error, marks: '<point extend="$e.categories"/>' }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: *d16 } }
-expectedFailures:
-    cells:
-        ref: "#4735"
-        reason: "the point from the categories of the tally of numbers is made, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<point extend=\"$t.categories\"/>"'
-            - 'after step 1 (reload): p shows'
-            - 'after step 1 (reload): no error at "<point extend=\"$t.categories\"/>"'
 ```
 
 ```yaml case

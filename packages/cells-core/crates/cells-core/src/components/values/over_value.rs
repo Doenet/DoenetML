@@ -501,6 +501,7 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         // ADR 0137 amended): a third the blank for a point of two.
         z,
         numDimensions: Wire::computed(OpSpec::Sym(SymKind::Count), vec![e]),
+        x4: coord(4.0),
     }
 }
 
@@ -549,6 +550,10 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
         z: Wire::own(z),
         numDimensions: Wire::own(dims),
         displayWithAngleBrackets: Wire::constant(0.0),
+        // An entry of four isn't read here (#4315).
+        tailX4: Wire::missing(),
+        headX4: Wire::missing(),
+        x4: Wire::missing(),
     }
 }
 

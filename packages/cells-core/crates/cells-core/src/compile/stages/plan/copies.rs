@@ -158,7 +158,8 @@ impl<'a> Planning<'a> {
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
         // One value can't be made from a property that is a list, whatever
-        // its count (`<math extend="$P.xs"/>`, LISTS-1.3, #4735).
+        // its count (`<math extend="$P.xs"/>`, a tally's `categories`,
+        // LISTS-1.3, #4735).
         let plan = &self.ar.refs[p.index()];
         if matches!(
             component_type.def().extend_value,
@@ -169,6 +170,13 @@ impl<'a> Planning<'a> {
                 rp.sel.is_list_parts()
                     || matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
                     || rp.is_points_as_math()
+                    // A named sequence the reference writes (a tally's
+                    // `categories`), not one a point reads a math by.
+                    || matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+                        && plan.node != NodeId::NONE
+                        && self.rd.dast.macro_path(plan.node).last().is_some_and(|&last| {
+                            rp.name().eq_ignore_ascii_case(self.rd.dast.strings.get(last))
+                        })
             })
         {
             return Err(Error::ExtendsSeveral {
@@ -1629,11 +1637,31 @@ impl<'a> Planning<'a> {
     /// copied paragraph), which is read through to what it was cloned from,
     /// so the copy holds a value of its own (COPIES-1.1, #4438).
     fn copied_referent(&mut self, t: TemplateId, copy: CopyKind, p: RefId) -> Option<Referent> {
-        self.extend_referent(t, p).or_else(|| {
-            let r = (self.rd.plan_elem_target(&self.ar, t, p)).filter(|_| copy.unlinked())?;
-            let ((wt, w), _) = self.clones.origin(t, r)?;
-            (self.rd.own_row(wt, w).node != NodeId::NONE).then_some(Referent::Here(r))
-        })
+        self.extend_referent(t, p)
+            .or_else(|| copy.unlinked().then(|| self.clone_referent(t, p)).flatten())
+    }
+
+    /// The clone in a copied container that reference `p` of template `t`
+    /// names, where it was cloned from an element the author wrote: in `t`,
+    /// or along a path to another template (a `<case>` or an iteration in
+    /// the copied container, #5033).
+    fn clone_referent(&self, t: TemplateId, p: RefId) -> Option<Referent> {
+        let written = |rt: TemplateId, r: ElemId| {
+            self.clones
+                .origin(rt, r)
+                .is_some_and(|((wt, w), _)| self.rd.own_row(wt, w).node != NodeId::NONE)
+        };
+        if let Some(r) = self.rd.plan_elem_target(&self.ar, t, p) {
+            return written(t, r).then_some(Referent::Here(r));
+        }
+        let plan = &self.ar.refs[p.index()];
+        if !matches!(plan.steps.last(), Some(Step::Elem(_))) || plan.prop.is_some() {
+            return None;
+        }
+        let (Some(_), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p).ok()? else {
+            return None;
+        };
+        written(rt, re).then_some(Referent::Path(p, rt, re))
     }
 
     /// What copy `e` copies, where that is a clone in this template
@@ -1814,6 +1842,25 @@ impl<'a> Planning<'a> {
         } else {
             &[]
         };
+        // Each such one written is ignored, which a warning at it says
+        // (DIAGNOSTICS-2.8, #4827).
+        if written {
+            let tag = self.rd.own_row(t, e).component_type.tag();
+            for a in d.attrs(el) {
+                let name = d.attr_name(a);
+                if let Some(&start) = starts.iter().find(|s| s.eq_ignore_ascii_case(name)) {
+                    let message = format!(
+                        "The `{start}` attribute is ignored: a `<{tag}>` with `extend` shows the same content as the component it extends."
+                    );
+                    let args = vec![
+                        ("attribute", start.to_string()),
+                        ("componentType", tag.to_string()),
+                    ];
+                    self.ar
+                        .warn_at_attr_with(el, start, "doenet-w0168", &message, args);
+                }
+            }
+        }
         let own_attrs: Vec<String> = if written {
             d.attrs(el)
                 .map(|a| d.attr_name(a).to_string())
@@ -2028,7 +2075,13 @@ impl<'a> Planning<'a> {
         let mut holds = None;
         let (record, referent, inherited) = match extend {
             Some(p) => {
-                let r = self.copied_referent(t, copy, p).ok_or_else(|| {
+                // An extend with children or attributes of its own of a
+                // clone (`<p extend="$a">B</p>` in an extend of the group
+                // holding `a`) takes the clone's, as a copy of it does
+                // (#4897).
+                let r = (self.copied_referent(t, copy, p))
+                    .or_else(|| self.clone_referent(t, p))
+                    .ok_or_else(|| {
                     Error::Unsupported(format!(
                         "attributes or children on an extend of '${}', which names no element; a bare extend of it works",
                         self.ar.ref_display(self.rd.dast, p)
@@ -2328,6 +2381,19 @@ impl<'a> Planning<'a> {
         let port = |name| ty.prop_index(name).map(Port::table);
         let (Some(value), Some(expr)) = (port("value"), port("expr")) else {
             return Vec::new();
+        };
+        // A math whose `simplify` is a reference holds its expression as
+        // written under the simplify (`SymKind::NormalizeBy`).
+        let expr = match wiring.source_of(expr) {
+            Some(Source::Flow(Flow::Op(op, args)))
+                if matches!(**op, OpSpec::Sym(SymKind::NormalizeBy { .. })) =>
+            {
+                match args.first() {
+                    Some(&Arg::Own(made)) => made,
+                    _ => expr,
+                }
+            }
+            _ => expr,
         };
         let own = |k: usize, or: Port| {
             let id = GivenId::Children(k as u32);

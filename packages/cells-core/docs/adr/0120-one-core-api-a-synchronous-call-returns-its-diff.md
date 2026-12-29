@@ -1310,6 +1310,7 @@ The renames:
 | `RefusedRequest { prop }`, `CallResult.refusedRequests` | `RefusedRequest { property }`, `CallResult.refusedRequests` (A14) |
 | `CallResult.stateChanged` | `CallResult.savedStateChanged` |
 | `notWritable` (a refusal's reason) | `notEditable` (A14) |
+| `CallResult.requests`, `HostRequest` | `questions`, `HostQuestion` (A14) |
 
 `savedStateChanged` keeps the word "state" because it names what
 `saveState()` returns, a concept of the API.
@@ -1536,6 +1537,12 @@ not the consumer's:
   `refusedChanges` is **`refusedRequests`**, and `RefusedChange` is
   **`RefusedRequest`**. "Changes" then always means what the core sends,
   and "requests" what a consumer asks.
+- **What the core asks the host** was also called a request
+  (`CallResult.requests`, `HostRequest`), beside `refusedRequests`, the
+  consumer's. It is a **question**: `CallResult.requests` is
+  **`questions`**, `HostRequest` is **`HostQuestion`**, and a
+  `solutionView` request is a `solutionView` question, answered by
+  `grantSolutionView` as before.
 
 `notWritable`, a refusal's reason, is **`notEditable`**. The internal Rust
 names (`is_writable_prop`, `is_interactive`) may stay. Both renames are
@@ -1598,6 +1605,141 @@ key beside each call as it records it (as it derives intent, Decision
 needs no old release kept. Authors who want something followed across
 releases name it. The API adds nothing for this: logs and statements
 stay the host's (A13).
+
+#### A16 (proposed). The host side reads in references and writes as a reader
+
+Status: proposed 2026-12-29, for the maintainer's decision; not accepted.
+Nothing here is to be implemented until it is.
+
+**Context.** The API serves two models of a document, which share one id
+(`ComponentIdx`):
+
+| | What is shown | What the author wrote |
+| --- | --- | --- |
+| Unit | an element of a vocabulary type (ADR 0146) | a component of an author type |
+| Structure | the tree: shown children, hidden ones removed | the author's children, hidden ones and `<setup>`'s included |
+| Names | id, anchor | reference (`$P.coords`), key |
+| Properties | the element's (`coordinates`, a `MathValue`) | the author's public properties (`coords`, math as text) |
+| Used by | renderers | graders, tests, scripts, the editor |
+
+Ids are given to every component the author's children reach
+(`bridge.ts`, `_assignIds`), so `resolvePath` can return an id that is in
+no tree. Three problems follow:
+
+1. **A host reads in one vocabulary and writes in the other.** ADR 0146
+   Decision 7 has requests use the element's property names, while
+   `readProperties` uses the author's: a test reads `coords` and must
+   request `coordinates`. A grader loaded with `render: false` keeps no
+   view, so it cannot even see the names it must request in.
+2. **Nothing says which model a call belongs to.** `api.md` lists the
+   tree, `readProperties`, `getChildren`, `resolvePath` and `keyOf` side by
+   side.
+3. **Ids may tell where hidden content is.** Ids are given in the order
+   components are first seen, hidden ones included, so a gap in the ids
+   of shown elements may say that something hidden sits between them. The
+   core keeps ids from telling order (#3307), not from telling gaps.
+
+What hosts use today: finding a component by its path (`resolvePath`, in
+25 files), checking a value (`readProperties`, 13, mostly tests; the
+principle cases check `references: { ref: $m.text, value }`), checking
+what something shows (`showReference`, `showsOf`), walking children
+(`getChildren`, 12, mostly tests and headless `setValue`), and writing,
+which headless `setValue` already does as a student would: "what a
+student enters or drags to", by type, by path.
+
+**Proposal.**
+
+1. **Hosts read in DoenetML's reference language.** `value(reference)`
+   gives what an author's reference evaluates to (`doc.value("$P.coords")`),
+   in `readProperties`' encoding. It needs no declaration at load: it
+   resolves the reference and reads the property, as `resolvePath` and
+   `readProperties` do. `preview(reference, { at })` is today's
+   `showReference`: what a reference would show if written at `at`,
+   declared at load as now (`LoadInput.references`). `value` replaces
+   `readProperties`: a host reads what an author would write, in a syntax
+   documented for authors and used by every principle case, not a second
+   list of property names.
+2. **Hosts write as a reader.** There is no write in the author's
+   property names. A host finds a component's id (`find`) and requests in
+   the element's names, as a renderer does, and uses the verbs. A test
+   then does what a student can (editable properties, refusals,
+   constraints, drag rules), and what no student can reach (a hidden
+   input, a `<setup>` value) is not written: to test another start, change
+   the source. This removes problem 1 with one write vocabulary for every
+   consumer.
+3. **One finder.** `find(reference)` gives the component a reference
+   names (found, not found, not unique), replacing `resolvePath`, and
+   `find({ key })` replaces `componentByKey`.
+4. **The two models are explained, not split.** `api.md` describes both
+   and says which calls serve which: renderers read the tree; hosts read
+   references; both write as a reader. Splitting the API into two objects
+   (`doc.view`, `doc.source`) or giving requests a second form for author
+   names was considered and set aside: with no author-name writes, the
+   split would only separate the tree from references.
+5. **Names.** Reads are nouns, named for what they give; calls that change
+   the document stay verbs. A read that re-reads a result's field is named
+   as the field. A DoenetML `$...` string is a reference, not a path. No
+   name clashes with a JavaScript built-in (so not `valueOf`).
+
+   | Today | Proposed |
+   | --- | --- |
+   | `resolvePath(path)`, `componentByKey(key)` | `find(reference)`, `find({ key })` |
+   | `readProperties(id, names)` | `value(reference)` |
+   | `showReference(ref, at?)` | `preview(reference, { at })` |
+   | `keyOf(id)` | `keyOf(id)` |
+   | `sourcePosition(id)` | `positionOf(id)` |
+   | `elementAt(offset)` | `elementAt(offset)` |
+   | `getAnswers()`, `getDocumentCredit()` | `grades()`, giving `{ credit, answers }` |
+   | `CallResult.score` | `credit` |
+   | `getDiagnostics()` | `diagnostics()` |
+   | `saveState()`, `SavedState`, `savedStateChanged` | `snapshot()`, `Snapshot`, `snapshotChanged` |
+   | `load({ savedState })`, `loadState(s)` | `load({ snapshot })`, `restore(snapshot)` |
+   | `savedStateMismatch` | `snapshotMismatch` |
+   | `variant`, `getDocumentStructure()` | `variant()` |
+   | `getChildren(id)` | removed, once checked |
+   | `getTree()` | `tree()` |
+
+   **`snapshot`.** What a host keeps so a student can resume is not
+   saved by the core (saving is the host's) and is opaque: a value the
+   host takes, stores and gives back. "Snapshot" says that, and stays
+   right if it is ever made readable. "State" was rejected as the vaguest
+   word of all, "progress" as suggesting a percentage, "work" as
+   suggesting readable answers.
+6. **Verdicts on the other reads.**
+   - `keyOf` and `find({ key })` stay: keys are the only names that
+     outlast a session (A12, A15).
+   - `positionOf` and `elementAt` stay, for editors (A7).
+   - `grades()` joins `answers()` and `credit()`. A result's `answers` lists
+     only those that changed, so a grader that restores a snapshot needs
+     the read; the document's credit needs the core's weights and
+     sections, so a host cannot sum it; and the two are one question.
+   - `diagnostics()` stays, under the rule below.
+   - `snapshot()` stays: too large to send with every result.
+   - `variant()` stays and takes the variant list of
+     `getDocumentStructure` (`allPossibleVariants`, typed `unknown`). Its
+     `baseComponentCounts`, also `unknown`, is dropped unless a reader of
+     it is found, and then typed.
+   - `getChildren` goes if `find` and `value` cover its uses (tests
+     walking structure; `setValue` finding an answer's unnamed inputs).
+   - `dispose()` stays: WebAssembly memory is not collected.
+7. **What a result reports as state can be re-read; what it reports as
+   an event cannot.** `grades()`, `diagnostics()`, `snapshot()`,
+   `variant()` and `tree()` re-read state; `changes` (as events),
+   `questions`, `refusedRequests` and `nextWakeAt` have no read.
+8. **Two edges, stated in `api.md`.** `preview` needs its references
+   declared at load; `value` does not. A document that renders is pruned
+   (Decision 5): it computes only what its renderers and graders read, so
+   `value` of a property nothing reads is refused, not read stale. A host
+   that reads freely loads with `render: false`.
+
+**To check before acceptance.**
+- Requests in the element's names on a `render: false` document: the core
+  maps an element's property onto the author's without keeping a tree.
+- `value`'s encoding, settled with the encodings of math (text for
+  `readProperties`, LaTeX in the tree, text or `{ latex }` in requests).
+- Every use of `getChildren` is covered.
+- Problem 3: a test that loads a document with hidden parts and checks
+  the shown elements' ids for gaps.
 
 ### Migration
 

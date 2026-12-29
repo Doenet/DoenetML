@@ -2873,6 +2873,21 @@ impl Outlining<'_> {
                     });
                 }
                 ExtendAs::Copy => {}
+                // A tuple as coords, of any number of entries, or a value
+                // that may be one: the math whole (#5010).
+                ExtendAs::Prop("entries")
+                    if crate::components::values::math::reads_whole_tuple(component_type)
+                        && (held.is_some_and(|n| n >= 2)
+                            || held.is_none()
+                                && self.rd().names_live_math(&self.ar, t, p)
+                                // One written as no tuple (`x+1`) is none.
+                                && at.is_none_or(|(rt, re)| {
+                                    self.rd().written_entries(&self.ar, rt, re) != Some(0)
+                                })) =>
+                {
+                    let named = self.rd().prop_named(&self.ar, t, p, "expr")?;
+                    self.ar.ref_mut(p).prop = named;
+                }
                 // A math of three entries, or of as many as a value gives, is
                 // a point or a vector of as many, as one with the math as
                 // its content is (#2989).
@@ -2893,6 +2908,12 @@ impl Outlining<'_> {
                 // (`doenet-i0053`), and the element extends nothing.
                 ExtendAs::Prop("entries") if held != Some(2) => {
                     let message = match held {
+                        _ if crate::components::values::math::reads_whole_tuple(component_type) => {
+                            format!(
+                                "`${referent}` is not written as a tuple: a <{}> of it has no coordinates",
+                                component_type.tag()
+                            )
+                        }
                         Some(n) => format!(
                             "`${referent}` holds {n} entries, not a pair: a <{}> of it has no coordinates",
                             component_type.tag()
@@ -3680,6 +3701,11 @@ impl Outlining<'_> {
                     // The document shows its children too (REFERENCES-1.2),
                     // and a piecewise function takes a group's functions.
                     ty.container() || ty.plays(Role::Root) || ty.plays(Role::PiecewiseFunction)
+                })
+                || owner.is_some_and(|o| {
+                    // A sort or a shuffle of components moves a group of
+                    // several whole, a copy of it (LISTS-2.5, #3163).
+                    self.orders_groups_copied(t, o) && self.rd().kept_whole(rt, r)
                 });
             // So is a `<sort>` or `<shuffle>` of components (LISTS-2.5),
             // whose children are those it shows.
@@ -3801,6 +3827,38 @@ impl Outlining<'_> {
 
     /// Whether element `e` of template `t` is a `<sort>` or `<shuffle>` of
     /// components (LISTS-2.5), or a copy of one.
+    /// Whether `e` of template `t` shows components in order, a group
+    /// copy among them whose clones are not made yet counted as the group
+    /// it copies (LISTS-2.5, #3163).
+    fn orders_groups_copied(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.orders_by_draw() {
+            return false;
+        }
+        if self.shows_components_in_order(t, e) {
+            return true;
+        }
+        if el.children.is_empty() {
+            return false;
+        }
+        let rd = self.rd();
+        el.children.iter().all(|c| match *c {
+            Child::Elem(k) => {
+                let kid = &self.outlined(t).elems[k.index()];
+                rd.kept_whole(t, k)
+                    || kid.clones_pending
+                        && kid.component_type.plays(Role::Group)
+                        && kid.extend.is_some_and(|p| {
+                            rd.static_target(&self.ar, t, p)
+                                .is_some_and(|(rt, r)| rd.kept_whole(rt, r))
+                        })
+            }
+            // Another reference among them is decided in its turn.
+            Child::Macro(_) => true,
+            Child::Text(_) => false,
+        })
+    }
+
     fn shows_components_in_order(&self, t: TemplateId, e: ElemId) -> bool {
         self.rd().orders_components(t, e).is_some()
             || self.ref_copies.contains(&(t, e))

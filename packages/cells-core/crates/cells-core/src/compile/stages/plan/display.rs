@@ -107,6 +107,13 @@ impl Planning<'_> {
             if written.is_none() && !plan.props.get(pi).is_some_and(is_absent) {
                 continue;
             }
+            // One written as a reference that the type's planner follows
+            // (a math's `simplify`, #3010) is read back as it planned it.
+            if written.is_some_and(|a| self.rd.attr_text(a).is_none())
+                && !plan.props.get(pi).is_none_or(is_absent)
+            {
+                continue;
+            }
             let kind = component_type
                 .prop_type(def.name)
                 .and_then(|ty| ty.value_kind());

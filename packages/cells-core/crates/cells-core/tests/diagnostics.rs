@@ -689,8 +689,8 @@ fn several_type_failures_compile_twice() {
 fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     let line = r#"<graph><line name="l">y = $b</line></graph>"#;
     for maths in [
-        r#"<point name="p"/><math name="b" simplify="$p">2x + 1</math>"#,
-        r#"<point name="p"/><math name="a" simplify="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
+        r#"<point name="p"/><math name="b" expand="$p">2x + 1</math>"#,
+        r#"<point name="p"/><math name="a" expand="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
     ] {
         for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
             let (codes, plans) = error_codes_and_plans(&src);
@@ -1441,4 +1441,20 @@ fn a_module_attribute_reaching_a_kept_select_is_a_warning_and_the_count_stays() 
             assert_eq!(doc.rendered_text(q1), doc.rendered_text(qw), "{body}");
         }
     }
+}
+
+/// A `copyWithState` of a select that writes `numToSelect` or
+/// `withReplacement` would pick again: an error at it, and a copy takes
+/// them (COPIES-1.3, #4941).
+#[test]
+fn a_copy_with_state_of_a_select_cannot_give_what_decides_its_picks() {
+    let doc = load(
+        r#"<p><select name="s" type="text" numToSelect="2">a b c</select></p>
+           <p name="p"><select copyWithState="$s" numToSelect="3"/>|<select copyWithState="$s" withReplacement/></p>
+           <p name="c"><select copy="$s" numToSelect="3"/></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0068", "doenet-e0068"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()).len(), 3);
 }

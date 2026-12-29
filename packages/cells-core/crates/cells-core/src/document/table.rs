@@ -500,7 +500,7 @@ impl Built {
             let parts = match component_type.text_kind() {
                 // One written as a math that is no point is that math
                 // alone (#4070).
-                Some(TextKind::Coords(_, x, y, _)) if self.whole_point(comp, x, y) => &parts[..1],
+                Some(TextKind::Coords(_, x, y, ..)) if self.whole_point(comp, x, y) => &parts[..1],
                 Some(TextKind::Coords(n, ..)) => {
                     // A made point (a list's row) has two.
                     let n = self.cells[self.comp_cells(comp)[n].index()];
@@ -1068,7 +1068,7 @@ impl Document {
                 }
             },
             // A point written as one math that is no point: that math (#4070).
-            Some(TextKind::Pair(x, y) | TextKind::Coords(_, x, y, _))
+            Some(TextKind::Pair(x, y) | TextKind::Coords(_, x, y, ..))
                 if self.whole_point(c, x, y) =>
             {
                 out.push_str(&self.held_display_text(cells[x], &self.display_settings(c).0));
@@ -1091,12 +1091,12 @@ impl Document {
             {
                 out.push_str(BLANK)
             }
-            Some(TextKind::Coords(n, x, y, z)) => {
+            Some(TextKind::Coords(n, x, y, z, x4)) => {
                 let display = self.display_settings(c).0;
                 let n = value(n)
                     .filter(|n| *n > 0.0)
-                    .map_or(2, |n| (n as usize).min(3));
-                let entries: Vec<String> = [x, y, z][..n]
+                    .map_or(2, |n| (n as usize).min(crate::limits::MAX_POINT_DIMS));
+                let entries: Vec<String> = [x, y, z, x4][..n]
                     .iter()
                     .map(|&pi| match cells.get(pi) {
                         Some(&cell) => self.held_display_text(cell, &display),

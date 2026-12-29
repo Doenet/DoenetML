@@ -258,4 +258,53 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
             onlyWarnImpacts: ["moderate", "minor"],
         });
     });
+
+    // #2927: as DoenetViewer's, a focused graph object takes Enter for its
+    // click, and arrow keys move it. JSXGraph keeps the objects out of the
+    // tab order (tabindex -1), so the keys go to the object's drawing.
+    it("a focused graph object is moved by arrow keys and clicked by Enter", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+    <text name="ready">ready</text>
+    <graph name="g"><point name="A">(1,2)</point></graph>
+    <p>A: <math name="Ashown" extend="$A" /></p>
+    <p>Count: <number name="n">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$A" hide />
+    `,
+                },
+                "*",
+            );
+        });
+        cy.get("#ready").should("have.text", "ready");
+
+        /** Press `key` on the point's drawing, as the browser sends it. */
+        function press(key, keyCode) {
+            cy.get("#g ellipse[tabindex]").then(($points) => {
+                const point = [...$points].find(
+                    (e) => e.getAttribute("display") !== "none",
+                );
+                point.focus();
+                point.dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        key,
+                        keyCode,
+                        which: keyCode,
+                        bubbles: true,
+                    }),
+                );
+            });
+        }
+
+        press("ArrowRight", 39);
+        press("ArrowUp", 38);
+        cy.get("#Ashown").should("contain.text", "(1.47,2.47)");
+        cy.get("#n").should("have.text", "0");
+
+        press("Enter", 13);
+        cy.get("#n").should("have.text", "1");
+        cy.get("#Ashown").should("contain.text", "(1.47,2.47)");
+    });
 });

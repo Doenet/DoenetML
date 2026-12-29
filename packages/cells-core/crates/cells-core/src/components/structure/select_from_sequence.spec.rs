@@ -237,4 +237,11 @@ spec! {
         doenet r#"<selectFromSequence type="letters" name="l" from="a" to="a"/><boolean name="b">$l = a</boolean>"#;
         expect { "b.value" = 1 }
     }
+
+    // Ten combinations of ten entries are read by one draw, past what
+    // most vector operators read (#4638).
+    case "ten values each left out at its own place are all different, none in its place" {
+        doenet r#"<variantControl uniqueVariants="false"/><selectFromSequence name="d" from="1" to="10" numToSelect="10" excludeCombinations="(1 _ _ _ _ _ _ _ _ _) (_ 2 _ _ _ _ _ _ _ _) (_ _ 3 _ _ _ _ _ _ _) (_ _ _ 4 _ _ _ _ _ _) (_ _ _ _ 5 _ _ _ _ _) (_ _ _ _ _ 6 _ _ _ _) (_ _ _ _ _ _ 7 _ _ _) (_ _ _ _ _ _ _ 8 _ _) (_ _ _ _ _ _ _ _ 9 _) (_ _ _ _ _ _ _ _ _ 10)"/><boolean name="b">$d[1] != 1 and $d[2] != 2 and $d[3] != 3 and $d[4] != 4 and $d[5] != 5 and $d[6] != 6 and $d[7] != 7 and $d[8] != 8 and $d[9] != 9 and $d[10] != 10</boolean>"#;
+        expect { "b.value" = 1 }
+    }
 }
