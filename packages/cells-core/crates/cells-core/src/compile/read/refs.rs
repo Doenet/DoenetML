@@ -7532,6 +7532,30 @@ impl<'a> SourceReader<'a> {
                 // One holding only a `$ref` stands for what that names.
                 // Holding several, it has no entries: the index names
                 // nothing, an error that says to name the one meant.
+                // `$c[1][2]`: an index after an item of a collect whose
+                // source alone says what it gathers reads into that item as
+                // where it is written, the value its copy has (LISTS-2.4).
+                if let At::Elem(e) = at
+                    && prop.is_none()
+                    && entries.is_empty()
+                    && let [.., Step::Elem(c), Step::Item(Collection::Gathered, ip)] = &steps[..]
+                    && *c == e
+                    && steps[..steps.len() - 1]
+                        .iter()
+                        .all(|s| matches!(s, Step::Elem(_)))
+                    && matches!(
+                        self.outlined(cur_t).elems[e.index()].body,
+                        Body::Collect { .. }
+                    )
+                    && let Some(k) = ip.constant_value().and_then(|k| usize::try_from(k).ok())
+                    && let Some(found) = self.gathered_members(ar, cur_t, e)
+                    && let Some(&(mt, x)) = k.checked_sub(1).and_then(|k| found.get(k))
+                    && mt == cur_t
+                {
+                    steps.truncate(steps.len() - 2);
+                    steps.push(Step::Elem(x));
+                    at = At::Elem(x);
+                }
                 if matches!(at, At::Iteration) {
                     let held = self.components(cur_t, &self.outlined(cur_t).children);
                     match held[..] {

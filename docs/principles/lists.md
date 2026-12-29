@@ -4793,13 +4793,6 @@ expectedFailures:
             - 'after step 9 (load): no error at "$g[5]"'
             - 'after step 9 (load): no error at "$h[5]"'
             - 'after step 9 (load): unexpected warning doenet-w0181 at "$h[5]"'
-    cells:
-        ref: "#3853"
-        reason: "an index after an entry of a collect is refused"
-        fails:
-            - "after step 4 (load): p shows"
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
 ```
 
 ```yaml case

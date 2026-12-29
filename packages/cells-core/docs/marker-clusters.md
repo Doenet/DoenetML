@@ -1170,7 +1170,7 @@ cases to add the info.
 
 ## 31. An index past a collected entry (`$c[1][2]`, 1 marker)
 
-**Owner:** C8 (claimed 2026-12-29).
+**Owner:** C8 (claimed 2026-12-29). Done: an index after an item of a collect whose source says what it gathers reads into that item where it is written. The copy of a collected group is parked (maintainer ranking, #4019).
 
 - `principles/lists.md#an index after a group of one passes into its component, which decides what it means, written there, by reference, made by an extend, a copy or a collect, and through groups of references; a scalar, a text, a paragraph and a group of several take none` (#3853, step 4): `$c[1][2]` of a collect of groups is `cells-not-indexable`. It is refused for every collect, a collect of points too (`$c[1][2]`), so the index after a gathered item must read into it. The copy of a collected group (`$c[1]`, references.md, #4716) is close by.
 

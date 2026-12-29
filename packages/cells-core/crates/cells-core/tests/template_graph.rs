@@ -214,7 +214,7 @@ const RESOLVE_FAILURES: &[Findings] = &[
         <collect name="c" from="$g" componentType="number"/>
         <number name="y">$c[1][1]</number>"#,
         &[
-            "'$c' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed",
+            "'$c' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed (at `$c[1][1]`)",
         ],
     ),
     (
