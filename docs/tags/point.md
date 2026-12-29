@@ -265,8 +265,8 @@ expectedFailures:
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes
 
 **Statement.** `coords="(1, 2)"` gives the whole location as one value, as the content does (point.coordinates), so a comma outside
-brackets, `coords="1, 2"`, is an error there too; `xs="1 2"` gives it as a list of coordinates. `x`, `y` and `z` give one coordinate each. A
-coordinate nothing gives is 0: `<point x="1"/>` is (1, 0), and `<point z="7" xs="1"/>` is
+brackets, `coords="1, 2"`, is an error there too; `xs="1 2"` gives it as a list of coordinates. `x`, `y` and `z` give one coordinate each. A coordinate nothing gives is 0, and one that is a reference in error
+a blank (DIAGNOSTICS-2.5): `<point x="1"/>` is (1, 0), and `<point z="7" xs="1"/>` is
 (1, 0, 7).
 
 ```yaml case
@@ -320,6 +320,14 @@ doenetML: |
     <setup><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/></setup>
     <p>$pg.vertices</p>
 expect: { shows: "3, 4 (3, 4) (0, 0), (1, 0), (0, 1)" }
+```
+
+```yaml case
+name: a coordinate that is a reference in error is a blank, with the error at the reference
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <p name="p"><point name="P" x="1" y="$typo"/></p><p name="q">$P.x</p>
+expect: { showsOf: [{ name: p, shows: "(1,＿)⟦⟧" }, { name: q, shows: "1" }], diagnostics: [{ level: error, marks: $typo }] }
 ```
 
 ### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content

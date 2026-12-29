@@ -676,7 +676,8 @@ expectedFailures:
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning
 
 **Statement.** A legend is a child of a graph. Written anywhere else, it isn't drawn, with a
-warning at the legend: a parent that doesn't take a child warns of it (DIAGNOSTICS-2.1).
+warning at the legend: a parent that doesn't take a child warns of it (DIAGNOSTICS-2.1), whether or not a
+reference to it puts it in a graph. One in a `<setup>` gives none, as a `<label>` there.
 
 ```yaml case
 name: a legend outside a graph isn't drawn, with a warning
@@ -687,6 +688,20 @@ expect:
     shows: "a"
     diagnostics:
         - { level: warning, marks: "<legend><label>b</label></legend>" }
+```
+
+```yaml case
+name: a legend in a setup gives no warning, and one anywhere else outside a graph does, whether or not a reference puts it in one
+doenetML: |
+    <setup><legend name="a"><label>b</label></legend></setup><graph><point>(1,2)</point>$a</graph>
+    <section><legend name="c"><label>d</label></legend></section><graph><point>(1,2)</point>$c</graph>
+expect: { diagnostics: [{ level: warning, marks: '<legend name="c"><label>d</label></legend>' }] }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "no warning at a legend in a section"
+        fails:
+            - 'after the load: no warning at "<legend name=\"c\"><label>d</label></legend>"'
 ```
 
 ## Open items

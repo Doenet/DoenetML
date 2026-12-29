@@ -16,9 +16,10 @@ as `[answer]` and an input its value in brackets.
 
 **Statement.** A `<label>` with `for` naming an input, or an answer with the input it makes, is
 drawn where it is written, in a `<p>` or a `<div>`, with its markup, and labels that input (which
-the cases don't check: `renders` doesn't read an input's accessible label). It gives no diagnostic. A `for` naming an answer whose
-inputs are written inside it is a warning at the label: name the input instead. So is a `for` naming
-anything else, or more than one component: the label is drawn, and labels nothing. A `for` on a label
+the cases don't check: `renders` doesn't read an input's accessible label). It gives no diagnostic. A `for` naming an
+answer whose inputs are written inside it is an error at `for`: name the input instead. So is a `for`
+naming anything else, or more than one component (DIAGNOSTICS-2.8): the label is drawn, and labels
+nothing. A `for` on a label
 in a graph, or on the label of an object in one, does nothing, with a warning at the label
 (DIAGNOSTICS-2.8).
 
@@ -41,22 +42,56 @@ expect: { shows: "Speed []" }
 ```
 
 ```yaml case
-name: a label for an answer with an input written in it is a warning
+name: a label for an answer with an input written in it is an error at for
 doenetML: <p><label for="$a">Speed <m>v</m></label></p><answer name="a"><mathInput/><award>x</award></answer>
 expect:
-    shows: "Speed v [answer]"
+    shows: "Speed v ⟦⟧ [answer]"
     diagnostics:
-        - { level: warning, marks: "<label for=\"$a\">Speed <m>v</m></label>", code: doenet-w0024 }
+        - { level: error, marks: 'for="$a"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the label, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"$a\""'
+            - 'after the load: unexpected warning doenet-w0024 at "<label for=\"$a\">Speed <m>v</m></label>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the label, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"$a\""'
+            - 'after the load: unexpected warning doenet-w0024 at "<label for=\"$a\">Speed <m>v</m></label>"'
 ```
 
 ```yaml case
-name: a label for something that isn't an input or an answer, or for two of them, is drawn, with a warning
+name: a label for something that isn't an input or an answer, or for two of them, is drawn, with an error at for
 doenetML: <p name="t">Hello</p><p><label for="$t">A</label></p><textInput name="i"/><textInput name="j"/><p><label for="$i $j">B</label></p>
 expect:
-    shows: Hello A [] [] B
+    shows: Hello A ⟦⟧ [] [] B ⟦⟧
     diagnostics:
-        - { level: warning, marks: <label for="$t">A</label> }
-        - { level: warning, marks: <label for="$i $j">B</label> }
+        - { level: error, marks: 'for="$t"' }
+        - { level: error, marks: 'for="$i $j"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the label, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"$t\""'
+            - 'after the load: no error at "for=\"$i $j\""'
+            - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$t\">A</label>"'
+            - 'after the load: unexpected warning doenet-w0022 at "<label for=\"$i $j\">B</label>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the label, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"$t\""'
+            - 'after the load: no error at "for=\"$i $j\""'
+            - 'after the load: unexpected warning doenet-w0026 at "<label for=\"$t\">A</label>"'
+            - 'after the load: unexpected warning doenet-w0022 at "<label for=\"$i $j\">B</label>"'
 ```
 
 ```yaml case

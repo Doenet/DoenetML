@@ -987,6 +987,27 @@ expectedFailures:
             - 'no info at "width=\"$ti\""'
 ```
 
+```yaml case
+name: a width fixed through a reference that can't be used is a warning, and one written an error
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <setup><number name="neg">-20</number></setup><textInput name="a" width="$neg px"/><textInput name="b" width="-20px"/>
+expect: { renders: { a: { width: "100px" }, b: { width: "100px" } }, diagnostics: [{ level: warning, marks: 'width="$neg px"' }, { level: error, marks: 'width="-20px"' }] }
+expectedFailures:
+    js:
+        ref: "#5252, #5234, #4043"
+        reason: "no diagnostic for the size from a reference, and a warning for the one written"
+        fails:
+            - 'after the load: no warning at "width=\"$neg px\""'
+            - 'after the load: no error at "width=\"-20px\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
+    cells:
+        ref: "#5253"
+        reason: "no warning for the size from a reference"
+        fails:
+            - 'after the load: no warning at "width=\"$neg px\""'
+```
+
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
 
 **Statement.** `labelPosition` says which side of its box a text input's label is on: `start` (the

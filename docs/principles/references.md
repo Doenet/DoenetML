@@ -5827,6 +5827,20 @@ expect:
         - { level: error, marks: '<boolean extend="$t"/>' }
 ```
 
+```yaml case
+name: a module made from a math holding an error is a second error, as a module can't be made from a math
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <math name="me"><bogus/></math><module extend="$me"/>
+expect: { diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: '<module extend="$me"/>' }] }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "no error at the module"
+        fails:
+            - 'after the load: no error at "<module extend=\"$me\"/>"'
+```
+
 ---
 
 ```yaml case

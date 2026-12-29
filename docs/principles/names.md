@@ -434,7 +434,9 @@ the parentheses.
 
 `$$` is only for evaluating a function: `$$f(2)` (function.evaluate). `$$s` that isn't a function
 being evaluated, with no arguments in parentheses after it (`$$s`, `$$s[1]`), is an error at the
-reference, shown as an error box; it is never read as `$s`. In `copy="$$s"` and `extend="$$s"` it
+reference, shown as an error box; it is never read as `$s`. So are `$$n(2)`, where `n` is a number or
+anything else that isn't a function, and `$$$t`. `$$5`, and a `$` alone, are text: no name starts
+with a digit. In `copy="$$s"` and `extend="$$s"` it
 is an error at the reference too (DIAGNOSTICS-2.4).
 
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
@@ -2040,6 +2042,28 @@ expectedFailures:
             - 'after the load: no error at "$$s"'
             - 'after the load: unexpected error cells-bad-attribute-value at "<math copy=\"$$s\"/>"'
             - 'after the load: unexpected error cells-bad-attribute-value at "extend=\"$$s\""'
+```
+
+```yaml case
+name: a function reference to a number, and three dollar signs, are errors at the reference, and before a digit or alone a dollar sign is text
+doenetML: |
+    <setup><number name="n">3</number><text name="t">a</text></setup><p name="p">[$$n(2)] [$$$t] [$$5] [$] [$5]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [$$5] [$] [$5]" }], diagnostics: [{ level: error, marks: "$$n(2)" }, { level: error, marks: "$$$t" }] }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "$$n(2) is read as the number, and $$$t as $ and the text"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$$n(2)"'
+            - 'after the load: no error at "$$$t"'
+    cells:
+        ref: "#5253"
+        reason: "$$$t is read as $ and $$t"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$$$t"'
+            - 'after the load: unexpected error doenet-e0106 at "$$t"'
 ```
 
 ---

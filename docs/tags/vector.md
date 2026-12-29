@@ -2750,7 +2750,8 @@ expect:
 **Statement.** `$v.tail`, `$v.head` and `$v.displacement` are its tail, its head and its
 displacement. `$v.x`, `$v.y` and `$v.z` are its displacement's components, `$v.xs` the list of
 them (a change to it changes the displacement), and an index selects one: `$v[2]` and
-`$v.xs[2]` are its second. `$v.numDimensions` is how many it has. `$v.magnitude` is its length; a
+`$v.xs[2]` are its second. So does an index into its value, `$v.value[2]`, however the vector is
+written, as `$P.value[2]` of a point does. `$v.numDimensions` is how many it has. `$v.magnitude` is its length; a
 change to it scales the vector from its tail, keeping its direction, and a negative one is
 refused.
 
@@ -2883,6 +2884,21 @@ steps:
           references:
               - { ref: $v.x, value: 4 }
               - { ref: $v.y, value: 5 }
+```
+
+```yaml case
+name: an index into the value of a vector written with displacement or a point is its component
+doenetML: |
+    <graph><vector name="v" displacement="(3,4)"/><vector name="w" tail="(1,1)" head="(3,4)"/><point name="P">(5,6)</point></graph><p name="p">$v.value[2] $w.value[2] $P.value[2]</p>
+expect: { showsOf: [{ name: p, shows: "4 3 6" }] }
+expectedFailures:
+    cells:
+        ref: "#5253"
+        reason: "a vector has no property value"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$v.value[2]"'
+            - 'after the load: unexpected error doenet-e0106 at "$w.value[2]"'
 ```
 
 ## Its value

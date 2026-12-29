@@ -5415,7 +5415,7 @@ expectedFailures:
   gives `true` no meaning (ATTRIBUTES-1.1). An empty `name`, and an empty `for` on a repeat, are
   errors: a component's name and a repeat's items can't be nothing.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
-  overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
+  overspecifies (`w0007`, `w0202`), or one written twice (`w0201`). On a tag that doesn't exist, only the unknown tag is an error.
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
   warning saying which mode reads it (`w0217`), never silence.
 - **An empty attribute read as a number, a math or a point** (`slope=""`) is read as not written,
@@ -6269,6 +6269,19 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no warning at "withReplacement=\"\""'
             - 'after the load: no error at "<select numToSelect=\"3\" withReplacement=\"\"><option>a</option></select>"'
+```
+
+```yaml case
+name: an attribute written twice on an unknown tag gives only the unknown tag's error
+doenetML: |
+    <bogus a="1" a="2"/><p>b</p>
+expect: { shows: "⟦⟧ b", diagnostics: [{ level: error, marks: '<bogus a="1" a="2"/>' }] }
+expectedFailures:
+    cells:
+        ref: "#5253"
+        reason: "a warning at the second attribute too"
+        fails:
+            - 'after the load: unexpected warning doenet-w0201 at "a=\"2\""'
 ```
 
 ---

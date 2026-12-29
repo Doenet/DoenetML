@@ -5638,8 +5638,8 @@ expect:
 second response. With several, each is a response, beside the references `referencesAreResponses`
 names. An input with `forAnswer` in a case is a response while
 the case is shown: the inputs shown now give the current responses, and the submitted ones stay as
-submitted. A `forAnswer` naming something that isn't an answer does nothing: the input is for no
-answer, and a warning at `forAnswer` says so (DIAGNOSTICS-2.1); one naming nothing is an error at
+submitted. A `forAnswer` naming something that isn't an answer is an error at `forAnswer`
+(DIAGNOSTICS-2.8), and the input is for no answer; one naming nothing is an error at
 the reference (DIAGNOSTICS-2.7).
 
 ```yaml case
@@ -5701,25 +5701,42 @@ steps:
 ```
 
 ```yaml case
-name: a forAnswer naming what isn't an answer is a warning, and the input is for no answer
+name: a forAnswer naming what isn't an answer is an error at it, and the input is for no answer
 doenetML: |
     <mathInput name="mi1" forAnswer="$m" /> <mathInput name="mi2" forAnswer="$a" />
     <math name="m">x</math>
     <answer name="a"><award><when>$mi1 = x and $mi2 = y</when></award></answer>
     <p>$a.submittedResponse $a.creditAchieved</p>
 expect:
-    shows: "[] [] x [answer] ＿ 0"
+    shows: "[] ⟦⟧ [] x [answer] ＿ 0"
     diagnostics:
-        - { level: warning, marks: forAnswer="$m" }
+        - { level: error, marks: 'forAnswer="$m"' }
 steps:
-    - { do: typeMath, name: mi1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: mi2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: mi1, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: mi2, value: y, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
     - do: submit
       name: a
       expect:
-          shows: "[x] [y] x [answer] y 1"
+          shows: "[x] ⟦⟧ [y] x [answer] y 1"
           diagnostics:
-              - { level: warning, marks: forAnswer="$m" }
+              - { level: error, marks: 'forAnswer="$m"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
 ```
 
 ```yaml case

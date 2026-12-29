@@ -313,34 +313,47 @@ doenetML: |
 expect:
     showsOf: [{ name: n, shows: "1 2 2 2 2 1 2" }]
     diagnostics:
-        - { level: warning, marks: forAnswer="$m" }
+        - { level: error, marks: 'forAnswer="$m"' }
 steps:
-    - { do: typeMath, name: oi, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: o, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: wm, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: w, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: f1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: f, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: d1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: d, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: r2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: r, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: v2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: v, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: c, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: oi, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: o, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: wm, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: w, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: f1, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: f, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: d1, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: d, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: r2, value: y, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: r, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: v2, value: y, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: v, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: c, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
     - do: setBoolean
       name: bi
       value: true
       expect:
           showsOf: [{ name: n, shows: "1 2 2 2 2 1 2" }]
           diagnostics:
-              - { level: warning, marks: forAnswer="$m" }
+              - { level: error, marks: 'forAnswer="$m"' }
     - do: submit
       name: c
       expect:
           showsOf: [{ name: n, shows: "1 2 2 2 2 1 2" }]
           diagnostics:
-              - { level: warning, marks: forAnswer="$m" }
+              - { level: error, marks: 'forAnswer="$m"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
 ```
 
 ```yaml case
