@@ -1481,14 +1481,15 @@ expectedFailures:
 
 **Statement.** The points of `minima` are local minima of an interpolated function
 (function.interpolated), those of `maxima` local maxima, and those of `extrema` either, whichever
-fits beside the points next to them; one extremum alone is a maximum. A point may leave out a
+fits beside the points next to them (one that comes just before a point of `through`, with nothing
+before it, is an open item); one extremum alone is a maximum. An extremum may leave out a
 coordinate: `(2,)` gives where it is and `(,2)`, or `(2)`, how high. Alone, the coordinate left out
 is 0. Beside others, it is chosen to fit: a height left out is the height that lets the points
-beside it be what they are, and a place left out lies between them, as the cases show. An
-extremum is at least `yScale` (function.interpolated-shape) above or below each point next to it:
-where the points written don't allow that (two minima, or a minimum above the maximum next to it, or
-less than `yScale` below it), the function turns between them, and `$f.maxima` and `$f.minima` list
-the turns added with those written. The points of `through`, `minima`, `maxima` and `extrema` may be references to
+beside it be what they are, and a place left out is between two of them or past the last one, as the
+cases show. An extremum written is at least `yScale` (function.interpolated-shape) above or below each
+point next to it. Where the points written don't allow that (two minima, or a minimum above the maximum
+next to it, or less than `yScale` below it), the function turns between them, and `$f.maxima` and
+`$f.minima` list the turns added with those written. The points of `through`, `minima`, `maxima` and `extrema` may be references to
 points, which the function follows (VALUES-1.1), and an extend that writes one of the attributes has
 its own (REFERENCES-1.5).
 
@@ -1538,6 +1539,18 @@ expect:
     showsOf:
         - { name: p, shows: "5 1 2 1 5|5 1 5 1 5|5 1 5 1 5" }
         - { name: q, shows: "( -2, 1 ), ( 2, 1 )|( 0, 2 )|( 0, 5 )|( 0, 5 )" }
+```
+
+```yaml case
+principle: function.extrema
+name: a place left out that fits between no two points is past the last one, with more turns if it needs them
+doenetML: |
+    <setup>
+      <function name="a" minima="(0,0)" maxima="(,5)"/><function name="b" through="(0,0) (3,1)" maxima="(,5)"/><function name="c" minima="(0,0)" maxima="(,5) (,7)"/>
+      <function name="d" minima="(0,0) (4,1) (8,2)" maxima="(,5)"/><function name="e" minima="(0,3)" maxima="(,2)"/>
+    </setup>
+    <p name="p">$a.maxima|$b.maxima|$c.maxima|$d.maxima|$e.maxima</p>
+expect: { showsOf: [{ name: p, shows: "( 1, 5 )|( 4, 5 )|( 1, 5 ), ( 3, 7 )|( 2, 5 ), ( 6, 3 )|( 0.667, 4 ), ( 2, 2 )" }] }
 ```
 
 ```yaml case
@@ -2246,8 +2259,8 @@ themselves: the greatest and least values where there are such, and otherwise th
 neared there. `$f.globalMaximum[1]` is its `x` and `$f.globalMaximum[2]` its `y`. A function through
 points, defined for every number, may go on without a bound: its bound is then `(∞, ∞)` or the like,
 the direction and the infinity. A bound it does have is given as on a domain with two ends. On a domain with no end on one side or on both, a formula's greatest
-or least value is given when it is at one of its extrema, as the maximum of `3-(x-1)^2` is; what else
-the four are there isn't stated (see the open items).
+or least value is given when it is at one of the extrema `$f.extrema` lists, as the maximum of
+`3-(x-1)^2` is; what else the four are there isn't stated (see the open items).
 
 ```yaml case
 principle: VALUES-2.3
@@ -2346,6 +2359,13 @@ steps:
   the cells core `f`'s formula there.
 - **A formula written with `through`, `minima` or the like** (`<function maxima="(5,4)">x^2</function>`):
   not stated. Both cores make the function from the points and ignore the formula.
+- **An extremum of `extrema` with nothing before it and a point of `through` after it**: not stated.
+  Both cores make it the kind that doesn't fit, with a turn added: `extrema="(0,0)" through="(3,5)"`
+  has a maximum at `(0,0)`. With its height left out (`extrema="(2,)" through="(5,3)"`) the
+  JavaScript core doesn't load the document, and the cells core makes it a maximum.
+- **A point of `through` with a coordinate left out** (`through="(0,3) (2,) (5,8)"`): not stated. The
+  JavaScript core makes the function without it, with a warning at the function; the cells core puts
+  a number in its place, with none.
 - **An extremum written with neither coordinate** (`maxima="(,)"`): not stated. Both cores make the
   function without it, the JavaScript core with a warning at the function, the cells core with none.
 - **A slope or a coordinate a reader can leave blank, or make something that isn't a number**
@@ -2354,6 +2374,15 @@ steps:
   The JavaScript core gives an info at the function meanwhile, the cells core none.
 - **An `xScale` or a `yScale` that isn't positive**: not stated. The JavaScript core computes with it
   (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
+- **Extrema that are hard to find by computing the function at many numbers**: which are given is not
+  stated. Both cores give one of the two minima of `(x-0.5)^2(x-0.51)^2`, and neither gives the
+  minimum at -7 of `$$f(x)`, `f` having `minima="(-7,7)" maxima="(120,9)"`. Of `x^(2/3)`, with its
+  minimum at a corner, the JavaScript core gives none. A global minimum at a corner, or where the
+  formula stops having a value, is only near it: of `sqrt(x)` on `[-1,4]` it is about
+  `(0.0000005, 0.0007)`.
+- **The extrema of a function through points whose domain has an end on one side only**: not stated. Of
+  `minima="(500,1)" maxima="(505,9)" domain="(0,infinity)"` the JavaScript core gives neither, the
+  cells core both.
 - **The global extrema of a formula whose domain has no end on one side, or of one with a pole**, but
   for one at an extremum it has: not stated (#5212). Both cores look at a range of numbers only, so
   `$f.globalSupremum` of `x^2` is `(-100, 10000)`, and the global maximum of `1/x` is a large number
@@ -2363,6 +2392,9 @@ steps:
 - **`$f.globalMinimumLocation`, `$f.globalMinimumValue` and the like**: not stated (#5212). The JavaScript
   core gives them, though its schema doesn't list them; on the cells core each is an error.
   `$f.globalMinimum[1]` and `$f.globalMinimum[2]` are stated (function.global-extrema).
+- **A `domain` with more intervals than the function has inputs**: not stated. The JavaScript core uses
+  the first ones, with no diagnostic; on the cells core it is an error at `domain`, and the function
+  is defined everywhere.
 - **A `numInputs` that isn't a whole number from 1**: not stated. `1.5` is 2 on both cores, with no
   diagnostic. `0` gives the JavaScript core a function of no inputs, and is an error at the attribute on
   the cells core.
