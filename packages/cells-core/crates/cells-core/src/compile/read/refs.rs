@@ -2510,6 +2510,13 @@ impl<'a> SourceReader<'a> {
                             let (fixed, length) = self.list_counted_by_input(rt, *x)?;
                             (at > fixed as i64).then_some(length)
                         }),
+                    // Past what a collect's group always holds (#3798).
+                    ([Step::Elem(x), Step::Item(Collection::Gathered, ip)], true) => (|| {
+                        let at = ip.constant_value()?;
+                        let (fixed, length) = self.list_counted_by_input(rt, *x)?;
+                        (at > fixed as i64).then_some(length)
+                    })(
+                    ),
                     _ => None,
                 };
                 let Some(length) = length else {
@@ -2538,30 +2545,54 @@ impl<'a> SourceReader<'a> {
     /// sequence or a repeat reads its count from an input. None where no
     /// entry does, or where another's count isn't known from what is
     /// written (a reference among them, a count written as a value).
+    ///
+    /// A collect counts what the group its `from` names holds, and through
+    /// the groups in it (#3798): an entry of another type than it collects
+    /// counts too, so it errs toward fewer infos.
     fn list_counted_by_input(&self, t: TemplateId, x: ElemId) -> Option<(usize, String)> {
-        let is_list = |ty: ComponentType| ty.plays(Role::ItemList) || ty.live_len().is_some();
-        if !is_list(self.elem(t, x).component_type) {
-            return None;
-        }
+        let is_list = |ty: ComponentType| {
+            ty.plays(Role::ItemList) || ty.live_len().is_some() || ty.list_item_type().is_some()
+        };
+        let (t, x, through_groups) = if is_list(self.elem(t, x).component_type) {
+            (t, x, false)
+        } else {
+            let (gt, g) = self.collect_from_group(t, x)?;
+            (gt, g, true)
+        };
+        let is_list = |ty: ComponentType| is_list(ty) || (through_groups && ty.plays(Role::Group));
         let mut fixed = 0;
         let mut length = None;
         let mut todo = vec![x];
         while let Some(x) = todo.pop() {
+            let node = self.elem(t, x).node;
+            if self.outlined(t).elems[x.index()].children.is_empty() && node != NodeId::NONE {
+                // A typed list keeps what is written as its own (`5 $mi 7`).
+                for &n in self.dast.children(node) {
+                    match self.dast.kind(n) {
+                        NodeKind::Text => fixed += self.words(self.dast.str(n)),
+                        NodeKind::Macro => fixed += self.one_value_named(t, x, n)?,
+                        _ => return None,
+                    }
+                }
+                continue;
+            }
             for c in &self.outlined(t).elems[x.index()].children {
                 match c {
-                    Child::Text(s) => {
-                        fixed += self
-                            .dast
-                            .strings
-                            .get(*s)
-                            .split(|ch: char| ch.is_whitespace() || ch == ',')
-                            .filter(|w| !w.is_empty())
-                            .count();
-                    }
+                    Child::Text(s) => fixed += self.words(self.dast.strings.get(*s)),
                     Child::Elem(k) => {
                         let ty = self.elem(t, *k).component_type;
                         if is_list(ty) {
                             todo.push(*k);
+                        } else if matches!(
+                            ty.structure_kind(),
+                            Some(crate::components::StructureKind::Transparent { choice: Some(_) })
+                        ) {
+                            // As many as the case shown has, which a reader
+                            // may decide, where its cases hold different counts.
+                            match self.branch_counts(t, *k)? {
+                                (n, true) => fixed += n,
+                                (_, false) => length = Some(self.condition_from_input(t, *k)?),
+                            }
                         } else if ty.structure_kind().is_some() || ty.def().structural.is_some() {
                             let count = self.count_attrs(ty)?;
                             length = Some(self.length_from_input(t, *k, count)?);
@@ -2569,22 +2600,141 @@ impl<'a> SourceReader<'a> {
                             fixed += 1;
                         }
                     }
-                    Child::Macro(_) => return None,
+                    // One value a reference names whole (`$mi` of an
+                    // input): one entry.
+                    Child::Macro(id) => {
+                        let m = self.outlined(t).ref_children[id.index()].node;
+                        fixed += self.one_value_named(t, x, m)?;
+                    }
                 }
             }
         }
         Some((fixed, length?))
     }
 
-    /// The one list that repeat `x` of template `t` is `for`, when it names
+    /// How many entries text written in a list makes.
+    fn words(&self, text: &str) -> usize {
+        text.split(|ch: char| ch.is_whitespace() || ch == ',')
+            .filter(|w| !w.is_empty())
+            .count()
+    }
+
+    /// One, where reference `m` in element `x` of template `t` names, whole,
+    /// one value: an input, a number or a math. None for any other.
+    fn one_value_named(&self, t: TemplateId, x: ElemId, m: NodeId) -> Option<usize> {
+        let d = self.dast;
+        if d.macro_has_index(m) {
+            return None;
+        }
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        let scope = self.elem(t, x).name_scope;
+        let (hops, e) = self.lookup_in_doc(t, scope, name, 0, m).ok().flatten()?;
+        let ty = self.elem(self.template_up(t, hops), e).component_type;
+        (ty.is_input()
+            || matches!(
+                crate::components::PropType::Is(ty).value_kind(),
+                Some(ValueKind::Number | ValueKind::Math)
+            ))
+        .then_some(1)
+    }
+
+    /// How many entries the first branch of conditional content `x` of
+    /// template `t` writes, and whether every other does as many, an `else`
+    /// not written holding none. None where a branch's count isn't known
+    /// from what is written.
+    fn branch_counts(&self, t: TemplateId, x: ElemId) -> Option<(usize, bool)> {
+        let d = self.dast;
+        let node = self.elem(t, x).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let mut counts = Vec::new();
+        let mut has_else = false;
+        for &b in d.children(node) {
+            match d.kind(b) {
+                NodeKind::Element => {
+                    // An `else`, which the parse makes a case with no
+                    // condition.
+                    has_else |= d.str(b) == "else" || d.attr_peek(b, "condition").is_none();
+                    let mut n = 0;
+                    for &c in d.children(b) {
+                        n += match d.kind(c) {
+                            NodeKind::Text => self.words(d.str(c)),
+                            NodeKind::Macro => self.one_value_named(t, x, c)?,
+                            NodeKind::Element => 1,
+                            _ => return None,
+                        };
+                    }
+                    counts.push(n);
+                }
+                NodeKind::Text if d.str(b).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        if !has_else {
+            counts.push(0);
+        }
+        let first = *counts.first()?;
+        Some((first, counts.iter().all(|&n| n == first)))
+    }
+
+    /// The input, as written, that a case's `condition` of conditional
+    /// content `x` of template `t` reads (`condition="$n > 2"`).
+    fn condition_from_input(&self, t: TemplateId, x: ElemId) -> Option<String> {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE {
+            return None;
+        }
+        let cases = std::iter::once(el.node).chain(
+            d.children(el.node)
+                .iter()
+                .copied()
+                .filter(|&n| d.kind(n) == NodeKind::Element),
+        );
+        cases
+            .filter_map(|n| d.attr_peek(n, "condition"))
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .filter(|&k| d.kind(k) == NodeKind::Macro)
+            .find_map(|k| {
+                let names = d.macro_path(k);
+                let (hops, e) = self
+                    .lookup_in_doc(t, el.name_scope, names[0], 0, k)
+                    .ok()
+                    .flatten()?;
+                self.elem(self.template_up(t, hops), e)
+                    .component_type
+                    .is_input()
+                    .then(|| d.macro_written(k).to_string())
+            })
+    }
+
+    /// The group that collect `x` of template `t` is `from`, when it names
     /// it whole.
-    fn for_named(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+    fn collect_from_group(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE || el.extend.is_some() || self.dast.str(el.node) != "collect" {
+            return None;
+        }
+        let (gt, g) = self.attr_named(t, x, "from")?;
+        let group = self.elem(gt, g);
+        (group.node != NodeId::NONE
+            && group.extend.is_none()
+            && self.dast.str(group.node) == "group")
+            .then_some((gt, g))
+    }
+
+    /// The one element attribute `attr` of element `x` of template `t`
+    /// names whole, by a name.
+    fn attr_named(&self, t: TemplateId, x: ElemId, attr: &str) -> Option<(TemplateId, ElemId)> {
         let d = self.dast;
         let el = self.elem(t, x);
         if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
             return None;
         }
-        let &[k] = d.attr_children(d.attr_peek(el.node, "for")?) else {
+        let &[k] = d.attr_children(d.attr_peek(el.node, attr)?) else {
             return None;
         };
         if d.kind(k) != NodeKind::Macro || d.macro_has_index(k) {
@@ -2598,6 +2748,12 @@ impl<'a> SourceReader<'a> {
             .ok()
             .flatten()?;
         Some((self.template_up(t, hops), e))
+    }
+
+    /// The one list that repeat `x` of template `t` is `for`, when it names
+    /// it whole.
+    fn for_named(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+        self.attr_named(t, x, "for")
     }
 
     /// Whether template `t` is inside a repeat `for` the same list as

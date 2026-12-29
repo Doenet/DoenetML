@@ -1662,3 +1662,21 @@ fn a_parameter_from_a_slider_that_keeps_it_valid_has_no_info() {
         may_empty("length")
     );
 }
+
+/// An index into a collect past the entries its group holds whatever a
+/// reader enters, where a repeat, a sequence or a conditional in it is
+/// counted by an input, is an info at load; one within them none (#3798).
+#[test]
+fn an_index_past_a_collects_fixed_entries_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="2"/><group name="g"><number>10</number><repeatForSequence from="1" to="$n" valueName="v"><number>$v</number></repeatForSequence><conditionalContent condition="$n > 2"><number>100</number></conditionalContent></group><collect componentType="number" from="$g" name="c"/><p>$c[1] $c[3]</p><group name="h"><number>1</number><list type="number">5 $n 7</list><sequence to="$n"/></group><collect componentType="number" from="$h" name="d"/><p>$d[4] $d[6]</p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0054")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$c[3]", "$d[6]"]);
+}
