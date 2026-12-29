@@ -10860,12 +10860,6 @@ expectedFailures:
             - 'no info at "$l"'
             - 'no info at "length=\"$n\""'
             - 'unexpected warning doenet-w0225 at "<math>[$l, 7)</math>"'
-    cells:
-        ref: "#4176, #5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<math>[$l, 7)</math>"'
-            - 'no info at "$l"'
 ```
 
 ```yaml case

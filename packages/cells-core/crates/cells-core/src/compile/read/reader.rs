@@ -902,6 +902,28 @@ impl Arenas {
         }
     }
 
+    /// An info about the element at `node`, whatever its code: one the
+    /// current core reports as a warning where the DoenetML decides it,
+    /// and an info at load where a reader may (DIAGNOSTICS-2.9), with the
+    /// values that fill the coded message's blanks.
+    pub(in crate::compile) fn info_with(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+        args: crate::diagnostics::Values,
+    ) {
+        let mut d = Diagnostic::info(code, at_written(node), message.into());
+        d.args = crate::diagnostics::texts(args);
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
+        {
+            self.warnings.push(d);
+        }
+    }
+
     /// [`Self::warn`], with the values that fill the coded message's
     /// blanks.
     pub(in crate::compile) fn warn_with(

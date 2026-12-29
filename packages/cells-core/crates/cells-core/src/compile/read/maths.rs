@@ -672,7 +672,50 @@ impl SourceReader<'_> {
                     ),
                 );
             }
+            // A list whose count a reader enters among an interval's
+            // endpoints: none leaves a blank endpoint, and two or more make
+            // the interval a blank, so an info at load at the list and at
+            // the math (DIAGNOSTICS-2.9, #3798).
+            if placeholder_endpoint(around.toks, k)
+                && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
+                && !self.names_empty_list(ar, t, p)
+                && self.names_list_an_input_may_empty(ar, t, p)
+            {
+                let display = self.dast.macro_display(m);
+                let shown = written(&display).to_string();
+                ar.info_with(
+                    m,
+                    "doenet-i0064",
+                    &format!(
+                        "`{shown}` has no items while what a reader enters makes it none: among an interval's endpoints it then leaves a blank in its place"
+                    ),
+                    Vec::from([
+                        ("hasReference", "yes".to_string()),
+                        ("reference", shown.clone()),
+                    ]),
+                );
+                // At the `<math>` or `<interval>` that writes it, found by
+                // a scan, as this info is rare; else at the list.
+                let d = self.dast;
+                let at = (0..d.len() as u32)
+                    .map(NodeId::new)
+                    .find(|&n| {
+                        d.kind(n) == NodeKind::Element
+                            && matches!(d.str(n), "math" | "interval")
+                            && d.children(n).contains(&m)
+                    })
+                    .unwrap_or(m);
+                ar.info_with(
+                    at,
+                    "doenet-w0225",
+                    &format!(
+                        "`{shown}` is among this interval's endpoints, and what a reader enters decides how many items it has: while it has two or more, the interval has more than two endpoints and is a blank"
+                    ),
+                    Vec::new(),
+                );
+            }
             if let Some(bracket) = placeholder_bracket(around, k) {
+                // A list input, or, by a path through an iteration            if let Some(bracket) = placeholder_bracket(around, k) {
                 // A list input, or, by a path through an iteration
                 // (`$o[2].r`), a repeat in it.
                 if self.names_list_input(ar, t, p)

@@ -698,6 +698,10 @@ export const CORE_MESSAGE_ONLY_CODES: ReadonlySet<DiagnosticCode> =
         // A write to a target that can never take one, a fixed list among
         // them; the entry names only entries computed from other values.
         "doenet-w0223",
+        // An interval whose endpoints include a list a reader counts, as an
+        // info at load; the entry is about one written with a count of
+        // endpoints, which it names (#3798).
+        "doenet-w0225",
     ]);
 
 /**
