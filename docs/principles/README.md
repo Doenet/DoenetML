@@ -1011,6 +1011,53 @@ An `expect` has any of:
   "=A1+1", expected "2"`). No step types into a cell: the JavaScript core's renderer sends the
   edit (`onChange`), and the cells core has no action for it.
 
+  A check that says `kind: chart` reads what a `<chart>` draws (`charts.ts`, beside `graphics.ts`), in
+  the chart's own coordinates and words. PreFigure draws a chart from a diagram, which the JavaScript
+  core sends and the cells core's renderer makes from what the core sends; the description is read
+  from that diagram on both. It says nothing of how the diagram is written, nor of what is measured
+  in pixels: how much room is left around the drawing, and where in it the title, the names and the
+  legend go. Its fields:
+    - `drawn`: whether anything is; with no `type` it can draw, nothing is, and a check of a field
+      below `aspectRatio` here fails, saying so.
+    - `description`, `shortDescription` and `decorative`, as above; `width`, a CSS length (`425px`),
+      and `aspectRatio`.
+    - `title`, `""` with none.
+    - `xRange`, `yRange`: the numbers each axis runs between, `[0, 80]`; `xNumbers`, `yNumbers`: the
+      numbers along it, the one where the axes cross among them, though PreFigure doesn't draw it;
+      `xNames`: the names under the positions 1, 2, 3, … of the horizontal axis (quote a number:
+      `"1"`). Each is `null` where there is none: a pie has no axes, and an axis has numbers or names.
+    - `xLabel`, `yLabel`: the axes' labels, math in `\(…\)`, `""` with none; `null` in a pie.
+    - `bars`: each `{ x, y, color }`, what it covers of each axis, `x: [0.6, 1.4]` and `y: [0, 41]`
+      (`[-3, 0]` for one that hangs from 0), cut off at the axes' ends; one that lies past them
+      isn't there.
+    - `points`: each `{ at, color }`; `lines`: each `{ through, color }`, the points it goes through,
+      in order, those past the axes' ends too, though the line is cut off there.
+    - `slices`: each `{ from, to, color }`, in degrees clockwise from the top.
+    - `printed`: each `{ text, at, side }`, a value or a pie's name printed beside a mark, the place
+      it is printed at (`at`, in the axes' numbers, or in a pie, whose center is `[0, 0]` and radius 1)
+      and the side of it, as `positionFromAnchor` says it (`top`, `upperright`, …). One that a bar is drawn over isn't there.
+    - `legend`: `null`, or `{ position, entries }`: `outsideright`, `outsidebottom`, or a corner, as a
+      `<legend>`'s; and each entry's `swatch` (`line` or `rectangle`), `label` and `color`.
+    - `spoken`: what a screen reader says at each mark, in order, `["North: 41", "South: 63"]`; in a
+      chart of several series, each series' `{ series, marks }`: its name, and its marks'.
+
+  `bars`, `points`, `lines`, `slices`, `printed` and `entries` are in the order drawn, series by
+  series. **How many there are is always compared**, and of each entry the fields the case writes
+  (`{}` checks only that it is there). The other lists are compared whole, and numbers to within 1e-9
+  (1e-9 of its size, for a number larger than 1). A drawing that is wrong whatever the case expects
+  fails every check of it: a diagram that isn't as large as its `width` and `aspectRatio` say, or that says another
+  short description; a pie that isn't one round circle; an axis of no length, or with numbers of
+  PreFigure's own; a number that isn't finite; a point cut off, or a bar or a line that isn't, at the
+  axes' ends. A `color` is the one it is
+  filled with, a line's its stroke's, in the light theme, compared without case. A mismatch names the
+  field and the entry, from 1: `renders c: bars[2].y is [0,63], expected [0,60]`, `renders c: bars: 4
+  drawn (…), expected 3`.
+
+  ```yaml
+  renders:
+      c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
+  ```
+
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
     - `ref`: the reference, as an author writes it (`$P.x`, `$m.x[3].y`).

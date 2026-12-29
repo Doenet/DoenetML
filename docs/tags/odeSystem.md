@@ -564,10 +564,10 @@ expectedFailures:
 written, in at most `maxIterations` steps, 1000 unless written. Where a stretch would take more
 steps the solution ends: past there it is `NaN`, as it is before the start. Where it can't be
 computed because something it is computed from is blank (a right-hand side, an initial condition, a
-variable, the start, `maxIterations` or `chunkSize`), it is a blank past the start, not `NaN`
-(VALUES-2.3), and with a blank start everywhere. A blank `tolerance` is read as not written
-(DIAGNOSTICS-2.8). More iterations, shorter stretches or a larger tolerance take it further. One of
-the three that isn't a number is an error at it, read as not written (DIAGNOSTICS-2.8).
+variable or the start), it is a blank past the start, not `NaN` (VALUES-2.3), and with a blank start
+everywhere. More iterations, shorter stretches or a larger tolerance take it further. One of the
+three settings that isn't a number is an error at it, read as not written (DIAGNOSTICS-2.8). A blank
+one, as an empty input gives, is read as not written too.
 
 ```yaml case
 principle: VALUES-2.3
@@ -781,8 +781,8 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: VALUES-2.3
-name: a blank start or maxIterations gives a blank, and a blank tolerance is read as not written
+principle: [VALUES-2.3, DIAGNOSTICS-2.8]
+name: a blank start gives a blank, and a blank maxIterations or tolerance is read as not written
 doenetML: |
     <mathInput name="t0" prefill="0"/><mathInput name="mi" prefill="1000"/><mathInput name="tol" prefill="0.000001"/>
     <odeSystem name="ode" initialConditions="1" initialIndependentVariableValue="$t0" maxIterations="$mi" tolerance="$tol"><rightHandSide>x</rightHandSide></odeSystem>
@@ -793,13 +793,13 @@ expect:
 steps:
     - { do: typeMath, name: t0, value: "", expect: { showsOf: [{ name: p, shows: "＿ ＿" }] } }
     - { do: typeMath, name: t0, value: "0", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
-    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "1 ＿" }] } }
+    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
     - { do: typeMath, name: mi, value: "1000", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
     - { do: typeMath, name: tol, value: "", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
 expectedFailures:
     js:
-        ref: "#3949, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        ref: "#3949, #5590, #5571"
+        reason: "no info at load where a reader could cause it; it is NaN while the start is blank, and while maxIterations is"
         fails:
             - 'no info at "initialIndependentVariableValue=\"$t0\""'
             - 'no info at "maxIterations=\"$mi\""'
@@ -807,8 +807,8 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
     cells:
-        ref: "#5180, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        ref: "#5180, #5590, #5571"
+        reason: "no info at load where a reader could cause it; it is NaN while the start is blank, and while maxIterations is"
         fails:
             - 'no info at "initialIndependentVariableValue=\"$t0\""'
             - 'no info at "maxIterations=\"$mi\""'
@@ -818,8 +818,8 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: VALUES-2.3
-name: a blank chunkSize gives a blank
+principle: DIAGNOSTICS-2.8
+name: a blank chunkSize is read as not written
 doenetML: |
     <mathInput name="cs" prefill="10"/>
     <odeSystem name="ode" initialConditions="1" chunkSize="$cs"><rightHandSide>x</rightHandSide></odeSystem>
@@ -828,7 +828,7 @@ expect:
     showsOf: [{ name: p, shows: "1 2.72" }]
     diagnostics: [{ level: info, marks: 'chunkSize="$cs"' }]
 steps:
-    - { do: typeMath, name: cs, value: "", expect: { showsOf: [{ name: p, shows: "1 ＿" }] } }
+    - { do: typeMath, name: cs, value: "", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
     - { do: typeMath, name: cs, value: "5", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
 expectedFailures:
     js:
@@ -838,8 +838,8 @@ expectedFailures:
             - 'after the load: no info at "chunkSize=\"$cs\""'
             - 'after step 1 (typeMath): Error: The core refused the action "updateValue": workspace.calculatedNumericSolutions[chunk] is not a function'
     cells:
-        ref: "#5180, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        ref: "#5180, #5571"
+        reason: "no info at load where a reader could cause it; it is NaN while chunkSize is blank"
         fails:
             - 'no info at "chunkSize=\"$cs\""'
             - "after step 1 (typeMath): p shows"

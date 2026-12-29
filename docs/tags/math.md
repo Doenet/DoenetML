@@ -386,6 +386,16 @@ expect:
     shows: '\operatorname{xyz}|\operatorname{xyz}|\operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}} x y_{u} v|2 x_{x} 2|2 x_{\operatorname{x2}}|3^{x} 2|x^{2} 3|\operatorname{x2}_{2} x|x y \operatorname{x2y} 2 x \operatorname{xy}_{\operatorname{uv}}|2 x_{\operatorname{x2}}|3^{\operatorname{x2}}|x^{2} 3|\operatorname{x2}_{2} x|\operatorname{xy} \operatorname{x2y} 2 x'
 ```
 
+```yaml case
+name: a word that is one symbol stays itself beside a value, whatever letters and digits it has
+principle: VALUES-1.1
+doenetML: |
+    <mathInput name="n" prefill="3"/><p name="p"><math splitSymbols="false">math0 + $n + math</math>|<math splitSymbols="false">math1 $n^2 - $n</math>|<math splitSymbols="false" format="latex">math0 + $n</math></p>
+expect: { showsOf: [{ name: p, shows: '\operatorname{math0} + 3 + \operatorname{math}|\operatorname{math1} 3^{2} - 3|\operatorname{math0} + 3' }] }
+steps:
+    - { do: typeMath, name: n, value: "x", expect: { showsOf: [{ name: p, shows: '\operatorname{math0} + x + \operatorname{math}|\operatorname{math1} x^{2} - x|\operatorname{math0} + x' }] } }
+```
+
 ### math.function-symbols: which letters are functions
 
 **Statement.** A letter followed by an argument in parentheses is that function applied to it when
