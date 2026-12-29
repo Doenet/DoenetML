@@ -308,4 +308,42 @@ describe("the worker's handshake", () => {
         expect(worker.returnDast).not.toHaveBeenCalled();
         expect(coreSelector(store.getState()).loadError).toBe("no core");
     });
+
+    for (const phase of ["stateLoad", "handshake", "generate"]) {
+        it(`shows a document that could not be built, raised at ${phase}, as one, and tells the host once`, async () => {
+            // `docViewerDocument.cy.js`'s build-failure cases (#3996).
+            config.__doenetTestCoreInitHook = (at: string) => {
+                if (at === phase) {
+                    const err = new Error("the cause");
+                    err.name = "DoenetDocumentBuildError";
+                    throw err;
+                }
+            };
+            const worker = fakeWorker();
+            const { store, failed } = storeWith(worker);
+
+            await load(store);
+
+            expect(failed).toHaveBeenCalledTimes(1);
+            expect(worker.returnDast).not.toHaveBeenCalled();
+            const core = coreSelector(store.getState());
+            expect(core.inErrorState).toBe(true);
+            expect(core.loadError).toBe("the cause");
+            expect(core.loadErrorKind).toBe("document");
+        });
+    }
+
+    it("shows any other failure of the seam as its message alone", async () => {
+        config.__doenetTestCoreInitHook = (at: string) => {
+            if (at === "generate") throw new Error("plain");
+        };
+        const { store, failed } = storeWith(fakeWorker());
+
+        await load(store);
+
+        expect(failed).toHaveBeenCalledTimes(1);
+        const core = coreSelector(store.getState());
+        expect(core.loadError).toBe("plain");
+        expect(core.loadErrorKind).toBe(null);
+    });
 });

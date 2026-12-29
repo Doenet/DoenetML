@@ -23,7 +23,10 @@ import {
     useT,
     type Translator,
 } from "../i18n";
-import { CORE_START_FAILED_MESSAGE } from "../state/boot";
+import {
+    CORE_START_FAILED_DOCUMENT_MESSAGE,
+    CORE_START_FAILED_MESSAGE,
+} from "../state/boot";
 
 /** What the first failure to start says, beside its "Try again", as
  * `DocViewer`'s `CORE_START_FAILED_RETRY_MESSAGE`: no advice to reload,
@@ -181,7 +184,7 @@ export function PageViewer({
     // A document the core could not load: its message, in place of the
     // document, as `DoenetViewer`'s failure pane, rather than a blank page;
     // and beneath it the host's words when it couldn't give the saved work.
-    const loadError = useAppSelector(coreSelector).loadError;
+    const { loadError, loadErrorKind } = useAppSelector(coreSelector);
     const t = useT();
     if (!render) {
         return null;
@@ -213,7 +216,9 @@ export function PageViewer({
                           undefined,
                           CORE_START_FAILED_RETRY_MESSAGE,
                       )
-                    : loadFailedMessage(t, loadError)}
+                    : loadErrorKind === "document"
+                      ? documentBuildFailedMessage(t, loadError)
+                      : loadFailedMessage(t, loadError)}
                 {offerRetry ? (
                     <div style={{ marginTop: "0.5em" }}>
                         <button
@@ -241,6 +246,23 @@ export function PageViewer({
     // content around it (its ADR 0096), and a warning (a deprecation, an
     // attribute's case) goes to the diagnostics, not over the document.
     return <Element id={0} ancestors="" annotation="original" />;
+}
+
+/**
+ * A document that could not be built: `core-start-failed-document`, then
+ * its cause, as `DocViewer`'s pane. It offers no retry, since the same
+ * source fails the same way.
+ */
+export function documentBuildFailedMessage(
+    t: Translator,
+    cause: string,
+): string {
+    const message = t(
+        "core-start-failed-document",
+        undefined,
+        CORE_START_FAILED_DOCUMENT_MESSAGE,
+    );
+    return cause ? `${message} ${cause}` : message;
 }
 
 /**

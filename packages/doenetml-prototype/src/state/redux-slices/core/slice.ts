@@ -16,6 +16,12 @@ export interface CoreState {
      */
     loadError: string | null;
     /**
+     * `"document"` when `loadError` is the cause of a document that could
+     * not be built (`isDocumentBuildError`): the page leads it with
+     * `core-start-failed-document`, as `DocViewer` does.
+     */
+    loadErrorKind: "document" | null;
+    /**
      * Set when the worker refused the saved state it was given because
      * another core or release of the core wrote it (`stateRestore`), so the
      * document started fresh (#1944): the page says so beside it, and
@@ -29,6 +35,7 @@ const initialState: CoreState = {
     flags: undefined,
     inErrorState: false,
     loadError: null,
+    loadErrorKind: null,
     savedStateRefused: null,
 };
 
@@ -44,6 +51,11 @@ const coreSlice = createSlice({
         },
         _setLoadError: (state, action: PayloadAction<string | null>) => {
             state.loadError = action.payload;
+            state.loadErrorKind = null;
+        },
+        _setDocumentLoadError: (state, action: PayloadAction<string>) => {
+            state.loadError = action.payload;
+            state.loadErrorKind = "document";
         },
         _setSavedStateRefused: (
             state,

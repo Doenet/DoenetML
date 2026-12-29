@@ -155,8 +155,15 @@ export const dastThunks = {
                 !isStaleLoad(instance, generation) &&
                 !coreSelector(getState()).inErrorState;
 
-            const stateLoadHook = bootHook("stateLoad", 0);
-            if (stateLoadHook) await stateLoadHook;
+            // A test's hook that throws fails the load, as a failure of that
+            // phase would (`DocViewer`'s seam).
+            try {
+                const stateLoadHook = bootHook("stateLoad", 0);
+                if (stateLoadHook) await stateLoadHook;
+            } catch (e) {
+                failLoad(dispatch, instance, generation, e);
+                return;
+            }
             if (!goOn()) return;
 
             // The handshake, time-boxed and retried with a fresh worker when
@@ -216,8 +223,13 @@ export const dastThunks = {
                 }
             }
             if (!goOn()) return;
-            const generateHook = bootHook("generate", 0);
-            if (generateHook) await generateHook;
+            try {
+                const generateHook = bootHook("generate", 0);
+                if (generateHook) await generateHook;
+            } catch (e) {
+                failLoad(dispatch, instance, generation, e);
+                return;
+            }
             if (!goOn()) return;
             await dispatch(coreThunks.retrieveDast({ generation }));
         },

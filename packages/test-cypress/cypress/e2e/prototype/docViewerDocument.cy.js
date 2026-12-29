@@ -8,13 +8,12 @@
  * `div.doenet-viewer` around the `div.doenet-document`, and a failed load as
  * a `[role=alert]` pane in place of the document.
  *
- * Not ported here: the two build-failure cases that inject the failure
- * through `doenetGlobalConfig.__doenetTestCoreInitHook`, `DocViewer`'s
- * test-only seam. The prototype has no such seam, so they are known
- * failures (#3996) that run as written; the control case, which needs no
- * failure, is a plain case.
+ * The build-failure cases inject the failure through
+ * `doenetGlobalConfig.__doenetTestCoreInitHook`, `DocViewer`'s test-only
+ * seam, which the prototype reads at the same phases (`src/state/boot.ts`,
+ * #3996).
  */
-import { knownFailure, loadPrototype } from "./prototype";
+import { loadPrototype } from "./prototype";
 
 describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
     function renderDoenetML(doenetML, documentLocale) {
@@ -145,44 +144,34 @@ describe("Prototype document frame Tests", { tags: ["@group3"] }, function () {
             cy.get("[role='alert']").find("button").should("not.exist");
         }
 
-        knownFailure(
-            "#3996",
-            "the prototype has no __doenetTestCoreInitHook seam",
-            "reports a failure raised during the handshake, without retrying it",
-            () => {
-                visitWithFailureAt("handshake");
-                loadPrototype(`<p name="p">hello</p>`);
+        it("reports a failure raised during the handshake, without retrying it", () => {
+            visitWithFailureAt("handshake");
+            loadPrototype(`<p name="p">hello</p>`);
 
-                expectFailurePaneWithCauseAndNoRetry();
+            expectFailurePaneWithCauseAndNoRetry();
 
-                cy.window()
-                    .its("__phasesSeen")
-                    .should((phases) => {
-                        expect(
-                            phases.filter((p) => p === "handshake"),
-                        ).to.have.length(1);
-                    });
-            },
-        );
+            cy.window()
+                .its("__phasesSeen")
+                .should((phases) => {
+                    expect(
+                        phases.filter((p) => p === "handshake"),
+                    ).to.have.length(1);
+                });
+        });
 
-        knownFailure(
-            "#3996",
-            "the prototype has no __doenetTestCoreInitHook seam",
-            "reports a failure raised during evaluation",
-            () => {
-                visitWithFailureAt("generate");
-                loadPrototype(`<p name="p">hello</p>`);
+        it("reports a failure raised during evaluation", () => {
+            visitWithFailureAt("generate");
+            loadPrototype(`<p name="p">hello</p>`);
 
-                expectFailurePaneWithCauseAndNoRetry();
+            expectFailurePaneWithCauseAndNoRetry();
 
-                cy.window()
-                    .its("__phasesSeen")
-                    .should((phases) => {
-                        expect(phases).to.include("handshake");
-                        expect(phases).to.include("generate");
-                    });
-            },
-        );
+            cy.window()
+                .its("__phasesSeen")
+                .should((phases) => {
+                    expect(phases).to.include("handshake");
+                    expect(phases).to.include("generate");
+                });
+        });
 
         it("renders a document when the seam does not fail", () => {
             visitWithFailureAt("never");

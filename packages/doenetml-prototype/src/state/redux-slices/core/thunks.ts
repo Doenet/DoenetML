@@ -34,6 +34,7 @@ import {
     sendEvent,
 } from "../../../host";
 import { lazyRenderersSettled } from "../../../renderers/lazy-renderers";
+import { isDocumentBuildError } from "../../boot";
 
 /** The attempt a document loads as, and the state saved from it. */
 export type Attempt = {
@@ -90,7 +91,13 @@ export function failLoad(
     if (isStaleLoad(instance, generation)) return;
     enterErrorState(dispatch, instance);
     if (error !== undefined) {
-        dispatch(_coreReducerActions._setLoadError(loadErrorMessage(error)));
+        dispatch(
+            isDocumentBuildError(error)
+                ? _coreReducerActions._setDocumentLoadError(
+                      loadErrorMessage(error),
+                  )
+                : _coreReducerActions._setLoadError(loadErrorMessage(error)),
+        );
     }
     if (instance.startFailureReportedFor === instance.loadGeneration) return;
     instance.startFailureReportedFor = instance.loadGeneration;
