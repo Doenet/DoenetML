@@ -9,11 +9,11 @@
  * puts it, built in each instance of that place (each iteration of a
  * repeat), and listed among no component's children, so what the document
  * shows, saves and reports is as it would be without them (the core's
- * `Dast::append_sites`). Asking reads a site as built, live: its flat DAST
+ * `Dast::append_sites`). Asking reads a site as built, live: its tree
  * on a scratch bridge, so no element id of the document's is used or made,
  * its values as `readProperties` reads them, and the diagnostics it causes.
  */
-import type { Core, FlatDastRoot } from "@doenet/cells-core/pkg/cells_wasm.js";
+import type { Core, Tree } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { parseView } from "./viewJson";
 import type {
     DiagnosticRecord,
@@ -107,9 +107,11 @@ export function referenceSites(
 }
 
 /** What a reference site shows: the core API's `ReferenceShown`, with
- * its diagnostics as `@doenet/utils` records. */
-export type SiteShown = Omit<ReferenceShown, "flatDast"> & {
-    flatDast: FlatDastRoot;
+ * its diagnostics as `@doenet/utils` records, and which of the document's
+ * diagnostics each of its error boxes shows, by the box's id, for the
+ * document to position them (`_positionErrors`). */
+export type SiteShown = ReferenceShown & {
+    errorDiagnostics: Record<number, number>;
 };
 
 /**
@@ -157,23 +159,29 @@ export function showReference(
         inReference: true,
     }));
     if (c === NONE || c === 0xffffffff) {
+        // Nothing drawn: a tree with no elements, whose root names none.
         return {
-            flatDast: { children: [], elements: {} },
+            tree: { root: 0, elements: {} },
+            errorDiagnostics: {},
             value: [],
             diagnostics,
         };
     }
     return {
-        flatDast: describe(bridge, c, atComponent),
+        ...describe(bridge, c, atComponent),
         value: valuesOf(core, table, c),
         diagnostics,
     };
 }
 
-/** The flat DAST of component `c` alone, drawn where it stands in `at`,
- * as the core's view describes a reference site: its ids are its own, so
- * the document's are not changed. */
-function describe(bridge: CellsBridge, c: number, at: number): FlatDastRoot {
+/** The tree of component `c` alone, drawn where it stands in `at`, as the
+ * core's view describes a reference site: its ids are its own, so the
+ * document's are not changed. */
+function describe(
+    bridge: CellsBridge,
+    c: number,
+    at: number,
+): { tree: Tree; errorDiagnostics: Record<number, number> } {
     return parseView(
         bridge.core.view_site_json(
             c,
@@ -181,7 +189,7 @@ function describe(bridge: CellsBridge, c: number, at: number): FlatDastRoot {
             JSON.stringify(bridge.display),
             JSON.stringify(bridge.words),
         ),
-    ) as FlatDastRoot;
+    ) as { tree: Tree; errorDiagnostics: Record<number, number> };
 }
 
 /** Whether component `at`, or one it is in, is a graph: what is drawn in

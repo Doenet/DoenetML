@@ -45,12 +45,12 @@ import {
 } from "../../../doenetml-core/src/cells/bridge/events";
 import type {
     CallResult,
-    FlatDastDiff,
-    FlatDastRoot,
     Flags,
     HostRequest,
     LocaleData,
-    PropChange,
+    PropertyChange,
+    Tree,
+    TreeChanges,
 } from "../../../doenetml-core/src/index";
 import type { CellsDocument } from "../../../doenetml-core/src/cells/document";
 import { VisibilityClock } from "../../../doenetml-core/src/cells/bridge/visibility";
@@ -114,17 +114,17 @@ export function attemptsCap(flag: unknown): number | undefined {
 }
 
 /** The viewer-facing part of a call's result (ADR 0120): whether it was
- * done, what changed in the flat DAST, and what the host is asked. */
+ * done, what changed in the tree, and what the host is asked. */
 export type ViewerReply = {
     ok: boolean;
-    diff?: FlatDastDiff;
+    changes?: TreeChanges;
     requests: HostRequest[];
 };
 
 function viewerReply(result: CallResult): ViewerReply {
     return {
         ok: result.ok,
-        ...(result.diff ? { diff: result.diff } : {}),
+        ...(result.changes ? { changes: result.changes } : {}),
         requests: result.requests,
     };
 }
@@ -890,8 +890,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         });
     }
 
-    getFlatDast(): Promise<FlatDastRoot> {
-        return this._run(() => this._cells.flatDast());
+    getTree(): Promise<Tree> {
+        return this._run(() => this._cells.tree());
     }
 
     /**
@@ -900,15 +900,17 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * (the same component, property and item each) supersedes it: a drag
      * sends one per pointer event. A superseded request changes nothing.
      */
-    request(changes: PropChange[]): Promise<ViewerReply> {
+    request(changes: PropertyChange[]): Promise<ViewerReply> {
         const key = JSON.stringify(
-            changes.map((c) => [c.component, c.prop, c.index ?? null]).sort(),
+            changes
+                .map((c) => [c.component, c.property, c.index ?? null])
+                .sort(),
         );
         const ticket = ++this._requestTickets;
         this._latestRequest.set(key, ticket);
         return this._run(() => {
             if (this._latestRequest.get(key) !== ticket) {
-                return { ok: true, requests: [], diff: { elements: {} } };
+                return { ok: true, requests: [], changes: { elements: {} } };
             }
             this._latestRequest.delete(key);
             return this._call("request", (doc) => doc.request(changes));
@@ -1026,7 +1028,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     _afterCall(result: CallResult) {
         const submitted = this._recordSubmissions(result);
-        if (result.stateChanged) this._afterTick(submitted);
+        if (result.savedStateChanged) this._afterTick(submitted);
         this._schedule(result.nextWakeAt);
     }
 
@@ -1064,9 +1066,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     /** Send a reply the viewer did not ask for, when it changes anything. */
     _push(reply: ViewerReply) {
-        const changed =
-            reply.diff?.root !== undefined ||
-            Object.keys(reply.diff?.elements ?? {}).length > 0;
+        const changed = Object.keys(reply.changes?.elements ?? {}).length > 0;
         if (!changed) return;
         Promise.resolve(this._onDiff?.(reply)).catch((err) =>
             console.error("the cells worker's diff listener failed", err),

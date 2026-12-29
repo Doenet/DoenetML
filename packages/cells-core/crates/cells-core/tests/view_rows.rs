@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use cells_core::api::FlatDastElement;
+use cells_core::api::Element;
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::{Value, json};
@@ -14,14 +14,16 @@ fn props<'a>(source: &str, name: impl Into<Option<&'a str>>) -> Vec<Value> {
     let name = name.into();
     let doc = load(source).unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(&doc);
+    let root = view.tree(&doc);
     let mut found: Vec<(u32, Value)> = root
         .elements
         .iter()
         .filter_map(|(id, e)| match e {
-            FlatDastElement::Element { name: n, .. } if name.is_none_or(|name| n == name) => {
+            Element::Component {
+                component_type: n, ..
+            } if name.is_none_or(|name| n == name) => {
                 let e = serde_json::to_value(e).unwrap();
-                Some((*id, e["data"]["props"].clone()))
+                Some((*id, e["properties"].clone()))
             }
             _ => None,
         })

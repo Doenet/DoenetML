@@ -926,12 +926,12 @@ fn drawn_boxes(doc: &cells_core::Document) -> usize {
         cells_core::view::DisplayFlags::default(),
         std::collections::HashMap::new(),
     );
-    let root = serde_json::to_value(view.flat_dast(doc)).unwrap();
+    let root = serde_json::to_value(view.tree(doc)).unwrap();
     root["elements"]
         .as_object()
         .unwrap()
         .values()
-        .filter(|e| e["type"] == "error")
+        .filter(|e| e["kind"] == "error")
         .count()
 }
 

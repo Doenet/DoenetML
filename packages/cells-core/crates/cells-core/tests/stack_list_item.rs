@@ -4,31 +4,26 @@
 use std::collections::HashMap;
 
 use cells_core::Document;
-use cells_core::api::{FlatDastElement, FlatDastRoot};
+use cells_core::api::{Element, Tree};
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::Value;
 
-fn view(doc: &Document, flags: DisplayFlags) -> (View, FlatDastRoot) {
+fn view(doc: &Document, flags: DisplayFlags) -> (View, Tree) {
     let mut view = View::new(doc, flags, HashMap::new());
-    let root = view.flat_dast(doc);
+    let root = view.tree(doc);
     (view, root)
 }
 
-fn element<'a>(
-    root: &'a FlatDastRoot,
-    view: &View,
-    doc: &Document,
-    name: &str,
-) -> &'a FlatDastElement {
+fn element<'a>(root: &'a Tree, view: &View, doc: &Document, name: &str) -> &'a Element {
     let c = doc.resolve_path(name).unwrap();
     &root.elements[&view.id_of(c).unwrap()]
 }
 
-fn props(e: &FlatDastElement) -> &std::collections::BTreeMap<String, Value> {
+fn props(e: &Element) -> &std::collections::BTreeMap<String, Value> {
     match e {
-        FlatDastElement::Element { data, .. } => &data.props,
-        FlatDastElement::Error { .. } => panic!("an error box"),
+        Element::Component { properties, .. } => properties,
+        Element::Error { .. } => panic!("an error box"),
     }
 }
 

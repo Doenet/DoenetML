@@ -1,7 +1,7 @@
 //! What a `<chart>` sends its PreFigure drawing beside its data
 //! (`packages/utils/src/prefigure/cells/charts.ts`).
 
-use cells_core::api::FlatDastElement;
+use cells_core::api::Element;
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::{Value, json};
@@ -11,13 +11,14 @@ use std::collections::HashMap;
 fn sent(source: &str) -> Value {
     let doc = load(source).unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(&doc);
+    let root = view.tree(&doc);
     root.elements
         .iter()
         .find_map(|(_, e)| match e {
-            FlatDastElement::Element { name, .. } if name == "chart" => {
-                Some(serde_json::to_value(e).unwrap()["data"]["props"].clone())
-            }
+            Element::Component {
+                component_type: name,
+                ..
+            } if name == "chart" => Some(serde_json::to_value(e).unwrap()["properties"].clone()),
             _ => None,
         })
         .expect("a chart")

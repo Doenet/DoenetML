@@ -286,5 +286,57 @@ describe(
                     );
                 });
         });
+
+        // #2927: as DoenetViewer's graph objects, Cmd/Ctrl+Enter on a
+        // focused one navigates as a Cmd/Ctrl+click on it does; a plain
+        // Enter doesn't.
+        it("cmd+Enter on a focused graph object moves the cursor to its source", () => {
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: [
+                            `<p name="p1">First paragraph.</p>`,
+                            `<graph name="g">`,
+                            `<point name="A">(1,2)</point>`,
+                            `</graph>`,
+                            `<p name="p3">Third paragraph.</p>`,
+                        ].join("\n"),
+                    },
+                    "*",
+                );
+            });
+            cy.get("#p3").should("have.text", "Third paragraph.");
+
+            /** Press Enter on the point's drawing, with `modifiers`. */
+            function enter(modifiers) {
+                cy.get("#g ellipse[tabindex]").then(($points) => {
+                    const point = [...$points].find(
+                        (e) => e.getAttribute("display") !== "none",
+                    );
+                    point.focus();
+                    point.dispatchEvent(
+                        new KeyboardEvent("keydown", {
+                            key: "Enter",
+                            bubbles: true,
+                            ...modifiers,
+                        }),
+                    );
+                });
+            }
+
+            cy.get("#p1").click({ metaKey: true });
+            cy.get(".cm-activeLine").should("contain.text", `<p name="p1">`);
+
+            enter({});
+            cy.wait(300);
+            cy.get(".cm-activeLine").should("contain.text", `<p name="p1">`);
+
+            enter({ metaKey: true });
+            cy.get(".cm-activeLine").should(
+                "contain.text",
+                `<point name="A">(1,2)</point>`,
+            );
+        });
     },
 );

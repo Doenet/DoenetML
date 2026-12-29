@@ -31,8 +31,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use crate::api::{
-    ElementRef, ElementRefAnnotation, Flags, FlatDastContent, FlatDastDiff, FlatDastElement,
-    FlatDastElementUpdate, FlatDastRoot, SolutionDisplayMode,
+    Child, Element, ElementChange, ElementParts, Flags, SolutionDisplayMode, Tree, TreeChanges,
 };
 use crate::document::{BoxPlace, CellIdx, CompIdx, Document, RebuildBox};
 use crate::{Diagnostic, DiagnosticKind, TickOutcome};
@@ -107,7 +106,12 @@ pub struct View {
     /// Whether each element is inside a graph (it takes its in-graph props).
     in_graph: HashMap<u32, bool>,
     /// The elements as last sent, by id.
-    sent: BTreeMap<u32, FlatDastElement>,
+    sent: BTreeMap<u32, Element>,
+    /// Which of the document's diagnostics each error box shows, by the
+    /// box's id ([`View::error_diagnostic`]).
+    error_diagnostics: BTreeMap<u32, u32>,
+    /// The error boxes whose diagnostic moved since the last diff.
+    diagnostic_moved: BTreeSet<u32>,
     /// The cells each element read, and for each cell the elements that
     /// read it.
     deps: HashMap<u32, Vec<CellIdx>>,
@@ -134,7 +138,7 @@ pub struct View {
     rebuild_failure: Option<(Diagnostic, RebuildBox)>,
     /// What each element described again this tick was before it, kept
     /// while a tick describes them.
-    before: Option<BTreeMap<u32, Option<FlatDastElement>>>,
+    before: Option<BTreeMap<u32, Option<Element>>>,
     /// Each component's html id in this build, by component index.
     html_id_of: Vec<Option<String>>,
     /// The opaque html ids handed out, for the life of the view.
@@ -196,22 +200,19 @@ impl View {
         self.comp_by_id.get(&id).copied()
     }
 
-    /// The document as flat DAST: every element the viewer can reach, each
+    /// The document's tree: every element the viewer can reach, each
     /// described again, and every element sent before.
-    pub fn flat_dast(&mut self, doc: &Document) -> FlatDastRoot {
+    pub fn tree(&mut self, doc: &Document) -> Tree {
         self.read_diagnostics(doc);
         let root = doc.root;
         self.describe_tree(doc, root, false);
-        FlatDastRoot {
-            children: self
-                .id_of(root)
-                .map(|id| vec![element_ref(id)])
-                .unwrap_or_default(),
+        Tree {
+            root: self.id_of(root).unwrap_or_default(),
             elements: self.sent.clone(),
         }
     }
 
-    /// What a reference site shows (`showReference`, #3409): the flat DAST
+    /// What a reference site shows (`showReference`, #3409): the tree
     /// of component `c` alone, a component the compile made apart from the
     /// document, drawn as it would be where it stands (`in_graph`), under
     /// `flags`, in `words`. Its ids are its own, from 0.
@@ -221,7 +222,7 @@ impl View {
         words: std::collections::HashMap<String, String>,
         c: CompIdx,
         in_graph: bool,
-    ) -> FlatDastRoot {
+    ) -> (Tree, BTreeMap<u32, u32>) {
         let mut view = View {
             flags,
             words: Rc::new(words),
@@ -230,38 +231,49 @@ impl View {
         view.read_diagnostics(doc);
         view.assign_ids_from(doc, c, format!("site:{}", c.index()));
         view.describe_tree(doc, c, in_graph);
-        FlatDastRoot {
-            children: view
-                .id_of(c)
-                .map(|id| vec![element_ref(id)])
-                .unwrap_or_default(),
+        let tree = Tree {
+            root: view.id_of(c).unwrap_or_default(),
             elements: view.sent,
+        };
+        (tree, view.error_diagnostics)
+    }
+
+    /// Which of the document's diagnostics, in the core's order, error box
+    /// `id` shows; None for a box that shows none. The core API reads it
+    /// for the box's `position`, and sends it no further.
+    pub fn error_diagnostic(&self, id: u32) -> Option<u32> {
+        self.error_diagnostics.get(&id).copied()
+    }
+
+    /// Record that error box `id` shows `diagnostic`. A box whose
+    /// diagnostic moved is sent again whole, so the core API reads its
+    /// position anew, though nothing it shows changed.
+    pub(super) fn set_error_diagnostic(&mut self, id: u32, diagnostic: Option<u32>) {
+        let moved = match diagnostic {
+            Some(i) => self.error_diagnostics.insert(id, i) != Some(i),
+            None => self.error_diagnostics.remove(&id).is_some(),
+        };
+        if moved {
+            self.diagnostic_moved.insert(id);
         }
     }
 
     /// Two diffs in a row as one, for a viewer that takes them after
     /// several ticks: an element only one changed keeps its change, and
-    /// one both changed is sent whole, as it now is; the root's children
-    /// are the later's when it changed them.
-    pub fn merge_diffs(&self, earlier: FlatDastDiff, later: FlatDastDiff) -> FlatDastDiff {
+    /// one both changed is sent whole, as it now is.
+    pub fn merge_diffs(&self, earlier: TreeChanges, later: TreeChanges) -> TreeChanges {
         let mut elements = earlier.elements;
         for (id, update) in later.elements {
             let merged = match elements.remove(&id) {
                 None => update,
                 Some(_) => match self.sent.get(&id) {
-                    Some(e) => FlatDastElementUpdate {
-                        new_flat_dast_element: Some(e.clone()),
-                        ..FlatDastElementUpdate::default()
-                    },
+                    Some(e) => ElementChange::Whole { element: e.clone() },
                     None => update,
                 },
             };
             elements.insert(id, merged);
         }
-        FlatDastDiff {
-            root: later.root.or(earlier.root),
-            elements,
-        }
+        TreeChanges { elements }
     }
 
     /// Record LaTeX typed into math input `c` and not yet entered (#3359):
@@ -303,7 +315,7 @@ impl View {
     /// What a tick changed in what the viewer was sent: the elements that
     /// read a changed cell, or after a rebuild every element, described
     /// again and compared with what was sent.
-    pub fn after_tick(&mut self, doc: &Document, tick: &TickOutcome) -> FlatDastDiff {
+    pub fn after_tick(&mut self, doc: &Document, tick: &TickOutcome) -> TreeChanges {
         // A failed rebuild (#3042): the document is as it was before the
         // tick, and the failure is shown at the input that asked for it,
         // until the next tick.
@@ -311,7 +323,7 @@ impl View {
         let shown_at = self.set_rebuild_failure(failure, tick.rebuilt);
         let before = if tick.rebuilt {
             // Every element is described again: what was sent is the before.
-            let before: BTreeMap<u32, Option<FlatDastElement>> = std::mem::take(&mut self.sent)
+            let before: BTreeMap<u32, Option<Element>> = std::mem::take(&mut self.sent)
                 .into_iter()
                 .map(|(id, e)| (id, Some(e)))
                 .gathered();
@@ -366,11 +378,11 @@ impl View {
     /// What changing the document's styles (a reader's overrides,
     /// INHERITANCE-1.13) changed in the flat DAST: every element sent is
     /// described again, its ids kept, and what differs is the diff.
-    pub fn restyle(&mut self, doc: &Document) -> FlatDastDiff {
+    pub fn restyle(&mut self, doc: &Document) -> TreeChanges {
         if self.sent.is_empty() {
             return self.diff(&BTreeMap::new(), false);
         }
-        let before: BTreeMap<u32, Option<FlatDastElement>> = std::mem::take(&mut self.sent)
+        let before: BTreeMap<u32, Option<Element>> = std::mem::take(&mut self.sent)
             .into_iter()
             .map(|(id, e)| (id, Some(e)))
             .gathered();
@@ -524,7 +536,7 @@ impl View {
     }
 
     /// The updates between what was sent `before` and now.
-    fn diff(&self, before: &BTreeMap<u32, Option<FlatDastElement>>, rebuilt: bool) -> FlatDastDiff {
+    fn diff(&mut self, before: &BTreeMap<u32, Option<Element>>, rebuilt: bool) -> TreeChanges {
         let mut elements = BTreeMap::new();
         let candidates: Vec<u32> = if rebuilt {
             self.sent.keys().copied().collect()
@@ -536,53 +548,54 @@ impl View {
                 continue;
             };
             let old = before.get(&id).and_then(Option::as_ref);
-            if old == Some(element) {
+            if old == Some(element) && !self.diagnostic_moved.contains(&id) {
                 continue;
             }
-            let whole = FlatDastElementUpdate {
-                new_flat_dast_element: Some(element.clone()),
-                ..FlatDastElementUpdate::default()
+            let whole = ElementChange::Whole {
+                element: element.clone(),
             };
             let (
-                Some(FlatDastElement::Element {
-                    name: old_name,
+                Some(Element::Component {
+                    component_type: old_type,
+                    html_id: old_html_id,
+                    properties: old_properties,
                     children: old_children,
-                    data: old_data,
+                    ..
                 }),
-                FlatDastElement::Element {
-                    name,
+                Element::Component {
+                    component_type,
+                    html_id,
+                    properties,
                     children,
-                    data,
+                    ..
                 },
             ) = (old, element)
             else {
                 elements.insert(id, whole);
                 continue;
             };
-            if old_name != name || old_data.html_id != data.html_id {
+            if old_type != component_type || old_html_id != html_id {
                 elements.insert(id, whole);
                 continue;
             }
-            let mut update = FlatDastElementUpdate::default();
-            for (key, value) in &data.props {
-                if old_data.props.get(key) != Some(value) {
-                    update
-                        .changed_state
+            let mut parts = ElementParts::default();
+            for (key, value) in properties {
+                if old_properties.get(key) != Some(value) {
+                    parts
+                        .properties
                         .get_or_insert_with(BTreeMap::new)
                         .insert(key.clone(), value.clone());
                 }
             }
             if old_children != children {
-                update.new_children = Some(children.clone());
+                parts.children = Some(children.clone());
             }
-            if update != FlatDastElementUpdate::default() {
-                elements.insert(id, update);
+            if parts != ElementParts::default() {
+                elements.insert(id, ElementChange::Parts(parts));
             }
         }
-        FlatDastDiff {
-            root: None,
-            elements,
-        }
+        self.diagnostic_moved.clear();
+        TreeChanges { elements }
     }
 
     /// Record the cells element `id` read.
@@ -615,9 +628,6 @@ fn stable_key(doc: &Document, c: CompIdx) -> String {
     )
 }
 
-fn element_ref(id: u32) -> FlatDastContent {
-    FlatDastContent::Element(ElementRef {
-        id,
-        annotation: ElementRefAnnotation::Original,
-    })
+fn element_ref(id: u32) -> Child {
+    Child::Element(id)
 }

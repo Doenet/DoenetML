@@ -8,11 +8,13 @@ and, for what an element is, ADR 0146
 (`packages/cells-core/docs/adr/0146-renderers-draw-a-vocabulary-of-what-is-shown-not-the-authors-components.md`).
 
 > **Names.** This page uses the names of ADR 0120's amendment of
-> 2026-12-28, which is accepted and not implemented yet. Until it is,
-> the code uses the old names; the amendment's table maps one to the
-> other (`getFlatDast` for `getTree`, `diff` for `changes`,
-> `changedState` for `properties`, `htmlId` for `anchor`, `writable` for
-> `editableProperties`, `PropChange` for `PropertyRequest`, and so on).
+> 2026-12-28. Its rows A1–A4 are implemented (`getTree`, `changes`,
+> `properties`, `property`, `kind`/`type`, a child an id). The later
+> rows are not yet: until they are, an element carries `htmlId` for
+> `anchor` and a `writable` list of `{ property, items?, whole? }`
+> entries for `editableProperties`, a request is a `PropertyChange` for
+> a `PropertyRequest` (refused in `refusedChanges`), and the node and key
+> names are as before; the amendment's table maps one to the other.
 > What an element is follows ADR 0146, also accepted and not implemented:
 > today an element's `type` is mostly the author's tag and its properties
 > are an untyped map, and the vocabulary replaces them family by family.
@@ -52,7 +54,7 @@ const first = doc.load({ source: "<p>Hello <math>x+1</math></p>" });
 | `variantIndex` | Which variant, from 1. |
 | `locale` | The document's language; English without one. |
 | `attempt` | Who is taking it, and the attempt options. |
-| `savedState` | A state to restore (see [Saved state](#saved-state)). |
+| `snapshot` | A snapshot to resume from (see [Snapshots](#snapshots)). |
 | `references` | References that `showReference` will be asked about. |
 | `seed` | The load's random seed. Left out, the load draws one. |
 | `anchorSalt` | What opaque anchors are made from. Left out, the load draws one. |
@@ -76,7 +78,7 @@ Every call that changes the document returns a `CallResult`.
 | `ok` | everyone | False when the call was refused or failed; `diagnostics` says why. |
 | `changes` | the viewer | What changed in the tree. Absent for a document made with `render: false`. |
 | `questions` | the viewer | Questions for the host, answered by a later call. |
-| `savedStateChanged` | the host | `saveState()` would now return something new. When to save is yours. |
+| `snapshotChanged` | the host | `snapshot()` would now return something new. When to store it is yours. |
 | `nextWakeAt` | the host | When to call `setTime` next, in ms. Absent: never. |
 | `score` | the host | The document's credit, when it changed. |
 | `answers` | the host | Each answer whose credit or submissions changed, and what it submitted. |
@@ -399,7 +401,7 @@ answer, as slowly as you like, with another call.
 
 ### The host's settings
 
-`setFlags`, `setLocale`, `setVariant`, `loadState` and
+`setFlags`, `setLocale`, `setVariant`, `restore` and
 `setStyleOverrides` each change the document at once and return what
 changed, like any call.
 
@@ -438,7 +440,7 @@ Reads change nothing and return no `CallResult`.
 | `showReference(ref, at?)` | What a reference would show, as if written at `at`. |
 | `getDocumentStructure()` | The variants and component counts a host records. |
 | `variant` | The variant loaded, and how many there are. |
-| `saveState()` | The state to save. |
+| `snapshot()` | A snapshot to store, so the student can resume. |
 
 Credit is always as last submitted; there is no "credit if submitted
 now".
@@ -492,13 +494,15 @@ renderers and graders read, and `readProperties` refuses a property it
 did not compute rather than return a stale value. `render` is fixed for
 the document's life.
 
-## Saved state
+## Snapshots
 
-`saveState()` returns an envelope (`dataFormatVersion`, `coreKind`,
-`release`, `attempt`, `variantIndex`) around a `state` that only the
-core that wrote it reads. Restore it with `load({ ..., savedState })` or
-`loadState(savedState)`. A document refuses a state written by another
-core or another release, and says why.
+The core saves nothing: storing is yours. `snapshot()` returns what to
+store so a student can resume, an envelope (`dataFormatVersion`,
+`coreKind`, `release`, `attempt`, `variantIndex`) around a `state` that
+only the core that made it reads. Resume from it with
+`load({ ..., snapshot })` or `restore(snapshot)`. A document refuses a
+snapshot made by another core or another release, and says why
+(`snapshotMismatch`).
 
 ## Failures
 

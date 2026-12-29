@@ -6192,14 +6192,6 @@ name: a math from a sort or a shuffle holding one math is that math
 doenetML: |
     <setup><sort name="s"><math>3</math></sort><shuffle name="t"><math>4</math></shuffle></setup><p name="p"><math extend="$s"/>|<math extend="$t"/></p>
 expect: { showsOf: [{ name: p, shows: "3|4" }] }
-expectedFailures:
-    cells:
-        ref: "#5011"
-        reason: "a math from a sort or a shuffle holding one is an error, as from a list"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$s\"/>"'
-            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -6762,13 +6754,6 @@ doenetML: |
     <select name="s" numToSelect="$n"><option><math>p</math></option><option><math>p</math></option></select>
     <p name="p"><list name="l" extend="$s"/>|$l.numItems</p>
 expect: { showsOf: [{ name: p, shows: "p, p|2" }], diagnostics: [{ level: info, marks: '<select name="s" numToSelect="$n"><option><math>p</math></option><option><math>p</math></option></select>' }] }
-expectedFailures:
-    cells:
-        ref: "#5018"
-        reason: "a list from a select whose numToSelect is a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$s\"/>"'
 ```
 
 ```yaml case

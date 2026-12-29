@@ -11,15 +11,15 @@ use cells_core::view::{DisplayFlags, View};
 fn kinds(src: &str) -> Vec<String> {
     let doc = load(src).unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+    let root = serde_json::to_value(view.tree(&doc)).unwrap();
     let id = view.id_of(doc.resolve_path("p").unwrap()).unwrap();
     let p = &root["elements"][id.to_string()];
     (p["children"].as_array().unwrap().iter())
-        .filter_map(|c| c["id"].as_u64())
+        .filter_map(|c| c.as_u64())
         .map(|k| {
             let el = &root["elements"][k.to_string()];
-            match el["type"].as_str() {
-                Some("element") => el["name"].as_str().unwrap_or("").to_string(),
+            match el["kind"].as_str() {
+                Some("component") => el["type"].as_str().unwrap_or("").to_string(),
                 other => other.unwrap_or("").to_string(),
             }
         })

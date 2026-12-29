@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use cells_core::api::FlatDastElement;
+use cells_core::api::Element;
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::Value;
@@ -13,13 +13,14 @@ use serde_json::Value;
 fn sent(doenet: &str, name: &str, prop: &str) -> Value {
     let doc = load(doenet).unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(&doc);
+    let root = view.tree(&doc);
     let id = view.id_of(doc.resolve_path(name).unwrap()).unwrap();
     match &root.elements[&id] {
-        FlatDastElement::Element { data, .. } => {
-            data.props.get(prop).cloned().unwrap_or(Value::Null)
-        }
-        FlatDastElement::Error { .. } => panic!("an error box"),
+        Element::Component {
+            properties: data_props,
+            ..
+        } => data_props.get(prop).cloned().unwrap_or(Value::Null),
+        Element::Error { .. } => panic!("an error box"),
     }
 }
 

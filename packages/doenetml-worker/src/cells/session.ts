@@ -18,12 +18,8 @@ import type {
 } from "@doenet/doenetml-worker-rust";
 import type { FlatDastRootWithErrors } from "../CoreWorker";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
-import type {
-    CallResult,
-    FlatDastElementUpdate,
-    FlatDastRoot,
-    Flags,
-} from "../../../doenetml-core/src/index";
+import type { CallResult, Flags, Tree } from "../../../doenetml-core/src/index";
+import { flatDastTree, flatDastUpdates } from "./flatDast";
 import {
     CellsDocument,
     FATAL_PREFIX,
@@ -125,13 +121,16 @@ export function provideCellsWasmModule(module: WebAssembly.Module): boolean {
     return true;
 }
 
-/** A call's flat-DAST diff as a renderer action's updates. */
+/** A call's changes to the tree as a renderer action's updates, in the
+ * worker interface's flat DAST (`./flatDast`). */
 export function actionResponse(result: CallResult): ActionResponse {
     const payload: ActionResponse["payload"] = {};
-    for (const [id, update] of Object.entries(result.diff?.elements ?? {})) {
+    for (const [id, update] of Object.entries(
+        flatDastUpdates(result.changes),
+    )) {
         payload[Number(id)] = {
             type: "elementUpdate",
-            ...(update as FlatDastElementUpdate),
+            ...update,
         } as ActionResponse["payload"][number];
     }
     return { payload };
@@ -277,7 +276,7 @@ export class CellsSession {
             );
         }
         const described = performance.now();
-        const root = doc.getFlatDast();
+        const root = flatDastTree(doc.getTree());
         // The benchmark's column for the flat DAST the load sends.
         const bridge = doc._bridge;
         if (bridge) bridge.loadTiming.bridge += performance.now() - described;
@@ -298,9 +297,9 @@ export class CellsSession {
         };
     }
 
-    /** The loaded document's flat DAST, as the API returns it. */
-    flatDast(): FlatDastRoot {
-        return this._loaded("read the flat DAST").getFlatDast();
+    /** The loaded document's tree, as the API returns it. */
+    tree(): Tree {
+        return this._loaded("read the tree").getTree();
     }
 
     /** What the last load returned. */
@@ -404,11 +403,11 @@ export class CellsSession {
         // sent its props again, so a renderer that moved ahead of the core
         // (a drag, a keystroke) returns to them.
         if (this._readOnly && !(action.componentIdx in response.payload)) {
-            const sent = doc.getFlatDast().elements[action.componentIdx];
-            if (sent && sent.type === "element") {
+            const sent = doc.getTree().elements[action.componentIdx];
+            if (sent && sent.kind === "component") {
                 response.payload[action.componentIdx] = {
                     type: "elementUpdate",
-                    changedState: { ...sent.data.props },
+                    changedState: { ...sent.properties },
                 } as ActionResponse["payload"][number];
             }
         }

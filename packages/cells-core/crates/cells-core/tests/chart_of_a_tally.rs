@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use cells_core::api::FlatDastElement;
+use cells_core::api::Element;
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::{Value, json};
@@ -15,15 +15,15 @@ const FRUIT: &str = r#"<list type="text" name="fruit">apple fig apple pear fig a
 fn sent(source: &str, tag: &str) -> Vec<Value> {
     let doc = load(source).unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(&doc);
+    let root = view.tree(&doc);
     let mut found: Vec<(u32, Value)> = root
         .elements
         .iter()
         .filter_map(|(id, e)| match e {
-            FlatDastElement::Element { name, .. } if name == tag => Some((
-                *id,
-                serde_json::to_value(e).unwrap()["data"]["props"].clone(),
-            )),
+            Element::Component {
+                component_type: name,
+                ..
+            } if name == tag => Some((*id, serde_json::to_value(e).unwrap()["properties"].clone())),
             _ => None,
         })
         .collect();

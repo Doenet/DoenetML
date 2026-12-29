@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use cells_core::api::FlatDastElement;
+use cells_core::api::Element;
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::{Value, json};
@@ -12,15 +12,15 @@ use serde_json::{Value, json};
 fn sent(source: &str, tag: &str) -> Vec<Value> {
     let doc = load(source).unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(&doc);
+    let root = view.tree(&doc);
     let mut found: Vec<(u32, Value)> = root
         .elements
         .iter()
         .filter_map(|(id, e)| match e {
-            FlatDastElement::Element { name, .. } if name == tag => Some((
-                *id,
-                serde_json::to_value(e).unwrap()["data"]["props"].clone(),
-            )),
+            Element::Component {
+                component_type: name,
+                ..
+            } if name == tag => Some((*id, serde_json::to_value(e).unwrap()["properties"].clone())),
             _ => None,
         })
         .collect();
@@ -186,9 +186,9 @@ fn a_graph_draws_no_text_paragraph_or_division() {
         cells_core::view::DisplayFlags::default(),
         std::collections::HashMap::new(),
     );
-    let json = serde_json::to_string(&view.flat_dast(&doc)).unwrap();
+    let json = serde_json::to_string(&view.tree(&doc)).unwrap();
     for gone in ["hello", "para", "sec\"", "\"in\"", "zed"] {
         assert!(!json.contains(gone), "{gone} is drawn: {json}");
     }
-    assert!(json.contains("\"name\":\"point\"") && json.contains("out"));
+    assert!(json.contains("\"type\":\"point\"") && json.contains("out"));
 }

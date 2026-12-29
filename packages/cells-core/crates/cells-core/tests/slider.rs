@@ -140,22 +140,23 @@ fn a_slider_in_a_graph_or_a_paragraph_is_a_warning_at_it() {
         cells_core::view::DisplayFlags::default(),
         std::collections::HashMap::new(),
     );
-    let json = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+    let json = serde_json::to_value(view.tree(&doc)).unwrap();
     let elements = json["elements"].as_object().unwrap();
     let id_of = |name: &str| {
         let c = doc.resolve_path(name).unwrap();
         elements
             .values()
-            .find(|e| e["data"]["id"] == serde_json::json!(c.index()))
-            .map(|e| e["data"]["id"].clone())
+            .find(|e| e["id"] == serde_json::json!(c.index()))
+            .map(|e| e["id"].clone())
     };
     let children = |name: &str| {
         let id = id_of(name).unwrap();
-        elements.values().find(|e| e["data"]["id"] == id).unwrap()["children"]
+        elements.values().find(|e| e["id"] == id).unwrap()["children"]
             .as_array()
             .unwrap()
             .iter()
-            .filter_map(|ch| ch.get("id").cloned())
+            .filter(|ch| ch.is_u64())
+            .cloned()
             .collect::<Vec<_>>()
     };
     assert!(!children("g").contains(&id_of("s").unwrap_or_default()));

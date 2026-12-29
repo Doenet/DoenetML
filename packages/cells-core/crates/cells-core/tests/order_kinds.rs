@@ -105,10 +105,10 @@ fn a_chart_is_labeled_by_a_tally_s_categories() {
         ))
         .unwrap();
         let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-        let root = view.flat_dast(&doc);
+        let root = view.tree(&doc);
         let id = view.id_of(doc.resolve_path("c").unwrap()).unwrap();
         let sent = serde_json::to_value(&root.elements[&id]).unwrap();
-        assert_eq!(sent["data"]["props"]["categories"].to_string(), labels);
+        assert_eq!(sent["properties"]["categories"].to_string(), labels);
     }
 }
 

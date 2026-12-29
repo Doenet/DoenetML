@@ -279,6 +279,18 @@ impl Outlining<'_> {
         if self.ar.refs[p.index()].names_nothing() {
             return Ok(());
         }
+        // A copy of a value with content of its own, by an index a value
+        // gives (`<text copy="$r[$n]">!</text>`): the iteration it names
+        // at load, with that content ([`Self::copy_value_by_index`]).
+        // Planning refuses any other.
+        if !self.outlined(t).elems[e.index()].component_type.container()
+            && self.value_copy_by_index(self.outlined(t).elems[e.index()].node)
+        {
+            if let Some((it, y, n)) = self.value_by_index(t, e, p) {
+                return self.copy_value_by_index(t, e, p, (it, y), n);
+            }
+            return Ok(());
+        }
         // A referent that is itself a copy has its clones first; one that
         // is a box has none to clone.
         // An index into a name, or a conditional, every case declares as a
@@ -759,6 +771,267 @@ impl Outlining<'_> {
         self.set_choice(t, ne, ChoiceId::from_index(id));
     }
 
+    /// The repeat's iteration template, the one element it holds and how
+    /// many iterations there are at load, where value `e` of template `t`
+    /// copies through reference `p` an iteration by an index a value gives
+    /// (`<text copy="$r[$n]">!</text>`).
+    fn value_by_index(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId, usize)> {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.copy.unlinked() && el.component_type.def().static_count.is_none() {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iter(ip)) = plan.steps.last() else {
+            return None;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !ip.is_dynamic()
+            || ip
+                .terms
+                .iter()
+                .any(|term| matches!(term, IndexTerm::Iter(_)))
+        {
+            return None;
+        }
+        let (st, x) = self.repeat_iterated(t, p)?;
+        let Body::Repeat { template: it } = self.outlined(st).elems[x.index()].body else {
+            return None;
+        };
+        let mut held = self.outlined(it).children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(&Child::Elem(y)), None) = (held.next(), held.next()) else {
+            return None;
+        };
+        if !matches!(self.outlined(it).elems[y.index()].body, Body::Plain) {
+            return None;
+        }
+        let n = usize::try_from(self.rd().iterations_at_load(st, x)?).ok()?;
+        (1..MAX_INDEXED_ITERATIONS)
+            .contains(&n)
+            .then_some((it, y, n))
+    }
+
+    /// Warn at element `e` of template `t` where the index `index` of its
+    /// reference `p` is fixed when compiled, a value nothing writes, and
+    /// names none of the `n` iterations (DIAGNOSTICS-2.2): so it is decided
+    /// from the source, for good (#3949, ADR 0013).
+    fn warn_fixed_index_past(
+        &mut self,
+        (t, e): (TemplateId, ElemId),
+        index: &IndexPlan,
+        p: RefId,
+        n: usize,
+    ) {
+        let Some(k) = self.fixed_index(t, index) else {
+            return;
+        };
+        if k.fract() == 0.0 && k >= 1.0 && k <= n as f64 {
+            return;
+        }
+        let node = self.outlined(t).elems[e.index()].node;
+        let Some(m) = (node != NodeId::NONE)
+            .then(|| self.dast.attr(node, "extend"))
+            .flatten()
+            .and_then(|a| self.rd().single_macro(a))
+        else {
+            return;
+        };
+        let Some((st, x)) = self.repeat_iterated(t, p) else {
+            return;
+        };
+        let tag = self.outlined(st).elems[x.index()].component_type.tag();
+        let reference = format!("${}", self.dast.macro_written(m));
+        let plural = if n == 1 { "iteration" } else { "iterations" };
+        let mut w = Diagnostic::warning(
+            "doenet-w0181",
+            Some(node),
+            format!("`{reference}`: the `<{tag}>` made only {n} {plural}."),
+        );
+        w.args = crate::diagnostics::texts(vec![
+            ("reference", reference),
+            ("component", tag.to_string()),
+            ("kind", "iteration".to_string()),
+            ("count", n.to_string()),
+        ]);
+        self.ar.report(w);
+    }
+
+    /// The value of index `index`, read from template `t`, where it is
+    /// fixed when compiled: constants, and values written as one number
+    /// (`<number name="n">5</number>`) that are no input and that no
+    /// attribute that writes (`target`, `bindValueTo`) names anywhere.
+    fn fixed_index(&self, t: TemplateId, index: &IndexPlan) -> Option<f64> {
+        let d = self.dast;
+        let mut sum = 0.0;
+        for term in &index.terms {
+            let (v, neg) = match *term {
+                IndexTerm::Const(k) => (k as f64, false),
+                IndexTerm::Cell(q, neg) => {
+                    if !matches!(self.ar.refs[q.index()].steps.last(), Some(Step::Elem(_)))
+                        || self.ar.refs[q.index()].prop.is_some()
+                    {
+                        return None;
+                    }
+                    let (_, Some((rt, x))) = self.rd().ref_target(&self.ar, t, q).ok()? else {
+                        return None;
+                    };
+                    let el = &self.outlined(rt).elems[x.index()];
+                    let node = el.node;
+                    if node == NodeId::NONE
+                        || el.cloned
+                        || el.component_type.is_input()
+                        || d.attrs(node)
+                            .any(|a| !d.attr_name(a).eq_ignore_ascii_case("name"))
+                    {
+                        return None;
+                    }
+                    let [c] = d.children(node) else {
+                        return None;
+                    };
+                    if d.kind(*c) != NodeKind::Text {
+                        return None;
+                    }
+                    let v = d.str(*c).trim().parse::<f64>().ok()?;
+                    let name = d.attr(node, "name").and_then(|a| self.rd().attr_text(a))?;
+                    if self.written_somewhere(&name) {
+                        return None;
+                    }
+                    (v, neg)
+                }
+                IndexTerm::Iter(_) => return None,
+            };
+            sum += if neg { -v } else { v };
+        }
+        Some(sum)
+    }
+
+    /// Whether an attribute that writes a value (`target`, `bindValueTo`)
+    /// names `name` anywhere in the document.
+    fn written_somewhere(&self, name: &str) -> bool {
+        let d = self.dast;
+        (0..d.len()).map(NodeId::from_index).any(|n| {
+            d.attrs(n).any(|a| {
+                let an = d.attr_name(a);
+                (an.eq_ignore_ascii_case("target") || an.eq_ignore_ascii_case("bindValueTo"))
+                    && d.attr_children(a).iter().any(|&c| {
+                        d.is_macro(c)
+                            && d.macro_path(c)
+                                .iter()
+                                .any(|&s| d.strings.get(s).eq_ignore_ascii_case(name))
+                    })
+            })
+        })
+    }
+
+    /// Make value copy `e` of template `t` ([`Self::value_by_index`]) a
+    /// group holding what it copies at load: case `k`, a copy of the one
+    /// element `y` of iteration `k` with what `e` writes, while the index
+    /// names iteration `k` (at load, for a copy, which holds what it copies,
+    /// COPIES-2.2); a blank while it names none (REFERENCES-1.1).
+    fn copy_value_by_index(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        (_, y): (TemplateId, ElemId),
+        n: usize,
+    ) -> Result<()> {
+        let plan = self.ar.refs[p.index()].clone();
+        let Some(Step::Iter(index)) = plan.steps.last().cloned() else {
+            return Ok(());
+        };
+        let (copy, own, ty) = {
+            let el = &self.outlined(t).elems[e.index()];
+            (el.copy, el.children.clone(), el.component_type)
+        };
+        let node = self.outlined(t).elems[e.index()].node;
+        let at = (node != NodeId::NONE)
+            .then(|| self.dast.attr(node, "extend"))
+            .flatten();
+        let scope = self.rd().child_scope(t, e);
+        let down = self.ar.plan_down(&plan, 1);
+        let ne = self.push_elem_visible_to(
+            t,
+            NodeId::NONE,
+            Role::Conditional.ty(),
+            StrId::NONE,
+            scope,
+            e,
+        )?;
+        let mut branches = Vec::with_capacity(n);
+        for k in 1..=n {
+            let bt = self.push_template(Some((t, ne)));
+            let r = self.add_synthetic(bt, ty, StrId::NONE);
+            let mut through = down.clone();
+            if let Some(Step::Iter(at)) = through.steps.last_mut() {
+                *at = IndexPlan::constant(k as i64);
+            }
+            through.steps.push(Step::Elem(y));
+            let rp = self.ar.push_ref(through);
+            let el = &mut self.outlined_mut(bt).elems[r.index()];
+            el.extend = Some(rp);
+            el.copy = copy;
+            el.children = own.clone();
+            el.node = node;
+            self.work.to_plan.push((bt, r));
+            self.outlined_mut(bt).children = vec![Child::Elem(r)];
+            branches.push(bt);
+        }
+        let count = n as u32;
+        let held = copy.unlinked();
+        self.warn_fixed_index_past((t, e), &index, p, n);
+        let by = ByIndex {
+            index: index.clone(),
+            count,
+            blank: false,
+            held,
+        };
+        self.push_by_index((t, ne), &branches, by, at);
+        self.work.to_plan.push((t, ne));
+        let nb = self.push_elem_visible_to(
+            t,
+            NodeId::NONE,
+            Role::Conditional.ty(),
+            StrId::NONE,
+            scope,
+            e,
+        )?;
+        let bt = self.push_template(Some((t, nb)));
+        let r = self.add_synthetic(bt, Role::MathValue.ty(), StrId::NONE);
+        let nothing = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Nothing],
+            None,
+            plan.display.clone(),
+        ));
+        self.outlined_mut(bt).elems[r.index()].extend = Some(nothing);
+        self.work.to_plan.push((bt, r));
+        self.outlined_mut(bt).children = vec![Child::Elem(r)];
+        let by = ByIndex {
+            index,
+            count,
+            blank: true,
+            held,
+        };
+        self.push_by_index((t, nb), &[bt], by, at);
+        self.work.to_plan.push((t, nb));
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.component_type = Role::Group.ty();
+        el.planned_as = Role::Group.ty();
+        el.children = vec![Child::Elem(ne), Child::Elem(nb)];
+        el.extend = None;
+        el.cloned = false;
+        Ok(())
+    }
+
     /// What container `e` of template `t` extends through reference `p`
     /// by an index a value gives, case by case: the path to each thing the
     /// index may name, read one template down, and the index. An
@@ -910,6 +1183,7 @@ impl Outlining<'_> {
             index: index.clone(),
             count,
             blank: false,
+            held: false,
         };
         self.push_by_index((t, ne), &branches, by, at);
         self.register_branch_names(t, ne, &branches, e);
@@ -950,6 +1224,7 @@ impl Outlining<'_> {
             index,
             count,
             blank: true,
+            held: false,
         };
         self.push_by_index((t, nb), &[bt], by, at);
         self.work.to_plan.push((t, nb));
@@ -2248,6 +2523,18 @@ impl Outlining<'_> {
                         // One value of a whole repeat is an error, even of
                         // one iteration (REFERENCES-2.2, #5013).
                         Body::Repeat { .. } if !whole => false,
+                        // The repeat over the picks of a select whose count
+                        // only the check knows, which stands for it
+                        // (LISTS-2.5, #4531, #5018).
+                        Body::Repeat { .. }
+                            if self
+                                .settled
+                                .pick_repeats
+                                .iter()
+                                .any(|(&(pt, _), &r)| pt == rt_t && r == re) =>
+                        {
+                            true
+                        }
                         Body::Repeat { template } => {
                             matches!(rt.structure_kind(), Some(StructureKind::Repeat { .. }))
                                 && (self
@@ -2278,10 +2565,11 @@ impl Outlining<'_> {
                         {
                             true
                         }
-                        // A select of several picks (LISTS-2.5).
+                        // A select of several picks, or of as many as a
+                        // value gives (LISTS-2.5, #5018).
                         Body::Choice(cid) => {
                             let def = &self.settled.choices[cid.index()];
-                            !def.reactive && def.num_to_select.is_some_and(|n| n > 1)
+                            !def.reactive && def.num_to_select.is_none_or(|n| n > 1)
                         }
                         // A group holding a collection alone: refused as
                         // the list's one item, as `<list>$g</list>` is
@@ -2752,6 +3040,18 @@ impl Outlining<'_> {
                 referent,
             });
         }
+        // A value made from a sort or a shuffle written with one component
+        // is made from that one, as the current core's (#5011).
+        if !component_type.container()
+            && crate::components::PropType::Is(component_type)
+                .value_kind()
+                .is_some()
+            && self.ar.refs[p.index()].prop.is_none()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Some(x) = self.sole_operand(t, p)
+        {
+            self.ar.ref_mut(p).steps.push(Step::Elem(x));
+        }
         if !component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
             && !over_points(self)
@@ -3075,6 +3375,35 @@ impl Outlining<'_> {
             // Not a part the core makes, which no author names.
             .filter(|tag| !tag.starts_with('_'))
             .map(|tag| format!("`<{tag}>`"))
+    }
+
+    /// The one component a sort or a shuffle reference `p` names whole
+    /// holds, written as its only child among blank text; None for any
+    /// other reference.
+    fn sole_operand(&self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let (rt_t, re) = self.rd().static_target(&self.ar, t, p)?;
+        if plan.steps.last() != Some(&Step::Elem(re)) {
+            return None;
+        }
+        let of = &self.outlined(rt_t).elems[re.index()];
+        if !of.component_type.reads_literals_as_math() || !matches!(of.body, Body::Plain) {
+            return None;
+        }
+        let mut one = None;
+        for c in &of.children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let el = &self.outlined(rt_t).elems[x.index()];
+        (matches!(el.body, Body::Plain) && el.copy == Default::default()).then_some(x)
     }
 
     /// What a value `e` copied from an interface name of a conditional is
@@ -4263,8 +4592,42 @@ impl Outlining<'_> {
             && !el.cloned
             && (el.component_type.container()
                 || self.answer_copy_with_content(el.node)
-                || self.choice_input_copy(el.node))
+                || self.choice_input_copy(el.node)
+                || self.value_copy_by_index(el.node))
             && self.dast.attr_peek(el.node, "extend").is_some()
+    }
+
+    /// Whether `node` is a copy (`copy`, `copyWithState`) of a value by an
+    /// index, which writes content of its own (`<text
+    /// copy="$r[$n]">!</text>`): [`Self::value_by_index`] says whether its
+    /// index is one a value gives.
+    ///
+    /// So is a bare extend, no name or other attribute, of a list that
+    /// counts its own entries (`<sequence extend="$r[$n]"/>`): its count
+    /// is the iterations' own, so it is a blank only as a case of its own.
+    fn value_copy_by_index(&self, node: NodeId) -> bool {
+        let d = self.dast;
+        if node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || !d.attr_peek(node, "extend").is_some_and(|a| {
+                self.rd()
+                    .single_macro(a)
+                    .is_some_and(|m| d.macro_has_index(m))
+            })
+        {
+            return false;
+        }
+        let content = d.children(node).iter().any(|&n| match d.kind(n) {
+            NodeKind::Element | NodeKind::Macro => true,
+            NodeKind::Text => !d.str(n).trim().is_empty(),
+            NodeKind::Other => false,
+        });
+        // One that writes an attribute changes the list, which an extend
+        // can't (REFERENCES-1.9).
+        let counted = ComponentType::from_tag(d.str(node))
+            .is_some_and(|ty| ty.def().static_count.is_some())
+            && d.attrs(node).len() == 1;
+        (content && d.copy_kind(node).is_some_and(|k| k.unlinked())) || (!content && counted)
     }
 
     /// Whether `node` is a choice input's copy (`copy`, `copyWithState`):
