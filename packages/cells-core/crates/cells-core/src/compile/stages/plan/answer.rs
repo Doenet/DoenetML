@@ -4210,6 +4210,7 @@ impl<'a> Planning<'a> {
                 let v = (self.rd).plan_value(&mut self.ar, t, a, "credit", nodes, None)?;
                 if let Some(&at) = els.iter().find(|&&el| d.attr_peek(el, "credit").is_some()) {
                     self.rd.warn_credit_of_blank(&mut self.ar, t, at, &v);
+                    crate::compile::diagnostics::credit_out_of_range(&mut self.ar, d, at);
                 }
                 v
             }

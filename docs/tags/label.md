@@ -55,13 +55,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "for=\"$a\""'
             - 'after the load: unexpected warning doenet-w0024 at "<label for=\"$a\">Speed <m>v</m></label>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the label, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "for=\"$a\""'
-            - 'after the load: unexpected warning doenet-w0024 at "<label for=\"$a\">Speed <m>v</m></label>"'
 ```
 
 ```yaml case

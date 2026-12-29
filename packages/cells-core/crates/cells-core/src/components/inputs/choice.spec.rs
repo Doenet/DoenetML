@@ -22,6 +22,7 @@ spec! {
         expect { "a.selected" = 0, "b.selected" = 1 }
         request { "ci.selectedIndex" = 1 }
         expect { "a.selected" = 1, "b.selected" = 0 }
+        diagnostics["doenet-e0111", "doenet-e0111"]
     }
 
     case "its text follows what it shows" {

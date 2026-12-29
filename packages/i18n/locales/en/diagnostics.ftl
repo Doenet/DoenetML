@@ -3520,6 +3520,12 @@ for-answer-not-an-answer = `forAnswer` names a `<{ $componentType }>`, not an `<
 # A `credit` written as text that is no number (`credit="abc"`), which
 # counts as 0. $value is what is written and $componentType the tag (`award`,
 # `choice`); both stay in English.
+# A `credit` written as a number below 0 or above 1 (`credit="2"`), which
+# counts as the nearer of 0 and 1. $value is what is written,
+# $componentType the tag (`award`, `choice`), both in English, and $credit
+# the credit it counts as (0 or 1).
+credit-out-of-range = The `credit` `{ $value }` is not from 0 to 1, so this `<{ $componentType }>` gives credit { $credit }. Write a number from 0 to 1.
+
 credit-not-a-number = The `credit` `{ $value }` is not a number, so this `<{ $componentType }>` gives no credit. Write a number from 0 to 1.
 
 # `aggregateScores="false"` on a container with `sectionWideCheckWork`, which
@@ -4175,7 +4181,7 @@ attribute-default-while-unusable =
     }
 
 choice-input-preselect-names-none =
-    `preselectChoice` names no choice, so nothing starts chosen.
+    `preselectChoice` names no choice, so it is read as not written and nothing starts chosen.
 
 # $text is the math as written. An operator with nothing on one side, such as
 # `2+`; `()` is how a blank is written on purpose.

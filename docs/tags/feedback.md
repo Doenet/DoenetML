@@ -1190,14 +1190,6 @@ expectedFailures:
             - "after step 2 (submit): shows"
             - "after step 4 (submit): shows"
             - 'no error at "credit=\"-1\""'
-    cells:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - 'no error at "credit=\"-1\""'
 ```
 
 ```yaml case

@@ -2499,7 +2499,8 @@ impl<'a> Planning<'a> {
 
     /// A diagnostic at `<label>` `node` whose `for` is `p` when what it
     /// names takes no label from it (#4128): an answer whose inputs are
-    /// written in it, a warning (`doenet-w0024`: name the input), or
+    /// written in it (`doenet-w0024`: name the input), an error at `for`
+    /// for one and a warning for several, or
     /// anything that is neither an input nor an answer, an error at `for`
     /// (`doenet-w0026`, #5234). A `for` in a graph is
     /// linted apart (`doenet-w0021`); one naming nothing is its
@@ -2518,14 +2519,26 @@ impl<'a> Planning<'a> {
         }
         if ty.def().machinery == Some(crate::components::Machinery::Answer) {
             // An input written in it, not the one it makes itself.
-            let written = row.children.iter().any(|c| match *c {
-                Child::Elem(x) => {
-                    let child = self.rd.referent_row(rt, x);
-                    child.component_type.is_input() && child.node != NodeId::NONE
-                }
-                _ => false,
-            });
-            if written {
+            let written = (row.children.iter())
+                .filter(|c| match **c {
+                    Child::Elem(x) => {
+                        let child = self.rd.referent_row(rt, x);
+                        child.component_type.is_input() && child.node != NodeId::NONE
+                    }
+                    _ => false,
+                })
+                .count();
+            // One written input: the `for` can't be used, an error at it
+            // (#5234); several, it names none of them, a warning.
+            if written == 1 {
+                crate::compile::diagnostics::error_at_attr(
+                    &mut self.ar,
+                    node,
+                    "for",
+                    "doenet-w0024",
+                    "The `for` attribute on `<label>` references an `<answer>` with explicitly authored inputs; reference the input directly.",
+                );
+            } else if written > 1 {
                 self.ar.warn(
                     node,
                     "doenet-w0024",

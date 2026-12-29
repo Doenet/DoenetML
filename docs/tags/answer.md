@@ -6920,18 +6920,6 @@ expectedFailures:
             - "after step 10 (submit): shows"
             - 'no error at "credit=\"2\""'
             - 'no error at "credit=\"-1\""'
-    cells:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 10 (submit): shows"
-            - 'no error at "credit=\"2\""'
-            - 'no error at "credit=\"-1\""'
 ```
 
 ```yaml case
@@ -7466,11 +7454,6 @@ steps:
               mj2: { correctness: partial }
 expectedFailures:
     js:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - 'no error at "credit=\"2\""'
-    cells:
         ref: "#5284"
         reason: "no error at a credit out of range"
         fails:

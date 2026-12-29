@@ -287,6 +287,50 @@ pub(in crate::compile) fn error_at_attr(
     ar.report(d);
 }
 
+/// A credit out of range: written as a number below 0 or above 1.
+pub(crate) const CREDIT_OUT_OF_RANGE: &str = "doenet-e0111";
+
+/// The error at the `credit` of `node`, a `<tag>`, when it is written as a
+/// number below 0 or above 1: it counts as the nearer of 0 and 1
+/// (DIAGNOSTICS-2.8, #5289). Reported once per node.
+pub(in crate::compile) fn credit_out_of_range(
+    ar: &mut crate::compile::read::Arenas,
+    d: &crate::dast::Dast,
+    node: NodeId,
+) {
+    let Some(a) = d.attr_peek(node, "credit") else {
+        return;
+    };
+    let text: Option<String> = d
+        .attr_children(a)
+        .iter()
+        .map(|&n| (d.kind(n) == crate::dast::NodeKind::Text).then(|| d.str(n)))
+        .collect();
+    let Some(text) = text else { return };
+    let value = text.trim().to_string();
+    let Ok(x) = value.parse::<f64>() else { return };
+    if (0.0..=1.0).contains(&x) || x.is_nan() {
+        return;
+    }
+    let tag = d.str(node).to_string();
+    let counts = if x > 1.0 { "1" } else { "0" };
+    let mut error = Diagnostic::warning(
+        CREDIT_OUT_OF_RANGE,
+        Some(node),
+        format!(
+            "The `credit` `{value}` is not from 0 to 1, so this `<{tag}>` gives credit {counts}. Write a number from 0 to 1."
+        ),
+    );
+    error.kind = Kind::Error;
+    error.attribute = Some("credit".to_string());
+    error.args = texts(vec![
+        ("value", value),
+        ("componentType", tag),
+        ("credit", counts.to_string()),
+    ]);
+    ar.report(error);
+}
+
 /// The warning at the `credit` of `at`, a `<tag>`, whose `value` is no number.
 pub(in crate::compile) fn credit_not_a_number(
     at: NodeId,
