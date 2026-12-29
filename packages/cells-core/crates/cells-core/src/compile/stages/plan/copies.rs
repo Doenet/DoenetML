@@ -358,6 +358,17 @@ impl<'a> Planning<'a> {
             // math copied from a point holds them, as one copied from its
             // `coords` (#5001).
             let of_point = self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point);
+            // So does one copied from an input, of the value the reader
+            // gave it (REFERENCES-1.1, #3694).
+            let of_input = (self.ar.refs[p.index()].prop)
+                .is_none_or(|rp| rp.of.default_sel() == Some(rp.sel))
+                && self.ar.refs[p.index()].entries.is_empty()
+                && self
+                    .rd
+                    .ref_target_type(&self.ar, t, p)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|ty| ty.response().is_some());
             if scalar.is_none()
                 && matches!(
                     component_type.def().extend_value,
@@ -367,7 +378,8 @@ impl<'a> Planning<'a> {
                     || !self.names_a_component(p)
                     || self.names_collected(p)
                     || of_value
-                    || of_point)
+                    || of_point
+                    || of_input)
                 && let Some(expr) = component_type.prop_index("expr")
                 && let Some(value) = component_type.prop_index("value")
             {

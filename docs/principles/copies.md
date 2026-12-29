@@ -1053,16 +1053,6 @@ expectedFailures:
         fails:
             - 'after step 1 (choose): p shows'
             - 'after step 2 (reload): p shows'
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is refused, and so are the copies of the input, and nothing can be chosen"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$ci\"/>"'
-            - "after step 1 (choose): p shows \"( 1, 1 )|⟦cells-unsupported⟧\", expected \"(1, 1)|(1, 1)\""
-            - "after step 1 (choose): unexpected error cells-unsupported at \"<math copy=\\\"$ci\\\"/>\""
-            - "after step 2 (reload): p shows \"( 1, 1 )|⟦cells-unsupported⟧\", expected \"(1, 1)|(1, 1)\""
-            - "after step 2 (reload): unexpected error cells-unsupported at \"<math copy=\\\"$ci\\\"/>\""
 ```
 
 ```yaml case
