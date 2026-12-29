@@ -2542,6 +2542,14 @@ impl Outlining<'_> {
                                     .elems
                                     .iter()
                                     .any(|r| r.node != NodeId::NONE)
+                                    // Or a reference alone in each
+                                    // iteration (`$x` of a list, #3853).
+                                    || whole && {
+                                        let kids = &self.outlined(template).children;
+                                        let mut held = kids.iter().filter(|c| !matches!(c,
+                                            Child::Text(id) if d.strings.get(*id).trim().is_empty()));
+                                        matches!((held.next(), held.next()), (Some(Child::Macro(_)), None))
+                                    }
                                     // Or a sequence of a computed length,
                                     // whose items it makes itself.
                                     || whole && {
