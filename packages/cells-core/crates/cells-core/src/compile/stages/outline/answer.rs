@@ -1157,10 +1157,15 @@ impl Outlining<'_> {
                     }
                     continue;
                 }
+                // One with no value that says what an answer records of
+                // it (a polygon's `responseText`, #3680).
+                let response_text = el.component_type.prop_index("responseText");
+                let polygon = response_text.is_some();
                 if el.written() == NodeId::NONE
                     || el.component_type.structure_kind().is_some()
                     || (el.component_type.default_prop().is_none()
-                        && !el.component_type.shows_equation())
+                        && !el.component_type.shows_equation()
+                        && !polygon)
                 {
                     continue;
                 }
@@ -1169,7 +1174,12 @@ impl Outlining<'_> {
                 let p = self.ar.push_ref(RefPlan::made(
                     0,
                     vec![Step::Elem(x)],
-                    None,
+                    response_text.map(|at| {
+                        RefProp::of(
+                            el.component_type,
+                            crate::components::PropSel::At(crate::components::PropAt::Position(at)),
+                        )
+                    }),
                     RefDisplay::Spelled(format!("(the <{tag}> it considers a response)").into()),
                 ));
                 if let Some(key) = self.rd().considered_key(&self.ar, t, p) {

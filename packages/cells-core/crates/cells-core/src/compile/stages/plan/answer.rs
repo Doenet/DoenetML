@@ -4237,7 +4237,10 @@ impl<'a> Planning<'a> {
                                     self.rd.static_target(&self.ar, t, p) == Some((t, x))
                                 }))
                             && (row.component_type.default_prop().is_some()
-                                || row.component_type.shows_equation())
+                                || row.component_type.shows_equation()
+                                // What an answer records of one with no
+                                // value (a polygon's, #3680).
+                                || row.component_type.prop_index("responseText").is_some())
                     }) => {}
                 _ => return Err(refused()),
             }

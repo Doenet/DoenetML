@@ -62,6 +62,11 @@ component! {
         // 0137, amended); read by a reference to one whole or to its
         // third coordinate, never planned in the plane.
         inSpace: by_planner { unnamed },
+        // What an answer records of it, written in a
+        // `<considerAsResponses>`: the empty text, or the blank while a
+        // vertex is missing (TYPES-2.2, as the current core records a
+        // component with no value, #3680); absent anywhere else.
+        responseText: by_planner { private, text },
     }
     combined_props {
         center: [cx, cy],
@@ -379,10 +384,50 @@ pub(super) fn plan_vertices(
         };
         wiring.set_planned([(ports.perimeter, perimeter), (ports.area, area)]);
     }
+    if component_type == ComponentType::Polygon {
+        let text = if ctx.within(|ty| ty == ComponentType::ConsiderAsResponses) {
+            response_text(ctx, &mut wiring, &vertex_ports)
+        } else {
+            Wire::absent()
+        };
+        wiring.set_planned([(ports.responseText, text)]);
+    }
     let (num_dimensions, points_in_space) = Space::wires(space);
     wiring.set_planned([(dims.0, num_dimensions), (dims.1, points_in_space)]);
     wiring.set_list(points);
     Ok(wiring)
+}
+
+/// A polygon's `responseText`: the empty text, or the missing text while
+/// any of `vertices` is blank (a coordinate NaN).
+fn response_text(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    vertices: &[[Port; 2]],
+) -> Wire {
+    let empty = Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))).into();
+    let mut any: Option<Port> = None;
+    for &[x, _] in vertices {
+        let zero = wiring.hidden(Source::constant(0.0));
+        let one = wiring.hidden(Source::constant(1.0));
+        let none = wiring.hidden(Source::computed(OpSpec::Mul, vec![x, zero]));
+        let blank = wiring.hidden(Source::computed(OpSpec::NanTo, vec![none, one]));
+        any = Some(match any {
+            None => blank,
+            Some(a) => wiring.hidden(Source::computed(OpSpec::Max, vec![a, blank])),
+        });
+    }
+    let Some(any) = any else {
+        return empty;
+    };
+    let one = wiring.hidden(Source::constant(1.0));
+    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![any, one]));
+    let empty = wiring.hidden_wire(empty);
+    let missing = wiring.hidden(Source::Leaf(Leaf::missing_text()));
+    Wire::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![pick, empty, missing],
+    )
 }
 
 /// Whether `rotateAround` names a point: as a flag (bare, or `true`) or as
