@@ -1,8 +1,9 @@
 # math-expressions: what DoenetML still needs
 
 **For:** maintainers of [`Doenet/math-expressions`](https://github.com/Doenet/math-expressions)
-**Against:** `math-expressions@3.0.0-alpha.1` as published to npm, which is what `packages/math`
-depends on. (It was a pinned `vendor/math-expressions` submodule revision until the package was
+**Against:** `math-expressions@3.0.0-alpha.1` as published to npm. `packages/math` depends on
+`3.0.0-alpha.2`, which changes only how certified digits are computed, so the entries weren't
+checked again. (It was a pinned `vendor/math-expressions` submodule revision until the package was
 published; entries checked before that name the revision they were checked against.)
 
 This is the ledger the seam refers to: where the Rust engine diverges from the shape the package's
