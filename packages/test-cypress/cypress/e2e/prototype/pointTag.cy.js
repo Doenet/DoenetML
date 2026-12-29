@@ -295,4 +295,18 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
         releaseInGraph("#g", [6, 2]);
         cy.get("#p").should("contain.text", "(6,2)");
     });
+
+    it("one drag of a sorted point past its neighbor keeps moving the point it started on (#3346, #4314)", () => {
+        loadPrototype(`
+    <setup><point name="A">(1,1)</point><point name="B">(3,1)</point><sort name="s" sortByComponent="1">$A $B</sort></setup>
+    <graph name="g"><point name="P" extend="$s[1]"/></graph>
+    <p name="p">$A $B</p>
+    `);
+        cy.get("#p").should("contain.text", "(1,1) (3,1)");
+
+        // One drag, press to release, whose middle passes B: its moves name
+        // the drag, so the sort keeps P on A until it is let go.
+        dragInGraph("#g", [1, 1], [6, 5]);
+        cy.get("#p").should("contain.text", "(6,5) (3,1)");
+    });
 });

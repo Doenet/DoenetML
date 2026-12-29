@@ -132,6 +132,18 @@ function viewerReply(result: Update): ViewerReply {
 /** What became of the state a load was to restore (`stateRestore`). */
 type RestoreOutcome = "none" | "restored" | StateRefusal;
 
+/** Whether a renderer action is a move of a drag that hasn't ended: its
+ * `args.drag` names the drag, without `end` (ADR 0120 A20). */
+export function isMidDrag(action: { args?: Record<string, any> }): boolean {
+    const drag = action.args?.drag;
+    return (
+        typeof drag === "object" &&
+        drag !== null &&
+        typeof drag.id === "number" &&
+        drag.end !== true
+    );
+}
+
 export class CellsCoreWorker implements DoenetCoreWorker {
     _cells = new CellsSession();
     /** How long each component is on screen, sent as the current core's
@@ -556,8 +568,13 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 });
             }
             const submitted = this._recordSubmissions(result);
-            this._afterTick(submitted);
-            if (current()) {
+            // A move of a reader's drag still under way (ADR 0120 A20: its
+            // args name the drag, without `end`): no state report and no
+            // event, as the current core skips them for a transient move.
+            // The drag's end reports its state and records one event.
+            const midDrag = isMidDrag(action);
+            if (!midDrag || submitted) this._afterTick(submitted);
+            if (current() && !midDrag) {
                 const event =
                     actionEvent(action) ??
                     (this._cells.bridge

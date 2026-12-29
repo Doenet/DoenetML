@@ -1562,6 +1562,30 @@ describe("events for a host", () => {
         ]);
     });
 
+    it("records one event for a drag its moves name, at its end (ADR 0120 A20)", async () => {
+        const { worker, id, parsed } = await recording(
+            `<graph><point name="P">(1,2)</point></graph><p name="p">$P</p>`,
+        );
+        const move = (x: number, y: number, drag: object) =>
+            worker.dispatchAction({
+                component: "point",
+                actionName: "move",
+                componentIdx: id("point"),
+                args: { x, y, drag },
+            });
+        await move(2, 3, { id: 7 });
+        await move(3, 4, { id: 7 });
+        expect(parsed(), "no event while the drag is under way").toEqual([]);
+        await move(3, 4, { id: 7, end: true });
+        expect(parsed()).toMatchObject([
+            {
+                verb: "interacted",
+                object: { componentIdx: id("point"), componentType: "point" },
+                result: { x: 3, y: 4 },
+            },
+        ]);
+    });
+
     it("routes a video's player actions, changing nothing, and records the JavaScript core's events for them", async () => {
         const { worker, id, parsed } = await recording(
             `<video name="v" youtube="tJ4ypc5L6uU" />`,
