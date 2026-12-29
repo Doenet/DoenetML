@@ -3686,6 +3686,10 @@ makes, why an extend can't change it, and what to write instead.
   a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
   its extend are an error, which suggests a new tag holding the reference (`<math>$m+1</math>`) or a
   `copy`.
+- **An `<angle>`'s measure is what it holds:** `radians` or `degrees` on its extend is an error at the
+  attribute, whatever its value, even the source's; the message suggests `inDegrees`, which changes how
+  the measure is shown, or a `copy`, a new angle (`angle.extend`; decided on #3250). This is for angles
+  only: a coordinate on an extend of a `<point>`, and the like, replace the source's (REFERENCES-1.5).
 - **A starting value on an extend of an input is ignored**, with a warning at the attribute: the
   extend holds what its source holds. Starting values are `prefill`, `prefillLatex` and
   `bindValueTo`, a `<slider>`'s `initialValue` and a `<choiceInput>`'s `preselectChoice`. An input
@@ -3743,6 +3747,7 @@ in every branch.
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>` | shows `[answer] [answer]` |
 | `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>` | shows `a`, then an error box; an error at the extend (today `e0061`) |
 | `<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>` | shows `1`, an error box, then `＿`; an error at `type="math"` (today `e0056`) |
+| `<angle name="a" radians="pi/3"/><angle extend="$a" degrees="30"/>` | shows `π/3`, then an error box; an error at `degrees="30"` |
 
 **Exceptions.** What a copy may change instead: COPIES-1.12. An attribute no tag has: DIAGNOSTICS-2.8.
 
@@ -3758,7 +3763,8 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
 `type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
-source's), #4132 (the JavaScript core: an extended solution or collapsible section shares its
+source's), #5635 (both cores: a measure on an
+extend of an `<angle>` is no error), #4132 (the JavaScript core: an extended solution or collapsible section shares its
 source's `open`), #5425 (the JavaScript core: a `sortByProp` written with a reference on a
 `<sort>`'s extend has its error at the attribute), #4827 (the JavaScript core takes a slider's and a
 choice input's starting value written on an extend, and gives no warning at one on any input), #2825
