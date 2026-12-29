@@ -291,6 +291,8 @@ expect:
         g: { width: 70px }
     references:
         - { ref: $g.size, value: tiny }
+    diagnostics:
+        - { level: info, marks: 'width="$w"' }
 steps:
     - do: typeMath
       name: w

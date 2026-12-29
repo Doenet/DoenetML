@@ -80,3 +80,17 @@ fn an_empty_list_takes_part_in_the_type_an_operator_compares() {
         assert_eq!(shown(src), (expected.to_string(), vec![]), "{src}");
     }
 }
+
+/// A copy of a list that writes no `type` has its source's, and reads the
+/// entries written in it with that type, as an extend does (COPIES-1.9,
+/// #4964).
+#[test]
+fn a_copy_of_a_list_takes_the_type_written_on_its_source() {
+    for kind in ["copy", "copyWithState", "extend"] {
+        let (shows, codes) = shown(&format!(
+            r#"<setup><list name="m" type="math">1</list><list name="n" type="number">1</list><list name="t" type="text">a</list></setup><list {kind}="$m"><point>(3,4)</point></list>|<list {kind}="$n"><math>3/4</math></list>|<list {kind}="$t"><number>3</number></list>"#
+        ));
+        assert_eq!(shows, "1, (3, 4)|1, 0.75|a, 3", "{kind}");
+        assert!(codes.is_empty(), "{kind}: {codes:?}");
+    }
+}

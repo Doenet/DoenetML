@@ -224,11 +224,11 @@ expectedFailures:
 
 ### legend.unpaired-labels: a label with no style left to take isn't drawn, with a warning at it
 
-**Statement.** A label for which the graph has no style left to take (more labels than styles, a
-graph with no objects, or a `forObject` naming an object the graph doesn't draw) isn't drawn, with a
-warning at the label (DIAGNOSTICS-2.1). When the
-objects come from a value that can change (a repeat over an input), so that the label may pair
-later, it is an info instead (DIAGNOSTICS-2.2), and the label is drawn once it pairs.
+**Statement.** A label for which the graph has no style left to take (more labels than styles, or a graph
+with no objects) isn't drawn, with a
+warning at the label (DIAGNOSTICS-2.1). When the objects come from a value that can change (a repeat
+over an input), so that the label may pair or not, it is an info instead, at load (DIAGNOSTICS-2.9),
+and the label is drawn while it pairs.
 
 ```yaml case
 name: labels past the objects aren't drawn, with a warning at each
@@ -255,7 +255,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a label with no object to pair with yet is an info, and is drawn once it pairs
+name: a label with no object to pair with yet is an info, which stays, and is drawn once it pairs
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <mathInput name="n" prefill="1"/>
@@ -272,6 +272,8 @@ expect:
                 - { swatch: line, label: a }
     diagnostics:
         - { level: info, marks: "<label>b</label>" }
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: '<label>a</label>' }
 steps:
     - do: typeMath
       name: n
@@ -287,12 +289,16 @@ expectedFailures:
         ref: "#4081"
         reason: "no info"
         fails:
-            - 'after the load: no info at "<label>b</label>"'
+            - 'no info at "<label>b</label>"'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "<label>a</label>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info: whether the label pairs follows an input's value, and a diagnostic is decided at load for every value"
+        ref: "#4081, #3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "<label>b</label>"'
+            - 'no info at "<label>b</label>"'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "<label>a</label>"'
 ```
 
 ```yaml case
@@ -310,6 +316,12 @@ expect:
         lg:
             entries:
                 - { swatch: line, label: hi }
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: '<label>hi</label>' }
+        - { level: info, marks: '<label><m>\int_a^b f(x) \,dx</m> is it!</label>' }
+        - { level: info, marks: '<label>only this</label>' }
+        - { level: info, marks: '<label><m>x^2</m></label>' }
 steps:
     - do: typeMath
       name: n
@@ -348,6 +360,25 @@ steps:
               lg:
                   entries:
                       - { swatch: line, label: hi }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "<label>hi</label>"'
+            - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
+            - 'no info at "<label>only this</label>"'
+            - 'no info at "<label><m>x^2</m></label>"'
+    cells:
+        ref: "#3798, #4081"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "<label>hi</label>"'
+            - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
+            - 'no info at "<label>only this</label>"'
+            - 'no info at "<label><m>x^2</m></label>"'
 ```
 
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
@@ -403,9 +434,8 @@ expect:
 
 **Statement.** A `<label>` in a legend with `forObject` takes the style of the object it names,
 wherever it is written in the legend; the other labels take the styles left, in order. A label
-whose `forObject` names an object the legend's graph doesn't draw (one drawn only in another
-graph) has no style to take: it isn't drawn, with a warning at the label, as
-`legend.unpaired-labels` says.
+whose `forObject` names an object the legend's graph doesn't have (one drawn only in another
+graph) has no style to take: it isn't drawn, with an error at `forObject` (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: forObject chooses the object
@@ -444,7 +474,7 @@ expect:
 
 ```yaml case
 principle: legend.unpaired-labels
-name: forObject naming an object drawn only in another graph isn't drawn, with a warning at the label
+name: forObject naming an object drawn only in another graph isn't drawn, with an error at forObject
 doenetML: |
     <graph><point name="P">(1,2)</point></graph>
     <graph>
@@ -454,13 +484,19 @@ doenetML: |
 expect:
     renders: { lg: { entries: [] } }
     diagnostics:
-        - { level: warning, marks: <label forObject="$P">elsewhere</label> }
+        - { level: error, marks: 'forObject="$P"' }
 expectedFailures:
     js:
-        ref: "#4707"
-        reason: "the label isn't drawn, with no warning"
+        ref: "#5234, #4707"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
+            - 'after the load: no error at "forObject=\"$P\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the label"
+        fails:
+            - 'after the load: no error at "forObject=\"$P\""'
+            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$P\">elsewhere</label>"'
 ```
 
 ## Placement
@@ -471,8 +507,8 @@ expectedFailures:
 `upperLeft`, `lowerRight` or `lowerLeft`; the keyword is read without case (ATTRIBUTES-1.1), may
 come from a reference, which it follows (ATTRIBUTES-1.2), and is a property of the legend
 (PROPERTIES-2.1). A reference that is blank for now (a text input left empty) is read as not
-written: the legend is drawn upper right, with an info at `position` while it is blank, which goes
-once it has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9), as for a line's `labelPosition`
+written: the legend is drawn upper right, with an info at `position`, at load, which stays once it
+has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9), as for a line's `labelPosition`
 (line.label-position). With `boxed`, it is drawn in an opaque box; without it, over the graph.
 
 ```yaml case
@@ -512,6 +548,8 @@ doenetML: |
 expect:
     renders:
         lg: { position: upperleft }
+    diagnostics:
+        - { level: info, marks: 'position="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -519,10 +557,21 @@ steps:
       expect:
           renders:
               lg: { position: lowerright }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "position=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case
-name: a corner from an empty input is read as not written, with an info until it has a value
+name: a corner from an empty input is read as not written, with an info, which stays once it has a value
 principle: [legend.position, DIAGNOSTICS-2.8]
 doenetML: |
     <textInput name="ti"/>
@@ -551,14 +600,13 @@ expectedFailures:
         ref: "#4210"
         reason: "an info at the whole legend, not at the attribute, which stays once the input has a value"
         fails:
-            - 'after the load: no info at "position=\"$ti\""'
-            - 'after the load: unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
-            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
+            - 'no info at "position=\"$ti\""'
+            - 'unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\"><label>a</label></legend>"'
     cells:
-        ref: "#4210, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while the reference is blank"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "position=\"$ti\""'
+            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case
@@ -592,7 +640,8 @@ expectedFailures:
 ### legend.children: a legend holds labels; anything else in it isn't drawn, with a warning
 
 **Statement.** A legend draws only its `<label>`s. Other content written in it (text, a point)
-isn't drawn, in the legend or in the graph, with a warning at the legend: an exception, in
+isn't drawn, in the legend or in the graph, with a warning at the tag, or at the legend for text: an
+exception, in
 DIAGNOSTICS-2.1, to its rule that a misplaced tag that means something on its own is still drawn.
 
 ```yaml case
@@ -610,12 +659,25 @@ expect:
                 - { label: a }
     diagnostics:
         - { level: warning, marks: '<legend name="lg">text<point>(1,2)</point><label>a</label></legend>' }
+        - { level: warning, marks: '<point>(1,2)</point>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
 ```
 
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning
 
 **Statement.** A legend is a child of a graph. Written anywhere else, it isn't drawn, with a
-warning at the legend: a parent that doesn't take a child warns of it (DIAGNOSTICS-2.1).
+warning at the legend: a parent that doesn't take a child warns of it (DIAGNOSTICS-2.1), whether or not a
+reference to it puts it in a graph. One in a `<setup>` gives none, as a `<label>` there.
 
 ```yaml case
 name: a legend outside a graph isn't drawn, with a warning
@@ -626,6 +688,20 @@ expect:
     shows: "a"
     diagnostics:
         - { level: warning, marks: "<legend><label>b</label></legend>" }
+```
+
+```yaml case
+name: a legend in a setup gives no warning, and one anywhere else outside a graph does, whether or not a reference puts it in one
+doenetML: |
+    <setup><legend name="a"><label>b</label></legend></setup><graph><point>(1,2)</point>$a</graph>
+    <section><legend name="c"><label>d</label></legend></section><graph><point>(1,2)</point>$c</graph>
+expect: { diagnostics: [{ level: warning, marks: '<legend name="c"><label>d</label></legend>' }] }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "no warning at a legend in a section"
+        fails:
+            - 'after the load: no warning at "<legend name=\"c\"><label>d</label></legend>"'
 ```
 
 ## Open items

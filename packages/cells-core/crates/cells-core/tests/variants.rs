@@ -594,11 +594,71 @@ fn a_selection_in_error_adds_no_variants() {
     for bad in [
         r#"<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>"#,
         r#"<selectRandomNumbers numToSelect="0"/>"#,
+        // Parameters it can't draw from: an error at the attribute that
+        // boxes nothing.
+        r#"<selectRandomNumbers type="gaussian" standardDeviation="-1"/>"#,
     ] {
         assert_eq!(
             count(&format!("{bad}<p><select>u v w</select></p>")),
             3,
             "{bad}"
         );
+    }
+}
+
+#[test]
+fn a_shuffle_of_items_written_as_text_is_counted() {
+    // #5068: as many items as its text's pieces, as a list's text splits.
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    assert_eq!(count(r#"<shuffle type="math">a b c</shuffle>"#), 6);
+    assert_eq!(count(r#"<shuffle type="text">a, b c, d</shuffle>"#), 6);
+    assert_eq!(count(r#"<shuffle type="math">(1,2) (3,4)</shuffle>"#), 2);
+    // Each order of a variant is one of them, and they are all drawn.
+    let orders: HashSet<String> = (1..=6)
+        .map(|v| {
+            let src = r#"<p name="p"><shuffle type="number">1 2 3</shuffle></p>"#;
+            text(&load_variant(src, v as f64), "p")
+        })
+        .collect();
+    assert_eq!(orders.len(), 6, "{orders:?}");
+}
+
+#[test]
+fn a_selection_finds_its_one_valid_combination() {
+    // #4636: though most of the combinations are left out, the one left
+    // is drawn in every variant, from a sequence, of primes and of letters.
+    for (src, shows) in [
+        (
+            r#"<selectFromSequence from="1" to="3" numToSelect="2" excludeCombinations="(1 2) (1 3) (2 1) (3 1) (3 2)"/>"#,
+            "2, 3",
+        ),
+        (
+            r#"<selectPrimeNumbers numToSelect="2" to="5" excludeCombinations="(2 3) (2 5) (3 2) (5 2) (3 5)"/>"#,
+            "5, 3",
+        ),
+        (
+            r#"<selectFromSequence type="letters" from="a" to="c" numToSelect="2" excludeCombinations="(a b) (a c) (b a) (c a) (c b)"/>"#,
+            "b, c",
+        ),
+    ] {
+        let doc_src = format!(r#"<variantControl uniqueVariants="false"/><p name="p">{src}</p>"#);
+        for v in 1..=4 {
+            let doc = load_variant(&doc_src, v as f64);
+            assert!(
+                doc.diagnostics()
+                    .iter()
+                    .all(|d| !d.code.starts_with("doenet-e")),
+                "{src}"
+            );
+            assert_eq!(text(&doc, "p"), shows, "{src}, variant {v}");
+        }
     }
 }

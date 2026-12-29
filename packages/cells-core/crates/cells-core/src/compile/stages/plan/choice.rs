@@ -118,6 +118,21 @@ impl<'a> Planning<'a> {
             component_type: own_type,
             ..
         } = *self.rd.own_row(t, e);
+        // A copy with state keeps the picks it copies: one that writes what
+        // decides them would pick again, an error (COPIES-1.3, ADR 0056).
+        let row = self.rd.own_row(t, e);
+        if row.copy == CopyKind::CopyWithState
+            && node != NodeId::NONE
+            && let Some(p) = row.extend
+            && let Some(attr) = ["numToSelect", "withReplacement"]
+                .into_iter()
+                .find(|a| d.attr_peek(node, a).is_some())
+        {
+            return Err(Error::CopyWithStateRedraws {
+                referent: self.ar.ref_display(d, p),
+                attr: attr.into(),
+            });
+        }
         // A conditional following another (a copy of an interface name,
         // #3840): its case is that one's, held at load for a copy. The item
         // of a repeat over content (ADR 0144): its case is the iteration's
@@ -169,12 +184,18 @@ impl<'a> Planning<'a> {
                         wiring.hidden(Source::constant(0.0)),
                         wiring.hidden(Source::constant(1.0)),
                     );
-                    if by.blank {
+                    let shown = if by.blank {
                         // 1 while it names none: what it picks is missing.
                         let none = wiring.hidden(Source::computed(OpSpec::Mul, vec![picked, zero]));
                         Source::computed(OpSpec::NanTo, vec![none, one])
                     } else {
                         Source::computed(OpSpec::NanTo, vec![picked, zero])
+                    };
+                    if by.held {
+                        let shown = wiring.hidden(shown);
+                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(shown))))
+                    } else {
+                        shown
                     }
                 }
                 Some(f) => {

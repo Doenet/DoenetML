@@ -29,7 +29,8 @@ writes, and the declared default for the rest; one written in a `<setup>` shows 
 reference, and its source's value for the rest: the default, the value written on the definition,
 or, for a copy of a copy, the earlier copy's. A value given by a reference changes as what it names
 changes. Copies are independent of each other: an input in one copy is not the input in another.
-`$c.n` reads a copy's attribute `n`, and `$c` shows the copy again, as a reference to any group does
+`$c.n` reads a copy's attribute `n`, and where the module declares no `n` and holds one component,
+that component's property (LISTS-2.4). `$c` shows the copy again, as a reference to any group does
 (REFERENCES-1.2, REFERENCES-1.3). A component declared with the name of one of `<module>`'s own
 attributes (such as `disabled`, `asList`, `isResponse`) is a warning at the declaration: the
 built-in attribute wins, and the declared component keeps its default whatever a copy writes; the
@@ -44,9 +45,20 @@ expect: { shows: "[1 false] [3 true]" }
 ```yaml case
 name: a value given by a reference changes with it
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number><boolean name="b">false</boolean></moduleAttributes><p>[$n $b]</p></module></setup><mathInput name="mi" prefill="2"/><module copy="$m" n="$mi"/>
-expect: { shows: "[2] [2 false]" }
+expect: { shows: "[2] [2 false]", diagnostics: [{ level: info, marks: 'n="$mi"' }] }
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { shows: "[7] [7 false]" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "n=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "n=\"$mi\""'
 ```
 
 ```yaml case
@@ -190,6 +202,8 @@ name: a graph's size and aspectRatio given by a copy follow their inputs
 doenetML: <module name="m"><moduleAttributes><text name="size">medium</text><number name="aspectRatio">1</number></moduleAttributes><graph name="g" size="$size" aspectRatio="$aspectRatio"/></module><textInput name="s" prefill="small"/><mathInput name="ar" prefill="1/2"/><module name="m2" copy="$m" size="$s" aspectRatio="$ar"/>
 expect:
     renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 255px, aspectRatio: 0.5 } }
+    diagnostics:
+        - { level: info, marks: 'aspectRatio="$ar"' }
 steps:
     - do: typeText
       name: s
@@ -201,6 +215,17 @@ steps:
       value: "3/2"
       expect:
           renders: { m.g: { width: 425px, aspectRatio: 1 }, m2.g: { width: 595px, aspectRatio: 1.5 } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "aspectRatio=\"$ar\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "aspectRatio=\"$ar\""'
 ```
 
 ```yaml case
@@ -322,6 +347,8 @@ name: a drag of a module copy's point in each iteration writes to that iteration
 doenetML: <module name="p"><moduleAttributes><point name="vertex">(0,0)</point></moduleAttributes><point name="vertex2" extend="$vertex"/></module><number name="y">3</number><mathInput name="n" prefill="1"/><graph><repeatForSequence length="$n" valueName="v" name="r"><setup><number copy="$v" name="v2"/></setup><module copy="$p" vertex="($v2,$y)" name="p2"/></repeatForSequence></graph>
 expect:
     renders: { "r[1].p2.vertex2": { coords: [1, 3] } }
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -343,6 +370,17 @@ steps:
       expect:
           shows: "(0, 0) -3 [2] [graph]"
           renders: { "r[1].p2.vertex2": { coords: [5, -3] }, "r[2].p2.vertex2": { coords: [9, -3] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -382,11 +420,11 @@ type (PLACEMENT-1.3, ATTRIBUTES-1.1):
   cases);
 - a `<number>` is a number, or an expression that reads as one (`n="$a+1"`); text that isn't one is
   an error at the attribute, with an error box, and the module is made as if the attribute weren't
-  written (DIAGNOSTICS-2.8, DIAGNOSTICS-1.2), as is one written with no value (`n`), which is `true`
-  (ATTRIBUTES-1.1); written empty (`n=""`) it is read as not written, with a warning at the attribute
+  written (DIAGNOSTICS-2.8, DIAGNOSTICS-1.2), as is one written with no value (`n`,
+  ATTRIBUTES-1.1); written empty (`n=""`) it is read as not written, with a warning at the attribute
   (PLACEMENT-1.3, which has the cases);
-- a `<text>` is the text written, with no value (`t`) the text `true`, and written empty (`t=""`) the
-  empty text, with no diagnostic, since an empty text is a value (VALUES-2.4);
+- a `<text>` is the text written, with no value (`t`) an error as for a number, and written empty
+  (`t=""`) the empty text, with no diagnostic, since an empty text is a value (VALUES-2.4);
 - a list, `<list>`, `<list type="number">` or the deprecated `<numberList>` (a warning where it is
   declared), is the list written, which replaces the default, and written empty is the empty list,
   with no diagnostic, since the module can't know whether its content has a use for one;
@@ -407,9 +445,20 @@ steps:
 ```yaml case
 name: a number may be an expression that reads as one, and follows its references
 doenetML: <setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module></setup><mathInput name="a" prefill="2"/><module copy="$m" n="$a+1"/>
-expect: { shows: "[2] [3]" }
+expect: { shows: "[2] [3]", diagnostics: [{ level: info, marks: 'n="$a+1"' }] }
 steps:
     - { do: typeMath, name: a, value: "5", expect: { shows: "[5] [6]" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "n=\"$a+1\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "n=\"$a+1\""'
 ```
 
 ```yaml case

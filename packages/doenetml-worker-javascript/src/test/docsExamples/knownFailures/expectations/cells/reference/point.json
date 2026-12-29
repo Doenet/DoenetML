@@ -1,7 +1,7 @@
 {
     "reference/point.mdx#a1c297c023": {
-        "ref": "#3000, #2985, #4157",
-        "reason": "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors; and the animation can't set a <number> written -4pi, so the point doesn't move",
+        "ref": "#4157",
+        "reason": "the animation can't set a <number> written -4pi, so the point doesn't move",
         "fails": ["after step 2 (wait): renders p: coords is"]
     }
 }

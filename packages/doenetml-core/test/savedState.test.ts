@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     coreKindOfSavedState,
-    savedStateMismatch,
+    snapshotMismatch,
     savedStateOrigin,
 } from "../src/cells/bridge/savedState";
 import { data_format_version } from "../../utils/src";
@@ -71,20 +71,20 @@ describe("saved state's core and release", () => {
             coreKind: "javascript" as const,
             dataFormatVersion: data_format_version,
         };
-        expect(savedStateMismatch(CELLS, cells)).toBeNull();
-        expect(savedStateMismatch(JS, js)).toBeNull();
-        expect(savedStateMismatch(JS, cells)).toBe("otherCore");
-        expect(savedStateMismatch(CELLS, js)).toBe("otherCore");
+        expect(snapshotMismatch(CELLS, cells)).toBeNull();
+        expect(snapshotMismatch(JS, js)).toBeNull();
+        expect(snapshotMismatch(JS, cells)).toBe("otherCore");
+        expect(snapshotMismatch(CELLS, js)).toBe("otherCore");
         expect(
-            savedStateMismatch({ ...CELLS, release: "0.1.0+def" }, cells),
+            snapshotMismatch({ ...CELLS, release: "0.1.0+def" }, cells),
         ).toBe("otherRelease");
         expect(
-            savedStateMismatch({ ...JS, data_format_version: "0.7.0" }, js),
+            snapshotMismatch({ ...JS, data_format_version: "0.7.0" }, js),
         ).toBe("otherFormat");
-        expect(savedStateMismatch("junk", cells)).toBe("notAState");
+        expect(snapshotMismatch("junk", cells)).toBe("notAState");
         // A field the caller leaves out is not compared.
         expect(
-            savedStateMismatch(
+            snapshotMismatch(
                 { ...CELLS, release: "other" },
                 { coreKind: "cells" },
             ),

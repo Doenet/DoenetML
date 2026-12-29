@@ -1766,6 +1766,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
+        | SymKind::NormalizeBy { .. }
         | SymKind::TextListAsMath
         | SymKind::ShownTextAsMath
         | SymKind::EntryAsMath { .. }
@@ -2658,6 +2659,20 @@ fn run_text(
             let word = bezier_controls::word(v(0));
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
+        SymKind::NormalizeBy { expand } => {
+            let text = texts.as_deref().and_then(|t| t.get(v(1))).unwrap_or("none");
+            let level = simplify_level(text).unwrap_or(Simplify::None);
+            // Expanded rather than simplified when both are asked, as a
+            // math whose `simplify` is written (`math::level_post`).
+            let post = match level {
+                Simplify::Full if expand => Post::Expand,
+                level => Post::of_level(level, expand),
+            };
+            out[0] = match handle(v(0)) {
+                Some(h) => post.apply(engine, h).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::DirectionCode => {
             let text = if is_missing(v(0)) {
                 ""
@@ -3026,14 +3041,20 @@ fn run_text(
                 None => f64::NAN,
             };
         }
-        SymKind::OdeLatex { n, kinds } => {
-            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            let latex = crate::sym::ode::Inputs {
+        SymKind::OdeLatex { n, kinds, tagged } => {
+            let mut vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let number = if tagged { vals.pop() } else { None };
+            let mut latex = crate::sym::ode::Inputs {
                 n: n as usize,
                 kinds,
                 vals: &vals,
             }
             .latex(engine);
+            // Numbered, its first line is tagged with its number.
+            if let Some(number) = number.filter(|v| v.is_finite()) {
+                let tag = format!("\\tag{{{}}}", crate::program::texts::js_number_text(number));
+                latex = latex.replacen("\\notag", &tag, 1);
+            }
             out[0] = match texts {
                 Some(t) => t.intern(&latex),
                 None => f64::NAN,

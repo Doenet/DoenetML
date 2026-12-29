@@ -264,7 +264,7 @@ doenetML: |
     <section name="sec3" copy="$sec1" />
     <section name="sec4" copy="$sec2" />
     <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
-expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0" }
+expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: '$sec1.r[1].ans.creditAchieved' }, { level: info, marks: '$sec2.r[1].ans.creditAchieved' }, { level: info, marks: '$sec3.r[1].ans.creditAchieved' }, { level: info, marks: '$sec4.r[1].ans.creditAchieved' }] }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
     - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
@@ -299,6 +299,25 @@ steps:
               - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
               - { ref: "$sec4.r[2].ans.submittedResponse", value: 14 }
               - { ref: "$sec2.r[1].ans.submittedResponse", value: 12 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$sec1.r[1].ans.creditAchieved"'
+            - 'no info at "$sec2.r[1].ans.creditAchieved"'
+            - 'no info at "$sec3.r[1].ans.creditAchieved"'
+            - 'no info at "$sec4.r[1].ans.creditAchieved"'
+    cells:
+        ref: "#3798, #5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$sec1.r[1].ans.creditAchieved"'
+            - 'no info at "$sec2.r[1].ans.creditAchieved"'
+            - 'no info at "$sec3.r[1].ans.creditAchieved"'
+            - 'no info at "$sec4.r[1].ans.creditAchieved"'
 ```
 
 ```yaml case
@@ -307,7 +326,7 @@ doenetML: |
     <mathInput name="n" prefill="1" />
     <repeatForSequence length="$n" name="r" valueName="v"><answer name="ans">2$v</answer></repeatForSequence>
     <repeatForSequence copy="$r" name="r2" />
-expect: { shows: "[1] [answer] [answer]" }
+expect: { shows: "[1] [answer] [answer]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: r[1].ans
@@ -344,6 +363,17 @@ steps:
           references:
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r2[2].ans.creditAchieved", value: 0 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -354,7 +384,7 @@ doenetML: |
     <section name="sec3" copy="$sec1"/>
     <section name="sec4" copy="$sec2"/>
     <p name="c">$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
-expect: { showsOf: [{ name: c, shows: "0 0 0 0" }] }
+expect: { showsOf: [{ name: c, shows: "0 0 0 0" }], diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: '$sec1.r[1].ans.creditAchieved' }, { level: info, marks: '$sec2.r[1].ans.creditAchieved' }, { level: info, marks: '$sec3.r[1].ans.creditAchieved' }, { level: info, marks: '$sec4.r[1].ans.creditAchieved' }] }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
     - { do: submit, name: "sec1.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 0 0 0" }] } }
@@ -376,10 +406,24 @@ steps:
               - { ref: "$sec3.r[2].ans.creditAchieved", value: 1 }
 expectedFailures:
     js:
-        ref: "#4628"
-        reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
+        ref: "#4628, #3949"
+        reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it; no info at load where a reader could cause it"
         fails:
-            - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
+            - 'after step 12 (reload): $sec4.r[1].ans.submittedResponse is'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$sec1.r[1].ans.creditAchieved"'
+            - 'no info at "$sec2.r[1].ans.creditAchieved"'
+            - 'no info at "$sec3.r[1].ans.creditAchieved"'
+            - 'no info at "$sec4.r[1].ans.creditAchieved"'
+    cells:
+        ref: "#3798, #5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$sec1.r[1].ans.creditAchieved"'
+            - 'no info at "$sec2.r[1].ans.creditAchieved"'
+            - 'no info at "$sec3.r[1].ans.creditAchieved"'
+            - 'no info at "$sec4.r[1].ans.creditAchieved"'
 ```
 
 ```yaml case
@@ -967,19 +1011,6 @@ expectedFailures:
             - 'after the load: p1 shows'
             - 'after step 1 (typeMath): p1 shows'
             - 'after step 2 (reload): p1 shows'
-    cells:
-        ref: "#3794, #3811"
-        reason: "a text copied from an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: no info at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after the load: unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after step 1 (typeMath): p1 shows'
-            - 'after step 1 (typeMath): no info at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after step 2 (reload): p1 shows'
-            - 'after step 2 (reload): no info at "<text copy=\"$r[$n]\">!</text>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<text copy=\"$r[$n]\">!</text>"'
 ```
 
 ```yaml case
@@ -1022,16 +1053,6 @@ expectedFailures:
         fails:
             - 'after step 1 (choose): p shows'
             - 'after step 2 (reload): p shows'
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is refused, and so are the copies of the input, and nothing can be chosen"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$ci\"/>"'
-            - "after step 1 (choose): p shows \"( 1, 1 )|⟦cells-unsupported⟧\", expected \"(1, 1)|(1, 1)\""
-            - "after step 1 (choose): unexpected error cells-unsupported at \"<math copy=\\\"$ci\\\"/>\""
-            - "after step 2 (reload): p shows \"( 1, 1 )|⟦cells-unsupported⟧\", expected \"(1, 1)|(1, 1)\""
-            - "after step 2 (reload): unexpected error cells-unsupported at \"<math copy=\\\"$ci\\\"/>\""
 ```
 
 ```yaml case
@@ -1284,7 +1305,7 @@ doenetML: |
     <mathInput name="n" prefill="0" />
     <graph><repeatForSequence from="1" to="2" name="r"><point name="P">(1,1)</point></repeatForSequence></graph>
     <repeatForSequence length="$n" name="outer"><graph><repeatForSequence copyWithState="$r" name="r2"><point name="Q">(5,5)</point></repeatForSequence></graph></repeatForSequence>
-expect: { shows: "[0] [graph]" }
+expect: { shows: "[0] [graph]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: drag
       name: r[1].P
@@ -1300,19 +1321,23 @@ steps:
               - { ref: "$outer[1].r2[2].P", value: "(1,1)" }
               - { ref: "$outer[1].r2[1].Q", value: "(5,5)" }
 expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
-            - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
-            - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $outer[1].r2[1].P is"
-            - "after step 2 (typeMath): $outer[1].r2[2].P is"
-            - "after step 2 (typeMath): $outer[1].r2[1].Q is"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "ADR 0128, #3798"
+        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences); no info at load where a reader could cause it"
+        fails:
+            - 'after the load: shows'
+            - 'after step 1 (drag): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 2 (typeMath): $outer[1].r2[1].P is'
+            - 'after step 2 (typeMath): $outer[1].r2[2].P is'
+            - 'after step 2 (typeMath): $outer[1].r2[1].Q is'
+            - 'no info at "length=\"$n\""'
+            - 'unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\" name=\"r2\"><point name=\"Q\">(5,5)</point></repeatForSequence>"'
 ```
 
 ```yaml case
@@ -1320,7 +1345,7 @@ name: a copyWithState in an iteration starts from the value when the iteration i
 doenetML: |
     <mathInput name="n" prefill="1" />
     <repeatForSequence valueName="v" length="$n" name="r"><graph><point name="P">(<number copyWithState="$n" />, <number copyWithState="$v" />)</point></graph></repeatForSequence>
-expect: { shows: "[1] [graph]", references: [{ ref: "$r[1].P", value: "(1,1)" }] }
+expect: { shows: "[1] [graph]", references: [{ ref: "$r[1].P", value: "(1,1)" }], diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -1339,6 +1364,17 @@ steps:
           references:
               - { ref: "$r[1].P", value: "(1,1)" }
               - { ref: "$r[3].P", value: "(7,3)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1462,31 +1498,6 @@ steps:
     - { do: drag, name: P, to: [7, 8], expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
     - { do: drag, name: poly, part: 2, to: [2, 2], expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
     - { do: reload, expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
-expectedFailures:
-    cells:
-        ref: "#4439, #2989, #4467"
-        reason: "a copyWithState of an extend of a list starts an entry written as text from what was written, not from what was typed into it; a point has no xs property; and one of an extend of a polygon's vertices is refused with an error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 3 (drag): shows'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 4 (drag): shows'
-            - 'after step 4 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 6 (typeMath): shows'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 7 (drag): shows'
-            - 'after step 7 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 8 (drag): shows'
-            - 'after step 8 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 9 (reload): shows'
-            - 'after step 9 (reload): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
 ```
 
 ```yaml case
@@ -2121,16 +2132,6 @@ expect:
         - { level: error, marks: '<select copyWithState="$s" numToSelect="2"/>', quotes: [numToSelect] }
         - { level: error, marks: '<select copyWithState="$s" numToSelect="$n"/>', quotes: [numToSelect] }
         - { level: error, marks: '<select copyWithState="$s1" withReplacement/>', quotes: [withReplacement] }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a copyWithState of a select takes numToSelect and withReplacement with no error and shows the source's picks"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"3\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"$n\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s1\" withReplacement/>"'
 ```
 
 ```yaml case
@@ -2675,23 +2676,6 @@ expect:
         - { name: zt, shows: "«y1», «y2»|«y1», «y2»|«y1», «y2»|«g1», «g2»|«h1», «h2»|«g1», «g2»|«h1», «h2»" }
 steps:
     - { do: reload, expect: { showsOf: *iterations } }
-expectedFailures:
-    cells:
-        ref: "#5033"
-        reason: "in the copy of the div, a copyWithState with a child of its own, in a repeat, of a paragraph of the div, is refused, so zs and zt show nothing for it"
-        fails:
-            - "after the load (variant 1): zs shows"
-            - "after the load (variant 1): zt shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 1): zs shows"
-            - "after step 1 (reload) (variant 1): zt shows"
-            - 'after step 1 (reload) (variant 1): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after the load (variant 2): zs shows"
-            - "after the load (variant 2): zt shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 2): zs shows"
-            - "after step 1 (reload) (variant 2): zt shows"
-            - 'after step 1 (reload) (variant 2): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
 ```
 
 ```yaml case
@@ -2708,19 +2692,6 @@ expect:
         - { name: s2, shows: "«a» «a»;«z»|«q»|«u»" }
 steps:
     - { do: reload, expect: { showsOf: *shown } }
-expectedFailures:
-    cells:
-        ref: "#5033"
-        reason: "in the copy of the div, a copyWithState with a child of its own, in a <case>, of a paragraph of the div, is refused, so s2 shows an error there"
-        fails:
-            - "after the load (variant 1): s2 shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 1): s2 shows"
-            - 'after step 1 (reload) (variant 1): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after the load (variant 2): s2 shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 2): s2 shows"
-            - 'after step 1 (reload) (variant 2): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
 ```
 
 ```yaml case
@@ -3179,31 +3150,6 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copyWithState of a sampler whose type a text written after it gives shows its draws, which a reload keeps
-principle: [CHOICES-1.1, SAVING-2.1]
-doenetML: |
-    <p name="a"><sampleRandomNumbers name="s" numSamples="2" type="$g.t" mean="1000"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p>
-    <group name="g"><text name="t">gaussian</text></group>
-    <p name="n">$s.numItems <boolean><min>$s</min> > 990 and <max>$s</max> &lt; 1010</boolean></p>
-expect:
-    showsOf: &typed
-        - { name: a, shows: "«a»" }
-        - { name: aw, shows: "«a»" }
-        - { name: n, shows: "2 true" }
-steps:
-    - { do: reload, expect: { showsOf: *typed } }
-expectedFailures:
-    cells:
-        ref: "#5170 (decided 2026-12-28)"
-        reason: "a type written with a reference is refused (e0090), so nothing is drawn and n shows no draws: kept loud for 0.8 (#5170, decided 2026-12-28)"
-        fails:
-            - "after the load: n shows"
-            - 'after the load: unexpected error doenet-e0090 at "type=\"$g.t\""'
-            - "after step 1 (reload): n shows"
-            - 'after step 1 (reload): unexpected error doenet-e0090 at "type=\"$g.t\""'
-```
-
-```yaml case
 name: a copyWithState of a sampler of numbers or of primes whose numSamples is 2.5 shows its three draws
 principle: sampleRandomNumbers.num-samples
 doenetML: |
@@ -3340,10 +3286,21 @@ steps:
 name: a copied group's tag made from a property of a point in it takes the copy's own point, with its display settings; an extend's, the source's
 doenetML: |
     <group name="g"><mathInput name="k" prefill="3"/><point name="Q" displayDigits="$k" hide>(1.23456,2)</point><math extend="$Q.x" name="c"/></group>|<group extend="$g" name="g2"/>|<group copy="$g" name="g3"/>
-expect: { shows: "[3] 1.23|[3] 1.23|[3] 1.23" }
+expect: { shows: "[3] 1.23|[3] 1.23|[3] 1.23", diagnostics: [{ level: info, marks: 'displayDigits="$k"' }] }
 steps:
     - { do: typeMath, name: g.k, value: "5", expect: { shows: "[5] 1.2346|[5] 1.2346|[3] 1.23" } }
     - { do: typeMath, name: g3.k, value: "2", expect: { shows: "[5] 1.2346|[5] 1.2346|[2] 1.2" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
+    cells:
+        ref: "#4419, #3494"
+        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -3396,24 +3353,22 @@ doenetML: |
     <group name="g"><textInput name="sim" prefill="full"/><p><math name="m">x+x</math>|<math extend="$m" simplify="$sim" name="e"/>|<math name="t" simplify="$sim">x+x+x</math></p></group>
     <group name="g2" copy="$g"/>
     <group name="g3" copy="$g2"/>
-expect: { shows: "[full] x+x|2x|3x [full] x+x|2x|3x [full] x+x|2x|3x" }
+expect: { shows: "[full] x+x|2x|3x [full] x+x|2x|3x [full] x+x|2x|3x", diagnostics: [{ level: info, marks: 'simplify="$sim"' }, { level: info, marks: 'simplify="$sim"' }] }
 steps:
     - { do: typeText, name: g.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [full] x+x|2x|3x [full] x+x|2x|3x" } }
     - { do: typeText, name: g2.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x [full] x+x|2x|3x" } }
     - { do: typeText, name: g3.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x" } }
 expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "simplify written as a reference is an error on a math, so those maths show an error box"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$sim\""'
-            - 'after step 1 (typeText): shows'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
-            - 'after step 2 (typeText): shows'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
-            - 'after step 3 (typeText): shows'
-            - 'after step 3 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
+            - 'no info at "simplify=\"$sim\""'
+    cells:
+        ref: "#3010, #5180"
+        reason: "simplify written as a reference is an error on a math, so those maths show an error box; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "simplify=\"$sim\""'
 ```
 
 ```yaml case
@@ -3512,11 +3467,22 @@ doenetML: |
     <setup><collect name="col" componentType="math" from="$src"/></setup>
     <p name="p"><repeatForSequence name="r" from="1" to="2" indexName="i"><math extend="$P.x" simplify/>;<math extend="$col[$i]" simplify/></repeatForSequence></p>
     <p name="q"><repeatForSequence copy="$r"/></p><p name="s"><conditionalContent condition="$show"><repeatForSequence copy="$r"/></conditionalContent></p>
-expect: { showsOf: [{ name: p, shows: "1.235;2.346, 1.235;3.46" }, { name: q, shows: "1.235;2.346, 1.235;3.46" }] }
+expect: { showsOf: [{ name: p, shows: "1.235;2.346, 1.235;3.46" }, { name: q, shows: "1.235;2.346, 1.235;3.46" }], diagnostics: [{ level: info, marks: 'displayDigits="$k"' }, { level: info, marks: 'displayDigits="$k"' }] }
 steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2;2.3, 1.2;3.46" }, { name: q, shows: "1.2;2.3, 1.2;3.46" }] } }
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "1.2;, 1.2;3.46" }, { name: q, shows: "1.2;, 1.2;3.46" }] } }
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -3526,16 +3492,15 @@ doenetML: |
     <setup><list name="l" type="number">1 2 3</list></setup><mathInput name="i" prefill="1"/>
     <p name="p"><math name="m">$l[$i]+x</math></p><p name="q" copy="$p"/><p>$q.m</p>
     <repeatForSequence name="r" from="3" to="5" step="2" valueName="v"><p name="s"><math name="m">$l[$v]+x</math></p><p name="t" copy="$s"/></repeatForSequence>
-expect: { shows: "[1] 1+x 1+x 1+x 3+x 3+x ＿+x ＿+x" }
+expect: { shows: "[1] 1+x 1+x 1+x 3+x 3+x ＿+x ＿+x", diagnostics: [{ level: info, marks: '$l[$i]' }] }
 steps:
     - { do: typeMath, name: i, value: "2", expect: { shows: "[2] 2+x 2+x 2+x 3+x 3+x ＿+x ＿+x" } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index from an input is decided at compile and kept; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'no info at "$l[$i]"'
 ```
 
 ```yaml case
@@ -3610,16 +3575,6 @@ doenetML: |
 expect:
     showsOf: [{ name: T.p, shows: "2 x|2 y" }, { name: U.p, shows: "2 x|2 y" }]
     references: [{ ref: $T.c.simplify, value: full }, { ref: $U.c.simplify, value: full }]
-expectedFailures:
-    cells:
-        ref: "#3010, #4554"
-        reason: "simplify written as a reference is an error on a math, and simplify is no property of one"
-        fails:
-            - 'after the load: T.p shows'
-            - 'after the load: U.p shows'
-            - 'after the load: $T.c.simplify is'
-            - 'after the load: $U.c.simplify is'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s\""'
 ```
 
 ```yaml case
@@ -3672,43 +3627,6 @@ doenetML: |
 expect: { showsOf: [{ name: "B.g.r[2].p", shows: "2 1" }, { name: B.g.cc.p, shows: "no 1" }, { name: B.g.s.p, shows: "a 1" }, { name: "C.g.r[2].p", shows: "2 1" }, { name: C.g.cc.p, shows: "no 1" }, { name: C.g.s.p, shows: "a 1" }, { name: "D.g.r[2].p", shows: "2 1" }, { name: D.g.cc.p, shows: "no 1" }, { name: D.g.s.p, shows: "a 1" }, { name: "E.g.r[2].p", shows: "2 1" }, { name: E.g.cc.p, shows: "no 1" }, { name: E.g.s.p, shows: "a 1" }, { name: "E.h.r[2].p", shows: "2 1" }, { name: E.h.cc.p, shows: "no 1" }, { name: E.h.s.p, shows: "a 1" }, { name: "E.k.r[2].p", shows: "2 1" }, { name: E.k.cc.p, shows: "no 1" }, { name: E.k.s.p, shows: "a 1" }, { name: "U.g.r[2].p", shows: "2 1" }, { name: U.g.cc.p, shows: "no 1" }, { name: U.g.s.p, shows: "a 1" }] }
 steps:
     - { do: setBoolean, name: A.b, value: true, expect: { showsOf: [{ name: "B.g.r[2].p", shows: "2 1" }, { name: B.g.cc.p, shows: "yes 1" }, { name: B.g.s.p, shows: "a 1" }, { name: "C.g.r[2].p", shows: "2 1" }, { name: C.g.cc.p, shows: "yes 1" }, { name: C.g.s.p, shows: "a 1" }, { name: "D.g.r[2].p", shows: "2 1" }, { name: D.g.cc.p, shows: "yes 1" }, { name: D.g.s.p, shows: "a 1" }, { name: "E.g.r[2].p", shows: "2 1" }, { name: E.g.cc.p, shows: "yes 1" }, { name: E.g.s.p, shows: "a 1" }, { name: "E.h.r[2].p", shows: "2 1" }, { name: E.h.cc.p, shows: "yes 1" }, { name: E.h.s.p, shows: "a 1" }, { name: "E.k.r[2].p", shows: "2 1" }, { name: E.k.cc.p, shows: "yes 1" }, { name: E.k.s.p, shows: "a 1" }, { name: "U.g.r[2].p", shows: "2 1" }, { name: U.g.cc.p, shows: "yes 1" }, { name: U.g.s.p, shows: "a 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4953"
-        reason: "in an extend or a copy of a group, a reference in a repeat, a select or a conditional is to the nearest component of its name where the extend or copy is written, and is an error where none is nearest"
-        fails:
-            - 'after the load: D.g.r[2].p shows'
-            - 'after the load: D.g.cc.p shows'
-            - 'after the load: D.g.s.p shows'
-            - 'after the load: E.g.r[2].p shows'
-            - 'after the load: E.g.cc.p shows'
-            - 'after the load: E.g.s.p shows'
-            - 'after the load: E.h.r[2].p shows'
-            - 'after the load: E.h.cc.p shows'
-            - 'after the load: E.h.s.p shows'
-            - 'after the load: E.k.r[2].p shows'
-            - 'after the load: E.k.cc.p shows'
-            - 'after the load: E.k.s.p shows'
-            - 'after the load: U.g.r[2].p shows'
-            - 'after the load: U.g.cc.p shows'
-            - 'after the load: U.g.s.p shows'
-            - 'after step 1 (setBoolean): D.g.r[2].p shows'
-            - 'after step 1 (setBoolean): D.g.cc.p shows'
-            - 'after step 1 (setBoolean): D.g.s.p shows'
-            - 'after step 1 (setBoolean): E.g.r[2].p shows'
-            - 'after step 1 (setBoolean): E.g.cc.p shows'
-            - 'after step 1 (setBoolean): E.g.s.p shows'
-            - 'after step 1 (setBoolean): E.h.r[2].p shows'
-            - 'after step 1 (setBoolean): E.h.cc.p shows'
-            - 'after step 1 (setBoolean): E.h.s.p shows'
-            - 'after step 1 (setBoolean): E.k.r[2].p shows'
-            - 'after step 1 (setBoolean): E.k.cc.p shows'
-            - 'after step 1 (setBoolean): E.k.s.p shows'
-            - 'after step 1 (setBoolean): U.g.r[2].p shows'
-            - 'after step 1 (setBoolean): U.g.cc.p shows'
-            - 'after step 1 (setBoolean): U.g.s.p shows'
-            - "after the load: unexpected error doenet-e0105 at \"$n\""
-            - "after step 1 (setBoolean): unexpected error doenet-e0105 at \"$n\""
 ```
 
 ```yaml case
@@ -4036,13 +3954,16 @@ written in place, which takes a change.
 
 **Exceptions.** A copy of an object's `label`, where the label is a `<label>` tag
 (`<label copy="$ti.label"/>`), has DoenetML to paste: it is a copy of that tag, with its markup, and
-a reference in it keeps its referent (COPIES-1.6).
+a reference in it keeps its referent (COPIES-1.6). So has an entry of a `<collect>`, `$c[1]`, which is
+the component gathered: a copy of it keeps everything its source wrote, `styleNumber`, `simplify` and
+`hide` included (COPIES-1.9).
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy of
-a tag made from a property keeps following it).
+value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy
+of a tag made from a property keeps following it), #5241 (the cells core: a copy of an entry of a
+`<collect>` loses what its source wrote).
 
 **Cases.**
 
@@ -4079,7 +4000,7 @@ expect:
 principle: INHERITANCE-2.3
 name: a copy of a sequence's entry isn't fixed, takes what is typed, and no longer follows the sequence
 doenetML: <mathInput name="from" prefill="1"/><p><sequence name="s" from="$from" to="7" step="2"/></p><mathInput name="a"><number copy="$s[1]"/></mathInput>
-expect: { shows: "[1] 1, 3, 5, 7 [1]" }
+expect: { shows: "[1] 1, 3, 5, 7 [1]", diagnostics: [{ level: info, marks: 'from="$from"' }] }
 steps:
     - do: typeMath
       name: a
@@ -4102,11 +4023,17 @@ steps:
       value: "0"
       expect: { shows: "[0] 0, 2, 4, 6 [2]" }
 expectedFailures:
-    cells:
+    js:
         ref: "#3949"
-        reason: "the info at an index into what an input sets the length of, decided at compile and kept"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "from=\"$from\""'
+    cells:
+        ref: "#3949, #3798"
+        reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing; and none at a from a reader can make invalid"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'unexpected info doenet-i0054 at "<number copy=\"$s[1]\"/>"'
 ```
 
 ```yaml case
@@ -4141,10 +4068,21 @@ doenetML: |
     <setup><point name="P" displayDigits="$k">(1.23456,2)</point><math extend="$P.x" name="c"/><math extend="$mi.value" name="miv"/></setup>
     <p name="p">$c|<math copy="$c"/>|<math copy="$c" displayDigits="5"/></p>
     <p name="q">$miv|<math copy="$miv"/></p>
-expect: { showsOf: [{ name: p, shows: "1.235|1.235|1.2346" }, { name: q, shows: "1.23456789|1.23456789" }] }
+expect: { showsOf: [{ name: p, shows: "1.235|1.235|1.2346" }, { name: q, shows: "1.23456789|1.23456789" }], diagnostics: [{ level: info, marks: 'displayDigits="$k"' }] }
 steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2|1.235|1.2346" }] } }
     - { do: typeMath, name: mi, value: "9.87654321", expect: { showsOf: [{ name: q, shows: "9.87654321|1.23456789" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
+    cells:
+        ref: "#4418, #3494"
+        reason: "a copy of a math made from a property follows the source's rounding; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -4155,16 +4093,20 @@ doenetML: |
     <graph><polygon name="pg" vertices="(1.23456,2.34567) (3,4) (5,6)" displayDigits="$k"/></graph><number name="n" displayDigits="$k">1.23456</number></setup>
     <p name="pn">$n.value</p><setup><collect name="g" componentType="number" from="$pn"/></setup>
     <p name="p">$P.xs|$pg.vertices[1]|<number extend="$g[1]"/>|<number copy="$g[1]"/></p>
-expect: { showsOf: [{ name: p, shows: "1.235, 2.346|(1.235, 2.346)|1.235|1.235" }] }
+expect: { showsOf: [{ name: p, shows: "1.235, 2.346|(1.235, 2.346)|1.235|1.235" }], diagnostics: [{ level: info, marks: 'displayDigits="$k"' }, { level: info, marks: 'displayDigits="$k"' }, { level: info, marks: 'displayDigits="$k"' }] }
 steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2, 2.3|(1.2, 2.3)|1.2|1.235" }] } }
 expectedFailures:
-    cells:
-        ref: "#4419, #4418"
-        reason: "the point's displayDigits from a reference is ignored, and the copy follows the rounding"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
+            - 'no info at "displayDigits=\"$k\""'
+    cells:
+        ref: "#5241, #3494"
+        reason: "the copy of the collected number has the default rounding; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -4306,6 +4248,23 @@ steps:
     - { do: typeMath, name: mi, value: "y+y", expect: { showsOf: [{ name: pg, shows: "2 y" }, { name: v, shows: "2 x" }] } }
 ```
 
+```yaml case
+name: a copy of an entry of a collect keeps everything the entry's source wrote
+principle: COPIES-1.9
+doenetML: |
+    <setup><group name="g"><text styleNumber="3">a</text><text hide>b</text><math simplify styleNumber="2">x+x</math></group></setup>
+    <collect name="c" from="$g" componentType="text"/><collect name="m" from="$g" componentType="math"/>
+    <p name="p">[<text name="t1" copy="$c[1]"/>] [<text name="t2" copy="$c[2]"/>] [<math name="m1" copy="$m[1]"/>]</p>
+    <p name="q">$t1.styleNumber $m1.styleNumber $m1.simplify</p>
+expect: { showsOf: [{ name: p, shows: "[a] [] [2x]" }, { name: q, shows: "3 2 full" }] }
+expectedFailures:
+    cells:
+        ref: "#5241"
+        reason: "the copy has no styleNumber or simplify of its source"
+        fails:
+            - "after the load: q shows"
+```
+
 ### COPIES-1.8: a tag you write with `copy` makes that tag
 
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an
@@ -4386,14 +4345,6 @@ doenetML: |
     <p><list copy="$m"><point>(3,4)</point></list>|<list copy="$n"><math>3/4</math></list>|<list copy="$t"><number>3</number></list></p>
 expect: { shows: "1, ( 3, 4 )|1, 0.75|a, 3" }
 expectedFailures:
-    cells:
-        ref: "#4964"
-        reason: "the type written on the source is not the copy's, so an entry of another type is a mix, an error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list copy=\"$m\"><point>(3,4)</point></list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list copy=\"$n\"><math>3/4</math></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list copy=\"$t\"><number>3</number></list>"'
     js:
         ref: "#4964"
         reason: "the type written on the source is not the copy's, so an entry of another type is a mix, an error, and a math among numbers stays a math"
@@ -4410,7 +4361,7 @@ doenetML: |
     <p name="s"><textInput name="s1" prefill="full"/><textInput name="s2" prefill="none"/></p>
     <p name="p"><math name="m" simplify="$s1">x+x</math>|<math name="c" copy="$m" simplify="$s2"/>|<math name="e" extend="$m" simplify="$s2"/></p>
     <updateValue name="um" target="$m" newValue="2$m"/><updateValue name="uc" target="$c" newValue="2$c"/><updateValue name="ue" target="$e" newValue="2$e"/>
-expect: { showsOf: [{ name: p, shows: "2 x|x + x|x + x" }] }
+expect: { showsOf: [{ name: p, shows: "2 x|x + x|x + x" }], diagnostics: [{ level: info, marks: 'simplify="$s1"' }, { level: info, marks: 'simplify="$s2"' }, { level: info, marks: 'simplify="$s2"' }] }
 steps:
     - { do: typeText, name: s2, value: "full", expect: { showsOf: [{ name: p, shows: "2 x|2 x|2 x" }] } }
     - { do: typeText, name: s1, value: "none", expect: { showsOf: [{ name: p, shows: "x + x|2 x|2 x" }] } }
@@ -4419,31 +4370,18 @@ steps:
     - { do: click, name: ue, expect: { showsOf: [{ name: p, shows: "2 4 x|4 x|8 x" }] } }
     - { do: typeText, name: s2, value: "none", expect: { showsOf: [{ name: p, shows: "2 4 x|2 2 x|2 4 x" }] } }
 expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "simplify written as a reference is an error on a math, so the three show an error box"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 1 (typeText): p shows'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 2 (typeText): p shows'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 3 (click): p shows'
-            - 'after step 3 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 3 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 4 (click): p shows'
-            - 'after step 4 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 4 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 5 (click): p shows'
-            - 'after step 5 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 5 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
-            - 'after step 6 (typeText): p shows'
-            - 'after step 6 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 6 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
+            - 'no info at "simplify=\"$s1\""'
+            - 'no info at "simplify=\"$s2\""'
+    cells:
+        ref: "#3010, #5180"
+        reason: "simplify written as a reference is an error on a math, so the three show an error box; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "simplify=\"$s1\""'
+            - 'no info at "simplify=\"$s2\""'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -4465,7 +4403,7 @@ every iteration, as if written at the end of its template.
 | `<number name="n">3</number><number copy="$n">5</number>` | shows `3 5` |
 | `<point name="P">(1,2)</point><point copy="$P">(3,4)</point>` | shows `(1, 2) (3, 4)` |
 | `<list name="l">1 2</list><list copy="$l">3 4</list>` | shows `1, 2 1, 2, 3, 4` |
-| `<number name="n">2</number><number copy="$n"><point>(1,2)</point></number>` | shows `2 2`, with a warning at the copy (`w0107`) |
+| `<number name="n">2</number><number copy="$n"><point>(1,2)</point></number>` | shows `2 2`, with a warning at the `<point>` (`w0107`) |
 | `<p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>` | shows `1, 2 1x, 2x` |
 
 **Exceptions.** A `<label>` or description: COPIES-1.11.
@@ -4480,8 +4418,9 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
 `y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a `<choice>` of words
-written in a copy of a `<choiceInput>` of maths is an error).
+error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a
+`<choice>` of words written in a copy of a `<choiceInput>` of maths is an error), #5232 (both cores:
+the warning for a misplaced tag is at what holds it, not at the tag).
 
 **Cases.**
 
@@ -4515,9 +4454,20 @@ doenetML: <number name="n">2</number><number copy="$n"><point>(1,2)</point></num
 expect:
     shows: 2 2
     diagnostics:
-        - level: warning
-          marks: <number copy="$n"><point>(1,2)</point></number>
-          code: doenet-w0107
+        - { level: warning, marks: '<point>(1,2)</point>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
 ```
 
 ```yaml case
@@ -4554,13 +4504,6 @@ principle: COPIES-1.5
 doenetML: |
     <graph><vector name="V">(1,2)</vector><polygon name="pg" vertices="(1,2) (3,4) (5,1)"/><point name="A" copy="$V.head">(7,8)</point><point name="B" copy="$pg.vertices[1]">(7,8)</point><vector name="C" copy="$V.displacement">(7,8)</vector><point name="D" copy="$V.head" x="9">(7,8)</point><point name="E" copyWithState="$V.head">(7,8)</point><point name="F" copy="$V.head"><label>L</label></point></graph><p name="p">$A|$B|$C|$D|$E|$F</p>
 expect: { showsOf: [{ name: p, shows: "(7,8)|(7,8)|(7,8)|(9,8)|(7,8)|(1,2)" }] }
-expectedFailures:
-    cells:
-        ref: "#4358"
-        reason: "a copy of a property that is a vector is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<vector name=\"C\"'
 ```
 
 ```yaml case
@@ -4687,13 +4630,6 @@ principle: COPIES-1.5
 name: coordinates written in a copy of a list's entry replace the entry's, and the list keeps its own
 doenetML: <setup><list type="point" name="pl">(1,2) (3,4)</list></setup><p name="p"><point name="P" copy="$pl[1]">(7,8)</point>|$P.x|$pl</p>
 expect: { showsOf: [{ name: p, shows: "(7, 8)|7|(1, 2), (3, 4)" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "content on a copy of a list entry is unsupported"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" copy=\"$pl[1]\">(7,8)</point>"'
 ```
 
 ```yaml case
@@ -4721,12 +4657,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1|7|1+1|1+1|1+1|y" }] }
 steps:
     - { do: typeMath, name: child, value: "5", expect: { showsOf: [{ name: p, shows: "4|7|4+1|4+1|4+1|y" }] } }
-expectedFailures:
-    cells:
-        ref: "#4951"
-        reason: "typing 5 into an input bound to $x+1 writes x = 4, but each input bound to it shows the 5 typed, not 4+1, the input written alone too"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -4749,14 +4679,6 @@ expect: { showsOf: [{ name: p, shows: "3: ＿, 7, 8" }] }
 steps:
     - { do: typeMath, name: mi2, value: "z", expect: { showsOf: [{ name: p, shows: "3: z, 7, 8" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3: z, 7, 8" }] } }
-expectedFailures:
-    cells:
-        ref: "#4965"
-        reason: "the source's response is left out"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (reload): p shows'
 ```
 
 ```yaml case
@@ -4824,13 +4746,6 @@ expect:
         - { name: p, shows: "\\begin{bmatrix} 5 \\end{bmatrix}|\\begin{bmatrix} 5 \\end{bmatrix}|\\begin{bmatrix} (3, 4) \\end{bmatrix}" }
         - { name: q, shows: "\\begin{bmatrix} 5 & (3, 4) \\end{bmatrix}" }
         - { name: alone, shows: "\\begin{bmatrix} 5 & (3, 4) \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#4966"
-        reason: "what is written in the copy is added to the source's entries"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -4856,17 +4771,6 @@ expect:
         - { name: q, shows: "(2, 2) (-2, -2) (-0.536, 0.0531) (0.536, -0.0531) (-0.533, 0.8) (0.533, -0.8)" }
         - { name: r, shows: "(3, 4) (-3, -4) (5, 6) (-5, -6)|(3, 4) (-3, -4) (5, 6) (-5, -6)" }
         - { name: s, shows: "(7, 8) (-7, -8)" }
-expectedFailures:
-    cells:
-        ref: "#4967"
-        reason: "a copy of controlVectors, a name on bezierControls, and a vector or a math among the controls are refused"
-        fails:
-            - 'after the load: r shows'
-            - 'after the load: s shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$cv\""'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"e\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><vector>(3,4)</vector> $v</bezierControls></curve>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"f\" through=\"(0,0) (2,2)\"><bezierControls><vector>(3,4)</vector> $v</bezierControls></curve>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math></bezierControls></curve>"'
 ```
 
 ```yaml case
@@ -4879,15 +4783,20 @@ doenetML: |
     <p name="p">$g.controlVectors[1][1]|$g.controlVectors[1][2]</p>
 expect:
     showsOf: [{ name: p, shows: "(7, 8)|(-7, -8)" }]
-    diagnostics: [{ level: warning, marks: "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>", code: doenet-w0107 }]
+    diagnostics: [{ level: warning, marks: "<point>(1,2)</point>" }]
 expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
     cells:
         ref: "#4967"
         reason: "a name on bezierControls and a math among the controls are refused"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>"'
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
 ```
 
 ```yaml case
@@ -4908,32 +4817,57 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2|2" }, { name: q, shows: "2" }, { name: r, shows: "hi|hi" }, { name: s, shows: "(1, 2)" }]
     diagnostics:
-        - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<number copy=\"$n\"><label>L</label></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
-        - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
-        - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
+        - { level: warning, marks: <point/> }
+        - { level: warning, marks: <circle/> }
+        - { level: warning, marks: <label>L</label> }
+        - { level: warning, marks: <label>L</label> }
+        - { level: warning, marks: $lab }
+        - { level: warning, marks: <circle/> }
 steps:
     - do: reload
       expect:
           showsOf: [{ name: p, shows: "2|2" }, { name: q, shows: "2" }, { name: r, shows: "hi|hi" }, { name: s, shows: "(1, 2)" }]
           diagnostics:
-              - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<number copy=\"$n\"><label>L</label></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
-              - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
-              - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
+              - { level: warning, marks: <point/> }
+              - { level: warning, marks: <circle/> }
+              - { level: warning, marks: <label>L</label> }
+              - { level: warning, marks: <label>L</label> }
+              - { level: warning, marks: $lab }
+              - { level: warning, marks: <circle/> }
 expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'no warning at "<point/>"'
+            - 'no warning at "<circle/>"'
+            - 'no warning at "<label>L</label>"'
+            - 'no warning at "$lab"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
+            - 'unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
+            - 'unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
     cells:
-        ref: "#4968"
-        reason: "a reference to a label in a copy of a text is read as its text, with no warning at the copy"
+        ref: "#4968, #5232"
+        reason: "what the tag doesn't take replaces its value or is an error, a label in a number is dropped, and the warning about a point is at the copy"
         fails:
             - 'after the load: r shows'
-            - 'after the load: no warning at "<text copy=\"$t\">$lab</text>"'
             - 'after step 1 (reload): r shows'
-            - 'after step 1 (reload): no warning at "<text copy=\"$t\">$lab</text>"'
+            - 'no warning at "<point/>"'
+            - 'no warning at "<label>L</label>"'
+            - 'no warning at "$lab"'
+            - 'no warning at "<circle/>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
 ```
 
 ```yaml case
@@ -5149,9 +5083,20 @@ doenetML: |
     <p><repeatForSequence from="1" to="2" name="r4"><number>7</number></repeatForSequence></p>
     <p><repeatForSequence copy="$r4" valueName="u"><number>2$u</number></repeatForSequence></p>
     <p><repeatForSequence copy="$r" valueName="v"><number>2$v</number></repeatForSequence></p>
-expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74 12, 24, 36" }
+expect: { shows: "[1] 1, 2, 3 1x2, 2x4, 3x6 110, 220, 330 1, 2 11, 24 7, 7 72, 74 12, 24, 36", diagnostics: [{ level: info, marks: 'from="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 2, 3 2x4, 3x6 210, 320 1, 2 11, 24 7, 7 72, 74 24, 36" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "from=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$n\""'
 ```
 
 ```yaml case
@@ -5352,7 +5297,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2982, #4597, #4747, #4749, #4766"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
+        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; the extend of a copy of a copy of the list shows 0, 1"
         fails:
             - 'after the load: v shows'
             - 'after the load: unexpected error cells-list-of-lists at "$g"'
@@ -5621,14 +5566,6 @@ principle: REFERENCES-2.2
 doenetML: |
     <setup><point name="P">(3,4)</point><math name="m">(5,6)</math></setup><p name="p"><math name="a" copy="$P"/>|<point name="B" copy="$m"/></p><p name="q">$a.numDimensions|$B.x</p>
 expect: { showsOf: [{ name: p, shows: "(3, 4)|(5, 6)" }, { name: q, shows: "2|5" }] }
-expectedFailures:
-    cells:
-        ref: "#5001, #4957"
-        reason: "a math copied from a point and a point copied from a math are refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "<math name=\"a\" copy=\"$P\"/>"'
 ```
 
 ```yaml case
@@ -5902,13 +5839,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿|after" }]
     diagnostics: [{ level: warning, marks: '<sequence extend="$rs[$n]"/>', code: doenet-w0181 }]
-expectedFailures:
-    cells:
-        ref: "#3811, #3794"
-        reason: "an iteration picked by a value is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "<sequence extend=\"$rs[$n]\"/>"'
 ```
 
 ```yaml case

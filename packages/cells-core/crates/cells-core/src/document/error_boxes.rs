@@ -192,6 +192,32 @@ impl Document {
             // each, moved out to where it would be.
             let shown: Vec<CompIdx> = cs.iter().copied().filter(|c| rendered[c.index()]).collect();
             let mut cs: Vec<CompIdx> = if shown.is_empty() { cs.clone() } else { shown };
+            // None shown: not again at a clone, one inside a copy of an
+            // element around another of them (a conditional's case naming
+            // a second one whose case not shown holds the cause, #5013).
+            if !(cs.iter()).any(|c| rendered[c.index()]) && cs.len() > 1 {
+                let around = |c: CompIdx| {
+                    let mut out = Vec::new();
+                    let mut at = self.parent(c);
+                    while let Some(k) = at {
+                        out.push(k);
+                        at = self.parent(k);
+                    }
+                    out
+                };
+                let clone_of = |x: CompIdx, c: CompIdx| {
+                    let of = around(c);
+                    around(x).into_iter().any(|ax| {
+                        !of.contains(&ax) && of.iter().any(|&ac| ax != ac && refers_to(ax, ac))
+                    })
+                };
+                let originals: Vec<CompIdx> = (cs.iter().copied())
+                    .filter(|&x| !cs.iter().any(|&c| c != x && clone_of(x, c)))
+                    .collect();
+                if !originals.is_empty() {
+                    cs = originals;
+                }
+            }
             // An extend or a copy of an element around the cause shows its
             // box again, at the clone of the cause it holds; a reference
             // to the cause alone shows none (#5081).
@@ -400,15 +426,6 @@ pub(crate) fn error_chains(
         .iter()
         .enumerate()
         .filter(|(_, d)| d.kind == Kind::Error)
-        // An error in a `<variantControl>`'s attributes, which decide the
-        // variants before anything is shown, has no place among what is
-        // shown: no box (CHOICES-2.9's cases).
-        .filter(|(_, d)| {
-            !(d.attribute.is_some()
-                && d.node.is_some_and(|n| {
-                    dast.kind(n) == NodeKind::Element && dast.str(n) == "variantControl"
-                }))
-        })
         // An answer's `type` that disagrees with its input is ignored, and
         // the answer built as its input decides (ANSWERS-1.3): no box.
         .filter(|(_, d)| {

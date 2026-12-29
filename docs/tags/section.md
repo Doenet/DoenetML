@@ -341,9 +341,9 @@ expect: { accessibility: [] }
 **Statement.** A section with `collapsible` is drawn with a heading the reader clicks to close it
 and to open it again; it starts open, or closed with `startOpen="false"`. `startOpen` changes only a
 collapsible section: one that isn't collapsible is always open, and `startOpen` written on it does
-nothing, with a warning (DIAGNOSTICS-2.8), or an info while a value that can change decides that it
-isn't collapsible (DIAGNOSTICS-2.2). Closed, a section shows its `<title>` only, if it has one. A reload keeps what the reader
-opened or closed (SAVING-2.1). `$s.open` is whether it is open.
+nothing, with a warning (DIAGNOSTICS-2.8), or an info where a value that can change decides whether
+it is collapsible (DIAGNOSTICS-2.9). Closed, a section shows its `<title>` only, if it has one. A
+reload keeps what the reader opened or closed (SAVING-2.1). `$s.open` is whether it is open.
 
 ```yaml case
 name: a collapsible section starts open, or closed with startOpen false
@@ -410,21 +410,17 @@ steps:
       value: false
       expect:
           renders: { s: { collapsible: false, open: true } }
-          diagnostics:
-              - { level: info, marks: startOpen="false" }
 expectedFailures:
     js:
         ref: "#4115"
         reason: "no info while startOpen does nothing"
         fails:
-            - 'after the load: no info at "startOpen=\"false\""'
-            - 'after step 2 (setBoolean): no info at "startOpen=\"false\""'
+            - 'no info at "startOpen=\"false\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while startOpen does nothing: an input decides it, and a diagnostic is decided at load for every value"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "startOpen=\"false\""'
-            - 'after step 2 (setBoolean): no info at "startOpen=\"false\""'
+            - 'no info at "startOpen=\"false\""'
 ```
 
 ```yaml case
@@ -563,24 +559,50 @@ expect: { shows: i b c }
 ### section.placement: a section belongs in the document or a division, not in a paragraph
 
 **Statement.** A section is written in the document, or in another section or division. A section
-written inside a `<p>` is a misplaced child: its content still shows, with a warning at the `<p>`
+written inside a `<p>` is a misplaced child: its content still shows, with a warning at the section
 (DIAGNOSTICS-2.1). A section takes no `<shortDescription>`: one written directly in it is a child it
-doesn't take, dropped with a warning at the section (DIAGNOSTICS-2.1).
+doesn't take, dropped with a warning at it (DIAGNOSTICS-2.1).
 
 ```yaml case
-name: a section in a paragraph is a warning at the paragraph
+name: a section in a paragraph is a warning at the section
 doenetML: <p><section><p>x</p></section></p>
 expect:
     shows: x
     diagnostics:
-        - { level: warning, marks: "<p><section><p>x</p></section></p>", code: doenet-w0107 }
+        - { level: warning, marks: <section><p>x</p></section> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<section><p>x</p></section>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><section><p>x</p></section></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<section><p>x</p></section>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><section><p>x</p></section></p>"'
 ```
 
 ```yaml case
-name: a short description directly in a section is dropped, with a warning at the section
+name: a short description directly in a section is dropped, with a warning at it
 doenetML: <section><shortDescription>sd</shortDescription><p>x</p></section>
 expect:
     shows: x
     diagnostics:
-        - { level: warning, marks: "<section><shortDescription>sd</shortDescription><p>x</p></section>", code: doenet-w0107 }
+        - { level: warning, marks: <shortDescription>sd</shortDescription> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<shortDescription>sd</shortDescription>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<shortDescription>sd</shortDescription>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
 ```

@@ -133,14 +133,15 @@ expect: { shows: "2 10, 20, 30 2 3.1 20 2 4 2 + 1" }
 ### selectFromSequence.num-to-select: `numToSelect` values, all different unless `withReplacement`
 
 **Statement.** A `<selectFromSequence>` draws `numToSelect` values. They are all different, unless
-`withReplacement` is written, when a value may be drawn again. A `numToSelect` of 0, or below 0, draws nothing,
-with no diagnostic (CHOICES-2.5), and one that isn't a whole number is rounded to the nearest
-(ATTRIBUTES-1.1). Asking for more different values than its sequence has is an error at load
-(CHOICES-2.5), and so is asking for any value from a sequence that has none (every value
-excluded), even with `withReplacement`. When `numToSelect` is computed (from another selection, or a repeat's index), an
-index past the picks is decided by the range of counts the load proves (CHOICES-2.5): past every
-count the range allows, it is an error at load, at the reference; within the range but past this
-variant's or iteration's count, it is a blank, with an info at the reference (DIAGNOSTICS-2.2).
+`withReplacement` is written, when a value may be drawn again. A `numToSelect` of 0, or below 0,
+draws nothing, with no diagnostic (CHOICES-2.5), and one that isn't a whole number is rounded to the
+nearest (ATTRIBUTES-1.1). Asking for more different values than its sequence has is an error at load
+(CHOICES-2.5), and so is asking for any value from a sequence that has none (every value excluded),
+even with `withReplacement`. When `numToSelect` is computed (from another selection, or a repeat's
+index), an index past the picks is decided by the range of counts the load proves (CHOICES-2.5):
+past every count the range allows, it is an error at load, at the reference; within the range but
+past this variant's or iteration's count, it is a blank, with an info at the reference
+(DIAGNOSTICS-2.2), in every variant (DIAGNOSTICS-1.1).
 
 
 ```yaml case
@@ -187,7 +188,7 @@ expectedFailures:
 
 ```yaml case
 principle: [CHOICES-2.5, DIAGNOSTICS-2.2]
-name: with numToSelect from another selection, an index within its range past this variant's count is a blank, with an info
+name: with numToSelect from another selection, an index within its range past this variant's count is a blank, with an info in every variant
 doenetML: |
     <variantControl numVariants="2"/>
     <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
@@ -208,19 +209,19 @@ steps:
           diagnostics:
               - level: info
                 marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+              - { level: info, marks: "$s[2]" }
 expectedFailures:
     js:
         ref: "#3906"
         reason: "no info at an index past this variant's count"
         fails:
-            - 'after the load (variant 1): no info at "$s[2]"'
+            - 'no info at "$s[2]"'
     cells:
-        ref: "#3222, #3906; ADR 0013"
-        reason: "no info that variants may repeat, and none at an index past this variant's count, which the diagnostics of the DoenetML alone don't know"
+        ref: "#3222, #3906"
+        reason: "the info that variants may repeat is at the tag, and none at an index past this variant's count"
         fails:
-            - 'after the load (variant 1): no info at "$s[2]"'
-            - 'after the load (variant 1): unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
-            - 'after step 1 (load) (variant 1): unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
+            - 'no info at "$s[2]"'
+            - 'unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -345,20 +346,6 @@ doenetML: |
 # with the combinations ignored, ten values drawn would have none in its place about one time in three, so eight variants
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
 expect: { shows: "«d» 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 true" }
-expectedFailures:
-    cells:
-        ref: "#4638"
-        reason: "more than 60 values and combinations' entries left out is refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - "after the load (variant 4): shows"
-            - "after the load (variant 5): shows"
-            - "after the load (variant 6): shows"
-            - "after the load (variant 7): shows"
-            - "after the load (variant 8): shows"
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"d\"'
 ```
 
 ```yaml case

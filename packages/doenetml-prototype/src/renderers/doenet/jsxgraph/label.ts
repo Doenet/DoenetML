@@ -16,7 +16,27 @@ export type GraphLabelProps = {
     labelPosition?: string;
     /** Drawn in the object's color rather than the text's. */
     applyStyleToLabel?: boolean;
+    /** Given an opaque background, so it stays legible over an axis, a
+     * grid line or another object (`maskLabel`, default false). */
+    maskLabel?: boolean;
+    /** The object's layer, which a masked label's stacking follows. */
+    layer?: number;
 };
+
+/**
+ * A label's CSS: with `maskLabel`, the canvas's color behind it, raised
+ * by its layer above the labels and objects beside it, as
+ * `computeLabelMaskCssStyle` in DoenetViewer; else no background. Each
+ * sets every property the other does, as JSXGraph applies a label's CSS
+ * over what it had and never takes a property away.
+ */
+export function labelMaskCss(props: GraphLabelProps): string {
+    if (!props.maskLabel) {
+        return "background-color: transparent; z-index: auto;";
+    }
+    const layer = typeof props.layer === "number" ? props.layer : 0;
+    return `background-color: var(--canvas); border: none; border-radius: 0; z-index: ${9 + layer};`;
+}
 
 /** How a kind of object places its label: a point beside itself, a line
  * (a segment, a ray, a vector) beside itself by JSXGraph's position, a
@@ -203,7 +223,10 @@ export function labelAttributes(
         // MathJax typesets into HTML only: the board draws its texts in
         // SVG (`graph.tsx`), where a typeset label has no size and does
         // not show. DoenetViewer's labels are HTML, JSXGraph's default.
-        display: props.labelHasLatex ? "html" : "internal",
+        // A masked label is HTML too: an SVG text has no background.
+        display: props.labelHasLatex || props.maskLabel ? "html" : "internal",
+        cssStyle: labelMaskCss(props),
+        highlightCssStyle: labelMaskCss(props),
         parse: false,
         highlight: false,
         strokeColor: props.applyStyleToLabel ? color : textColor,
@@ -228,6 +251,7 @@ function labelKey(
         Boolean(props.labelHasLatex),
         props.labelPosition ?? null,
         Boolean(props.applyStyleToLabel),
+        labelMaskCss(props),
         color,
         textColor,
     ]);

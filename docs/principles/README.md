@@ -194,12 +194,12 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    - a tag you write makes that tag: `<math extend="$x"/>` is always a math. If x can be
      something that isn't a math (cases of different types, several components), it is an error.
      Wrap it instead, `<math>$cc</math>`, or index it, `$x[1]`.
-   - something that isn't there right now shows as a blank, `＿`, written bare or as a tag: an
-     index past the end, `$ans.submittedResponse` before a submission. A reference that can never
-     name anything, such as a typo, is an error (DIAGNOSTICS-2.7). Only what is empty shows nothing: an
-     empty list, a repeat with no iterations, an empty `<group>` or case, a `<conditionalContent>`
-     with no case shown (VALUES-1.2). A blank never equals anything, so it never earns
-     credit. (VALUES-1.2, VALUES-1.3)
+   - something that isn't there right now shows as a blank, `＿`, written bare or as a tag: an index
+     past the end, `$ans.submittedResponse` before a submission. A reference that can never name
+     anything, such as a typo, is an error (DIAGNOSTICS-2.7). What holds nothing acts as if nothing
+     were written there: an empty list, a repeat with no iterations, an empty `<group>` or case, a
+     `<conditionalContent>` with no case shown (VALUES-1.7). A blank never equals anything, so it
+     never earns credit. (VALUES-1.2, VALUES-1.3)
 
    (REFERENCES-1.1, REFERENCES-1.5 to REFERENCES-2.2)
 
@@ -233,7 +233,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
    (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
-   written where the other is wanted, it is a blank with a warning. (VALUES-1.4)
+   written where the other is wanted, it is a blank with a warning, and an error in an attribute
+   (`hide="1"`). (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions;
@@ -306,11 +307,11 @@ tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKI
 
 **Accessibility**
 
-18. A graph, an image, a video, a chart, an input, a `<matching>` or a `<cardSort>` with no short
-    description and no label, and not `decorative`, gets an accessibility diagnostic of level 1: a
-    reader using a screen reader would meet it with no name. It is decided at load, from what is
-    written: one hidden for now is reported too, a label that is a reference blank at load counts
-    as none, and what the reader does adds or removes none. (DIAGNOSTICS-1.3)
+18. A graph, an image, a video, a chart, an input, a `<matching>`, a `<cardSort>` or a `<parsons>`
+    with no short description and no label, and not `decorative`, gets an accessibility diagnostic of
+    level 1: a reader using a screen reader would meet it with no name. It is decided at load, from
+    what is written: one hidden for now is reported too, a label that is a reference blank at load
+    counts as none, and what the reader does adds or removes none. (DIAGNOSTICS-1.3)
 
 ## Cases
 
@@ -338,7 +339,9 @@ passes**, and on a listed case that fails other than as listed, so the lists sta
 cells core, whose markers move each time main is merged, those two are reported instead of
 failed (`src/test/principles/markerDrift.ts`): the run ends with a summary, "unexpected passes: N" and
 "drifts: M" with each case, that CI also writes to the job summary, and the cells integrator's
-hourly pass clears them. A `fails` of the wrong form fails on both cores. The docs examples'
+hourly pass clears them. One failure of a listed case still fails there: when its `fails` names only
+infos that aren't there (`no info at …`), a line that no entry names and that isn't about an info. A
+`fails` of the wrong form fails on both cores. The docs examples'
 cells known-failure lists are treated the same. A core that
 throws while the case loads it, reads it or takes a step fails the case, as a check that doesn't
 hold does. Set `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's
@@ -353,7 +356,7 @@ it. A case under no principle heading is an error. Under DIAGNOSTICS-2.2:
 
 ```yaml
 principle: DIAGNOSTICS-2.9
-name: an index from an input out of range is an info that follows the value
+name: an index from an input out of range at load is an info, which stays whatever the value is
 doenetML: <list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>
 expect:
     shows: 1, 2, 3 [0] ＿
@@ -365,11 +368,11 @@ steps:
       value: "2"
       expect: { shows: "1, 2, 3 [2] 2" }
 expectedFailures:
-    cells:
-        ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic"
+    js:
+        ref: "#3949"
+        reason: "the info goes once the index names an entry"
         fails:
-            - 'after the load: no info at "$l[$i]"'
+            - 'after step 1 (typeMath): no info at "$l[$i]"'
 ```
 
 (The fence above is `yaml`, not `yaml case`, so the runner doesn't read it.)
@@ -434,28 +437,28 @@ variants), then the check:
 | a diagnostic not expected | `after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"` |
 | a core that throws | `after step 1 (click): Error: …`, or `does not load: …` |
 
-An entry names a failure line that contains it, unless it ends there mid-name, where the line
-goes on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `after the load:
-shows` names `after the load: shows "…"` but not `after the load: showsOf p: …`; `renders P:
-style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor `renders P:
-style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is`.
-An entry ending in an index ends mid-path where the line goes on with `.` and a letter, digit or
-`_`, or with `[`: `renders t: rows[1]` doesn't name `renders t: rows[1].cells[2].hAlign …`.
+An entry names a failure line that contains it, unless it ends there mid-name, where the line goes
+on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `after the load: shows`
+names `after the load: shows "…"` but not `after the load: showsOf p: …`;
+`renders P: style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor
+`renders P: style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P`
+`$P.x is`. An entry ending in an index ends mid-path where the line goes on with `.` and a letter,
+digit or `_`, or with `[`: `renders t: rows[1]` doesn't name `renders t: rows[1].cells[2].hAlign …`.
 The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
-and now fails, or a new reason to fail: the message prints those lines), and when an entry names
-no failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or,
-when a line no other entry names contains it but goes on with a name or path there, cut too
-short: the message says which). Keep
-each entry short, but name the moment, the check and the component, so that another failure of
-the same kind doesn't match it: `after the load: renders P: movable`, not `renders`. A
-diagnostic's marks may be cut short once they name the tag, at the end of a name or path or after a
-character that isn't a letter or digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`;
-`at "$cc.numItems`, not `at "$cc`).
-Write `fails` from the report: `PRINCIPLE_CASES_REPORT=/tmp/cases.txt npx vitest run
-src/test/principles/cases.test.ts` in `packages/doenetml-worker-javascript` lists each case's
-failure lines under it. An entry with `"` in it, as a diagnostic's marks have, is written in
-single quotes, where a backslash is only itself. The runner refuses an expected failure with no
-`fails`, or one that isn't a list of non-empty text.
+and now fails, or a new reason to fail: the message prints those lines), and when an entry names no
+failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or, when a
+line no other entry names contains it but goes on with a name or path there, cut too short: the
+message says which). Keep each entry short, but name the moment, the check and the component, so
+that another failure of the same kind doesn't match it: `after the load: renders P: movable`, not
+`renders`. A diagnostic that is missing, or not expected, at every moment may leave the moment out,
+as one diagnostic is the same at each: `no info at "$l[$i]"`. A diagnostic's marks may be cut short
+once they name the tag, at the end of a name or path or after a character that isn't a letter or
+digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`; `at "$cc.numItems`, not `at "$cc`).
+Write `fails` from the report:
+`PRINCIPLE_CASES_REPORT=/tmp/cases.txt npx vitest run src/test/principles/cases.test.ts` in
+`packages/doenetml-worker-javascript` lists each case's failure lines under it. An entry with `"` in
+it, as a diagnostic's marks have, is written in single quotes, where a backslash is only itself. The
+runner refuses an expected failure with no `fails`, or one that isn't a list of non-empty text.
 
 ### Steps
 
@@ -470,7 +473,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
-| `drag` | `name`, `to`, `part` (optional), `path` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`, and with `path`, `[[x1, y1], [x2, y2], …]`, in one drag that passes through those places on the way, from press to release (the moves each core's renderer sends while the pointer moves, transient on the JavaScript core; the step fails for a `path` on anything but a point; without `path`, each drag step is a drag of its own, sending only its end); a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
+| `drag` | `name`, `to`, `part` (optional), `path` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`, and with `path`, `[[x1, y1], [x2, y2], …]`, in one drag that passes through those places on the way, from press to release (the moves each core's renderer sends while the pointer moves, transient on the JavaScript core; the step fails for a `path` on anything but a point; without `path`, each drag step is a drag of its own, sending only its end); a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); a curve through points, which has no drag of the whole, by a `part`: a number, from 1, a point it goes through, to `to`, `[x, y]`, or a pair, `[2, 1]`, a control of that point, on the side of the previous point (1) or of the next (2), as `$c.controlVectors[2][1]`, until its control vector, from its point to its handle, is `to`, `[x, y]` (the step fails for a curve that isn't through points, a point past the last one, or a control drawn with no handle, unless a check has failed before it: see `handles` below); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
 | `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
@@ -516,7 +519,7 @@ both for an answer, a pretzel, a matching or a card sort (and for a component a 
 `submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center` (the JavaScript renderer sends the radius and the angles of the points the circle passes through as they were when the drag began too, which the core reads from its state when they aren't sent, and finds the same there; the cells prototype's renderer sends the center alone), `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords` (one of them alone for one endpoint), `movePolygon` (a polygon, a triangle, a rectangle, a regular polygon) or `movePolyline` with `pointCoords`, every vertex, or for one vertex that vertex alone keyed by its index from 0 with `sourceDetails: { vertex }`, as a renderer sends at the
-end of a drag, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `typeCell`, the spreadsheet's `onChange` with `changes: [[row, column, previous,
+end of a drag, for a curve through points `moveThroughPoint` with `throughPointInd`, from 0, and `throughPoint`, or `moveControlVector` with `controlVectorInds`, `[point, side]` from 0, and `controlVector`, and for what is placed at an anchor, `moveText`, `moveMath`, `moveNumber`, `moveLabel`, `moveInput`, `moveButton` or `moveImage` with `x` and `y`; for `typeCell`, the spreadsheet's `onChange` with `changes: [[row, column, previous,
 value]]`, row and column from 0, `previous` sent as `null` (the core doesn't read it) and `value`
 `null` for a cleared cell, as the JavaScript viewer's grid sends it when a reader leaves an edited
 cell (the cells core has no such action, #4286); for `navigate`, the graph's `changeAxisLimits` (the cells core's
@@ -554,7 +557,12 @@ An `expect` has any of:
       it**: which code a situation gets, and a message's wording, can change without failing a
       case.
 
-  Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
+  Left out after the load, or empty, the document must report none. **A step leaves them out:** every
+  diagnostic is there at load and stays (DIAGNOSTICS-1.1, DIAGNOSTICS-2.9), so a step that writes
+  none is checked for the ones its document was loaded with, and one that writes others than those
+  is refused as not well formed. A `load` step is a load of its own: one with a `doenetML` is checked
+  for the diagnostics it writes, none if it writes none; one without is checked for the case's,
+  unless it writes its own. Accessibility diagnostics (`doenet-a…`) are
   left out on both sides: `accessibility` checks them. A diagnostic's `marks` is the source text
   between the offsets of the `position` the core reports with it (`getDiagnostics`).
 
@@ -672,6 +680,15 @@ An `expect` has any of:
     graph's bounds), and `null` itself when it is drawn over no `x` range within the graph (its
     domain empty, or past an edge of the graph); and `passesThrough`, points `[x, y]` it is drawn through, compared to within
     1e-2 (1e-2 of `y`'s size, for a `y` larger than 1), `y` `null` where it isn't drawn at `x`.
+    A `<curve>`'s are the same. One that isn't the graph of a function of `x` (a curve through
+    points, a parametrized one, a function's with `flipFunction`) has no `extent` a case can check,
+    and its `passesThrough` says that it comes within the tolerance of each point, measured in any
+    direction (1e-2 of the larger of `x` and `y`, past 1), or with `null` that it is nowhere at `x`.
+    A curve through points has `handles` too, one entry per point, for which of its two controls a
+    reader has a handle to drag: `previous` (the one on the side of the previous point), `next`,
+    `both` or `none`; every one is `none` on a curve a reader can't drag. That the JavaScript
+    renderer shows them only once the curve or the point is pressed, unless `alwaysVisible`, isn't
+    in the description.
     The JavaScript core draws a function through a curve of its own, with its formula; the cells
     core sends 200 points along it (#3292), read between them on a line. On the JavaScript core,
     a function's curve is the element its flat DAST records as adapted from the function
@@ -763,8 +780,8 @@ An `expect` has any of:
     - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
       `fixed` holds it.
 
-  Every other kind (a `<curve>` not drawn from a function, an `angle`) has no description yet:
-  `renders` can check only its `kind`, and a curve's label and style.
+  Every other kind (an `angle`) has no description yet:
+  `renders` can check only its `kind`.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
   presented, and what a division, a solution and a hint draw, as the renderers draw it from what

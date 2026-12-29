@@ -47,7 +47,7 @@ doenetML: |
     <math name="expr" functionSymbols="f g">f(x)+g(y,z)+h(q)</math>
     <mathInput name="nOperand" prefill="1"/><mathInput name="nArgument" prefill="1"/>
     <p name="p"><extractMath type="operand" operandNumber="$nOperand" name="operandN">$expr</extractMath>|<extractMath type="function">$operandN</extractMath>|<extractMath type="functionArgument" argumentNumber="$nArgument">$operandN</extractMath></p>
-expect: { showsOf: [{ name: p, shows: "f(x)|f|x" }] }
+expect: { showsOf: [{ name: p, shows: "f(x)|f|x" }], diagnostics: [{ level: info, marks: 'operandNumber="$nOperand"' }, { level: info, marks: 'argumentNumber="$nArgument"' }] }
 steps:
     - { do: typeMath, name: nArgument, value: "2", expect: { showsOf: [{ name: p, shows: "f(x)|f|＿" }] } }
     - { do: typeMath, name: nOperand, value: "2", expect: { showsOf: [{ name: p, shows: "g( y, z )|g|z" }] } }
@@ -55,6 +55,19 @@ steps:
     - { do: typeMath, name: nArgument, value: "1", expect: { showsOf: [{ name: p, shows: "g( y, z )|g|y" }] } }
     - { do: typeMath, name: nOperand, value: "3", expect: { showsOf: [{ name: p, shows: "h q|＿|＿" }] } }
     - { do: typeMath, name: nOperand, value: "4", expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "operandNumber=\"$nOperand\""'
+            - 'no info at "argumentNumber=\"$nArgument\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "operandNumber=\"$nOperand\""'
+            - 'no info at "argumentNumber=\"$nArgument\""'
 ```
 
 ```yaml case
@@ -63,16 +76,31 @@ doenetML: <p><extractMath type="recursiveOperands">a+b/c</extractMath>|<extractM
 expect: { shows: "a, b, c|f(x)|f(x), a, g(y + z), b, c, d, e" }
 ```
 
-### extractMath.operand-number: an operand needs `operandNumber`
+### extractMath.operand-number: an operand needs `operandNumber`, an error without it
 
-**Statement.** With `type="operand"` and no `operandNumber`, an extractMath is a blank, `＿`, with a
-warning at the tag.
+**Statement.** An extractMath with `type="operand"` and no `operandNumber` can't work: it is an error at
+the tag, with an error box in its place (DIAGNOSTICS-2.1).
 
 ```yaml case
-name: an operand with no operandNumber is a blank, with a warning
+name: an operand with no operandNumber is an error at the tag
 doenetML: <math name="expr">x+y</math><p><extractMath type="Operand">$expr</extractMath></p>
 expect:
-    shows: "x + y＿"
+    shows: "x + y⟦⟧"
     diagnostics:
-        - { level: warning, marks: '<extractMath type="Operand">$expr</extractMath>' }
+        - { level: error, marks: '<extractMath type="Operand">$expr</extractMath>' }
+expectedFailures:
+    js:
+        ref: "#5235"
+        reason: "a blank, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<extractMath type=\"Operand\">$expr</extractMath>"'
+            - 'after the load: unexpected warning doenet-w0058 at "<extractMath type=\"Operand\">$expr</extractMath>"'
+    cells:
+        ref: "#5235"
+        reason: "a blank, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<extractMath type=\"Operand\">$expr</extractMath>"'
+            - 'after the load: unexpected warning doenet-w0058 at "<extractMath type=\"Operand\">$expr</extractMath>"'
 ```

@@ -6,7 +6,7 @@ mod common;
 use common::*;
 
 use cells_core::Document;
-use cells_core::testing::test_utils::load_unpruned;
+use cells_core::testing::test_utils::{load, load_unpruned};
 
 /// How many requests on `name.prop` were dropped.
 fn dropped(doc: &mut Document, name: &str, prop: &str, value: f64) -> usize {
@@ -229,4 +229,62 @@ fn a_cases_flags_hold_its_content_and_a_constraints_are_accepted() {
             "{name}.fixLocation"
         );
     }
+}
+
+/// A parabola's coefficients are its location (INHERITANCE-2.1): with
+/// `fixLocation` an input bound to one is refused, warned at the input as
+/// with `fixed` (INHERITANCE-1.2, INTERACTION-1.1, #4959).
+#[test]
+fn fix_location_holds_a_parabola_s_coefficients() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<graph><parabola name="q" through="(0,0)" fixLocation/><parabola name="r" through="(0,0)" fixed/></graph>
+<mathInput name="mi" bindValueTo="$q.c"/><mathInput name="mf" bindValueTo="$r.c"/>
+<p name="o">$q.equation|$r.equation</p>"#,
+    )
+    .unwrap();
+    let lands_nowhere = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-request-lands-nowhere")
+        .count();
+    assert_eq!(lands_nowhere, 2);
+    type_into(&mut doc, "mi", "3");
+    assert_eq!(text(&doc, "o"), "y = x²|y = x²");
+}
+
+/// A graphical's `disabled` is a flag of its own (ADR 0122, addendum): no
+/// attribute writes it (INHERITANCE-1.4), an input bound to it sets it, and
+/// `fixed` holds it as it holds the rest of the graphical. It stops
+/// nothing: a disabled point is still dragged.
+#[test]
+fn a_graphical_s_disabled_is_held_and_stops_nothing() {
+    let src = |fixed: &str| {
+        format!(
+            r#"<graph><image name="u" anchor="(5,5)" fixed="$f" source="x.png" decorative/><point name="P">(1,2)</point></graph>
+            <booleanInput name="f" prefill="{fixed}"/><booleanInput name="bdis" bindValueTo="$u.disabled"/><booleanInput name="pdis" bindValueTo="$P.disabled"/>
+            <p name="q">$u.disabled $P.disabled</p>"#
+        )
+    };
+    let mut doc = load(&src("false")).unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-request-lands-nowhere")
+    );
+    set(&mut doc, "bdis", "value", 1.0);
+    set(&mut doc, "pdis", "value", 1.0);
+    assert_eq!(text(&doc, "q"), "true true");
+    move_point(&mut doc, "P", 3.0, 4.0);
+    assert_eq!(v(&doc, "P", "x"), 3.0);
+    // Fixed, the image's is held.
+    let mut doc = load(&src("true")).unwrap();
+    set(&mut doc, "bdis", "value", 1.0);
+    assert_eq!(text(&doc, "q"), "false false");
+    // And no attribute writes it.
+    let doc = load(r#"<graph><point name="P" disabled>(1,2)</point></graph>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute")
+    );
 }

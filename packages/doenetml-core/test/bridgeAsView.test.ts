@@ -1047,7 +1047,11 @@ describe("renderer actions", () => {
                     actionName: "explode",
                     componentIdx: text.data.id,
                 }),
-            ).toMatchObject({ ok: true, stateChanged: false, payload: {} });
+            ).toMatchObject({
+                ok: true,
+                snapshotChanged: false,
+                payload: {},
+            });
             expect(warn).toHaveBeenCalledWith(
                 expect.stringMatching(/no renderer action text.explode/),
             );
@@ -1068,7 +1072,7 @@ describe("renderer actions", () => {
         try {
             expect(bridge.dispatch(action)).toMatchObject({
                 ok: true,
-                stateChanged: false,
+                snapshotChanged: false,
                 payload: {},
             });
             expect(warn).toHaveBeenCalledWith(
@@ -1133,7 +1137,7 @@ describe("rebuilds", () => {
                 );
                 expect(bridge.core.last_rebuilt()).toBe(true);
                 bridge.doc._tick(bridge, changed);
-            }) ?? bridge.doc._result({ stateChanged: true });
+            }) ?? bridge.doc._result({ snapshotChanged: true });
         const { payload } = actionResponse(result);
 
         const children = payload[doc.data.id].newChildren!.filter(

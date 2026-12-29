@@ -302,7 +302,23 @@ pub(crate) fn written_variables(
     } else {
         ("variables", attrs.variables.clone())
     };
-    variables_of(ctx, name, pieces)
+    let mut input = None;
+    let out = variables_reading(ctx, name, pieces, &mut input)?;
+    // Variables a reader enters may be other than the formula's, or
+    // another number of them: an info at load, whatever they are then
+    // (DIAGNOSTICS-2.9, #5180).
+    if let Some(reference) = input {
+        let message = format!(
+            "`{name}` is read from `{reference}`, which a reader enters: if they enter other variables than the formula's, or another number of them, what the function gives changes, or is a blank"
+        );
+        ctx.info_at_attribute(
+            Some(name),
+            "doenet-i0068",
+            &message,
+            &[("attribute", name.to_string()), ("reference", reference)],
+        );
+    }
+    Ok(out)
 }
 
 /// The variables the attribute `name`'s entries `pieces` write, as a
@@ -312,6 +328,17 @@ pub(crate) fn variables_of(
     ctx: &mut PlanCtx<'_, '_>,
     name: &str,
     pieces: Vec<ListPiece>,
+) -> Result<Vec<Option<Variable>>> {
+    variables_reading(ctx, name, pieces, &mut None)
+}
+
+/// [`variables_of`], with `input` set to the first input a variable is a
+/// reference to, as the reference shows it.
+fn variables_reading(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    pieces: Vec<ListPiece>,
+    input: &mut Option<String>,
 ) -> Result<Vec<Option<Variable>>> {
     let mut out = Vec::new();
     for entry in ctx.list_entries(pieces, f64::INFINITY)? {
@@ -333,6 +360,16 @@ pub(crate) fn variables_of(
                 }
             }
             entry => {
+                if input.is_none()
+                    && let ListEntry::Ref(q) = &entry
+                    && ctx
+                        .reference_type(*q)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|ty| ty.is_input())
+                {
+                    *input = Some(ctx.ref_shown(*q));
+                }
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 out.push(Some(Variable {
                     wire: Source::sym_expr(id, Post::None).into(),
@@ -744,6 +781,19 @@ pub(crate) fn evaluated_as(
     Ok(evaluated_named(ctx, p)?.map(|(_, _, evaluated)| evaluated))
 }
 
+/// The variables of the function `nodes` names alone, where its DoenetML
+/// writes them ([`PlanCtx::referent_variables`]).
+fn inherited_variables(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+) -> Result<Option<Vec<String>>> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    let [Token::Cell(p)] = toks[..] else {
+        return Ok(None);
+    };
+    Ok(ctx.referent_variables(p))
+}
+
 /// The function `p` names, as [`referenced_function`] and
 /// [`evaluated_as`] give it.
 pub(crate) fn evaluated_named(
@@ -1058,7 +1108,22 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         at.domainMinClosed,
         at.domainMaxClosed,
     ];
-    let written = written_variables(ctx, &attrs)?;
+    let mut written = written_variables(ctx, &attrs)?;
+    // A derivative of a function of several variables that writes none
+    // takes that function's, in their order, and is its formula's
+    // derivative in them (#2998).
+    let inherited = !is_function
+        && written.is_empty()
+        && match inherited_variables(ctx, &nodes)? {
+            Some(names) if names.len() > 1 => {
+                written = names
+                    .iter()
+                    .map(|name| Some(Variable::symbol(ctx, name)))
+                    .collect();
+                true
+            }
+            _ => false,
+        };
     // Of a function (`<function>$f</function>`, its derivative), evaluated
     // as that one is; in a variable it writes itself, by its formula.
     let of_evaluated = if written.iter().any(Option::is_some) {
@@ -1095,7 +1160,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         deriv_variables(ctx, &attrs)?
     };
-    let of_function = if is_function {
+    let of_function = if is_function || inherited {
         None
     } else {
         referenced_function(ctx, &nodes)?

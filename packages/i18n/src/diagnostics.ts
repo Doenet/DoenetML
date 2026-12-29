@@ -105,6 +105,7 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-i0065": "list-text-entry-holds-comma",
     "doenet-i0066": "math-input-entered-list",
     "doenet-i0067": "graphical-style-number-not-text-color",
+    "doenet-i0068": "function-variables-from-input",
 
     "doenet-w0001": "line-points-undetermined-dimensions",
     "doenet-w0002": "line-points-too-few-dimensions",

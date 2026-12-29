@@ -39,11 +39,12 @@ import { FATAL_PREFIX } from "../../../doenetml-core/src/cells/document";
 import type {
     CallResult,
     DoenetDocument,
-    FlatDastRoot,
     Flags,
-    PropChange,
-    SavedState,
+    PropertyRequest,
+    Snapshot,
+    Tree,
 } from "../../../doenetml-core/src/index";
+import { flatDastTree } from "./flatDast";
 
 export type CellsApiHeadlessCoreFactoryOptions = {
     /** The cells core's wasm (`cells_wasm_bg.wasm`); see `loadCore`. */
@@ -174,7 +175,7 @@ async function createCore(
     // has made no report, so its state says false, as the JavaScript
     // core's does.
     let onSubmission = false;
-    let saved: SavedState | undefined;
+    let saved: Snapshot | undefined;
     if (savedState && isCellsReport(savedState)) {
         // A cells viewer's report (the cells worker's `stateReport`), as a
         // host stores it: the core API's saved state, with the attempt's
@@ -185,13 +186,13 @@ async function createCore(
             release: savedState.release,
             variantIndex: savedState.variantIndex,
             state: savedState.state,
-        } as SavedState;
+        } as Snapshot;
         variantIndex = savedState.variantIndex;
     } else if (savedState) {
         if (typeof savedState.coreState !== "string") {
             throw Error("The saved state has no `coreState` string.");
         }
-        saved = JSON.parse(savedState.coreState) as SavedState;
+        saved = JSON.parse(savedState.coreState) as Snapshot;
         const info = readCoreInfo(savedState.coreInfo);
         if (typeof info.variantIndex === "number") {
             variantIndex = info.variantIndex;
@@ -240,7 +241,7 @@ async function createCore(
         const { maxNumAttempts: _, ...rest } = saved.attempt ?? {};
         saved.attempt = { ...rest, ...attempt };
         // A state is restored as the core saved it, or not at all.
-        const restored = doc.loadState(saved);
+        const restored = doc.restore(saved);
         if (!restored.ok) throw failed(restored);
         // A state saved by another clock (a viewer's) doesn't say what the
         // time was: go on from when its next animation step is due. That is
@@ -304,12 +305,12 @@ async function createCore(
                 ...drawn,
             });
             if (!loaded.ok) throw failed(loaded);
-            const state = doc.saveState();
+            const state = doc.snapshot();
             if (state.attempt?.maxNumAttempts != null) {
                 const { maxNumAttempts: _, ...rest } = state.attempt;
                 state.attempt = rest;
             }
-            const restored = copy.loadState(state);
+            const restored = copy.restore(state);
             if (!restored.ok) throw failed(restored);
             const submitted = copy.submit();
             if (!submitted.ok) throw failed(submitted);
@@ -389,19 +390,19 @@ async function createCore(
                 }
                 throw error;
             }
-            if (result?.stateChanged) {
+            if (result?.snapshotChanged) {
                 onSubmission = (result.answers ?? []).some(
                     (answer) => answer.submitted !== undefined,
                 );
             }
             return {
-                refusedChanges: (result?.refusedChanges ?? []).flatMap(
-                    ({ component, prop, reason }) =>
+                refusedChanges: (result?.refusedRequests ?? []).flatMap(
+                    ({ component, property, reason }) =>
                         reason === "fixed" || reason === "fixLocation"
                             ? [
                                   {
                                       componentIdx: component,
-                                      stateVariable: prop,
+                                      stateVariable: property,
                                       reason,
                                   },
                               ]
@@ -472,19 +473,19 @@ async function createCore(
 
         async getFlatDast() {
             live();
-            return toHeadlessFlatDast(doc.getFlatDast());
+            return toHeadlessFlatDast(doc.getTree());
         },
 
         async getAnswers() {
             live();
             const now = submittedNow();
-            const elements = doc.getFlatDast().elements;
+            const elements = doc.getTree().elements;
             return doc.getAnswers().map((answer): HeadlessAnswer => {
                 // A component's index is its element's id (ADR 0120).
                 const element = elements[answer.component];
                 const componentType =
                     types.get(answer.component) ??
-                    (element?.type === "element" ? element.name : "answer");
+                    (element?.kind === "component" ? element.type : "answer");
                 types.set(answer.component, componentType);
                 return {
                     componentIdx: answer.component,
@@ -526,7 +527,7 @@ async function createCore(
             live();
             const shown = doc.showReference(ref, at);
             return {
-                flatDast: toHeadlessFlatDast(shown.flatDast),
+                flatDast: toHeadlessFlatDast(shown.tree),
                 value: shown.value,
                 diagnostics: shown.diagnostics as unknown as Awaited<
                     ReturnType<HeadlessCore["showReference"]>
@@ -543,7 +544,7 @@ async function createCore(
 
         async serializeState() {
             live();
-            const state = doc.saveState();
+            const state = doc.snapshot();
             const coreInfo: CellsCoreInfo = {
                 variantIndex: state.variantIndex,
                 ...(clockUsed ? { time: now } : {}),
@@ -573,7 +574,7 @@ async function createCore(
             for (let steps = 0; ; steps++) {
                 const told = doc.setTime(now);
                 if (!told.ok) throw failed(told);
-                if (told.stateChanged) onSubmission = false;
+                if (told.snapshotChanged) onSubmission = false;
                 if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
                     break;
                 }
@@ -607,7 +608,7 @@ function runAction(
     { componentIdx: c, actionName, args = {} }: HeadlessAction,
     typedLatex: Map<number, TypedLatex>,
 ): CallResult | undefined {
-    const request = (...changes: Omit<PropChange, "component">[]) =>
+    const request = (...changes: Omit<PropertyRequest, "component">[]) =>
         doc.request(changes.map((change) => ({ component: c, ...change })));
     /** The edit typed into input `c` entered: a request for `value` of
      * its `immediateValue`, when they differ (an edit made stale by a
@@ -621,7 +622,7 @@ function runAction(
         ]);
         return immediateValue == null || immediateValue === value
             ? undefined
-            : request({ prop: "value", value: immediateValue });
+            : request({ property: "value", value: immediateValue });
     };
     // A container's check-work button (`sectionWideCheckWork`: a
     // `<section>`, `<p>`, `<li>`, `<document>`, ...), which submits every
@@ -636,7 +637,7 @@ function runAction(
     // label, an input, a button), by whichever name its renderer calls it:
     // a write of its anchor, which the core refuses where it has none.
     if (ANCHOR_MOVES.has(actionName)) {
-        return request({ prop: "anchor", value: [args.x, args.y] });
+        return request({ property: "anchor", value: [args.x, args.y] });
     }
     switch (`${type}.${actionName}`) {
         // Typing is a request for the edit, `immediateValue`; Enter or
@@ -647,7 +648,7 @@ function runAction(
             const start =
                 typedLatex.get(c)?.start ??
                 JSON.stringify(doc.readProperties(c, ["value"]).value);
-            const result = request({ prop: "immediateValue", value: text });
+            const result = request({ property: "immediateValue", value: text });
             if (result.ok) {
                 const { value, immediateValue } = doc.readProperties(c, [
                     "value",
@@ -680,7 +681,7 @@ function runAction(
                 JSON.stringify(immediateValue) === typed.edit &&
                 typed.value === typed.start;
             return equalEntry
-                ? request({ prop: "value", value: immediateValue })
+                ? request({ property: "value", value: immediateValue })
                 : enter();
         }
         // Enter, or leaving the input: the LaTeX its editor holds is
@@ -729,9 +730,15 @@ function runAction(
         // no prop a request names.
         case "spreadsheet.onChange":
             return rendererAction(doc, { componentIdx: c, actionName, args });
+        // A curve through points is dragged by one of its points or by a
+        // control vector of one, as its renderer drags it: the bridge finds
+        // what each writes.
+        case "curve.moveThroughPoint":
+        case "curve.moveControlVector":
+            return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
-                return request({ prop: "value", value: String(args.text) });
+                return request({ property: "value", value: String(args.text) });
             }
             const typed = typedLatex.get(c);
             typedLatex.delete(c);
@@ -754,7 +761,7 @@ function runAction(
                     typed.value !== typed.start);
             return stale
                 ? undefined
-                : request({ prop: "value", value: { latex: typed.latex } });
+                : request({ property: "value", value: { latex: typed.latex } });
         }
         // A keystroke in the editor: the LaTeX it now holds, the input's
         // edit and not its value until it is entered (#3277), read with
@@ -766,7 +773,7 @@ function runAction(
                 typedLatex.get(c)?.start ??
                 JSON.stringify(doc.readProperties(c, ["value"]).value);
             const result = request({
-                prop: "immediateValue",
+                property: "immediateValue",
                 value: { latex },
             });
             if (result.ok) {
@@ -784,13 +791,13 @@ function runAction(
             return result;
         }
         case "booleanInput.updateBoolean":
-            return request({ prop: "value", value: Boolean(args.boolean) });
+            return request({ property: "value", value: Boolean(args.boolean) });
         // The core snaps and clamps (ADR 0003).
         case "slider.changeValue": {
             // A slider of texts takes a text (slider.items).
             const { value } = doc.readProperties(c, ["value"]);
             return request({
-                prop: "value",
+                property: "value",
                 value:
                     typeof value === "string"
                         ? String(args.value)
@@ -798,36 +805,39 @@ function runAction(
             });
         }
         case "numberInput.updateValue":
-            return request({ prop: "value", value: args.value ?? NaN });
+            return request({ property: "value", value: args.value ?? NaN });
         case "choiceInput.updateSelectedIndices":
             return request({
-                prop: "selectedIndices",
+                property: "selectedIndices",
                 value: (args.selectedIndices as unknown[]).map(Number),
             });
         // A code editor's typing is its edit, entered on Enter or blur, as
         // a text input's (#4435).
         case "codeEditor.updateImmediateValue":
             return request({
-                prop: "immediateValue",
+                property: "immediateValue",
                 value: String(args.text ?? ""),
             });
         case "codeEditor.updateValue":
             return enter();
         case "matrixInput.updateNumRows":
-            return request({ prop: "numRows", value: Number(args.numRows) });
+            return request({
+                property: "numRows",
+                value: Number(args.numRows),
+            });
         case "matrixInput.updateNumColumns":
             return request({
-                prop: "numColumns",
+                property: "numColumns",
                 value: Number(args.numColumns),
             });
         case "orbitalDiagramInput.selectRow":
             return request({
-                prop: "selectedRowIndex",
+                property: "selectedRowIndex",
                 value: Number(args.index),
             });
         case "orbitalDiagramInput.selectBox":
             return request({
-                prop: "selectedBoxIndex",
+                property: "selectedBoxIndex",
                 value: Number(args.index),
             });
         // The rows in the places the blocks are shown in, then their
@@ -843,26 +853,26 @@ function runAction(
                 return undefined;
             }
             const arranged = request({
-                prop: "solutionOrder",
+                property: "solutionOrder",
                 value: order.map(Number),
             });
             return arranged.ok
                 ? request({
-                      prop: "solutionIndents",
+                      property: "solutionIndents",
                       value: indents.map(Number),
                   })
                 : arranged;
         }
         case "graph.changeBoundingBox":
             return request(
-                { prop: "xMin", value: args.xMin },
-                { prop: "xMax", value: args.xMax },
-                { prop: "yMin", value: args.yMin },
-                { prop: "yMax", value: args.yMax },
+                { property: "xMin", value: args.xMin },
+                { property: "xMax", value: args.xMax },
+                { property: "yMin", value: args.yMin },
+                { property: "yMax", value: args.yMax },
             );
         case "equilibriumCurve.switchCurve":
             return request({
-                prop: "stable",
+                property: "stable",
                 value: !doc.readProperties(c, ["stable"]).stable,
             });
         // A division a reader opens and closes (ADR 0084, #4084): its own
@@ -871,28 +881,28 @@ function runAction(
         case "section.revealSection":
         case "aside.revealSection":
         case "proof.revealSection":
-            return request({ prop: "open", value: true });
+            return request({ property: "open", value: true });
         case "section.closeSection":
         case "aside.closeSection":
         case "proof.closeSection":
-            return request({ prop: "open", value: false });
+            return request({ property: "open", value: false });
         case "hint.toggle":
-            return request({ prop: "open", value: Boolean(args.open) });
+            return request({ property: "open", value: Boolean(args.open) });
         case "hint.revealHint":
-            return request({ prop: "open", value: true });
+            return request({ property: "open", value: true });
         case "hint.closeHint":
-            return request({ prop: "open", value: false });
+            return request({ property: "open", value: false });
         // A headless core is a host that lets every solution be viewed.
         case "solution.revealSolution":
         case "givenAnswer.revealSolution": {
             const asked = doc.revealSolution(c);
-            return asked.requests?.some((r) => r.type === "solutionView")
+            return asked.questions?.some((r) => r.type === "solutionView")
                 ? doc.grantSolutionView(c)
                 : asked;
         }
         case "solution.closeSolution":
         case "givenAnswer.closeSolution":
-            return request({ prop: "open", value: false });
+            return request({ property: "open", value: false });
         case "answer.submitAnswer":
         case "pretzel.submitAnswer":
             return doc.submit(c);
@@ -929,7 +939,7 @@ function runAction(
         case "point.move":
         case "point.movePoint":
             return request({
-                prop: "coords",
+                property: "coords",
                 value:
                     args.z === undefined
                         ? [args.x, args.y]
@@ -937,18 +947,18 @@ function runAction(
             });
         case "line.moveLine":
             return request({
-                prop: "points",
+                property: "points",
                 value: [args.point1coords, args.point2coords],
             });
         case "lineSegment.moveLineSegment": {
             const ends = [args.point1coords, args.point2coords];
             const moved = ends.filter(Boolean).length;
             return moved === 2
-                ? request({ prop: "endpoints", value: ends })
+                ? request({ property: "endpoints", value: ends })
                 : request(
                       ...ends.flatMap((value, i) =>
                           value
-                              ? [{ prop: "endpoints", index: i + 1, value }]
+                              ? [{ property: "endpoints", index: i + 1, value }]
                               : [],
                       ),
                   );
@@ -956,23 +966,27 @@ function runAction(
         case "vector.moveVector": {
             const { tailcoords, headcoords } = args;
             return request(
-                ...(tailcoords ? [{ prop: "tail", value: tailcoords }] : []),
-                ...(headcoords ? [{ prop: "head", value: headcoords }] : []),
+                ...(tailcoords
+                    ? [{ property: "tail", value: tailcoords }]
+                    : []),
+                ...(headcoords
+                    ? [{ property: "head", value: headcoords }]
+                    : []),
             );
         }
         case "ray.moveRay": {
             const { endpointcoords, throughcoords } = args;
             return request(
                 ...(endpointcoords
-                    ? [{ prop: "endpoint", value: endpointcoords }]
+                    ? [{ property: "endpoint", value: endpointcoords }]
                     : []),
                 ...(throughcoords
-                    ? [{ prop: "through", value: throughcoords }]
+                    ? [{ property: "through", value: throughcoords }]
                     : []),
             );
         }
         case "circle.moveCircle":
-            return request({ prop: "center", value: args.center });
+            return request({ property: "center", value: args.center });
         case "polygon.movePolygon":
         case "triangle.movePolygon":
         case "rectangle.movePolygon":
@@ -987,11 +1001,11 @@ function runAction(
             if (moves.length > 1 && moves.length === n) {
                 const value: number[][] = [];
                 for (const [i, at] of moves) value[Number(i)] = at;
-                return request({ prop: "vertices", value });
+                return request({ property: "vertices", value });
             }
             return request(
                 ...moves.map(([i, value]) => ({
-                    prop: "vertices",
+                    property: "vertices",
                     index: Number(i) + 1,
                     value,
                 })),
@@ -1006,12 +1020,11 @@ function runAction(
     );
 }
 
-/** A flat DAST as `HeadlessCore` has it: elements in an array by id, each
- * element with its (empty) `attributes`. */
-function toHeadlessFlatDast({
-    children,
-    elements,
-}: FlatDastRoot): HeadlessFlatDast {
+/** The API's tree as `HeadlessCore` has its flat DAST (`./flatDast`):
+ * elements in an array by id, each element with its (empty)
+ * `attributes`. */
+function toHeadlessFlatDast(tree: Tree): HeadlessFlatDast {
+    const { children, elements } = flatDastTree(tree);
     const list: HeadlessFlatDast["elements"] = [];
     for (const [id, element] of Object.entries(elements)) {
         list[Number(id)] =

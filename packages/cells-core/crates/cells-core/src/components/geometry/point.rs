@@ -17,7 +17,7 @@ component! {
     flags: [copyable, located],
     roles: [ListPoint],
     // Its coordinates, as many as it has (#2989).
-    text: Coords(numDimensions, x, y, z),
+    text: Coords(numDimensions, x, y, z, x4),
     extend_value: Point(props_of),
     default_prop: coords,
     props {
@@ -40,12 +40,15 @@ component! {
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
+        // Its fourth coordinate, the blank for a point of fewer: given by
+        // its content alone (#4315).
+        x4: by_planner { interactive, rendered },
     }
     combined_props {
         // Its first `numDimensions` (`TextKind::Coords`).
-        coords: [x, y, z],
+        coords: [x, y, z, x4],
         // The same, as a list (#2989).
-        xs: [x, y, z],
+        xs: [x, y, z, x4],
     }
     // The current core's names of its coordinates.
     alternate_names {
@@ -133,6 +136,7 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
         draggable: Wire::constant(1.0),
         z: Wire::missing(),
         numDimensions: Wire::constant(2.0),
+        x4: Wire::missing(),
     });
     wiring
 }
@@ -255,6 +259,9 @@ pub(super) fn plan_as(
     if is_made_from && !has_coords && !has_xs {
         info_no_tuple(ctx, component_type);
     }
+    // Content that isn't coordinates (`[5,6]`) is said once, by its
+    // `doenet-i0053`: no warning that attributes override it (#4853).
+    let mut not_coords = false;
     let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
         match coords {
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
@@ -279,6 +286,14 @@ pub(super) fn plan_as(
         }
         Some(given_coords(xs, |j| GivenId::Attr(attr::xs, j as u32)))
     } else if let Some(nodes) = &attrs.children
+        && let Some(p) = ctx.made_from(nodes)
+        && ctx.ref_kind(p) == Some(ValueKind::Number)
+    {
+        // Made from a number, which is no tuple: missing, with an info
+        // (REFERENCES-1.1, #3444, #4480).
+        info_made_from_number(ctx, component_type, p);
+        Some(vec![Wire::missing()])
+    } else if let Some(nodes) = &attrs.children
         && warn_valueless_content(ctx, component_type, nodes)?
     {
         Some(vec![Wire::missing()])
@@ -290,11 +305,19 @@ pub(super) fn plan_as(
     {
         // Content that isn't coordinates (`[5,6]`): one coordinate, the
         // blank, with `doenet-i0053` (#3327).
-        warn_not_coordinates(ctx, component_type, None, &text, kind, suggestion);
+        // Said at the source, not again at a copy of it (#4855).
+        if attrs
+            .children
+            .as_deref()
+            .is_some_and(|n| ctx.writes_these(n))
+        {
+            warn_not_coordinates(ctx, component_type, None, &text, kind, suggestion);
+        }
+        not_coords = true;
         Some(vec![Wire::missing()])
     } else if let (Some(x), Some(p)) = (made_from, follows) {
         Some(vec![x.into(), Source::coord(p, 1).into()])
-    } else if let Some([x, y, _]) = &live {
+    } else if let Some([x, y, ..]) = &live {
         Some(vec![x.clone().into(), y.clone().into()])
     } else if let Some(p) =
         follows.filter(|&p| ctx.names_a_listed_tuple(p) || ctx.names_live_math(p))
@@ -308,7 +331,7 @@ pub(super) fn plan_as(
         let other = match lone {
             Some(p) if any_dims && ctx.ref_kind(p) == Some(ValueKind::Point) => {
                 match ctx.referent_dims(p, component_type) {
-                    Some(n @ (1 | 3)) => Some((p, n)),
+                    Some(n @ (1 | 3 | 4)) => Some((p, n)),
                     _ => None,
                 }
             }
@@ -327,7 +350,7 @@ pub(super) fn plan_as(
             vec![Source::reference(p)]
         } else if let Some((p, n)) = other {
             let mut out = Vec::with_capacity(n);
-            for name in &["x", "y", "z"][..n] {
+            for name in &["x", "y", "z", "x4"][..n] {
                 out.push(Source::reference(ctx.with_prop(p, name)?));
             }
             out
@@ -344,6 +367,7 @@ pub(super) fn plan_as(
     } else {
         None
     };
+    let attrs_y_z = (attrs.y.is_some(), attrs.z.is_some());
     let overrides = [attrs.x, attrs.y, attrs.z];
     let last_given = overrides
         .iter()
@@ -356,15 +380,26 @@ pub(super) fn plan_as(
     // Content its attributes give every coordinate of isn't used: a
     // warning at the point (VALUES-2.6, `doenet-w0202`).
     // Read as the element writes them: an extend's own, not its referent's.
+    let one_coordinate = follows.is_some_and(|p| input_starts_one_coordinate(ctx, p));
     let writes = |name: &str| ctx.written_attr_nodes(name).is_some();
-    if attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty() {
+    if !not_coords
+        && attrs.children.as_ref().is_some_and(|n| !n.is_empty())
+        && !ctx.content_nodes().is_empty()
+    {
         let tag = component_type.tag();
-        let content_dims = if !has_coords && !has_xs {
-            base.as_ref().map_or(2, Vec::len)
-        } else {
+        // Content that is a math input's value, which starts as one
+        // coordinate: an info where `x` overrides that (VALUES-2.6,
+        // DIAGNOSTICS-2.2, #4608), said at the load and kept (ADR 0013).
+        let content_dims = if has_coords || has_xs {
             2
+        } else if one_coordinate {
+            1
+        } else {
+            base.as_ref().map_or(2, Vec::len)
         };
-        let overridden = overrides[..content_dims].iter().all(Option::is_some);
+        // A fourth coordinate no attribute names (#4315).
+        let overridden = content_dims <= overrides.len()
+            && overrides[..content_dims].iter().all(Option::is_some);
         let unused = if writes("coords") {
             Some((
                 "coords",
@@ -380,7 +415,10 @@ pub(super) fn plan_as(
                 ),
             ))
         } else if overridden {
-            let names = ["`x`", "`y`", "`z`"][..content_dims].to_vec();
+            // Every coordinate attribute written, as the current core
+            // names them: `x` and `z` of `<point x="3" z="7">5</point>`
+            // (#4853).
+            let names = written_coordinates(&overrides);
             let attributes = match &names[..] {
                 [one] => one.to_string(),
                 [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
@@ -404,8 +442,8 @@ pub(super) fn plan_as(
             // counts (`attributesCount`) in its own language.
             let mut lists = Vec::new();
             if reason == "coordinates" {
-                let names = ["`x`", "`y`", "`z`"][..content_dims].iter();
-                lists.push(("attributes", names.map(|s| s.to_string()).collect()));
+                let names = written_coordinates(&overrides).into_iter();
+                lists.push(("attributes", names.map(str::to_string).collect()));
             }
             if reason == "coordinates" {
                 ctx.report_unused_content("doenet-w0202", &message, &args, lists);
@@ -423,9 +461,14 @@ pub(super) fn plan_as(
         if j >= n {
             return Wire::missing();
         }
-        Wire::attr(names[j], source)
+        // The fourth, which no attribute names, only its content gives
+        // (#4315).
+        let Some(&name) = names.get(j) else {
+            return from_base.unwrap_or_else(Wire::missing);
+        };
+        Wire::attr(name, source)
             .or(from_base)
-            .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
+            .unwrap_or_else(|| Wire::given_by(name, 0.0))
     };
     let overrides_given = overrides.each_ref().map(Option::is_some);
     // Coordinates that are one reference to a point: its dimension, and its
@@ -444,6 +487,16 @@ pub(super) fn plan_as(
     }
     let [ox, oy, oz] = overrides.map(|o| o.map(|o| as_coordinate(ctx, &mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
+    // `z` written over content whose size a value decides: a `y` the
+    // value doesn't give is 0, as one nothing gives is, not the blank
+    // (`<point x="3" z="7">$m</point>` while `$m` is `5`: (3, 0, 7), #4608).
+    let y = if (follows.is_some() || live.is_some()) && attrs_y_z == (false, true) {
+        let held = wiring.hidden_wire(y);
+        Source::op(OpSpec::BlankTo, vec![Arg::Own(held), Arg::Const(0.0)]).into()
+    } else {
+        y
+    };
+    let mut x4 = coord(3, None);
     let (z, num_dimensions) = match follows {
         Some(p) => {
             // At least as many as the last of `x`, `y` and `z` given; and
@@ -478,13 +531,15 @@ pub(super) fn plan_as(
             } else {
                 Wire::from(Source::coord(p, 2))
             };
+            x4 = Wire::from(Source::coord(p, 3));
             (z, num_dimensions)
         }
         None => match (live.take(), live_expr) {
-            (Some([_, _, last]), Some(expr)) => {
+            (Some([_, _, third, fourth]), Some(expr)) => {
                 let dims = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Count), vec![expr]));
                 let num_dimensions = Source::computed_k(OpSpec::Max, dims, last_given as f64);
-                let z = if overrides_given[2] { z } else { last.into() };
+                let z = if overrides_given[2] { z } else { third.into() };
+                x4 = fourth.into();
                 (z, num_dimensions.into())
             }
             _ => (z, Wire::constant(n as f64)),
@@ -574,6 +629,7 @@ pub(super) fn plan_as(
         z,
         numDimensions: num_dimensions,
         label: Wire::absent(),
+        x4,
     };
     wiring.set_public(
         own.into_iter()
@@ -585,7 +641,8 @@ pub(super) fn plan_as(
                 (i != Props::AT.labelPosition
                     || component_type.prop_index("labelPosition") == Some(i))
                     && (i != Props::AT.label || component_type.prop_index("label") == Some(i))
-                    && (i != Props::AT.z && i != Props::AT.numDimensions || any_dims)
+                    && (i != Props::AT.z && i != Props::AT.numDimensions && i != Props::AT.x4
+                        || any_dims)
             })
             .map(|(_, w)| w)
             .chain(extra),
@@ -777,6 +834,25 @@ pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: Component
         ("value", value.to_string()),
         ("source", source),
         ("sourceType", source_type.tag().to_string()),
+    ];
+    ctx.info_at_attribute(None, "doenet-i0053", &message, &args);
+}
+
+/// The info at a point made from a number (`extend="$P.x"`), which is no
+/// tuple of coordinates, so the point is missing: `doenet-i0053`, said at
+/// the load (ADR 0013).
+fn info_made_from_number(ctx: &mut PlanCtx<'_, '_>, component_type: ComponentType, p: RefId) {
+    let source = ctx.ref_written(p);
+    let tag = component_type.tag();
+    let message = format!(
+        "A `<{tag}>` can't be made from `{source}` while its value, a number, isn't a tuple of coordinates, so it is missing until it is."
+    );
+    let args = [
+        ("componentType", tag.to_string()),
+        ("valueCheck", "tuple".to_string()),
+        ("value", "a number".to_string()),
+        ("source", source),
+        ("sourceType", "number".to_string()),
     ];
     ctx.info_at_attribute(None, "doenet-i0053", &message, &args);
 }
@@ -1866,4 +1942,23 @@ fn no_target(error: Error) -> Error {
         },
         other => other,
     }
+}
+
+/// The coordinate attributes of `overrides` that are written, as a
+/// message names them (`x`, `y`, `z`).
+fn written_coordinates<T>(overrides: &[Option<T>]) -> Vec<&'static str> {
+    ["`x`", "`y`", "`z`"]
+        .into_iter()
+        .zip(overrides)
+        .filter_map(|(name, a)| a.is_some().then_some(name))
+        .collect()
+}
+
+/// Whether `p` names a math input whose starting value, as written, is one
+/// coordinate: not blank, and no tuple or vector (`5`, not `(4,5)`).
+pub(super) fn input_starts_one_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    matches!(ctx.reference_type(p), Ok(Some(ComponentType::MathInput)))
+        && ctx
+            .input_start_text(p)
+            .is_some_and(|t| !t.trim().is_empty() && !t.contains(','))
 }

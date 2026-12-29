@@ -284,23 +284,15 @@ steps:
       value: "1"
       expect:
           shows: "1 [1] true|false|false⟦⟧|true⟦⟧"
-          diagnostics:
-              - { level: error, marks: "$l[6]" }
-              - { level: error, marks: "$l[6]" }
 expectedFailures:
     js:
         ref: "#1499, #2674"
         reason: "no info at an index past an end that can change, and no error, so no box, at a literal index past a fixed end"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "$l[$i]"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'no info at "$l[$i]"'
             - 'no error at "$l[6]"'
-            - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: the info that an index may name nothing is given at load, for every value"
-        fails:
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
 ```
 
 ### boolean.chain: a chain of comparisons holds when each adjacent pair does
@@ -606,21 +598,13 @@ steps:
       value: "3"
       expect:
           shows: "true|false [3]"
-          diagnostics:
-              - { level: warning, marks: <math>1+</math> }
 expectedFailures:
     js:
         ref: "#3509"
         reason: "no diagnostic at a missing operand"
         fails:
-            - 'after the load: no info at "<math name=\"m\">2+</math>"'
-            - 'after the load: no warning at "<math>1+</math>"'
-            - 'after step 1 (typeMath): no warning at "<math>1+</math>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and stays after the value changes, where the case expects it to go"
-        fails:
-            - 'after step 1 (typeMath): unexpected info cells-missing-operand at "<math name=\"m\">2+</math>'
+            - 'no info at "<math name=\"m\">2+</math>"'
+            - 'no warning at "<math>1+</math>"'
 ```
 
 ### boolean.symbolic-equality: `symbolicEquality` compares as written, and `simplifyOnCompare` and `expandOnCompare` say what is done first
@@ -937,18 +921,18 @@ doenetML: |
 expect:
     shows: "true 5 false|true"
     diagnostics:
-        - { level: info, marks: "$t[$five]" }
+        - { level: warning, marks: '$t[$five]' }
 expectedFailures:
     js:
         ref: "#1499"
-        reason: "an index past the end, decided by a value, has no info"
+        reason: "no warning at an index the DoenetML fixes past the end"
         fails:
-            - 'after the load: no info at "$t[$five]"'
+            - 'after the load: no warning at "$t[$five]"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an index past the end decided by a value is a runtime fact; diagnostics are the compile's, so there is no info (the booleans are right)"
+        ref: "#5214"
+        reason: "no warning at an index the DoenetML fixes past the end"
         fails:
-            - 'after the load: no info at "$t[$five]"'
+            - 'after the load: no warning at "$t[$five]"'
 ```
 
 ### boolean.intervals: an interval is the set of the reals in it

@@ -3,7 +3,7 @@
 //! commas, and error boxes put where the core placed them.
 
 use crate::DiagnosticKind;
-use crate::api::{ElementData, ErrorData, ErrorType, FlatDastContent, FlatDastElement};
+use crate::api::{Child as ApiChild, Element, Severity};
 use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
 use super::elements::{Props, check_work_props, contract, is_feedback};
@@ -82,17 +82,15 @@ impl View {
             self.children(&mut r, c, &mut children, c);
             let message =
                 message.unwrap_or_else(|| if children.is_empty() { "error" } else { "" }.into());
-            FlatDastElement::Error {
+            self.set_error_diagnostic(id, found.map(|i| i as u32));
+            Element::Error {
+                id,
                 message,
-                error_type: None,
+                severity: Severity::Error,
+                position: None,
+                node: dast_node_of(doc, c),
+                html_id: self.html_id_of.get(c.index()).cloned().flatten(),
                 children: children.clone(),
-                data: ErrorData {
-                    id,
-                    position: None,
-                    node: dast_node_of(doc, c),
-                    diagnostic: found.map(|i| i as u32),
-                    html_id: self.html_id_of.get(c.index()).cloned().flatten(),
-                },
             }
         } else {
             let contract = contract(ty);
@@ -195,8 +193,14 @@ impl View {
             if tag == "label" {
                 trim_ends(&mut children, 0);
             }
-            FlatDastElement::Element {
-                name: if wrapped {
+            Element::Component {
+                id,
+                html_id: self.html_id_of.get(c.index()).cloned().flatten(),
+                node: dast_node_of(doc, c),
+                properties: props,
+                editable_properties: Vec::new(),
+                children: children.clone(),
+                component_type: if wrapped {
                     "span"
                 } else if label_copied.is_some() {
                     "label"
@@ -206,14 +210,6 @@ impl View {
                         .unwrap_or(tag)
                 }
                 .to_string(),
-                children: children.clone(),
-                data: ElementData {
-                    id,
-                    html_id: self.html_id_of.get(c.index()).cloned().flatten(),
-                    node: dast_node_of(doc, c),
-                    props,
-                    writable: Vec::new(),
-                },
             }
         };
         self.note_before(id);
@@ -224,8 +220,8 @@ impl View {
         let mut under: Vec<u32> = children
             .iter()
             .filter_map(|e| match e {
-                FlatDastContent::Element(e) => Some(e.id),
-                FlatDastContent::Text(_) => None,
+                ApiChild::Element(id) => Some(*id),
+                ApiChild::Text(_) => None,
             })
             .collect();
         under.extend(&refs);
@@ -243,7 +239,7 @@ impl View {
         &mut self,
         r: &mut Reader<'d>,
         c: CompIdx,
-        out: &mut Vec<FlatDastContent>,
+        out: &mut Vec<ApiChild>,
         owner: CompIdx,
     ) {
         let doc = r.doc;
@@ -274,7 +270,7 @@ impl View {
             if let (Some(Child::Text(_)), None) = (written.next(), written.next())
                 && r.kept_prop(c, "value").is_some()
             {
-                out.push(FlatDastContent::Text(r.text(c, "value")));
+                out.push(ApiChild::Text(r.text(c, "value")));
                 return;
             }
         }
@@ -322,7 +318,7 @@ impl View {
         &mut self,
         r: &mut Reader<'d>,
         child: Child<'d>,
-        out: &mut Vec<FlatDastContent>,
+        out: &mut Vec<ApiChild>,
         owner: CompIdx,
     ) {
         let k = match child {
@@ -331,7 +327,7 @@ impl View {
                     Some(_) => r.text(owner, "text"),
                     None => text.to_string(),
                 };
-                out.push(FlatDastContent::Text(text));
+                out.push(ApiChild::Text(text));
                 return;
             }
             Child::Component(k) => k,
@@ -371,12 +367,7 @@ impl View {
     /// that draws no children (a `<text>` reads its components by value,
     /// ADR 0053): after it, where its content would show them
     /// (DIAGNOSTICS-1.2, #3898).
-    fn refused_inside<'d>(
-        &mut self,
-        r: &mut Reader<'d>,
-        k: CompIdx,
-        out: &mut Vec<FlatDastContent>,
-    ) {
+    fn refused_inside<'d>(&mut self, r: &mut Reader<'d>, k: CompIdx, out: &mut Vec<ApiChild>) {
         let doc = r.doc;
         if !contract(doc.component_type(k)).is_some_and(|c| c.no_children) {
             return;
@@ -404,12 +395,7 @@ impl View {
     /// The error box of the last tick's failed rebuild, where the core
     /// placed it: a warning when the change asked for more than the core
     /// builds, an error otherwise (#3042).
-    fn push_rebuild_failure(
-        &mut self,
-        at: CompIdx,
-        place: BoxPlace,
-        out: &mut Vec<FlatDastContent>,
-    ) {
+    fn push_rebuild_failure(&mut self, at: CompIdx, place: BoxPlace, out: &mut Vec<ApiChild>) {
         let Some((d, b)) = &self.rebuild_failure else {
             return;
         };
@@ -418,26 +404,28 @@ impl View {
         }
         let key = format!("rebuild:{}:{}:{}", d.code, node_text(d.node), d.message);
         let message = d.message.clone();
-        let error_type = (d.kind == DiagnosticKind::Warning).then_some(ErrorType::Warning);
+        let severity = if d.kind == DiagnosticKind::Warning {
+            Severity::Warning
+        } else {
+            Severity::Error
+        };
         let node = d.node.map(|n| n.index() as u32);
         let id = self.id_for_key(key);
         self.note_before(id);
         self.sent.insert(
             id,
-            FlatDastElement::Error {
+            // A failed rebuild's is no diagnostic of the source.
+            Element::Error {
+                id,
                 message,
-                error_type,
+                severity,
+                position: None,
+                node,
+                html_id: None,
                 children: Vec::new(),
-                // A failed rebuild's is no diagnostic of the source.
-                data: ErrorData {
-                    id,
-                    position: None,
-                    node,
-                    diagnostic: None,
-                    html_id: None,
-                },
             },
         );
+        self.set_error_diagnostic(id, None);
         out.push(element_ref(id));
     }
 
@@ -449,7 +437,7 @@ impl View {
         at: CompIdx,
         place: BoxPlace,
         diagnostics: &[usize],
-        out: &mut Vec<FlatDastContent>,
+        out: &mut Vec<ApiChild>,
     ) {
         for &i in diagnostics {
             let Some(d) = self.diagnostics.get(i) else {
@@ -477,26 +465,23 @@ impl View {
             let diagnostic = Some(i as u32);
             let current = matches!(
                 self.sent.get(&id),
-                Some(FlatDastElement::Error { message: m, data, .. })
-                    if *m == message && data.diagnostic == diagnostic
-            );
+                Some(Element::Error { message: m, .. }) if *m == message
+            ) && self.error_diagnostic(id) == diagnostic;
             if !current {
                 self.note_before(id);
                 self.sent.insert(
                     id,
-                    FlatDastElement::Error {
+                    Element::Error {
+                        id,
                         message,
-                        error_type: None,
+                        severity: Severity::Error,
+                        position: None,
+                        node,
+                        html_id: None,
                         children: Vec::new(),
-                        data: ErrorData {
-                            id,
-                            position: None,
-                            node,
-                            diagnostic,
-                            html_id: None,
-                        },
                     },
                 );
+                self.set_error_diagnostic(id, diagnostic);
             }
             out.push(element_ref(id));
         }
@@ -507,7 +492,7 @@ impl View {
         &mut self,
         r: &mut Reader<'d>,
         k: CompIdx,
-        out: &mut Vec<FlatDastContent>,
+        out: &mut Vec<ApiChild>,
         owner: CompIdx,
     ) {
         let doc = r.doc;
@@ -573,7 +558,7 @@ impl View {
                             && ty.def().children.kind == crate::components::ChildrenKind::List
                 });
             if !holds && !child_in_graph(doc, owner, r.in_graph) {
-                out.push(FlatDastContent::Text(super::read::BLANK.into()));
+                out.push(ApiChild::Text(super::read::BLANK.into()));
             }
             return;
         }
@@ -582,7 +567,7 @@ impl View {
                 r.follow(cell);
             }
             if !child_in_graph(doc, owner, r.in_graph) {
-                out.push(FlatDastContent::Text(super::read::BLANK.into()));
+                out.push(ApiChild::Text(super::read::BLANK.into()));
             }
             return;
         }
@@ -712,21 +697,21 @@ impl View {
         &mut self,
         r: &mut Reader<'d>,
         k: CompIdx,
-        out: &mut Vec<FlatDastContent>,
+        out: &mut Vec<ApiChild>,
         owner: CompIdx,
     ) {
         let doc = r.doc;
         if doc.lists_no_case(k) {
-            out.push(FlatDastContent::Text(super::read::BLANK.into()));
+            out.push(ApiChild::Text(super::read::BLANK.into()));
             return;
         }
         let by_scope = is(doc.component_type(k), PER_SCOPE);
         // A text's pieces (`$t.characters`, #2988) are what they hold, a
         // space or nothing among them, each an item.
         let pieces = doc.component_type(k).tag() == "_textPieces";
-        let mut items: Vec<Vec<FlatDastContent>> = Vec::new();
+        let mut items: Vec<Vec<ApiChild>> = Vec::new();
         // Empty spans before the first item.
-        let mut lead: Vec<FlatDastContent> = Vec::new();
+        let mut lead: Vec<ApiChild> = Vec::new();
         let children = self.in_order(r, k);
         // Where each iteration's children are a run of the same length,
         // text included, each run is one item, as the core's text has it
@@ -736,49 +721,66 @@ impl View {
         } else {
             None
         };
+        // A sort's or a shuffle's items, where one is several children (a
+        // repeat's iteration, #3163): each one item.
+        let all: Vec<Child<'d>> = doc.children(k).collect();
+        let runs = super::tree::ordered_items(r, k, &all)
+            .filter(|items| items.iter().any(|item| item.len() > 1));
         let mut last_scope = None;
-        for (i, child) in children.into_iter().enumerate() {
-            let scope: Option<usize> = match (chunk, child) {
-                (Some(m), _) => Some(i / m),
-                (None, Child::Component(c)) if by_scope => {
-                    Some(doc.components.scope[c.index()].get() as usize)
+        if let Some(runs) = runs {
+            for run in runs {
+                let mut part = Vec::new();
+                for child in run {
+                    self.child(r, child, &mut part, owner);
                 }
-                _ => None,
-            };
-            let mut part = Vec::new();
-            self.child(r, child, &mut part, owner);
-            // A list's or a composite's own span that shows nothing is no
-            // item: it stays, with no comma of its own (LISTS-1.1).
-            if let Child::Component(c) = child
-                && self.is_empty_span(r, c, &part)
-            {
-                match items.last_mut() {
-                    Some(last) => last.extend(part),
-                    None => lead.extend(part),
+                if !part.is_empty() {
+                    items.push(part);
                 }
-                continue;
             }
-            if part.is_empty() && pieces {
-                items.push(Vec::new());
-                continue;
-            }
-            if part.is_empty() {
-                // An empty part still begins its iteration's item.
-                if chunk.is_some() && scope != last_scope {
+        } else {
+            for (i, child) in children.into_iter().enumerate() {
+                let scope: Option<usize> = match (chunk, child) {
+                    (Some(m), _) => Some(i / m),
+                    (None, Child::Component(c)) if by_scope => {
+                        Some(doc.components.scope[c.index()].get() as usize)
+                    }
+                    _ => None,
+                };
+                let mut part = Vec::new();
+                self.child(r, child, &mut part, owner);
+                // A list's or a composite's own span that shows nothing is no
+                // item: it stays, with no comma of its own (LISTS-1.1).
+                if let Child::Component(c) = child
+                    && self.is_empty_span(r, c, &part)
+                {
+                    match items.last_mut() {
+                        Some(last) => last.extend(part),
+                        None => lead.extend(part),
+                    }
+                    continue;
+                }
+                if part.is_empty() && pieces {
                     items.push(Vec::new());
-                    last_scope = scope;
+                    continue;
                 }
-                continue;
+                if part.is_empty() {
+                    // An empty part still begins its iteration's item.
+                    if chunk.is_some() && scope != last_scope {
+                        items.push(Vec::new());
+                        last_scope = scope;
+                    }
+                    continue;
+                }
+                // The space between two gathered or grouped children is no item.
+                if !by_scope && !pieces && part.iter().all(is_space) {
+                    continue;
+                }
+                match items.last_mut() {
+                    Some(last) if scope.is_some() && scope == last_scope => last.extend(part),
+                    _ => items.push(part),
+                }
+                last_scope = scope;
             }
-            // The space between two gathered or grouped children is no item.
-            if !by_scope && !pieces && part.iter().all(is_space) {
-                continue;
-            }
-            match items.last_mut() {
-                Some(last) if scope.is_some() && scope == last_scope => last.extend(part),
-                _ => items.push(part),
-            }
-            last_scope = scope;
         }
         // Whitespace around an item is layout, not an item (LISTS-1.1). Of
         // gathered or grouped children, only the whitespace a comma takes
@@ -804,7 +806,7 @@ impl View {
             .component_type(k)
             .plays(crate::components::Role::ItemList);
         let block = items.iter().flatten().any(|e| match e {
-            FlatDastContent::Element(e) => self.component_of(e.id).is_some_and(|c| {
+            ApiChild::Element(id) => self.component_of(*id).is_some_and(|c| {
                 let ty = doc.component_type(c);
                 // A composite in a span of its own holds what it shows.
                 if is(ty, WRAPPED) && !crate::view::elements::is_feedback(doc, c) {
@@ -816,12 +818,12 @@ impl View {
                     || crate::view::elements::is_feedback(doc, c)
                     || (shapes && ty.is_graphical() && doc.rendered_text(c).trim().is_empty())
             }),
-            FlatDastContent::Text(_) => false,
+            ApiChild::Text(_) => false,
         });
         out.extend(lead);
         for (i, item) in items.into_iter().enumerate() {
             if i > 0 && !block {
-                out.push(FlatDastContent::Text(", ".into()));
+                out.push(ApiChild::Text(", ".into()));
             }
             out.extend(item);
         }
@@ -848,12 +850,7 @@ impl View {
 
     /// Whether `part`, what child `c` put in a list, is `c`'s own span
     /// (#4042) and that span shows nothing but white space.
-    fn is_empty_span<'d>(
-        &mut self,
-        r: &mut Reader<'d>,
-        c: CompIdx,
-        part: &[FlatDastContent],
-    ) -> bool {
+    fn is_empty_span<'d>(&mut self, r: &mut Reader<'d>, c: CompIdx, part: &[ApiChild]) -> bool {
         let doc = r.doc;
         let Some(id) = self.id_of(c) else {
             return false;
@@ -867,13 +864,13 @@ impl View {
             .is_some_and(|p| doc.component_type(p).entry_row() == Some(ty))
             && !matches!(ty.text_kind(), Some(crate::components::TextKind::Text(_)));
         if (is(ty, LIST_LIKE) || a_row)
-            && matches!(part, [FlatDastContent::Element(e)] if e.id == id)
+            && matches!(part, [ApiChild::Element(e)] if *e == id)
             && doc.rendered_text(c).trim().is_empty()
         {
             return true;
         }
         if !is(doc.component_type(c), WRAPPED)
-            || !matches!(part, [FlatDastContent::Element(e)] if e.id == id)
+            || !matches!(part, [ApiChild::Element(e)] if *e == id)
         {
             return false;
         }
@@ -925,8 +922,8 @@ fn child_in_graph(doc: &Document, c: CompIdx, in_graph: bool) -> bool {
     in_graph || contract(doc.component_type(c)).is_some_and(|k| k.graph)
 }
 
-fn is_space(e: &FlatDastContent) -> bool {
-    matches!(e, FlatDastContent::Text(t) if t.trim().is_empty())
+fn is_space(e: &ApiChild) -> bool {
+    matches!(e, ApiChild::Text(t) if t.trim().is_empty())
 }
 
 /// A diagnostic's node in an error box's key: its index, or nothing.
@@ -1020,15 +1017,15 @@ fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
 
 /// Trim the white space at the start of `out[start..]` and at its end,
 /// dropping a text left empty.
-fn trim_ends(out: &mut Vec<FlatDastContent>, start: usize) {
-    if let Some(FlatDastContent::Text(t)) = out.get_mut(start) {
+fn trim_ends(out: &mut Vec<ApiChild>, start: usize) {
+    if let Some(ApiChild::Text(t)) = out.get_mut(start) {
         *t = t.trim_start().to_string();
         if t.is_empty() {
             out.remove(start);
         }
     }
     if out.len() > start
-        && let Some(FlatDastContent::Text(t)) = out.last_mut()
+        && let Some(ApiChild::Text(t)) = out.last_mut()
     {
         *t = t.trim_end().to_string();
         if t.is_empty() {
@@ -1113,23 +1110,42 @@ pub(super) fn components_in_order<'d>(
     k: CompIdx,
     children: Vec<Child<'d>>,
 ) -> Vec<Child<'d>> {
+    match ordered_items(r, k, &children) {
+        Some(items) => items.into_iter().flatten().collect(),
+        None => children,
+    }
+}
+
+/// The items of `k`, a `<sort>` or a `<shuffle>` of components
+/// (LISTS-2.5), in its `componentOrder`, each the children drawn as one: a
+/// repeat's iteration is one (#3163). None where it is no such list, or
+/// its order names other than its items.
+pub(super) fn ordered_items<'d>(
+    r: &mut Reader<'d>,
+    k: CompIdx,
+    children: &[Child<'d>],
+) -> Option<Vec<Vec<Child<'d>>>> {
     let doc = r.doc;
     if prop_cell(doc, k, "inOrderOfComponents").is_none() || r.num(k, "inOrderOfComponents") != 1.0
     {
-        return children;
+        return None;
     }
     // A copied list of components among them is its items, each
     // whole; a group of one is its component; a group of several is
-    // one operand, kept whole (LISTS-2.5).
-    fn flat<'d>(doc: &'d Document, kids: Vec<Child<'d>>, out: &mut Vec<Child<'d>>) {
-        for ch in kids {
+    // one operand, kept whole; a repeat's iteration is one (LISTS-2.5).
+    fn flat<'d>(doc: &'d Document, kids: &[Child<'d>], out: &mut Vec<Vec<Child<'d>>>) {
+        for &ch in kids {
             match ch {
                 Child::Component(g)
                     if doc
                         .component_type(g)
                         .plays(crate::components::Role::ItemList) =>
                 {
-                    out.extend(doc.children(g).filter(|c| matches!(c, Child::Component(_))))
+                    out.extend(
+                        doc.children(g)
+                            .filter(|c| matches!(c, Child::Component(_)))
+                            .map(|c| vec![c]),
+                    )
                 }
                 Child::Component(g)
                     if is_tag(doc, g, "group")
@@ -1139,15 +1155,17 @@ pub(super) fn components_in_order<'d>(
                             .count()
                             <= 1 =>
                 {
-                    flat(doc, doc.children(g).collect(), out)
+                    let inner: Vec<Child<'d>> = doc.children(g).collect();
+                    flat(doc, &inner, out)
                 }
-                Child::Component(_) => out.push(ch),
+                Child::Component(g) if let Some(runs) = doc.iteration_runs(g) => out.extend(runs),
+                Child::Component(_) => out.push(vec![ch]),
                 Child::Text(_) => {}
             }
         }
     }
     let mut items = Vec::new();
-    flat(doc, children.clone(), &mut items);
+    flat(doc, children, &mut items);
     let cells = list_cells(doc, k);
     // A capped list's hide sequence comes after its named sequences
     // (ADR 0086), and its own-hide sequence after that (#2982): the
@@ -1170,13 +1188,13 @@ pub(super) fn components_in_order<'d>(
         .iter()
         .map(|&cell| r.cell(cell))
         .collect();
-    let shown: Vec<Child<'d>> = order
+    let shown: Vec<Vec<Child<'d>>> = order
         .into_iter()
         .filter_map(|at| {
             (at.fract() == 0.0 && at >= 1.0)
-                .then(|| items.get(at as usize - 1).copied())
+                .then(|| items.get(at as usize - 1).cloned())
                 .flatten()
         })
         .collect();
-    if shown.len() == n { shown } else { children }
+    (shown.len() == n).then_some(shown)
 }

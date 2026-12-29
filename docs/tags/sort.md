@@ -122,23 +122,23 @@ doenetML: |
 expect:
     shows: "1, 3, ＿ 1, 2, ＿ a, b, ＿ 1, 3, ＿ a, b, ＿ 3, 2, 1"
     diagnostics:
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
-        - { level: info, marks: "$l[$five]" }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
+        - { level: warning, marks: '$l[$five]' }
 expectedFailures:
     js:
         ref: "#1499"
-        reason: "an index past the end, decided by a value, has no info"
+        reason: "no warning at an index the DoenetML fixes past the end"
         fails:
-            - 'after the load: no info at "$l[$five]"'
+            - 'after the load: no warning at "$l[$five]"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: no info, since only the value of $five decides that the index names nothing"
+        ref: "#5214"
+        reason: "no warning at an index the DoenetML fixes past the end"
         fails:
-            - 'after the load: no info at "$l[$five]"'
+            - 'after the load: no warning at "$l[$five]"'
 ```
 
 ```yaml case
@@ -218,7 +218,7 @@ name: sortByProp sorts again as the property changes, and ties keep the order wr
 doenetML: |
     <mathInput name="cs" prefill="(1,2)"/>
     <p><sort sortByProp="numDimensions"><point>(a,b)</point><point>(x,y,z)</point><point>(s,t,u,v)</point><point coords="$cs"/></sort></p>
-expect: { shows: "[(1, 2)] (a, b), (1, 2), (x, y, z), (s, t, u, v)" }
+expect: { shows: "[(1, 2)] (a, b), (1, 2), (x, y, z), (s, t, u, v)", diagnostics: [{ level: info, marks: 'coords="$cs"' }] }
 steps:
     - do: typeMath
       name: cs
@@ -229,16 +229,16 @@ steps:
       value: "(3,4,5)"
       expect: { shows: "[(3, 4, 5)] (a, b), (x, y, z), (3, 4, 5), (s, t, u, v)" }
 expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - "after the load: unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - 'no info at "coords=\"$cs\""'
+    cells:
+        ref: "#3444, #5180"
+        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$cs\""'
 ```
 
 ```yaml case
@@ -287,7 +287,7 @@ steps:
 ```yaml case
 name: a sort sorts again when it has more or fewer items
 doenetML: <mathInput name="n" prefill="2"/><p><sort>3 <sequence length="$n" from="10" step="-4"/></sort></p>
-expect: { shows: "[2] 3, 6, 10" }
+expect: { shows: "[2] 3, 6, 10", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -297,6 +297,17 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] 3" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -384,7 +395,7 @@ expectedFailures:
 ```yaml case
 name: a sort of a referenced sequence is empty, grows, empties and has one item
 doenetML: <mathInput name="n" prefill="0"/><setup><sequence name="seq" to="$n"/></setup><p>[<sort>$seq</sort>]</p>
-expect: { shows: "[0] []" }
+expect: { shows: "[0] []", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -402,6 +413,17 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] [1]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -422,20 +444,12 @@ steps:
       value: "4"
       expect:
           shows: "[4] 1, 3, ＿"
-          diagnostics:
-              - { level: info, marks: "$l[$i]" }
 expectedFailures:
     js:
         ref: "#1499"
         reason: "an index past the end has no info"
         fails:
-            - 'after the load: no info at "$l[$i]"'
-            - 'after step 2 (typeMath): no info at "$l[$i]"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: the info that an index may name nothing is given at load, for every value, and stays"
-        fails:
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
+            - 'no info at "$l[$i]"'
 ```
 
 ```yaml case

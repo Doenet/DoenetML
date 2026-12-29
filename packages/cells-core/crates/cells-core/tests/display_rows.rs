@@ -12,10 +12,10 @@ use cells_core::{Document, Request};
 /// many children it has.
 fn display(doc: &Document) -> (String, String, usize) {
     let mut view = View::new(doc, DisplayFlags::default(), HashMap::new());
-    let root = serde_json::to_value(view.flat_dast(doc)).unwrap();
+    let root = serde_json::to_value(view.tree(doc)).unwrap();
     let id = view.id_of(doc.resolve_path("d").unwrap()).unwrap();
     let d = &root["elements"][id.to_string()];
-    let prop = |name: &str| d["data"]["props"][name].as_str().unwrap().to_string();
+    let prop = |name: &str| d["properties"][name].as_str().unwrap().to_string();
     let children = d["children"].as_array().map_or(0, Vec::len);
     (prop("renderMode"), prop("latex"), children)
 }
@@ -155,13 +155,13 @@ fn a_row_shown_by_an_input_joins_its_display_when_it_is() {
     )
     .unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    view.flat_dast(&doc);
+    view.tree(&doc);
     let id = view.id_of(doc.resolve_path("d").unwrap()).unwrap();
     let cell = doc
         .prop_cells(doc.resolve_path("b").unwrap(), "value")
         .unwrap()[0];
     let tick = doc.request(&[Request { cell, value: 1.0 }]);
     let sent = view.after_tick(&doc, &tick);
-    let changed = sent.elements[&id].changed_state.as_ref().unwrap();
+    let changed = sent.elements[&id].properties().unwrap();
     assert_eq!(changed["latex"], r"\notag x\\\notag y");
 }

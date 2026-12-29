@@ -275,6 +275,19 @@ impl<'a> Planning<'a> {
                                     self.rd.attr_on(sites[si].node, "parseScientificNotation")
                                 },
                             );
+                        // And one that declares `format` (a
+                        // `<clampNumber>`) reads its text as LaTeX where it
+                        // says `latex`, as a `<math>`'s (ADR 0083).
+                        let latex = component_type
+                            .def()
+                            .attributes
+                            .iter()
+                            .any(|a| a.name == "format")
+                            && site_attr(d, &sites, "format").is_some_and(|(_, a)| {
+                                self.rd
+                                    .attr_text(a)
+                                    .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"))
+                            });
                         let site = &sites[child_site];
                         let source = match self.plan_choice_value(
                             site.t,
@@ -294,7 +307,11 @@ impl<'a> Planning<'a> {
                             )? {
                                 Some(source) => source,
                                 None => self.plan_value_children(
-                                    site.t, site.e, site.scope, &children, scientific,
+                                    site.t,
+                                    site.e,
+                                    site.scope,
+                                    &children,
+                                    TextRead { scientific, latex },
                                 )?,
                             },
                         };
@@ -585,13 +602,23 @@ impl<'a> Planning<'a> {
         crate::components::values::boolean::valueless_but_in_math(ty).then_some(ty)
     }
 
+    /// The type of what reference `p` names whole, when it is a function.
+    fn function_referent(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let ty = self.rd.ref_target_type(&self.ar, t, p).ok().flatten()?;
+        ty.plays(crate::components::Role::Function).then_some(ty)
+    }
+
     pub(super) fn plan_value_children(
         &mut self,
         t: TemplateId,
         e: ElemId,
         scope: ElemId,
         v: &ValueChildren,
-        scientific: bool,
+        read: TextRead,
     ) -> Result<Source> {
         // A `<number>` reads a boolean only where the author asks for 1 or
         // 0 (`convertBoolean`, VALUES-1.4); elsewhere a boolean is a type mix.
@@ -619,7 +646,15 @@ impl<'a> Planning<'a> {
             // A component with no value a value tag reads (a `<line>`, an
             // `<ion>`): the blank, with a warning at the reference
             // (VALUES-1.3, #4513), as a `<boolean>` reads it false.
-            ChildValue::Reference(p) if let Some(ty) = self.valueless_referent(t, *p) => {
+            ChildValue::Reference(p)
+                if let Some(ty) = self.valueless_referent(t, *p).or_else(|| {
+                    // A function is no number either, its formula a math
+                    // (#4513).
+                    shows_number
+                        .then(|| self.function_referent(t, *p))
+                        .flatten()
+                }) =>
+            {
                 let node = self.ar.refs[p.index()].node;
                 let shown = format!("${}", self.rd.dast.macro_display(node));
                 let message = format!(
@@ -704,7 +739,16 @@ impl<'a> Planning<'a> {
                 // is a type mismatch, as in a `<math>` (LISTS-1.7, #4458).
                 let one_value = self.ar.one_value_math;
                 self.ar.one_value_math |= shows_number;
-                let r = if scientific {
+                let r = if read.latex {
+                    let opts = crate::sym::ParseOpts {
+                        latex: true,
+                        scientific: read.scientific,
+                        ..Default::default()
+                    };
+                    self.rd
+                        .own_math_text(&v.nodes, MathRead { opts: Some(opts) })
+                        .and_then(|mt| self.rd.parse_math_text(&mut self.ar, t, scope, &mt))
+                } else if read.scientific {
                     self.rd
                         .scientific_math_text(&v.nodes)
                         .and_then(|mt| self.rd.parse_math_text(&mut self.ar, t, scope, &mt))
@@ -937,7 +981,7 @@ impl<'a> Planning<'a> {
             let value = self
                 .rd
                 .value_children(&mut self.ar, t, scope, nodes.clone())?;
-            let source = self.plan_value_children(t, e, scope, &value, false)?;
+            let source = self.plan_value_children(t, e, scope, &value, TextRead::default())?;
             let source = self.read_as_number(t, component_type, pi, source, hidden, true);
             args.push(port(hidden, source));
         }
@@ -1052,6 +1096,15 @@ pub(super) fn is_seeded_leaf(source: &Source) -> bool {
                     | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
             )
         )
+}
+
+/// How a value's own text is read where its type says more than a
+/// value's default: `parseScientificNotation` (`1E3` one number) and
+/// `format="latex"`, as a `<math>`'s (ADR 0083, 0104).
+#[derive(Clone, Copy, Default)]
+pub(super) struct TextRead {
+    pub(super) scientific: bool,
+    pub(super) latex: bool,
 }
 
 #[cfg(test)]

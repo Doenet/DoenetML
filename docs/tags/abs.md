@@ -14,8 +14,8 @@ expression with no numerical value is not stated yet, nor what it is of `-Infini
 ### abs.value: the absolute value, or the expression when it has no numerical value
 
 **Statement.** An abs of a number is its absolute value. A math with no numerical value stays an
-expression, shown with the absolute value's bars. An abs with no content, or of a blank, is `|＿|`:
-the blank is kept as a part of the math (VALUES-2.3).
+expression, shown with the absolute value's bars. An abs with no content is a blank (VALUES-1.2).
+One of a blank is `|＿|`: the blank is kept as a part of the math (VALUES-2.3).
 
 ```yaml case
 name: the absolute value, or an expression
@@ -24,10 +24,28 @@ expect: { shows: "5.3 |-x|" }
 ```
 
 ```yaml case
+principle: VALUES-1.2
+name: with no content it is a blank
+doenetML: <p>[<abs/>]</p>
+expect: { shows: "[＿]" }
+expectedFailures:
+    js:
+        ref: "#5197"
+        reason: "shown with the absolute value's bars"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5197"
+        reason: "shown with the absolute value's bars"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 principle: VALUES-2.3
-name: with no content, or of a blank, the blank is kept
-doenetML: <p>[<abs/>] [<abs><math/></abs>]</p>
-expect: { shows: "[|＿|] [|＿|]" }
+name: of a blank, the blank is kept
+doenetML: <p>[<abs><math/></abs>]</p>
+expect: { shows: "[|＿|]" }
 ```
 
 ## Writing back

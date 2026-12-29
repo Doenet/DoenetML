@@ -132,3 +132,29 @@ fn a_num_variants_that_is_no_number_is_read_as_not_written() {
     let (n, c) = codes(&format!(r#"<variantControl numVariants="2+2"/>{DRAW}"#));
     assert_eq!((n, c), (4, vec![]));
 }
+
+/// An attribute of a `<variantControl>` in error shows an error box, as
+/// every error does, at the tag's place (DIAGNOSTICS-1.2, #2825).
+#[test]
+fn an_attribute_in_error_shows_a_box() {
+    for src in [
+        r#"<variantControl numVariants="3" variantsToInclude=""/><p>hi</p>"#,
+        r#"<variantControl numVariants="3" variantNames="a b a" uniqueVariants="false"/><p>hi</p>"#,
+        r#"<variantControl numVariants="$n"/><number name="n">3</number><p>hi</p>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(doc.error_boxes().len(), 1, "{src}");
+    }
+}
+
+/// Names separated by commas may hold a space, which makes them one name,
+/// as a list's text splits (LISTS-1.6, #5045).
+#[test]
+fn names_between_commas_may_hold_a_space() {
+    let (names, errors) = told(&format!(
+        r#"<variantControl numVariants="3" variantsToInclude="a b,c"/>{DRAW}"#
+    ));
+    assert_eq!(names, ["c"]);
+    assert_eq!(errors.len(), 1);
+    assert!(errors[0].1.contains("`a b`"), "{}", errors[0].1);
+}

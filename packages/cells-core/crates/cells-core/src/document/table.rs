@@ -500,7 +500,7 @@ impl Built {
             let parts = match component_type.text_kind() {
                 // One written as a math that is no point is that math
                 // alone (#4070).
-                Some(TextKind::Coords(_, x, y, _)) if self.whole_point(comp, x, y) => &parts[..1],
+                Some(TextKind::Coords(_, x, y, ..)) if self.whole_point(comp, x, y) => &parts[..1],
                 Some(TextKind::Coords(n, ..)) => {
                     // A made point (a list's row) has two.
                     let n = self.cells[self.comp_cells(comp)[n].index()];
@@ -769,6 +769,31 @@ impl Document {
         self.is_essential(cell).then_some(cell)
     }
 
+    /// The children of `k`, one run per iteration, where it is a repeat
+    /// whose iterations each hold as many: what a shuffle of components
+    /// moves whole, an iteration one item (LISTS-2.5, #3163). None for
+    /// anything else.
+    pub(crate) fn iteration_runs(&self, k: CompIdx) -> Option<Vec<Vec<Child<'_>>>> {
+        let Some(crate::components::StructureKind::Repeat { count }) =
+            self.component_type(k).structure_kind()
+        else {
+            return None;
+        };
+        let n = self.cells[self.comp_cells(k).get(count)?.index()];
+        if n.is_nan() || n < 0.0 {
+            return None;
+        }
+        let n = n as usize;
+        let kids: Vec<Child<'_>> = self.children(k).collect();
+        if n == 0 {
+            return kids.is_empty().then(Vec::new);
+        }
+        if !kids.len().is_multiple_of(n) {
+            return None;
+        }
+        Some(kids.chunks(kids.len() / n).map(<[_]>::to_vec).collect())
+    }
+
     /// The text a component shows, as the current core's `text` state
     /// variable reads it: text children and inline values, through the
     /// active case of a reactive choice only.
@@ -835,7 +860,8 @@ impl Document {
         {
             // Its items: a copied list of components among its children
             // its items (LISTS-2.5).
-            let mut kids: Vec<CompIdx> = Vec::new();
+            // A repeat's iterations each one, moved whole (#3163).
+            let mut kids: Vec<Vec<Child<'_>>> = Vec::new();
             let mut todo: Vec<CompIdx> = self
                 .children(c)
                 .filter_map(|ch| match ch {
@@ -858,24 +884,36 @@ impl Document {
                         .collect();
                     more.reverse();
                     todo.extend(more);
+                } else if let Some(runs) = self.iteration_runs(k) {
+                    kids.extend(runs);
                 } else {
-                    kids.push(k);
+                    kids.push(vec![Child::Component(k)]);
                 }
             }
             let n = kids.len();
             let start = ty.prop_defs().len() + n;
             let order = cells.get(start..start + n).unwrap_or(&[]);
             // A block among them turns the commas off (LISTS-2.1).
-            let block = kids.iter().any(|&k| self.shows_block(k));
+            let block = kids.iter().flatten().any(|ch| match *ch {
+                Child::Component(k) => self.shows_block(k),
+                Child::Text(_) => false,
+            });
             for (i, cell) in order.iter().enumerate() {
                 let at = self.cells[cell.index()];
-                let Some(&k) = (at >= 1.0).then(|| kids.get(at as usize - 1)).flatten() else {
+                let Some(item) = (at >= 1.0).then(|| kids.get(at as usize - 1)).flatten() else {
                     continue;
                 };
                 if i > 0 && !block {
                     out.push_str(", ");
                 }
-                self.push_text(k, out);
+                let mut text = String::new();
+                for ch in item {
+                    match *ch {
+                        Child::Component(k) => self.push_text(k, &mut text),
+                        Child::Text(t) => text.push_str(t),
+                    }
+                }
+                out.push_str(text.trim());
             }
             return;
         }
@@ -1068,7 +1106,7 @@ impl Document {
                 }
             },
             // A point written as one math that is no point: that math (#4070).
-            Some(TextKind::Pair(x, y) | TextKind::Coords(_, x, y, _))
+            Some(TextKind::Pair(x, y) | TextKind::Coords(_, x, y, ..))
                 if self.whole_point(c, x, y) =>
             {
                 out.push_str(&self.held_display_text(cells[x], &self.display_settings(c).0));
@@ -1091,12 +1129,12 @@ impl Document {
             {
                 out.push_str(BLANK)
             }
-            Some(TextKind::Coords(n, x, y, z)) => {
+            Some(TextKind::Coords(n, x, y, z, x4)) => {
                 let display = self.display_settings(c).0;
                 let n = value(n)
                     .filter(|n| *n > 0.0)
-                    .map_or(2, |n| (n as usize).min(3));
-                let entries: Vec<String> = [x, y, z][..n]
+                    .map_or(2, |n| (n as usize).min(crate::limits::MAX_POINT_DIMS));
+                let entries: Vec<String> = [x, y, z, x4][..n]
                     .iter()
                     .map(|&pi| match cells.get(pi) {
                         Some(&cell) => self.held_display_text(cell, &display),

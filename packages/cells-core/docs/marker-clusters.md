@@ -812,9 +812,16 @@ Three kinds, none of them a core build gap:
 - `tags/searchSorted.md#items from an input that are none for now are an info` (#4179)
 - `tags/slider.md#a step of 0 or less is an error, and the slider's step is 1` (#4773)
 
-## 16. A compile-stage info for a condition a value can make true is missing (15 markers)
+## 16. A compile-stage info for a condition a value can make true is missing (15 markers, then #3798's 121)
 
-**Owner:** not routed yet (P2 proposes it).
+**Owner:** C9.
+
+**Since main's #5194 (merged as 47131fb85, 2026-12-29):** #3798, a sequence's or another
+tag's parameter from a value that can be invalid for now, cites 121 markers on 8e1e481e,
+most of them former `#3949 (decided)` divergences. They are to-do now: by #3949 the info is
+at the attribute at load, and it stays (DIAGNOSTICS-2.2, 2.4, 2.9). Some of this cluster's other
+cases now cite #5180 too (the legend's index, #4697, and the index after an iteration, #4642),
+so they also belong to cluster 20.
 
 **Symptom.** "no info at …", most often after the load, where the case expects the
 info a value-decided condition gets (DIAGNOSTICS-2.2), given at compile and kept
@@ -875,6 +882,156 @@ call.
 `components/values/sequence.rs` (its parameters), and the
 anchor planning. **Estimate:** S per check, M in all.
 
+
+## 17. Geometry leftovers (C12)
+
+To-do markers on the graph and geometry pages, and on principle cases about
+shapes, that no cluster above covers (taken on 1b9c8f73, 2026-12-29). C12 owns
+them, silent wrong values first. C11's parabola #4959 and point #4240 are
+left out.
+
+Silent wrong values:
+
+- tags/curve.md, both #4778 cases: the unwritten range added a tenth of
+  the graph's width, and a written range was drawn past the function's
+  domain. Fixed in 3f191002.
+- interaction.md "a point with a coordinate that isn't a number isn't moved
+  by a drag" (#4775): the drag moves it and loses the coordinate.
+- inheritance.md "an action on the styleNumber a circle takes from its
+  graph changes the circle alone…" (#4819): the write goes to the graph.
+- lists.md "one drag of a sorted point past its neighbor keeps moving the
+  point it started on" (#4314): JS's behavior, where the neighbor moves.
+- diagnostics.md "an array among a shape's points…" (#3327, #4868): read
+  as a point with no warning.
+- inheritance.md "a copy of a property, and the entries of a property, have
+  no label" (#2984).
+
+Loud, but not as the case says:
+
+- tags/regionBetweenCurveXAxis.md and tags/regionBetweenCurves.md, "a
+  reference to the region in another graph is a region there" (#4960): an
+  error box.
+- tags/graph.md "fixAxes=\"false\" on a fixed graph is ignored, with a
+  warning" (#4080): the steps leave out the warning.
+- diagnostics.md "an attribute that can't be honored is reported beside a
+  reference in error…" (#3072).
+- diagnostics.md "a constraint inside an unknown tag in a point…" (#3295,
+  #5077).
+- names.md "a point held to a line, or drawn to a polygon, that goes
+  through the point…" (#5137): the error is at the constraint.
+- references.md "content written in an extend of a list's entry or of a
+  polygon's vertex…" (#3959): the error quotes the reference without its
+  index.
+
+Probably a case for the spec owners, not core work: tags/vector.md "an entry
+of a list of vectors written as an array is blank, with a warning at the
+list" (#3445). The marker says REFERENCES-2.2 makes it an info.
+
+## 19. Copies and references leftovers (C2)
+
+To-do markers on `principles/copies.md` and `principles/references.md` that no
+cluster above covers (taken on 154bffabdf, 2026-12-29). C2 owns them, silent
+wrong values first. Left out: "no info at load where a reader could cause it"
+(#3798, #5180, #3494: cluster 16), #3840 (cluster 14), #4554 (cluster 13) and
+#3694 (cluster 4).
+
+Silent wrong values:
+
+- copies.md "chains of extends and copies of a group keep the source's
+  referents in a repeat, a conditional and a select in it" (#4953): a
+  reference in them reads the nearest component where the extend or copy is
+  written.
+- references.md "a reference to the root's own part sees the extend's"
+  (#3163): the extend's `$s.title` is the source's.
+- copies.md, four #5031 cases (`variable` and `derivVariable` written on a
+  copy or an extend of a function or a derivative): the source's variables
+  are kept where the copy writes the other spelling.
+- copies.md "a sequence copied from what names nothing, a value of a
+  sequence, is an error at the reference" (#4900): the sequence of the
+  default values is made.
+- references.md "a point extending the vertex an input picks, with a label
+  of its own naming the index, follows it…" (#4902): a label made from a
+  missing point's is that point's label.
+- references.md "in a value tag's content, a line, a function, a label or
+  an m a tag can't read is a blank with a warning…" (#4513): a function in
+  a number is NaN with no warning, and a label in a math is read as math.
+- copies.md "a copyWithState of an extend of a repeat as a list pastes the
+  repeat, not linked to the repeat's values…" (#3015): the values after a
+  typed change.
+
+No error where the case has one:
+
+- copies.md "a choice added to a copyWithState of a shuffled choice input
+  is an error…" (#4943).
+- references.md, three #4987 cases (with #4985): only the first problem of
+  an extend of a repeat, a sampler, a select or a conditional is reported,
+  and the sampler takes the attributes.
+
+Loud, but not as the case says:
+
+- copies.md "a copy of a substitute written with another type…" (#4754):
+  refused (e0065).
+- copies.md "in a copy of a group, a repeat over an input in the group goes
+  over the copy's own…" (#3825): refused.
+- copies.md, two #3244 cases: `initialValue` is an unsupported attribute.
+- copies.md "a copy of a select in error that writes a number of picks it
+  can make picks…" (#5079): the copy is refused too.
+- references.md "a wrapper of several under a tag that shows its items is
+  content, inputs and all" (#3163): a `<shuffle>` of a `<group>` is refused.
+- references.md "a child added to the extend of a graph each case has its
+  own of…" (#4898): refused.
+- references.md "`type` on an extend of a list with a type…" (#4988): e0065
+  at the tag, not an error at the attribute.
+- references.md "a case, an else or an option extended in a section…"
+  (#4990): an else is no tag, and an option's name is unknown.
+- references.md "a label shown by a conditionalContent is a text…" (#4513):
+  a reference to the conditional is an error in each boolean.
+- references.md "a repeat made from a reference that can name different
+  written repeats…" (#4730): the error is at the reference, not the repeat.
+- references.md "a line in a text's content is its equation as text…"
+  (#5187): the line is a blank with a warning.
+
+## 20. No info at load where a reader could leave something unusable (#5180, 121 markers)
+
+**Owner:** C6 leads; C7 takes the function arguments.
+
+**From main's #5194** (merged as 47131fb85), counted on 8e1e481e. By #3949 there is an info
+at load wherever a value a reader can set could leave something missing or ignored,
+whatever the value is at load, and it stays (DIAGNOSTICS-2.9). The core does this for an
+index from an input, a graph's bounds and grid and a style definition's values, through the
+range analysis of cluster 16 (`compile/graph/eval.rs`). It gives none for:
+
+- an index into what a case shows, or into a list, a repeat or a collect whose length
+  changes with a case or an input (`$cc[2]`, `$c[3]`, `$mi[2]` of a `<mathInput list>`);
+- a function or an `<evaluate>` whose number of arguments follows a value (C7);
+- a `<collect>` whose source may not be there;
+- a list in brackets, or among an interval's endpoints, that may be empty or have another
+  count;
+- a tag made from an input whose value may not convert (`<point extend="$mi"/>`);
+- a setting from an input that may not be usable: `maxNumber`, a function's `domain`,
+  `numIterates`, a side by side's `width`, `startOpen`, `weight`, and a binding to a graph
+  with `fixAxes="$b"`.
+
+Settings with an issue of their own keep it: `labelPosition` (#4210), a sequence's
+parameters (#3798, cluster 16), a slider's (#4270, #4261), `positionFromAnchor` (#4238), an
+award's `credit` (#3734). The cases are spread over 41 pages, one or two each.
+
+**Estimate:** S per check, as in cluster 16; L in all.
+
+## 21. An action a value could make refuse has no info at load (#5179, 15 markers)
+
+**Owner:** P2, with step D.
+
+**From main's #5194** (merged as 47131fb85). By #3949 every diagnostic is there at the first
+load and stays, and a refused click adds none (DIAGNOSTICS-2.9, ACTIONS-1.2 to 1.5,
+INTERACTION-1.6). Where a value that can change could make an `<updateValue>` or a
+`<callAction>` do nothing, the info is at it at load. The core gives none at load, and a
+refused click adds one (`doenet-w0223`). The kinds: a `newValue` the target may not hold, a
+target fixed by a value, a target that may not be shown, a count of entries or a
+`maxNumber` a value decides, the coordinates an input gives, a choice whose text can change,
+and a `<callAction>` whose target may lack the action or refuse it (`allowReflection="$b"`).
+The cases are in principles/actions.md, diagnostics.md, interaction.md, inheritance.md and
+tags/choiceInput.md and polygon.md. Related: #4101 (what the info quotes), #3770.
 
 ## Not clustered yet
 

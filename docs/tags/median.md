@@ -16,7 +16,7 @@ What it shares with the other list operators is the principles': its items are f
 **Statement.** A median orders its items' values and gives the middle one, or, for an even number
 of items, the mean of the two in the middle. The order written doesn't matter. A median is a
 number: an item with no numerical value makes it `NaN`, and a blank item a blank (VALUES-2.3). No items is a blank: a warning at the median when the DoenetML shows it has no items, and an
-info when a value leaves it none for now (DIAGNOSTICS-2.2).
+info, at load, when a value that can change could leave it none (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the middle value, or the mean of the two middle ones, whatever the order written
@@ -66,28 +66,28 @@ expect:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: no items for now, from a value, is a blank, with an info
+name: items from a value that may be none are an info at load, and none is a blank
 doenetML: <mathInput name="n" prefill="2"/><p><median><sequence length="$n"/></median></p>
-expect: { shows: "[2] 1.5" }
+expect: { shows: "[2] 1.5", diagnostics: [{ level: info, marks: <median><sequence length="$n"/></median> }, { level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "0"
       expect:
           shows: "[0] ＿"
-          diagnostics:
-              - { level: info, marks: <median><sequence length="$n"/></median> }
 expectedFailures:
     js:
         ref: "#4235"
         reason: "no info"
         fails:
-            - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
+            - 'no info at "<median><sequence length=\"$n\"/></median>"'
+            - 'no info at "length=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided by a value at run time; diagnostics are the compile's, so there is none"
+        ref: "#4235, #3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "<median><sequence length=\"$n\"/></median>"'
+            - 'no info at "<median><sequence length=\"$n\"/></median>"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

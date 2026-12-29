@@ -76,6 +76,28 @@ fn no_correctness_label(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let mut out = answer_button_props(r, c);
+    // Its credit by attempt, which its button shows ("Max credit
+    // available"), as the current core's (CORE-REQUESTS row 252): none
+    // reduced without `creditByAttempt`.
+    let reduced = prop_cell(r.doc, c, "creditIsReducedByAttempt").is_some()
+        && r.bool(c, "creditIsReducedByAttempt");
+    out.insert("creditIsReducedByAttempt".into(), reduced.into());
+    for (name, none) in [
+        ("numIncorrectSubmissions", 0.0),
+        ("creditFactorUsed", 1.0),
+        ("nextCreditFactor", 1.0),
+    ] {
+        let v = match prop_cell(r.doc, c, name) {
+            Some(_) if reduced => r.num(c, name),
+            _ => none,
+        };
+        out.insert(name.into(), v.into());
+    }
+    out
+}
+
+fn answer_button_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     props([
         ("creditAchieved", r.num(c, "credit").into()),
         ("numSubmissions", r.num(c, "numSubmissions").into()),

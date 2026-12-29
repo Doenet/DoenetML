@@ -641,18 +641,18 @@ doenetML: <tabular name="t"><column width="20%" hAlign="center"/><column colNum=
 expect: { renders: { t: { numColumns: 1, columns: [{ width: "20%", topBorder: major }], rows: [{ cells: [{ hAlign: end, endBorder: minor }] }] } } }
 ```
 
-### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at the column
+### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at each
 
-**Statement.** A tabular is built row by row: a `<cell>` written in a `<column>` of a tabular is
-not drawn, and the `<column>` is a warning, at the `<column>`. Cells a `<conditionalContent>` or
-another tag whose content can change makes in a `<column>` are an info instead, there while the
-cells are and gone when they go (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). Its settings still apply to the
-column's cells. (In a `<spreadsheet>` a `<column>`'s cells fill its column; that is the
-spreadsheet's spec.) `<col>` is not a tag: a column is written `<column>`, and `<col>` is an error,
-an error box in its place (DIAGNOSTICS-1.2).
+**Statement.** A tabular is built row by row: a `<cell>` written in a `<column>` of a tabular is not
+drawn, with a warning at the `<cell>` (DIAGNOSTICS-2.1). Cells a `<conditionalContent>` or another
+tag whose content can change makes in a `<column>` are an info instead, at the `<column>`, at load,
+whether or not the cells are there then (DIAGNOSTICS-2.9). Its settings still apply to the column's
+cells. (In a `<spreadsheet>` a `<column>`'s cells fill its column; that is the spreadsheet's spec.)
+`<col>` is not a tag: a column is written `<column>`, and `<col>` is an error, an error box in its
+place (DIAGNOSTICS-1.2).
 
 ```yaml case
-name: the cells of a column aren't drawn, a warning at the column; its settings apply
+name: the cells of a column aren't drawn, a warning at each; the column's settings apply
 principle: DIAGNOSTICS-2.4
 doenetML: |
     <tabular name="t">
@@ -665,11 +665,24 @@ expect:
         - { ref: $a.hAlign, value: end }
         - { ref: $t.numColumns, value: 1 }
     diagnostics:
-        - { level: warning, marks: '<column hAlign="end"><cell>X</cell></column>', code: doenet-w0266 }
+        - { level: warning, marks: <cell>X</cell> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cell>X</cell>"'
+            - 'after the load: unexpected warning doenet-w0266 at "<column hAlign=\"end\"><cell>X</cell></column>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cell>X</cell>"'
+            - 'after the load: unexpected warning doenet-w0266 at "<column hAlign=\"end\"><cell>X</cell></column>"'
 ```
 
 ```yaml case
-name: the cells a conditional content makes in a column are an info while they are there
+name: the cells a conditional content makes in a column are an info at load, whether they are there or not
 principle: DIAGNOSTICS-2.9
 doenetML: |
     <booleanInput name="b"/>
@@ -679,29 +692,27 @@ doenetML: |
     </tabular>
 expect:
     shows: "[false] A"
+    diagnostics:
+        - { level: info, marks: '<column><conditionalContent condition="$b"><cell>X</cell></conditionalContent></column>', code: doenet-w0266 }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect:
           shows: "[true] A"
-          diagnostics:
-              - level: info
-                marks: '<column><conditionalContent condition="$b"><cell>X</cell></conditionalContent></column>'
-                code: doenet-w0266
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] A" } }
 expectedFailures:
     js:
-        ref: "#4033"
-        reason: "a warning while the cells are there, where the cells come from a value that can change"
+        ref: "#4033, #3949"
+        reason: "a warning while the cells are there, where the cells come from a value that can change; no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (setBoolean): no info at "<column><conditionalContent'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0266 at "<column><conditionalContent'
+            - 'no info at "<column><conditionalContent condition=\"$b\"><cell>X</cell></conditionalContent></column>"'
     cells:
-        ref: "#4024, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no diagnostic for the cells of a column"
+        ref: "#4024"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (setBoolean): no info at "<column><conditionalContent'
+            - 'no info at "<column><conditionalContent condition=\"$b\"><cell>X</cell></conditionalContent></column>"'
 ```
 
 ```yaml case

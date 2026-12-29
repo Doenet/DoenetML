@@ -62,7 +62,7 @@ expect: { shows: "[1]" }
 
 **Statement.** A `<shortDescription>` describes an input, a graph, an image and the like, written
 in it. One written directly in a `<document>` is a child the document doesn't take: it is dropped,
-with a warning at the document (DIAGNOSTICS-2.1).
+with a warning at the `<shortDescription>` (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a short description directly in a document is dropped, with a warning
@@ -70,12 +70,12 @@ doenetML: <document><title>T</title><shortDescription>Short</shortDescription><p
 expect:
     shows: T b
     diagnostics:
-        - { level: warning, marks: "<document><title>T</title><shortDescription>Short</shortDescription><p>b</p></document>", code: doenet-w0107 }
+        - { level: warning, marks: <shortDescription>Short</shortDescription> }
 expectedFailures:
-    js:
-        ref: "#4095"
-        reason: "the warning marks the short description, not the document"
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
-            - 'after the load: no warning at "<document><title>T</title><shortDescription>Short</shortDescription><p>b</p></document>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<shortDescription>Short</shortDescription>"'
+            - 'after the load: no warning at "<shortDescription>Short</shortDescription>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<document><title>T</title><shortDescription>Short</shortDescription><p>b</p></document>"'
 ```

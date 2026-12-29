@@ -123,6 +123,13 @@ impl crate::components::ComponentType {
         matches!(self, T::Sort | T::Shuffle)
     }
 
+    /// Whether this type puts its operands in an order drawn, comparing
+    /// none: a `<shuffle>`'s, which moves a group of several whole where a
+    /// sort can't compare one (LISTS-2.5, #3163).
+    pub(crate) fn orders_by_draw(self) -> bool {
+        self == crate::components::ComponentType::Shuffle
+    }
+
     /// Whether this type lists values of its operands, of their kind: a
     /// sort or a shuffle its entries, a tally its `categories`.
     pub(crate) fn lists_its_operands(self) -> bool {
@@ -222,8 +229,15 @@ fn component_operands(
     // objects (#4719): its items are compared by a prop as they are only
     // where it says none or theirs.
     let mut said: Vec<Option<String>> = Vec::new();
+    // A repeat's iterations in a shuffle, each one operand, kept whole
+    // (#3163).
+    let mut iterations: Vec<RefId> = Vec::new();
     for piece in children {
         match piece {
+            ListPiece::Element(p) if drawn && let Some(its) = ctx.iteration_refs(*p) => {
+                iterations.extend(its.iter().copied());
+                written.extend(its);
+            }
             ListPiece::Element(p) => written.push(*p),
             // A list of components given by reference: its items (LISTS-2.5).
             ListPiece::Reference(p) => match ctx.item_refs(*p) {
@@ -261,6 +275,10 @@ fn component_operands(
     let mut values: Vec<&'static str> = Vec::new();
     let mut content: Vec<&'static str> = Vec::new();
     for p in written.iter() {
+        if iterations.contains(p) {
+            refs.push(*p);
+            continue;
+        }
         let ty = ctx.reference_type(*p)?;
         // Content is no value though it has one to read (an `<m>`'s math).
         let is_content = ty.is_some_and(is_content);

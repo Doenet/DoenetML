@@ -32,7 +32,7 @@ missing while it isn't shown, and its state is untouched.
 | `<booleanInput name="b"/><mathInput name="mi" hide="$b"/><p>$mi</p>` | type `x` in `mi`: `[false] [x] x`. Check `b`: `[true] x`. Uncheck `b`: `[false] [x] x` |
 
 **Exceptions.** What a reference to withheld content gives: VALUES-1.2 (a blank). An action on it:
-ACTIONS-1.1 (nothing, with an info). Where an iteration's work goes when the items change:
+ACTIONS-1.1 (nothing, with an info at load). Where an iteration's work goes when the items change:
 REPEATS-1.3. A choice made in withheld content is never made again: CHOICES-1.1.
 
 **Why.** A reader who switches a case away and back, or shrinks a repeat by mistake, gets their work
@@ -47,7 +47,7 @@ back.
 ```yaml case
 name: an iteration removed and brought back keeps what was typed in it
 doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>
-expect: { shows: "[2] [], []" }
+expect: { shows: "[2] [], []", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: r[2].mi
@@ -61,6 +61,17 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] [], [x]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -134,7 +145,7 @@ steps:
 principle: VALUES-1.2
 name: a property read from outside a case withheld at a reload is a blank, and the case comes back with what was typed in it
 doenetML: <booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent><p name="o">$cc.mi.value</p>
-expect: { shows: "[true] [] ＿" }
+expect: { shows: "[true] [] ＿", diagnostics: [{ level: info, marks: '$cc.mi.value' }] }
 steps:
     - { do: typeMath, name: cc.mi, value: x, expect: { shows: "[true] [x] x" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] ＿" } }
@@ -142,10 +153,16 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [x] x" } }
 expectedFailures:
     js:
-        ref: "#4497"
-        reason: "after the reload, the property of the input in the withheld case shows nothing, not a blank"
+        ref: "#4497, #3949"
+        reason: "after the reload, the property of the input in the withheld case shows nothing, not a blank; no info: a reader could leave something missing, and nothing says so at load"
         fails:
+            - 'no info at "$cc.mi.value"'
             - "after step 3 (reload): shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.mi.value"'
 ```
 
 ```yaml case
@@ -242,7 +259,7 @@ doenetML: |
       </case></conditionalContent>
     </section>
     <p name="o">$cc.ans.justSubmitted</p>
-expect: { showsOf: [{ name: o, shows: "false" }] }
+expect: { showsOf: [{ name: o, shows: "false" }], diagnostics: [{ level: info, marks: '$cc.ans.justSubmitted' }] }
 steps:
     - do: submit
       name: sec
@@ -267,6 +284,17 @@ steps:
           references:
               - { ref: $cc.ans.creditAchieved, value: 0.5 }
               - { ref: $cc.ans.numSubmissions, value: 2 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.ans.justSubmitted"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.ans.justSubmitted"'
 ```
 
 ### SAVING-2.1: a reload restores exactly what the reader saw
@@ -392,6 +420,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "[1, 1] 5" }
+    diagnostics:
+        - { level: info, marks: 'numIterates="$n"' }
 steps:
     - do: typeMath
       name: a
@@ -413,6 +443,17 @@ steps:
               - { name: p, shows: "[2, 4, 8] 10" }
           renders:
               f: { passesThrough: [[1, 2], [3, 6]] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
 ```
 
 ```yaml case
@@ -1160,9 +1201,20 @@ doenetML: |
     <conditionalContent><case condition="$mi.immediateValue > 3"><mathInput name="other" prefill="2"/></case></conditionalContent>
     <repeatForSequence length="$mi.immediateValue"><mathInput/></repeatForSequence>
     <p>$mi</p>
-expect: { shows: "[1] [] 1" }
+expect: { shows: "[1] [] 1", diagnostics: [{ level: info, marks: 'length="$mi.immediateValue"' }] }
 steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [2] [], [], [], [] 1" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$mi.immediateValue\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$mi.immediateValue\""'
 ```
 
 ```yaml case
@@ -1275,7 +1327,7 @@ doenetML: |
     <graph><point name="P">(0,0)</point></graph>
     <conditionalContent name="cc"><case condition="$P.x > 1"><mathInput name="c" copyWithState="$mi"/></case></conditionalContent>
     <p>$mi</p>
-expect: { shows: "[1] [graph] 1" }
+expect: { shows: "[1] [graph] 1", diagnostics: [{ level: info, marks: '$cc.c.value' }] }
 steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [graph] 1" } }
     - do: drag
@@ -1284,6 +1336,17 @@ steps:
       expect:
           shows: "[4] [graph] [4] 4"
           references: [{ ref: $mi.disabled, value: true }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.c.value"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.c.value"'
 ```
 
 ```yaml case

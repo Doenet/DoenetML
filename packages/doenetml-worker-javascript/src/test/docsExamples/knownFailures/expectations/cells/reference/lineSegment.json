@@ -1,0 +1,7 @@
+{
+    "reference/lineSegment.mdx#8c4a9d8c4f": {
+        "ref": "#5180",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"midpointOffset=\\\"$offset\\\"\""]
+    }
+}

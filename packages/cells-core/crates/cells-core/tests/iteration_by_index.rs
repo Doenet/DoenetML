@@ -89,3 +89,50 @@ fn a_bare_reference_to_an_iteration_by_an_index_follows_it() {
         assert_eq!(text(&doc, "pr"), shows, "n = {typed}");
     }
 }
+
+/// A copy of a value with content of its own, by an index a value gives
+/// (`<text copy="$r[$n]">!</text>`), holds what the index names at load:
+/// the copy with its content where it names an iteration, else a blank,
+/// whatever the index names later (COPIES-2.2, REFERENCES-1.1).
+#[test]
+fn a_value_copied_by_an_index_with_content_holds_what_it_named_at_load() {
+    for (prefill, shows) in [("", "[＿]"), (r#" prefill="2""#, "[!]")] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="n"{prefill}/><repeat name="r" for="a b" valueName="v"><text>$v</text></repeat><p name="p1">[<text copy="$r[$n]">!</text>]</p>"#
+        ))
+        .unwrap();
+        assert_eq!(codes(&doc), ["doenet-i0054"]);
+        assert_eq!(text(&doc, "p1"), shows);
+        for typed in ["1", "5"] {
+            type_into(&mut doc, "n", typed);
+            assert_eq!(text(&doc, "p1"), shows, "n = {typed}");
+        }
+    }
+}
+
+/// An extend of a sequence, the iteration an index picks, is a blank while
+/// the index names none. Where the index is a number nothing writes, past
+/// the end, a warning says so at compile (DIAGNOSTICS-2.2, #3949); where
+/// an action writes it, nothing does.
+#[test]
+fn a_sequence_extending_an_iteration_by_an_index_past_the_end_is_one_blank() {
+    let repeat = r#"<repeat name="rs" for="1 2"><sequence from="1" to="3"/></repeat>"#;
+    for (n, writer, shows, warned) in [
+        ("5", "", "＿|after", true),
+        ("2", "", "1, 2, 3|after", false),
+        (
+            "5",
+            r#"<updateValue target="$n" newValue="1"/>"#,
+            "＿|after",
+            false,
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><number name="n">{n}</number>{repeat}</setup>{writer}<p name="p"><sequence extend="$rs[$n]"/>|after</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), shows, "n = {n}, {writer}");
+        let expected: &[&str] = if warned { &["doenet-w0181"] } else { &[] };
+        assert_eq!(codes(&doc), expected, "n = {n}, {writer}");
+    }
+}

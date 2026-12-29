@@ -19,7 +19,8 @@ after the point (a negative number of places rounds to tens, hundreds, …); wit
 many significant digits. A half is rounded away from zero (`2.5` is `3`, `-2.5` is `-3`), and the
 rounding is of the value as written in decimal, so `1.005` to two places is `1.01`. It rounds the
 value, not how its content is shown: a `<number displayDigits="1">` holding `3.14159` rounds as
-`3.14159`. A math that isn't a number has each number in it rounded (`x+1.6` is `x + 2`).
+`3.14159`. A math that isn't a number has each number in it rounded (`x+1.6` is `x + 2`). A round
+with no content is a blank (VALUES-1.2).
 
 ```yaml case
 name: to a whole number, to decimal places, or to significant digits
@@ -46,14 +47,32 @@ expect: { shows: "x + 2" }
 ```
 
 ```yaml case
+principle: VALUES-1.2
+name: with no content it is a blank
+doenetML: <p>[<round/>]</p>
+expect: { shows: "[＿]" }
+```
+
+```yaml case
 name: the rounding follows numDecimals read from a value
 doenetML: <mathInput name="n" prefill="2"/><p><round numDecimals="$n">3.14159</round></p>
-expect: { shows: "[2] 3.14" }
+expect: { shows: "[2] 3.14", diagnostics: [{ level: info, marks: 'numDecimals="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "3"
       expect: { shows: "[3] 3.142" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numDecimals=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numDecimals=\"$n\""'
 ```
 
 ```yaml case

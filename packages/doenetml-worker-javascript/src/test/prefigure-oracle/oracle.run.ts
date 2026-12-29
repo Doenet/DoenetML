@@ -5,6 +5,7 @@
  * A measurement, not a check: it writes its report and passes. See
  * `README.md`.
  */
+import { flatDastTree } from "../../../../doenetml-worker/src/cells/flatDast";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -122,7 +123,9 @@ async function cellsSide(c: OracleCase) {
     const doc = cellsCore.createDocument();
     try {
         const result = doc.load({ source: c.doenetML });
-        const flat = doc.getFlatDast();
+        // The converter reads the flat DAST the viewer is sent (the worker
+        // interface's), which the cells worker makes of the tree.
+        const flat = flatDastTree(doc.getTree());
         const elements = flat.elements as CellsGraphView["elements"];
         // The graphs not inside a graph that PreFigure draws, and the
         // charts, in document order: the JS core's `prefigureXML` is null

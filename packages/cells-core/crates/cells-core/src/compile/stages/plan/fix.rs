@@ -280,6 +280,18 @@ impl<'a> Planning<'a> {
                 // and of what holds it (INHERITANCE-1.4): elsewhere it is
                 // not read, so the unread check refuses it (ADR 0021),
                 // and the flag is off.
+                // A graphical's holds nothing and takes nobody's: a value
+                // of its own a request sets where a reference names the
+                // flag (a bound input), held as the rest of it is (ADR
+                // 0122, addendum).
+                if k == DISABLED && component_type.disabled_holds_nothing() {
+                    self.tables[t.index()].plans[e.index()].props[pi] = if self.flags_named[k] {
+                        Source::given(0.0)
+                    } else {
+                        Source::constant(0.0)
+                    };
+                    continue;
+                }
                 // A type with a `disabled` of its own plans it itself.
                 if k == DISABLED
                     && (!component_type.takes_disabled() || !component_type.disabled_is_flag())
@@ -904,6 +916,28 @@ impl<'a> Planning<'a> {
         {
             self.ar.ref_mut(own).prop = Some(named);
             return Ok(Some(Source::reference(own)));
+        }
+        // An entry of a sort or a shuffle by a literal index (`$s[1]`):
+        // held as the operand its order puts there is, which only the run
+        // decides, so its row's flag, which the build makes that operand's
+        // (INHERITANCE-1.6, #3844, #2982).
+        if !of_prop
+            && self.flag_given(name)
+            && let Some((list, k)) = self.entry_by_literal(p)
+            && let Some((lt, le)) = self.rd.static_target(&self.ar, t, list)
+            && (self.rd.own_row(lt, le).component_type)
+                .resolve_prop("componentOrder")
+                .is_some()
+            && self.rd.orders_single_operands(&mut self.ar, lt, le)
+            && let Some(prop) = (self.rd.sorted_rows_type(&mut self.ar, lt, le))
+                .and_then(|ty| RefProp::named(ty, name))
+        {
+            let mut row = self.ar.refs[list.index()].clone();
+            row.steps
+                .push(Step::Item(Collection::Items, IndexPlan::constant(k)));
+            row.prop = Some(prop);
+            row.display = RefDisplay::Prop(Box::new(row.display), name);
+            return Ok(Some(Source::reference(self.ar.push_ref(row))));
         }
         // A collect's entry (`$cv[1]`) is a component of its own, held as
         // its source plans it, not as the collect is, for what a graph

@@ -46,7 +46,8 @@ INHERITANCE-1.6, LISTS-1.4.
 **Status.** Known violations: #3180 (a point made from `$P.coords` drops the display settings),
 #2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index), #4419
 (the cells core ignores the display settings of a point or a vector given by a reference), #4451
-(`$m.value` of an unordered math is compared in any order).
+(`$m.value` of an unordered math is compared in any order), #5242 (the cells core: a number made
+from a `value` keeps its source's `renderAsMath`).
 
 **Cases.**
 
@@ -193,6 +194,20 @@ expectedFailures:
             - 'after the load: r shows'
 ```
 
+```yaml case
+name: a number made from a number's value keeps its display digits, and not its renderAsMath
+doenetML: |
+    <number name="n" renderAsMath displayDigits="3">1.23456</number><number name="m" extend="$n.value"/><number name="k" extend="$n"/>
+    <p name="p">$m.renderAsMath $k.renderAsMath</p>
+expect: { shows: "1.23 1.23 1.23 false true" }
+expectedFailures:
+    cells:
+        ref: "#5242"
+        reason: "renderAsMath follows the value"
+        fails:
+            - "after the load: shows"
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that
@@ -318,6 +333,8 @@ expect:
     references:
         - { ref: $coords.text, value: "(1, 2)" }
         - { ref: $ss.cellA1.text, value: "(1, 2)" }
+    diagnostics:
+        - { level: info, marks: 'coords="$(coords.math)"' }
 steps:
     - do: typeMath
       name: x1
@@ -332,6 +349,17 @@ steps:
           shows: "[graph: point] [3]"
           references:
               - { ref: $coords.text, value: "(3, 2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
 ```
 
 ```yaml case
@@ -346,6 +374,8 @@ expect:
     references:
         - { ref: $coords.text, value: "(1, 2)" }
         - { ref: $A1.text, value: "(1, 2)" }
+    diagnostics:
+        - { level: info, marks: 'coords="$(coords.math)"' }
 steps:
     - do: typeMath
       name: x1
@@ -355,6 +385,17 @@ steps:
           references:
               - { ref: $coords.text, value: "(3, 2)" }
               - { ref: $A1.text, value: "(3, 2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
 ```
 
 ```yaml case
@@ -558,13 +599,6 @@ doenetML: |
     <point name="R" x="$pg.vertices[3].coords.x" y="$l.points[1].xs[2]"/></graph>
     <p name="p"><math extend="$l.points[1].xs[1]"/>|<text name="t" extend="$Q.x.latex"/> $t|<math name="a" extend="$pg.vertices[2].coords"/> $a.x|<math>$l.points[1].xs[1] + 1</math></p>
 expect: { renders: { R: { coords: [5, 8] } }, showsOf: [{ name: p, shows: "7|\\frac{1}{2} \\frac{1}{2}|(3, 4) 3|7 + 1" }] }
-expectedFailures:
-    cells:
-        ref: "#4417, #2987"
-        reason: "a coordinate after a vertex's coords, in an attribute, is refused as too deep"
-        fails:
-            - "after the load: renders R: coords is"
-            - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'
 ```
 
 ```yaml case
@@ -576,24 +610,18 @@ doenetML: |
     <mathInput name="n" prefill="1"/><mathInput name="w" bindValueTo="$pl[3].coords.x"/>
     <p name="p">$pl[2].coords.latex|$pl[2].x.latex|$pl[2].xs[2].latex|$c[2].coords.latex|$c[2].x.latex|$ml[2].latex.text|$s[2].value.latex</p>
     <p name="q">$pl[$n].coords.latex|<text extend="$pl[$n].x.latex"/></p><p name="r">$pl</p>
-expect: { showsOf: [{ name: p, shows: "\\left( 3, 4 \\right)|3|4|\\left( 5, 4 \\right)|5|y|2" }, { name: q, shows: "\\left( 1, 2 \\right)|1" }] }
+expect: { showsOf: [{ name: p, shows: "\\left( 3, 4 \\right)|3|4|\\left( 5, 4 \\right)|5|y|2" }, { name: q, shows: "\\left( 1, 2 \\right)|1" }], diagnostics: [{ level: info, marks: '$pl[$n].coords.latex' }, { level: info, marks: '<text extend="$pl[$n].x.latex"/>' }] }
 steps:
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: q, shows: "\\left( 5, 6 \\right)|5" }] } }
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "\\left( 3, 4 \\right)|3" }] } }
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an index from an input gives an info at each chain"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
-            - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
+            - 'no info at "$pl[$n].coords.latex"'
+            - 'no info at "<text extend=\"$pl[$n].x.latex\"/>"'
 ```
 
 ```yaml case
@@ -603,33 +631,25 @@ doenetML: |
     <graph><line name="l" through="(7,8) (9,10)"/></graph><mathInput name="pn" prefill="1"/><mathInput name="cn" prefill="1"/>
     <p name="p">$l.points[$pn].xs[$cn]|$l.points[$pn].coords.latex|<math name="m" extend="$l.points[$pn].coords"/> $m.x|<math extend="$l.points[2].xs[$pn]"/>|<text extend="$l.points[$pn].coords.latex"/></p>
     <p name="q"><math copy="$l.points[$pn].coords"/></p>
-expect: { showsOf: [{ name: p, shows: "7|\\left( 7, 8 \\right)|(7, 8) 7|9|\\left( 7, 8 \\right)" }, { name: q, shows: "(7, 8)" }] }
+expect: { showsOf: [{ name: p, shows: "7|\\left( 7, 8 \\right)|(7, 8) 7|9|\\left( 7, 8 \\right)" }, { name: q, shows: "(7, 8)" }], diagnostics: [{ level: info, marks: '$l.points[$pn].xs[$cn]' }, { level: info, marks: '$l.points[$pn].coords.latex' }, { level: info, marks: '<math name="m" extend="$l.points[$pn].coords"/>' }, { level: info, marks: '<math extend="$l.points[2].xs[$pn]"/>' }, { level: info, marks: '<text extend="$l.points[$pn].coords.latex"/>' }] }
 steps:
     - { do: typeMath, name: cn, value: "2", expect: { showsOf: [{ name: p, shows: "8|\\left( 7, 8 \\right)|(7, 8) 7|9|\\left( 7, 8 \\right)" }] } }
     - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "10|\\left( 9, 10 \\right)|(9, 10) 9|10|\\left( 9, 10 \\right)" }, { name: q, shows: "(7, 8)" }] } }
 expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "an index from an input gives an info at each reference"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
-            - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
-            - 'after the load: unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
-            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
-            - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-            - 'after the load: unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
+            - 'no info at "$l.points[$pn].xs[$cn]"'
+            - 'no info at "$l.points[$pn].coords.latex"'
+            - 'no info at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
+            - 'no info at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
+            - 'no info at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
+    cells:
+        ref: "#3949"
+        reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing"
+        fails:
+            - 'unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
 ```
 
 ```yaml case
@@ -638,20 +658,17 @@ principle: [LISTS-2.3, INTERACTION-1.2]
 doenetML: |
     <graph><vector name="v" tail="(1,1)" head="(4,5)"/></graph><mathInput name="n" prefill="1"/><mathInput name="w" bindValueTo="$v.xs[1]"/><mathInput name="w2" bindValueTo="$v.xs[2].value"/>
     <p name="p">$v.xs[1].text|<text extend="$v.xs[1].latex"/>|$v.xs[$n].latex|$v.head.xs|$v.xs|$v.head $v.displacement</p>
-expect: { showsOf: [{ name: p, shows: "3|3|3|4, 5|3, 4|(4, 5) (3, 4)" }] }
+expect: { showsOf: [{ name: p, shows: "3|3|3|4, 5|3, 4|(4, 5) (3, 4)" }], diagnostics: [{ level: info, marks: '$v.xs[$n].latex' }] }
 steps:
     - { do: typeMath, name: w, value: "7", expect: { showsOf: [{ name: p, shows: "7|7|7|8, 5|7, 4|(8, 5) (7, 4)" }] } }
     - { do: typeMath, name: w2, value: "9", expect: { showsOf: [{ name: p, shows: "7|7|7|8, 10|7, 9|(8, 10) (7, 9)" }] } }
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index a reader enters into what has a length fixed at the load, decided at compile and kept"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$v.xs[$n].latex"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$v.xs[$n].latex"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$v.xs[$n].latex"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$v.xs[$n].latex"'
+            - 'no info at "$v.xs[$n].latex"'
 ```
 
 ```yaml case
@@ -1349,16 +1366,23 @@ doenetML: |
     <section name="s"/>
     <section name="later"/>
     <p name="p">$r[2].x.sectionNumber $c.sectionNumber $s.sectionNumber $later.sectionNumber</p>
-expect: { showsOf: [{ name: p, shows: "3 4 5 6" }] }
+expect: { showsOf: [{ name: p, shows: "3 4 5 6" }], diagnostics: [{ level: info, marks: '<section extend="$r[2].x" name="c"/>' }, { level: info, marks: '$r[2].x.sectionNumber' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5 6 7 8" }] } }
     - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "5 8 9 10" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into a repeat whose length an input sets ($r[2] with length $n) is decided at compile and stays; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "<section extend=\"$r[2].x\" name=\"c\"/>"'
+            - 'no info at "$r[2].x.sectionNumber"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

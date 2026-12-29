@@ -693,7 +693,7 @@ doenetML: |
     <textInput name="ti" prefill="3"/><setup><text name="t">4</text><number name="a" extend="$ti"/><number name="b">$ti</number><number name="c" extend="$t"/></setup>
     <mathInput name="ia" bindValueTo="$a"/><mathInput name="ib" bindValueTo="$b"/><mathInput name="ic" bindValueTo="$c"/>
     <p name="p">$ti $a $b|$t $c</p>
-expect: { showsOf: [{ name: p, shows: "3 3 3|4 4" }] }
+expect: { showsOf: [{ name: p, shows: "3 3 3|4 4" }], diagnostics: [{ level: info, marks: '<number name="a" extend="$ti"/>' }] }
 steps:
     - { do: typeMath, name: ia, value: "7", expect: { showsOf: [{ name: p, shows: "7 7 7|4 4" }] } }
     - { do: typeMath, name: ib, value: "2", expect: { showsOf: [{ name: p, shows: "2 2 2|4 4" }] } }
@@ -701,6 +701,17 @@ steps:
     - { do: typeMath, name: ib, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ib, shows: "[2]" }] } }
     - { do: typeMath, name: ic, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ic, shows: "[9]" }] } }
     - { do: typeMath, name: ic, value: "7", expect: { showsOf: [{ name: p, shows: "2 2 2|7 7" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<number name=\"a\" extend=\"$ti\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<number name=\"a\" extend=\"$ti\"/>"'
 ```
 
 ```yaml case
@@ -1534,7 +1545,7 @@ doenetML: |
     <list name="l">3 4</list> <list name="ml" type="math">1, 2</list> <list name="one">5</list> <list name="none" type="math"/>
     <mathInput list name="mi">$l</mathInput><mathInput list name="mi2" bindValueTo="$l"/><mathInput list name="mml">$ml</mathInput><mathInput list name="mone">$one</mathInput><mathInput list name="mnone" bindValueTo="$none"/>
     <p>$l.numItems|$none[2]|$none.numItems</p>
-expect: { shows: "3, 4 1, 2 5 [3, 4] [3, 4] [1, 2] [5] [] 2|＿|0" }
+expect: { shows: "3, 4 1, 2 5 [3, 4] [3, 4] [1, 2] [5] [] 2|＿|0", diagnostics: [{ level: info, marks: '$none[2]' }] }
 steps:
     - { do: typeMath, name: mi, value: "7, 8", expect: { shows: "7, 8 1, 2 5 [7, 8] [7, 8] [1, 2] [5] [] 2|＿|0" } }
     - { do: typeMath, name: mi2, value: "1, 2, 3", expect: { shows: "1, 2, 3 1, 2 5 [1, 2, 3] [1, 2, 3] [1, 2] [5] [] 3|＿|0" } }
@@ -1546,6 +1557,17 @@ steps:
     - { do: typeMath, name: mnone, value: "u, v", expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: reload, expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: typeMath, name: mi, value: "1", expect: { shows: "1 a, b, c 7, 8 u, v [1] [1] [a, b, c] [7, 8] [u, v] 1|v|2" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$none[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$none[2]"'
 ```
 
 ```yaml case
@@ -1693,7 +1715,7 @@ doenetML: |
     <list name="ww"><conditionalContent><case condition="$n=1"><list name="m2" type="math">6 7</list></case></conditionalContent></list><mathInput list name="iww">$ww</mathInput>
     <select name="sel"><option><list name="m3" type="math">1 2</list></option></select><list name="wsel">$sel</list><mathInput list name="isel">$wsel</mathInput>
     <p>$w|$m1|$mi|$m2|$m3</p>
-expect: { shows: "[1]1, 2[3, 4, 5]1, 2 1, 2 1, 2[1, 2] 6, 7[6, 7] 1, 21, 2[1, 2] 1, 2|1, 2|3, 4, 5|6, 7|1, 2" }
+expect: { shows: "[1]1, 2[3, 4, 5]1, 2 1, 2 1, 2[1, 2] 6, 7[6, 7] 1, 21, 2[1, 2] 1, 2|1, 2|3, 4, 5|6, 7|1, 2", diagnostics: [{ level: info, marks: '$m2' }] }
 steps:
     - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "[1]5, 6, 7[3, 4, 5]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 6, 7[6, 7] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|3, 4, 5|6, 7|1, 2" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2]5, 6, 7[3, 4, 5]1, 2 3, 4, 5 3, 4, 5[3, 4, 5] [] 1, 21, 2[1, 2] 3, 4, 5|5, 6, 7|3, 4, 5||1, 2" } }
@@ -1710,40 +1732,32 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2]2[8]1, 2 8 8[8] [] 44[4] 8|2|8||4" } }
     - { do: typeMath, name: iw, value: "6, 6", expect: { shows: "[2]2[6, 6]1, 2 6, 6 6, 6[6, 6] [] 44[4] 6, 6|2|6, 6||4" } }
 expectedFailures:
-    cells:
-        ref: "#4273"
-        reason: "a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), and an input bound to it is one of its own; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 6 (typeMath): shows'
-            - 'after step 6 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 7 (typeMath): shows'
-            - 'after step 7 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 8 (typeMath): shows'
-            - 'after step 8 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 9 (typeMath): shows'
-            - 'after step 9 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 10 (typeMath): shows'
-            - 'after step 10 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 11 (reload): shows'
-            - 'after step 11 (reload): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 12 (typeMath): shows'
-            - 'after step 12 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 13 (typeMath): shows'
-            - 'after step 13 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 14 (typeMath): shows'
-            - 'after step 14 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'no info at "$m2"'
+    cells:
+        ref: "#4273, #5180"
+        reason: "a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), and an input bound to it is one of its own; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count; no info at load where a reader could cause it"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
+            - "after step 10 (typeMath): shows"
+            - "after step 11 (reload): shows"
+            - "after step 12 (typeMath): shows"
+            - "after step 13 (typeMath): shows"
+            - "after step 14 (typeMath): shows"
+            - 'no info at "$m2"'
+            - 'unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
 ```
 
 ```yaml case
@@ -1760,34 +1774,38 @@ steps:
 ```
 
 ```yaml case
-name: a list with components written in it that show nothing keeps its count of none, and a list of its own pieces or of none takes any count, through a reload
+name: a list with components written in it that show nothing keeps its count of none, with a warning at an input bound to one where nothing can ever land, and a list of its own pieces or of none takes any count, through a reload
 principle: ACTIONS-1.4
 doenetML: |
     <list name="g1" type="math"><group/></list><mathInput list name="ig1">$g1</mathInput>
     <list name="g2" type="math"><group/><group/></list><mathInput list name="ig2">$g2</mathInput>
-    <boolean name="b">false</boolean><list name="cc" type="math"><conditionalContent><case condition="$b"><list type="math">1 2</list></case></conditionalContent></list><mathInput list name="icc">$cc</mathInput>
+    <booleanInput name="b"/><list name="cc" type="math"><conditionalContent><case condition="$b"><list type="math">1 2</list></case></conditionalContent></list><mathInput list name="icc">$cc</mathInput>
     <list name="t" type="math">1 2</list><mathInput list name="it">$t</mathInput>
     <list name="e" type="math"/><mathInput list name="ie">$e</mathInput>
-expect: { shows: "[] [] false[] 1, 2[1, 2] []" }
+expect:
+    shows: "[] [] [false][] 1, 2[1, 2] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput list name="ig1">$g1</mathInput>' }
+        - { level: warning, marks: '<mathInput list name="ig2">$g2</mathInput>' }
 steps:
-    - { do: typeMath, name: ig1, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: ig2, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: icc, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: it, value: "7, 8, 9", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] []" } }
-    - { do: typeMath, name: ie, value: "4, 5", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: reload, expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ig1, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ig2, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: icc, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: it, value: "1", expect: { shows: "[] [] false[] 1[1] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] 1[1] 1, 2, 3[1, 2, 3]" } }
+    - { do: typeMath, name: ig1, value: "7, 8, 9", expect: { shows: "[] [] [false][] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: ig2, value: "7, 8, 9", expect: { shows: "[] [] [false][] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: icc, value: "7, 8, 9", expect: { shows: "[] [] [false][] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: it, value: "7, 8, 9", expect: { shows: "[] [] [false][] 7, 8, 9[7, 8, 9] []" } }
+    - { do: typeMath, name: ie, value: "4, 5", expect: { shows: "[] [] [false][] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: reload, expect: { shows: "[] [] [false][] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ig1, value: "1", expect: { shows: "[] [] [false][] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ig2, value: "1", expect: { shows: "[] [] [false][] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: icc, value: "1", expect: { shows: "[] [] [false][] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: it, value: "1", expect: { shows: "[] [] [false][] 1[1] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] [false][] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
-    cells:
-        ref: "#4805"
-        reason: "one bound to a list of empty groups, which no entry can change, has a warning"
+    js:
+        ref: "#3178"
+        reason: "no warning at an input bound to a list of empty groups, where nothing entered can land"
         fails:
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig1\">$g1</mathInput>"'
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig2\">$g2</mathInput>"'
+            - 'no warning at "<mathInput list name=\"ig1\">$g1</mathInput>"'
+            - 'no warning at "<mathInput list name=\"ig2\">$g2</mathInput>"'
 ```
 
 ```yaml case
@@ -1886,9 +1904,9 @@ coordinate.
   value's are decided by the DoenetML (written coordinates, a referenced point, a written `x`, `y`
   or `z`, a literal `newValue`), can never act: an error at load, at the action, with an error box
   in its place. When either depends on a value that can change, a value a reader can write only
-  through a point included, it is an info when clicked (DIAGNOSTICS-2.2). In a refused write of a
-  whole list, an error at load if any offending entry's refusal is decided by the DoenetML, the
-  message naming that entry.
+  through a point included, it is an info at load (DIAGNOSTICS-2.9), and a click that is refused
+  adds none. In a refused write of a whole list, an error at load if any offending entry's refusal
+  is decided by the DoenetML, the message naming that entry.
 - A list of its own pieces, set as a whole, may change its entries' dimensions: its entries are
   values written in it, replaced as a whole (ACTIONS-1.4), not objects edited in place. An edit to
   one entry keeps its dimension, and a list whose entries come from elsewhere writes each through
@@ -2035,7 +2053,7 @@ steps:
 ```yaml case
 name: a point follows its source through one, two and three coordinates, and so do its extends
 doenetML: <mathInput name="m" prefill="(1,2)"/><point name="P" coords="$m"/><point name="Q" extend="$P"/><p name="n">$P.numDimensions $Q.numDimensions</p>
-expect: { shows: "[(1,2)] (1,2) (1,2) 2 2" }
+expect: { shows: "[(1,2)] (1,2) (1,2) 2 2", diagnostics: [{ level: info, marks: 'coords="$m"' }] }
 steps:
     - do: typeMath
       name: m
@@ -2045,6 +2063,17 @@ steps:
       name: m
       value: (1,2,3)
       expect: { shows: "[(1,2,3)] (1,2,3) (1,2,3) 3 3" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$m\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$m\""'
 ```
 
 ```yaml case
@@ -2147,20 +2176,29 @@ steps:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: "a new value from an input of another dimension than the point: an info when clicked, and nothing changes"
+name: "a new value from an input that may have another dimension than the point: an info at load, and a click changes nothing while it does"
 doenetML: <point name="P">(1,2)</point><mathInput name="mi" prefill="(4,5,6)"/><updateValue name="uv" target="$P" newValue="$mi"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
-expect: { references: [ { ref: $P, value: "(1,2)" } ] }
+expect: { references: [ { ref: $P, value: "(1,2)" } ], diagnostics: [{ level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' }] }
 steps:
     - do: click
       name: uv
       expect:
           references: [ { ref: $P, value: "(1,2)" } ]
-          diagnostics: [ { level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' } ]
     - do: click
       name: freeClick
       expect:
           showsOf: [ { name: free, shows: "1" } ]
-          diagnostics: [ { level: info, marks: '<updateValue name="uv" target="$P" newValue="$mi"/>' } ]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -2421,6 +2459,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(1,2) (1,2) (1,2) 2" }
+    diagnostics:
+        - { level: info, marks: 'coords="$m"' }
+        - { level: info, marks: '<point name="Pc"><math>$m</math></point>' }
 steps:
     - do: typeMath
       name: im
@@ -2447,13 +2488,21 @@ steps:
           showsOf:
               - { name: p, shows: "(1,2) (1,2) (1,2) 2" }
 expectedFailures:
-    cells:
-        ref: "#3480, #3444"
-        reason: "the math refuses a tuple of another size; a point whose content is a <math> holding a reference to a tuple is an error"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (typeMath): p shows'
+            - 'no info at "coords=\"$m\""'
+            - 'no info at "<point name=\"Pc\"><math>$m</math></point>"'
+    cells:
+        ref: "#3480, #3444, #5180"
+        reason: "the math refuses a tuple of another size; a point whose content is a <math> holding a reference to a tuple is an error; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$m\""'
+            - 'no info at "<point name=\"Pc\"><math>$m</math></point>"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -2606,7 +2655,7 @@ steps:
 ```
 
 ```yaml case
-name: 'an updateValue of another dimension is an error at load for a point, a vector, a line''s point, a vertex or an entry written with it, and an info when clicked for a point whose coordinates a math gives'
+name: an updateValue of another dimension is an error at load for a point, a vector, a line's point, a vertex or an entry written with it, and an info at load for a point whose coordinates a math gives
 doenetML: |
     <p name="p"><math name="t">(1,2)</math> | <point name="P">(1,2)</point> | <math name="m">(1,2)</math> | <point name="Pm" coords="$m"/> | <point name="Pxy" x="1" y="2"/> | <vector name="V">(1,2)</vector> | <point name="P3">(1,2,3)</point></p>
     <graph>
@@ -2644,6 +2693,7 @@ expect:
         - { level: error, marks: '<updateValue name="upoly" target="$poly.vertices[2]" newValue="(4,5,6)"/>' }
         - { level: error, marks: '<updateValue name="upl" target="$pl[2]" newValue="(4,5,6)"/>' }
         - { level: error, marks: '<updateValue name="utail" target="$V.tail" newValue="(4,5,6)"/>' }
+        - { level: info, marks: '<updateValue name="uPm" target="$Pm" newValue="(4,5,6)"/>' }
 steps:
     - do: click
       name: ut
@@ -2652,16 +2702,6 @@ steps:
               - { name: p, shows: "(4,5,6) | (1,2) | (1,2) | (1,2) | (1,2) | (1,2) | (1,2,3)" }
               - { name: q, shows: "(1,2), (3,4) | (1,2), (3,4), (5,7) | (1,2), (3,4) | (0,0)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="uP" target="$P" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uPxy" target="$Pxy" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uV" target="$V" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uP3" target="$P3" newValue="(4,5)"/>' }
-              - { level: error, marks: '<updateValue name="uPOne" target="$P" newValue="4"/>' }
-              - { level: error, marks: '<updateValue name="ul" target="$l.points[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="upoly" target="$poly.vertices[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="upl" target="$pl[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="utail" target="$V.tail" newValue="(4,5,6)"/>' }
     - do: click
       name: uPm
       expect:
@@ -2669,17 +2709,6 @@ steps:
               - { name: p, shows: "(4,5,6) | (1,2) | (1,2) | (1,2) | (1,2) | (1,2) | (1,2,3)" }
               - { name: q, shows: "(1,2), (3,4) | (1,2), (3,4), (5,7) | (1,2), (3,4) | (0,0)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="uP" target="$P" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uPxy" target="$Pxy" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uV" target="$V" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uP3" target="$P3" newValue="(4,5)"/>' }
-              - { level: error, marks: '<updateValue name="uPOne" target="$P" newValue="4"/>' }
-              - { level: error, marks: '<updateValue name="ul" target="$l.points[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="upoly" target="$poly.vertices[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="upl" target="$pl[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="utail" target="$V.tail" newValue="(4,5,6)"/>' }
-              - { level: info, marks: '<updateValue name="uPm" target="$Pm" newValue="(4,5,6)"/>' }
     - do: click
       name: uPSame
       expect:
@@ -2687,86 +2716,41 @@ steps:
               - { name: p, shows: "(4,5,6) | (7,8) | (1,2) | (1,2) | (1,2) | (1,2) | (1,2,3)" }
               - { name: q, shows: "(1,2), (3,4) | (1,2), (3,4), (5,7) | (1,2), (3,4) | (0,0)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="uP" target="$P" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uPxy" target="$Pxy" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uV" target="$V" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uP3" target="$P3" newValue="(4,5)"/>' }
-              - { level: error, marks: '<updateValue name="uPOne" target="$P" newValue="4"/>' }
-              - { level: error, marks: '<updateValue name="ul" target="$l.points[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="upoly" target="$poly.vertices[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="upl" target="$pl[2]" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="utail" target="$V.tail" newValue="(4,5,6)"/>' }
-              - { level: info, marks: '<updateValue name="uPm" target="$Pm" newValue="(4,5,6)"/>' }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
+        ref: "#4120, #3949"
+        reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused; an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"uP\" target=\"$P\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uV\" target=\"$V\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uP3\" target=\"$P3\" newValue=\"(4,5)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
-            - 'after the load: no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"upl\" target=\"$pl[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"utail\" target=\"$V.tail\" newValue=\"(4,5,6)\"/>"'
             - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"uP\" target=\"$P\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uV\" target=\"$V\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uP3\" target=\"$P3\" newValue=\"(4,5)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"upl\" target=\"$pl[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"utail\" target=\"$V.tail\" newValue=\"(4,5,6)\"/>"'
             - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"uP\" target=\"$P\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uV\" target=\"$V\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uP3\" target=\"$P3\" newValue=\"(4,5)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"upl\" target=\"$pl[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"utail\" target=\"$V.tail\" newValue=\"(4,5,6)\"/>"'
             - 'after step 3 (click): b shows'
-            - 'after step 3 (click): no error at "<updateValue name=\"uP\" target=\"$P\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uV\" target=\"$V\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uP3\" target=\"$P3\" newValue=\"(4,5)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"upl\" target=\"$pl[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"utail\" target=\"$V.tail\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uP\" target=\"$P\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uV\" target=\"$V\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uP3\" target=\"$P3\" newValue=\"(4,5)\"/>"'
+            - 'no error at "<updateValue name=\"uPOne\" target=\"$P\" newValue=\"4\"/>"'
+            - 'no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"upl\" target=\"$pl[2]\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"utail\" target=\"$V.tail\" newValue=\"(4,5,6)\"/>"'
+            - 'no info at "<updateValue name=\"uPm\" target=\"$Pm\" newValue=\"(4,5,6)\"/>"'
     cells:
-        ref: "#4120, #3480"
-        reason: "no error at load at some of the actions; the math refuses a tuple of another size"
+        ref: "#4120, #3480, #5179"
+        reason: "no error at load at some of the actions, and no info at load at the one a math decides; the math refuses a tuple of another size"
         fails:
             - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
             - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
             - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
             - 'after step 3 (click): b shows'
-            - 'after step 3 (click): no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 3 (click): no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
+            - 'no info at "<updateValue name=\"uPm\" target=\"$Pm\" newValue=\"(4,5,6)\"/>"'
 ```
 
 ```yaml case
-name: 'an updateValue of another dimension on a point or vector given by another one, or to one''s coordinates, is an error at load; where an input gives either, an info when clicked'
+name: an updateValue of another dimension on a point or vector given by another one, or to one's coordinates, is an error at load; where an input gives either, an info at load
 doenetML: |
     <graph>
       <point name="P">(1,2)</point>
@@ -2792,6 +2776,9 @@ expect:
         - { level: error, marks: '<updateValue name="uPe" target="$Pe" newValue="(4,5,6)"/>' }
         - { level: error, marks: '<updateValue name="uW" target="$W" newValue="(4,5,6)"/>' }
         - { level: error, marks: '<updateValue name="uQ" target="$P" newValue="$Q"/>' }
+        - { level: info, marks: '<updateValue name="uPmi" target="$Pmi" newValue="(4,5,6)"/>' }
+        - { level: info, marks: '<updateValue name="uNv" target="$P" newValue="$nv"/>' }
+        - { level: info, marks: 'coords="$mi"' }
 steps:
     - do: click
       name: uPmi
@@ -2799,49 +2786,40 @@ steps:
           showsOf:
               - { name: p, shows: "(1,2) (1,2) (1,2) (1,2) (1,2) (1,2)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="uPc" target="$Pc" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uPe" target="$Pe" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uW" target="$W" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uQ" target="$P" newValue="$Q"/>' }
-              - { level: info, marks: '<updateValue name="uPmi" target="$Pmi" newValue="(4,5,6)"/>' }
     - do: click
       name: uNv
       expect:
           showsOf:
               - { name: p, shows: "(1,2) (1,2) (1,2) (1,2) (1,2) (1,2)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="uPc" target="$Pc" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uPe" target="$Pe" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uW" target="$W" newValue="(4,5,6)"/>' }
-              - { level: error, marks: '<updateValue name="uQ" target="$P" newValue="$Q"/>' }
-              - { level: info, marks: '<updateValue name="uPmi" target="$Pmi" newValue="(4,5,6)"/>' }
-              - { level: info, marks: '<updateValue name="uNv" target="$P" newValue="$nv"/>' }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
+        ref: "#4120, #3949"
+        reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uQ\" target=\"$P\" newValue=\"$Q\"/>"'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uQ\" target=\"$P\" newValue=\"$Q\"/>"'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uQ\" target=\"$P\" newValue=\"$Q\"/>"'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (click): b shows"
+            - 'no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uQ\" target=\"$P\" newValue=\"$Q\"/>"'
+            - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
+            - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'no info at "coords=\"$mi\""'
+    cells:
+        ref: "#4120, #5179"
+        reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
+            - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
-name: a list of points set to points of another dimension is an error at load naming the entry the DoenetML decides, and an info when clicked only when a value decides every one
+name: a list of points set to points of another dimension is an error at load naming the entry the DoenetML decides, and an info at load only when a value decides every one
 doenetML: |
     <graph>
       <point name="P">(1,2)</point>
@@ -2866,6 +2844,10 @@ expect:
         - { level: error, marks: '<updateValue name="u2" target="$l2" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 2"] }
         - { level: error, marks: '<updateValue name="u3" target="$l3" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 2"] }
         - { level: error, marks: '<updateValue name="u5" target="$l5" newValue="$Q $Q3"/>', quotes: ["entry 1"] }
+        - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 1"] }
+        - { level: info, marks: '<updateValue name="u6" target="$l6" newValue="$nvl"/>', quotes: ["entry 1"] }
+        - { level: info, marks: 'coords="$mi"' }
+        - { level: info, marks: 'coords="$mi2"' }
 steps:
     - do: click
       name: u4
@@ -2873,45 +2855,37 @@ steps:
           showsOf:
               - { name: p, shows: "(1, 2), (1, 2) | (1, 2), (1, 2) | (1, 2), (1, 2) | (1, 2), (3, 4) | (1, 2), (1, 2) | (1, 2), (1, 2)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="u1" target="$l1" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="u2" target="$l2" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="u3" target="$l3" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="u5" target="$l5" newValue="$Q $Q3"/>', quotes: ["entry 1"] }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 1"] }
     - do: click
       name: u6
       expect:
           showsOf:
               - { name: p, shows: "(1, 2), (1, 2) | (1, 2), (1, 2) | (1, 2), (1, 2) | (1, 2), (3, 4) | (1, 2), (1, 2) | (1, 2), (1, 2)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="u1" target="$l1" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="u2" target="$l2" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="u3" target="$l3" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="u5" target="$l5" newValue="$Q $Q3"/>', quotes: ["entry 1"] }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 1"] }
-              - { level: info, marks: '<updateValue name="u6" target="$l6" newValue="$nvl"/>', quotes: ["entry 1"] }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
+        ref: "#4120, #3949"
+        reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
-            - 'after step 2 (click): b shows'
-            - 'after step 2 (click): no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (click): no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (click): b shows"
+            - 'no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
+            - 'no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
+            - 'no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
+            - 'no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
+            - 'after the load: no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
+            - 'after the load: no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
+            - 'after step 1 (click): no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
+            - 'no info at "coords=\"$mi\""'
+            - 'no info at "coords=\"$mi2\""'
+    cells:
+        ref: "#4106, #5179"
+        reason: "a list whose entries come from elsewhere is an arity error as a target; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
+            - 'no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
+            - 'no info at "coords=\"$mi\""'
+            - 'no info at "coords=\"$mi2\""'
 ```
 
 ```yaml case
@@ -3036,8 +3010,8 @@ steps:
               - { name: q, shows: "(1, 2), (4, 5), (5, 7) | (3, 3), (1, 2, 3)" }
 expectedFailures:
     cells:
-        ref: "#4857, #2989"
-        reason: "a whole list of points in a graph keeps a sum of tuples as written; an input bound to a point of one coordinate takes nothing typed as a sum of tuples"
+        ref: "#4857, #4850, #2989"
+        reason: "arithmetic typed is refused, and in a newValue left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
         fails:
             - 'after step 11 (click): q shows'
             - 'after step 12 (typeMath): q shows'
@@ -3644,6 +3618,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(1, 2), (3, 4)" }
+    diagnostics:
+        - { level: info, marks: '<updateValue name="u1Two" target="$l[1]" newValue="$nv"/>' }
 steps:
     - do: click
       name: u3
@@ -3688,8 +3664,17 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 2, 3), (3, 4, 5)" }
-          diagnostics:
-              - { level: info, marks: '<updateValue name="u1Two" target="$l[1]" newValue="$nv"/>' }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
 ```
 
 ```yaml case
@@ -3704,6 +3689,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(1, 2), (3, 4)" }
+    diagnostics:
+        - { level: info, marks: '<updateValue name="u1Two" target="$l[1]" newValue="$nv"/>' }
 steps:
     - do: click
       name: u3
@@ -3748,12 +3735,21 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 2, 3), (3, 4, 5)" }
-          diagnostics:
-              - { level: info, marks: '<updateValue name="u1Two" target="$l[1]" newValue="$nv"/>' }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
 ```
 
 ```yaml case
-name: once a list of points written in it is set to points of three coordinates, an action giving an entry two is refused, with an info
+name: once a list of points written in it is set to points of three coordinates, an action giving an entry two is refused; there is an info at the action from the load
 doenetML: |
     <p name="p"><list name="l" type="point">(1,2) (3,4)</list></p>
     <updateValue name="u3" target="$l" newValue="(1,2,3) (4,5,6)"/>
@@ -3761,6 +3757,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(1, 2), (3, 4)" }
+    diagnostics:
+        - { level: info, marks: '<updateValue name="u" target="$l[1]" newValue="(5,5)"/>' }
 steps:
     - do: click
       name: u
@@ -3777,15 +3775,18 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 2, 3), (4, 5, 6)" }
-          diagnostics:
-              - { level: info, marks: '<updateValue name="u" target="$l[1]" newValue="(5,5)"/>' }
 expectedFailures:
     js:
         ref: "#4867"
         reason: "a warning, not an info"
         fails:
-            - 'after step 3 (click): no info at "<updateValue name=\"u\" target=\"$l[1]\" newValue=\"(5,5)\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$l[1]\" newValue=\"(5,5)\"/>"'
+            - 'no info at "<updateValue name=\"u\" target=\"$l[1]\" newValue=\"(5,5)\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"u\" target=\"$l[1]\" newValue=\"(5,5)\"/>"'
 ```
 
 ```yaml case
@@ -3825,7 +3826,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: 'a list whose points come from elsewhere, set to an entry of another dimension, keeps every one: an error at load, or an info when clicked where an input gives the point''s coordinates'
+name: "a list whose points come from elsewhere, set to an entry of another dimension, keeps every one: an error at load, or an info at load where an input gives the point's coordinates"
 doenetML: |
     <point name="P">(1,2)</point><point name="Q">(3,4)</point>
     <mathInput name="mPmi">(1,2)</mathInput><point name="Pmi" coords="$mPmi"/>
@@ -3872,6 +3873,8 @@ expect:
         - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
         - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
         - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
+        - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+        - { level: info, marks: 'coords="$mPmi"' }
 steps:
     - do: click
       name: a4
@@ -3879,19 +3882,6 @@ steps:
           showsOf:
               - { name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: typeMath
       name: i1
       value: "(9,9,9),(8,8)"
@@ -3899,19 +3889,6 @@ steps:
           showsOf:
               - { name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: typeMath
       name: i2
       value: "(9,9,9),(8,8)"
@@ -3919,19 +3896,6 @@ steps:
           showsOf:
               - { name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: typeMath
       name: i3
       value: "(9,9,9),(8,8)"
@@ -3939,19 +3903,6 @@ steps:
           showsOf:
               - { name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: typeMath
       name: i4
       value: "(9,9,9),(8,8)"
@@ -3959,19 +3910,6 @@ steps:
           showsOf:
               - { name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: typeMath
       name: i5
       value: "(9,9,9),(8,8)"
@@ -3979,19 +3917,6 @@ steps:
           showsOf:
               - { name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: typeMath
       name: i6
       value: "(9,9,9),(8,8)"
@@ -3999,306 +3924,80 @@ steps:
           showsOf:
               - { name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4) | (1, 2), (3, 4)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: click
       name: s1
       expect:
           showsOf:
               - { name: p, shows: "(7, 8), (5, 6) | (7, 8), (3, 4) | (1, 2), (3, 4) | (1, 2), (5, 6) | (7, 8), (5, 6) | (7, 8), (5, 6)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: click
       name: s2
       expect:
           showsOf:
               - { name: p, shows: "(7, 9), (5, 6) | (7, 9), (5, 7) | (1, 2), (3, 4) | (1, 2), (5, 6) | (7, 9), (5, 6) | (7, 9), (5, 6)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: click
       name: s3
       expect:
           showsOf:
               - { name: p, shows: "(7, 9), (5, 6) | (7, 9), (5, 7) | (6, 8), (4, 6) | (1, 2), (5, 6) | (7, 9), (5, 6) | (7, 9), (5, 6)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: click
       name: s4
       expect:
           showsOf:
               - { name: p, shows: "(7, 9), (4, 7) | (7, 9), (5, 7) | (6, 8), (4, 6) | (4, 8), (4, 7) | (7, 9), (4, 7) | (7, 9), (4, 7)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: click
       name: s5
       expect:
           showsOf:
               - { name: p, shows: "(2, 8), (3, 7) | (2, 8), (5, 7) | (6, 8), (4, 6) | (4, 8), (3, 7) | (2, 8), (3, 7) | (2, 8), (3, 7)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
     - do: click
       name: s6
       expect:
           showsOf:
               - { name: p, shows: "(2, 9), (3, 9) | (2, 9), (5, 7) | (6, 8), (4, 6) | (4, 8), (3, 9) | (2, 9), (3, 9) | (2, 9), (3, 9)" }
               - { name: b, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
-          diagnostics:
-              - { level: error, marks: '<updateValue name="a1" target="$l1" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a2" target="$l2" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a3" target="$l3" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a5" target="$l5" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="a6" target="$l6" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
-              - { level: error, marks: '<updateValue name="b1" target="$l1" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b2" target="$l2" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b3" target="$l3" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b4" target="$l4" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
-              - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
+        ref: "#4120, #3949"
+        reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after the load: no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after the load: no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 1 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 6 (typeMath): b shows'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 7 (typeMath): b shows'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 7 (typeMath): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 8 (click): b shows'
-            - 'after step 8 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 8 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 9 (click): b shows'
-            - 'after step 9 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 9 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 10 (click): b shows'
-            - 'after step 10 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 10 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 11 (click): b shows'
-            - 'after step 11 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 11 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 12 (click): b shows'
-            - 'after step 12 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 12 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 13 (click): b shows'
-            - 'after step 13 (click): no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-            - 'after step 13 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (typeMath): b shows"
+            - "after step 3 (typeMath): b shows"
+            - "after step 4 (typeMath): b shows"
+            - "after step 5 (typeMath): b shows"
+            - "after step 6 (typeMath): b shows"
+            - "after step 7 (typeMath): b shows"
+            - "after step 8 (click): b shows"
+            - "after step 9 (click): b shows"
+            - "after step 10 (click): b shows"
+            - "after step 11 (click): b shows"
+            - "after step 12 (click): b shows"
+            - "after step 13 (click): b shows"
+            - 'no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no error at "<updateValue name=\"a5\" target=\"$l5\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no error at "<updateValue name=\"a6\" target=\"$l6\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no error at "<updateValue name=\"b1\" target=\"$l1\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'no error at "<updateValue name=\"b2\" target=\"$l2\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'no error at "<updateValue name=\"b3\" target=\"$l3\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
+            - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no info at "coords=\"$mPmi\""'
+    cells:
+        ref: "#4106, #5179"
+        reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input; no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no info at "coords=\"$mPmi\""'
 ```
 
 ```yaml case
@@ -5538,7 +5237,7 @@ doenetML: |
     <mathInput name="c" prefill="(1,2)"/><mathInput name="d" prefill="(1,2)"/>
     <point name="P" coords="$c"/><point name="Q" coords="$d.immediateValue"/>
     <mathInput name="px" bindValueTo="$P.x"/><mathInput name="qy" bindValueTo="$Q.y"/>
-expect: { shows: "[(1, 2)] [(1, 2)] (1, 2) (1, 2) [1] [2]" }
+expect: { shows: "[(1, 2)] [(1, 2)] (1, 2) (1, 2) [1] [2]", diagnostics: [{ level: info, marks: 'coords="$c"' }, { level: info, marks: 'coords="$d.immediateValue"' }] }
 steps:
     - do: typeMath
       name: px
@@ -5548,6 +5247,19 @@ steps:
       name: qy
       value: "4"
       expect: { shows: "[(3, 2)] [(1, 4)] (3, 2) (1, 4) [3] [4]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$c\""'
+            - 'no info at "coords=\"$d.immediateValue\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$c\""'
+            - 'no info at "coords=\"$d.immediateValue\""'
 ```
 
 ```yaml case
@@ -5875,6 +5587,8 @@ doenetML: |
     <graph><point name="P" coords="$mi"/><point name="Q" extend="$P" x="2$n-1"/></graph>
 expect:
     renders: { P: { coords: [3, 1] }, Q: { coords: [1, 1] } }
+    diagnostics:
+        - { level: info, marks: 'coords="$mi"' }
 steps:
     - do: drag
       name: Q
@@ -5888,6 +5602,17 @@ steps:
       expect:
           references: [{ ref: $n, value: 2.5 }]
           renders: { P: { coords: [6, 9] }, Q: { coords: [4, 9] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
@@ -6704,7 +6429,7 @@ doenetML: |
     <sequence name="l" length="$n" hide/>
     <p><math name="written">(<sequence length="$n"/>, x)</math> <mathInput name="wi" bindValueTo="$written"/></p>
     <p><math name="referenced">($l, x)</math> <mathInput name="ri" bindValueTo="$referenced"/></p>
-expect: { shows: "[2] (1, 2, x) [(1, 2, x)] (1, 2, x) [(1, 2, x)]" }
+expect: { shows: "[2] (1, 2, x) [(1, 2, x)] (1, 2, x) [(1, 2, x)]", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: wi, value: "(1, 2, y)", expect: { shows: "[2] (1, 2, y) [(1, 2, y)] (1, 2, x) [(1, 2, x)]" } }
     - { do: typeMath, name: ri, value: "(1, 2, y)", expect: { shows: "[2] (1, 2, y) [(1, 2, y)] (1, 2, y) [(1, 2, y)]" } }
@@ -6715,6 +6440,17 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
     - { do: reload, expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1, 2, z) [(1, 2, z)] (1, 2, z) [(1, 2, z)]" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -7784,6 +7520,13 @@ steps:
 **Rule.** Dragging a whole circle, line, segment, vector or polygon moves it without deforming it,
 when it can. If a point of it can't move (it is `fixed`, or isn't a number), the whole object stays where
 it was.
+- **A coordinate that can't move holds only its own direction.** Where one coordinate of a point can't
+  change (`<lineSegment endpoints="($f,$g) (3,$g)"/>` with `f` fixed), the whole object moves only in
+  the free direction, and keeps its shape. Dragged by one endpoint or vertex, that point alone
+  moves, in every direction it can: the right endpoint of that segment moves diagonally.
+- **A vector whose head and displacement read one value** has its tail at the origin always, so it
+  can't move and keep its displacement: dragged whole, it stays where it was. Its head can still be
+  dragged alone.
 - **When its points' writes disagree, it moves and deforms.** An object whose points read one value
   in different ways (`<lineSegment endpoints="($x, 1) (2$x, 3)"/>`) takes what the writes give
   (INTERACTION-2.4), rather than staying put.
@@ -7811,6 +7554,7 @@ it was.
 | `<number name="x">1</number><graph><polygon name="pg" rigid vertices="($x,0) (2$x,0) (0,1)"/></graph>` | drag `pg` to (2, 0) (3, 0) (1, 1): `1 [graph]` |
 | `<graph><point name="A" fixed>(x,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph><p>$B</p>` | drag `s` to (1, 0) (2, 1): `[graph] (1,1)` |
 | `<graph><point name="P">(a,2)</point></graph><p>$P</p>` | drag `P` to (2, 3): `[graph] (a,2)` |
+| `<number name="f" fixed>1</number><number name="g">2</number><graph><lineSegment name="s" endpoints="($f,$g) (3,$g)"/></graph>` | drag `s` to (4, 5) (6, 5): `1 5 [graph]`, the segment from (1, 5) to (3, 5) |
 
 **Exceptions.** What blocks a drag: INTERACTION-1.5.
 
@@ -7822,7 +7566,8 @@ directly.
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
 **Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
-drag moves a point with a coordinate that isn't a number, and the coordinate is lost).
+drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886 (the
+cells core refuses a drag of a shape with a coordinate that can't move).
 
 **Cases.**
 
@@ -9480,20 +9225,86 @@ expectedFailures:
         reason: "a drag moves the point, losing its coordinate that isn't a number"
         fails:
             - "after step 1 (drag): p shows"
+```
+
+```yaml case
+name: a vector whose head and displacement read one value doesn't move when dragged whole, and its head is dragged alone
+doenetML: |
+    <mathInput name="mi" prefill="(3,4)"/><graph><vector name="v" head="$mi" displacement="$mi"/></graph>
+expect: { renders: { v: { tail: [0, 0], head: [3, 4] } } }
+steps:
+    - { do: drag, name: v, part: whole, to: [[1, 1], [4, 5]], expect: { renders: { v: { tail: [0, 0], head: [3, 4] } } } }
+    - { do: drag, name: v, part: head, to: [5, 6], expect: { renders: { v: { tail: [0, 0], head: [5, 6] } } } }
+```
+
+```yaml case
+name: a segment with an endpoint coordinate that can't move, dragged whole, moves only in the free direction, keeping its shape, and dragged by an endpoint, that endpoint alone moves in every direction it can
+doenetML: |
+    <number name="f" fixed>1</number><number name="g">2</number>
+    <graph><lineSegment name="s" endpoints="($f,$g) (3,$g)"/><lineSegment name="t" endpoints="($f,4) (3,5)"/></graph>
+expect: { renders: { s: { endpoints: [[1, 2], [3, 2]] }, t: { endpoints: [[1, 4], [3, 5]] } } }
+steps:
+    - { do: drag, name: s, to: [[4, 5], [6, 5]], expect: { renders: { s: { endpoints: [[1, 5], [3, 5]] } } } }
+    - { do: drag, name: s, part: 2, to: [6, 7], expect: { renders: { s: { endpoints: [[1, 7], [6, 7]] } } } }
+    - { do: drag, name: t, to: [[2, 1], [4, 2]], expect: { renders: { t: { endpoints: [[1, 1], [3, 2]] } } } }
+expectedFailures:
     cells:
-        ref: "#4775"
-        reason: "a drag moves the point, losing its coordinate that isn't a number"
+        ref: "#4886"
+        reason: "an object with a coordinate held by a fixed number isn't moved"
         fails:
-            - "after step 1 (drag): p shows"
+            - "after step 1 (drag): renders s: endpoints"
+            - "after step 3 (drag): renders t: endpoints"
+```
+
+```yaml case
+name: a polygon with a vertex coordinate that can't move, dragged whole, moves only in the free direction, keeping its shape, and dragged by that vertex, it moves in the direction it can
+doenetML: |
+    <number name="f" fixed>1</number>
+    <graph><polygon name="p" vertices="($f,0) (3,0) (3,2)"/></graph>
+expect: { renders: { p: { vertices: [[1, 0], [3, 0], [3, 2]] } } }
+steps:
+    - { do: drag, name: p, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { p: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
+    - { do: drag, name: p, part: 1, to: [2, 1], expect: { renders: { p: { vertices: [[1, 1], [3, 3], [3, 5]] } } } }
+    - { do: drag, name: p, part: 2, to: [5, 4], expect: { renders: { p: { vertices: [[1, 1], [5, 4], [3, 5]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4886"
+        reason: "an object with a coordinate held by a fixed number isn't moved"
+        fails:
+            - "after step 1 (drag): renders p: vertices"
+            - "after step 2 (drag): renders p: vertices"
+            - "after step 3 (drag): renders p: vertices"
+```
+
+```yaml case
+name: a line, a polyline, a circle and a triangle with a coordinate that can't move, dragged whole, move only in the free direction
+doenetML: |
+    <number name="f" fixed>1</number>
+    <graph><line name="l" through="($f,2) (3,4)"/><polyline name="p" vertices="($f,0) (3,0) (3,2)"/><circle name="c" center="($f,2)" radius="1"/><triangle name="t" vertices="($f,0) (3,0) (3,2)"/></graph>
+expect: {}
+steps:
+    - { do: drag, name: l, to: [[4, 5], [6, 7]], expect: { renders: { l: { points: [[1, 5], [3, 7]] } } } }
+    - { do: drag, name: p, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { p: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
+    - { do: drag, name: c, to: [4, 5], expect: { renders: { c: { center: [1, 5], radius: 1 } } } }
+    - { do: drag, name: t, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { t: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4886"
+        reason: "an object with a coordinate held by a fixed number isn't moved"
+        fails:
+            - "after step 1 (drag): renders l: points"
+            - "after step 2 (drag): renders p: vertices"
+            - "after step 3 (drag): renders c: center"
+            - "after step 4 (drag): renders t: vertices"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
 
 **Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`,
-`<wrapNumberPeriodic>`, `<abs>`, a slider's `step`) runs backward by writing to its source the
-value it shows: what was entered, snapped. A slider does this whether it is dragged or its value is
-written by another input bound to the same value. An author who wants the raw entry reads it from
-the input.
+`<wrapNumberPeriodic>`, `<abs>`, `<setSmallToZero>`, a slider's `step`) runs backward by writing to
+its source the value it shows: what was entered, snapped. A slider does this whether it is dragged
+or its value is written by another input bound to the same value. An author who wants the raw entry
+reads it from the input.
 
 **Examples.**
 | Written | Result |
@@ -9512,8 +9323,8 @@ a source value that gives exactly what is shown: nothing is guessed, unlike `$a+
 **Related.** INTERACTION-1.3, INTERACTION-2.2.
 
 **Status.** Known violations: #3220 (the JavaScript core writes the value typed through `<round>`,
-`<floor>` and `<ceil>`, and both cores keep a value another input writes to a slider's value
-unsnapped).
+`<floor>`, `<ceil>` and `<setSmallToZero>`, and both cores keep a value another input writes to a
+slider's value unsnapped).
 
 **Cases.**
 
@@ -9730,7 +9541,8 @@ child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the ac
   of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2); a
   move that would leave a value that isn't a number, or that a `rigid` shape's attributes and
   constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is written from its
-  own displacement, which is always the origin. Otherwise the object moves. Where it lands may be
+  own displacement, which is always the origin; a line written as an equation no constant of which can
+  take the drag (line.drag). Otherwise the object moves. Where it lands may be
   left unspecified, as for a vector written from its own displacement (vector.drag).
 
 **Examples.**

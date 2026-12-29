@@ -9,7 +9,7 @@ DoenetML is a **markup language** much like HTML. When creating content in Doene
 
 * **Components** - also called "tags" informally, describe the type of content that is being defined or rendered. Typically, a component will consist of an opening tag `<componentName>` and a closing tag `</componentName>`, with content, content specifications, or other components occuring between these two tags. Some components, if they do not require additional information, may be self-closing, `<componentName/>`.
 
-* **Attributes** - provide information necessary to define the component's desired behavior within the opening tag. The syntax for specifying an attribute is: `<componentName attr="value">`. An attribute written with no value, as in `<math simplify>{:dn}`, is the same as one written `="true"`: it turns on an attribute that is true or false, and on an attribute that takes a number, such as `displayDigits`, it is an error. An attribute written empty, `displayDigits=""`, is read as not written, with a warning.
+* **Attributes** - provide information necessary to define the component's desired behavior within the opening tag. The syntax for specifying an attribute is: `<componentName attr="value">`. An attribute written with no value, as in `<math simplify>{:dn}`, turns on an attribute that is true or false, or that gives `true` a meaning of its own (`simplify` is `simplify="full"`). On any other attribute, such as `displayDigits` or `prefill`, it is an error. An attribute written empty, `displayDigits=""`, is read as not written, with a warning.
 
 * **Properties (or Props)** - props are stored information relating to a component that may be accessed by referencing the component by name, followed by the name of the property. 
 
@@ -109,7 +109,7 @@ of them separate the entries by the same rule:
   `⟨5, 6⟩ (1, 2)` are two entries each. Any closing bracket closes any opening
   one, so the half-open interval `(1, 2]` is one entry. If the brackets don't
   balance, they are ignored for the whole list, and Doenet explains this with
-  a warning, or, in a list of texts, where such a bracket is valid text, an
+  a warning (an error where the list is an attribute), or, in a list of texts, where such a bracket is valid text, an
   info.
   Less-than and greater-than signs `<` `>` and bars `|` are not brackets.
 * **Every comma separates two entries.** A trailing comma (`a, b,`) or two
@@ -204,20 +204,19 @@ whatever width it is given, and the line it sits in closes around it, so a
 percentage there would be a share of a box whose own width depends on the input.
 Give a word-sized input an absolute width.
 
-A percentage is a share of the space there is, so one past `100%` is read as
-`100%`, with a warning. (An entry of `widths` or `margins` is read as written.)
+A percentage is a share of the space there is, so one past `100%` is an error, and
+is read as if it weren't written: the input here is 100% wide. (An entry of `widths` or `margins` is read as written.)
 
-```doenet-example
+```doenet-example expect-error
 <p><textInput name="wide" expanded width="150%"/></p>
 ```
 
 ```yaml expect
 expect:
-    shows: "[]"
     renders:
         wide: { width: "100%" }
     diagnostics:
-        - { level: warning, marks: width="150%" }
+        - { level: error, marks: width="150%" }
 ```
 
 A size in `em` is a multiple of the font size, as in CSS, so it grows with the
@@ -235,16 +234,15 @@ expect:
 ```
 
 <Callout type="info">
-A size DoenetML can't read is an error at the attribute, and the component is
+A size DoenetML can't use is an error at the attribute, and the component is
 made as if the attribute weren't written, so it keeps its default size: a unit
 it does not recognize (`width="300 furlongs"`), a value that does not begin with
-a number (`width="wide"`), and a negative size. On a component written with
+a number (`width="wide"`), a negative size, and a percentage past `100%`. On a component written with
 `copy`, `copyWithState` or `extend`, such a size is read as if it weren't
 written, so the component keeps the size of what it is made from. A size that
 comes from a reference (`width="$w px"`, or `width="$m"` of a `<math>{:dn}`
 holding `150%`) is read as its value written there, as its value changes too:
-past `100%` it is `100%`, and one DoenetML can't read is read as if it weren't
-written. Each is a warning, not an error: an error comes only from what is
+one that can't be used is read as if it weren't written. Each is a warning, not an error: an error comes only from what is
 written, never from a value. Where the value is one that can change, such as
 what is typed in an input, each is an info instead.
 </Callout>
@@ -283,6 +281,7 @@ expect:
         - { level: error, marks: width="huge" }
         - { level: warning, marks: width="$m" }
         - { level: warning, marks: width="$s" }
+        - { level: info, marks: width="$w px" }
 steps:
     - do: typeMath
       name: w
@@ -290,27 +289,12 @@ steps:
       expect:
           renders:
               r: { width: "100px" }
-          diagnostics:
-              - { level: error, marks: width="300 furlongs" }
-              - { level: error, marks: width="wide" }
-              - { level: error, marks: width="-50px" }
-              - { level: error, marks: width="huge" }
-              - { level: warning, marks: width="$m" }
-              - { level: warning, marks: width="$s" }
-              - { level: info, marks: width="$w px" }
     - do: typeMath
       name: w
       value: "200"
       expect:
           renders:
               r: { width: "200px" }
-          diagnostics:
-              - { level: error, marks: width="300 furlongs" }
-              - { level: error, marks: width="wide" }
-              - { level: error, marks: width="-50px" }
-              - { level: error, marks: width="huge" }
-              - { level: warning, marks: width="$m" }
-              - { level: warning, marks: width="$s" }
 ```
 
 ### Sizes that snap to a preset

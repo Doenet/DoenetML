@@ -14,10 +14,10 @@ What it shares with other tags is the principles': its pieces are shown with com
 
 **Statement.** A split cuts its text into pieces, each a text. By default, and with
 `splitBy="letter"`, each character is a piece, a space and a punctuation mark included. With
-`splitBy="word"` it cuts at each run of spaces, so a piece is a word with its punctuation
-(`abc,def`). With `splitBy="comma"` it cuts at each comma, and the spaces around a comma are
-dropped. The pieces are shown separated by commas (LISTS-1.1), and `$s[2]` is the second piece
-(LISTS-1.2).
+`splitBy="word"` it drops the spaces at the ends and cuts at each run of spaces, so a piece is a
+word with its punctuation (`abc,def`), and none is empty. With `splitBy="comma"` it cuts at each
+comma, and the spaces around a comma are dropped. The pieces are shown separated by commas
+(LISTS-1.1), and `$s[2]` is the second piece (LISTS-1.2).
 
 ```yaml case
 name: by letter by default, by word, or by comma
@@ -40,6 +40,24 @@ doenetML: <p><split name="s" splitBy="word">x y</split> $s[2]</p>
 expect: { shows: "x, y y" }
 ```
 
+```yaml case
+name: by word, spaces at the ends make no piece
+doenetML: |
+    <p>[<split name="s" splitBy="word">  a   b  </split>] $s[2]</p>
+expect: { shows: "[a, b] b" }
+expectedFailures:
+    js:
+        ref: "#5248"
+        reason: "an empty piece at each end"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5248"
+        reason: "an empty piece at each end"
+        fails:
+            - "after the load: shows"
+```
+
 ### split.follows: it splits the text of what it is given, and follows it
 
 **Statement.** A split of a reference splits the text of what the reference names, and follows it
@@ -52,7 +70,7 @@ name: it follows a text input, also after a reload
 doenetML: |
     <textInput name="ti" prefill="hello"/>
     <p><split name="s">$ti</split> $s[1]</p>
-expect: { shows: "[hello] h, e, l, l, o h" }
+expect: { shows: "[hello] h, e, l, l, o h", diagnostics: [{ level: info, marks: '$s[1]' }] }
 steps:
     - do: typeText
       name: ti
@@ -60,6 +78,17 @@ steps:
       expect: { shows: "[bye] b, y, e b" }
     - do: reload
       expect: { shows: "[bye] b, y, e b" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$s[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$s[1]"'
 ```
 
 ```yaml case
@@ -159,9 +188,3 @@ expectedFailures:
             - 'after the load: no error at "splitBy=\"dot\""'
             - 'after the load: unexpected info doenet-i0048 at "<split splitBy=\"dot\">a.b</split>"'
 ```
-
-## Open items
-
-- **Spaces at the ends with `splitBy="word"`**: not stated. Both cores give an empty piece before
-  leading spaces and after trailing ones (`<split splitBy="word">  a   b  </split>` is `, a, b, `),
-  which may not be meant.

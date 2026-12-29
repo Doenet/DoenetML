@@ -16,7 +16,8 @@ code is today's (DIAGNOSTICS' Tier 3 note).
 
 **Rule.** What is written inside a repeat is shown once for each item of its `for` (or each
 number of a `<repeatForSequence>`), in order. In the k-th iteration, `$v`, the repeat's
-`valueName`, is item k, and `$i`, its `indexName`, is k. Any other reference written inside keeps
+`valueName`, is item k, and `$i`, its `indexName`, is k. Spaces at the ends of a `valueName` or an
+`indexName` are ignored. Any other reference written inside keeps
 the meaning it has where it is written. That holds for references inside the items the repeat
 goes over, too: when an item holds a reference with the same name as the `valueName`, the
 reference keeps its own meaning, and the repeat doesn't take it over. So a copy of an item
@@ -42,7 +43,8 @@ inside, which is circular.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
 the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
-function's formula).
+function's formula), #5252 (the JavaScript core keeps the spaces at the
+ends of a `valueName` or an `indexName`).
 
 **Cases.**
 
@@ -119,11 +121,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected info doenet-i0014 at "<sequence name=\"s\" from=\"1\" to=\"$n\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -166,7 +163,7 @@ doenetML: |
     <mathInput name="n" prefill="3"/>
     <setup><sequence name="l" type="letters" length="$n"/></setup>
     <p><repeat for="$l" valueName="v" indexName="i"><text>$i$v</text></repeat></p>
-expect: { shows: "[3] 1a, 2b, 3c" }
+expect: { shows: "[3] 1a, 2b, 3c", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -176,6 +173,17 @@ steps:
       name: n
       value: "4"
       expect: { shows: "[4] 1a, 2b, 3c, 4d" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -249,6 +257,20 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "30, 10, 20" }, { name: q, shows: "a+10, b+20, c+30" }] }
 ```
 
+```yaml case
+name: spaces at the ends of a valueName or an indexName are ignored
+doenetML: <p><repeat for="1 2" valueName=" v " indexName=" i "><math>$v+$i</math></repeat></p>
+expect: { shows: "1 + 1, 2 + 2" }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "the spaces are kept, so $v and $i name nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0104 at "$v"'
+            - 'after the load: unexpected error doenet-e0104 at "$i"'
+```
+
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
 
 **Rule.** An index after a repeat selects an iteration, and a name after that reaches what is
@@ -283,18 +305,18 @@ expect: { shows: "a!, b!, c! b!" }
 ```yaml case
 name: the index can come from a value
 doenetML: <repeat name="r" for="a b c" valueName="v"><text name="t">$v!</text></repeat><mathInput name="n" prefill="2"/><p>$r[$n].t</p>
-expect: { shows: "a!, b!, c! [2] b!" }
+expect: { shows: "a!, b!, c! [2] b!", diagnostics: [{ level: info, marks: '$r[$n].t' }] }
 steps:
     - do: typeMath
       name: n
       value: "3"
       expect: { shows: "a!, b!, c! [3] c!" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index from an input is decided at compile and stays; the case expects none, or expects it to go"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "$r[$n].t"'
 ```
 
 ```yaml case
@@ -325,58 +347,54 @@ doenetML: |
     <repeatForSequence from="5" to="7" valueName="v" indexName="i" name="r"><number>$v+$i</number></repeatForSequence>
     <setup><group extend="$r[3]" name="g"/><group extend="$r[$k]" name="h"/></setup>
     <p>$g.v $g.i, $h.v $h.i</p>
-expect: { shows: "[2] 6, 8, 10 7 3, 6 2" }
+expect: { shows: "[2] 6, 8, 10 7 3, 6 2", diagnostics: [{ level: info, marks: '<group extend="$r[$k]" name="h"/>' }] }
 steps:
     - do: typeMath
       name: k
       value: "1"
       expect: { shows: "[1] 6, 8, 10 7 3, 5 1" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an index from an input gives an info at each reference through it, decided at compile"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[$k]\"'
-            - 'after the load: unexpected info doenet-i0054 at "$h.v"'
-            - 'after the load: unexpected info doenet-i0054 at "$h.i"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[$k]\"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$h.v"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$h.i"'
+            - 'no info at "<group extend=\"$r[$k]\" name=\"h\"/>"'
+    cells:
+        ref: "#3949"
+        reason: "an info also at each value read through the tag that may be missing, beside the one at the tag"
+        fails:
+            - 'unexpected info doenet-i0054 at "$h.v"'
+            - 'unexpected info doenet-i0054 at "$h.i"'
 ```
 
 ```yaml case
 principle: REPEATS-1.3
 name: an extend of an iteration is blank while it is withheld, and follows it back
 doenetML: '<mathInput name="n" prefill="3"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><group name="m"><text>$v!</text></group></repeatForSequence><p>[<group extend="$r[2]"/>][<group extend="$r[2].m"/>]</p>'
-expect: { shows: "[3] 1!, 2!, 3! [2!][2!]" }
+expect: { shows: "[3] 1!, 2!, 3! [2!][2!]", diagnostics: [{ level: info, marks: '<group extend="$r[2]"/>' }, { level: info, marks: '<group extend="$r[2].m"/>' }, { level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "0"
       expect:
           shows: "[0] [][]"
-          diagnostics:
-              - { level: info, marks: '<group extend="$r[2]"/>' }
-              - { level: info, marks: '<group extend="$r[2].m"/>' }
     - do: typeMath
       name: n
       value: "2"
       expect: { shows: "[2] 1!, 2! [2!][2!]" }
 expectedFailures:
     js:
-        ref: "#3395"
-        reason: "no info at the extend of a name inside the withheld iteration ($r[2].m), only at $r[2]"
+        ref: "#3395, #3949"
+        reason: "no info at the extend of a name inside the withheld iteration ($r[2].m), only at $r[2]; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
+            - 'no info at "<group extend=\"$r[2]\"/>"'
+            - 'no info at "<group extend=\"$r[2].m\"/>"'
+            - 'no info at "to=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into what an input sets the length of is decided at compile and kept"
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
-            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
-            - "unexpected info doenet-i0054"
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -432,19 +450,18 @@ doenetML: |
     <mathInput name="n" prefill="3" />
     <p><repeatForSequence from="1" to="5" valueName="i" name="r"><number>$i</number></repeatForSequence></p>
     <p><m>x = $r[$n]</m></p>
-expect: { shows: "[3] 1, 2, 3, 4, 5 x = 3" }
+expect: { shows: "[3] 1, 2, 3, 4, 5 x = 3", diagnostics: [{ level: info, marks: '$r[$n]' }] }
 steps:
     - do: typeMath
       name: n
       value: "5"
       expect: { shows: "[5] 1, 2, 3, 4, 5 x = 5" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index from an input, decided at compile and kept (#3949)"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$r[$n]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$n]"'
+            - 'no info at "$r[$n]"'
 ```
 
 ```yaml case
@@ -561,7 +578,7 @@ replaced by another) may lose the reader's work in all of them, and that is acce
 ```yaml case
 name: a shorter repeat hides iterations, and a longer one brings them back as they were
 doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><mathInput name="mi"/></repeatForSequence>
-expect: { shows: "[2] [], []" }
+expect: { shows: "[2] [], []", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: r[2].mi
@@ -585,6 +602,17 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] [], [x]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -611,7 +639,7 @@ doenetML: |
     <mathInput name="n" prefill="0" />
     <setup><sequence name="s" length="$n" /></setup>
     <repeat for="$s" valueName="v" name="r"><p>$v + $v = <answer name="ans">2$v</answer></p></repeat>
-expect: { shows: "[0]" }
+expect: { shows: "[0]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 1 + 1 = [answer] 2 + 2 = [answer]" } }
     - { do: typeMath, name: "r[1].ans", value: "2", expect: {} }
@@ -639,13 +667,24 @@ steps:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.creditAchieved", value: 0 }
               - { ref: "$r[2].ans.numSubmissions", value: 1 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
 principle: SAVING-1.1
 name: answers in iterations keep their credit through a shrink, a regrow and a reload
 doenetML: <mathInput name="n" prefill="2"/><repeatForSequence from="3" length="$n" valueName="v" indexName="i" name="r"><answer name="ans"><mathInput name="mi"/><award>$v + $i</award></answer></repeatForSequence>
-expect: { shows: "[2] [answer], [answer]" }
+expect: { shows: "[2] [answer], [answer]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: r[1].mi
@@ -697,6 +736,17 @@ steps:
           references:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r[1].ans.justSubmitted", value: true }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -704,7 +754,7 @@ name: an answer in a withheld iteration comes back submitted, through a reload
 doenetML: |
     <mathInput name="n" prefill="2" />
     <repeatForSequence valueName="v" length="$n" name="r"><p>$v + $v = <answer name="ans">2$v</answer></p></repeatForSequence>
-expect: { shows: "[2] 1 + 1 = [answer] 2 + 2 = [answer]" }
+expect: { shows: "[2] 1 + 1 = [answer] 2 + 2 = [answer]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: r[2].ans
@@ -730,6 +780,17 @@ steps:
           references:
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.submittedResponse", value: 4 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -737,7 +798,7 @@ name: two repeats of answers taken to none, and brought back in the other order 
 doenetML: |
     <section name="s1"><mathInput name="n" prefill="2"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">2$v</answer></repeatForSequence></section>
     <section name="s2"><mathInput name="n" prefill="2"/><repeatForSequence valueName="v" length="$n" name="r"><answer name="ans">3$v</answer></repeatForSequence></section>
-expect: { shows: "[2] [answer], [answer] [2] [answer], [answer]" }
+expect: { shows: "[2] [answer], [answer] [2] [answer], [answer]", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: "s1.r[1].ans", value: "2", expect: {} }
     - { do: submit, name: "s1.r[1].ans", expect: {} }
@@ -763,6 +824,17 @@ steps:
               - { ref: "$s2.r[2].ans.creditAchieved", value: 1 }
               - { ref: "$s1.r[2].ans.submittedResponse", value: 4 }
               - { ref: "$s2.r[2].ans.submittedResponse", value: 6 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -770,7 +842,7 @@ name: answers in nested repeats keep their credit through a reload
 doenetML: |
     <mathInput name="n1" prefill="1"/><mathInput name="n2" prefill="1"/>
     <repeatForSequence valueName="v1" length="$n1" name="r1"><repeatForSequence valueName="v2" length="$n2" name="r2"><answer name="ans">$v1+10$v2</answer></repeatForSequence></repeatForSequence>
-expect: { shows: "[1] [1] [answer]" }
+expect: { shows: "[1] [1] [answer]", diagnostics: [{ level: info, marks: 'length="$n1"' }, { level: info, marks: 'length="$n2"' }] }
 steps:
     - { do: typeMath, name: "r1[1].r2[1].ans", value: "11", expect: {} }
     - { do: submit, name: "r1[1].r2[1].ans", expect: {} }
@@ -792,13 +864,26 @@ steps:
               - { ref: "$r1[2].r2[2].ans.creditAchieved", value: 1 }
               - { ref: "$r1[1].r2[2].ans.submittedResponse", value: 21 }
               - { ref: "$r1[2].r2[1].ans.submittedResponse", value: 12 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n1\""'
+            - 'no info at "length=\"$n2\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n1\""'
+            - 'no info at "length=\"$n2\""'
 ```
 
 ```yaml case
 principle: CHOICES-1.1
 name: a sampler in a withheld iteration comes back with its draws
 doenetML: <mathInput name="n" prefill="3"/><p><repeatForSequence to="$n">|<samplePrimeNumbers to="1000"/></repeatForSequence></p>
-expect: { shows: "[3] |«a», |«b», |«c»" }
+expect: { shows: "[3] |«a», |«b», |«c»", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -810,6 +895,17 @@ steps:
       expect: { shows: "[3] |«a», |«b», |«c»" }
     - do: reload
       expect: { shows: "[3] |«a», |«b», |«c»" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -818,26 +914,27 @@ doenetML: |
     <mathInput name="n" prefill="0"/>
     <graph><repeatForSequence name="r" from="1" to="$n" valueName="i"><point name="A">(<number copy="$i"/>,1)</point></repeatForSequence></graph>
     <p name="p"><m>A_1 = <math extend="$r[1].A" displayDigits="3"/></m>|<m>A_2 = <math extend="$r[2].A" displayDigits="3"/></m></p>
-expect: { showsOf: [{ name: p, shows: "A_1 = ＿|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[1].A" displayDigits="3"/>' }, { level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] }
+expect: { showsOf: [{ name: p, shows: "A_1 = ＿|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[1].A" displayDigits="3"/>' }, { level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }, { level: info, marks: 'to="$n"' }] }
 steps:
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "A_1 = (1, 1)|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
-    - { do: drag, name: "r[1].A", to: [-3, 7], expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
-    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "A_1 = ＿|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[1].A" displayDigits="3"/>' }, { level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "A_1 = (1, 1)|A_2 = ＿" }] } }
+    - { do: drag, name: "r[1].A", to: [-3, 7], expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = ＿" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "A_1 = ＿|A_2 = ＿" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = ＿" }] } }
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = (2, 1)" }] } }
     - { do: drag, name: "r[2].A", to: [5, 9], expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = (5, 9)" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index past an end that can change is decided at compile and stays; the case expects it to go"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after step 2 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-            - 'after step 6 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after step 6 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
+            - 'no info at "to=\"$n\""'
+            - 'no info at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
+            - 'no info at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -846,25 +943,25 @@ doenetML: |
     <mathInput name="n" prefill="2"/>
     <graph><repeatForSequence name="r" from="1" to="$n" valueName="i"><point name="A">(<number copy="$i"/>,1)</point></repeatForSequence></graph>
     <p name="p"><m>A_1 = <math extend="$r[1].A" displayDigits="3"/></m>|<m>A_2 = <math extend="$r[2].A" displayDigits="3"/></m></p>
-expect: { showsOf: [{ name: p, shows: "A_1 = (1, 1)|A_2 = (2, 1)" }] }
+expect: { showsOf: [{ name: p, shows: "A_1 = (1, 1)|A_2 = (2, 1)" }], diagnostics: [{ level: info, marks: '<math extend="$r[1].A" displayDigits="3"/>' }, { level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }, { level: info, marks: 'to="$n"' }] }
 steps:
     - { do: drag, name: "r[1].A", to: [-3, 7], expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = (2, 1)" }] } }
     - { do: drag, name: "r[2].A", to: [5, -4], expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = (5, -4)" }] } }
-    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "A_1 = ＿|A_2 = ＿" }], diagnostics: [{ level: info, marks: '<math extend="$r[1].A" displayDigits="3"/>' }, { level: info, marks: '<math extend="$r[2].A" displayDigits="3"/>' }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "A_1 = ＿|A_2 = ＿" }] } }
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "A_1 = (-3, 7)|A_2 = (5, -4)" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index past an end that can change is decided at compile and stays; the case expects it to go"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-            - 'after step 1 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after step 1 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-            - 'after step 2 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after step 2 (drag): unexpected info doenet-i0054 at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
+            - 'no info at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
+            - 'no info at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -882,6 +979,11 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1) | (1, 1), (2, 1), (3, 1)" }
+    diagnostics:
+        - { level: info, marks: 'to="$b"' }
+        - { level: info, marks: 'to="$b"' }
+        - { level: info, marks: 'to="$b"' }
+        - { level: info, marks: 'to="$b"' }
 steps:
     - do: drag
       name: r1[2].P
@@ -923,6 +1025,17 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1) | (1, 1), (7, 8), (3, 1)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$b\""'
+    cells:
+        ref: "#4847, #3798"
+        reason: "fixed=\"false\" is ignored: the value or index takes no change; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$b\""'
 ```
 
 ```yaml case
@@ -968,9 +1081,11 @@ steps:
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into
 items (LISTS-1.6), a list or a collection is its items, a `<group>` or iteration holding one
-component stands for that component, and one holding several is one item. The items have one
+component stands for that component, one holding several is one item, and what holds nothing is no
+item (VALUES-1.7). The items have one
 type, found from the DoenetML (TYPES-1.1); with no `type` written, items of more than one type are
-an error at load, at the `for`, shown in place of the iterations.
+an error at load, at the `for`, shown in place of the iterations. So is `for=""`, which gives no
+items; a `for` that refers to a list that is empty isn't, and makes no iterations.
 - Integer, number and math count as one type, and `$v` is the widest present.
 - Several components held together are content, so they share a `for` with `<p>`s.
 - `type` types the literals, and when written it converts every item of another value type, as on
@@ -1002,11 +1117,11 @@ item (`$r[:].P`) is not available: LISTS-2.3.
 
 **Related.** LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-1.1, REFERENCES-2.2, CHOICES-1.5.
 
-**Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the
-iteration, names nothing, and its suggestion names nothing either; a property after a repeat in
-error adds a warning), #4391 (the JavaScript core: a `type` written on a repeat doesn't convert an
-item of another type, `e0081`), #3826 (the cells core: a `type` on a repeat converts wrongly or is
-refused).
+**Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the iteration,
+names nothing, and its suggestion names nothing either; a property after a repeat in error adds a
+warning), #4391 (the JavaScript core: a `type` written on a repeat doesn't convert an item of
+another type, `e0081`), #3826 (the cells core: a `type` on a repeat converts wrongly or is refused),
+#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -1358,6 +1473,21 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0081 at "for=\"$tl\""'
+```
+
+```yaml case
+name: a repeat's for written empty is an error at it, and one that refers to an empty list isn't
+principle: ATTRIBUTES-1.1
+doenetML: |
+    <setup><list name="l" type="math"/></setup><p name="p">[<repeat for="" valueName="v">$v</repeat>]</p><p name="q">[<repeat for="$l" valueName="v">$v</repeat>]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[]" }], diagnostics: [{ level: error, marks: 'for=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
 ```
 
 ---

@@ -174,6 +174,13 @@ invalid-type-defaulting-to-number = Invalid type { $type }, setting type to numb
 
 invalid-variable-value = Invalid value of a variable: `{ $value }`
 
+# A function's `variables` (or `variable`) read from an input, `variables="$v"`:
+# a reader could enter other variables than its formula's, or another number of
+# them, at load or later. An info at load, whatever is entered then. $attribute
+# is the attribute as written and $reference the input's reference, both
+# DoenetML, which stay in English.
+function-variables-from-input = `{ $attribute }` is read from `{ $reference }`, which a reader enters: if they enter other variables than the formula's, or another number of them, what the function gives changes, or is a blank
+
 ## Variants
 
 # $index is what the author wrote, reproduced verbatim rather than as a number:

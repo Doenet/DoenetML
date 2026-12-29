@@ -30,5 +30,13 @@
         "ref": "#4007",
         "reason": "pt is converted with a rounded factor: 450pt is 599.9999999998499px",
         "fails": ["after the load: renders d: width"]
+    },
+    "concepts/essentialConcepts.mdx#ee51b5b618": {
+        "ref": "#5234",
+        "reason": "a percentage past 100% is a warning, not an error",
+        "fails": [
+            "no error at \"width=\\\"150%\\\"\"",
+            "unexpected warning doenet-w0220 at \"width=\\\"150%\\\"\""
+        ]
     }
 }

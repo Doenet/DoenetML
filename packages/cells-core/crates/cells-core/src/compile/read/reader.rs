@@ -108,6 +108,11 @@ pub(in crate::compile) struct Arenas {
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// The elements whose parameters their planner found unusable, with
+    /// an error at them that boxes nothing (`PlanCtx::unusable_parameters`):
+    /// a selection among them draws nothing, so adds no variants
+    /// (CHOICES-2.10, #5061).
+    pub(in crate::compile) draws_nothing: HashSet<NodeId>,
     /// Each reference planned with a literal index that a list's written
     /// end may be before (`$l[6]`), with the template it is read from:
     /// planning checks them once every element is planned

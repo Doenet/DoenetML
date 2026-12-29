@@ -231,12 +231,7 @@ impl<'a> Outlining<'a> {
             }
             // A label in a text is its content (CORE-REQUESTS row 122), and
             // so is one in a list of texts, an entry of its text (#3163).
-            let list_of_texts = dast.str(n) == "list"
-                && dast.attr_peek(n, "type").is_some_and(|a| {
-                    matches!(dast.attr_children(a), [t] if dast.kind(*t) == NodeKind::Text
-                        && dast.str(*t).trim().eq_ignore_ascii_case("text"))
-                });
-            if list_of_texts
+            if list_of_texts(dast, n, 0)
                 || ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
                     ty.def().flags.joins_elements && ty.prop_index("label").is_none()
                 })
@@ -382,6 +377,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("branch props").run(|| {
             self.make_inner_names(0);
             self.make_branch_props(0);
+            self.make_case_maths(0);
             self.make_branch_items(0);
         });
         let with_props = self.settled.choices.len();
@@ -422,6 +418,7 @@ impl<'a> Outlining<'a> {
         // And the choices those made.
         self.make_inner_names(with_props);
         self.make_branch_props(with_props);
+        self.make_case_maths(with_props);
         self.make_branch_items(with_props);
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
@@ -2387,4 +2384,42 @@ fn unknown_beside_what_is_read(d: &Dast, n: NodeId, c: NodeId) -> bool {
             ty.child_type(d.str(c)).is_none()
                 && (!ty.def().children.groups.is_empty() || ty.is_graphical())
         })
+}
+
+/// Whether `n` is a `<list type="text">`, or one with no `type` of its
+/// own made from one by `extend` or `copy` (`<list extend="$t">`, #4974),
+/// named by one element of that name; `depth` the extends followed.
+fn list_of_texts(d: &Dast, n: NodeId, depth: usize) -> bool {
+    if d.str(n) != "list" || depth > 8 {
+        return false;
+    }
+    if let Some(a) = d.attr_peek(n, "type") {
+        return matches!(d.attr_children(a), [t] if d.kind(*t) == NodeKind::Text
+            && d.str(*t).trim().eq_ignore_ascii_case("text"));
+    }
+    let Some(a) = d.attr_peek(n, "extend") else {
+        return false;
+    };
+    let &[m] = d.attr_children(a) else {
+        return false;
+    };
+    let &[name] = d.macro_path(m) else {
+        return false;
+    };
+    if d.macro_has_index(m) {
+        return false;
+    }
+    let name = d.strings.get(name);
+    let named = |s: NodeId| {
+        d.kind(s) == NodeKind::Element
+            && d.attr_peek(s, "name").is_some_and(|a| {
+                matches!(d.attr_children(a), &[c]
+                    if d.kind(c) == NodeKind::Text && d.str(c).trim() == name)
+            })
+    };
+    let mut sources = NodeId::below(d.len()).filter(|&s| named(s));
+    match (sources.next(), sources.next()) {
+        (Some(source), None) => list_of_texts(d, source, depth + 1),
+        _ => false,
+    }
 }

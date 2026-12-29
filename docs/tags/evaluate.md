@@ -11,10 +11,9 @@ a list, a tuple or a group is given to a function is LISTS-1.7; a blank among th
 VALUES-2.3.
 
 Not stated yet: what a numerical evaluation gives at a pole or at an infinity (`1/x` at 0, `sin(x)`
-at `Infinity`); a function whose formula evaluates another function, which then applies (or not)
-that function's domain; an evaluation of a function interpolated through points or extrema; and
-`symbolic` written as a reference (the cells core refuses it, `doenet-e0090`; the JavaScript core
-switches how its evaluations are computed as the reference changes).
+at `Infinity`), and `symbolic`
+written as a reference (the cells core refuses it, `doenet-e0090`; the JavaScript core switches how
+its evaluations are computed as the reference changes).
 
 ## The value
 
@@ -24,12 +23,13 @@ switches how its evaluations are computed as the reference changes).
 variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)` gives
 (function.evaluate). A list in `input`, or as the one argument of `$$f(…)`, gives its items, one
 input each, and a tuple is one input (LISTS-1.7). An evaluation given more or fewer inputs than the
-function has variables is a blank, as for a list or an input (LISTS-1.7). Outside the function's
-domain it is a blank, and at a symbol it is the formula (function.domain). An input, a variable or a
-formula written as a reference is computed again when it changes (VALUES-1.1), and a reload shows
-what was shown before (SAVING-2.1); an input that is a blank is held as a part of a symbolic
-evaluation (VALUES-2.3). An extend of an evaluate, and a reference to it, are the same value
-(REFERENCES-1.2).
+function has variables is a blank, as for a list or an input (LISTS-1.7): written in `input`, that
+is an error at the attribute (DIAGNOSTICS-2.8), and in `$$f(…)`, which is content, a warning.
+Outside the function's domain it is a blank, and at a symbol it is the formula (function.domain). An
+input, a variable or a formula written as a reference is computed again when it changes
+(VALUES-1.1), and a reload shows what was shown before (SAVING-2.1); an input that is a blank is
+held as a part of a symbolic evaluation (VALUES-2.3). An extend of an evaluate, and a reference to
+it, are the same value (REFERENCES-1.2).
 
 ```yaml case
 name: at a number, at a symbol and at two inputs, as $$f gives, and an extend and a reference are the same value
@@ -54,11 +54,17 @@ doenetML: |
     <mathInput name="mi" prefill="0"/><mathInput name="v" prefill="x"/>
     <setup><function name="f" variables="$v" simplify="none">sin(x)</function></setup>
     <p name="p"><evaluate function="$f" input="$mi"/>|$$f($mi)</p>
-expect: { showsOf: [{ name: p, shows: "\\sin(0)|\\sin(0)" }] }
+expect: { showsOf: [{ name: p, shows: "\\sin(0)|\\sin(0)" }], diagnostics: [{ level: info, marks: 'variables="$v"' }] }
 steps:
     - { do: typeMath, name: mi, value: "\\pi", expect: { showsOf: [{ name: p, shows: "\\sin(\\pi)|\\sin(\\pi)" }] } }
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: p, shows: "\\sin(x)|\\sin(x)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "\\sin(x)|\\sin(x)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v\""'
 ```
 
 ```yaml case
@@ -96,27 +102,44 @@ doenetML: |
     <mathInput name="t" prefill="(2,3)"/><mathInput name="a" prefill="2"/><mathInput name="b" prefill="3"/>
     <p name="q"><evaluate function="$f" input="$t"/>|$$f($t)|<evaluate function="$f" input="($a, $b)"/>|$$f(($a, $b))|<evaluate function="$f" input="(2, 3)"/>|$$f((2, 3))|$$g((2, 1))|<evaluate function="$g" input="(2, 1)"/></p>
 expect:
-    showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿|＿|( 2, 1 )|( 2, 1 )" }]
+    showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
     diagnostics:
         - { level: info, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
         - { level: info, marks: "$$f($t)", code: doenet-w0249 }
         - { level: info, marks: '<evaluate function="$f" input="($a, $b)"/>', code: doenet-w0249 }
         - { level: info, marks: "$$f(($a, $b))", code: doenet-w0249 }
-        - { level: warning, marks: '<evaluate function="$f" input="(2, 3)"/>', code: doenet-w0249 }
+        - { level: error, marks: 'input="(2, 3)"' }
         - { level: warning, marks: "$$f((2, 3))", code: doenet-w0249 }
 steps:
     - do: typeMath
       name: t
       value: "\\langle -3,5\\rangle"
       expect:
-          showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿|＿|( 2, 1 )|( 2, 1 )" }]
+          showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
           diagnostics:
               - { level: info, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
               - { level: info, marks: "$$f($t)", code: doenet-w0249 }
               - { level: info, marks: '<evaluate function="$f" input="($a, $b)"/>', code: doenet-w0249 }
               - { level: info, marks: "$$f(($a, $b))", code: doenet-w0249 }
-              - { level: warning, marks: '<evaluate function="$f" input="(2, 3)"/>', code: doenet-w0249 }
+              - { level: error, marks: 'input="(2, 3)"' }
               - { level: warning, marks: "$$f((2, 3))", code: doenet-w0249 }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the tag, with no error box"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (typeMath): q shows"
+            - 'no error at "input=\"(2, 3)\""'
+            - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the tag, with no error box"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (typeMath): q shows"
+            - 'no error at "input=\"(2, 3)\""'
+            - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
 ```
 
 ```yaml case
@@ -136,17 +159,36 @@ steps:
 ```
 
 ```yaml case
-name: fewer or more inputs written than the variables written are a blank, with a warning
+name: fewer or more inputs written than the variables written are a blank, with an error at input, or a warning at the reference
 doenetML: |
     <setup><function name="f" variables="x y z">z sin(x+y)</function></setup>
     <p name="p"><evaluate function="$f" input="pi pi/2"/>|<m>$$f(pi, pi/2)</m>|<evaluate function="$f" input="pi pi/2 3 3"/>|<m>$$f(pi, pi/2, 3, 3)</m>|<evaluate function="$f" input="pi pi/2 3"/></p>
 expect:
-    showsOf: [{ name: p, shows: "＿|＿|＿|＿|-3" }]
+    showsOf: [{ name: p, shows: "＿⟦⟧|＿|＿⟦⟧|＿|-3" }]
     diagnostics:
-        - { level: warning, marks: '<evaluate function="$f" input="pi pi/2"/>', code: doenet-w0249 }
+        - { level: error, marks: 'input="pi pi/2"' }
         - { level: warning, marks: "$$f(pi, pi/2)", code: doenet-w0249 }
-        - { level: warning, marks: '<evaluate function="$f" input="pi pi/2 3 3"/>', code: doenet-w0249 }
+        - { level: error, marks: 'input="pi pi/2 3 3"' }
         - { level: warning, marks: "$$f(pi, pi/2, 3, 3)", code: doenet-w0249 }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the tag, with no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "input=\"pi pi/2\""'
+            - 'after the load: no error at "input=\"pi pi/2 3 3\""'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the tag, with no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "input=\"pi pi/2\""'
+            - 'after the load: no error at "input=\"pi pi/2 3 3\""'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
 ```
 
 ```yaml case
@@ -177,12 +219,18 @@ doenetML: |
     <setup><function name="fs" variables="$v" simplify="none">$fo</function><function name="fn" variables="$v" symbolic="false" simplify="none">$fo</function></setup>
     <p name="s"><evaluate name="a" function="$fs" input="$i"/>|<m>$$fs($i)</m>|<evaluate extend="$a"/>|<evaluate forceSymbolic function="$fs" input="$i"/>|<evaluate forceSymbolic function="$fn" input="$i"/></p>
     <p name="n"><evaluate name="b" function="$fn" input="$i"/>|<m>$$fn($i)</m>|<evaluate extend="$b"/>|<evaluate forceNumeric function="$fn" input="$i"/>|<evaluate forceNumeric function="$fs" input="$i"/></p>
-expect: { showsOf: [{ name: s, shows: "\\sin(0)|\\sin(0)|\\sin(0)|\\sin(0)|\\sin(0)" }, { name: n, shows: "0|0|0|0|0" }] }
+expect: { showsOf: [{ name: s, shows: "\\sin(0)|\\sin(0)|\\sin(0)|\\sin(0)|\\sin(0)" }, { name: n, shows: "0|0|0|0|0" }], diagnostics: [{ level: info, marks: 'variables="$v"' }, { level: info, marks: 'variables="$v"' }] }
 steps:
     - { do: typeMath, name: i, value: "\\pi", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: s, shows: "\\sin(x)|\\sin(x)|\\sin(x)|\\sin(x)|\\sin(x)" }, { name: n, shows: "NaN|NaN|NaN|NaN|NaN" }] } }
     - { do: typeMath, name: fo, value: "\\sin(y)", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
     - { do: reload, expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v\""'
 ```
 
 ```yaml case
@@ -192,13 +240,19 @@ doenetML: |
     <setup><function name="fs" variables="$v1 $v2" simplify="false">$fo</function><function name="fn" variables="$v1 $v2" symbolic="false" simplify="false">$fo</function></setup>
     <p name="s"><evaluate name="a" function="$fs" input="$i1 $i2"/>|<m>$$fs($i1, $i2)</m>|<evaluate extend="$a"/>|<evaluate forceSymbolic function="$fn" input="$i1 $i2"/></p>
     <p name="n"><evaluate name="b" function="$fn" input="$i1 $i2"/>|<m>$$fn($i1, $i2)</m>|<evaluate extend="$b"/>|<evaluate forceNumeric function="$fs" input="$i1 $i2"/></p>
-expect: { showsOf: [{ name: s, shows: "\\sin(0 + 0)|\\sin(0 + 0)|\\sin(0 + 0)|\\sin(0 + 0)" }, { name: n, shows: "0|0|0|0" }] }
+expect: { showsOf: [{ name: s, shows: "\\sin(0 + 0)|\\sin(0 + 0)|\\sin(0 + 0)|\\sin(0 + 0)" }, { name: n, shows: "0|0|0|0" }], diagnostics: [{ level: info, marks: 'variables="$v1 $v2"' }, { level: info, marks: 'variables="$v1 $v2"' }] }
 steps:
     - { do: typeMath, name: i1, value: "\\pi", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi + 0)|\\sin(\\pi + 0)|\\sin(\\pi + 0)|\\sin(\\pi + 0)" }, { name: n, shows: "0|0|0|0" }] } }
     - { do: typeMath, name: i2, value: "2\\pi", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)" }, { name: n, shows: "0|0|0|0" }] } }
     - { do: typeMath, name: v1, value: "u", expect: { showsOf: [{ name: s, shows: "\\sin(x + 2 \\pi)|\\sin(x + 2 \\pi)|\\sin(x + 2 \\pi)|\\sin(x + 2 \\pi)" }, { name: n, shows: "NaN|NaN|NaN|NaN" }] } }
     - { do: typeMath, name: v2, value: "v", expect: { showsOf: [{ name: s, shows: "\\sin(x + y)|\\sin(x + y)|\\sin(x + y)|\\sin(x + y)" }, { name: n, shows: "NaN|NaN|NaN|NaN" }] } }
     - { do: typeMath, name: fo, value: "\\sin(u+v)", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)" }, { name: n, shows: "0|0|0|0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v1 $v2\""'
 ```
 
 ```yaml case
@@ -208,13 +262,19 @@ doenetML: |
     <setup><function name="fs" variables="$v1 $v2" simplify="numbersPreserveOrder" displaySmallAsZero>$fo</function><function name="fn" variables="$v1 $v2" symbolic="false" simplify="numbersPreserveOrder" displaySmallAsZero>$fo</function></setup>
     <p name="s"><evaluate name="a" function="$fs" input="$i1 $i2"/>|<m>$$fs($i1, $i2)</m>|<evaluate extend="$a"/>|<evaluate function="$fn" input="$i1 $i2" forceSymbolic/></p>
     <p name="n"><evaluate name="b" function="$fn" input="$i1 $i2"/>|<m>$$fn($i1, $i2)</m>|<evaluate extend="$b"/>|<evaluate function="$fs" input="$i1 $i2" forceNumeric/></p>
-expect: { showsOf: [{ name: s, shows: "( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )" }, { name: n, shows: "( 0, 1 )|( 0, 1 )|( 0, 1 )|( 0, 1 )" }] }
+expect: { showsOf: [{ name: s, shows: "( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )" }, { name: n, shows: "( 0, 1 )|( 0, 1 )|( 0, 1 )|( 0, 1 )" }], diagnostics: [{ level: info, marks: 'variables="$v1 $v2"' }, { level: info, marks: 'variables="$v1 $v2"' }] }
 steps:
     - { do: typeMath, name: i1, value: "\\pi", expect: { showsOf: [{ name: s, shows: "( \\sin(\\pi), \\cos(\\pi) )|( \\sin(\\pi), \\cos(\\pi) )|( \\sin(\\pi), \\cos(\\pi) )|( \\sin(\\pi), \\cos(\\pi) )" }, { name: n, shows: "( 0, -1 )|( 0, -1 )|( 0, -1 )|( 0, -1 )" }] } }
     - { do: typeMath, name: i2, value: "2\\pi", expect: { showsOf: [{ name: s, shows: "( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )" }, { name: n, shows: "( 0, -1 )|( 0, -1 )|( 0, -1 )|( 0, -1 )" }] } }
     - { do: typeMath, name: v1, value: "u", expect: { showsOf: [{ name: s, shows: "( \\sin(x + 2 \\pi), \\cos(x - 2 \\pi) )|( \\sin(x + 2 \\pi), \\cos(x - 2 \\pi) )|( \\sin(x + 2 \\pi), \\cos(x - 2 \\pi) )|( \\sin(x + 2 \\pi), \\cos(x - 2 \\pi) )" }, { name: n, shows: "( NaN, NaN )|( NaN, NaN )|( NaN, NaN )|( NaN, NaN )" }] } }
     - { do: typeMath, name: v2, value: "v", expect: { showsOf: [{ name: s, shows: "( \\sin(x + y), \\cos(x - y) )|( \\sin(x + y), \\cos(x - y) )|( \\sin(x + y), \\cos(x - y) )|( \\sin(x + y), \\cos(x - y) )" }, { name: n, shows: "( NaN, NaN )|( NaN, NaN )|( NaN, NaN )|( NaN, NaN )" }] } }
     - { do: typeMath, name: fo, value: "(\\sin(u+v), \\cos(u-v))", expect: { showsOf: [{ name: s, shows: "( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )" }, { name: n, shows: "( 0, -1 )|( 0, -1 )|( 0, -1 )|( 0, -1 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v1 $v2\""'
 ```
 
 ```yaml case
@@ -235,12 +295,18 @@ doenetML: |
     <mathInput name="v" prefill="x"/><mathInput name="u" prefill="3v"/><mathInput name="ff" prefill="ax"/>
     <setup><function name="f" variables="$v" symbolic simplify expand>$ff</function></setup>
     <p name="p"><m>f($u) = $$f($u)</m></p>
-expect: { showsOf: [{ name: p, shows: "f(3 v) = 3 a v" }] }
+expect: { showsOf: [{ name: p, shows: "f(3 v) = 3 a v" }], diagnostics: [{ level: info, marks: 'variables="$v"' }] }
 steps:
     - { do: typeMath, name: ff, value: "bx^2", expect: { showsOf: [{ name: p, shows: "f(3 v) = 9 b v^{2}" }] } }
     - { do: typeMath, name: u, value: "cq^2", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b c^{2} q^{4}" }] } }
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b x^{2}" }] } }
     - { do: typeMath, name: ff, value: "ay+by^2", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b c^{2} q^{4} + a c q^{2}" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v\""'
 ```
 
 ```yaml case

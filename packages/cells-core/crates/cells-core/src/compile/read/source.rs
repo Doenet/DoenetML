@@ -357,10 +357,14 @@ impl SourceReader<'_> {
                     .typing()
                     .is_some_and(|x| x.kind == crate::components::types::TypeKind::Object)
         };
+        // A shuffle moves a repeat's iterations whole, each one (#3163).
+        let drawn = el.component_type.orders_by_draw();
         let all = !el.children.is_empty()
-            && kids
-                .iter()
-                .all(|&k| self.kept_whole(t, k) || (by_prop && object(k)));
+            && kids.iter().all(|&k| {
+                self.kept_whole(t, k)
+                    || (by_prop && object(k))
+                    || (drawn && self.iterations_kept_whole(t, k))
+            });
         (all && !written_text).then_some(order)
     }
 
@@ -388,6 +392,34 @@ impl SourceReader<'_> {
             && ty
                 .typing()
                 .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations
+    /// each hold several components, or one kept whole, and text that is
+    /// space: in a shuffle, each iteration is one, as a group of several
+    /// is (LISTS-2.5, #3163).
+    pub(in crate::compile) fn iterations_kept_whole(&self, t: TemplateId, k: ElemId) -> bool {
+        let Body::Repeat { template } = self.outlined(t).elems[k.index()].body else {
+            return false;
+        };
+        let kids = &self.outlined(template).children;
+        let elems: Vec<ElemId> = kids
+            .iter()
+            .filter_map(|c| match *c {
+                Child::Elem(x) => Some(x),
+                _ => None,
+            })
+            .collect();
+        let only = kids.iter().all(|c| match *c {
+            Child::Elem(_) => true,
+            Child::Text(s) => self.dast.strings.get(s).trim().is_empty(),
+            _ => false,
+        });
+        only && match elems[..] {
+            [] => false,
+            [one] => self.kept_whole(template, one),
+            _ => true,
+        }
     }
 
     /// The type of the items of list of components `e` of template `t`,

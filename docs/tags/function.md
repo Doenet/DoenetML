@@ -7,10 +7,10 @@ it says, `function.formula`, and under it the cases that check it, run on the Ja
 the cells core. The statements are grouped under headings that carry no id. What every tag shares
 (a reference, an extend that writes its own attributes, a reload, being drawn in its style with its
 label) is stated by the principles; a statement here names the principle, and its cases check only
-what is particular to a function. A function of several inputs or outputs is not stated here yet.
-Its derivative and the function operators have specs of their own
-([`<derivative>`](derivative.md), [`<clampFunction>`](clampFunction.md),
-[`<wrapFunctionPeriodic>`](wrapFunctionPeriodic.md)).
+what is particular to a function. Its derivative, the function operators and a function made of
+pieces have specs of their own ([`<derivative>`](derivative.md),
+[`<clampFunction>`](clampFunction.md), [`<wrapFunctionPeriodic>`](wrapFunctionPeriodic.md),
+[`<piecewiseFunction>`](piecewiseFunction.md)).
 
 A result reads as the principle cases do: `shows` is what the document shows, a graph the kinds it
 draws, `[graph: curve]`; `renders` is what a function in a graph is drawn as (its label, its style,
@@ -28,8 +28,9 @@ shows. A function written outside a graph draws its formula, which the cells cor
 or `variables` names another: written as text, as a `<math>`, or as a reference to a math or to
 another function, whose formula it then is. `$f.formula` is the formula. A function with no content
 is the function 0. A function of one variable has `numInputs` 1, and one whose formula is one value
-has `numOutputs` 1. A function read where a math is read (the content of a `<math>`) is its
-formula (VALUES-1.1).
+has `numOutputs` 1. A list among a formula's content (a `<list>`, a `<sequence>`) is a blank there,
+with a warning at it (LISTS-1.7). A function read where a math is read (the content of a `<math>`)
+is its formula (VALUES-1.1).
 
 ```yaml case
 name: the formula, the number of inputs and of outputs
@@ -78,6 +79,100 @@ expect:
     references:
         - { ref: $m1, value: "x^2+1" }
         - { ref: $m2, value: "2(x^2+1)" }
+```
+
+```yaml case
+name: a formula written with references, tags and maths in its text
+doenetML: |
+    <setup>
+      <number name="a">3</number><math name="b">2</math><math name="v">q</math>
+      <function name="f1">$a/(1+e^(-x/$b))</function>
+      <function name="f2"><number>3</number>/(1+e^(-x/<math>2</math>))</function>
+      <function name="f3"><math>$a/(1+e^(-x/$b))</math></function>
+      <function name="g" variable="$v">$v^$b sin(pi $v/$b)/100</function>
+    </setup>
+    <p name="p">$$f1(0) $$f2(0) $$f3(0)|$$g(3)</p>
+    <math name="m1">$$f1(z)</math><math name="m2">$$f2(z)</math><math name="m3">$$f3(z)</math>
+expect:
+    showsOf:
+        - { name: p, shows: "\\frac{3}{2} \\frac{3}{2} \\frac{3}{2}|-\\frac{9}{100}" }
+    references:
+        - { ref: $f1.numInputs, value: 1 }
+        - { ref: $m1, value: "3/(1+e^(-z/2))" }
+        - { ref: $m2, value: "3/(1+e^(-z/2))" }
+        - { ref: $m3, value: "3/(1+e^(-z/2))" }
+```
+
+```yaml case
+principle: VALUES-1.2
+name: a formula that a case decides, with nothing shown the function 0
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+      <function name="f"><math><conditionalContent><case condition="$b">x</case><else>x^2</else></conditionalContent></math></function>
+      <function name="g">$f</function>
+      <function name="h"><conditionalContent condition="$b">$f</conditionalContent></function>
+    </setup>
+    <p name="p">$$f(6), $$g(6), $$h(6)</p>
+expect: { showsOf: [{ name: p, shows: "36, 36, 0" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "6, 6, 6" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "36, 36, 0" }] } }
+expectedFailures:
+    cells:
+        ref: "#5205"
+        reason: "the function in a case not shown is used"
+        fails:
+            - "after the load: p shows"
+            - "after step 2 (setBoolean): p shows"
+```
+
+```yaml case
+principle: [LISTS-1.7, DIAGNOSTICS-2.1]
+name: a list written in a formula is a blank there, with a warning, and the function has no extrema
+doenetML: |
+    <setup><function name="f"><math>1</math><list type="number">3 1 2</list></function><function name="g"><math>1</math><sequence to="3"/></function><function name="h"><math>1</math><shuffle>1 2 3</shuffle></function><function name="k"><math>1</math><repeat for="1 2" valueName="v">$v</repeat></function></setup>
+    <p name="p">$f.formula|$g.formula|$h.formula|$k.formula</p>
+    <p name="q">$f.numExtrema $g.numExtrema $h.numExtrema $k.numExtrema</p>
+expect:
+    showsOf: [{ name: p, shows: "1 ＿|1 ＿|1 ＿|1 ＿" }, { name: q, shows: "0 0 0 0" }]
+    diagnostics:
+        - { level: warning, marks: '<list type="number">3 1 2</list>' }
+        - { level: warning, marks: '<sequence to="3"/>' }
+        - { level: warning, marks: '<shuffle>1 2 3</shuffle>' }
+        - { level: warning, marks: '<repeat for="1 2" valueName="v">$v</repeat>' }
+expectedFailures:
+    cells:
+        ref: "#5208"
+        reason: "read as a tuple, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "<list type=\"number\">3 1 2</list>"'
+            - 'after the load: no warning at "<sequence to=\"3\"/>"'
+            - 'after the load: no warning at "<shuffle>1 2 3</shuffle>"'
+            - 'after the load: no warning at "<repeat for=\"1 2\" valueName=\"v\">$v</repeat>"'
+```
+
+```yaml case
+principle: VALUES-1.2
+name: a math that holds a function with no formula is a blank, and so is a function whose formula it is
+doenetML: |
+    <booleanInput name="b"/>
+    <setup>
+      <function name="f"><math><function through="(0,1) (5,7)"/></math></function>
+      <function name="g"><math><conditionalContent><case condition="$b"><function through="(0,1) (5,7)"/></case><else><function maxima="(3,1)"/></else></conditionalContent></math></function>
+    </setup>
+    <p name="p">$$f(3)|$$g(3)</p>
+expect: { showsOf: [{ name: p, shows: "＿|＿" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "＿|＿" }] } }
+expectedFailures:
+    cells:
+        ref: "#5205"
+        reason: "a function in a case is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent><case condition=\"$b\"><function through=\"(0,1) (5,7)\"/></case><else><function maxima=\"(3,1)\"/></else></conditionalContent>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent><case condition=\"$b\"><function through=\"(0,1) (5,7)\"/></case><else><function maxima=\"(3,1)\"/></else></conditionalContent>"'
 ```
 
 ### function.variables: `variable` or `variables` names the variable; any other symbol is a constant
@@ -170,6 +265,411 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "variables=\"\""'
+```
+
+```yaml case
+name: a variable that is an expression is an error at the attribute written
+doenetML: |
+    <setup><function name="f" variables="sin(x)">x</function><function name="g" variable="cos(x)">2x</function></setup>
+    <p name="p">$$f(3) $$g(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "3 6" }]
+    diagnostics:
+        - { level: error, marks: 'variables="sin(x)"' }
+        - { level: error, marks: 'variable="cos(x)"' }
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "a warning at the attribute, not an error, and the variable is the expression"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "variables=\"sin(x)\""'
+            - 'after the load: no error at "variable=\"cos(x)\""'
+            - 'after the load: unexpected warning doenet-w0017 at "variables=\"sin(x)\""'
+            - 'after the load: unexpected warning doenet-w0017 at "variable=\"cos(x)\""'
+```
+
+```yaml case
+principle: REFERENCES-1.5
+name: an extend's variables are its own, more, fewer or in another order than its source's
+doenetML: |
+    <setup>
+      <function name="f1">xyz</function>
+      <function name="f2" extend="$f1" variables="x y"/>
+      <function name="f3" extend="$f2" variables="x y z"/>
+      <function name="f4" extend="$f3" variables="z y"/>
+      <function name="f5" extend="$f4" variables="y"/>
+    </setup>
+    <p name="p">$$f1(a)|$$f2(a,b)|$$f3(a,b,c)|$$f4(a,b)|$$f5(a)</p>
+    <p name="q">$f1.variables|$f2.variables|$f3.variables|$f4.variables|$f5.variables</p>
+expect:
+    showsOf:
+        - { name: p, shows: "a y z|a b z|a b c|a b x|a x z" }
+        - { name: q, shows: "x|x, y|x, y, z|z, y|y" }
+    references:
+        - { ref: $f4.numInputs, value: 2 }
+        - { ref: $f5.numInputs, value: 1 }
+```
+
+### function.from-function: a function made from another is that function, in its variable unless one is written
+
+**Statement.** A function whose content is a reference to another function is that function: it has
+its variables and its domain. A `domain` written on it is its own, narrower or wider than the
+other's, as on an extend (function.domain). With `variable` or `variables` written on it, a function
+that has a formula is that formula in the variable written, so a symbol of it that isn't the
+variable is a constant (function.variables): made from `st^3` in `t`, `<function
+variable="s">$f</function>` is `st^3` in `s`, as it is when made from `$f.formula`. One interpolated
+through points (function.interpolated) has no formula, only values, so `<function
+variable="y">$f</function>` is the same function, of `y`.
+
+```yaml case
+name: it keeps the variable and the domain of the function it is made from, and an extend does too
+doenetML: |
+    <setup>
+      <function name="f" variables="t">st^3</function>
+      <function name="g">$f</function>
+      <function name="h" extend="$g"/>
+      <function name="k" domain="[0,1]">x^2</function>
+      <function name="l">$k</function>
+    </setup>
+    <p name="p">$$f(u)|$$g(u)|$$h(u)|$$l(1) $$l(2)</p>
+    <p name="q">$f.variable $g.variable $h.variable</p>
+expect:
+    showsOf:
+        - { name: p, shows: "s u^{3}|s u^{3}|s u^{3}|1 ＿" }
+        - { name: q, shows: "t t t" }
+```
+
+```yaml case
+name: a variable written on a function made from one with a formula says which symbol of the formula it is
+doenetML: |
+    <setup>
+      <function name="f" variables="t">st^3</function>
+      <function name="g" variable="s">$f</function>
+      <function name="h" variable="s">$f.formula</function>
+      <function name="k" extend="$h"/>
+    </setup>
+    <math name="mg">$$g(u)</math><math name="mh">$$h(u)</math><math name="mk">$$k(u)</math>
+    <p name="q">$g.variable $h.variable $k.variable</p>
+expect:
+    showsOf: [{ name: q, shows: "s s s" }]
+    references:
+        - { ref: $mg, value: "u t^3" }
+        - { ref: $mh, value: "u t^3" }
+        - { ref: $mk, value: "u t^3" }
+expectedFailures:
+    js:
+        ref: "#4863"
+        reason: "the function made from a reference is evaluated in the variable of its source"
+        fails:
+            - "after the load: $mg is"
+```
+
+```yaml case
+principle: function.interpolated
+name: a function interpolated through points is the same function of the variable written
+doenetML: |
+    <setup>
+      <function name="f" minima="(2)"/>
+      <function name="f2">$f</function>
+      <function name="f3" variables="s">$f</function>
+      <function name="f4" extend="$f3"/>
+      <function name="g" variable="x_1" minima="(2)"/>
+      <function name="h" variable="x_2">$g</function>
+      <derivative name="d">$f3</derivative><derivative name="dh">$h</derivative>
+      <function name="k" variable="y">$f3</function>
+      <derivative name="ds" derivVariable="s">$f3</derivative><derivative name="dx" derivVariable="x">$f3</derivative><derivative name="dyy" derivVariables="y y">$k</derivative>
+    </setup>
+    <p name="p">$$f(0) $$f(1) $$f(2)|$$f2(0) $$f2(1) $$f2(2)|$$f3(0) $$f3(1) $$f3(2)|$$f4(0) $$f4(1) $$f4(2)|$$h(1) $$h(2)|$$d(1) $$dh(1)</p>
+    <p name="r">$$k(1) $$k(2)|$$ds(1) $$dx(1) $$dyy(1)</p>
+    <p name="q">$f.variable $f2.variable $f3.variable $f4.variable</p>
+expect:
+    showsOf:
+        - { name: p, shows: "2 3 6|2 3 6|2 3 6|2 3 6|3 6|2 2" }
+        - { name: r, shows: "3 6|2 0 2" }
+        - { name: q, shows: "x x s s" }
+expectedFailures:
+    cells:
+        ref: "#5204"
+        reason: "a blank in another variable"
+        fails:
+            - "after the load: p shows"
+            - "after the load: r shows"
+```
+
+```yaml case
+name: a domain written on it is its own, narrower or wider, as an extend's is
+doenetML: |
+    <graph><function name="f" domain="[0,1]">x^2</function><function name="g" domain="[0,3]">$f</function><function name="h" extend="$f" domain="[0,3]"/><function name="k" domain="[0,0.5]">$f</function></graph>
+    <p name="p">$$f(0.5) $$f(2)|$$g(2) $$g(4)|$$h(2) $$h(4)|$$k(0.5) $$k(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "0.25 ＿|4 ＿|4 ＿|0.25 ＿" }]
+    renders: { g: { extent: [0, 3], passesThrough: [[2, 4]] }, k: { extent: [0, 0.5] } }
+expectedFailures:
+    js:
+        ref: "#5270"
+        reason: "the values keep the domain of the function it is made from"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: passesThrough"
+```
+
+### function.several-inputs: `numInputs` counts its inputs, and `domain` has one interval for each
+
+**Statement.** `numInputs` gives a function several inputs. Its variables are those
+`variables` names, in order; the rest have names of their own: `x`, then `x` and `y`, then
+`x`, `y` and `z`, and from four on `x_1`, `x_2`, …. With fewer named than `numInputs`, each one left
+is what it would be with none named, `numInputs="4" variables="x y z"` having the variables `x`, `y`,
+`z` and `x_4`, but for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With no `numInputs`, there are as many as `variables` names. `$f.numInputs` and
+`$f.variables` are the count and the names. An extend that writes `numInputs` has that many
+(REFERENCES-1.5), and so has a function made from another (function.from-function): it keeps the
+other's variables and their intervals, those added come after them, and those left out are
+constants. `domain` is then a list of intervals, one per input in order, and an evaluation at
+numbers is a blank when any of them is outside its interval; with a symbol for any input it is the
+formula (function.domain). A list with fewer intervals than
+inputs, or with an entry that isn't an interval, is an error at `domain`, and the function is defined
+everywhere (function.domain-invalid).
+
+```yaml case
+name: the variables of one to four inputs, named or not
+doenetML: |
+    <setup>
+      <function name="f1" numInputs="1">3x</function>
+      <function name="f2" numInputs="2">x-y</function>
+      <function name="g2" numInputs="2" variables="q r">q-r</function>
+      <function name="h2" variables="q r">q-r</function>
+      <function name="k2" numInputs="2" variables="y">y</function>
+      <function name="f3" numInputs="3">z(x-y)</function>
+      <function name="f4" numInputs="4">x_3(x_1-x_2)+x_4</function>
+    </setup>
+    <p name="p">$$f1(5)|$$f2(5,3)|$$g2(5,3)|$$h2(5,3)|$$f3(5,3,7)|$$f4(5,3,7,1)</p>
+    <p name="q">$f1.variables|$f2.variables|$g2.variables|$k2.variables|$f3.variables|$f4.variables</p>
+expect:
+    showsOf:
+        - { name: p, shows: "15|2|2|2|14|15" }
+        - { name: q, shows: "x|x, y|q, r|y, x_{2}|x, y, z|x_{1}, x_{2}, x_{3}, x_{4}" }
+    references:
+        - { ref: $f1.numInputs, value: 1 }
+        - { ref: $h2.numInputs, value: 2 }
+        - { ref: $f4.numInputs, value: 4 }
+```
+
+```yaml case
+name: four inputs with three of them named
+doenetML: |
+    <setup><function name="f" numInputs="4" variables="x y z">z(x-y)+x_4</function><function name="g" numInputs="4" variables="x y z" domain="[-5,1] [2,4) (4,7] (-8,-4)">x+y+z+x_4</function></setup>
+    <p name="p">$$f(5,3,7,1)|$$g(-5,2,7,-4) $$g(-5,2,7,-5)</p>
+    <p name="q">$f.variables</p>
+expect:
+    showsOf:
+        - { name: p, shows: "15|＿ -1" }
+        - { name: q, shows: "x, y, z, x_{4}" }
+expectedFailures:
+    cells:
+        ref: "#5206"
+        reason: "a warning that the function takes 3 inputs"
+        fails:
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(5,3,7,1)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$g(-5,2,7,-4)"'
+            - 'after the load: unexpected warning doenet-w0249 at "$$g(-5,2,7,-5)"'
+```
+
+```yaml case
+principle: REFERENCES-1.5
+name: an extend's numInputs is its own
+doenetML: |
+    <setup>
+      <function name="f1">xyz</function>
+      <function name="f2" extend="$f1" numInputs="2"/>
+      <function name="f3" extend="$f2" numInputs="3"/>
+    </setup>
+    <p name="p">$$f1(a)|$$f2(a,b)|$$f3(a,b,c)</p>
+    <p name="q">$f1.variables|$f2.variables|$f3.variables</p>
+expect:
+    showsOf:
+        - { name: p, shows: "a y z|a b z|a b c" }
+        - { name: q, shows: "x|x, y|x, y, z" }
+```
+
+```yaml case
+principle: function.domain
+name: a domain of one interval per input, open or closed at each end
+doenetML: |
+    <setup>
+      <function name="f" variables="q r" domain="(-4,2] [1,3)">q+r</function>
+      <function name="g" variables="q r s" domain="(2,5) [-4,4] [-3,-1)">q+r+s</function>
+    </setup>
+    <p name="p">$$f(-4,2) $$f(3,2) $$f(0,3) $$f(2,1) $$f(-3,2) $$f(-4,w)|$$g(5,3,-3) $$g(4,3,-3) $$g(3,2,-1) $$g(3,2,-2)</p>
+expect: { showsOf: [{ name: p, shows: "＿ ＿ ＿ 3 -1 w - 4|＿ 4 ＿ 3" }] }
+```
+
+```yaml case
+principle: [function.domain-invalid, DIAGNOSTICS-2.8]
+name: too few intervals, or an entry that isn't one, is an error, and an empty domain a warning
+doenetML: |
+    <setup>
+      <function name="f1" numInputs="2" domain="(3,4)">x+y</function>
+      <function name="f2" numInputs="2" domain="(3,4,5) (6,7)">x+y</function>
+      <function name="f3" numInputs="2" domain="">x+y</function>
+      <function name="f4" domain="(3,4,5)">x</function>
+      <function name="f5" domain="(">x</function>
+    </setup>
+    <p name="p">$$f1(9,9) $$f2(9,9) $$f3(9,9) $$f4(9) $$f5(9)</p>
+expect:
+    showsOf: [{ name: p, shows: "18 18 18 9 9" }]
+    diagnostics:
+        - { level: error, marks: 'domain="(3,4)"' }
+        - { level: error, marks: 'domain="(3,4,5) (6,7)"' }
+        - { level: warning, marks: 'domain=""' }
+        - { level: error, marks: 'domain="(3,4,5)"' }
+        - { level: error, marks: 'domain="("' }
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "warnings at domain, not one error"
+        fails:
+            - 'after the load: no error at "domain=\"(3,4)\""'
+            - 'after the load: no error at "domain=\"(3,4,5) (6,7)\""'
+            - 'after the load: no error at "domain=\"(3,4,5)\""'
+            - 'after the load: no error at "domain=\"(\""'
+            - 'after the load: unexpected warning doenet-i0058 at "domain=\"(\""'
+            - 'after the load: unexpected warning doenet-w0038 at "domain=\"(3,4)\""'
+            - 'after the load: unexpected warning doenet-w0039 at "domain=\"(3,4,5) (6,7)\""'
+            - 'after the load: unexpected warning doenet-w0039 at "domain=\"(3,4,5)\""'
+            - 'after the load: unexpected warning doenet-w0106 at "domain=\"(\""'
+            - 'after the load: unexpected warning doenet-w0038 at "domain=\"(\""'
+```
+
+```yaml case
+principle: function.from-function
+name: a function given more inputs than the one it is made from doesn't use the others
+doenetML: |
+    <setup>
+      <function name="f">x^2</function>
+      <function name="g" numInputs="2">$f</function>
+      <function name="fy" variable="y">y^2</function>
+      <function name="gy" numInputs="2">$fy</function>
+      <function name="f3" variables="x y z">x+y+z</function>
+      <function name="g3" numInputs="4">$f3</function>
+    </setup>
+    <p name="p">$$g(3,5), $$g3(1,2,3,4), $$gy(3,5)</p>
+    <p name="q">$g.variables|$g3.variables|$gy.variables</p>
+expect: { showsOf: [{ name: p, shows: "9, 6, 9" }, { name: q, shows: "x, y|x, y, z, x_{4}|y, x_{2}" }] }
+expectedFailures:
+    cells:
+        ref: "#5206"
+        reason: "the source's variables are replaced"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+```
+
+```yaml case
+principle: function.from-function
+name: a function given more inputs than the one it is made from keeps its domain for the inputs they share
+doenetML: |
+    <setup>
+      <function name="f" variables="x y z" domain="(0,1) (0,2) (0,3)">x+y+z</function>
+      <function name="g" variables="x y z w">$f</function>
+      <function name="h" domain="(0,1)">x</function>
+      <function name="k" numInputs="2">$h</function>
+    </setup>
+    <p name="p">$$g(0.5,1.5,2.5,9) $$g(0.5,1.5,3.5,9)</p>
+    <p name="q">$$k(0.5,9) $$k(9,9)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "4.5 ＿" }
+        - { name: q, shows: "0.5 ＿" }
+expectedFailures:
+    js:
+        ref: "#5203"
+        reason: "the domain of a function of one variable is ignored"
+        fails:
+            - "after the load: q shows"
+    cells:
+        ref: "#5206"
+        reason: "the domain is ignored"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+```
+
+```yaml case
+principle: function.from-function
+name: a function given fewer inputs than the one it is made from keeps their intervals of its domain, and the other variables are constants
+doenetML: |
+    <setup>
+      <function name="f" variables="x y z" domain="(0,1) (0,2) (0,3)">x+y+z</function>
+      <function name="g" numInputs="2">$f</function>
+    </setup>
+    <p name="p">$$g(0.5,1.5) $$g(0.5,2.5)</p>
+expect: { showsOf: [{ name: p, shows: "z + 2 ＿" }] }
+expectedFailures:
+    js:
+        ref: "#5203"
+        reason: "the document stops at the evaluation"
+        fails:
+            - "does not load"
+    cells:
+        ref: "#5206"
+        reason: "the domain is ignored"
+        fails:
+            - "after the load: p shows"
+```
+
+### function.outputs: a formula that is a tuple or a vector gives the function several outputs
+
+**Statement.** A function whose formula is a tuple, `(x^2, x^3)`, or a vector, `⟨x^2, x^3⟩`, has an
+output for each of its entries, and `$f.numOutputs` counts them, whatever its number of inputs. Its
+value at an input is the tuple or the vector of the entries' values (function.evaluate). Writing
+`numOutputs` with that count changes nothing.
+
+```yaml case
+name: two and three outputs, of one input and of two
+doenetML: |
+    <setup>
+      <function name="f">(x^2, x^3)</function>
+      <function name="g" variables="t" numOutputs="2">(t^2, t^3)</function>
+      <function name="h" variable="t">(t^2, t^3, t^4)</function>
+      <function name="k" numInputs="2">(x^2y^3, x^3y^2)</function>
+    </setup>
+    <p name="p">$$f(-5) $$f(3)|$$g(-5)|$$h(3)|$$k(-5,2) $$k(3,-4)</p>
+    <math name="fz">$$f(z)</math><math name="hz">$$h(z)</math><math name="kz">$$k(z,w)</math>
+expect:
+    showsOf:
+        - { name: p, shows: "( 25, -125 ) ( 9, 27 )|( 25, -125 )|( 9, 27, 81 )|( 200, -500 ) ( -576, 432 )" }
+    references:
+        - { ref: $f.numInputs, value: 1 }
+        - { ref: $f.numOutputs, value: 2 }
+        - { ref: $g.numOutputs, value: 2 }
+        - { ref: $h.numOutputs, value: 3 }
+        - { ref: $k.numInputs, value: 2 }
+        - { ref: $k.numOutputs, value: 2 }
+        - { ref: $fz, value: "(z^2, z^3)" }
+        - { ref: $hz, value: "(z^2, z^3, z^4)" }
+        - { ref: $kz, value: "(z^2 w^3, z^3 w^2)" }
+```
+
+```yaml case
+name: a formula written as a vector
+doenetML: |
+    <setup><function name="f" variables="s t">⟨s^2t^3, s^3t^2, st⟩</function></setup>
+    <math name="m">$$f(-5,2)</math><math name="n">$$f(z,w)</math>
+expect:
+    references:
+        - { ref: $f.numInputs, value: 2 }
+        - { ref: $f.numOutputs, value: 3 }
+        - { ref: $m.x, value: 200 }
+        - { ref: $m.y, value: -500 }
+        - { ref: $m.z, value: -10 }
+        - { ref: $n.x, value: "z^2 w^3" }
+        - { ref: $n.z, value: "z w" }
+expectedFailures:
+    cells:
+        ref: "#5207"
+        reason: "numOutputs is 1"
+        fails:
+            - "after the load: $f.numOutputs is"
 ```
 
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it
@@ -272,6 +772,21 @@ expect:
 ```
 
 ```yaml case
+principle: [evaluate.symbolic, REFERENCES-1.5]
+name: symbolic or numerical, as the function or an extend of it writes
+doenetML: |
+    <setup><function name="a" symbolic="false">sin(x)</function><function name="b" extend="$a" symbolic/><function name="c" extend="$b" symbolic="false"/><function name="d">sin(x)</function><function name="e" extend="$d" symbolic="false"/><function name="f" extend="$e" symbolic/></setup>
+    <p name="p">$$a(1)|$$b(1)|$$c(1)|$$d(1)|$$e(1)|$$f(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "0.841|\\sin(1)|0.841|\\sin(1)|0.841|\\sin(1)" }]
+    references:
+        - { ref: $a.symbolic, value: false }
+        - { ref: $b.symbolic, value: true }
+        - { ref: $d.symbolic, value: true }
+        - { ref: $e.symbolic, value: false }
+```
+
+```yaml case
 name: an argument from a math input follows what is typed
 doenetML: |
     <setup><function name="f">x^2</function></setup>
@@ -318,17 +833,18 @@ expect: { shows: "9|9|9 10|10" }
 
 ### function.domain: `domain` restricts it to one interval; outside it a value is a blank
 
-**Statement.** `domain`, an interval, open or closed at each end (`[0,2)`), with `infinity`, `∞`
-or `oo` for an end that has none (`(0,infinity)`), is where the function is defined: at a number
-outside it the function's value is a blank (VALUES-1.2), and an evaluation at a symbol is the
-formula, whatever the domain. An empty interval (`(2,1)`) is defined nowhere. A domain written as
-a reference to an `<interval>` is that interval (ATTRIBUTES-1.2), and an end written from a
-reference is computed again when it changes (VALUES-1.1). An extend that writes `domain` has its
-own, and its source keeps its own (REFERENCES-1.5). In a graph the curve is drawn over its domain
-only. The domain applies wherever the function is evaluated: an evaluation in a `<math>`,
-and one in another function's formula, inside a `<math>` there too, is a blank outside it, held
-as a part of what it is in (VALUES-2.3): `$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at
-3.
+**Statement.** `domain`, an interval, open or closed at each end (`[0,2)`), with `infinity`, `∞` or
+`oo` for an end that has none (`(0,infinity)`), is where the function is defined: at a number
+outside it the function's value is a blank (VALUES-1.2), whatever its kind, a numerical one
+(`symbolic="false"`) and one through points too, never `NaN`, which is for a computation with no
+value, as `0/0`. An evaluation at a symbol is the formula, whatever the domain. An empty interval
+(`(2,1)`) is defined nowhere. A domain written as a reference to an `<interval>` is that interval
+(ATTRIBUTES-1.2), and an end written from a reference is computed again when it changes
+(VALUES-1.1). An extend that writes `domain` has its own, and its source keeps its own
+(REFERENCES-1.5). In a graph the curve is drawn over its domain only. The domain applies wherever
+the function is evaluated: an evaluation in a `<math>`, and one in another function's formula,
+inside a `<math>` there too, is a blank outside it, held as a part of what it is in (VALUES-2.3):
+`$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at 3.
 
 ```yaml case
 name: a closed interval, its ends and outside it
@@ -384,6 +900,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "＿" }
+    diagnostics:
+        - { level: info, marks: 'domain="[0,$b]"' }
 steps:
     - do: typeMath
       name: b
@@ -395,6 +913,17 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "4" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "domain=\"[0,$b]\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"[0,$b]\""'
 ```
 
 ```yaml case
@@ -485,14 +1014,45 @@ expectedFailures:
             - "after the load: p5 shows"
 ```
 
+```yaml case
+principle: VALUES-2.3
+name: outside its domain a numerical function, or one through points, is a blank as one with a formula is
+doenetML: |
+    <setup>
+      <function name="a" domain="[0,2)">x^2</function><function name="b" domain="[0,2)" symbolic="false">x^2</function><function name="c" domain="[0,2)" through="(0,0) (1,1)"/>
+      <function name="d" domain="(0,1) (0,1)" numInputs="2" symbolic="false">x y</function><function name="e" symbolic="false">$$b(x)+1</function><function name="g">$$b(x)+y</function>
+    </setup>
+    <p name="p">$$a(1) $$a(2) $$a(3)|$$b(1) $$b(2) $$b(3)|$$c(1) $$c(2) $$c(3)|$$d(0.5,0.5) $$d(0.5,2)</p><p name="q"><number>$$b(3)</number> <evaluate function="$c" input="3"/> <math>$$b(3)+1</math></p><p name="r">$$e(1) $$e(3)|$$g(3)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1 ＿ ＿|1 ＿ ＿|1 ＿ ＿|0.25 ＿" }
+        - { name: q, shows: "＿ ＿ ＿ + 1" }
+        - { name: r, shows: "2 ＿|y + ＿" }
+expectedFailures:
+    js:
+        ref: "#5268"
+        reason: "NaN, not a blank"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+    cells:
+        ref: "#5268"
+        reason: "NaN, not a blank"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+```
+
 ### function.domain-invalid: a domain that isn't an interval is an error, and the function is defined everywhere
 
 **Statement.** A `domain` written as something that isn't an interval (`domain="hello"`,
 `domain="5"`) is an error at `domain`, and the function is made as if `domain` weren't written,
 defined everywhere (DIAGNOSTICS-2.8). `domain=""` is as if not written, with a warning at it
 (DIAGNOSTICS-2.8). A domain written from a value (a reference to an `<interval>` holding a math
-input) that stops being an interval is an info at `domain`, and the function is defined everywhere
-until it is one again, when the info goes (DIAGNOSTICS-2.2, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+input) that could stop being an interval is an info at `domain`, at load, and while it isn't one the
+function is defined everywhere (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a domain that isn't an interval is an error, and the function is defined everywhere
@@ -547,7 +1107,7 @@ expect:
 ```
 
 ```yaml case
-name: a domain from an interval that stops being one is an info, and the function is defined everywhere
+name: a domain from an interval that a reader can make none is an info at load, and the function is defined everywhere while it is none
 doenetML: |
     <mathInput name="d" prefill="[0,1]"/>
     <setup>
@@ -558,6 +1118,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "＿ 0.25" }
+    diagnostics:
+        - { level: info, marks: 'domain="$i"' }
 steps:
     - do: typeMath
       name: d
@@ -565,8 +1127,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "25 0.25" }
-          diagnostics:
-              - { level: info, marks: 'domain="$i"' }
     - do: typeMath
       name: d
       value: "[0,1]"
@@ -574,11 +1134,16 @@ steps:
           showsOf:
               - { name: p, shows: "＿ 0.25" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an info for what a value does as the document runs is not given"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): no info at "domain=\"$i\""'
+            - 'no info at "domain=\"$i\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"$i\""'
 ```
 
 ## Drawing
@@ -626,10 +1191,43 @@ expect:
         g: { passesThrough: [[2, 4]], style: { lineColor: "#a6510c" } }
 ```
 
+```yaml case
+principle: INHERITANCE-1.9
+name: a label written in a function, before or after its formula, isn't read into it and may show it
+doenetML: |
+    <graph>
+      <function name="f">x^2<label>Hello $f.formula</label></function>
+      <function name="g"><label>Hi $g.formula</label><math>x^3</math></function>
+      <function name="h">$f<label>$h.formula</label></function>
+      <function name="k" through="(0,2) (2,1) (3,2)"><label><m>\int f</m></label></function>
+    </graph>
+    <p name="p">$$f(2) $$g(2) $$h(2) $$k(2)</p>
+expect:
+    showsOf: [{ name: p, shows: "4 8 4 1" }]
+    renders:
+        f: { label: "Hello \\(x^{2}\\)" }
+        g: { label: "Hi \\(x^{3}\\)" }
+        h: { label: "\\(x^{2}\\)" }
+        k: { label: "\\(\\int f\\)" }
+```
+
+```yaml case
+name: a root is drawn where it has a real value
+doenetML: |
+    <graph><function name="a">nthroot(x,3)</function><function name="b">cbrt(x)</function><function name="c">nthroot(x,2)</function></graph>
+expect:
+    renders:
+        a: { passesThrough: [[8, 2], [-8, -2]] }
+        b: { passesThrough: [[8, 2], [-8, -2]] }
+        c: { passesThrough: [[9, 3], [-9, null]] }
+```
+
 ### function.text: outside a graph a function is drawn as its formula
 
 **Statement.** Outside a graph a function is drawn as its formula, in the text around it, and so is
-`$f` written there. A function written in an `<m>` is typeset as its formula there. A `styleNumber`
+`$f` written there. A function written in an `<m>` is typeset as its formula there. The formula is
+shown with the function's display settings, which a function made from it, an extend and an extend of
+`$f.formula` keep unless they write their own (INHERITANCE-1.8, REFERENCES-1.5). A `styleNumber`
 written on one drawn in text does nothing there, with an info at it (INHERITANCE-1.11).
 
 ```yaml case
@@ -659,6 +1257,38 @@ expect:
         - { name: p, shows: "f(x) = x^{2} + 1" }
     diagnostics:
         - { level: info, marks: 'styleNumber="2"' }
+```
+
+```yaml case
+principle: [INHERITANCE-1.8, REFERENCES-1.5]
+name: a formula is shown with the function's display settings, or those written on an extend, a function made from it or an extend of its formula
+doenetML: |
+    <setup>
+      <function name="f1">255.029847 sin(0.52952342x) + 3</function>
+      <function name="f2" displayDigits="4">255.029847 sin(0.52952342x) + 3</function>
+      <function name="f3" displayDigits="4" padZeros>255.029847 sin(0.52952342x) + 3</function>
+      <function name="f4" displayDecimals="3">255.029847 sin(0.52952342x) + 3</function>
+      <function name="f5" displayDecimals="3" padZeros>255.029847 sin(0.52952342x) + 3</function>
+    </setup>
+    <p name="p">$f1|$f2|$f3|$f4|$f5</p>
+    <p name="q"><function extend="$f2" displayDigits="6"/>|<function extend="$f5" displayDigits="6"/>|<function extend="$f3" displayDecimals="7"/>|<function extend="$f4" padZeros/>|<function extend="$f3" padZeros="false"/></p>
+    <p name="r"><function displayDigits="6">$f2</function>|<function displayDigits="6">$f5</function>|<function displayDecimals="7">$f3</function>|<function padZeros>$f4</function>|<function padZeros="false">$f3</function></p>
+    <p name="s"><math extend="$f2.formula" displayDigits="6"/>|<math extend="$f5.formula" displayDigits="6"/>|<math extend="$f3.formula" displayDecimals="7"/>|<math extend="$f4.formula" padZeros/>|<math extend="$f3.formula" padZeros="false"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "255.03 \\sin(0.53 x) + 3|255 \\sin(0.5295 x) + 3|255.0 \\sin(0.5295 x) + 3.000|255.03 \\sin(0.53 x) + 3|255.030 \\sin(0.530 x) + 3.000" }
+        - { name: q, shows: "255.03 \\sin(0.529523 x) + 3|255.030 \\sin(0.529523 x) + 3.00000|255.0298470 \\sin(0.5295234 x) + 3.0000000|255.030 \\sin(0.530 x) + 3.000|255 \\sin(0.5295 x) + 3" }
+        - { name: r, shows: "255.03 \\sin(0.529523 x) + 3|255.030 \\sin(0.529523 x) + 3.00000|255.0298470 \\sin(0.5295234 x) + 3.0000000|255.030 \\sin(0.530 x) + 3.000|255 \\sin(0.5295 x) + 3" }
+        - { name: s, shows: "255.03 \\sin(0.529523 x) + 3|255.030 \\sin(0.529523 x) + 3.00000|255.0298470 \\sin(0.5295234 x) + 3.0000000|255.030 \\sin(0.530 x) + 3.000|255 \\sin(0.5295 x) + 3" }
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: avoidScientificNotation writes a formula's numbers out
+doenetML: |
+    <p name="p"><function>0.000000000007x + 2000000000000000000000</function>|<function avoidScientificNotation>0.000000000007x + 2000000000000000000000</function></p>
+expect:
+    showsOf: [{ name: p, shows: "7 10^{-12} x + 2 10^{21}|0.000000000007 x + 2000000000000000000000" }]
 ```
 
 ## Properties
@@ -752,14 +1382,121 @@ expect:
         - { name: p, shows: "( x^{2} + 1, 1 )" }
 ```
 
+### function.constrain-to: a point constrained to a function keeps its `x`, held to the function's domain
+
+**Statement.** A point constrained to a function (`<constrainTo>$f</constrainTo>`,
+point.constraints) keeps its `x`, and its `y` is the function's value there, whatever the function's
+variable is named. So it needs only an `x`: a point whose `y` is a blank (`(2,_)`, or `(2,)`) is on
+the function too. With an `x` outside the function's domain it goes to the nearest end: at an end
+the domain includes, exactly there; at one it leaves out, just inside it, within a thousandth of a
+unit for a domain a few units wide. Where the formula has no real value at its `x`, as
+`sqrt(x)sqrt(5-x)` has none at 6, the point is somewhere on the curve; where is not stated.
+
+```yaml case
+principle: point.constraints
+name: a function interpolated through points, and a formula in another variable, dragged
+doenetML: |
+    <graph>
+      <function name="f" maxima="(5,6)" through="(0,5) (8,4)"/>
+      <point name="P" x="1" y="2"><constrainTo>$f</constrainTo></point>
+      <function name="g" variable="u">log(2u)</function>
+      <point name="Q" x="sqrt(2)" y="1"><constrainTo>$g</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [1, 5.36] }
+    references:
+        - { ref: $Q.y, value: 1.0397207708399179 }
+steps:
+    - { do: drag, name: P, to: [-8, 8], expect: { renders: { P: { coords: [-8, -0.76] } } } }
+    - { do: drag, name: P, to: [8, 8], expect: { renders: { P: { coords: [8, 4] } } } }
+    - { do: drag, name: Q, to: [8, 8], expect: { renders: { Q: { coords: [8, 2.772588722239781] } } } }
+```
+
+```yaml case
+principle: [point.constraints, function.domain]
+name: held to the ends of a closed domain, and just inside those of an open one
+doenetML: |
+    <graph>
+      <function name="f" variable="u" domain="[-4,7]">2u</function>
+      <point name="P" x="1" y="2"><constrainTo>$f</constrainTo></point>
+      <function name="g" domain="(-4,7)">x</function>
+      <point name="Q" x="1" y="2"><constrainTo>$g</constrainTo></point>
+      <point name="R" x="-9" y="2"><constrainTo>$f</constrainTo></point>
+      <function name="h" maxima="(5,6)" through="(0,5) (8,4)" domain="[-4,7)"/>
+      <point name="S" x="1" y="2"><constrainTo>$h</constrainTo></point>
+    </graph>
+    <p name="p"><boolean>$Q.x > -4 and $Q.x < -3.999</boolean> <boolean>$Q.x < 7 and $Q.x > 6.999</boolean> <boolean>$Q.y = $Q.x</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "false false true" }]
+    renders: { P: { coords: [1, 2] }, Q: { coords: [1, 1] }, R: { coords: [-4, -8] }, S: { coords: [1, 5.36] } }
+steps:
+    - { do: drag, name: P, to: [-8, 8], expect: { renders: { P: { coords: [-4, -8] } } } }
+    - { do: drag, name: P, to: [6, 8], expect: { renders: { P: { coords: [6, 12] } } } }
+    - { do: drag, name: P, to: [8, -4], expect: { renders: { P: { coords: [7, 14] } } } }
+    - { do: drag, name: Q, to: [-8, 8], expect: { showsOf: [{ name: p, shows: "true false true" }] } }
+    - { do: drag, name: Q, to: [8, -4], expect: { showsOf: [{ name: p, shows: "false true true" }] } }
+    - { do: drag, name: S, to: [-8, 8], expect: { renders: { S: { coords: [-4, 2.76] } } } }
+```
+
+```yaml case
+principle: point.constraints
+name: where the formula has no real value, the point stays on the curve
+doenetML: |
+    <graph>
+      <function name="f">sqrt(x)sqrt(5-x)</function>
+      <point name="P" x="1" y="2"><constrainTo>$f</constrainTo></point>
+    </graph>
+    <p name="p"><boolean>abs($P.y - sqrt($P.x)sqrt(5-$P.x)) < 0.000001</boolean></p>
+expect:
+    showsOf: [{ name: p, shows: "true" }]
+    renders: { P: { coords: [1, 2] } }
+steps:
+    - { do: drag, name: P, to: [-1, 8], expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: drag, name: P, to: [6, 8], expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: drag, name: P, to: [8, -4], expect: { showsOf: [{ name: p, shows: "true" }] } }
+    - { do: drag, name: P, to: [4, 0], expect: { renders: { P: { coords: [4, 2] } } } }
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a point with a blank for its y is on the function, and one with a blank for its x is on a flipped curve
+doenetML: |
+    <mathInput name="mi"/>
+    <graph><function name="f">x^2</function><curve name="c" flipFunction>x^2</curve><point name="P">(2,)<constrainTo>$f</constrainTo></point><point name="Q">(3,$mi)<constrainTo>$f</constrainTo></point><point name="R">(,2)<constrainTo>$c</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y) ($Q.x,$Q.y) ($R.x,$R.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(2,4) (3,9) (4,2)" }]
+    renders: { P: { coords: [2, 4] } }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "(2,4) (3,9) (4,2)" }] } }
+    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "(2,4) (3,9) (4,2)" }] } }
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a y written as the blank _ is on the function too
+doenetML: |
+    <graph><function name="f">x^2</function><point name="P">(2,_)<constrainTo>$f</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y)</p>
+expect: { showsOf: [{ name: p, shows: "(2,4)" }] }
+expectedFailures:
+    cells:
+        ref: "#5274"
+        reason: "not parsed"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(2,_)<constrainTo>$f</constrainTo></point>"'
+```
+
 ### function.piecewise-piece: a function in a `<piecewiseFunction>` is the piece on its domain
 
 **Statement.** A `<function>` written in a `<piecewiseFunction>` is one of its pieces, defined on
 the function's `domain`: the piecewise function's value at a number is the value of the piece whose
 domain holds it, and in a graph it is drawn as one curve. In text it is drawn as its cases, a line for
 each piece. A piece with no formula, such as one made `through` points, has `＿` on its line, and the
-other pieces are drawn as they are. What else a `<piecewiseFunction>` does is
-not stated here.
+other pieces are drawn as they are. What else a `<piecewiseFunction>` does is in
+[its own spec](piecewiseFunction.md).
 
 ```yaml case
 name: each piece on its domain, drawn in a graph and evaluated
@@ -798,10 +1535,11 @@ expectedFailures:
 **Statement.** A function with no formula, written with `through`, `minima` or `maxima`, each a
 list of points, is not the function 0 (function.formula) but a function of its variable that
 passes through each point written, with a local minimum at each point of `minima` and a local
-maximum at each point of `maxima`. With one point of `minima` alone it is the parabola with its
+maximum at each point of `maxima`; `extrema` gives points that are either
+(function.interpolated-points). With one point of `minima` alone it is the parabola with its
 vertex there, `minima="(3,4)"` taking the values of `(x-3)^2+4`, and with one point of `maxima`
-alone the parabola opening down, `maxima="(-1,2)"` those of `-(x+1)^2+2`. What it is between the
-points otherwise is not stated. A third coordinate of a point in `through` is dropped, with a
+alone the parabola opening down, `maxima="(-1,2)"` those of `-(x+1)^2+2`. How it goes between its
+points and past them is function.interpolated-shape. A third coordinate of a point in `through` is dropped, with a
 warning at the attribute.
 
 ```yaml case
@@ -839,11 +1577,575 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
 ```
 
+### function.interpolated-points: `minima`, `maxima` and `extrema` say where it turns, and may leave a coordinate out
+
+**Statement.** The points of `minima` are local minima of an interpolated function
+(function.interpolated), those of `maxima` local maxima, and those of `extrema` either, whichever
+fits beside the points next to them (for one with nothing before it, see the open items); one
+extremum alone is a maximum. An extremum may leave out a
+coordinate: `(2,)` gives where it is and `(,2)`, or `(2)`, how high. Alone, the coordinate left out
+is 0. Beside others, it is chosen to fit: a height left out is the height that lets the points
+beside it be what they are, and a place left out is between two of them or past the last one, as the
+cases show. An extremum written is at least `yScale` (function.interpolated-shape) above or below each
+point next to it. Where the points written don't allow that (two minima, or a minimum above the maximum
+next to it, or less than `yScale` below it), the function turns between them, and `$f.maxima` and
+`$f.minima` list the turns added with those written. The points of `through`, `minima`, `maxima` and `extrema` may be references to
+points, which the function follows (VALUES-1.1), and an extend that writes one of the attributes has
+its own (REFERENCES-1.5).
+
+```yaml case
+name: one extremum, with a coordinate left out or not
+doenetML: |
+    <setup>
+      <function name="a" minima="(2)"/><function name="b" minima="( ,2)"/><function name="c" minima="(,2)"/>
+      <function name="d" minima="(2, )"/><function name="e" minima="(2,)"/><function name="f" minima="(2,-3)"/>
+      <function name="g" maxima="(3)"/><function name="h" extrema="(2,-3)"/>
+    </setup>
+    <p name="p">$$a(-2) $$a(0) $$a(1)|$$b(-2) $$b(0) $$b(1)|$$c(-2) $$c(0) $$c(1)</p>
+    <p name="q">$$d(0) $$d(2) $$d(3)|$$e(0) $$e(2) $$e(3)|$$f(0) $$f(2) $$f(3)|$$g(0) $$g(1) $$g(2)|$$h(0) $$h(2) $$h(3)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "6 2 3|6 2 3|6 2 3" }
+        - { name: q, shows: "4 0 1|4 0 1|1 -3 -2|3 2 -1|-7 -3 -4" }
+```
+
+```yaml case
+name: two extrema, each kind written or left to extrema
+doenetML: |
+    <setup>
+      <function name="a" minima="(0,0)" maxima="(1,1)"/><function name="b" minima="(0,0)" extrema="(1,1)"/><function name="c" extrema="(0,0)" maxima="(1,1)"/>
+      <function name="d" extrema="(0,0) (1,0)"/><function name="e" extrema="(0,0) (1,2)"/><function name="f" extrema="(0,0) (1,-2)"/>
+    </setup>
+    <p name="p">$$a(-2) $$a(0) $$a(0.5) $$a(1) $$a(3)|$$b(-2) $$b(0) $$b(0.5) $$b(1) $$b(3)|$$c(-2) $$c(0) $$c(0.5) $$c(1) $$c(3)</p>
+    <p name="q">$$d(-2) $$d(0) $$d(0.5) $$d(1) $$d(3)|$$e(-2) $$e(0) $$e(0.5) $$e(1) $$e(3)|$$f(-2) $$f(0) $$f(0.5) $$f(1) $$f(3)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "4 0 0.5 1 -3|4 0 0.5 1 -3|4 0 0.5 1 -3" }
+        - { name: q, shows: "-4 0 -1 0 -4|4 0 1 2 -2|-4 0 -1 -2 2" }
+```
+
+```yaml case
+principle: function.extrema
+name: two minima with a height left out, and a maximum between them with its place left out
+doenetML: |
+    <setup>
+      <function name="a" minima="(-2, ) (2, 1)"/>
+      <function name="b" minima="(-2, ) (2,1)" maxima="( , 5)"/>
+      <function name="c" minima="(-2,) (2, 1)" extrema="(,5)"/>
+    </setup>
+    <p name="p">$$a(-4) $$a(-2) $$a(0) $$a(2) $$a(4)|$$b(-4) $$b(-2) $$b(0) $$b(2) $$b(4)|$$c(-4) $$c(-2) $$c(0) $$c(2) $$c(4)</p>
+    <p name="q">$a.minima|$a.maxima|$b.maxima|$c.maxima</p>
+expect:
+    showsOf:
+        - { name: p, shows: "5 1 2 1 5|5 1 5 1 5|5 1 5 1 5" }
+        - { name: q, shows: "( -2, 1 ), ( 2, 1 )|( 0, 2 )|( 0, 5 )|( 0, 5 )" }
+```
+
+```yaml case
+principle: function.extrema
+name: a place left out that fits between no two points is past the last one, with more turns if it needs them
+doenetML: |
+    <setup>
+      <function name="a" minima="(0,0)" maxima="(,5)"/><function name="b" through="(0,0) (3,1)" maxima="(,5)"/><function name="c" minima="(0,0)" maxima="(,5) (,7)"/>
+      <function name="d" minima="(0,0) (4,1) (8,2)" maxima="(,5)"/><function name="e" minima="(0,3)" maxima="(,2)"/>
+    </setup>
+    <p name="p">$a.maxima|$b.maxima|$c.maxima|$d.maxima|$e.maxima</p>
+expect: { showsOf: [{ name: p, shows: "( 1, 5 )|( 4, 5 )|( 1, 5 ), ( 3, 7 )|( 2, 5 ), ( 6, 3 )|( 0.667, 4 ), ( 2, 2 )" }] }
+```
+
+```yaml case
+principle: function.extrema
+name: a maximum beside a higher minimum, or a minimum beside a lower maximum, is joined to it by two more turns, or by one with extrema
+doenetML: |
+    <setup>
+      <function name="a" maxima="(-2,1)" minima="(2,2)"/><function name="b" minima="(-2,3)" maxima="(2,2)"/>
+      <function name="c" maxima="(-2,1)" extrema="(2,2)"/><function name="d" minima="(-2,3)" extrema="(2,2)"/><function name="e" extrema="(-2,3)" maxima="(2,2)"/>
+    </setup>
+    <p name="p">$$a(-3) $$a(-2) $$a(-2/3) $$a(0) $$a(2/3) $$a(2) $$a(3)|$$b(-3) $$b(-2) $$b(-2/3) $$b(0) $$b(2/3) $$b(2) $$b(3)</p>
+    <p name="q">$$c(-3) $$c(-2) $$c(0) $$c(2) $$c(3)|$$d(-3) $$d(-2) $$d(0) $$d(2) $$d(3)|$$e(-3) $$e(-2) $$e(0) $$e(2) $$e(3)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "0 1 0 1.5 3 2 3|4 3 4 2.5 1 2 1" }
+        - { name: q, shows: "0 1 0 2 1|4 3 4 2 3|2 3 1 2 1" }
+```
+
+```yaml case
+principle: function.extrema
+name: an extremum less than yScale above or below the point beside it is joined to it by more turns
+doenetML: |
+    <setup>
+      <function name="a" minima="(0,0)" maxima="(3,0.5)"/><function name="b" yScale="0.5" minima="(0,0)" maxima="(3,0.5)"/>
+      <function name="c" through="(0,0)" maxima="(4,0.5)"/><function name="d" yScale="0.5" through="(0,0)" maxima="(4,0.5)"/>
+      <function name="e" yScale="2" maxima="(0,1)" minima="(3,0)"/><function name="f" yScale="2" minima="(0,1)" through="(4,2)"/>
+    </setup>
+    <p name="p">$a.extrema|$b.extrema|$c.extrema|$d.extrema</p><p name="q">$e.extrema|$f.extrema</p>
+expect:
+    showsOf:
+        - { name: p, shows: "( 0, 0 ), ( 1, 1 ), ( 2, -0.5 ), ( 3, 0.5 )|( 0, 0 ), ( 3, 0.5 )|( 2, -0.5 ), ( 4, 0.5 )|( 4, 0.5 )" }
+        - { name: q, shows: "( 0, 1 ), ( 1, -1 ), ( 2, 2 ), ( 3, 0 )|( 0, 1 ), ( 2, 3 )" }
+```
+
+```yaml case
+principle: REFERENCES-1.5
+name: extrema read from points and from an extend of one, and an extend that writes its own
+doenetML: |
+    <setup>
+      <point name="A">(3,-2)</point><point name="B" extend="$A" x="5"/><point name="C" extend="$A" y="2"/>
+      <function name="f" extrema="$A $B"/><function name="g" extrema="$B $C"/>
+      <function name="h" minima="(2,3)" maxima="(4,4)"/><function name="k" extend="$h" maxima="(0,4)"/><function name="l" extend="$h" minima="(6,3)"/>
+      <function name="m" through="(0,2) (2,1) (3,2)"/><function name="n" extend="$m" through="(1,5) (4,2)"/><function name="o" extend="$m" throughSlopes="1 2 -3"/>
+    </setup>
+    <p name="p">$$f(2) $$f(3) $$f(4) $$f(5) $$f(6)|$$g(2) $$g(3) $$g(4) $$g(5) $$g(6)</p>
+    <p name="q">$$h(1) $$h(2) $$h(3) $$h(4) $$h(5)|$$k(-1) $$k(0) $$k(1) $$k(2) $$k(3)|$$l(3) $$l(4) $$l(5) $$l(6) $$l(7)</p>
+    <p name="r">$$m(0) $$m(2) $$m(3)|$$n(-1) $$n(1) $$n(3) $$n(4)|$$o(-2) $$o(0) $$o(2) $$o(3) $$o(5)</p>
+expect:
+    showsOf:
+        - { name: p, shows: "-3 -2 -3 -2 -3|1 2 0 -2 -1" }
+        - { name: q, shows: "4 3 3.5 4 3|3 4 3.5 3 4|3 4 3.5 3 4" }
+        - { name: r, shows: "2 1 2|7 5 3 2|0 2 1 2 -4" }
+```
+
+```yaml case
+principle: [function.extrema, VALUES-1.1]
+name: two functions whose points read each other's extrema follow a drag
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point><point name="B">(3,4)</point><point name="C">(-5,7)</point><point name="D">(8,-1)</point>
+      <function name="f1" yScale="5" maxima="($f2.numMaxima,$f2.numMinima)" through="(-8,5) (9,10)"/>
+      <function name="f2" yScale="$f1.yScale" through="$A $B $C $D" maxima="(0, )"/>
+    </graph>
+    <p name="p">$f1.numMaxima $f1.numMinima|$f2.numMaxima $f2.numMinima|$f1.maxima|$f2.xScale $f2.yScale</p>
+expect: { showsOf: [{ name: p, shows: "1 2|2 1|( 2, 1 )|1 5" }] }
+steps:
+    - { do: drag, name: A, to: [2, 6], expect: { showsOf: [{ name: p, shows: "1 2|1 0|( 1, 0 )|1 5" }] } }
+    - { do: drag, name: B, to: [3, 7], expect: { showsOf: [{ name: p, shows: "1 2|2 1|( 2, 1 )|1 5" }] } }
+    - { do: drag, name: C, to: [9, 0], expect: { showsOf: [{ name: p, shows: "1 2|2 2|( 2, 2 )|1 5" }] } }
+```
+
+### function.interpolated-shape: between its points it turns nowhere it needn't, and past them it goes on as it was
+
+**Statement.** Between two neighboring points an interpolated function only rises or only falls,
+unless it must turn between them (function.interpolated-points), or `throughSlopes` makes it
+(function.through-slopes). Past its first or last point it goes on as a line, with its slope there,
+when that point is one of `through`, and as half a parabola when it is an extremum. Through one point
+alone it is constant, and through two alone it is the line through them. `xScale` and `yScale`,
+positive numbers, `1` unless written, are the parabola's width and height: `minima="(a,b)"` is
+`yScale ((x-a)/xScale)^2 + b`. `$f.xScale` and `$f.yScale` are the two.
+
+```yaml case
+name: xScale and yScale of a minimum and of a maximum, and as properties, an extend's too
+doenetML: |
+    <mathInput name="s" prefill="3"/>
+    <setup><function name="a" xScale="$s" minima="(2)"/><function name="b" xScale="3" yScale="5" minima="(2)"/><function name="c" xScale="3" maxima="(3)"/><function name="d" xScale="3" yScale="5" maxima="(3)"/><function name="e" extend="$a"/></setup>
+    <p name="p">$$a(0) $$a(6) $$a(-6)|$$b(0) $$b(3) $$b(-6)|$$c(0) $$c(3) $$c(-6)|$$d(0) $$d(3) $$d(-6)</p>
+    <p name="q">$a.xScale $a.yScale|$b.xScale $b.yScale|$e.xScale</p>
+expect:
+    showsOf:
+        - { name: p, shows: "2 6 6|2 7 22|3 2 -1|3 -2 -17" }
+        - { name: q, shows: "3 1|3 5|3" }
+steps:
+    - { do: typeMath, name: s, value: "6", expect: { showsOf: [{ name: p, shows: "2 3 3|2 7 22|3 2 -1|3 -2 -17" }, { name: q, shows: "6 1|3 5|6" }] } }
+```
+
+```yaml case
+name: one point, two points, and points with a maximum among them
+doenetML: |
+    <setup>
+      <function name="a" through="(-6,-1)"/><function name="b" through="(0,0) (2,4)"/><function name="c" through="(0,2) (2,1) (3,2)"/>
+      <function name="d" maxima="(-2,2)" through="(-5,0) (-6,-1) (0,0) (1,0)"/>
+    </setup>
+    <p name="p">$$a(-12) $$a(-6) $$a(12)|$$b(-1) $$b(1) $$b(5)|$$c(-2) $$c(-1) $$c(0) $$c(2) $$c(3) $$c(4) $$c(5)</p>
+    <p name="q">$$d(-6) $$d(-5) $$d(-2) $$d(0) $$d(1) $$d(2) $$d(3)</p>
+    <p name="r"><math simplify>$$d(-8) - 2$$d(-7) + $$d(-6)</math></p>
+expect:
+    showsOf:
+        - { name: p, shows: "-1 -1 -1|-2 2 10|4 3 2 1 2 4 6" }
+        - { name: q, shows: "-1 0 2 0 0 0 0" }
+        - { name: r, shows: "0" }
+```
+
+```yaml case
+principle: function.extrema
+name: through points that only rise, it only rises
+doenetML: |
+    <setup><function name="f" through="(-5,0) (-4,0.1) (-3,0.3) (-2,3) (-1,3.1) (0,3.2) (1,5)" maxima="(6,6)"/></setup>
+    <p name="p">$$f(-5) $$f(-4) $$f(-3) $$f(-2) $$f(-1) $$f(0) $$f(1) $$f(6) $$f(7) $$f(8)</p>
+    <p name="q">$f.numMinima|$f.maxima</p>
+expect:
+    showsOf:
+        - { name: p, shows: "0 0.1 0.3 3 3.1 3.2 5 6 5 2" }
+        - { name: q, shows: "0|( 6, 6 )" }
+```
+
+### function.through-slopes: `throughSlopes` gives the slope at each `through` point
+
+**Statement.** `throughSlopes` lists the function's slope at each point of `through`, in order. A
+point with none has the slope that fits the points beside it. Slopes that can't be had by only
+rising or only falling make the function turn between its points. A slope read from a value follows
+it (VALUES-1.1).
+
+```yaml case
+principle: derivative.interpolated
+name: the slopes at one point and at three, and past them
+doenetML: |
+    <setup>
+      <function name="a" through="(-6,-1)" throughSlopes="3"/>
+      <function name="b" through="(0,2) (2,1) (3,2)" throughSlopes="0.5 2 -1"/><derivative name="d">$b</derivative>
+      <function name="c" through="(0,0) (1,1) (2,0)" throughSlopes="1"/><derivative name="e">$c</derivative>
+    </setup>
+    <p name="p">$$a(-12) $$a(-6) $$a(-2) $$a(12)|$$b(-2) $$b(0) $$b(2) $$b(3) $$b(5)|$$d(0) $$d(2) $$d(3)|$$c(-1) $$c(0)|$$e(0) $$e(1) $$e(2)</p>
+expect: { showsOf: [{ name: p, shows: "-19 -1 11 53|1 2 1 2 0|0.5 2 -1|-1 0|1 0 -2" }] }
+```
+
+```yaml case
+name: slopes from a slider
+doenetML: |
+    <slider name="s" from="-3" to="3" step="1" initialValue="2"/>
+    <setup><function name="f" through="(-6,-1)" throughSlopes="$s"/><function name="g" through="(-6,-1) (3,8)" throughSlopes="$s $s"/><derivative name="d">$g</derivative></setup>
+    <p name="p">$$f(-12) $$f(-2)|$$g(-9) $$g(-6) $$g(3) $$g(6)|$$d(-6) $$d(3)</p>
+expect: { showsOf: [{ name: p, shows: "-13 7|-7 -1 8 14|2 2" }] }
+steps:
+    - { do: slide, name: s, to: -3, expect: { showsOf: [{ name: p, shows: "17 -13|8 -1 8 -1|-3 -3" }] } }
+```
+
+### function.points-not-numbers: an entry that isn't a point of numbers is an error, and the others make the function
+
+**Statement.** An entry of `through`, `minima`, `maxima` or `extrema` written as something that
+isn't a point whose coordinates are numbers (`(a,b)`, `A`), or as a point with neither coordinate
+(`(,)`), or one of `throughSlopes` that isn't a number (`5a`), is an error at its attribute
+(DIAGNOSTICS-2.8), and the function is made from the other entries. With none left, it is the
+function made without the attribute.
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a point and a slope with letters in them, beside others that are numbers
+doenetML: |
+    <setup><function name="f" through="(1,2) (a,b)" extrema="(5,6) (2,a)" maxima="(c,3)" minima="(d,e)" throughSlopes="5a"/></setup>
+    <p name="p">$$f(-3) $$f(1) $$f(5) $$f(7)</p>
+expect:
+    showsOf: [{ name: p, shows: "-10 2 6 2" }]
+    diagnostics:
+        - { level: error, marks: 'through="(1,2) (a,b)"' }
+        - { level: error, marks: 'extrema="(5,6) (2,a)"' }
+        - { level: error, marks: 'maxima="(c,3)"' }
+        - { level: error, marks: 'minima="(d,e)"' }
+        - { level: error, marks: 'throughSlopes="5a"' }
+expectedFailures:
+    js:
+        ref: "#5200"
+        reason: "warnings at the function, not an error at each attribute"
+        fails:
+            - 'after the load: no error at "through=\"(1,2) (a,b)\""'
+            - 'after the load: no error at "extrema=\"(5,6) (2,a)\""'
+            - 'after the load: no error at "maxima=\"(c,3)\""'
+            - 'after the load: no error at "minima=\"(d,e)\""'
+            - 'after the load: no error at "throughSlopes=\"5a\""'
+            - 'after the load: unexpected warning doenet-w0040 at "<function name=\"f\" through=\"(1,2) (a,b)\" extrema=\"(5,6) (2,a)\" maxima=\"(c,3)\" minima=\"(d,e)\" throughSlopes=\"5a\"/>"'
+    cells:
+        ref: "#5201"
+        reason: "no error at a point with letters, and the slope refuses the function"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "through=\"(1,2) (a,b)\""'
+            - 'after the load: no error at "extrema=\"(5,6) (2,a)\""'
+            - 'after the load: no error at "maxima=\"(c,3)\""'
+            - 'after the load: no error at "minima=\"(d,e)\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: with nothing left it is the function 0
+doenetML: |
+    <setup><function name="f" through="A" minima="B" maxima="C" extrema="D" throughSlopes="E"/></setup>
+    <p name="p">$$f(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics:
+        - { level: error, marks: 'through="A"' }
+        - { level: error, marks: 'minima="B"' }
+        - { level: error, marks: 'maxima="C"' }
+        - { level: error, marks: 'extrema="D"' }
+        - { level: error, marks: 'throughSlopes="E"' }
+expectedFailures:
+    js:
+        ref: "#5200"
+        reason: "warnings, not an error at each attribute, and none at throughSlopes"
+        fails:
+            - 'after the load: no error at "through=\"A\""'
+            - 'after the load: no error at "minima=\"B\""'
+            - 'after the load: no error at "maxima=\"C\""'
+            - 'after the load: no error at "extrema=\"D\""'
+            - 'after the load: no error at "throughSlopes=\"E\""'
+            - 'after the load: unexpected warning doenet-w0040 at "<function name=\"f\" through=\"A\" minima=\"B\" maxima=\"C\" extrema=\"D\" throughSlopes=\"E\"/>"'
+            - 'after the load: unexpected warning doenet-w0106 at "minima=\"B\""'
+            - 'after the load: unexpected warning doenet-w0106 at "maxima=\"C\""'
+            - 'after the load: unexpected warning doenet-w0106 at "extrema=\"D\""'
+    cells:
+        ref: "#5201"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "through=\"A\""'
+            - 'after the load: no error at "minima=\"B\""'
+            - 'after the load: no error at "maxima=\"C\""'
+            - 'after the load: no error at "extrema=\"D\""'
+            - 'after the load: no error at "throughSlopes=\"E\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a point with neither coordinate is an error at its attribute, and the others make the function
+doenetML: |
+    <setup><function name="a" maxima="(,)"/><function name="b" minima="(,) (2,3)"/><function name="c" extrema="(,)" through="(1,2) (3,4)"/><function name="d" through="(,) (1,2)"/></setup>
+    <p name="p">$$a(1)|$$b(2) $$b(3)|$$c(1) $$c(3)|$$d(5)</p>
+expect:
+    showsOf: [{ name: p, shows: "0|3 4|2 4|2" }]
+    diagnostics:
+        - { level: error, marks: 'maxima="(,)"' }
+        - { level: error, marks: 'minima="(,) (2,3)"' }
+        - { level: error, marks: 'extrema="(,)"' }
+        - { level: error, marks: 'through="(,) (1,2)"' }
+expectedFailures:
+    js:
+        ref: "#5200"
+        reason: "warnings at the function, not an error at each attribute"
+        fails:
+            - 'after the load: no error at "maxima=\"(,)\""'
+            - 'after the load: no error at "minima=\"(,) (2,3)\""'
+            - 'after the load: no error at "extrema=\"(,)\""'
+            - 'after the load: no error at "through=\"(,) (1,2)\""'
+            - 'after the load: unexpected warning doenet-w0041 at "<function name=\"a\" maxima=\"(,)\"/>"'
+            - 'after the load: unexpected warning doenet-w0041 at "<function name=\"b\" minima=\"(,) (2,3)\"/>"'
+            - 'after the load: unexpected warning doenet-w0041 at "<function name=\"c\" extrema=\"(,)\" through=\"(1,2) (3,4)\"/>"'
+            - 'after the load: unexpected warning doenet-w0040 at "<function name=\"d\" through=\"(,) (1,2)\"/>"'
+    cells:
+        ref: "#5201"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "maxima=\"(,)\""'
+            - 'after the load: no error at "minima=\"(,) (2,3)\""'
+            - 'after the load: no error at "extrema=\"(,)\""'
+            - 'after the load: no error at "through=\"(,) (1,2)\""'
+```
+
+### function.same-x: two of its points at one `x` make it no function, a blank everywhere
+
+**Statement.** No function passes through two points with one `x`, whether both are in `through`,
+or one or both in `minima`, `maxima` or `extrema`, and whether or not their heights differ. While
+two of its points share an `x`, a function is a blank at every number, isn't drawn, and has no
+extrema, global ones included (VALUES-1.2); so is a function's derivative, and a `<curve>` holding the function isn't
+drawn. The diagnostic is there at load and stays (DIAGNOSTICS-2.9), at the attribute that lists
+both points, or at the function when they are in two:
+
+| At load | Diagnostic |
+|---|---|
+| They share an `x`, and the reader can't change that | warning |
+| They share an `x`, and the reader could separate them, by any drag | info |
+| They don't, and the reader can't bring them together | none |
+| They don't, and the reader can set the coordinates exactly (typed, by a slider or a button, or a point held to a grid) | info |
+| They don't, and only free drags could bring them together | none |
+
+```yaml case
+principle: [DIAGNOSTICS-2.1, VALUES-1.2]
+name: points written at one x are a warning, whichever attributes they are in
+doenetML: |
+    <graph>
+      <function name="a" through="(0,2) (3,4) (3,5)"/>
+      <function name="b" through="(3,4) (3,4)"/>
+      <function name="c" minima="(1,2) (1,3)"/>
+      <function name="d" through="(3,4)" maxima="(3,5)"/>
+      <function name="e" through="(3,4) (4,5)"/>
+    </graph>
+    <setup><derivative name="da">$a</derivative></setup>
+    <p name="p">$$a(3) $$a(1)|$$b(3)|$$c(1)|$$d(3)|$$e(3)|$$da(1)</p>
+    <p name="q">$a.numExtrema</p><p name="r">$a.globalMaximum|$a.globalInfimum</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ＿|＿|＿|＿|4|＿" }, { name: q, shows: "0" }, { name: r, shows: "＿|＿" }]
+    renders:
+        a: { passesThrough: [[0, null], [1, null], [3, null]] }
+        e: { passesThrough: [[3, 4], [4, 5]] }
+    diagnostics:
+        - { level: warning, marks: 'through="(0,2) (3,4) (3,5)"' }
+        - { level: warning, marks: 'through="(3,4) (3,4)"' }
+        - { level: warning, marks: 'minima="(1,2) (1,3)"' }
+        - { level: warning, marks: '<function name="d" through="(3,4)" maxima="(3,5)"/>' }
+expectedFailures:
+    js:
+        ref: "#5193, #5198"
+        reason: "NaN, or nothing for a global extremum, not a blank, and the warnings are at the function"
+        fails:
+            - "after the load: p shows"
+            - "after the load: r shows"
+            - 'after the load: no warning at "through=\"(0,2) (3,4) (3,5)\""'
+            - 'after the load: no warning at "through=\"(3,4) (3,4)\""'
+            - 'after the load: no warning at "minima=\"(1,2) (1,3)\""'
+            - 'after the load: unexpected warning doenet-w0042 at "<function name=\"a\" through=\"(0,2) (3,4) (3,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0042 at "<function name=\"b\" through=\"(3,4) (3,4)\"/>"'
+            - 'after the load: unexpected warning doenet-w0042 at "<function name=\"c\" minima=\"(1,2) (1,3)\"/>"'
+            - 'after the load: unexpected warning doenet-w0042 at "$a"'
+    cells:
+        ref: "#5193, #5198"
+        reason: "NaN, or nothing for a global extremum, not a blank, with no warning"
+        fails:
+            - "after the load: p shows"
+            - "after the load: r shows"
+            - 'after the load: no warning at "through=\"(0,2) (3,4) (3,5)\""'
+            - 'after the load: no warning at "through=\"(3,4) (3,4)\""'
+            - 'after the load: no warning at "minima=\"(1,2) (1,3)\""'
+            - 'after the load: no warning at "<function name=\"d\" through=\"(3,4)\" maxima=\"(3,5)\"/>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: points a reader can drag, at one x at load, are an info that stays when they part
+doenetML: |
+    <graph><point name="P">(3,4)</point><point name="Q">(3,5)</point><function name="f" through="$P $Q"/></graph>
+    <p name="p">$$f(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics: [{ level: info, marks: 'through="$P $Q"' }]
+steps:
+    - do: drag
+      name: Q
+      to: [5, 5]
+      expect:
+          showsOf: [{ name: p, shows: "4" }]
+expectedFailures:
+    js:
+        ref: "#5193, #3949"
+        reason: "NaN, not a blank, and the info is at the function and goes"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no info at "through=\"$P $Q\""'
+            - 'after the load: unexpected info doenet-w0042 at "<function name=\"f\" through=\"$P $Q\"/>"'
+            - 'after step 1 (drag): no info at "through=\"$P $Q\""'
+    cells:
+        ref: "#5193"
+        reason: "NaN, not a blank, with no info"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no info at "through=\"$P $Q\""'
+            - 'after step 1 (drag): no info at "through=\"$P $Q\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: apart at load, an x a slider or a button can set to the other's is an info, and one it can't is none
+doenetML: |
+    <slider name="s" from="1" to="6" step="1" initialValue="5"/>
+    <slider name="t" from="4" to="6" step="1" initialValue="5"/>
+    <setup><number name="n">4</number><function name="f" through="(3,4) ($s,5)"/><function name="g" through="(3,4) ($t,5)"/><function name="h" through="(3,4) ($n,5)"/></setup>
+    <updateValue name="b" target="$n" newValue="3"/>
+    <p name="p">$$f(3)|$$g(3)|$$h(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "4|4|4" }]
+    diagnostics:
+        - { level: info, marks: 'through="(3,4) ($s,5)"' }
+        - { level: info, marks: 'through="(3,4) ($n,5)"' }
+steps:
+    - do: slide
+      name: s
+      to: 3
+      expect:
+          showsOf: [{ name: p, shows: "＿|4|4" }]
+    - do: click
+      name: b
+      expect:
+          showsOf: [{ name: p, shows: "＿|4|＿" }]
+expectedFailures:
+    js:
+        ref: "#5193, #3949"
+        reason: "NaN, not a blank, and the info is at the function, only while the points share an x"
+        fails:
+            - 'after the load: no info at "through=\"(3,4) ($s,5)\""'
+            - 'after the load: no info at "through=\"(3,4) ($n,5)\""'
+            - "after step 1 (slide): p shows"
+            - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
+            - 'after step 1 (slide): no info at "through=\"(3,4) ($n,5)\""'
+            - 'after step 1 (slide): unexpected info doenet-w0042 at "<function name=\"f\" through=\"(3,4) ($s,5)\"/>"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): no info at "through=\"(3,4) ($s,5)\""'
+            - 'after step 2 (click): no info at "through=\"(3,4) ($n,5)\""'
+            - 'after step 2 (click): unexpected info doenet-w0042 at "<function name=\"f\" through=\"(3,4) ($s,5)\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0042 at "<function name=\"h\" through=\"(3,4) ($n,5)\"/>"'
+    cells:
+        ref: "#5193"
+        reason: "NaN, not a blank, with no info"
+        fails:
+            - 'after the load: no info at "through=\"(3,4) ($s,5)\""'
+            - 'after the load: no info at "through=\"(3,4) ($n,5)\""'
+            - "after step 1 (slide): p shows"
+            - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
+            - 'after step 1 (slide): no info at "through=\"(3,4) ($n,5)\""'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): no info at "through=\"(3,4) ($s,5)\""'
+            - 'after step 2 (click): no info at "through=\"(3,4) ($n,5)\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: apart at load, free points are no diagnostic, though a drag may bring them together, and a point held to a grid is an info
+doenetML: |
+    <graph>
+      <point name="P">(3,4)</point><point name="Q">(5,5)</point><function name="f" through="$P $Q"/>
+      <point name="R">(6,1)<constrainToGrid/></point><function name="g" through="(3,2) $R"/>
+    </graph>
+    <p name="p">$$f(3)|$$g(3)</p>
+expect:
+    showsOf: [{ name: p, shows: "4|2" }]
+    diagnostics: [{ level: info, marks: 'through="(3,2) $R"' }]
+steps:
+    - do: drag
+      name: Q
+      to: [3, 5]
+      expect:
+          showsOf: [{ name: p, shows: "＿|2" }]
+    - do: drag
+      name: R
+      to: [3.1, 1.2]
+      expect:
+          showsOf: [{ name: p, shows: "＿|＿" }]
+expectedFailures:
+    js:
+        ref: "#5193, #3949"
+        reason: "NaN, not a blank, and an info at the function while two points share an x"
+        fails:
+            - 'after the load: no info at "through=\"(3,2) $R\""'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): no info at "through=\"(3,2) $R\""'
+            - 'after step 1 (drag): unexpected info doenet-w0042 at "<function name=\"f\" through=\"$P $Q\"/>"'
+            - "after step 2 (drag): p shows"
+            - 'after step 2 (drag): no info at "through=\"(3,2) $R\""'
+            - 'after step 2 (drag): unexpected info doenet-w0042 at "<function name=\"f\" through=\"$P $Q\"/>"'
+            - 'after step 2 (drag): unexpected info doenet-w0042 at "<function name=\"g\" through=\"(3,2) $R\"/>"'
+    cells:
+        ref: "#5193"
+        reason: "NaN, not a blank, with no info"
+        fails:
+            - 'after the load: no info at "through=\"(3,2) $R\""'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): no info at "through=\"(3,2) $R\""'
+            - "after step 2 (drag): p shows"
+            - 'after step 2 (drag): no info at "through=\"(3,2) $R\""'
+```
+
 ### function.extrema: `minima` and `maxima` are its local extrema, as points
 
 **Statement.** `$f.minima` lists a function's local minima, each a point `(x, y)`, in the order of
-their `x`, and `$f.numMinima` counts them; `$f.maxima` and `$f.numMaxima` are its local maxima. They
-are computed again when its formula changes (VALUES-1.1).
+their `x`, and `$f.numMinima` counts them; `$f.maxima` and `$f.numMaxima` are its local maxima,
+and `$f.extrema` and `$f.numExtrema` both kinds together. `$f.minimumLocations` lists their `x`s and
+`$f.minimumValues` their `y`s, and so for the maxima and the extrema. They are computed again when
+its formula, its points or its domain changes (VALUES-1.1).
+
+An extremum is a number in the function's domain where its value is greater, or less, than at the
+numbers near it, so a stretch where it is constant has none, and neither has a pole. At an end the
+domain includes there is one only where the function would have it if it went on past the end:
+`cos(x)` on `[-π,2π]` has a maximum at `2π`, and `x^2` on `[1,3]` has no extremum. With no domain
+written, a formula's extrema are looked for from `-100` to `100`, each times its `xScale`; those of a
+function through points are found wherever they are.
+
+They are shown with the function's display settings (INHERITANCE-1.8), and a point or a list made from
+one keeps them. It has the usual style, not the function's: a property's value has none
+(PROPERTIES-1.1).
 
 ```yaml case
 name: the extrema of a formula and of a function through points
@@ -860,6 +2162,442 @@ expect:
         - { ref: "$f.minima[1]", value: "(1,-2)" }
 ```
 
+```yaml case
+name: extrema in order, their locations and their values
+doenetML: |
+    <setup><function name="f" minima="(-7,-5) (2,1)" maxima="(-4,4) (8,9)"/></setup>
+    <p name="p">$f.numExtrema|$f.extrema|$f.extrema[3]|$f.maxima[1][2]</p>
+    <p name="q">$f.minimumLocations|$f.maximumLocations|$f.extremumLocations|$f.minimumValues|$f.maximumValues|$f.extremumValues</p>
+    <p name="r">$f.minimumLocations[2]|$f.maximumValues[2]|$f.extremumValues[1]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "4|( -7, -5 ), ( -4, 4 ), ( 2, 1 ), ( 8, 9 )|( 2, 1 )|4" }
+        - { name: q, shows: "-7, 2|-4, 8|-7, -4, 2, 8|-5, 1|4, 9|-5, 4, 1, 9" }
+        - { name: r, shows: "2|9|-5" }
+```
+
+```yaml case
+name: a formula's extrema follow it, on an extend and an extend of that too
+doenetML: |
+    <mathInput name="a" prefill="1"/><mathInput name="b" prefill="0"/>
+    <setup><function name="f">$a x^4 + $b x^3 - 2x^2 + 1</function><function name="g" extend="$f"/><function name="h" extend="$g"/></setup>
+    <p name="p">$f.maxima|$f.minima</p><p name="q">$h.maxima|$h.minima</p>
+expect: { showsOf: [{ name: p, shows: "( 0, 1 )|( -1, 0 ), ( 1, 0 )" }, { name: q, shows: "( 0, 1 )|( -1, 0 ), ( 1, 0 )" }] }
+steps:
+    - { do: typeMath, name: b, value: "2", expect: { showsOf: [{ name: p, shows: "( 0, 1 )|( -2, -7 ), ( 0.5, 0.813 )" }, { name: q, shows: "( 0, 1 )|( -2, -7 ), ( 0.5, 0.813 )" }] } }
+    - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "( 0, 1 )|" }, { name: q, shows: "( 0, 1 )|" }] } }
+```
+
+```yaml case
+name: a sine's extrema within its domain, as its period and its domain change
+doenetML: |
+    <mathInput name="t"/><mathInput name="a" prefill="-10"/><mathInput name="b" prefill="10"/>
+    <setup><function name="f" domain="($a,$b)">sin(2pi x/$t)</function></setup>
+    <p name="p">$f.maxima|$f.minima</p>
+expect: { showsOf: [{ name: p, shows: "|" }] }
+steps:
+    - { do: typeMath, name: t, value: "10", expect: { showsOf: [{ name: p, shows: "( -7.5, 1 ), ( 2.5, 1 )|( -2.5, -1 ), ( 7.5, -1 )" }] } }
+    - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "( 2.5, 1 )|( 7.5, -1 )" }] } }
+    - { do: typeMath, name: b, value: "9", expect: { showsOf: [{ name: p, shows: "( 2.5, 1 )|( 7.5, -1 )" }] } }
+    - { do: typeMath, name: t, value: "5", expect: { showsOf: [{ name: p, shows: "( 1.25, 1 ), ( 6.25, 1 )|( 3.75, -1 ), ( 8.75, -1 )" }] } }
+```
+
+```yaml case
+name: formulas with nearly flat, exponential, rational and radical parts, and none at a pole
+doenetML: |
+    <graph><point name="A">(0,1)</point><point name="B">(3,1)</point></graph>
+    <setup>
+      <function name="g" displaySmallAsZero="0.01">$A.y exp(-(x-$A.x)^2)+$B.y exp(-(x-$B.x)^2)</function>
+      <function name="h">1/(1+exp(-10x))</function>
+      <function name="r">(x+8)(x-8)/((x-2)(x+4)(x-5)^2)</function><function name="s">(x+8)(x-8)/((x-2)(x+4)(x-5.1)^2)</function><function name="t">-(x+8)(x-8)/((x-2)(x+4)(x-5.1)^2)</function>
+      <function name="u">(x-5)^2/(x-5.1)^2</function><function name="v">-(x-5)^2/(x-5.1)^2</function>
+      <function name="l">log(x^2-1)*sqrt((x-5)^2-1)</function><function name="m">2-(x-1.0131)^10</function><function name="n">3+(x+pi)^20</function><function name="o" domain="(1,5)">-8+3/(1+exp(-100sin(3x)))</function>
+    </setup>
+    <p name="p">$g.maxima|$g.minima|$h.numExtrema</p>
+    <p name="q">$r.maxima|$r.minima|$s.maxima|$s.minima|$t.maxima|$t.minima</p>
+    <p name="w">$u.maxima|$u.minima|$v.maxima|$v.minima</p>
+    <p name="z">$l.maxima|$l.minima|$m.maxima|$m.minima|$n.maxima|$n.minima|$o.maxima|$o.minima</p>
+expect:
+    showsOf:
+        - { name: p, shows: "( 0, 1 ), ( 3, 1 )|( 1.5, 0.211 )|0" }
+        - { name: q, shows: "( -11.67, 0.00248 ), ( 3.18, -1.92 ), ( 9.77, 0.0129 )|( -2.29, 0.151 )|( -11.68, 0.00245 ), ( 3.23, -1.72 ), ( 9.73, 0.0135 )|( -2.28, 0.147 )|( -2.28, -0.147 )|( -11.68, -0.00245 ), ( 3.23, 1.72 ), ( 9.73, -0.0135 )" }
+        - { name: w, shows: "|( 5, 0 )|( 5, 0 )|" }
+        - { name: z, shows: "( 2.61, 3.82 )||( 1.01, 2 )|||( -3.14, 3 )|( 2.62, -5 ), ( 4.71, -5 )|( 1.57, -8 ), ( 3.67, -8 )" }
+steps:
+    - { do: drag, name: B, to: [3, -1], expect: { showsOf: [{ name: p, shows: "( 0, 1 )|( 3, -1 )|0" }] } }
+    - { do: drag, name: A, to: [0, -1], expect: { showsOf: [{ name: p, shows: "( 1.5, -0.211 )|( 0, -1 ), ( 3, -1 )|0" }] } }
+```
+
+```yaml case
+name: a stretch where it is constant is no extremum
+doenetML: |
+    <setup><function name="f" through="(-8,7) (-7,2) (-6,2) (-4,3) (-2,5) (8,5) (10,4)"/><function name="g" through="(-8,2) (-2,5) (2,5) (6,1)" throughSlopes="0 0 0 0"/><function name="h">3</function></setup>
+    <p name="p">$$f(-6.5) $$f(3) $$g(0)|$f.numMinima $f.numMaxima|$g.numMinima $g.numMaxima|$h.numExtrema</p>
+expect: { showsOf: [{ name: p, shows: "2 5 5|0 0|0 0|0" }] }
+```
+
+```yaml case
+name: at an end the domain includes or leaves out, or stops just short of
+doenetML: |
+    <setup>
+      <function name="a" domain="(-pi,2pi)" displaySmallAsZero="0.001">cos(x)</function><function name="b" domain="[-pi,2pi]" displaySmallAsZero="0.001">cos(x)+1</function><function name="c" domain="(-pi,2pi]" displaySmallAsZero="0.001">cos(x)</function>
+      <function name="d" domain="[1,3]">x^2</function><function name="e" domain="[0,3]" minima="(0,1)" maxima="(3,4)"/><function name="f" domain="(0,3)" minima="(0,1)" maxima="(3,4)"/>
+      <function name="g" domain="[-pi+10^(-6),2pi-10^(-6)]">cos(x)</function><function name="h" domain="[10^(-6),3-10^(-6)]" minima="(0,1)" maxima="(3,4)"/>
+    </setup>
+    <p name="p">$a.maxima|$a.minima|$b.maxima|$b.minima|$c.maxima|$c.minima</p>
+    <p name="q">$d.numExtrema|$e.maxima|$e.minima|$f.numExtrema|$g.numExtrema|$h.numExtrema</p>
+expect:
+    showsOf:
+        - { name: p, shows: "( 0, 1 )|( 3.14, -1 )|( 0, 2 ), ( 6.28, 2 )|( -3.14, 0 ), ( 3.14, 0 )|( 0, 1 ), ( 6.28, 1 )|( 3.14, -1 )" }
+        - { name: q, shows: "0|( 3, 4 )|( 0, 1 )|0|2|0" }
+```
+
+```yaml case
+principle: function.interpolated-points
+name: of a function through points that are dragged, all of them, and those within a domain
+doenetML: |
+    <mathInput name="a" prefill="-4"/><mathInput name="b" prefill="7"/>
+    <graph><point name="A">(0.7, 5.43)</point><point name="M">(-5,6)</point>
+    <function name="f" through="$A (3,4)" maxima="(5,6)" minima="$M"/><function name="g" through="$A (3,4)" maxima="(5,6)" minima="(-5,6)" domain="[$a,$b)"/></graph>
+    <p name="p">$f.maxima|$f.minima</p><p name="q">$g.maxima|$g.minima</p>
+expect: { showsOf: [{ name: p, shows: "( -2.15, 7 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 )" }, { name: q, shows: "( -2.15, 7 ), ( 5, 6 )|( 3, 4 )" }] }
+steps:
+    - { do: typeMath, name: a, value: "-2", expect: { showsOf: [{ name: q, shows: "( 5, 6 )|( 3, 4 )" }] } }
+    - { do: typeMath, name: b, value: "4", expect: { showsOf: [{ name: q, shows: "|( 3, 4 )" }] } }
+    - { do: drag, name: A, to: [3.6, 5.1], expect: { showsOf: [{ name: p, shows: "( -1, 7 ), ( 3.6, 5.1 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 ), ( 4.3, 5 )" }, { name: q, shows: "( -1, 7 ), ( 3.6, 5.1 )|( 3, 4 )" }] } }
+    - { do: drag, name: A, to: [-9, 0], expect: { showsOf: [{ name: p, shows: "( -7, 7 ), ( -1, 7 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 )" }] } }
+    - { do: drag, name: M, to: [8, 6], expect: { showsOf: [{ name: p, shows: "( 5, 6 ), ( 7, 7 )|( 6, 5 ), ( 8, 6 )" }] } }
+```
+
+```yaml case
+principle: function.interpolated-shape
+name: the turn past the end of a domain, from the first two points, doesn't hide the ones within it
+doenetML: |
+    <graph><point name="A">(0,0)</point><point name="B">(2,-1.8)</point><point name="C">(5,-4)</point>
+    <function name="f" through="$A $B $C (7,0) (8,1)" domain="(0,10)"/></graph>
+    <setup><function name="g" through="(0,-0.35) (1,-0.866) (1.8,-1.36) (5,-4) (7,0)" domain="(0,10)"/><function name="h" through="(0,0.35) (1,0.866) (1.8,1.36) (5,4) (7,0)" domain="(0,10)"/></setup>
+    <p name="p">$f.maxima|$f.minima</p><p name="q">$g.maxima|$g.minima|$h.maxima|$h.minima</p>
+expect: { showsOf: [{ name: p, shows: "|( 5, -4 )" }, { name: q, shows: "|( 5, -4 )|( 5, 4 )|" }] }
+steps:
+    - { do: drag, name: B, to: [2, 1.8], expect: { showsOf: [{ name: p, shows: "( 2, 1.8 )|( 5, -4 )" }] } }
+    - { do: drag, name: C, to: [5, 4], expect: { showsOf: [{ name: p, shows: "( 5, 4 )|( 7, 0 )" }] } }
+```
+
+```yaml case
+name: of a function whose formula evaluates one through points
+doenetML: |
+    <setup><function name="f" maxima="(3,4)"/><function name="g">$$f(x)-x^4</function><function name="h">$$f(x)+(x-3)^2</function></setup>
+    <p name="p">$$g(1) $$g(2)|$g.numMinima|$g.maxima|$$h(5)|$h.numExtrema</p>
+expect: { showsOf: [{ name: p, shows: "-1 -13|0|( 1, -1 )|4|0" }] }
+```
+
+```yaml case
+name: with no domain, a formula's extrema are looked for from -100 to 100, times its xScale
+doenetML: |
+    <setup><function name="f">cos(pi x/40)</function><function name="g" xScale="0.5">cos(pi x/40)</function></setup>
+    <p name="p">$f.maxima|$g.maxima</p>
+expect: { showsOf: [{ name: p, shows: "( -80, 1 ), ( 0, 1 ), ( 80, 1 )|( 0, 1 )" }] }
+```
+
+```yaml case
+principle: function.interpolated
+name: of a function through points far from 0, with no domain
+doenetML: |
+    <setup><function name="f" minima="(-7,7)" maxima="(120,9)"/><function name="g" minima="(500,1)" maxima="(-300,7)"/></setup>
+    <p name="p">$f.minima|$f.maxima|$g.minima|$g.maxima</p>
+expect: { showsOf: [{ name: p, shows: "( -7, 7 )|( 120, 9 )|( 500, 1 )|( -300, 7 )" }] }
+expectedFailures:
+    cells:
+        ref: "#5227"
+        reason: "missed"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+principle: PROPERTIES-1.1
+name: they keep the function's display settings, not its style
+doenetML: |
+    <graph><function name="f" styleNumber="2" domain="[-pi,2pi]" displayDecimals="5" displaySmallAsZero="10^(-6)">cos(x)+1</function><point name="A" extend="$f.maxima[2]"/><point name="B" extend="$f.globalMaximum"/></graph>
+    <p name="p">$f.extrema</p><p name="q"><list extend="$f.extrema"/></p><p name="r"><list copy="$f.extrema"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "( -3.14159, 0 ), ( 0, 2 ), ( 3.14159, 0 ), ( 6.28319, 2 )" }
+        - { name: q, shows: "( -3.14159, 0 ), ( 0, 2 ), ( 3.14159, 0 ), ( 6.28319, 2 )" }
+        - { name: r, shows: "( -3.14159, 0 ), ( 0, 2 ), ( 3.14159, 0 ), ( 6.28319, 2 )" }
+    renders:
+        A: { style: { markerColor: "#1f5dff" } }
+        B: { style: { markerColor: "#1f5dff" } }
+        f: { style: { lineColor: "#D4042D" } }
+expectedFailures:
+    js:
+        ref: "#5202"
+        reason: "the point takes the function's style"
+        fails:
+            - "after the load: renders A: style.markerColor"
+            - "after the load: renders B: style.markerColor"
+    cells:
+        ref: "#4658"
+        reason: "a list made from the extrema loses the function's display settings"
+        fails:
+            - "after the load: q shows"
+            - "after the load: r shows"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: an entry picked by an index from an input follows it, with an info at load that stays
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <setup><function name="f" minima="(-7,-5) (2,1)" maxima="(-4,4) (8,9)"/></setup>
+    <p name="p">$f.minima[$n]|$f.extrema[1][$n]</p>
+expect:
+    showsOf: [{ name: p, shows: "( 2, 1 )|-5" }]
+    diagnostics:
+        - { level: info, marks: "$f.minima[$n]" }
+        - { level: info, marks: "$f.extrema[1][$n]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          showsOf: [{ name: p, shows: "( -7, -5 )|-7" }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info while the index names an entry"
+        fails:
+            - 'after the load: no info at "$f.minima[$n]"'
+            - 'after the load: no info at "$f.extrema[1][$n]"'
+            - 'after step 1 (typeMath): no info at "$f.minima[$n]"'
+            - 'after step 1 (typeMath): no info at "$f.extrema[1][$n]"'
+```
+
+### function.global-extrema: `globalMinimum` and `globalMaximum` are where it is least and greatest on its domain
+
+**Statement.** On a domain with two ends, `$f.globalMaximum` is the point `(x, y)` where the
+function's value is greatest, and `$f.globalMinimum` where it is least, an end the domain includes
+among the points. When there is none, because the value nears a bound only at an end the domain
+leaves out, it is a blank (VALUES-2.3), and all four are one of a function with no value on its
+domain. `$f.globalSupremum` and `$f.globalInfimum` are the bounds themselves: the greatest and least
+values where there are such, and otherwise that end and the value neared there.
+`$f.globalMaximum[1]` is its `x` and `$f.globalMaximum[2]` its `y`. A function through points,
+defined for every number, may go on without a bound: its bound is then `(∞, ∞)` or the like, the
+direction and the infinity. So may a formula, on a domain with no end on one side or on both: a
+bound it doesn't have is infinite, as `x^3`'s `$f.globalSupremum`, `(∞, ∞)`, and one it only nears
+as `x` grows is that direction and the value neared, as the infimum `(∞, 0)` of `1/x` on
+`(0,infinity)`. A bound it does have is given as on a domain with two ends. At a pole there is no
+greatest or least value: `1/x` has no `$f.globalMaximum` and no `$f.globalMinimum`, and its bounds
+are infinite.
+
+`$f.globalMinimumLocation` and `$f.globalMinimumValue` are the `x` and the `y` of
+`$f.globalMinimum`, numbers, and a blank when there is none; so are `globalMaximumLocation` and
+`globalMaximumValue`, `globalInfimumLocation` and `globalInfimumValue`, and `globalSupremumLocation`
+and `globalSupremumValue` of the others.
+
+```yaml case
+principle: VALUES-2.3
+name: of a formula, with each end included or left out
+doenetML: |
+    <setup>
+      <function name="a" domain="(0,2]">x^4-8x^2+8</function><function name="b" domain="[0,2)">x^4-8x^2+8</function><function name="c" domain="[-pi/2,pi/2]">sin(x)</function><function name="d" domain="(-pi/2,pi/2)">sin(x)</function><function name="e" domain="(-pi/2,3pi/2]">sin(x)</function>
+      <mathInput name="t"/><function name="g" domain="(-10,10)">sin(2pi x/$t)</function>
+    </setup>
+    <p name="p">$a.globalMinimum|$a.globalInfimum|$a.globalSupremum|$b.globalInfimum|$b.globalMaximum|$b.globalSupremum</p>
+    <p name="q">$c.globalMinimum|$c.globalMaximum|$d.globalInfimum|$d.globalSupremum|$e.globalMinimum|$e.globalMaximum</p>
+    <p name="r">$a.globalMinimum[1] $a.globalMinimum[2]|$c.globalMaximum[1] $c.globalMaximum[2]</p>
+    <p name="s">$a.globalMaximum|$b.globalMinimum|$d.globalMinimum|$d.globalMaximum</p>
+    <p name="u">$g.globalMinimum|$g.globalMaximum|$g.globalInfimum|$g.globalSupremum</p>
+expect:
+    showsOf:
+        - { name: p, shows: "( 2, -8 )|( 2, -8 )|( 0, 8 )|( 2, -8 )|( 0, 8 )|( 0, 8 )" }
+        - { name: q, shows: "( -1.57, -1 )|( 1.57, 1 )|( -1.57, -1 )|( 1.57, 1 )|( 4.71, -1 )|( 1.57, 1 )" }
+        - { name: r, shows: "2 -8|1.57 1" }
+        - { name: s, shows: "＿|＿|＿|＿" }
+        - { name: u, shows: "＿|＿|＿|＿" }
+expectedFailures:
+    js:
+        ref: "#5198"
+        reason: "nothing is shown, not a blank"
+        fails:
+            - "after the load: s shows"
+            - "after the load: u shows"
+    cells:
+        ref: "#5198"
+        reason: "nothing is shown, not a blank"
+        fails:
+            - "after the load: s shows"
+            - "after the load: u shows"
+```
+
+```yaml case
+name: of a formula whose domain has no end, at one of its extrema
+doenetML: |
+    <setup><function name="a">3-(x-1)^2</function><function name="b" domain="(-2,infinity)">x^4-8x^2+8</function><function name="c" domain="(-infinity,2)">x^4-8x^2+8</function></setup>
+    <p name="p">$a.globalMaximum|$a.globalSupremum|$b.globalMinimum|$b.globalInfimum|$c.globalMinimum|$c.globalInfimum</p>
+expect: { showsOf: [{ name: p, shows: "( 1, 3 )|( 1, 3 )|( 2, -8 )|( 2, -8 )|( -2, -8 )|( -2, -8 )" }] }
+```
+
+```yaml case
+name: of a line through two points, for every number and on domains, and of a parabola
+doenetML: |
+    <setup><function name="a" through="(-8,7) (8,-1)"/><function name="b" extend="$a" domain="(-10,-9)"/><function name="c" extend="$a" domain="[-7,3]"/><function name="d" extend="$a" domain="(9,10]"/><function name="e" through="(-8,-5) (8,3)"/><function name="f" minima="(3,4)"/></setup>
+    <p name="p">$a.globalInfimum|$a.globalSupremum|$e.globalInfimum|$e.globalSupremum</p>
+    <p name="r">$f.globalMinimum|$f.globalInfimum|<boolean>$f.globalSupremum[2] = infinity</boolean></p>
+    <p name="q">$b.globalInfimum|$b.globalSupremum|$c.globalMinimum|$c.globalInfimum|$c.globalMaximum|$c.globalSupremum|$d.globalMinimum|$d.globalSupremum</p>
+expect:
+    showsOf:
+        - { name: p, shows: "( \\infty, -\\infty )|( -\\infty, \\infty )|( -\\infty, -\\infty )|( \\infty, \\infty )" }
+        - { name: r, shows: "( 3, 4 )|( 3, 4 )|true" }
+        - { name: q, shows: "( -9, 7.5 )|( -10, 8 )|( 3, 1.5 )|( 3, 1.5 )|( -7, 6.5 )|( -7, 6.5 )|( 10, -2 )|( 9, -1.5 )" }
+```
+
+```yaml case
+principle: VALUES-1.1
+name: of a function through points, as a point and the ends of its domain move
+doenetML: |
+    <mathInput name="a" prefill="-4"/><mathInput name="b" prefill="7"/>
+    <graph><point name="A">(0.7, 5.43)</point><function name="f" through="$A (3,4)" maxima="(5,6)" minima="(-5,6)" domain="[$a,$b)"/><function name="g" through="$A (3,4)" maxima="(5,6)" minima="(-5,6)" domain="($a,$b]"/></graph>
+    <p name="p">$f.globalMaximum|$f.globalInfimum</p><p name="q">$g.globalSupremum|$g.globalMinimum</p>
+expect: { showsOf: [{ name: p, shows: "( -2.15, 7 )|( 7, 2 )" }, { name: q, shows: "( -2.15, 7 )|( 7, 2 )" }] }
+steps:
+    - { do: typeMath, name: a, value: "-2", expect: { showsOf: [{ name: p, shows: "( -2, 6.99 )|( 7, 2 )" }, { name: q, shows: "( -2, 6.99 )|( 7, 2 )" }] } }
+    - { do: typeMath, name: b, value: "4", expect: { showsOf: [{ name: p, shows: "( -2, 6.99 )|( 3, 4 )" }, { name: q, shows: "( -2, 6.99 )|( 3, 4 )" }] } }
+    - { do: drag, name: A, to: [2, 2], expect: { showsOf: [{ name: p, shows: "( -1.5, 7 )|( 2, 2 )" }, { name: q, shows: "( -1.5, 7 )|( 2, 2 )" }] } }
+```
+
+```yaml case
+name: a formula with no bound has an infinite one, and nears one as x grows
+doenetML: |
+    <setup><function name="a">x^3</function><function name="b">x^2</function><function name="c">x^2/(1+x^2)</function><function name="d" domain="(0,infinity)">1/x</function><function name="g" domain="(-2,infinity)">x^4-8x^2+8</function></setup>
+    <p name="pa">$a.globalMinimum[2] $a.globalMaximum[2]|$a.globalInfimum|$a.globalSupremum</p><p name="pb">$b.globalMinimum|$b.globalMaximum[2]|$b.globalInfimum|$b.globalSupremum[2]</p>
+    <p name="pc">$c.globalMinimum|$c.globalMaximum[2]|$c.globalInfimum|$c.globalSupremum[2]</p><p name="pd">$d.globalMinimum[2] $d.globalMaximum[2]|$d.globalInfimum|$d.globalSupremum</p><p name="pg">$g.globalMinimum|$g.globalSupremum</p>
+expect:
+    showsOf:
+        - { name: pa, shows: '＿ ＿|(-\infty, -\infty)|(\infty, \infty)' }
+        - { name: pb, shows: '(0, 0)|＿|(0, 0)|\infty' }
+        - { name: pc, shows: "(0, 0)|＿|(0, 0)|1" }
+        - { name: pd, shows: '＿ ＿|(\infty, 0)|(0, \infty)' }
+        - { name: pg, shows: '(2, -8)|(\infty, \infty)' }
+expectedFailures:
+    js:
+        ref: "#5269"
+        reason: "numbers from a search over a range"
+        fails:
+            - "after the load: pa shows"
+            - "after the load: pb shows"
+            - "after the load: pd shows"
+            - "after the load: pg shows"
+    cells:
+        ref: "#5269"
+        reason: "numbers from a search over a range"
+        fails:
+            - "after the load: pa shows"
+            - "after the load: pb shows"
+            - "after the load: pd shows"
+            - "after the load: pg shows"
+```
+
+```yaml case
+name: at a pole there is no greatest or least value, and the bound is infinite
+doenetML: |
+    <setup><function name="a">1/x</function><function name="b">1/x^2</function><function name="c" domain="[-1,2]">1/x</function></setup>
+    <p name="p">$a.globalMinimum[2] $a.globalMaximum[2]|$a.globalInfimum[2] $a.globalSupremum[2]</p><p name="q">$b.globalMinimum[2] $b.globalMaximum[2]|$b.globalInfimum[2] $b.globalSupremum[2]</p><p name="r">$c.globalMinimum[2] $c.globalMaximum[2]|$c.globalInfimum[2] $c.globalSupremum[2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: '＿ ＿|-\infty \infty' }
+        - { name: q, shows: '＿ ＿|0 \infty' }
+        - { name: r, shows: '＿ ＿|-\infty \infty' }
+expectedFailures:
+    js:
+        ref: "#5269"
+        reason: "large numbers near the pole"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+    cells:
+        ref: "#5269"
+        reason: "large numbers near the pole"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+```
+
+```yaml case
+name: the location and the value of each, and a blank for one there isn't
+doenetML: |
+    <setup><function name="f" domain="[0,4]">3-(x-1)^2</function><function name="g" domain="[0,2)">x^2</function></setup>
+    <p name="p">$f.globalMinimumLocation $f.globalMinimumValue|$f.globalMaximumLocation $f.globalMaximumValue|$f.globalInfimumLocation $f.globalInfimumValue|$f.globalSupremumLocation $f.globalSupremumValue</p>
+    <p name="q">$g.globalMaximumLocation $g.globalMaximumValue|$g.globalSupremumLocation $g.globalSupremumValue</p>
+    <p name="r"><boolean>$g.globalMaximumLocation = $g.globalMaximumValue</boolean> <sum>$g.globalMaximumValue 5</sum></p>
+expect:
+    showsOf: [{ name: p, shows: "4 -6|1 3|4 -6|1 3" }, { name: q, shows: "＿ ＿|2 4" }, { name: r, shows: "false ＿" }]
+    references: [{ ref: $f.globalMinimumLocation, value: 4 }, { ref: $f.globalMinimumValue, value: -6 }]
+expectedFailures:
+    cells:
+        ref: "#5269"
+        reason: "each is an error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - "after the load: $f.globalMinimumLocation is"
+            - "after the load: $f.globalMinimumValue is"
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumValue"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumValue"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalInfimumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalInfimumValue"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalSupremumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalSupremumValue"'
+            - 'after the load: unexpected error doenet-e0106 at "$g.globalMaximumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$g.globalMaximumValue"'
+            - 'after the load: unexpected error doenet-e0106 at "$g.globalSupremumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$g.globalSupremumValue"'
+```
+
+```yaml case
+name: a location and a value become a blank, or stop being one, as a formula changes
+doenetML: |
+    <mathInput name="a" prefill="1"/><setup><function name="f">$a x^2</function></setup>
+    <p name="p">$f.globalMinimumLocation $f.globalMinimumValue|$f.globalMaximumLocation $f.globalMaximumValue</p>
+expect: { showsOf: [{ name: p, shows: "0 0|＿ ＿" }] }
+steps:
+    - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "＿ ＿|0 0" }] } }
+    - { do: typeMath, name: a, value: "2", expect: { showsOf: [{ name: p, shows: "0 0|＿ ＿" }] } }
+expectedFailures:
+    cells:
+        ref: "#5269"
+        reason: "each is an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumValue"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumValue"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumValue"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumValue"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumValue"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumValue"'
+```
+
+```yaml case
+name: the greatest and least values of formulas very flat where they have them
+doenetML: |
+    <setup><function name="a">2-(x-1.0131)^100</function><function name="b">3+(x+pi)^200</function><function name="c" domain="(1,5)">-8+3/(1+exp(-1000sin(3x)))</function></setup>
+    <p name="p">$a.globalMaximum[2]|$b.globalMinimum[2]|$c.globalMaximum[2] $c.globalMinimum[2]</p>
+expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
+```
+
 ## Open items
 
 - **Several intervals as the domain of a function of one variable** (`domain="(0,1) (2,3)"`): not
@@ -869,22 +2607,46 @@ expect:
   A reference to an `<interval>` is stated (function.domain).
 - **`inf` written as an end of a domain**: not stated (open: needs a decision); the cases write
   `infinity`, `∞` or `oo`.
-- **A numerical function (`symbolic="false"`) at a number outside its domain**: not stated (open:
-  needs a decision).
 - **An evaluation with no argument, `$$f()`**: not stated (open: needs a decision).
-- **Where the error of `$$s` in `copy` or `extend` is marked** (`s` not a function being
-  evaluated): it is an error (NAMES-1.3), but whether it is marked at the tag or at the attribute
-  is not stated (open: needs a decision). In
-  `<math name="s">x+1</math><p><math copy="$$s"/></p><p><math extend="$$s"/></p>` the JavaScript
-  core reads each as `$s`, with no diagnostic; the cells core gives an error at the tag for the
-  `copy` and at the attribute for the `extend`. `$$s` written in content is an error at the
-  reference (NAMES-1.3).
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.
-- **A function interpolated through two points with the same `x`** (`through="(3,4) (3,5)"`):
-  not stated. The JavaScript core gives `NaN`, with a warning; the cells core a blank, with none.
-- **A function made from an interpolated function with another variable** (`<function
-  variable="y">$f</function>` of `<function name="f" minima="(3,4)"/>`): not stated. The JavaScript
-  core makes it the same function of `y`; the cells core a blank.
-- **Several inputs or outputs, and `<piecewiseFunction>` itself**: later specs. Derivatives and
-  the function operators have their own specs.
+- **A formula written with `through`, `minima` or the like** (`<function maxima="(5,4)">x^2</function>`):
+  not stated. Both cores make the function from the points and ignore the formula.
+- **The kind of an extremum of `extrema` with nothing before it**, beyond what the cases check: not
+  stated. Both cores may make it the kind that doesn't fit, with a turn added:
+  `extrema="(0,0)" through="(3,5)"` has a maximum at `(0,0)`, and `extrema="(0,0)" minima="(3,-5)"` a
+  minimum. With its height left out before a point of `through`
+  (`extrema="(2,)" through="(5,3)"`) the JavaScript core doesn't load the document (#5229), and the
+  cells core makes it a maximum.
+- **A point of `through` with a coordinate left out** (`through="(0,3) (2,) (5,8)"`): not stated. The
+  JavaScript core makes the function without it, with a warning at the function; the cells core puts
+  a number in its place, with none.
+- **A slope or a coordinate a reader can leave blank, or make something that isn't a number**
+  (`throughSlopes="$mi"`): not stated. While it is, both cores make the function without that slope
+  or that point, but the cells core, with a coordinate that is a blank, makes it a blank everywhere.
+  The JavaScript core gives an info at the function meanwhile, the cells core none.
+- **An `xScale` or a `yScale` that isn't positive**: not stated. The JavaScript core computes with it
+  (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
+- **Extrema that are hard to find by computing the function at many numbers**: which are given is not
+  stated. Both cores give one of the two minima of `(x-0.5)^2(x-0.51)^2`, and neither gives the
+  minimum at -7 of `$$f(x)`, `f` having `minima="(-7,7)" maxima="(120,9)"` (of `f` itself the
+  cells core misses it too, #5227). Of `x^(2/3)`, with its
+  minimum at a corner, the JavaScript core gives none. A global minimum at a corner, or where the
+  formula stops having a value, is only near it: of `sqrt(x)` on `[-1,4]` it is about
+  `(0.0000005, 0.0007)`.
+- **The extrema of a function through points whose domain has an end on one side only**: not stated. Of
+  `minima="(500,1)" maxima="(505,9)" domain="(0,infinity)"` the JavaScript core gives neither, the
+  cells core both.
+- **Which point a global extremum or a bound is when several share the value**, or when the value is
+  reached at one and only neared at another, or is infinite in both directions (`x^2`) or on both
+  sides of a pole: not stated.
+- **A `domain` with more intervals than the function has inputs**: not stated. The JavaScript core uses
+  the first ones, with no diagnostic; on the cells core it is an error at `domain`, and the function
+  is defined everywhere.
+- **A `numInputs` that isn't a whole number from 1**: not stated. `1.5` is 2 on both cores, with no
+  diagnostic. `0` gives the JavaScript core a function of no inputs, and is an error at the attribute on
+  the cells core.
+- **`numInputs` smaller than the number of `variables`, and a `numOutputs` that isn't the formula's**:
+  not stated. With `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the
+  cells core warns at each evaluation; `numOutputs="3"` on `(x,x^2)` adds a blank on the JavaScript
+  core and nothing on the cells core.

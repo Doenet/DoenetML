@@ -743,7 +743,10 @@ impl<'a> Planning<'a> {
     /// else a tuple of a blank.
     pub(super) fn plan_repeat_of_nothing(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Some((sub, _)) = self.rd.body_rows(t, e) else {
-            unreachable!("a repeat has a body template")
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose body could not be built",
+                self.rd.own_row(t, e).component_type.tag()
+            )));
         };
         // Read, so a written `type` is not refused as unread.
         let el = self.rd.own_row(t, e).attr_node(self.rd.dast, "type");
@@ -973,7 +976,10 @@ impl<'a> Planning<'a> {
         cid: ChoiceId,
     ) -> Result<()> {
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
-            unreachable!("a repeat has a body template")
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose body could not be built",
+                self.rd.own_row(t, e).component_type.tag()
+            )));
         };
         crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         // As many as it picks: a literal, or its `numItems`.
@@ -1018,8 +1024,13 @@ impl<'a> Planning<'a> {
         let scope = row.name_scope;
         // `for` as written, or as the repeat a copy rebuilds writes it.
         let el = row.attr_node(self.rd.dast, "for");
+        // A copy of a repeat whose outline was refused (its error is
+        // there) has none: refused too, not planned.
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
-            unreachable!("a repeat has a body template")
+            return Err(Error::Unsupported(format!(
+                "a copy of a <{}> whose body could not be built",
+                row.component_type.tag()
+            )));
         };
         // Items that are content: as many as its item has cases, the
         // item planned as the choice it is (ADR 0144).

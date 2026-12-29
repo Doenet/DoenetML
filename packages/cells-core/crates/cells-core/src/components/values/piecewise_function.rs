@@ -103,6 +103,9 @@ component! {
         // shows its pieces as written, so they change no value of it.
         simplify: Text,
         expand: Bool(false),
+        // The slopes at its through points, which it has none of: the
+        // current core's takes it and changes nothing (#2866).
+        throughSlopes: Entries,
         // Whether a point constrained to it goes to the nearest point of its
         // graph, rather than the one over it.
         nearestPointAsCurve: LiteralFlag,
@@ -195,7 +198,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let hull = wiring.hidden_vector(VecOp::DomainHull { n: n as u8 }, hull_inputs);
         [hull[0], hull[1], hull[2], hull[3]].map(Wire::own)
     };
-    // With no pieces, the graph's range and no samples.
+    // With no pieces, the graph's range and no samples (nor a curve).
     let (xmin, xmax, samples) = if n == 0 {
         let [xmin, xmax] = graph_range(ctx);
         (xmin, xmax, Wire::absent())
@@ -231,7 +234,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         domainMaxClosed: d3,
         xmin,
         xmax,
-        curve: Wire::constant(1.0),
+        // With no pieces it has no curve: nothing for a view to draw, and
+        // no samples to read past its one absent cell.
+        curve: Wire::constant(if n == 0 { 0.0 } else { 1.0 }),
         samples,
         xscale,
         minima: extrema.minima,

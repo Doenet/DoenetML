@@ -732,15 +732,23 @@ fn count_options(by_item: &[f64], n_items: u32) -> f64 {
 struct Analysis<'a> {
     rd: Reader<'a>,
     settled: &'a Settled,
+    /// The selections whose parameters a planner found unusable, which
+    /// draw nothing ([`crate::compile::read::Reader::draws_nothing`]).
+    draws_nothing: &'a HashSet<NodeId>,
     out: Variants,
 }
 
 /// The document's variants, from outlining's elements. Reads (and so
 /// accepts) every `<variantControl>`'s attributes.
-pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
+pub(in crate::compile) fn analyze(
+    dast: &Dast,
+    settled: &Settled,
+    draws_nothing: &HashSet<NodeId>,
+) -> Variants {
     let mut a = Analysis {
         rd: Reader::new(dast, settled),
         settled,
+        draws_nothing,
         out: Variants::default(),
     };
     let t0 = TemplateId::new(0);
@@ -987,8 +995,8 @@ impl<'a> Analysis<'a> {
     }
 
     /// The variant names `variantsToInclude` or `variantsToExclude` of the
-    /// element at `n` lists, between spaces or commas, as the current
-    /// core's (`a, c, d`).
+    /// element at `n` lists, between commas where there is one, else
+    /// between spaces (`a, c, d`; LISTS-1.6).
     fn listed_names(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
         let a = self.rd.dast.attr(n, name)?;
         let text = self.beside_refs(a)?;
@@ -1483,7 +1491,7 @@ impl<'a> Analysis<'a> {
                 ComponentType::from_tag(d.str(n)).and_then(ComponentType::creates_variants),
                 Some(V::Select | V::Sequence | V::Primes | V::Uncounted(_))
             )
-            && self.selects_none(n)
+            && (self.selects_none(n) || self.draws_nothing.contains(&n))
         {
             return Some(self.none_selected(t, e));
         }
@@ -1624,8 +1632,20 @@ impl<'a> Analysis<'a> {
                 });
                 let simple = !written && kids.iter().all(one);
                 let n_comps = kids.iter().filter(|c| matches!(c, Child::Elem(_))).count() as u32;
+                // Items written as text alone are as many as its pieces,
+                // as a list's text splits (#5068).
+                let text_items = (d.children(n).iter())
+                    .all(|&k| d.kind(k) == NodeKind::Text)
+                    .then(|| {
+                        let text: String = d.children(n).iter().map(|&k| d.str(k)).collect();
+                        crate::components::values::list::split_pieces(&text).len() as u32
+                    });
+                let items = match text_items {
+                    Some(k) => Some((k, k)),
+                    None => simple.then_some((n_comps, n_comps)),
+                };
                 let under = self.gather(t, &kids);
-                self.shuffle((t, e), under, simple.then_some((n_comps, n_comps)))
+                self.shuffle((t, e), under, items)
             }
             V::ChoiceInput => {
                 let kids = el.children.clone();
@@ -2488,12 +2508,12 @@ fn unique_order(n: u64, max_index: u64) -> Vec<u64> {
     out
 }
 
-/// The names in `text`, between spaces or commas.
+/// The names in `text`: between commas where there is one, else between
+/// spaces.
 fn split_names(text: &str) -> Vec<String> {
-    text.split(|c: char| c.is_whitespace() || c == ',')
-        .filter(|w| !w.is_empty())
-        .map(str::to_string)
-        .collect()
+    // As a list's text splits (LISTS-1.6): at the commas where there is
+    // one, so a name with a space between commas is one name (#5045).
+    crate::components::values::list::split_pieces(text)
 }
 
 #[cfg(test)]

@@ -66,6 +66,11 @@ Implemented for `<polygon>`, `<polyline>`, `<line>` and `<lineSegment>`
    `x`, a `y` and a `z` cell only. Holding more would need a point's
    coordinates as a variable-width sequence (as a list's entries are)
    rather than named cells; open (#3444).
+   *Amended (#4315):* a point and a vector hold a fourth cell, `x4` (and
+   a vector's `tailX4` and `headX4`), which only its content gives, no
+   attribute naming it, as `(s,t,u,v)` or a list among its coordinates
+   writes it. A point of five or more is still refused. Constraints and
+   drawing read its first two or three, as before.
 
 ## Consequences
 

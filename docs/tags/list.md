@@ -78,17 +78,28 @@ doenetML: |
 expect:
     shows: "[2] 1, 4 4 2"
     diagnostics:
-        - level: warning
-          marks: <numberList name="l"><repeatForSequence length="$n" valueName="v"><number>$v^2</number></repeatForSequence></numberList>
+        - { level: warning, marks: '<numberList name="l"><repeatForSequence length="$n" valueName="v"><number>$v^2</number></repeatForSequence></numberList>' }
+        - { level: info, marks: '$l[2]' }
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
       value: "3"
       expect:
           shows: "[3] 1, 4, 9 4 3"
-          diagnostics:
-              - level: warning
-                marks: <numberList name="l"><repeatForSequence length="$n" valueName="v"><number>$v^2</number></repeatForSequence></numberList>
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$l[2]"'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#5180, #3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$l[2]"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -676,8 +687,8 @@ there is no limit, and a `maxNumber` larger than the entries there are keeps the
 written in a list is cut to its own `maxNumber` before it is joined. `maxNumber` may come from a
 value that can change, such as an input: the list follows it, keeping more entries or fewer, and so
 does an extend of it and what reads it (`numItems`). While that value isn't a number, as when the
-input is blank, the list keeps every entry, with an info at `maxNumber` (DIAGNOSTICS-2.8: the
-attribute is read as not written). A `maxNumber` that isn't a whole number keeps the whole number of
+input is blank, the list keeps every entry (DIAGNOSTICS-2.8: the attribute is read as not written),
+and there is an info at `maxNumber`, at load (DIAGNOSTICS-2.9). A `maxNumber` that isn't a whole number keeps the whole number of
 entries at or below it, and one below 1 keeps none. Whether a `maxNumber` written negative or
 fractional is also a warning is open.
 
@@ -707,6 +718,8 @@ doenetML: |
     <p><list name="l" maxNumber="$n">1 2 3 4</list>|<list extend="$l"/>|$l.numItems</p>
 expect:
     shows: "[2] 1, 2|1, 2|2"
+    diagnostics:
+        - { level: info, marks: maxNumber="$n" }
 steps:
     - do: typeMath
       name: n
@@ -725,19 +738,17 @@ steps:
       value: ""
       expect:
           shows: "[] 1, 2, 3, 4|1, 2, 3, 4|4"
-          diagnostics:
-              - { level: info, marks: maxNumber="$n" }
 expectedFailures:
     js:
         ref: "#4306"
         reason: "with the input blank the list keeps every entry, but with no info"
         fails:
-            - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a warning is decided at load, so there is no info while the input is blank"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 4 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -748,6 +759,8 @@ doenetML: |
     <section extend="$s"/>
 expect:
     shows: "[2] 1, 2|1, 2|1, 2 1, 2|1, 2|1, 2"
+    diagnostics:
+        - { level: info, marks: 'maxNumber="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -757,6 +770,17 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] 1|1|1 1|1|1" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -768,14 +792,14 @@ doenetML: |
     <section extend="$s"/>
 expect:
     shows: "[2] true, true|true, true|true, true true, true|true, true|true, true"
+    diagnostics:
+        - { level: info, marks: maxNumber="$n" }
 steps:
     - do: typeMath
       name: n
       value: ""
       expect:
           shows: "[] true, true, false, true, false, false|true, true, false, true, false, false|true, true, false, true, false, false true, true, false, true, false, false|true, true, false, true, false, false|true, true, false, true, false, false"
-          diagnostics:
-              - { level: info, marks: maxNumber="$n" }
     - do: typeMath
       name: n
       value: "4"
@@ -789,12 +813,12 @@ expectedFailures:
         ref: "#4306"
         reason: "with the input blank the list keeps every entry, but with no info"
         fails:
-            - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a warning is decided at load, so there is no info while the input is blank"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "maxNumber=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case
@@ -805,6 +829,12 @@ doenetML: |
     <p><list extend="$a"/>|<list extend="$b"/>|<list extend="$c"/>|<list extend="$d"/>|<list extend="$e"/></p>
 expect:
     shows: "[2] 1, 2|1, 2|1, 2|1, 2|1, 2 1, 2|1, 2|1, 2|1, 2|1, 2"
+    diagnostics:
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
+        - { level: info, marks: 'maxNumber="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -818,6 +848,17 @@ steps:
       name: n
       value: "5"
       expect: { shows: "[5] 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4, 5 1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3|1, 2, 3, 4, 5" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumber=\"$n\""'
 ```
 
 ```yaml case

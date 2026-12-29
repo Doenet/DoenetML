@@ -1,13 +1,18 @@
 /**
  * The cells core as the cells worker gives it to the prototype's
  * renderers: a document of the core API (`@doenet/doenetml-core`), its
- * flat DAST the core's own view (ADR 0120), as the bridge's interface the
+ * tree the core's own view (ADR 0120) sent as the worker sends it, the
+ * flat DAST (`flatDastTree`), as the bridge's interface the
  * tests drew with: `flatDast()` with its elements by id, and `dispatch`
  * of a renderer action, its updates as `payload`.
  */
 import type { DastRoot } from "@doenet/parser";
 import { loadCore, type DoenetCore } from "../../doenetml-core/src";
 import type { CellsDocument } from "../../doenetml-core/src/cells/document";
+import {
+    flatDastTree,
+    flatDastUpdates,
+} from "../../doenetml-worker/src/cells/flatDast";
 
 let core: DoenetCore;
 
@@ -24,7 +29,7 @@ export async function loadCellsDocument(dast: DastRoot): Promise<any> {
     return Object.assign(doc._bridge!, {
         doc,
         flatDast() {
-            const root = doc.getFlatDast();
+            const root = flatDastTree(doc.getTree());
             const elements: any[] = [];
             for (const [id, e] of Object.entries(root.elements)) {
                 elements[Number(id)] = e;
@@ -33,7 +38,7 @@ export async function loadCellsDocument(dast: DastRoot): Promise<any> {
         },
         dispatch(action: any) {
             const result = doc._rendererAction(action);
-            return { payload: result.diff?.elements ?? {} };
+            return { payload: flatDastUpdates(result.changes) };
         },
     });
 }

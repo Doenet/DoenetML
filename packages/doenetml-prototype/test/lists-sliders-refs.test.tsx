@@ -174,6 +174,29 @@ describe("a slider", () => {
         expect(container.querySelector("label")).toBeNull();
     });
 
+    it("shows its value as the core rounds it, as DoenetViewer does (#2981)", async () => {
+        // `<slider from="-2pi" to="2pi" step="pi/2" displayDigits="3">`
+        // at -pi: DoenetViewer shows the core's valueForDisplay, -3.14,
+        // not the value to six digits.
+        const container = await draw([
+            {
+                name: "slider",
+                props: {
+                    from: -2 * Math.PI,
+                    to: 2 * Math.PI,
+                    step: Math.PI / 2,
+                    value: -Math.PI,
+                    valueForDisplay: -3.14,
+                    label: "a",
+                    labelHasLatex: false,
+                    showValue: true,
+                },
+            },
+        ]);
+        expect(container.textContent).toContain("a = -3.14");
+        expect(container.textContent).not.toContain("3.14159");
+    });
+
     it("spans its ticks over a finite width, over a huge range too", async () => {
         // `to="1e308"`: the width was Infinity (React: an invalid width; the
         // crash audit).

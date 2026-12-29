@@ -29,7 +29,8 @@ empty solution, and the warnings. A result reads from a paragraph showing the pr
 ### parsons.blocks: the blocks are written in a correct order, and a `distractor` belongs in no solution
 
 **Statement.** A `<parsons>` holds `<block>`s, the pieces the reader arranges, written in a correct
-order. A block's content is any inline content; `$b.text` is it as text. A block with `distractor`
+order. A block's content is any inline content; `$b`, a bare reference to a block, shows that content
+again, with no diagnostic, and `$b.text` is it as text. A block with `distractor`
 belongs in no solution. Blocks inside an `<anyOrder>` must be placed together, in any order among
 themselves; a distractor in an `<anyOrder>` is an ordinary distractor. A block's `indent` is its
 correct indentation level, an integer from 0, `0` unless written. `$p.numBlocks` counts the blocks,
@@ -58,13 +59,6 @@ doenetML: |
     </parsons>
     <p name="q">$p.numBlocks $p.numBlocksNeeded</p>
 expect: { showsOf: [{ name: q, shows: "3 3" }] }
-expectedFailures:
-    cells:
-        ref: "#4925"
-        reason: "blocks a repeat makes are not blocks of the problem"
-        fails:
-            - "after the load: q shows"
-            - "after the load: unexpected warning doenet-w0255"
 ```
 
 ```yaml case
@@ -77,13 +71,19 @@ doenetML: |
     </parsons>
     <p name="q">$p.numBlocks $p.numBlocksNeeded</p>
 expect: { showsOf: [{ name: q, shows: "11 11" }] }
+```
+
+```yaml case
+name: a bare reference to a block shows its content
+doenetML: |
+    <parsons name="a" shuffle="false"><label>a</label><block name="b">x = <number>3</number></block><block>q</block></parsons><p name="p">$b|$b.text</p>
+expect: { showsOf: [{ name: p, shows: "x = 3|x = 3" }] }
 expectedFailures:
-    cells:
-        ref: "#4926"
-        reason: "a problem of more than ten blocks is refused"
+    js:
+        ref: "#5244"
+        reason: "a warning at the reference, that a block must be in a parsons"
         fails:
-            - "after the load: q shows"
-            - "after the load: unexpected error cells-unsupported"
+            - 'after the load: unexpected warning doenet-w0259 at "$b"'
 ```
 
 ## The order
@@ -92,7 +92,8 @@ expectedFailures:
 
 **Statement.** The blocks start in a column of their own, in an order drawn from the variant
 (CHOICES-1.1): the same in the same variant and at a reload (CHOICES-1.6, SAVING-2.1). With
-`shuffle="false"` they start in the order written.
+`shuffle="false"` they start in the order written. `$p.initialOrder` is the order they start in, each by
+its place in the order written, from 1.
 
 The orders are counted among the document's combinations, as those of a `<shuffle>` are (CHOICES-2.10): a
 document whose only selection is a problem of three blocks has six variants, one for each order its blocks
@@ -149,6 +150,37 @@ expectedFailures:
             - 'after step 1 (load): the document has 1 variants'
 ```
 
+```yaml case
+name: initialOrder is the order the blocks start in
+doenetML: |
+    <parsons name="a" shuffle="false"><label>a</label><block>o</block><block>q</block><block>r</block></parsons><p name="p">$a.initialOrder; $a.initialOrder[2]</p>
+expect: { showsOf: [{ name: p, shows: "1, 2, 3; 2" }] }
+expectedFailures:
+    js:
+        ref: "#5244"
+        reason: "no property initialOrder"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$a.initialOrder"'
+            - 'after the load: unexpected error doenet-e0106 at "$a.initialOrder[2]"'
+```
+
+```yaml case
+name: a shuffled problem's initialOrder is each block once, the same at a reload
+doenetML: |
+    <parsons name="a"><label>a</label><block>o</block><block>q</block></parsons><p name="p">$a.initialOrder</p>
+variants: [1, 2]
+expect: { showsOf: [{ name: p, shows: "«o»" }] }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "«o»" }] } }
+expectedFailures:
+    js:
+        ref: "#5244"
+        reason: "no property initialOrder"
+        fails:
+            - 'unexpected error doenet-e0106 at "$a.initialOrder"'
+```
+
 ## What the reader does
 
 ### parsons.reader: the reader moves blocks into a solution column, places them in rows, and indents them
@@ -188,7 +220,8 @@ belongs in the solution is never correct. `$p.solutionTooShort` and `$p.solution
 the solution column holds fewer or more blocks than `numBlocksNeeded`.
 
 An `<answer>` awarding credit when `$p.correct` is true grades the problem; its credit is that of
-its last submission (ANSWERS-1.1), and a reload keeps it (SAVING-2.1).
+its last submission (ANSWERS-1.1), and a reload keeps it (SAVING-2.1). Its `submittedResponses` for an
+empty solution column is a blank.
 
 ```yaml case
 name: an answer submitted with an empty solution earns no credit, and keeps it at a reload
@@ -222,6 +255,28 @@ expect:
 
 Beyond an empty solution, no case checks this yet (`a step for <parsons>`).
 
+```yaml case
+name: an answer's submittedResponses for an empty solution column is a blank
+doenetML: |
+    <answer name="ans"><parsons name="a"><label>a</label><block>o</block><block>q</block></parsons><award><when>$a.correct</when></award></answer><p name="p">[$ans.submittedResponses] $ans.numSubmissions</p>
+expect: { showsOf: [{ name: p, shows: "[] 0" }] }
+steps:
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "[＿] 1" }] } }
+expectedFailures:
+    js:
+        ref: "#5244"
+        reason: "nothing, not a blank"
+        fails:
+            - "after step 1 (submit): p shows"
+    cells:
+        ref: "#5244"
+        reason: "a parsons inside an answer is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><parsons name=\"a\"><label>a</label><block>o</block><block>q</block></parsons><award><when>$a.correct</when></award></answer>"'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
+```
+
 ### parsons.partial-credit: the longest run of blocks in a right order, over the blocks needed
 
 **Statement.** `$p.partialCredit` is a number from 0 to 1: the length of the longest run of blocks
@@ -254,8 +309,10 @@ No case checks this yet beyond an answer's submission (`parsons.correct`): no st
 `layout`, `vertical` or `horizontal`, `vertical` unless written; `horizontalAlign`, how each block's
 content is aligned, `left`, `center` or `right`, `left` unless written; and `maxIndent`, the deepest
 indentation the reader can give a block, one more than the largest `indent` written unless written
-itself. `layout` and `horizontalAlign` are read in any letter case and are lowercase. `label` is its
-`<label>`.
+itself. A `maxIndent` that isn't whole is rounded (`2.5` is 3), with no diagnostic, `0` means the
+reader can't indent, and a negative one is an error at the attribute, read as not written
+(DIAGNOSTICS-2.8). A problem has no `creditAchieved`: the answer that grades it does. `layout` and
+`horizontalAlign` are read in any letter case and are lowercase. `label` is its `<label>`.
 
 ```yaml case
 name: the properties of a problem, written and by default
@@ -283,28 +340,62 @@ expect:
         - { name: r, shows: "true horizontal right false 4|false 1" }
 ```
 
+```yaml case
+name: maxIndent is rounded to a whole number, 0 means no indenting, and a negative one is an error
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <parsons name="a" maxIndent="2.5"><label>a</label><block>o</block><block>q</block></parsons>
+    <parsons name="b" maxIndent="0"><label>a</label><block>o</block><block>q</block></parsons>
+    <parsons name="c" maxIndent="-1"><label>a</label><block>o</block><block>q</block></parsons>
+    <p name="p">$a.maxIndent $b.maxIndent $c.maxIndent</p>
+expect: { showsOf: [{ name: p, shows: "3 0 1" }], diagnostics: [{ level: error, marks: 'maxIndent="-1"' }] }
+expectedFailures:
+    js:
+        ref: "#5244, #5234"
+        reason: "a maxIndent of 0 is 1, and there is no error at a negative one"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "maxIndent=\"-1\""'
+    cells:
+        ref: "#5244, #5234"
+        reason: "a maxIndent of 0 or 2.5 is 1, and there is no error at a negative one"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "maxIndent=\"-1\""'
+```
+
+```yaml case
+name: a problem has no creditAchieved
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <parsons name="a"><label>a</label><block>o</block><block>q</block></parsons><p name="p">[$a.creditAchieved]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $a.creditAchieved }] }
+```
+
 ## Warnings
 
-### parsons.diagnostics: a problem the reader can't solve or can't tell apart, and a misplaced part, are warnings
+### parsons.diagnostics: a problem the reader can't solve or can't tell apart, and a misplaced part, are warnings, and an `indent` the reader can't give an error
 
-**Statement.** Each of these is a warning (DIAGNOSTICS-2.1):
+**Statement.** A block's `indent` larger than `maxIndent`, which no reader can give it, is an error at
+`indent` (DIAGNOSTICS-2.8). Each of these is a warning (DIAGNOSTICS-2.1), at the block, the
+`<anyOrder>` or the child it is about, and not at the problem unless it is about the whole of it:
 
 - a problem with no block that belongs in the solution, or only one, at the problem: it can't be
   solved, or there is nothing to order;
 - a horizontal problem with a block that writes `indent`, at the problem: the indentation is
   ignored;
 - a `<block>` outside a `<parsons>`, or outside an `<anyOrder>` in one, at the block;
-- a child a `<parsons>` doesn't take (a `<p>`), at the problem;
-- a block whose `indent` is past `maxIndent`, which no reader can give it;
+- a child a `<parsons>` doesn't take (a `<p>`), at the child;
 - an empty block;
-- two blocks with the same content, which a reader can't tell apart. Two such blocks side by side
-  in one `<anyOrder>` are no warning: they are interchangeable;
+- two blocks with the same content, which a reader can't tell apart, at the later one. Two such blocks
+  side by side in one `<anyOrder>` are no warning: they are interchangeable;
 - a block of more than 40 characters in a horizontal problem;
 - an `<anyOrder>` with fewer than two blocks that belong in the solution, and an `<anyOrder>`
-  inside another;
-- a distractor in an `<anyOrder>`.
+  inside another, at the inner one;
+- a distractor in an `<anyOrder>`, at the distractor.
 
-Where the last six are marked is an open item.
+A problem with no label and no short description gets the accessibility diagnostic of
+DIAGNOSTICS-1.3.
 
 ```yaml case
 name: no needed block, one, indents in a horizontal problem, and a block outside a problem are warnings
@@ -329,42 +420,103 @@ expect:
 ```
 
 ```yaml case
-name: a child a problem doesn't take is a warning at the problem
+name: a warning about one block or one anyOrder is at it
 doenetML: |
-    <parsons><shortDescription>a</shortDescription><block>a</block><p>x</p><block>b</block></parsons>
+    <parsons><shortDescription>a</shortDescription><block>a</block><block></block><block>b</block></parsons>
+    <parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>
+    <parsons><shortDescription>c</shortDescription><block>f</block><anyOrder><block>g</block><block>h</block><anyOrder><block>i</block><block>j</block></anyOrder></anyOrder></parsons>
+    <parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>
+    <parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>
 expect:
     diagnostics:
-        - level: warning
-          marks: "<parsons><shortDescription>a</shortDescription><block>a</block><p>x</p><block>b</block></parsons>"
-          code: doenet-w0107
+        - { level: warning, marks: <block></block> }
+        - { level: warning, marks: <anyOrder><block>e</block></anyOrder> }
+        - { level: warning, marks: <anyOrder><block>i</block><block>j</block></anyOrder> }
+        - { level: warning, marks: <block distractor>n</block> }
+        - { level: warning, marks: <p>x</p> }
+expectedFailures:
+    js:
+        ref: "#5243"
+        reason: "the warnings are at the problem, or at the outer <anyOrder>"
+        fails:
+            - 'after the load: no warning at "<block></block>"'
+            - 'after the load: no warning at "<anyOrder><block>e</block></anyOrder>"'
+            - 'after the load: no warning at "<anyOrder><block>i</block><block>j</block></anyOrder>"'
+            - 'after the load: no warning at "<block distractor>n</block>"'
+            - 'after the load: no warning at "<p>x</p>"'
+            - 'after the load: unexpected warning doenet-w0258 at "<anyOrder><block>g</block><block>h</block><anyOrder><block>i</block><block>j</block></anyOrder></anyOrder>"'
+            - 'after the load: unexpected warning doenet-w0264 at "<parsons><shortDescription>a</shortDescription><block>a</block><block></block><block>b</block></parsons>"'
+            - 'after the load: unexpected warning doenet-w0262 at "<parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>"'
+            - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
+    cells:
+        ref: "#5243, #4928"
+        reason: "the warnings are at the problem, and there is none for a child a parsons doesn't take"
+        fails:
+            - 'after the load: no warning at "<anyOrder><block>e</block></anyOrder>"'
+            - 'after the load: no warning at "<anyOrder><block>i</block><block>j</block></anyOrder>"'
+            - 'after the load: no warning at "<block distractor>n</block>"'
+            - 'after the load: no warning at "<p>x</p>"'
+            - 'after the load: unexpected warning doenet-w0262 at "<parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>"'
+            - 'after the load: unexpected warning doenet-w0258 at "<parsons><shortDescription>c</shortDescription><block>f</block><anyOrder><block>g</block><block>h</block><anyOrder><block>i</block><block>j</block></anyOrder></anyOrder></parsons>"'
+            - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
+```
+
+```yaml case
+name: a long block of a horizontal problem is a warning at it, and two with the same content one at the later
+doenetML: |
+    <parsons layout="horizontal"><shortDescription>f</shortDescription><block>o</block><block>a block of more than forty characters, this one</block></parsons>
+    <parsons><shortDescription>g</shortDescription><block>o</block><block name="b2">o</block><block>q</block></parsons>
+expect:
+    diagnostics:
+        - { level: warning, marks: "<block>a block of more than forty characters, this one</block>" }
+        - { level: warning, marks: '<block name="b2">o</block>' }
+expectedFailures:
+    js:
+        ref: "#5243"
+        reason: "the warnings are at the problem, or at the outer <anyOrder>"
+        fails:
+            - 'after the load: no warning at "<block>a block of more than forty characters, this one</block>"'
+            - 'after the load: no warning at "<block name=\"b2\">o</block>"'
+            - 'after the load: unexpected warning doenet-w0261 at "<parsons layout=\"horizontal\"><shortDescription>f</shortDescription><block>o</block><block>a block of more than forty characters, this one</block></parsons>"'
+            - 'after the load: unexpected warning doenet-w0265 at "<parsons><shortDescription>g</shortDescription><block>o</block><block name=\"b2\">o</block><block>q</block></parsons>"'
+    cells:
+        ref: "#4928"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<block>a block of more than forty characters, this one</block>"'
+            - 'after the load: no warning at "<block name=\"b2\">o</block>"'
+```
+
+```yaml case
+name: an indent larger than maxIndent is an error at indent
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <parsons name="p" maxIndent="1"><shortDescription>f</shortDescription><block>o</block><block name="b" indent="2">q</block></parsons><p name="q">$b.indent</p>
+expect:
+    showsOf: [{ name: q, shows: "0" }]
+    diagnostics: [{ level: error, marks: 'indent="2"' }]
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the problem"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "indent=\"2\""'
+            - 'after the load: unexpected warning doenet-w0257 at "<parsons name=\"p\" maxIndent=\"1\"><shortDescription>f</shortDescription><block>o</block><block name=\"b\" indent=\"2\">q</block></parsons>"'
+    cells:
+        ref: "#5234, #4928"
+        reason: "no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "indent=\"2\""'
 ```
 
 ## Open items
 
-- **Where the warnings about one block or one `<anyOrder>` are marked**: not stated. The JavaScript
-  core marks the whole problem for each. The cells core marks an empty block at the block, a nested
-  `<anyOrder>` at the problem (the JavaScript core at the outer `<anyOrder>`), and gives no warning
-  for an `indent` past `maxIndent`, for two blocks with the same content, or for a long block in a
-  horizontal problem (#4928). A distractor in an `<anyOrder>` and an `<anyOrder>` of one block are
-  marked at the problem on both. No case checks these six.
-- **A problem with no short description and no label**: not stated. DIAGNOSTICS-1.3 doesn't list a
-  `<parsons>`. The JavaScript core reports one (`doenet-a0003`, at `<parsons`), the cells core
-  doesn't.
-- **A `maxIndent` that isn't a whole number of at least 1**: not stated. Both cores read
-  `maxIndent="0"` as 1, with no diagnostic; `maxIndent="2.5"` is 3 on the JavaScript core and 1 on
-  the cells core.
-- **The order the blocks start in, as a property**: not stated. The cells core has
-  `$p.initialOrder`, the JavaScript core no such property (an error).
-- **A bare reference to a problem, `$p`, or to a block, `$b`**: not stated. The JavaScript core
-  shows a problem's blocks, and a block of `x = <number>3</number>` as `3`; the cells core shows an
-  error for both.
 - **What `shows` reads of the problem itself**: not stated. The JavaScript core reads its blocks in
   the order written, whatever order they start in; the cells core reads nothing.
-- **A credit of its own**: not stated. A problem is graded by an answer; `$p.creditAchieved` is no
-  property on the JavaScript core (an error) and blank on the cells core.
-- **An answer's `submittedResponses` for a problem**: not stated. The JavaScript core records the
-  solution column at a submission, which shows as nothing when it is empty; the cells core shows a
-  blank.
 - **What a host receives as the reader arranges** (the arrangement, with the answer it is in): not
   checked; no case reads the events a host receives.
 - **An arrangement no renderer sends** (a block twice, a place out of range, rows and indents of

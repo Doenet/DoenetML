@@ -1157,6 +1157,25 @@ impl<'a> SourceReader<'a> {
                 if a == ROOT_SCOPE {
                     break;
                 }
+                // Out of a copy, from DoenetML its referent's source writes
+                // and the copy doesn't hold: on from where that is written
+                // (#4953).
+                if let Some(m) = m
+                    && let Some(&(ot, oe)) = self.settled.copy_written_from.get(&(t, a))
+                    && !moved_from.contains(&(ot, oe))
+                {
+                    let own = tpl.elems[a.index()].node;
+                    let orig = self.outlined(ot).elems[oe.index()].node;
+                    if orig != NodeId::NONE
+                        && self.dast.holds(orig, m)
+                        && (own == NodeId::NONE || !self.dast.holds(own, m))
+                    {
+                        moved_from.push((ot, oe));
+                        (t, from) = (ot, self.outlined(ot).elems[oe.index()].name_scope);
+                        moved = true;
+                        continue 'up;
+                    }
+                }
                 // Out of what is outlined again: on from where it is
                 // written.
                 // Each once: an element outlined again from itself (a
@@ -1720,7 +1739,10 @@ impl<'a> SourceReader<'a> {
                     self.info_index_from_input(ar, t, r, m);
                 }
                 self.check_grid_address(ar, t, r, m);
-                if self.check_coord_index(ar, t, r, m) || self.check_point_index(ar, t, r, m) {
+                if self.check_coord_index(ar, t, r, m)
+                    || self.check_point_index(ar, t, r, m)
+                    || self.check_shape_point_coord(ar, t, r, m)
+                {
                     return Ok(self.nothing(ar, m));
                 }
                 let past_one = |ip: &IndexPlan| ip.constant_value().is_some_and(|k| k > 1);
@@ -2388,6 +2410,33 @@ impl<'a> SourceReader<'a> {
             return Err(Error::PathTooDeep(display.to_string()));
         }
         Ok(Some(IndexPlan::constant(k)))
+    }
+
+    /// The coordinate the parts after part `i`, a point, name: `.x` alone,
+    /// or the point's `coords` or `xs` and then `.x`
+    /// (`$pg.vertices[3].coords.x`, NAMES-1.3, #4417). Too deep
+    /// otherwise.
+    #[allow(clippy::too_many_arguments)]
+    fn coord_after(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        names: &[StrId],
+        parts: &[crate::dast::PathPart],
+        i: usize,
+        display: &dyn std::fmt::Display,
+    ) -> Result<Option<IndexPlan>> {
+        let d = self.dast;
+        match parts.len() - i {
+            2 => self.point_part(ar, t, scope, names[i + 1], parts[i + 1], display),
+            3 if matches!(d.strings.get(names[i + 1]).trim(), "coords" | "xs")
+                && d.part_indices(parts[i + 1]).next().is_none() =>
+            {
+                self.point_part(ar, t, scope, names[i + 2], parts[i + 2], display)
+            }
+            _ => Err(Error::PathTooDeep(display.to_string())),
+        }
     }
 
     /// A permanent info at reference `m`, planned as `r` from template
@@ -3678,6 +3727,36 @@ impl<'a> SourceReader<'a> {
             .checked_sub(1)?;
         let rt = self.template_up(t, plan.hops);
         let row = &self.outlined(rt).elems[e.index()];
+        // A sort's or a shuffle's entry: its row, whose flags are the
+        // operand's its order puts there (#4430, #2982).
+        if row.component_type.resolve_prop("componentOrder").is_some() {
+            if !["fixed", "fixLocation", "draggable"]
+                .iter()
+                .any(|f| f.eq_ignore_ascii_case(name))
+            {
+                return None;
+            }
+            // The rows' type is its operands', read as the build reads
+            // the prop on a row, by its name.
+            if !self.orders_single_operands(ar, rt, e) {
+                return None;
+            }
+            let prop = RefProp::named(self.sorted_rows_type(ar, rt, e)?, name)?;
+            let mut steps = plan.steps.clone();
+            steps.push(Step::Item(
+                Collection::Items,
+                IndexPlan::constant(i64::try_from(k).ok()? + 1),
+            ));
+            return Some(ar.push_ref(RefPlan {
+                then: None,
+                hops: plan.hops,
+                steps,
+                prop: Some(prop),
+                entries: Vec::new(),
+                display: plan.display.clone(),
+                node: m,
+            }));
+        }
         if row.extend.is_some()
             || row.cloned
             || row.node == NodeId::NONE
@@ -3775,6 +3854,136 @@ impl<'a> SourceReader<'a> {
                 Some(ar.push_ref(plan))
             }
         }
+    }
+
+    /// The type of the rows of sort or shuffle `e` of template `t`: its
+    /// operands' where one type of component, else its entries'.
+    pub(crate) fn sorted_rows_type(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        use crate::compile::api::ValueKind as K;
+        use crate::components::EntryKind;
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        // As the sort's mode decides its entries (`sort::mode_of`).
+        let kind = match self
+            .operands_type(ar, t, e)
+            .and_then(|o| crate::components::PropType::Is(o).value_kind())
+        {
+            Some(K::Number) => EntryKind::Number,
+            Some(K::Text) => EntryKind::Text,
+            Some(K::Boolean) => EntryKind::Boolean,
+            Some(K::Point) => EntryKind::Point,
+            Some(K::Math) => EntryKind::Math,
+            _ => return crate::components::ListShape::new(ty, None).entry_row(),
+        };
+        Some(crate::components::entry_row_type(kind))
+    }
+
+    /// Whether every operand written in sort or shuffle `e` of template
+    /// `t` is one entry: a component written there or named whole, none a
+    /// list, or an entry of a list by a literal index (`$l[1]`), as the
+    /// build makes each row's flags its operand's (`operand_flags`).
+    pub(crate) fn orders_single_operands(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+        let d = self.dast;
+        let row = self.outlined(t).elems[e.index()].clone();
+        if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
+            return false;
+        }
+        let mut any = false;
+        for &n in d.children(row.node) {
+            let one = match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => continue,
+                NodeKind::Element => ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                    ty.entry_row().is_none() && !ty.plays(Role::Group) && !ty.lists_items()
+                }),
+                NodeKind::Macro => {
+                    let Ok(q) = self.plan_ref_naming(ar, t, row.name_scope, n) else {
+                        return false;
+                    };
+                    let plan = &ar.refs[q.index()];
+                    let entry = match (&plan.entries[..], plan.steps.last()) {
+                        ([one], _) => {
+                            plan.then.is_none()
+                                && one.index.constant_value().is_some()
+                                && matches!(
+                                    plan.prop.as_ref().map(|rp| rp.sel),
+                                    Some(PropSel::At(PropAt::List))
+                                )
+                        }
+                        ([], Some(Step::Item(Collection::Items, ip))) => {
+                            plan.prop.is_none() && ip.constant_value().is_some()
+                        }
+                        _ => false,
+                    };
+                    entry || self.one_component(ar, t, q).is_some() || self.lists_written(ar, t, q)
+                }
+                _ => false,
+            };
+            if !one {
+                return false;
+            }
+            any = true;
+        }
+        any
+    }
+
+    /// Whether plan `q` of template `t` names a list whole whose entries
+    /// are components written in it, none a reference.
+    fn lists_written(&self, ar: &Arenas, t: TemplateId, q: RefId) -> bool {
+        let d = self.dast;
+        let plan = &ar.refs[q.index()];
+        let (None, [], None, Some(&Step::Elem(e))) =
+            (&plan.prop, &plan.entries[..], &plan.then, plan.steps.last())
+        else {
+            return false;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let row = &self.outlined(self.template_up(t, plan.hops)).elems[e.index()];
+        if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
+            return false;
+        }
+        let ty = row.component_type;
+        (crate::components::values::list::holds_sources(ty)
+            || crate::components::values::list::is_list(ty))
+            && d.children(row.node).iter().all(|&n| match d.kind(n) {
+                NodeKind::Text => d.str(n).trim().is_empty(),
+                NodeKind::Element => true,
+                _ => false,
+            })
+    }
+
+    /// The one type of the operands written in sort or shuffle `e` of
+    /// template `t`, components written there or named whole by
+    /// references, none a list. None where they differ or are entries or
+    /// values written as text.
+    fn operands_type(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        let d = self.dast;
+        let row = self.outlined(t).elems[e.index()].clone();
+        if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
+            return None;
+        }
+        let mut ty = None;
+        for &n in d.children(row.node) {
+            let one = match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => continue,
+                NodeKind::Element => ComponentType::from_tag(d.str(n))?,
+                NodeKind::Macro => {
+                    let q = self.plan_ref_naming(ar, t, row.name_scope, n).ok()?;
+                    self.one_component(ar, t, q)?
+                }
+                _ => return None,
+            };
+            if ty.is_some_and(|ty| ty != one) {
+                return None;
+            }
+            ty = Some(one);
+        }
+        ty
     }
 
     /// The type of the one component plan `q` of template `t` names whole,
@@ -5485,6 +5694,14 @@ impl<'a> SourceReader<'a> {
                             let sel = sel.filter(|_| {
                                 self.entries_as_written(ar, cur_t, e, name) != Some(None)
                             });
+                            // A shape made as a copy of one of its kind
+                            // (`<polygon extend="$rectangle"/>`) has the props
+                            // of its own tag only: no author-visible prop
+                            // its tag lacks (#5109).
+                            let sel = sel.filter(|_| {
+                                component_type.def().list.is_none()
+                                    || self.tag_has_prop(cur_t, e, component_type, name)
+                            });
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).
@@ -5578,8 +5795,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(&next)) if i + 2 == parts.len() => {
-                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
+                                    (None, Some(_)) => {
+                                        self.coord_after(ar, t, scope, names, &parts, i, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -5669,8 +5886,8 @@ impl<'a> SourceReader<'a> {
                                     (Some(expr), None) => {
                                         Some(self.plan_entry_index(ar, t, scope, expr, display)?)
                                     }
-                                    (None, Some(&next)) if i + 2 == parts.len() => {
-                                        self.point_part(ar, t, scope, names[i + 1], next, &display)?
+                                    (None, Some(_)) => {
+                                        self.coord_after(ar, t, scope, names, &parts, i, &display)?
                                     }
                                     (None, None) => None,
                                     _ => return Err(Error::PathTooDeep(display.to_string())),
@@ -7179,6 +7396,18 @@ impl<'a> SourceReader<'a> {
                     // A component with no value and no entries. A group of
                     // one passes the index to it (NAMES-1.3), and a
                     // collect or a repeat has items.
+                    // A `<list>` read before it settles as a typed list
+                    // (an extend planned while outlining, `<repeat
+                    // extend="$l[2]"/>`) names an entry, a value: the tag
+                    // made from it says so (COPIES-2.4, #4992).
+                    _ if crate::components::values::list::is_list(
+                        self.outlined(cur_t).elems[e.index()].component_type,
+                    ) =>
+                    {
+                        return Err(Error::Unsupported(format!(
+                            "'${display}': an entry of a <list> read before its type is settled"
+                        )));
+                    }
                     _ if {
                         let ty = self.outlined(cur_t).elems[e.index()].component_type;
                         ty.default_sel().is_none()
@@ -8597,6 +8826,69 @@ impl<'a> SourceReader<'a> {
         Some(entries.len()).filter(|&n| crate::components::values::math::holds_entries(n))
     }
 
+    /// The variables of function element `e` of template `t`, by name,
+    /// where its DoenetML writes them (#2998): a `<function>`'s or a
+    /// `<derivative>`'s literal `variables`, else, where it writes none
+    /// and holds one name alone, that function's, followed. None where a
+    /// reference, a value or nothing written decides them.
+    pub(in crate::compile) fn written_function_variables(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<String>> {
+        let (mut t, mut e) = (t, e);
+        let d = self.dast;
+        // A chain longer than this is a cycle.
+        for _ in 0..16 {
+            let el = self.elem(t, e);
+            let node = el.node;
+            // A function of a formula, which holds its variables.
+            if node == NodeId::NONE
+                || el.cloned
+                || el.component_type.prop_index("variablesExpr").is_none()
+            {
+                return None;
+            }
+            let written = |name: &str| d.attr_peek(node, name);
+            if ["extend", "copy", "copyWithState"]
+                .iter()
+                .any(|a| written(a).is_some())
+            {
+                return None;
+            }
+            if let Some(a) = written("variables").or(written("variable")) {
+                let names: Vec<String> = self
+                    .attr_text(a)?
+                    .split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                return (!names.is_empty()).then_some(names);
+            }
+            if written("numInputs").is_some() {
+                return None;
+            }
+            let mut content = d
+                .children(node)
+                .iter()
+                .copied()
+                .filter(|&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty());
+            let (Some(m), None) = (content.next(), content.next()) else {
+                return None;
+            };
+            let &[name] = d.macro_path(m) else {
+                return None;
+            };
+            if d.macro_has_index(m) || d.is_function_macro(m) {
+                return None;
+            }
+            let (hops, x) = self.lookup(t, e, name).ok()??;
+            t = self.template_up(t, hops);
+            e = x;
+        }
+        None
+    }
+
     /// Whether element `e` of template `t` is a `<math>` written as a
     /// vector of two entries in angle brackets, `⟨1,2⟩`: one expression,
     /// its entries read inside it (#4400).
@@ -9313,6 +9605,17 @@ impl<'a> SourceReader<'a> {
                 if !plain || n == 0 {
                     return false;
                 }
+            } else if ty.tag() == "sequence"
+                && matches!(el.body, Body::Plain)
+                && el.extend.is_none()
+                && !el.cloned
+            {
+                // A sequence of literal parameters: its values, of no hide
+                // of their own and hidden with it, as a list's words are.
+                let Some(n) = self.literal_sequence_count(el) else {
+                    return false;
+                };
+                out.extend(std::iter::repeat_n(WrittenEntry::TextOf(x), n as usize));
             } else if group || list {
                 // What an extend brings is as many entries as this doesn't
                 // read.
@@ -11819,6 +12122,22 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The tag element `e` of template `t` is written with.
+    /// Whether element `e`, of type `ty`, has the prop `name` names by the
+    /// type its tag is written as: a `<polygon>` made as a copy of a
+    /// rectangle has a polygon's props, not its source's.
+    fn tag_has_prop(&self, t: TemplateId, e: ElemId, ty: ComponentType, name: &str) -> bool {
+        let node = self.outlined(t).elems[e.index()].node;
+        if node == NodeId::NONE || self.dast.kind(node) != NodeKind::Element {
+            return true;
+        }
+        match ComponentType::from_tag(self.dast.str(node)) {
+            Some(tag) if tag != ty && crate::components::types::is_a(ty, tag) => {
+                tag.named_prop(name).is_some()
+            }
+            _ => true,
+        }
+    }
+
     pub(in crate::compile) fn written_tag(&self, t: TemplateId, e: ElemId) -> String {
         let el = &self.outlined(t).elems[e.index()];
         let d = self.dast;
@@ -12962,6 +13281,51 @@ impl SourceReader<'_> {
     /// (`$pg.vertices[4]` of a polygon of three written vertices, or
     /// `$l.points[3]` of a line's two) names nothing in any state: an
     /// error where it is written (DIAGNOSTICS-2.7, #3075).
+    /// A literal index past the two coordinates of a point of a shape's
+    /// points or vertices (`$l.points[1][3]`, `$pg.vertices[1].xs[3]`),
+    /// each two cells wide (ADR 0041), names nothing in any state: an
+    /// error where it is written (DIAGNOSTICS-2.7, #3075). Not a
+    /// coordinate by name (`.z`).
+    fn check_shape_point_coord(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
+        let plan = &ar.refs[p.index()];
+        let (Some(rp), [entry]) = (plan.prop, &plan.entries[..]) else {
+            return false;
+        };
+        // Its latex or its text after it (`.xs[3].latex`) too.
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        // One point of a table's points (`$l.points[1]`) or of the type's
+        // given list (`$pg.vertices[1]`), where its DoenetML writes every
+        // point of two coordinates: one may have three (`vertices="$F
+        // (1,2,3)"`).
+        let shape_point = match rp.sel {
+            PropSel::Parts {
+                len: 2,
+                list: false,
+                ..
+            } => rp
+                .of
+                .list()
+                .is_some_and(|l| matches!(l.points, crate::components::ListPoints::Table(_))),
+            PropSel::At(PropAt::Item(_)) => rp.of.list_width() == 2,
+            _ => false,
+        };
+        let rt = self.template_up(t, plan.hops);
+        let point = shape_point
+            && matches!(plan.steps.last(), Some(&Step::Elem(e))
+                if self.elem(rt, e).component_type == rp.of
+                    && self.written_given_dims(rt, e) == Some(2));
+        let written = self.dast.macro_written(m);
+        // An index after the point's, or after its `xs`.
+        let indexed = written.matches('[').count() > 1;
+        if point && indexed && entry.index.constant_value().is_some_and(|k| k > 2) {
+            ar.error_at(m, &Error::IndexPastEnd(written));
+            return true;
+        }
+        false
+    }
+
     fn check_point_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) -> bool {
         let plan = &ar.refs[p.index()];
         let Some(rp) = plan.prop else {
@@ -13013,6 +13377,61 @@ impl SourceReader<'_> {
     /// them, up to its type's most; `None` when the source doesn't fix it
     /// (a reference among them, an extend), or the type makes points of
     /// its own (a triangle's defaults, a rectangle's corners).
+    /// The coordinates every point written in the attribute that gives
+    /// shape `e` of template `t` its points has, each a literal tuple
+    /// (`vertices="(1,2) (3,4)"`): None where any is not, or they differ.
+    fn written_given_dims(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let el = self.elem(t, e);
+        let (d, node) = (self.dast, el.node);
+        if node == NodeId::NONE
+            || ["extend", "copy"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        // The attribute that gives the points, else, of a shape whose
+        // points are its table's (a line's), every attribute written: none
+        // a reference, which may be a point of three.
+        let given = el.component_type.given_from();
+        let attrs: Vec<_> = match given {
+            Some((attribute, _)) => vec![d.attr_peek(node, attribute.name())?],
+            None => d.attrs(node).collect(),
+        };
+        let mut text = String::new();
+        for a in attrs {
+            let nodes = d.attr_children(a);
+            if nodes.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+                return None;
+            }
+            let written: String = nodes.iter().map(|&c| d.str(c)).collect();
+            if written.contains('(') || given.is_some() {
+                text.push_str(&written);
+                text.push(' ');
+            }
+        }
+        let (mut depth, mut dims, mut entries) = (0i32, None, 1usize);
+        for c in text.chars() {
+            match c {
+                '(' => depth += 1,
+                ')' if depth == 1 => {
+                    depth = 0;
+                    if dims.is_some_and(|n| n != entries) {
+                        return None;
+                    }
+                    dims = Some(entries);
+                    entries = 1;
+                }
+                ')' => depth -= 1,
+                ',' if depth == 1 => entries += 1,
+                c if depth == 0 && !c.is_whitespace() => return None,
+                '$' | '[' | '{' => return None,
+                _ => {}
+            }
+        }
+        (depth == 0).then_some(dims).flatten()
+    }
+
     fn written_points(&self, t: TemplateId, e: ElemId) -> Option<usize> {
         let el = self.elem(t, e);
         let (d, node) = (self.dast, el.node);

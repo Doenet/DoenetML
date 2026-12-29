@@ -67,14 +67,9 @@ tagSpecific/clickTarget.test.ts
 tagSpecific/compositesInTypedContainers.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
-tagSpecific/curve.bezier.test.ts
-tagSpecific/curve.function.test.ts
-tagSpecific/curve.parametrized.test.ts
-tagSpecific/curve.test.ts
 tagSpecific/endpoint.test.ts
 tagSpecific/expressionAttributes.test.ts
 tagSpecific/functionAndListLeftovers.test.ts
-tagSpecific/functionTag.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
@@ -85,7 +80,6 @@ tagSpecific/matrix.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/pegboard.test.ts
-tagSpecific/piecewisefunction.test.ts
 tagSpecific/pretzel.test.ts
 tagSpecific/ray.test.ts
 tagSpecific/regularPolygon.test.ts

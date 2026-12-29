@@ -122,6 +122,8 @@ doenetML: |
     <p>$g1.pg.numVertices $g2.pg.numVertices $g3.pg.numVertices</p>
 expect:
     shows: "[0] [graph: polygon] [graph: polygon] [graph: polygon] 0 0 0"
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -158,6 +160,17 @@ steps:
           renders:
               g2.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6]] }
               g3.pg: { vertices: [[0, 0], [1, 2], [2, 4], [3, 6]] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -452,41 +465,12 @@ doenetML: |
     <mathInput name="n"/>
     <p name="a">$pg.vertices[$n]</p>
     <p name="b">$pg.vertices[2][$n]</p>
-expect: { shows: "[graph: polygon] [] ＿ ＿" }
+expect: { shows: "[graph: polygon] [] ＿ ＿", diagnostics: [{ level: info, marks: '$pg.vertices[$n]' }, { level: info, marks: '$pg.vertices[2][$n]' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[graph: polygon] [1] (2,-3) 3" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[graph: polygon] [2] (3,4) 4" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[graph: polygon] [3] (-3,4) ＿" } }
     - { do: typeMath, name: n, value: "4", expect: { shows: "[graph: polygon] [4] ＿ ＿" } }
-expectedFailures:
-    js:
-        ref: "#2852"
-        reason: "an info that the property isn't found, at each reference at every moment, the index in range or not"
-        fails:
-            - 'after the load: unexpected info doenet-i0018 at "$pg.vertices[$n]"'
-            - 'after the load: unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[$n]"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0018 at "$pg.vertices[2][$n]"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the decided i0054 info is at each reference"
-        fails:
-            - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[$n]"'
-            - 'after the load: unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[$n]"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$pg.vertices[2][$n]"'
 ```
 
 ```yaml case
@@ -619,7 +603,9 @@ constraints land elsewhere than dropped, every vertex moves by where they land. 
 reader may drag: `draggable` holds the whole polygon and `verticesDraggable` each vertex alone,
 `verticesDraggable` being `draggable` unless written (INHERITANCE-1.3); `fixed` and `fixLocation` hold both
 (INHERITANCE-1.1, INHERITANCE-1.2). A reload restores the polygon where the drag left it
-(SAVING-2.1). The cases of those principles have polygons among them.
+(SAVING-2.1). A polygon that extends a `<rectangle>`, a `<triangle>` or a `<regularPolygon>` has its
+source's state (REFERENCES-1.2), so a vertex dragged on it is that vertex dragged on the source, which
+stays a rectangle or a regular polygon. The cases of those principles have polygons among them.
 
 ```yaml case
 name: whole, then by one vertex
@@ -884,6 +870,30 @@ steps:
               g3.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
 ```
 
+```yaml case
+name: a polygon that extends a rectangle or a regular polygon has its source's state, so a vertex dragged on it is a vertex dragged on the source
+principle: REFERENCES-1.2
+doenetML: |
+    <graph><rectangle name="r" vertices="(0,0) (4,2)"/></graph><graph><polygon name="p" extend="$r"/></graph>
+    <graph><regularPolygon name="g" center="(0,0)" vertices="(2,0)" numVertices="4"/></graph><graph><polygon name="q" extend="$g"/></graph>
+expect: { renders: { p: { vertices: [[0, 0], [4, 0], [4, 2], [0, 2]] } } }
+steps:
+    - { do: drag, name: p, part: 3, to: [6, 5], expect: { renders: { p: { vertices: [[0, 0], [6, 0], [6, 5], [0, 5]] }, r: { vertices: [[0, 0], [6, 0], [6, 5], [0, 5]] } } } }
+    - { do: drag, name: q, part: 1, to: [0, 3], expect: { renders: { q: { vertices: [[0, 3], [-3, 0], [0, -3], [3, 0]] }, g: { vertices: [[0, 3], [-3, 0], [0, -3], [3, 0]] } } } }
+expectedFailures:
+    js:
+        ref: "#5108"
+        reason: "the polygon has no vertices, with a warning"
+        fails:
+            - "after the load: renders p: vertices"
+            - "after step 1 (drag): renders p: vertices"
+            - 'unexpected warning doenet-w0107 at "<polygon name=\"p\" extend=\"$r\"/>"'
+            - 'unexpected warning doenet-w0107 at "<polygon name=\"q\" extend=\"$g\"/>"'
+            - "after step 1 (drag): renders r: vertices"
+            - "after step 2 (drag): renders q: vertices"
+            - "after step 2 (drag): renders g: vertices"
+```
+
 ### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape
 
 **Statement.** A `rigid` polygon keeps its shape and size, and one with `preserveSimilarity` its
@@ -1125,8 +1135,9 @@ vertical line through its center, the mean of its vertices, whether or not it is
 `rigid` or has `preserveSimilarity`. Written `false`, it makes an action the DoenetML proves can
 never act: a `<callAction>` of `reflectPolygon` on that polygon is an error at load, at the
 `<callAction>`, with an error box in its place (ACTIONS-1.5). Where a value that can change decides
-`allowReflection` (`allowReflection="$b"`), a click while it is false does nothing, with an info at
-the `<callAction>` (DIAGNOSTICS-2.2), and once it is true the click flips the polygon.
+`allowReflection` (`allowReflection="$b"`), there is an info at the `<callAction>`, at load
+(DIAGNOSTICS-2.9): a click while it is false does nothing, and adds no diagnostic, and once it is
+true the click flips the polygon.
 
 ```yaml case
 name: a polygon flipped, and a rigid one
@@ -1195,21 +1206,14 @@ expectedFailures:
         ref: "#4120"
         reason: "each callAction is a button whose click changes nothing, with no diagnostic"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<callAction name=\"flipQ\" target=\"$q\" actionName=\"reflectPolygon\"><label>flip q</label></callAction>"'
-            - 'after the load: no error at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
-            - 'after the load: no error at "<callAction name=\"flipS\" target=\"$s\" actionName=\"reflectPolygon\"><label>flip s</label></callAction>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the errors stay after the click, whose step leaves them out"
-        fails:
-            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipQ\" target=\"$q\" actionName=\"reflectPolygon\"><label>flip q</label></callAction>"'
-            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
-            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipS\" target=\"$s\" actionName=\"reflectPolygon\"><label>flip s</label></callAction>"'
+            - 'after the load: shows'
+            - 'no error at "<callAction name=\"flipQ\" target=\"$q\" actionName=\"reflectPolygon\"><label>flip q</label></callAction>"'
+            - 'no error at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
+            - 'no error at "<callAction name=\"flipS\" target=\"$s\" actionName=\"reflectPolygon\"><label>flip s</label></callAction>"'
 ```
 
 ```yaml case
-name: with allowReflection from a value, a click while it is false does nothing, rigid or not, with an info
+name: with allowReflection from a value there is an info at load, and a click while it is false does nothing, rigid or not
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <booleanInput name="b"/>
@@ -1221,22 +1225,20 @@ doenetML: |
     <callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>
 expect:
     shows: "[false] [graph: polygon, polygon] flip pg flip r"
+    diagnostics:
+        - { level: info, marks: '<callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>' }
+        - { level: info, marks: '<callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>' }
 steps:
     - do: click
       name: flipP
       expect:
           renders:
               pg: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
-          diagnostics:
-              - { level: info, marks: '<callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>' }
     - do: click
       name: flipR
       expect:
           renders:
               r: { vertices: [[0, 0], [6, 0], [6, 2], [0, 6]] }
-          diagnostics:
-              - { level: info, marks: '<callAction name="flipP" target="$pg" actionName="reflectPolygon"><label>flip pg</label></callAction>' }
-              - { level: info, marks: '<callAction name="flipR" target="$r" actionName="reflectPolygon"><label>flip r</label></callAction>' }
     - do: setBoolean
       name: b
       value: true
@@ -1257,11 +1259,11 @@ expectedFailures:
         reason: "a click refused while allowReflection is false gives no info"
         fails:
             - 'no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
-            - 'after step 2 (click): no info at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
+            - 'no info at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the infos stay after the value changes, where the case expects them to go"
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'unexpected info cells-action-refused at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
-            - 'unexpected info cells-action-refused at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
+            - 'after the load: no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'no info at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
 ```

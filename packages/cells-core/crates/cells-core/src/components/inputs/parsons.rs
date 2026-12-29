@@ -24,14 +24,12 @@ use crate::limits::byte;
 use crate::program::{Reduction, VecOp};
 use crate::tick::Request;
 
-/// The most blocks of a `<parsons>`: an element has fewer than 256 ports
-/// (`Port`), and each block takes about two dozen (its three lists'
-/// entries, its row and indents read, its sort key and where it sorts to,
-/// its shuffle, its segment and its score), so eleven shuffled blocks with
-/// their indentation graded overflow them. Its credit, which reads two
-/// cells a block, fits within [`crate::limits::MAX_VEC_IN`] with room to
-/// spare.
-pub(crate) const MAX_BLOCKS: usize = 10;
+/// The most blocks of a `<parsons>`: its credit reads two cells a block
+/// (where each place's block sorts, and its score), and a vector
+/// operator reads at most [`crate::limits::MAX_VEC_IN`]; a problem of
+/// more is refused (#4926). Each block takes about two dozen ports, well
+/// within [`crate::limits::MAX_PORTS`].
+pub(crate) const MAX_BLOCKS: usize = crate::limits::MAX_VEC_IN / 2;
 
 /// A solution column holds at most this many rows (blocks and the rows a
 /// student left empty) per block, as in the current core, so a stray

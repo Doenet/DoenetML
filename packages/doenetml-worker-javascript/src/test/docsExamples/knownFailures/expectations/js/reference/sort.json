@@ -3,5 +3,10 @@
         "ref": "#3210",
         "reason": "the blank entry of a number list is NaN, not a blank: the list and the sort show NaN",
         "fails": ["after the load: shows"]
+    },
+    "reference/sort.mdx#ae40cf201b": {
+        "ref": "#3949",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"sortByComponent=\\\"$i\\\"\""]
     }
 }

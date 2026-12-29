@@ -19,15 +19,16 @@ own; a `<group>` or a `<repeat>` of them gives a panel for each, since what it m
 (PLACEMENT-1.1, PLACEMENT-1.2). A `<stack>` is one panel, and holds anything (`stack.content`), so
 an `<answer>`, an input, a `<math>` or loose text goes in a `<stack>` to be put in a panel.
 Anything else written directly in a `<sideBySide>`, such as an `<answer>`, an input, a `<math>`, a
-`<text>`, a displayed equation (`<me>`, `<men>`, `<md>`, `<mdn>`) or loose text, is a warning at the
-`<sideBySide>` (DIAGNOSTICS-2.1) that says to put it in a `<stack>`. Until the author does, it is
+`<text>`, a displayed equation (`<me>`, `<men>`, `<md>`, `<mdn>`) or loose text, is a
+warning at it, or at the `<sideBySide>` for loose text (DIAGNOSTICS-2.1), that says to put it in a
+`<stack>`. Until the author does, it is
 drawn in a panel of its own, as it would be in a `<stack>`, since it means something on its own;
 an input there still works.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<sideBySide><p>a</p><answer>x</answer></sideBySide>` | shows `a [answer]`, two panels; a warning at the `<sideBySide>` that says to put the `<answer>` in a `<stack>` |
+| `<sideBySide><p>a</p><answer>x</answer></sideBySide>` | shows `a [answer]`, two panels; a warning at the `<answer>` that says to put it in a `<stack>` |
 | `<sideBySide><p>a</p><stack><answer>x</answer></stack></sideBySide>` | shows `a [answer]`, two panels, no warning |
 
 ```yaml case
@@ -52,7 +53,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an answer, an input, a math, a text, a displayed equation or loose text is a warning at the side by side, and is still drawn
+name: an answer, an input, a math, a text, a displayed equation is a warning at it, and loose text one at the side by side, and each is still drawn
 doenetML: |
     <sideBySide name="s1"><p>a</p><answer name="an">x</answer></sideBySide>
     <sideBySide name="s2"><p>b</p><mathInput name="mi"/></sideBySide>
@@ -66,15 +67,56 @@ doenetML: |
 expect:
     shows: "a[answer] b[] cx + 1 dhi eloose words fy gz h\\notag u i\\tag{2}w"
     diagnostics:
-        - { level: warning, marks: '<sideBySide name="s1"><p>a</p><answer name="an">x</answer></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s2"><p>b</p><mathInput name="mi"/></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s3"><p>c</p><math>x+1</math></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s4"><p>d</p><text>hi</text></sideBySide>', code: doenet-w0107 }
+        - { level: warning, marks: '<answer name="an">x</answer>' }
+        - { level: warning, marks: '<mathInput name="mi"/>' }
+        - { level: warning, marks: <math>x+1</math> }
+        - { level: warning, marks: <text>hi</text> }
         - { level: warning, marks: '<sideBySide name="s5"><p>e</p>loose words</sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s6"><p>f</p><me>y</me></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s7"><p>g</p><men>z</men></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s8"><p>h</p><md><mrow>u</mrow></md></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="s9"><p>i</p><mdn><mrow>w</mrow></mdn></sideBySide>', code: doenet-w0107 }
+        - { level: warning, marks: <me>y</me> }
+        - { level: warning, marks: <men>z</men> }
+        - { level: warning, marks: <md><mrow>u</mrow></md> }
+        - { level: warning, marks: <mdn><mrow>w</mrow></mdn> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<answer name=\"an\">x</answer>"'
+            - 'after the load: no warning at "<mathInput name=\"mi\"/>"'
+            - 'after the load: no warning at "<math>x+1</math>"'
+            - 'after the load: no warning at "<text>hi</text>"'
+            - 'after the load: no warning at "<me>y</me>"'
+            - 'after the load: no warning at "<men>z</men>"'
+            - 'after the load: no warning at "<md><mrow>u</mrow></md>"'
+            - 'after the load: no warning at "<mdn><mrow>w</mrow></mdn>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s1\"><p>a</p><answer name=\"an\">x</answer></sideBySide>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s2\"><p>b</p><mathInput name=\"mi\"/></sideBySide>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s3\"><p>c</p><math>x+1</math></sideBySide>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s4\"><p>d</p><text>hi</text></sideBySide>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s6\"><p>f</p><me>y</me></sideBySide>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s7\"><p>g</p><men>z</men></sideBySide>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s8\"><p>h</p><md><mrow>u</mrow></md></sideBySide>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s9\"><p>i</p><mdn><mrow>w</mrow></mdn></sideBySide>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<answer name=\"an\">x</answer>"'
+            - 'after the load: no warning at "<mathInput name=\"mi\"/>"'
+            - 'after the load: no warning at "<math>x+1</math>"'
+            - 'after the load: no warning at "<text>hi</text>"'
+            - 'after the load: no warning at "<me>y</me>"'
+            - 'after the load: no warning at "<men>z</men>"'
+            - 'after the load: no warning at "<md><mrow>u</mrow></md>"'
+            - 'after the load: no warning at "<mdn><mrow>w</mrow></mdn>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s1\"><p>a</p><answer name=\"an\">x</answer></sideBySide>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s2\"><p>b</p><mathInput name=\"mi\"/></sideBySide>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s3\"><p>c</p><math>x+1</math></sideBySide>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s4\"><p>d</p><text>hi</text></sideBySide>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s6\"><p>f</p><me>y</me></sideBySide>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s7\"><p>g</p><men>z</men></sideBySide>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s8\"><p>h</p><md><mrow>u</mrow></md></sideBySide>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s9\"><p>i</p><mdn><mrow>w</mrow></mdn></sideBySide>"'
 ```
 
 ```yaml case
@@ -88,22 +130,35 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "0" }]
     diagnostics:
-        - { level: warning, marks: '<sideBySide name="sc"><choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>', code: doenet-w0107 }
+        - { level: warning, marks: '<choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput>' }
 steps:
     - do: choose
       name: ci
       text: "4"
-      expect: { diagnostics: [{ level: warning, marks: '<sideBySide name="sc"><choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>', code: doenet-w0107 }] }
+      expect: { diagnostics: [{ level: warning, marks: '<choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput>' }] }
     - do: submit
       name: a
-      expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: [{ level: warning, marks: '<sideBySide name="sc"><choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>', code: doenet-w0107 }] }
+      expect: { showsOf: [{ name: p, shows: "1" }], diagnostics: [{ level: warning, marks: '<choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput>' }] }
     - do: choose
       name: ci
       text: "3"
-      expect: { diagnostics: [{ level: warning, marks: '<sideBySide name="sc"><choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>', code: doenet-w0107 }] }
+      expect: { diagnostics: [{ level: warning, marks: '<choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput>' }] }
     - do: submit
       name: a
-      expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: warning, marks: '<sideBySide name="sc"><choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>', code: doenet-w0107 }] }
+      expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: warning, marks: '<choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput>' }] }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'no warning at "<choiceInput name=\"ci\"><choice>3</choice><choice>4</choice></choiceInput>"'
+            - 'unexpected warning doenet-w0107 at "<sideBySide name=\"sc\"><choiceInput name=\"ci\"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'no warning at "<choiceInput name=\"ci\"><choice>3</choice><choice>4</choice></choiceInput>"'
+            - 'unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"sc\"><choiceInput name=\"ci\"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>"'
 ```
 
 ```yaml case
@@ -129,17 +184,32 @@ expect:
         u2: { widths: [25, 25, 25, 25] }
         u3: { widths: [25, 25, 25, 25] }
     diagnostics:
-        - { level: warning, marks: '<sideBySide name="u1"><p>a</p><answer name="an">x</answer><p>b</p><p>c</p></sideBySide>', code: doenet-w0107 }
+        - { level: warning, marks: '<answer name="an">x</answer>' }
         - { level: warning, marks: '<sideBySide name="u2"><p>d</p>loose words<p>e</p><p>f</p></sideBySide>', code: doenet-w0107 }
-        - { level: warning, marks: '<sideBySide name="u3"><p>g</p><math>x+1</math><text>hi</text><p>h</p></sideBySide>', code: doenet-w0107 }
+        - { level: warning, marks: <math>x+1</math> }
+        - { level: warning, marks: <text>hi</text> }
 expectedFailures:
     js:
-        ref: "#4384"
-        reason: "only blocks get a panel"
+        ref: "#4384, #5232"
+        reason: "only blocks get a panel, and the warning is at the side by side"
         fails:
             - "after the load: renders u1: widths"
             - "after the load: renders u2: widths"
             - "after the load: renders u3: widths"
+            - 'after the load: no warning at "<answer name=\"an\">x</answer>"'
+            - 'after the load: no warning at "<math>x+1</math>"'
+            - 'after the load: no warning at "<text>hi</text>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"u1\"><p>a</p><answer name=\"an\">x</answer><p>b</p><p>c</p></sideBySide>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"u3\"><p>g</p><math>x+1</math><text>hi</text><p>h</p></sideBySide>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<answer name=\"an\">x</answer>"'
+            - 'after the load: no warning at "<math>x+1</math>"'
+            - 'after the load: no warning at "<text>hi</text>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"u1\"><p>a</p><answer name=\"an\">x</answer><p>b</p><p>c</p></sideBySide>"'
+            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"u3\"><p>g</p><math>x+1</math><text>hi</text><p>h</p></sideBySide>"'
 ```
 
 ### sideBySide.widths: the panels share the width equally, unless widths, margins and vAligns say otherwise
@@ -152,13 +222,13 @@ the panels with no width, shared equally; else, when no margins are written, to 
 the gap between the panels (`gapWidth`), or with one panel to its trailing margin. When the widths
 and the margins add up to the width or more, a panel with no width gets none, and the rest are
 scaled down to fit. `vAlign` (or `vAligns`, one per panel) aligns the panels: `top`, `middle` or
-`bottom`; a panel `vAligns` leaves out is at the top. `width` gives every panel the same width, as `widths`
-would with that width once per panel. `margins="auto"` is as if no margins were written. A `width`,
-`margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`), or a `widths`,
-`margins` or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read as not
-written, whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error at the attribute
-and a box after the side by side; from a value that can change, such as an input's, an info while it
-can't be read.
+`bottom`; a panel `vAligns` leaves out is at the top. `width` gives every panel the same width, as
+`widths` would with that width once per panel. `margins="auto"` is as if no margins were written. A
+`width`, `margins` or `vAlign` whose value can't be read (`width="banana"`, `vAlign="up"`), or a
+`widths`, `margins` or `vAligns` with one entry that can't be read (`widths="30% abc 40%"`), is read
+as not written, whole, and DIAGNOSTICS-2.8 gives the diagnostic: written in the DoenetML, an error
+at the attribute and a box after the side by side; from a value that can change, such as an input's,
+an info at load.
 
 ```yaml case
 name: two panels share the width equally, with no margins, at the top
@@ -293,7 +363,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a width from an input that can't be read is read as not written, with an info while it can't
+name: a width from an input is read as not written while it can't be read, with an info at load
 principle: [sideBySide.widths, DIAGNOSTICS-2.8]
 doenetML: |
     <mathInput name="w" prefill="30"/>
@@ -302,6 +372,8 @@ expect:
     shows: "[30] a b"
     renders:
         s: { widths: [30, 30], margins: [10, 10] }
+    diagnostics:
+        - { level: info, marks: width="$(w)%" }
 steps:
     - do: typeMath
       name: w
@@ -309,8 +381,6 @@ steps:
       expect:
           renders:
               s: { widths: [50, 50], margins: [0, 0] }
-          diagnostics:
-              - { level: info, marks: width="$(w)%" }
     - do: typeMath
       name: w
       value: "40"
@@ -322,12 +392,12 @@ expectedFailures:
         ref: "#3072"
         reason: "no info while the width can't be read"
         fails:
-            - 'after step 1 (typeMath): no info at "width=\"$(w)%\""'
+            - 'no info at "width=\"$(w)%\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the width follows the input and is read as not written while it can't be read, but no info is given: one while it can't be read is no compile-time diagnostic (ADR 0013)"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "width=\"$(w)%\""'
+            - 'no info at "width=\"$(w)%\""'
 ```
 
 ```yaml case
@@ -351,7 +421,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a widths with one entry from an input that can't be read is read whole as not written, with an info while it can't
+name: a widths with one entry from an input is read whole as not written while it can't be read, with an info at load
 principle: [sideBySide.widths, DIAGNOSTICS-2.8]
 doenetML: |
     <mathInput name="w" prefill="40"/>
@@ -360,6 +430,8 @@ expect:
     shows: "[40] a b"
     renders:
         s: { widths: [30, 40], margins: [7.5, 7.5] }
+    diagnostics:
+        - { level: info, marks: widths="30% $(w)%" }
 steps:
     - do: typeMath
       name: w
@@ -367,8 +439,6 @@ steps:
       expect:
           renders:
               s: { widths: [50, 50], margins: [0, 0] }
-          diagnostics:
-              - { level: info, marks: widths="30% $(w)%" }
     - do: typeMath
       name: w
       value: "20"
@@ -380,13 +450,13 @@ expectedFailures:
         ref: "#3072"
         reason: "only the entry is read as not given, with no info"
         fails:
-            - "after step 1 (typeMath): renders s: widths"
-            - 'after step 1 (typeMath): no info at "widths=\"30% $(w)%\""'
+            - 'after step 1 (typeMath): renders s: widths'
+            - 'no info at "widths=\"30% $(w)%\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the widths follow the input and are read whole as not written while one can't be read, but no info is given: one while it can't be read is no compile-time diagnostic (ADR 0013)"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "widths=\"30% $(w)%\""'
+            - 'no info at "widths=\"30% $(w)%\""'
 ```
 
 ```yaml case
@@ -414,6 +484,10 @@ expect:
     shows: "[20] [10] [10] [middle] l r"
     renders:
         s: { widths: [20, 10], margins: [10, 10], valigns: [middle, bottom], gapWidth: 30 }
+    diagnostics:
+        - { level: info, marks: 'widths="$(w1)% $(w2)%"' }
+        - { level: info, marks: 'margins="$(m)%"' }
+        - { level: info, marks: 'vAligns="$v bottom"' }
 steps:
     - do: typeMath
       name: w1
@@ -431,6 +505,21 @@ steps:
       name: w2
       value: "90"
       expect: { renders: { s: { widths: [21.428571428571427, 64.28571428571429], margins: [3.5714285714285716, 3.5714285714285716], gapWidth: 0 } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "widths=\"$(w1)% $(w2)%\""'
+            - 'no info at "margins=\"$(m)%\""'
+            - 'no info at "vAligns=\"$v bottom\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "widths=\"$(w1)% $(w2)%\""'
+            - 'no info at "margins=\"$(m)%\""'
+            - 'no info at "vAligns=\"$v bottom\""'
 ```
 
 ```yaml case

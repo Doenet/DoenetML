@@ -1239,15 +1239,11 @@ steps:
     - do: typeMath
       name: mi
       value: c,d
-      expect:
-          diagnostics:
-              - { level: info, marks: <mathInput name="mi"/> }
+      expect: {}
     - do: submit
       name: a
       expect:
           shows: "[answer] 0"
-          diagnostics:
-              - { level: info, marks: <mathInput name="mi"/> }
     - { do: typeMath, name: mi, value: q, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
     - { do: typeMath, name: mi, value: "1", expect: {} }
@@ -1255,12 +1251,11 @@ steps:
     - { do: typeMath, name: mi, value: R, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the comma entry is a blank, as on the JavaScript core; the info is raised as the document runs, and the cells core's diagnostics are compile-stage only"
+    js:
+        ref: "#3949"
+        reason: "an info comes when a list is typed into a plain input"
         fails:
-            - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>"'
-            - 'after step 4 (submit): no info at "<mathInput name=\"mi\"/>"'
+            - 'unexpected info doenet-i0066 at "<mathInput name=\"mi\"/>"'
 ```
 
 ```yaml case
@@ -1954,21 +1949,22 @@ steps:
 `matchPartial`) may be written on an `<answer>`, an `<award>` or a `<when>`. One written on the
 answer applies to each of its awards, a shortcut award or a written one, and one written on an award
 to its content's comparison and its `<when>`, unless written again nearer: the `<when>`'s replaces
-the award's, and the award's the answer's. A `<when>` inside another `<when>` takes the outer one's
-settings unless it writes its own. A copied award (`<award copy="$aw" credit="0.8"
-allowedErrorInNumbers="0.0001"/>`) takes its source's settings, those written on the copy replacing
-them (COPIES-1.9). Each means what it means for a `<boolean>`
+the award's, and the award's the answer's. One on the answer that every award writes again has no
+diagnostic: it is the default for the awards. A `<when>` inside another `<when>` takes the outer
+one's settings unless it writes its own. A copied award
+(`<award copy="$aw" credit="0.8" allowedErrorInNumbers="0.0001"/>`) takes its source's settings,
+those written on the copy replacing them (COPIES-1.9). Each means what it means for a `<boolean>`
 (`boolean.symbolic-equality`, `boolean.allowed-error`, `boolean.case-insensitive`,
 `boolean.match-blanks`, `boolean.sign-errors`, `boolean.lists`), and `matchPartial` gives partial
 credit (answer.match-partial). `simplifyOnCompare` and `expandOnCompare` act only under
-`symbolicEquality`: where it doesn't apply, one written changes nothing and is a warning at it, as an
-attribute that does nothing as written (DIAGNOSTICS-2.8). `matchByExactPositions` makes a comparison
-ordered, with or without `matchPartial`: a response matches an `unordered` value only in the same
-order, and an `unorderedCompare` written beside it is ignored, a warning at `unorderedCompare`.
-Without `matchPartial`, and with nothing unordered to compare (no `unordered` value written, no
-`unorderedCompare`), it changes nothing and is a warning at it (DIAGNOSTICS-2.8). A set's elements
-have no positions, so a set compares as a set under it (ANSWERS-1.6), in whole or in part, and
-where only sets are compared it changes nothing: a warning at it.
+`symbolicEquality`: where it doesn't apply, one written changes nothing and is a warning at it, as
+an attribute that does nothing as written (DIAGNOSTICS-2.8). `matchByExactPositions` makes a
+comparison ordered, with or without `matchPartial`: a response matches an `unordered` value only in
+the same order, and an `unorderedCompare` written beside it is ignored, a warning at
+`unorderedCompare`. Without `matchPartial`, and with nothing unordered to compare (no `unordered`
+value written, no `unorderedCompare`), it changes nothing and is a warning at it (DIAGNOSTICS-2.8).
+A set's elements have no positions, so a set compares as a set under it (ANSWERS-1.6), in whole or
+in part, and where only sets are compared it changes nothing: a warning at it.
 
 ```yaml case
 name: simplifyOnCompare and expandOnCompare without symbolicEquality change nothing, with a warning
@@ -3205,6 +3201,31 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0 | 0 0 | 0 0" } }
 ```
 
+```yaml case
+name: a setting on an answer that every award writes again is a default for them, with no diagnostic
+doenetML: |
+    <answer name="a1" matchPartial><mathInput name="i1"/><award matchPartial="false"><when>$i1 = (2,3)</when></award></answer>
+    <answer name="a2" symbolicEquality><mathInput name="i2"/><award symbolicEquality="false">2x</award><award symbolicEquality="false" credit="0.5">3x</award></answer>
+    <answer name="a3" allowedErrorInNumbers="0.5"><mathInput name="i3"/><award allowedErrorInNumbers="0.01">10</award></answer>
+    <p name="p">$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [] }
+steps:
+    - { do: typeMath, name: i1, value: "(2,5)", expect: {} }
+    - { do: typeMath, name: i2, value: x+x, expect: {} }
+    - { do: typeMath, name: i3, value: "12", expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: "0 1 0" }] } }
+expectedFailures:
+    cells:
+        ref: "#5219"
+        reason: "the setting on the answer is an error, as one the core does not read"
+        fails:
+            - 'unexpected error cells-unsupported-attribute at "matchPartial"'
+            - 'unexpected error cells-unsupported-attribute at "symbolicEquality"'
+            - 'unexpected error cells-unsupported-attribute at "allowedErrorInNumbers=\"0.5\""'
+```
+
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
 
 **Statement.** With `matchPartial`, written on the answer, an award or the award's `<when>`
@@ -4241,7 +4262,7 @@ doenetML: |
   </graph>
   <p><answer name="a"><award matchPartial unorderedCompare referencesAreResponses="$r"><when><list>$r</list> = <list>$goal1 $goal2</list></when></award></answer></p>
   <p>$a.creditAchieved</p>
-expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [graph:] [answer] 0" }
+expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [graph:] [answer] 0", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
   - { do: typeMath, name: n, value: "1", expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) (6.8,9.1) [1] [graph: point] [answer] 0" } }
@@ -4257,6 +4278,17 @@ steps:
   - { do: typeMath, name: n, value: "3", expect: {} }
   - { do: drag, name: "r[3].P", to: [-4, 7.6], expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.6666666666666666 } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -4275,7 +4307,7 @@ doenetML: |
   <setup><collect name="c" componentType="point" from="$r"/></setup>
   <p><answer name="a"><award matchPartial unorderedCompare><when><list type="math">$c</list> = <list type="math">$goal1 $goal2</list></when></award></answer></p>
   <p>$a.creditAchieved</p>
-expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [0] [graph:] [answer] 0" }
+expect: { shows: "(-4.1,7.4) (6.8,9.1) [0] [0] [graph:] [answer] 0", diagnostics: [{ level: info, marks: 'to="$n"' }, { level: info, marks: 'to="$m"' }] }
 steps:
   - { do: typeMath, name: n, value: "1", expect: {} }
   - { do: drag, name: "r[1].P", to: [-4.1, 7.4], expect: {} }
@@ -4292,6 +4324,19 @@ steps:
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.5 } ] } }
   - { do: drag, name: "r[2].P", to: [2, 1], expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0 } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+            - 'no info at "to=\"$m\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
+            - 'no info at "to=\"$m\""'
 ```
 
 ```yaml case
@@ -4735,11 +4780,11 @@ steps:
 
 **Statement.** An award's `credit` may be a formula of the responses (`credit="$$f($x)"`), computed
 when the answer is submitted, from the responses then (ANSWERS-1.1). A credit below 0 counts as 0,
-one above 1 as 1, and one that is blank or isn't a number as 0. A credit the DoenetML alone shows is
-never a number (`credit="y"`, or a blank written on purpose, `()`, given by reference) is a warning at
-the attribute; one that isn't a
-number because of a value that can change, such as a formula of a response, is an info there while
-it isn't (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
+one above 1 as 1, and one that is blank or isn't a number as 0. A credit written as what is never a
+number (`credit="y"`) is an error at the attribute (DIAGNOSTICS-2.8), and one a reference fixes as
+such (a blank written on purpose, `()`) a warning there; one that isn't a number because of a value
+that can change, such as a formula of a response, is an info there, at load (DIAGNOSTICS-2.2,
+DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a credit computed from the response, at submission, counted between 0 and 1
@@ -4747,7 +4792,7 @@ doenetML: |
   <setup><function name="f">cos(2*pi*x)</function></setup>
   <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
   <p>$a.creditAchieved</p>
-expect: { shows: "[answer] 0" }
+expect: { shows: "[answer] 0", diagnostics: [{ level: info, marks: credit="$$f($x)" }] }
 steps:
   - { do: submit, name: a, expect: { shows: "[answer] 0" } }
   - { do: typeMath, name: x, value: "-14", expect: { shows: "[answer] 0" } }
@@ -4757,15 +4802,11 @@ steps:
   - do: typeMath
     name: x
     value: "x^2"
-    expect:
-        diagnostics:
-            - { level: info, marks: credit="$$f($x)" }
+    expect: {}
   - do: submit
     name: a
     expect:
         shows: "[answer] 0"
-        diagnostics:
-            - { level: info, marks: credit="$$f($x)" }
   - { do: typeMath, name: x, value: "11.9", expect: { shows: "[answer] 0" } }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.8090169943749475 } ] } }
 expectedFailures:
@@ -4773,14 +4814,12 @@ expectedFailures:
         ref: "#3733"
         reason: "no info while the credit isn't a number"
         fails:
-            - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
-            - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
+            - 'no info at "credit=\"$$f($x)\""'
     cells:
-        ref: "#3734 (decided 2026-12-21; ADR 0013)"
-        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
-            - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
+            - 'no info at "credit=\"$$f($x)\""'
 ```
 
 ```yaml case
@@ -4790,7 +4829,7 @@ doenetML: |
   <function name="f">$magnitude cos(2*pi*(x-$offset)/$period)</function>
   <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
   <p>$a.creditAchieved</p>
-expect: { shows: "[0] [1] [1] 1 \\cos(\\frac{2 \\pi (x - 0)}{1}) [answer] 0" }
+expect: { shows: "[0] [1] [1] 1 \\cos(\\frac{2 \\pi (x - 0)}{1}) [answer] 0", diagnostics: [{ level: info, marks: 'credit="$$f($x)"' }] }
 steps:
   - { do: typeMath, name: offset, value: "3", expect: {} }
   - { do: typeMath, name: period, value: "2", expect: {} }
@@ -4803,52 +4842,76 @@ steps:
   - { do: submit, name: a, expect: { shows: "[3] [2] [2] 2 \\cos(\\frac{2 \\pi (x - 3)}{2}) [answer] 0" } }
   - { do: typeMath, name: x, value: "10/3", expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 1 } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "credit=\"$$f($x)\""'
+    cells:
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "credit=\"$$f($x)\""'
 ```
 
 ```yaml case
-name: a credit that isn't a number counts as 0, with a warning where it is written so
+name: a credit that isn't a number counts as 0, with an error where it is written so
 doenetML: |
     <answer name="a"><award credit="y"><when>true</when></award></answer>
     <answer name="b"><award credit="2"><when>true</when></award></answer>
     <answer name="c"><award credit="-1"><when>true</when></award></answer>
     <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] 0 0 0"
+    shows: "[answer] ⟦⟧ [answer] [answer] 0 0 0"
     diagnostics:
-        - { level: warning, marks: credit="y" }
+        - { level: error, marks: 'credit="y"' }
 steps:
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: credit="y" }] } }
-    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: credit="y" }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: 'credit="y"' }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: error, marks: 'credit="y"' }] } }
     - do: submit
       name: c
       expect:
-          shows: "[answer] [answer] [answer] 0 1 0"
+          shows: "[answer] ⟦⟧ [answer] [answer] 0 1 0"
           diagnostics:
-              - { level: warning, marks: credit="y" }
+              - { level: error, marks: 'credit="y"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "credit=\"y\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "credit=\"y\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
 ```
 
 ```yaml case
-name: a credit computed from a response that isn't a number counts as 0, with an info while it isn't
+name: a credit computed from a response counts as 0 while it isn't a number, with an info at load
 doenetML: |
     <setup><function name="f">cos(2*pi*x)</function></setup>
     <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
     <p>$a.creditAchieved</p>
-expect: { shows: "[answer] 0" }
+expect: { shows: "[answer] 0", diagnostics: [{ level: info, marks: credit="$$f($x)" }] }
 steps:
     - { do: typeMath, name: x, value: "1", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
     - do: typeMath
       name: x
       value: x^2
-      expect:
-          diagnostics:
-              - { level: info, marks: credit="$$f($x)" }
+      expect: {}
     - do: submit
       name: a
       expect:
           shows: "[answer] 0"
-          diagnostics:
-              - { level: info, marks: credit="$$f($x)" }
     - { do: typeMath, name: x, value: "2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
@@ -4856,14 +4919,12 @@ expectedFailures:
         ref: "#3733"
         reason: "no info"
         fails:
-            - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
-            - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
+            - 'no info at "credit=\"$$f($x)\""'
     cells:
-        ref: "#3734 (decided 2026-12-21; ADR 0013)"
-        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
-            - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
+            - 'no info at "credit=\"$$f($x)\""'
 ```
 
 ```yaml case
@@ -5433,11 +5494,22 @@ doenetML: |
     <conditionalContent><case condition="$b"><mathInput name="m2"/></case></conditionalContent>
     <answer name="a"><mathInput name="m1"/><considerAsResponses>$m2</considerAsResponses><award><when>$m1 = 1</when></award></answer>
     <p>$a.currentResponses.m2</p>
-expect: { shows: "[false] [answer] ＿" }
+expect: { shows: "[false] [answer] ＿", diagnostics: [{ level: info, marks: '$m2' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [] [answer] ＿" } }
     - { do: typeMath, name: m2, value: "3", expect: { shows: "[true] [3] [answer] 3" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [answer] ＿" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$m2"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$m2"'
 ```
 
 ```yaml case
@@ -5446,7 +5518,18 @@ doenetML: |
     <mathInput name="mi" list prefill="1,2"/>
     <answer name="a"><considerAsResponses><repeat for="1 2" valueName="v">$mi[$v]</repeat></considerAsResponses><award><when>true</when></award></answer>
     <p name="n">$a.numResponses</p>
-expect: { showsOf: [{ name: n, shows: "2" }] }
+expect: { showsOf: [{ name: n, shows: "2" }], diagnostics: [{ level: info, marks: '$mi[$v]' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'after the load: no info at "$mi[$v]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$mi[$v]"'
 ```
 
 ```yaml case
@@ -5455,9 +5538,22 @@ doenetML: |
     <booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="ml" list/><choiceInput name="cl" selectMultiple><choice>p</choice><choice>q</choice></choiceInput></case></conditionalContent>
     <answer name="a"><mathInput name="m"/><considerAsResponses>$ml $cl</considerAsResponses><award><when>$m = 1</when></award></answer>
     <p name="p">[$a.currentResponses.ml] [$a.submittedResponses.cl]</p>
-expect: {}
+expect: { diagnostics: [{ level: info, marks: '$ml' }, { level: info, marks: '$cl' }] }
 steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[] []" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$ml"'
+            - 'no info at "$cl"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$ml"'
+            - 'no info at "$cl"'
 ```
 
 ```yaml case
@@ -5549,13 +5645,26 @@ doenetML: |
     <text name="t">a b</text>
     <answer name="c"><considerAsResponses>$c1 $c2 <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
     <p>$a.currentResponses.c1 | $b.currentResponses.c2 | $b.currentResponses.c2[1] | $c.currentResponses.c1 | $c.currentResponses.c2 | $c.currentResponses.c2[1]</p>
-expect: { shows: "[] [] [answer] [answer] a b [answer] ＿ | | ＿ | ＿ | | ＿" }
+expect: { shows: "[] [] [answer] [answer] a b [answer] ＿ | | ＿ | ＿ | | ＿", diagnostics: [{ level: info, marks: '$b.currentResponses.c2[1]' }, { level: info, marks: '$c.currentResponses.c2[1]' }] }
 steps:
     - { do: choose, name: c1, text: p, expect: {} }
     - do: choose
       name: c2
       text: [p]
       expect: { shows: "[p] [p] [answer] [answer] a b [answer] p | p | p | p | p | p" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$b.currentResponses.c2[1]"'
+            - 'no info at "$c.currentResponses.c2[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$b.currentResponses.c2[1]"'
+            - 'no info at "$c.currentResponses.c2[1]"'
 ```
 
 ```yaml case
@@ -5580,8 +5689,8 @@ expect:
 second response. With several, each is a response, beside the references `referencesAreResponses`
 names. An input with `forAnswer` in a case is a response while
 the case is shown: the inputs shown now give the current responses, and the submitted ones stay as
-submitted. A `forAnswer` naming something that isn't an answer does nothing: the input is for no
-answer, and a warning at `forAnswer` says so (DIAGNOSTICS-2.1); one naming nothing is an error at
+submitted. A `forAnswer` naming something that isn't an answer is an error at `forAnswer`
+(DIAGNOSTICS-2.8), and the input is for no answer; one naming nothing is an error at
 the reference (DIAGNOSTICS-2.7).
 
 ```yaml case
@@ -5643,25 +5752,42 @@ steps:
 ```
 
 ```yaml case
-name: a forAnswer naming what isn't an answer is a warning, and the input is for no answer
+name: a forAnswer naming what isn't an answer is an error at it, and the input is for no answer
 doenetML: |
     <mathInput name="mi1" forAnswer="$m" /> <mathInput name="mi2" forAnswer="$a" />
     <math name="m">x</math>
     <answer name="a"><award><when>$mi1 = x and $mi2 = y</when></award></answer>
     <p>$a.submittedResponse $a.creditAchieved</p>
 expect:
-    shows: "[] [] x [answer] ＿ 0"
+    shows: "[] ⟦⟧ [] x [answer] ＿ 0"
     diagnostics:
-        - { level: warning, marks: forAnswer="$m" }
+        - { level: error, marks: 'forAnswer="$m"' }
 steps:
-    - { do: typeMath, name: mi1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: mi2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: mi1, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: mi2, value: y, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
     - do: submit
       name: a
       expect:
-          shows: "[x] [y] x [answer] y 1"
+          shows: "[x] ⟦⟧ [y] x [answer] y 1"
           diagnostics:
-              - { level: warning, marks: forAnswer="$m" }
+              - { level: error, marks: 'forAnswer="$m"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
 ```
 
 ```yaml case
@@ -5944,22 +6070,26 @@ name: justSubmitted stays true when a list whose entry the award reads grows, an
 doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="f" prefill="1"/><setup><sequence name="s" from="$f" length="$n"/></setup>
     <answer name="a"><mathInput name="mi"/><award><math>$s[1]+1</math></award></answer><p name="p">$a.creditAchieved $a.justSubmitted</p>
-expect: { showsOf: [{ name: p, shows: "0 false" }] }
+expect: { showsOf: [{ name: p, shows: "0 false" }], diagnostics: [{ level: info, marks: '$s[1]' }, { level: info, marks: 'from="$f"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 true" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "1 true" }] } }
     - { do: typeMath, name: f, value: "5", expect: { showsOf: [{ name: p, shows: "1 false" }] } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 2 (submit): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
+            - 'no info at "$s[1]"'
+            - 'no info at "from=\"$f\""'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$f\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -6000,10 +6130,10 @@ steps:
 ### answer.own-response: an award reading its own answer's response is an error at load
 
 **Statement.** An award can't read its own answer's responses, current or submitted (`$a`,
-`$a.currentResponse`, `$a.submittedResponse`, the record or a field): the answer reads its awards to
-find its responses, and its submission writes the record the award would read. Such a reference is
-an error at load, at the reference, as a cycle is (NAMES-1.7); the award reads it as a blank, and the
-rest of the document renders.
+`$a.currentResponse`, `$a.submittedResponse`, the record or a field), in its condition, in what it
+holds, or in its `credit`: the answer reads its awards to find its responses, and its submission
+writes the record the award would read. Such a reference is an error at load, at the reference, as a
+cycle is (NAMES-1.7); the award reads it as a blank, and the rest of the document renders.
 
 ```yaml case
 name: an award reading its own submitted response is an error at the reference, and earns nothing
@@ -6087,6 +6217,26 @@ expectedFailures:
             - 'unexpected warning doenet-w0069 at "<answer name=\"a3\"'
             - "after step 6 (submit): shows"
             - "after step 9 (submit): shows"
+```
+
+```yaml case
+name: an award's credit that reads its own answer's response, current or submitted, is an error at the reference
+principle: NAMES-1.7
+doenetML: |
+    <answer name="a"><mathInput/><award credit="$a.currentResponse"><when>true</when></award></answer>
+    <answer name="b"><mathInput/><award credit="$b.submittedResponse"><when>true</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0 0" }]
+    diagnostics: [{ level: error, marks: $a.currentResponse }, { level: error, marks: $b.submittedResponse }]
+expectedFailures:
+    js:
+        ref: "#3736"
+        reason: "no error for the current response, and a warning at the answer for the submitted one"
+        fails:
+            - 'after the load: no error at "$a.currentResponse"'
+            - 'after the load: no error at "$b.submittedResponse"'
+            - 'after the load: unexpected warning doenet-w0069 at "<answer name=\"b\"><mathInput/><award credit=\"$b.submittedResponse\"><when>true</when></award></answer>"'
 ```
 
 ### answer.display-digits-for-responses: a response read from the answer is shown with `displayDigitsForResponses`
@@ -6290,9 +6440,24 @@ doenetML: |
     </choiceInput>
     <p>$aw1.credit, $aw2.credit, $aw3.credit, $aw4.credit, $aw5.credit, $c1.credit, $c2.credit, $c3.credit, $c4.credit</p>
 expect:
-    shows: "[answer] [answer] [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
+    shows: "[answer] [answer] ⟦⟧ [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "credit=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "credit=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ```yaml case
@@ -6306,7 +6471,7 @@ doenetML: |
     <choiceInput><choice name="c">a</choice></choiceInput>
     <mathInput name="bind" bindValueTo="$c.credit"/>
     <p>$aw1.credit, $aw2.credit, $c.credit</p>
-expect: { shows: "[0.5] [answer] [answer] [] [0] 0.5, 1, 0" }
+expect: { shows: "[0.5] [answer] [answer] [] [0] 0.5, 1, 0", diagnostics: [{ level: info, marks: 'credit="$mi"' }] }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { shows: "[3] [answer] [answer] [] [0] 1, 1, 0" } }
     - { do: typeMath, name: mi, value: "0.2", expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 1, 0" } }
@@ -6319,6 +6484,17 @@ steps:
     - { do: click, name: uv2, expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 0.3, 0.5" } }
     - { do: typeMath, name: y, value: "1", expect: {} }
     - { do: submit, name: ans2, expect: { references: [{ ref: $ans2.creditAchieved, value: 0.3 }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "credit=\"$mi\""'
+    cells:
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "credit=\"$mi\""'
 ```
 
 ```yaml case
@@ -6443,7 +6619,7 @@ doenetML: |
       <award name="n2" credit="0"><when>isnumber($mi2)</when></award>
     </answer>
     <p>$a.creditAchieved: $g1 $g2 $d $n1 $n2</p>
-expect: { shows: "[1] [1] [] [] [answer] 0: false false false false false" }
+expect: { shows: "[1] [1] [] [] [answer] 0: false false false false false", diagnostics: [{ level: info, marks: 'numAwardsCredited="$nAwards"' }, { level: info, marks: 'credit="$combined"' }] }
 steps:
     - { do: typeMath, name: mi2, value: "1", expect: {} }
     - { do: submit, name: a, expect: { shows: "[1] [1] [] [1] [answer] 0: false false false false true" } }
@@ -6469,6 +6645,19 @@ steps:
     - { do: submit, name: a, expect: { shows: "[2] [0.2] [4] [5] [answer] 0.8: true true false false false" } }
     - { do: typeMath, name: nAwards, value: "3", expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [0.2] [4] [5] [answer] 1: true true true false false" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numAwardsCredited=\"$nAwards\""'
+            - 'no info at "credit=\"$combined\""'
+    cells:
+        ref: "#5180, #3734"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numAwardsCredited=\"$nAwards\""'
+            - 'no info at "credit=\"$combined\""'
 ```
 
 ```yaml case
@@ -6804,7 +6993,7 @@ doenetML: |
       </choiceInput>
     </answer>
     <p>$a.creditAchieved</p>
-expect: { shows: "[0.3] [bird] [answer] 0" }
+expect: { shows: "[0.3] [bird] [answer] 0", diagnostics: [{ level: info, marks: 'credit="$catCredit"' }] }
 steps:
     - { do: choose, name: ci, text: cat, expect: {} }
     - { do: submit, name: a, expect: { shows: "[0.3] [bird] [answer] 0.3" } }
@@ -6818,6 +7007,17 @@ steps:
     - { do: typeMath, name: catCredit, value: "0.2", expect: {} }
     - { do: choose, name: ci, text: cat, expect: {} }
     - { do: submit, name: a, expect: { shows: "[0.2] [mouse] [answer] 0.2" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "credit=\"$catCredit\""'
+    cells:
+        ref: "#3734"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "credit=\"$catCredit\""'
 ```
 
 ```yaml case
@@ -6833,7 +7033,7 @@ doenetML: |
       </choiceInput>
     </answer>
     <p>$a.creditAchieved</p>
-expect: { shows: "[3] [answer] 0" }
+expect: { shows: "[3] [answer] 0", diagnostics: [{ level: info, marks: 'to="$num-1"' }, { level: info, marks: 'credit="$m/($num-1)"' }] }
 steps:
     - { do: choose, name: ci, text: Get 1, expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [answer] 1" } }
@@ -6855,15 +7055,23 @@ steps:
     - { do: choose, name: ci, text: Get 1, expect: {} }
     - { do: submit, name: a, expect: { shows: "[6] [answer] 1" } }
 expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is cells-unsupported"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load (variant 1): shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'no info at "to=\"$num-1\""'
+            - 'no info at "credit=\"$m/($num-1)\""'
+    cells:
+        ref: "#3694, #3798, #3734"
+        reason: "a repeat among the choices is cells-unsupported; no info at load where a reader could cause it"
+        fails:
+            - 'after the load (variant 1): shows'
             - 'after step 1 (choose) (variant 1): Error: "ci"'
-            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): shows'
             - 'after step 1 (choose) (variant 2): Error: "ci"'
+            - 'no info at "to=\"$num-1\""'
+            - 'no info at "credit=\"$m/($num-1)\""'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <choiceInput name=\"ci\" shuffleOrder>\n    <repeatForSequence from=\"0\" to=\"$num-1\" valueName=\"m\">\n      <choice credit=\"$m/($num-1)\">Get <number displayDigits=\"3\">$m/($num-1)</number></choice>\n    </repeatForSequence>\n  </choiceInput>\n</answer>"'
 ```
 
 ```yaml case
@@ -7078,23 +7286,33 @@ doenetML: |
     </answer>
     <p>$ans.creditAchieved: $cA.disabled $cB.disabled</p>
 expect:
-    shows: "[answer] 0: false false"
+    shows: "[answer] ⟦⟧ 0: false false"
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
 steps:
-    - { do: choose, name: ans, text: A, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
+    - { do: choose, name: ans, text: A, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
     - do: submit
       name: ans
       expect:
-          shows: "[answer] 0: true false"
+          shows: "[answer] ⟦⟧ 0: true false"
           diagnostics:
-              - { level: warning, marks: credit="abc" }
+              - { level: error, marks: 'credit="abc"' }
 expectedFailures:
     js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
+        ref: "#5234, #3733"
+        reason: "no diagnostic"
         fails:
-            - 'no warning at "credit=\"abc\"'
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7233,10 +7451,10 @@ doenetML: |
     </answer>
 expect:
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
 steps:
-    - { do: typeMath, name: mi1, value: y, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
-    - { do: typeMath, name: mi2, value: w, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
+    - { do: typeMath, name: mi1, value: y, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
+    - { do: typeMath, name: mi2, value: w, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
     - do: submit
       name: ans
       expect:
@@ -7245,7 +7463,20 @@ steps:
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
           diagnostics:
-              - { level: warning, marks: credit="abc" }
+              - { level: error, marks: 'credit="abc"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ```yaml case
@@ -7532,7 +7763,7 @@ doenetML: |
     <mathInput name="limit" prefill="3"/>
     <answer name="a" maxNumAttempts="$limit">x</answer>
     <p>$a.numAttemptsLeft $a.numSubmissions</p>
-expect: { shows: "[3] [answer] 3 0" }
+expect: { shows: "[3] [answer] 3 0", diagnostics: [{ level: info, marks: 'maxNumAttempts="$limit"' }] }
 steps:
     - { do: typeMath, name: a, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [answer] 2 1" } }
@@ -7542,6 +7773,17 @@ steps:
       name: limit
       value: "1"
       expect: { shows: "[1] [answer] 0 2" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "maxNumAttempts=\"$limit\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "maxNumAttempts=\"$limit\""'
 ```
 
 ```yaml case
@@ -9162,8 +9404,10 @@ aggregates, or of the document, weighted by its `weight`, 1 by default (ANSWERS-
 2 it counts twice as much as an answer of weight 1. An answer of weight 0 counts for nothing: a
 container whose answers all weigh 0 has nothing to score, and full credit, whatever is submitted.
 A `weight` from a reference that holds no number (an empty input, a letter typed, `0/0`) counts as
-1, as if it weren't written, while it is so, and one below 0 counts as 0; the same holds of the
-`weight` of a section, a problem or another container that aggregates.
+1, as if it weren't written, while it is so. A `weight` below 0 counts as 0: written, it is an error
+at the attribute, and from a reference it is an info there, at load, where a reader could make it
+negative (DIAGNOSTICS-2.9), or a warning where the DoenetML settles it (DIAGNOSTICS-2.2). The same
+holds of the `weight` of a section, a problem or another container that aggregates.
 A container's check work (answer.check-work) shows its weighted credit, so an answer of weight 0
 beside answers of positive weight counts for nothing there either: the button shows correct once
 every answer of positive weight is correct. Only when every answer in the container weighs 0 does
@@ -9308,7 +9552,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a weight below 0 from a reference counts as 0
+name: a weight below 0 from a number nothing changes counts as 0, with a warning
 doenetML: |
     <document name="d">
       <number name="w">-1</number><mathInput name="m"/>
@@ -9317,7 +9561,7 @@ doenetML: |
       <answer name="c"><award><when>$m = 3</when></award></answer>
       <p name="p">$d.creditAchieved</p>
     </document>
-expect: { showsOf: [{ name: p, shows: "0" }] }
+expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: warning, marks: 'weight="$w"' }] }
 steps:
     - { do: typeMath, name: m, value: "4", expect: {} }
     - { do: submit, name: a, expect: {} }
@@ -9326,9 +9570,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4813"
-        reason: "a weight below 0 isn't counted as 0"
+        reason: "no warning at a weight below 0, which isn't counted as 0"
         fails:
-            - "after step 4 (submit): p shows"
+            - 'after step 4 (submit): p shows'
+            - 'no warning at "weight=\"$w\""'
+    cells:
+        ref: "#4813"
+        reason: "no warning at a weight below 0"
+        fails:
+            - 'no warning at "weight=\"$w\""'
 ```
 
 ```yaml case
@@ -9343,23 +9593,91 @@ doenetML: |
     </document>
 expect:
     showsOf: [{ name: p, shows: "0" }]
-    diagnostics: &d [{ level: info, marks: weight="$n" }]
+    diagnostics:
+        - { level: info, marks: weight="$n" }
+        - { level: warning, marks: 'weight="$w"' }
 steps:
-    - { do: typeMath, name: m, value: "4", expect: { diagnostics: *d } }
-    - { do: submit, name: a, expect: { diagnostics: *d } }
-    - { do: submit, name: b, expect: { diagnostics: *d } }
-    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5" }], diagnostics: *d } }
+    - { do: typeMath, name: m, value: "4", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
 expectedFailures:
     js:
         ref: "#4813"
-        reason: "neither weight is counted as decided, and there is no info"
+        reason: "no info at a weight that may hold no number, and no warning at one below 0; neither is counted as decided"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
+            - 'after step 4 (submit): p shows'
             - 'no info at "weight=\"$n\""'
-            - "after step 4 (submit): p shows"
+            - 'no warning at "weight=\"$w\""'
     cells:
         ref: "#4813"
-        reason: "no info at a weight that isn't a number"
+        reason: "no info at a weight that may hold no number, and no warning at one below 0"
         fails:
             - 'no info at "weight=\"$n\""'
+            - 'no warning at "weight=\"$w\""'
+```
+
+```yaml case
+name: a weight below 0 written on an answer or a problem is an error at the attribute, and counts as 0
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <document name="d">
+      <mathInput name="m"/>
+      <answer name="a" weight="-1"><award><when>$m = 3</when></award></answer>
+      <problem name="q" weight="-2"><answer name="b"><award><when>$m = 3</when></award></answer></problem>
+      <answer name="c"><award><when>$m = 4</when></award></answer>
+      <p name="p">$d.creditAchieved</p>
+    </document>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: [{ level: error, marks: weight="-1" }, { level: error, marks: weight="-2" }]
+steps:
+    - { do: typeMath, name: m, value: "4", expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#4813"
+        reason: "a weight below 0 is no error, and isn't counted as 0"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "weight=\"-1\""'
+            - 'no error at "weight=\"-2\""'
+    cells:
+        ref: "#4813"
+        reason: "a weight below 0 is no error"
+        fails:
+            - 'no error at "weight=\"-1\""'
+            - 'no error at "weight=\"-2\""'
+```
+
+```yaml case
+name: a weight a reader could make negative is an info at load, and counts as 0 while it is
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <document name="d">
+      <slider name="s" from="-2" to="2" initialValue="1"/><mathInput name="m"/>
+      <answer name="a" weight="$s"><award><when>$m = 3</when></award></answer>
+      <answer name="c"><award><when>$m = 4</when></award></answer>
+      <p name="p">$d.creditAchieved</p>
+    </document>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: [{ level: info, marks: weight="$s" }]
+steps:
+    - { do: typeMath, name: m, value: "4", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
+    - { do: slide, name: s, to: -1, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#4813, #3949"
+        reason: "no info at load at a weight a reader could make negative"
+        fails:
+            - 'no info at "weight=\"$s\""'
+    cells:
+        ref: "#4813"
+        reason: "no info at load at a weight a reader could make negative"
+        fails:
+            - 'no info at "weight=\"$s\""'
 ```

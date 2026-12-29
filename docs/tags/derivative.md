@@ -108,6 +108,8 @@ expect:
         d: { kind: curve, label: slope, passesThrough: [[1, 2], [2, 4]] }
     references:
         - { ref: $P, value: "(3,6)" }
+    diagnostics:
+        - { level: info, marks: 'variable="$v"' }
 steps:
     - do: typeMath
       name: a
@@ -140,6 +142,12 @@ steps:
               - { name: p, shows: "12" }
           references:
               - { ref: $P, value: "(1,4)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variable=\"$v\""'
 ```
 
 ```yaml case
@@ -253,12 +261,10 @@ expect:
         - { ref: $d5.formula, value: "sin(x_1+x_2^2)" }
 expectedFailures:
     cells:
-        ref: "#2998"
-        reason: "a derivative has one variable, the first, so an evaluation with more arguments is a blank"
+        ref: "#5184"
+        reason: "a function's variables and a derivative's derivVariables, read whole, are one math, not a list"
         fails:
-            - "after the load: p shows"
             - "after the load: $d1.variables is"
-            - "after the load: $d1.numInputs is"
             - "after the load: $d2.variables is"
             - "after the load: $d3.derivVariables is"
 ```
@@ -398,6 +404,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "1 ( 1, -2 )|1 ( -1, 2 )|1 ( 1, -2 ) ( -1, 2 )" }
+    diagnostics:
+        - { level: info, marks: 'variable="$v"' }
 steps:
     - do: typeMath
       name: c
@@ -411,6 +419,12 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "1 ( 2, -16 )|1 ( -2, 16 )|1 ( 2, -16 ) ( -2, 16 )" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variable=\"$v\""'
 ```
 
 ## Open items
@@ -420,13 +434,6 @@ steps:
   not stated.
 - **The domain of a derivative with more variables than its function**: what `$d.domain` gives is
   not stated (#4757).
-- **`numInputs` written as an attribute on a derivative or a function operator**: not stated; a
-  function of several inputs is not stated by the function spec yet. (`$d.numInputs` as a property
-  is stated, derivative.variables.)
-- **The derivative of an interpolated "function" through two points with the same `x`**: not
-  stated.
-- **A function made from an interpolated function with another variable** (`<function name="m"
-  variable="y">$f</function>` of `<function name="f" minima="(3,4)"/>`), and its derivative: not
-  stated. The JavaScript core makes it the same function of `y` (`$$m(1)` is 8, its derivative
-  -4); the cells core a blank, its derivative 0.
+- **`numInputs` written as an attribute on a derivative or a function operator**: not stated.
+  (`$d.numInputs` as a property is stated, derivative.variables.)
 - **The form a derivative's formula is shown in**: not stated (see the intro).

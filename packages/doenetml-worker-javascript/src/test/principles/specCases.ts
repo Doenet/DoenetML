@@ -43,6 +43,7 @@ import {
     BOOLEAN_LIST_FIELDS,
     CHECK_WORK_FIELDS,
     COORDINATE_FIELDS,
+    CURVE_HANDLES,
     LEGEND_ENTRY_FIELDS,
     LEGEND_STYLE_FIELDS,
     POINT_LIST_FIELDS,
@@ -110,6 +111,9 @@ export type Expectation = {
     showsOf?: ShowsOfCheck[];
     /** By the component's name, a path from the root. */
     renders?: Record<string, RendersCheck>;
+    /** Every diagnostic the document reports now; none when left out after
+     * the load. A step that leaves it out has the ones its document was
+     * loaded with (`expectedDiagnostics`). */
     diagnostics?: ExpectedDiagnostic[];
     /** Every accessibility diagnostic the document reports now; not
      * checked when left out. */
@@ -163,8 +167,12 @@ export type Step = (
            * a polygon (a triangle, a rectangle, a regular polygon), a
            * polyline or a line segment, a number, from 1: that vertex or
            * endpoint alone, to `to`, `[x, y]`; without one, the whole
-           * shape. */
-          part?: DragPart | number;
+           * shape. For a curve through points, always needed: a number is
+           * the point of that number it goes through, dragged to `to`, and
+           * a pair, `[2, 1]`, is a control of that point, on the side toward
+           * the previous point (1) or the next (2), whose handle is dragged
+           * until its control vector is `to`. */
+          part?: DragPart | number | [number, number];
           /** For a point, the places one drag passes through, in order,
            * before it is let go at `to`: `[[x1, y1], [x2, y2], …]`. */
           path?: number[][];
@@ -323,6 +331,59 @@ function variantsProblems(e: any, where: string): string[] {
     return problems;
 }
 
+/** The diagnostics each step expects, in order: the ones it writes, or, as
+ * every diagnostic is there at load and stays (DIAGNOSTICS-2.9), the ones
+ * its document was loaded with. A `load` step loads the document again: as
+ * the case writes it, with the case's own diagnostics, or an edit of it
+ * (`doenetML`), with none, where the step doesn't write them. */
+export function expectedDiagnostics(
+    c: Pick<Case, "expect" | "steps">,
+): ExpectedDiagnostic[][] {
+    const atLoad = c.expect?.diagnostics ?? [];
+    let loadedWith = atLoad;
+    return (c.steps ?? []).map((step) => {
+        const written = step.expect?.diagnostics;
+        if (step.do === "load") {
+            loadedWith = written ?? (step.doenetML === undefined ? atLoad : []);
+        }
+        return written ?? loadedWith;
+    });
+}
+
+/** The levels and the text marked of a list of diagnostics, in one order,
+ * to compare two lists by. */
+function diagnosticsKey(list: any[]): string {
+    return JSON.stringify(
+        list.map((d) => JSON.stringify([d?.level, d?.marks])).sort(),
+    );
+}
+
+/** Each step whose diagnostics aren't the ones its document was loaded with:
+ * no step adds or removes one (DIAGNOSTICS-2.9). */
+function comingAndGoingProblems(c: any): string[] {
+    const problems: string[] = [];
+    const steps = (Array.isArray(c.steps) ? c.steps : []).filter(isMapping);
+    const lists = [c.expect, ...steps.map((s: any) => s.expect)].map(
+        (e: any) => e?.diagnostics,
+    );
+    if (lists.some((l) => l !== undefined && !Array.isArray(l))) {
+        return ["diagnostics is not a list"];
+    }
+    let loadedWith = lists[0] ?? [];
+    for (const [i, expected] of expectedDiagnostics({
+        expect: c.expect,
+        steps,
+    } as Pick<Case, "expect" | "steps">).entries()) {
+        if (steps[i].do === "load") loadedWith = expected;
+        else if (diagnosticsKey(expected) !== diagnosticsKey(loadedWith)) {
+            problems.push(
+                `step ${i + 1} (${steps[i].do}): its diagnostics aren't the ones the document was loaded with: every diagnostic is there at load and stays (DIAGNOSTICS-2.9), so write them after the load and leave them out of the steps`,
+            );
+        }
+    }
+    return problems;
+}
+
 /** What is wrong with a case's form, as sentences; none when it is
  * well formed. */
 export function caseProblems(c: any): string[] {
@@ -445,10 +506,17 @@ export function caseProblems(c: any): string[] {
                 problems.push(`step ${i + 1}: only a drag has a part`);
             } else if (
                 !(DRAG_PARTS as readonly unknown[]).includes(step.part) &&
-                !(Number.isInteger(step.part) && step.part >= 1)
+                !(Number.isInteger(step.part) && step.part >= 1) &&
+                !(
+                    Array.isArray(step.part) &&
+                    step.part.length === 2 &&
+                    Number.isInteger(step.part[0]) &&
+                    step.part[0] >= 1 &&
+                    (step.part[1] === 1 || step.part[1] === 2)
+                )
             ) {
                 problems.push(
-                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")} or a vertex's number, from 1`,
+                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")}, a vertex's number, from 1, or a curve's control, [point, 1 or 2]`,
                 );
             }
         }
@@ -473,6 +541,7 @@ export function caseProblems(c: any): string[] {
         expectations.push([`step ${i + 1}'s expect`, step?.expect]);
     }
     problems.push(...differsProblems(expectations));
+    problems.push(...comingAndGoingProblems(c));
     for (const [where, e] of expectations) {
         if (typeof e !== "object" || e === null || Array.isArray(e)) {
             problems.push(`${where} is not a mapping`);
@@ -1010,6 +1079,18 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: passesThrough is not a list of points [x, y] (y null where it isn't drawn)`,
+                );
+            } else if (
+                field === "handles" &&
+                !(
+                    Array.isArray(value) &&
+                    value.every((h) =>
+                        (CURVE_HANDLES as readonly unknown[]).includes(h),
+                    )
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: handles is not a list of ${CURVE_HANDLES.join(", ")}, one per point the curve goes through`,
                 );
             } else if (
                 field === "radius" &&

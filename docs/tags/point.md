@@ -146,8 +146,6 @@ steps:
       to: [1, 2]
       expect:
           shows: "[[5,6]] [graph]"
-          diagnostics:
-              - { level: info, marks: '<point name="P">$mi</point>', quotes: ["(5, 6)"] }
     - do: typeMath
       name: mi
       value: (3,4)
@@ -163,12 +161,11 @@ steps:
           renders:
               P: { coords: [1, 2] }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: a diagnostic is the compile's alone, so the info for the prefill stays once a tuple is typed"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 2 (typeMath): unexpected info doenet-i0053 at "<point name=\"P\">$mi</point>"'
-            - 'after step 3 (drag): unexpected info doenet-i0053 at "<point name=\"P\">$mi</point>"'
+            - 'no info at "<point name=\"P\">$mi</point>" quoting ["(5, 6)"]'
 ```
 
 ```yaml case
@@ -267,10 +264,13 @@ expectedFailures:
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes
 
-**Statement.** `coords="(1, 2)"` gives the whole location as one value, as the content does (point.coordinates), so a comma outside
-brackets, `coords="1, 2"`, is an error there too; `xs="1 2"` gives it as a list of coordinates. `x`, `y` and `z` give one coordinate each. A
-coordinate nothing gives is 0: `<point x="1"/>` is (1, 0), and `<point z="7" xs="1"/>` is
-(1, 0, 7).
+**Statement.** `coords="(1, 2)"` gives the whole location as one value, as the content does
+(point.coordinates), so a comma outside brackets, `coords="1, 2"`, is an error there too.
+`coords="$mi"` of a `<mathInput>` has an info at it, at load: an entry that isn't coordinates, such
+as `[5,6]`, leaves the point a blank (DIAGNOSTICS-2.9). `xs="1 2"` gives the location as a list of
+coordinates. `x`, `y` and `z` give one coordinate each. A coordinate nothing gives is 0, and one
+that is a reference in error a blank (DIAGNOSTICS-2.5): `<point x="1"/>` is (1, 0), and
+`<point z="7" xs="1"/>` is (1, 0, 7).
 
 ```yaml case
 name: coords, xs, and x and y
@@ -323,6 +323,14 @@ doenetML: |
     <setup><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/></setup>
     <p>$pg.vertices</p>
 expect: { shows: "3, 4 (3, 4) (0, 0), (1, 0), (0, 1)" }
+```
+
+```yaml case
+name: a coordinate that is a reference in error is a blank, with the error at the reference
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <p name="p"><point name="P" x="1" y="$typo"/></p><p name="q">$P.x</p>
+expect: { showsOf: [{ name: p, shows: "(1,＿)⟦⟧" }, { name: q, shows: "1" }], diagnostics: [{ level: error, marks: $typo }] }
 ```
 
 ### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
@@ -632,22 +640,24 @@ as every attribute is (PROPERTIES-2.1). The cases, on points, are under those pr
 ### point.constraints: a constraint written in a point holds it where the constraint says
 
 **Statement.** A point takes constraints as children: `<constrainToGrid/>`, `<constrainTo>` an
-object (a line, a point, a segment, a circle, a function's graph, the sides of a polygon or a
-polyline), `<constrainToGraph/>`,
+object (a line, a point, a segment, a circle, a function's graph, a curve of any kind
+(curve.constraint-target), the sides of a polygon or a polyline), `<constrainToGraph/>`,
 `<constrainToInterior>` an object that has an inside (a polygon, a circle). The point shows its
-coordinates as the constraints put them, and `$P.constraintUsed` is `true`. `<constrainTo>` puts
-the point at the nearest point of the object, and with several objects in it, the nearest of them.
-`<constrainToInterior>` leaves a point inside the object where it is, and puts one outside at the
-nearest point of the object's edge. `<constrainToGraph/>` holds the point inside the graph's
-bounds, a `buffer` (0.01 by default) of the graph's width or height in from each edge: in a graph
-from -10 to 10, no farther right than 9.8. Several constraints apply in the order written, each to
-where the one before put the point. A constraint's attributes may come from other values, and when they change the point
-moves at once. When the object a point is constrained to moves, the constraint applies again to the
-point's own coordinates, where it was written or where a drag last left it (point.drag-constrained),
-not to where it was drawn before the object moved. A grid's coordinate with a blank spacing or
-offset isn't constrained. A constraint made for two dimensions leaves a point of one where it is.
-Where a drag of a constrained point comes to rest is point.drag-constrained; a value an action or an
-input writes to the point is constrained the same way.
+coordinates as the constraints put them, and `$P.constraintUsed` is `true`. `<constrainTo>` puts the
+point at the nearest point of the object (at a function's graph, the point of it at the same `x`,
+function.constrain-to), and with several objects in it, the nearest of them. `<constrainToInterior>`
+leaves a point inside the object where it is, and puts one outside at the nearest point of the
+object's edge. `<constrainToGraph/>` holds the point inside the graph's bounds, a `buffer` (0.01 by
+default) of the graph's width or height in from each edge: in a graph from -10 to 10, no farther
+right than 9.8. Several constraints apply in the order written, each to where the one before put the
+point. A constraint's attributes may come from other values, and when they change the point moves at
+once. When the object a point is constrained to moves, the constraint applies again to the point's
+own coordinates, where it was written or where a drag last left it (point.drag-constrained), not to
+where it was drawn before the object moved. A grid's coordinate with a blank spacing or offset isn't
+constrained, and one a reader can clear has an info at it, at load (DIAGNOSTICS-2.9). A constraint
+made for two dimensions leaves a point of one where it is. Where a drag of a constrained point comes
+to rest is point.drag-constrained; a value an action or an input writes to the point is constrained
+the same way.
 
 A constraint's object is a reference to one, or one written inside the constraint, which is its
 object and isn't drawn. The nearest point is measured in the graph's coordinates, or, with
@@ -662,10 +672,10 @@ A constraint in a `<group>` in the point constrains it, and one in a `<condition
 while its case is shown (PLACEMENT-1.1, PLACEMENT-1.2); so do objects in a group or a case in the
 constraint. One with no object it can use, as written (`<constrainTo/>`, or one holding a number),
 can never act: it is an error at the constraint, and the point is drawn without it (DIAGNOSTICS-2.1,
-DIAGNOSTICS-2.5), as decided on #3250. One that a value leaves with no object for now (a `<repeat>` with no items yet)
-doesn't constrain until it has one, with an info at the constraint meanwhile (DIAGNOSTICS-2.2).
-A constraint in a list of points constrains each of them; anywhere else outside a point it does
-nothing, with a warning at the tag it is in (DIAGNOSTICS-2.1).
+DIAGNOSTICS-2.5), as decided on #3250. One that a value leaves with no object for now (a `<repeat>`
+with no items yet) doesn't constrain until it has one, with an info at the constraint, at load
+(DIAGNOSTICS-2.9). A constraint in a list of points constrains each of them; anywhere else outside a
+point it does nothing, with a warning at the constraint (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: constrained to a grid
@@ -1098,6 +1108,11 @@ doenetML: |
 expect:
     renders:
         P: { coords: [2.2, 4.6] }
+    diagnostics:
+        - { level: info, marks: 'dx="$dx"' }
+        - { level: info, marks: 'dy="$dy"' }
+        - { level: info, marks: 'xOffset="$xo"' }
+        - { level: info, marks: 'yOffset="$yo"' }
 steps:
     - do: typeMath
       name: dx
@@ -1147,6 +1162,23 @@ steps:
       expect:
           renders:
               P: { coords: [4, -2] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "dx=\"$dx\""'
+            - 'no info at "dy=\"$dy\""'
+            - 'no info at "xOffset=\"$xo\""'
+            - 'no info at "yOffset=\"$yo\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "dx=\"$dx\""'
+            - 'no info at "dy=\"$dy\""'
+            - 'no info at "xOffset=\"$xo\""'
+            - 'no info at "yOffset=\"$yo\""'
 ```
 
 ```yaml case
@@ -1488,7 +1520,7 @@ steps:
 ```yaml case
 # Pinning: a spacing of 0, and one below 0. Neither is an error today, and the 0 could be read as
 # not written, a spacing of 1; the case records what both cores do.
-name: a grid's spacing of 0 leaves its coordinate as it is, and a negative one is its size, with no diagnostic
+name: a grid's spacing of 0 leaves its coordinate as it is, and a negative one is its size, with no diagnostic where they are written
 doenetML: |
     <graph>
         <point name="P">(1.2,2.9)<constrainToGrid dx="0" dy="-2"/></point>
@@ -1499,7 +1531,8 @@ expect:
     renders:
         P: { coords: [1.2, 2] }
         Q: { coords: [1.2, 2] }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'dx="$d"' }
 steps:
     - do: typeMath
       name: d
@@ -1507,13 +1540,23 @@ steps:
       expect:
           renders:
               Q: { coords: [0, 2] }
-          diagnostics: []
     - do: typeMath
       name: d
       value: "1"
       expect:
           renders:
               Q: { coords: [1, 2] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "dx=\"$d\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "dx=\"$d\""'
 ```
 
 ```yaml case
@@ -1554,28 +1597,17 @@ expectedFailures:
         ref: "#4240"
         reason: "a warning at the one holding a number and at the reference to the legend, and nothing at the empty ones"
         fails:
-            - 'after the load: no error at "<constrainTo/>"'
-            - 'after the load: no error at "<constrainTo>$n</constrainTo>"'
-            - 'after the load: no error at "<attractTo/>"'
-            - 'after the load: no error at "<constrainToInterior/>"'
-            - 'after the load: no error at "<constrainTo>$lg</constrainTo>"'
-            - 'after the load: unexpected warning doenet-w0010 at "$lg"'
-            - 'after the load: unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
-            - 'after step 1 (drag): unexpected warning doenet-w0010 at "$lg"'
-            - 'after step 1 (drag): unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
-    cells:
-        ref: "#4240"
-        reason: "the errors at the constraints stay after the drag, which the step doesn't list (the case's drag step lists no diagnostics)"
-        fails:
-            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainTo/>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$n</constrainTo>"'
-            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<attractTo/>"'
-            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainToInterior/>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$lg</constrainTo>"'
+            - 'no error at "<constrainTo/>"'
+            - 'no error at "<constrainTo>$n</constrainTo>"'
+            - 'no error at "<attractTo/>"'
+            - 'no error at "<constrainToInterior/>"'
+            - 'no error at "<constrainTo>$lg</constrainTo>"'
+            - 'unexpected warning doenet-w0010 at "$lg"'
+            - 'unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
 ```
 
 ```yaml case
-name: a constraint whose object is made later applies from then, with an info while it has none
+name: a constraint whose object is made later applies from then, with an info at load
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <graph>
@@ -1587,6 +1619,7 @@ expect:
         P: { coords: [1.2, 2.9] }
     diagnostics:
         - { level: info, marks: '<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo>' }
+        - { level: info, marks: 'to="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -1594,28 +1627,25 @@ steps:
       expect:
           renders:
               P: { coords: [1.2, 2] }
-          diagnostics: []
     - do: typeMath
       name: n
       value: "0"
       expect:
           renders:
               P: { coords: [1.2, 2.9] }
-          diagnostics:
-              - { level: info, marks: '<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo>' }
 expectedFailures:
     js:
         ref: "#4240"
         reason: "no info while the constraint has no object"
         fails:
-            - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "to=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: a diagnostic is the compile's alone, so there is no info while the constraint has no object; the point is held as the case says"
+        ref: "#4240, #3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1629,7 +1659,7 @@ expect:
 ```
 
 ```yaml case
-name: a constraint outside a point does nothing, with a warning at what holds it
+name: a constraint outside a point does nothing, with a warning at it
 principle: DIAGNOSTICS-2.1
 doenetML: |
     <graph><constrainToGrid/><point name="P">(1.2,2.9)</point></graph>
@@ -1639,8 +1669,25 @@ expect:
         P: { coords: [1.2, 2.9] }
     showsOf: [{ name: p, shows: a }]
     diagnostics:
-        - { level: warning, marks: '<graph><constrainToGrid/><point name="P">(1.2,2.9)</point></graph>' }
-        - { level: warning, marks: '<p name="p">a<constrainTo>$P</constrainTo></p>' }
+        - { level: warning, marks: <constrainToGrid/> }
+        - { level: warning, marks: <constrainTo>$P</constrainTo> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<constrainToGrid/>"'
+            - 'after the load: no warning at "<constrainTo>$P</constrainTo>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<constrainToGrid/>"'
+            - 'after the load: no warning at "<constrainTo>$P</constrainTo>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
 ```
 
 ```yaml case
@@ -1818,22 +1865,19 @@ steps:
               - { ref: $M.constraintUsed, value: true }
               - { ref: $C.constraintUsed, value: false }
               - { ref: $T, value: "(3,4,2)" }
-          diagnostics:
-              - { level: warning, marks: <constrainToAngles>t</constrainToAngles>, code: doenet-w0222 }
 expectedFailures:
     js:
         ref: "#2747"
         reason: "an angle dropped because of a value is a warning, not an info"
         fails:
-            - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
+            - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #4612, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change; no warning for an angle written as a symbol"
+        ref: "#2962, #4612, #4240"
+        reason: "no info where an input gives the only angle, and no warning for an angle written as a symbol"
         fails:
-            - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'after the load: no warning at "<constrainToAngles>t</constrainToAngles>"'
-            - 'after step 1 (typeMath): no warning at "<constrainToAngles>t</constrainToAngles>"'
+            - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
+            - 'no warning at "<constrainToAngles>t</constrainToAngles>"'
 ```
 
 ```yaml case
@@ -2169,6 +2213,13 @@ doenetML: |
 expect:
     renders:
         P: { coords: [1.5, 3.9] }
+    diagnostics:
+        - { level: info, marks: 'dx="$dx"' }
+        - { level: info, marks: 'dy="$dy"' }
+        - { level: info, marks: 'xOffset="$xo"' }
+        - { level: info, marks: 'yOffset="$yo"' }
+        - { level: info, marks: 'xThreshold="$xt"' }
+        - { level: info, marks: 'yThreshold="$yt"' }
 steps:
     - do: typeMath
       name: dx
@@ -2218,6 +2269,27 @@ steps:
       expect:
           renders:
               P: { coords: [1, 3.5] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "dx=\"$dx\""'
+            - 'no info at "dy=\"$dy\""'
+            - 'no info at "xOffset=\"$xo\""'
+            - 'no info at "yOffset=\"$yo\""'
+            - 'no info at "xThreshold=\"$xt\""'
+            - 'no info at "yThreshold=\"$yt\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "dx=\"$dx\""'
+            - 'no info at "dy=\"$dy\""'
+            - 'no info at "xOffset=\"$xo\""'
+            - 'no info at "yOffset=\"$yo\""'
+            - 'no info at "xThreshold=\"$xt\""'
+            - 'no info at "yThreshold=\"$yt\""'
 ```
 
 ```yaml case

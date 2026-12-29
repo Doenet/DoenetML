@@ -634,14 +634,14 @@ input's box, a length. As decided on #2995:
 - A length is a number of pixels, written `300px` or as a bare number, `300`. One in `in`, `cm`,
   `mm` or `pt` is converted to pixels at CSS's ratios (`2in` is `192px`, `2.54cm` is `96px`), and
   one in `em` is a multiple of the font size, as in CSS.
-- A size that can't be read, a negative one or one that isn't a size (`-20px`, `abc`), is an error
-  at the attribute, and the input is made as if it weren't written (ATTRIBUTES-1.1,
-  DIAGNOSTICS-2.8).
-- A percentage over 100% is read as 100%, with a warning at the attribute.
+- A size that can't be used is an error at the attribute, and the input is made as if it weren't
+  written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8): one that isn't a size (`abc`), a negative one (`-20px`), a
+  percentage over 100%, or a percentage `height`, which a page that grows to fit its content gives
+  nothing to be a share of. One a reference fixes (`$neg px`, with `neg` always -20) is a warning
+  there instead (DIAGNOSTICS-2.2).
 - A size that does nothing as written is a warning at the attribute that says what reads it
   (DIAGNOSTICS-2.8): a `height` on a one-line input, which is drawn one line tall whatever its
-  `height`; a percentage `height`, which a page that grows to fit its content gives nothing to be
-  a share of; and a percentage `width` on a one-line input, whose line closes around the input,
+  `height`; and a percentage `width` on a one-line input, whose line closes around the input,
   so the share would be of a box whose width depends on the input.
 - `$ti.width` and `$ti.height` show the size in its normal form (`300px`, `50%`), and their value
   is that text, so one can be written into another size (PROPERTIES-2.1).
@@ -787,25 +787,55 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a percentage over 100% is read as 100%, with a warning
+name: a percentage over 100% is an error at it, read as not written
 doenetML: <textInput name="a" expanded width="150%"/>
 expect:
-    shows: "[]"
+    shows: "[] ⟦⟧"
     renders:
         a: { expanded: true, width: "100%" }
     diagnostics:
-        - { level: warning, marks: width="150%" }
+        - { level: error, marks: 'width="150%"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "read as 100% or ignored, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "width=\"150%\""'
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
+    cells:
+        ref: "#5234"
+        reason: "read as 100% or ignored, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "width=\"150%\""'
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
 ```
 
 ```yaml case
-name: a percentage height does nothing, a warning
+name: a percentage height is an error at it, read as not written
 doenetML: <textInput name="a" expanded height="50%"/>
 expect:
-    shows: "[]"
+    shows: "[] ⟦⟧"
     renders:
         a: { expanded: true }
     diagnostics:
-        - { level: warning, marks: height="50%" }
+        - { level: error, marks: 'height="50%"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "read as 100% or ignored, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "height=\"50%\""'
+            - 'after the load: unexpected warning doenet-w0269 at "height=\"50%\""'
+    cells:
+        ref: "#5234"
+        reason: "read as 100% or ignored, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "height=\"50%\""'
+            - 'after the load: unexpected warning doenet-w0269 at "height=\"50%\""'
 ```
 
 ```yaml case
@@ -880,13 +910,28 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a percentage over 100% written on an extend is read as 100%, with a warning, and not as the source's width
+name: a percentage over 100% written on an extend is an error at it, and the width is the source's
 doenetML: |
     <textInput name="t" expanded width="300px"/>
     <textInput name="t1" extend="$t" width="150%"/>
 expect:
-    renders: { t1: { width: "100%" } }
-    diagnostics: [{ level: warning, marks: width="150%" }]
+    renders: { t1: { width: "300px" } }
+    diagnostics: [{ level: error, marks: 'width="150%"' }]
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "read as 100% or ignored, with a warning"
+        fails:
+            - "after the load: renders t1: width"
+            - 'after the load: no error at "width=\"150%\""'
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
+    cells:
+        ref: "#5234"
+        reason: "read as 100% or ignored, with a warning"
+        fails:
+            - "after the load: renders t1: width"
+            - 'after the load: no error at "width=\"150%\""'
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
 ```
 
 ```yaml case
@@ -912,10 +957,48 @@ principle: VALUES-1.1
 doenetML: |
     <mathInput name="mi" prefill="6"/><textInput name="ti" prefill="5px"/>
     <textInput name="a" expanded width="$mi%"/><textInput name="b" expanded width="$mi PX" height="$mi In"/><textInput name="c" expanded width="$ti"/>
-expect: { renders: { a: { width: "6%" }, b: { width: "6px", height: "576px" }, c: { width: "5px" } } }
+expect: { renders: { a: { width: "6%" }, b: { width: "6px", height: "576px" }, c: { width: "5px" } }, diagnostics: [{ level: info, marks: 'width="$mi%"' }, { level: info, marks: 'width="$mi PX"' }, { level: info, marks: 'height="$mi In"' }, { level: info, marks: 'width="$ti"' }] }
 steps:
     - { do: typeMath, name: mi, value: "0.5", expect: { renders: { a: { width: "0.5%" }, b: { width: "0.5px", height: "48px" } } } }
     - { do: typeText, name: ti, value: "40%", expect: { renders: { c: { width: "40%" } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "width=\"$mi%\""'
+            - 'no info at "width=\"$mi PX\""'
+            - 'no info at "height=\"$mi In\""'
+            - 'no info at "width=\"$ti\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "width=\"$mi%\""'
+            - 'no info at "width=\"$mi PX\""'
+            - 'no info at "height=\"$mi In\""'
+            - 'no info at "width=\"$ti\""'
+```
+
+```yaml case
+name: a width fixed through a reference that can't be used is a warning, and one written an error
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <setup><number name="neg">-20</number></setup><textInput name="a" width="$neg px"/><textInput name="b" width="-20px"/>
+expect: { renders: { a: { width: "100px" }, b: { width: "100px" } }, diagnostics: [{ level: warning, marks: 'width="$neg px"' }, { level: error, marks: 'width="-20px"' }] }
+expectedFailures:
+    js:
+        ref: "#5252, #5234, #4043"
+        reason: "no diagnostic for the size from a reference, and a warning for the one written"
+        fails:
+            - 'after the load: no warning at "width=\"$neg px\""'
+            - 'after the load: no error at "width=\"-20px\""'
+            - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
+    cells:
+        ref: "#5253"
+        reason: "no warning for the size from a reference"
+        fails:
+            - 'after the load: no warning at "width=\"$neg px\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -925,7 +1008,7 @@ default), before it, or `end`, after it, read in any letter case (ATTRIBUTES-1.1
 left in a left-to-right document, and to its right in a right-to-left one; for an expanded box that
 fills the width it is in, it is above, and after is below. A value from a reference is followed as
 it changes (ATTRIBUTES-1.2). Another value is an error at `labelPosition`, which is read as not
-written, and one that a value that can change gives is read as not written with an info while it is
+written, and so is one that a value that can change gives, with an info at `labelPosition`, at load
 (DIAGNOSTICS-2.8). `$tb.labelPosition` is the position used (PROPERTIES-2.1).
 
 ```yaml case
@@ -955,7 +1038,8 @@ doenetML: |
 expect:
     renders:
         tb: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -963,14 +1047,23 @@ steps:
       expect:
           renders:
               tb: { labelPosition: start }
-          diagnostics: []
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               tb: { labelPosition: end }
-          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -995,14 +1088,15 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: a labelPosition read from a text input that isn't one is read as not written, with an info while it isn't
+name: a labelPosition read from a text input is read as not written while it isn't one, with an info at load
 doenetML: |
     <textInput name="ti" prefill="end"/>
     <textInput name="tb" labelPosition="$ti"><label>L</label></textInput>
 expect:
     renders:
         tb: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -1010,25 +1104,22 @@ steps:
       expect:
           renders:
               tb: { labelPosition: start }
-          diagnostics: [ { level: info, marks: 'labelPosition="$ti"' } ]
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               tb: { labelPosition: end }
-          diagnostics: []
 expectedFailures:
     js:
         ref: "#4210"
         reason: "the info is at the whole tag, and stays once the value is a position"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
-            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<textInput name=\"tb\"'
-            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<textInput name=\"tb\"'
+            - 'no info at "labelPosition=\"$ti\""'
+            - 'unexpected info doenet-i0048 at "<textInput name=\"tb\" labelPosition=\"$ti\"><label>L</label></textInput>"'
     cells:
-        ref: "#4210 (decided 2026-12-21; ADR 0013)"
-        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+            - 'no info at "labelPosition=\"$ti\""'
 ```

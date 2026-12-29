@@ -390,6 +390,16 @@ impl Record {
         }
     }
 
+    /// A `TextOrRef`: the text written, or the reference.
+    pub(crate) fn text_or_ref(&self, attr: Attr) -> Option<crate::components::OrRef<String>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Text(t) => Some(OrRef::Literal(t.clone())),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
+            _ => None,
+        }
+    }
+
     /// A `Choice`: the one written, none when absent.
     pub(crate) fn choice(&self, attr: Attr) -> Option<&'static str> {
         match self.get(attr) {
@@ -1676,6 +1686,53 @@ impl Reader<'_> {
         )))
     }
 
+    /// The `copy` on member `n` read, where what it gives is all replaced:
+    /// it writes content of its own, which replaces the source's
+    /// (COPIES-1.10), and names one member of its tag that writes no
+    /// attribute but its name, so there is nothing else to inherit
+    /// (`<controlVectors copy="$cv">(2,2)</controlVectors>`, #4967). Any
+    /// other copy of a member is left unread, an error.
+    fn read_content_copy(&self, n: NodeId) {
+        let d = self.dast;
+        let Some(a) = d.attr_peek(n, "copy") else {
+            return;
+        };
+        let &[m] = d.attr_children(a) else {
+            return;
+        };
+        let &[name] = d.macro_path(m) else {
+            return;
+        };
+        if d.macro_has_index(m) {
+            return;
+        }
+        let own = d
+            .children(n)
+            .iter()
+            .any(|&c| d.kind(c) != crate::dast::NodeKind::Text || !d.str(c).trim().is_empty());
+        if !own {
+            return;
+        }
+        let (name, tag) = (d.strings.get(name), d.str(n));
+        let named = |s: NodeId| {
+            d.kind(s) == crate::dast::NodeKind::Element
+                && d.str(s) == tag
+                && d.attr_peek(s, "name").is_some_and(|a| {
+                    matches!(d.attr_children(a), &[c]
+                        if d.kind(c) == crate::dast::NodeKind::Text && d.str(c).trim() == name)
+                })
+        };
+        let mut sources = (0..d.len()).map(NodeId::from_index).filter(|&s| named(s));
+        let (Some(source), None) = (sources.next(), sources.next()) else {
+            return;
+        };
+        if d.attrs(source)
+            .all(|a| crate::dast::same_attr(d.attr_name(a), "name"))
+        {
+            d.attr(n, "copy");
+        }
+    }
+
     /// Element child `n` as a member of a group of `decl` (of group `g`
     /// when it sits in that group's wrapper): an error when no group (or
     /// not that one) takes its type.
@@ -1701,6 +1758,7 @@ impl Reader<'_> {
                 Error::Unsupported(format!("<{tag}> among the {}", names.join(" or ")))
             })?;
         let record = self.parse_node_record(ar, t, scope, n, component_type)?;
+        self.read_content_copy(n);
         // A member is no component, so no reference reaches it by name: the
         // name the normalizer gives an unnamed element for compatibility
         // (`_function1`) is accepted, an author's is not (ADR 0092).
@@ -2440,7 +2498,9 @@ impl Reader<'_> {
             }
             // One reference, for the planner to read as the document runs;
             // an expression is refused (ATTRIBUTES-1.2).
-            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef if self.attr_text(a).is_none() => {
+            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef | AttrKind::TextOrRef
+                if self.attr_text(a).is_none() =>
+            {
                 let m = self.single_macro(a).ok_or_else(|| {
                     Error::Unsupported(format!(
                         "'{}' written as an expression: write it in a named <text> or <math> and reference it",
@@ -2503,7 +2563,7 @@ impl Reader<'_> {
                     _ => AttrValue::Content(v),
                 }
             }
-            AttrKind::Text => match self.attr_text(a) {
+            AttrKind::Text | AttrKind::TextOrRef => match self.attr_text(a) {
                 Some(text) => AttrValue::Text(text),
                 None => AttrValue::Absent,
             },

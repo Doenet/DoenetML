@@ -82,3 +82,32 @@ fn content_of_one_math_overridden_is_an_info() {
         assert_eq!(text(&doc, "p"), "3", "{tag}");
     }
 }
+
+/// A math or a number written as a tag, or referred to, in a list of
+/// points or vectors is an entry of one coordinate (LISTS-1.2, #4971).
+#[test]
+fn a_value_in_a_list_of_points_is_an_entry_of_one_coordinate() {
+    let pre = r#"<setup><math name="rMath">3</math><number name="rNumber">4</number></setup>"#;
+    for (body, want) in [
+        (
+            r#"<list type="point">(1,2) <math>3</math> <number>4</number> <integer>5</integer></list>"#,
+            "(1, 2), 3, 4, 5",
+        ),
+        (
+            r#"<list type="point">(1,2) $rMath $rNumber</list>"#,
+            "(1, 2), 3, 4",
+        ),
+        (
+            r#"<list type="vector">(1,2) <math>3</math> $rNumber</list>"#,
+            "(1, 2), 3, 4",
+        ),
+    ] {
+        let doc = load(&format!(r#"{pre}<p name="p">{body}</p>"#)).unwrap();
+        let told: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| !d.code.starts_with("doenet-a"))
+            .map(|d| d.code)
+            .collect();
+        assert!(told.is_empty(), "{body}: {told:?}");
+        assert_eq!(text(&doc, "p"), want, "{body}");
+    }
+}

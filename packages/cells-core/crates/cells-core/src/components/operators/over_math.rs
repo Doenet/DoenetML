@@ -64,7 +64,7 @@ pub(crate) fn simplify_post(simplify: crate::program::Simplify, expand: bool) ->
 /// `createVectors` and `createIntervals` done to it after the operator,
 /// as the current core's (`<convertSetToList simplify>{x+x, 2x}` is
 /// `2 x, 2 x`); `expr` itself when it writes none of them.
-pub(super) fn done_after(
+pub(crate) fn done_after(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     expr: Wire,

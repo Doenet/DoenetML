@@ -528,13 +528,15 @@ ticks run: a button pressed by the document, such as a `triggerWhen`
 
 ### View (`view/`, ADR 0120 step 5)
 
-A `View` is what a viewer was sent of a `Document`: the flat DAST, with
+A `View` is what a viewer was sent of a `Document`: the tree, with
 element ids by stable component identity (DAST node and scope), what the
-host's flags withhold, and, after each tick, the diff of the elements
+host's flags withhold, and, after each tick, the changes of the elements
 that read a changed cell (every element after a rebuild). It produces the
-API's types (`api::FlatDastRoot`, `api::FlatDastDiff`). It is the only
-flat DAST: the bridge that built one in JavaScript was removed once the
-viewer and the API read the view (ADR 0120).
+API's types (`api::Tree`, `api::TreeChanges`). It is the only tree: the
+bridge that built one in JavaScript was removed once the viewer and the
+API read the view (ADR 0120). The cells worker turns it into the flat
+DAST the renderers and the worker interface take
+(`packages/doenetml-worker/src/cells/flatDast.ts`).
 
 ### The worker and the bridge
 
@@ -542,7 +544,8 @@ The core runs in a web worker of its own (`cells-worker.js`, ADR 0020).
 The prototype's renderer talks to the worker through Comlink. The bridge
 (`packages/doenetml-core/src/cells/bridge/`) translates between the renderer's
 vocabulary and the core's: it turns the component table into the flat
-DAST that the renderer draws, turns each renderer action into requests or
+DAST that the renderer draws (the view's tree, as `flatDast.ts` turns
+it), turns each renderer action into requests or
 an action, and turns the cells a tick changed into updates for the
 elements that read them. After a rebuild, it recomputes every element.
 

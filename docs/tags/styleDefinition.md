@@ -378,9 +378,9 @@ expectedFailures:
 **Statement.** Every attribute of a definition but `styleNumber` (a color, a size, a width, an
 opacity, a shape) may be written as a reference (ATTRIBUTES-1.2): the style takes the value, and
 when the value changes, everything drawn in the style is redrawn with the new one (#3250). A value
-from a reference that can change, while it is one the attribute can't take (styleDefinition.values),
-is an info and is read as not written (DIAGNOSTICS-2.8, Exceptions), so the style keeps its own
-value; the info goes when the value is one the attribute takes (DIAGNOSTICS-2.9).
+from a reference that can change is read as not written while it is one the attribute can't take
+(styleDefinition.values), so the style keeps its own value, and there is an info at the attribute,
+at load (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
 
 ```yaml case
 principle: ATTRIBUTES-1.2
@@ -392,6 +392,9 @@ doenetML: |
 expect:
     renders:
         Q: { style: { markerColor: green, markerSize: 8 } }
+    diagnostics:
+        - { level: info, marks: 'markerColor="$c"' }
+        - { level: info, marks: 'markerSize="$s"' }
 steps:
     - do: typeText
       name: c
@@ -406,21 +409,17 @@ steps:
           renders:
               Q: { style: { markerColor: brown, markerSize: 3 } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info that a value typed may be none the definition takes is said at load and stays"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info cells-setting-default at "markerColor=\"$c\""'
-            - 'after the load: unexpected info cells-setting-default at "markerSize=\"$s\""'
-            - 'after step 1 (typeText): unexpected info cells-setting-default at "markerColor=\"$c\""'
-            - 'after step 1 (typeText): unexpected info cells-setting-default at "markerSize=\"$s\""'
-            - 'after step 2 (typeMath): unexpected info cells-setting-default at "markerColor=\"$c\""'
-            - 'after step 2 (typeMath): unexpected info cells-setting-default at "markerSize=\"$s\""'
+            - 'no info at "markerColor=\"$c\""'
+            - 'no info at "markerSize=\"$s\""'
 ```
 
 ```yaml case
 principle: DIAGNOSTICS-2.9
-name: a color or a size from a reference that the definition can't take is an info that follows it, and the style keeps its own
+name: a color or a size from an input is an info at load, and the style keeps its own while the definition can't take it
 doenetML: |
     <textInput name="c" prefill="notacolor"/><mathInput name="s" prefill="-3"/>
     <setup><styleDefinition styleNumber="2" markerColor="$c" markerSize="$s"/></setup>
@@ -438,8 +437,6 @@ steps:
       expect:
           renders:
               Q: { style: { markerColor: brown, markerSize: 5 } }
-          diagnostics:
-              - { level: info, marks: markerSize="$s" }
     - do: typeMath
       name: s
       value: "3"
@@ -452,29 +449,17 @@ steps:
       expect:
           renders:
               Q: { style: { markerColor: "#D4042D", markerSize: 3 } }
-          diagnostics:
-              - { level: info, marks: markerColor="$c" }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "silent: the color and the size are drawn as typed"
+        ref: "#3072, #3949"
+        reason: "silent: the color and the size are drawn as typed; no info at load where a reader could cause it"
         fails:
-            - "after the load: renders Q: style.markerColor"
-            - "after the load: renders Q: style.markerSize"
-            - 'after the load: no info at "markerColor=\"$c\""'
-            - 'after the load: no info at "markerSize=\"$s\""'
-            - "after step 1 (typeText): renders Q: style.markerSize"
-            - 'after step 1 (typeText): no info at "markerSize=\"$s\""'
-            - "after step 3 (typeText): renders Q: style.markerColor"
-            - 'after step 3 (typeText): no info at "markerColor=\"$c\""'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info that a value typed may be none the definition takes is said at load and stays"
-        fails:
-            - 'after step 1 (typeText): unexpected info cells-setting-default at "markerColor=\"$c\""'
-            - 'after step 2 (typeMath): unexpected info cells-setting-default at "markerColor=\"$c\""'
-            - 'after step 2 (typeMath): unexpected info cells-setting-default at "markerSize=\"$s\""'
-            - 'after step 3 (typeText): unexpected info cells-setting-default at "markerSize=\"$s\""'
+            - 'after the load: renders Q: style.markerColor'
+            - 'after the load: renders Q: style.markerSize'
+            - 'after step 1 (typeText): renders Q: style.markerSize'
+            - 'after step 3 (typeText): renders Q: style.markerColor'
+            - 'no info at "markerColor=\"$c\""'
+            - 'no info at "markerSize=\"$s\""'
 ```
 
 ## Where a definition applies
@@ -485,8 +470,8 @@ expectedFailures:
 `<setup>`, or put there by a `<group>`, a `<repeat>` or a `<case>` (PLACEMENT-1.2), changes its
 style for everything in that division, written before or after it, and in the divisions inside,
 which may change it again for themselves. It doesn't reach outside the division. Written anywhere
-else (in a `<p>` or a `<graph>`, or in a `<setup>` inside one of them) it changes nothing, and is a
-warning (DIAGNOSTICS-2.1).
+else (in a `<p>` or a `<graph>`, or in a `<setup>` inside one of them) it changes nothing, with a
+warning at it (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a definition styles its division, before or after it, and the divisions in it, which may change it again; not outside
@@ -534,8 +519,23 @@ expect:
     renders:
         P: { style: { markerColor: "#D4042D" } }
     diagnostics:
-        - { level: warning, marks: <p><styleDefinition styleNumber="2" markerColor="green"/>a</p> }
-        - { level: warning, marks: '<graph><styleDefinition styleNumber="2" markerColor="green"/><point name="P" styleNumber="2">(1,2)</point></graph>' }
+        - { level: warning, marks: '<styleDefinition styleNumber="2" markerColor="green"/>' }
+        - { level: warning, marks: '<styleDefinition styleNumber="2" markerColor="green"/>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><styleDefinition styleNumber=\"2\" markerColor=\"green\"/>a</p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><styleDefinition styleNumber=\"2\" markerColor=\"green\"/>a</p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph>"'
 ```
 
 ```yaml case

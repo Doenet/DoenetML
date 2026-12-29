@@ -111,7 +111,7 @@ pub struct Core {
     view: Option<cells_core::view::View>,
     /// The change to the view's flat DAST since it was last taken: the
     /// ticks', merged.
-    last_view_diff: Option<cells_core::api::FlatDastDiff>,
+    last_view_diff: Option<cells_core::api::TreeChanges>,
 }
 
 #[wasm_bindgen]
@@ -1509,7 +1509,7 @@ impl Core {
     /// document's language by tag, as JSON, and `salt`, the host's entropy
     /// (`Math.random()`), which keys the opaque html ids so they differ
     /// from one run to the next. Each tick from now on updates it;
-    /// `view_flat_dast_json` and `view_take_diff_json` read it.
+    /// `view_tree_json` and `view_take_changes_json` read it.
     pub fn view_enable(
         &mut self,
         flags: Option<String>,
@@ -1562,11 +1562,18 @@ impl Core {
         }
     }
 
-    /// The view's flat DAST, as the API's `FlatDastRoot` JSON; none until
+    /// The view's tree, as the API's `Tree` JSON; none until
     /// `view_enable`.
-    pub fn view_flat_dast_json(&mut self) -> Option<String> {
+    pub fn view_tree_json(&mut self) -> Option<String> {
         let view = self.view.as_mut()?;
-        serde_json::to_string(&view.flat_dast(&self.doc)).ok()
+        serde_json::to_string(&view.tree(&self.doc)).ok()
+    }
+
+    /// Which of the document's diagnostics, in the core's order, error box
+    /// `id` of the view shows (the core API reads it for the box's
+    /// `position`); none without a view, or for a box that shows none.
+    pub fn view_error_diagnostic(&self, id: u32) -> Option<u32> {
+        self.view.as_ref()?.error_diagnostic(id)
     }
 
     /// The html id the view gives component `c` (its element's `htmlId`);
@@ -1576,10 +1583,10 @@ impl Core {
         view.html_id(CompIdx::new(c)).map(str::to_string)
     }
 
-    /// What the ticks since the last call changed in the view's flat
-    /// DAST, as the API's `FlatDastDiff` JSON, every tick's since it was
-    /// last taken, merged; none when no tick ran or without a view.
-    pub fn view_take_diff_json(&mut self) -> Option<String> {
+    /// What the ticks since the last call changed in the view's tree, as
+    /// the API's `TreeChanges` JSON, every tick's since they were last
+    /// taken, merged; none when no tick ran or without a view.
+    pub fn view_take_changes_json(&mut self) -> Option<String> {
         self.last_view_diff
             .take()
             .and_then(|d| serde_json::to_string(&d).ok())
@@ -1588,7 +1595,7 @@ impl Core {
     /// Give the reader's style overrides (`styleOverrides`,
     /// INHERITANCE-1.13), the host's JSON `{ palette?, styles? }`; none or
     /// `null` clears them. What it changes in the view is in the next
-    /// `view_take_diff_json`. No tick runs: no cell changes.
+    /// `view_take_changes_json`. No tick runs: no cell changes.
     pub fn set_style_overrides(&mut self, json: Option<String>) -> Result<(), JsError> {
         self.doc
             .set_style_overrides(json.as_deref())
@@ -1603,10 +1610,12 @@ impl Core {
         Ok(())
     }
 
-    /// What a reference site shows (`showReference`): the flat DAST of
+    /// What a reference site shows (`showReference`): the tree of
     /// component `idx` alone, drawn as it would be in a graph when
     /// `in_graph`, under `flags` (the API's `Flags` JSON), in `words` (JSON,
-    /// by tag), as the API's `FlatDastRoot` JSON; its ids are its own.
+    /// by tag), as JSON `{ tree, errorDiagnostics }`: the API's `Tree`,
+    /// its ids its own, and which of the document's diagnostics each of
+    /// its error boxes shows, by the box's id.
     pub fn view_site_json(
         &self,
         idx: u32,
@@ -1625,14 +1634,18 @@ impl Core {
             Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
             None => Default::default(),
         };
-        let root = cells_core::view::View::site(
+        let (tree, error_diagnostics) = cells_core::view::View::site(
             &self.doc,
             (&flags).into(),
             words,
             CompIdx::new(idx),
             in_graph,
         );
-        serde_json::to_string(&root).map_err(|e| JsError::new(&e.to_string()))
+        serde_json::to_string(&serde_json::json!({
+            "tree": tree,
+            "errorDiagnostics": error_diagnostics,
+        }))
+        .map_err(|e| JsError::new(&e.to_string()))
     }
 
     /// The tags of the types the view describes as the bridge does, as a

@@ -314,7 +314,7 @@ items and their counts change with them; declared categories stay, with their co
 ```yaml case
 name: the counts and categories follow a change to an item
 doenetML: <mathInput name="mi" prefill="1"/><p><tally>1 $mi 2</tally> <tally categories="1 2 3">1 $mi</tally></p>
-expect: { shows: "[1] 2, 1 2, 0, 0" }
+expect: { shows: "[1] 2, 1 2, 0, 0", diagnostics: [{ level: info, marks: '<tally categories="1 2 3">1 $mi</tally>' }] }
 steps:
     - do: typeMath
       name: mi
@@ -324,6 +324,17 @@ steps:
       name: mi
       value: "3"
       expect: { shows: "[3] 1, 1, 1 1, 0, 1" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<tally categories=\"1 2 3\">1 $mi</tally>"'
+    cells:
+        ref: "#4180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<tally categories=\"1 2 3\">1 $mi</tally>"'
 ```
 
 ```yaml case
@@ -344,18 +355,29 @@ steps:
 ```yaml case
 name: the counts follow how many items there are
 doenetML: <mathInput name="n" prefill="2"/><p><tally><sequence length="$n"/><number>1</number></tally></p>
-expect: { shows: "[2] 2, 1" }
+expect: { shows: "[2] 2, 1", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "3"
       expect: { shows: "[3] 2, 1, 1" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
 name: the categories found follow fewer and more items, and declared ones stay with their counts changing
 doenetML: <mathInput name="n" prefill="3"/><setup><list name="v" type="number"><repeatForSequence from="1" to="$n" valueName="i"><number>mod($i, 3)</number></repeatForSequence></list><tally name="t">$v</tally></setup><p>$t | $t.categories[1] $t.categories[2] $t.categories[3] | <tally categories="0 1 2">$v</tally></p>
-expect: { shows: "[3] 1, 1, 1 | 0 1 2 | 1, 1, 1" }
+expect: { shows: "[3] 1, 1, 1 | 0 1 2 | 1, 1, 1", diagnostics: [{ level: info, marks: 'to="$n"' }, { level: info, marks: '$t.categories[1]' }, { level: info, marks: '$t.categories[2]' }, { level: info, marks: '$t.categories[3]' }] }
 steps:
     - do: typeMath
       name: n
@@ -369,4 +391,21 @@ steps:
       name: n
       value: "9"
       expect: { shows: "[9] 3, 3, 3 | 0 1 2 | 3, 3, 3" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+            - 'no info at "$t.categories[1]"'
+            - 'no info at "$t.categories[2]"'
+            - 'no info at "$t.categories[3]"'
+    cells:
+        ref: "#3798, #5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
+            - 'no info at "$t.categories[1]"'
+            - 'no info at "$t.categories[2]"'
+            - 'no info at "$t.categories[3]"'
 ```

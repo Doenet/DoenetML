@@ -16,7 +16,7 @@ What it shares with the other list operators is the principles': its items are f
 **Statement.** A standardDeviation is the standard deviation of its items' values as a sample, dividing by one less than
 the number of items; with `population`, it divides by the number of items. One item has no sample
 standard deviation: `NaN`; its population standard deviation is `0`. No items is a blank: a warning at the standardDeviation when the DoenetML shows it has no items, and an
-info when a value leaves it none for now (DIAGNOSTICS-2.2).
+info, at load, when a value that can change could leave it none (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the sample standard deviation, or the population's
@@ -48,28 +48,28 @@ expect:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: no items for now, from a value, is a blank, with an info
+name: items from a value that may be none are an info at load, and none is a blank
 doenetML: <mathInput name="n" prefill="2"/><p><standardDeviation><sequence length="$n"/></standardDeviation></p>
-expect: { shows: "[2] 0.707" }
+expect: { shows: "[2] 0.707", diagnostics: [{ level: info, marks: <standardDeviation><sequence length="$n"/></standardDeviation> }, { level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "0"
       expect:
           shows: "[0] ＿"
-          diagnostics:
-              - { level: info, marks: <standardDeviation><sequence length="$n"/></standardDeviation> }
 expectedFailures:
     js:
         ref: "#4235"
         reason: "no info"
         fails:
-            - 'after step 1 (typeMath): no info at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
+            - 'no info at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
+            - 'no info at "length=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided by a value at run time; diagnostics are the compile's, so there is none"
+        ref: "#4235, #3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
+            - 'no info at "<standardDeviation><sequence length=\"$n\"/></standardDeviation>"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

@@ -2258,6 +2258,10 @@ impl<'a> PlanCtx<'_, 'a> {
             message: message.into(),
             args: args.to_vec(),
         });
+        let node = self.node();
+        if node != NodeId::NONE {
+            self.p.ar.draws_nothing.insert(node);
+        }
         Warned::raised()
     }
 
@@ -2671,7 +2675,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// a literal, or math text, as a table prop of `children` is planned.
     pub(crate) fn value_of(&mut self, v: &ValueChildren) -> Result<Source> {
         let scope = self.scope_for(&v.nodes);
-        self.p.plan_value_children(self.t, self.e, scope, v, false)
+        self.p
+            .plan_value_children(self.t, self.e, scope, v, super::attrs::TextRead::default())
     }
 
     /// Math text written as intervals one after another, `(-4, 2] [1, 3)`:
@@ -3231,7 +3236,14 @@ impl<'a> PlanCtx<'_, 'a> {
             self.p.ar.ref_mut(p).prop = Some(prop);
             return;
         }
-        if !crate::components::values::boolean::valueless_in_math(ty) {
+        // What a math, a number or an integer reads no value of, as one
+        // with none (VALUES-1.3, #4513): a label's text, and a function's
+        // formula, which a number is not.
+        let reads_a_number = matches!(what, "number" | "integer");
+        let label = matches!(what, "math" | "number" | "integer")
+            && crate::components::values::boolean::shows_its_text(ty);
+        let function = reads_a_number && ty.plays(crate::components::Role::Function);
+        if !crate::components::values::boolean::valueless_in_math(ty) && !label && !function {
             return;
         }
         let shown = self.ref_shown(p);
@@ -3266,6 +3278,14 @@ impl<'a> PlanCtx<'_, 'a> {
     /// reference to that place's text, its content.
     pub(crate) fn place_text(&self) -> Option<RefId> {
         self.p.place_texts.get(&(self.t, self.e)).copied()
+    }
+
+    /// Whether content `nodes` are the element's own, written in it, not
+    /// what a copy or an extend takes of its source's: what is said of
+    /// them is said at the source (#4855).
+    pub(crate) fn writes_these(&self, nodes: &[NodeId]) -> bool {
+        let node = self.node();
+        node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
     }
 
     /// The element's own children as written, blanks left out: what a
@@ -3489,6 +3509,20 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The variables of the function reference `p` names, by name, where
+    /// its DoenetML writes them (#2998): a `<function>` or a
+    /// `<derivative>`'s literal `variables`, else, where it writes none
+    /// and holds one reference alone, that referent's, followed. None
+    /// where a reference, a value or nothing written decides them.
+    pub(crate) fn referent_variables(&self, p: RefId) -> Option<Vec<String>> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        self.p.rd.written_function_variables(rt, re)
+    }
+
     /// How the number reference `p` names shows its digits, when the
     /// element it names writes `displayDecimals` or `displayDigits` as a
     /// literal (VALUES-2.1: a whole-content reference keeps its source's
@@ -3685,6 +3719,26 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let rd = &self.p.rd;
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// The text the input that `p` names starts at: its `prefill`,
+    /// `prefillLatex` or `value` as written, empty when it writes none.
+    /// None where that is not known at compile: one bound to a value
+    /// (`bindValueTo`), one written nowhere, or one `p` doesn't name.
+    pub(crate) fn input_start_text(&self, p: RefId) -> Option<String> {
+        let rd = &self.p.rd;
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let node = rd.referent_row(t, e).node;
+        if node == NodeId::NONE || rd.dast.attr_peek(node, "bindValueTo").is_some() {
+            return None;
+        }
+        match ["prefill", "prefillLatex", "value"]
+            .iter()
+            .find_map(|name| rd.dast.attr_peek(node, name))
+        {
+            Some(a) => rd.attr_text(a),
+            None => Some(String::new()),
+        }
     }
 
     /// The text the element that `p` names writes: an input's prefill,
@@ -4368,6 +4422,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// reference to it; none where it names no such list (LISTS-2.5).
     pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
         self.p.item_refs(self.t, p)
+    }
+
+    /// A reference to each iteration of the repeat reference `p` names,
+    /// each holding only components kept whole, where its count is written
+    /// literally: a shuffle's operands (LISTS-2.5, #3163).
+    pub(crate) fn iteration_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        self.p.iteration_refs(self.t, p)
     }
 
     /// Whether reference `p` names whole a `<sort>` or `<shuffle>` of
@@ -7000,6 +7061,13 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.extend_node()?;
         let rd = &self.p.rd;
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// Whether the element's `extend` referent writes attribute `name`,
+    /// as a literal or with a reference.
+    pub(crate) fn extend_attr_written(&self, name: &str) -> bool {
+        self.extend_node()
+            .is_some_and(|node| self.p.rd.dast.attr_peek(node, name).is_some())
     }
 
     /// The tag of an input written in a `<{child}>` of the element's

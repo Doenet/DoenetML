@@ -119,7 +119,7 @@ and gives a warning. Content whose size is known only once the document runs, su
 as a reference, a tag or an expression like `(1,2)+(3,4)`, gives as many components
 as its value has, as for a `<point>{:dn}`: `<vector x="3">$ml[$i]</vector>{:dn}` is
 `(3, 5)` while the entry is `(4,5)`, and `3`, a vector of one dimension, while it is
-`5`, with an info that the content isn't used. An array in square brackets, such as
+`5`, with an info that the content may not be used. An array in square brackets, such as
 `[5,6]`, isn't a vector: it gives a blank component, with a warning, and so do a set,
 `{5,6}`, and an interval, `(5,6]`. So does an entry of a `<list type="vector">{:dn}` written that way, with the warning at the list. `⟨5,6⟩` is the vector `(5,6)`.
 
@@ -471,8 +471,8 @@ The `numDimensions` property returns the number of dimensions of the `<vector>{:
 
 When what gives the vector its value has different numbers of components, such as
 `<vector x="3" head="(5,6,7)"/>{:dn}`, whose `x` gives two and whose `head` has three,
-the vector has no value, and a warning names both and says what to write (here, `z`).
-When one of them isn't coordinates, such as `tail="[1,2]"`, only its own warning is
+the vector has no value, and an error names both and says what to write (here, `z`).
+When one of them isn't coordinates, such as `tail="[1,2]"`, only its own error is
 given.
 
 An edit doesn't change it: typing a value with another number of coordinates into a `<mathInput/>{:dn}` bound to the vector (or its `head`, `tail` or `displacement`), adding a row to a `<matrixInput/>{:dn}` bound to it, or setting one with an `<updateValue/>{:dn}`, leaves the vector as it was (the `<updateValue/>{:dn}` says why).

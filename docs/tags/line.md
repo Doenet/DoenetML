@@ -125,6 +125,8 @@ expect:
         - { ref: $g.slope, value: .inf }
         - { ref: $h.slope, value: .inf }
         - { ref: $i.slope, value: .inf }
+    diagnostics:
+        - { level: info, marks: 'slope="$mi"' }
 steps:
     - do: typeMath
       name: mi
@@ -144,12 +146,18 @@ steps:
               - { ref: $l.slope, value: .inf }
 expectedFailures:
     js:
-        ref: "#4423"
-        reason: "a slope of -Infinity reads -Infinity"
+        ref: "#4423, #3949"
+        reason: "a slope of -Infinity reads -Infinity; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: $g.slope is"
             - "after the load: $i.slope is"
+            - 'no info at "slope=\"$mi\""'
             - "after step 1 (typeMath): $l.slope is"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "slope=\"$mi\""'
 ```
 
 ### line.equation: a line written as an equation
@@ -433,16 +441,14 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,2) (4,5,6)\""'
 ```
 
-### line.not-a-line: an equation that isn't a line is a blank line, with a warning
+### line.not-a-line: an equation that isn't a line is a blank line, with a warning, or an error at `equation`
 
 **Statement.** An equation that isn't linear in the line's variables (`y = x^2`), or that holds
 for every point or for none (`1 = 2`), gives no line: the line is blank, not drawn, and its
-measures are blank, with a warning at the line. An equation that doesn't parse (`/2`) is a blank,
-with a warning where it is written, at the line for its content and at `equation` for the
-attribute (VALUES-1.2).
+measures are blank. So does one that doesn't parse (`/2`). Written as the line's content it is a
+warning at the line, and as `equation` an error at the attribute (DIAGNOSTICS-2.1).
 
 ```yaml case
-# Pinning: no principle decides where an equation's warning goes; both cores put it at the line.
 name: an equation that isn't linear is a blank line, with a warning at the line
 doenetML: |
     <graph><line name="l">y = x^2</line></graph>
@@ -494,7 +500,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an equation that doesn't parse is a blank line, with a warning where it is written
+name: an equation that doesn't parse is a blank line, with a warning at a line written as it, and an error at the attribute
 doenetML: |
     <graph>
       <line name="a">/2</line>
@@ -503,17 +509,25 @@ doenetML: |
     <p>after</p>
     <p name="p">$a.coeff0, $b.coeffVar1</p>
 expect:
-    shows: "[graph: line, line] after ＿, ＿"
+    shows: "[graph: line, line] ⟦⟧ after ＿, ＿"
     diagnostics:
         - { level: warning, marks: "<line name=\"a\">/2</line>" }
-        - { level: warning, marks: 'equation="/2"' }
+        - { level: error, marks: 'equation="/2"' }
 expectedFailures:
     js:
-        ref: "#2581"
-        reason: "a blank line with no diagnostic"
+        ref: "#5234, #2581"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<line name=\"a\"'
-            - 'after the load: no warning at "equation=\"/2\""'
+            - "after the load: shows"
+            - 'after the load: no warning at "<line name=\"a\">/2</line>"'
+            - 'after the load: no error at "equation=\"/2\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "equation=\"/2\""'
+            - 'after the load: unexpected warning doenet-w0004 at "equation=\"/2\""'
 ```
 
 ```yaml case
@@ -533,15 +547,52 @@ expect:
         - { level: error, marks: $nothing2 }
 ```
 
+```yaml case
+name: an equation attribute that isn't linear, or that holds for no point or for every point, is an error at it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph><line name="a" equation="y=x^2"/><line name="b" equation="1=2"/><line name="c" equation="0=0"/></graph><p>after</p>
+expect:
+    shows: "[graph: line, line, line] ⟦⟧⟦⟧⟦⟧ after"
+    diagnostics:
+        - { level: error, marks: 'equation="y=x^2"' }
+        - { level: error, marks: 'equation="1=2"' }
+        - { level: error, marks: 'equation="0=0"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the line, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "equation=\"y=x^2\""'
+            - 'after the load: no error at "equation=\"1=2\""'
+            - 'after the load: no error at "equation=\"0=0\""'
+            - 'after the load: unexpected warning doenet-w0004 at "<line name=\"a\" equation=\"y=x^2\"/>"'
+            - 'after the load: unexpected warning doenet-w0004 at "<line name=\"b\" equation=\"1=2\"/>"'
+            - 'after the load: unexpected warning doenet-w0004 at "<line name=\"c\" equation=\"0=0\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "equation=\"y=x^2\""'
+            - 'after the load: no error at "equation=\"1=2\""'
+            - 'after the load: no error at "equation=\"0=0\""'
+            - 'after the load: unexpected warning doenet-w0004 at "equation=\"y=x^2\""'
+            - 'after the load: unexpected warning doenet-w0004 at "equation=\"1=2\""'
+            - 'after the load: unexpected warning doenet-w0004 at "equation=\"0=0\""'
+```
+
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
 
 **Statement.** An empty `slope` or `equation` (`slope=""`) is read as not written, with a warning at
 it (DIAGNOSTICS-2.8, whose cases have a line with only an empty `slope` or `equation`): the line is
 the one the rest of what is written makes. An empty `through` (`through=""`) is a list of no points,
 a value a line takes, with no diagnostic: the points it lacks come from line.defaults, as for any
-list too short to make a line, so it is the line written with no points. A
-`slope` or `equation` written as a reference that is blank for now (an empty input) is blank until
-it has a value: the line isn't drawn, and once the value is there, the line is drawn from it.
+list too short to make a line, so it is the line written with no points. A `slope` or `equation`
+written as a reference that is blank for now (an empty input) is blank until it has a value: the
+line isn't drawn, and once the value is there, the line is drawn from it. A `slope` a reader can
+clear has an info at it, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: an empty slope beside a point, and an empty equation beside two points, are as if not written, with a warning
@@ -596,6 +647,8 @@ expect:
     renders:
         l: { points: [[1, 2], [null, null]] }
         m: { points: [[null, null], [null, null]] }
+    diagnostics:
+        - { level: info, marks: 'slope="$ms"' }
 steps:
     - do: typeMath
       name: ms
@@ -609,14 +662,27 @@ steps:
       expect:
           references:
               - { ref: $m.slope, value: 3 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "slope=\"$ms\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "slope=\"$ms\""'
 ```
 
 ### line.degenerate: a line through one point twice is no line, with a warning or an info
 
 **Statement.** Two points that are the same define no line: the line isn't drawn, and its `slope`,
-`equation` and intercepts are blank (VALUES-1.2). When the points are written as literals, that is
-a warning at `through`; when they can change (points a reader drags, an input), an info there
-(DIAGNOSTICS-2.1, DIAGNOSTICS-2.2), which goes once the points differ.
+`equation` and intercepts are blank (VALUES-1.2). When the points are the same at load and nothing
+can change that, it is a warning at `through`; when a reader could separate them, by any drag, an
+info there, which stays once they differ (DIAGNOSTICS-2.9). When they differ at load, it is an info
+only where a reader can set the coordinates exactly (an input, a slider, a button, a grid they are
+constrained or attracted to); points that only free drags could bring together have no diagnostic.
 
 ```yaml case
 name: a line through one point twice, written, is no line, with a warning
@@ -646,7 +712,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a line through two points a reader drags onto each other is no line, with an info
+name: a line through two points at one place at load, which a reader can drag apart, is no line, with an info, which stays once they are apart
 doenetML: |
     <graph>
       <point name="A">(1,2)</point>
@@ -672,23 +738,86 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "＿" }
-          diagnostics:
-              - { level: info, marks: 'through="$A $B"' }
 expectedFailures:
     js:
         ref: "#4168"
         reason: "the slope is NaN, and there is no diagnostic"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "through=\"$A $B\""'
-            - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): no info at "through=\"$A $B\""'
+            - 'after the load: p shows'
+            - 'after step 2 (drag): p shows'
+            - 'no info at "through=\"$A $B\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info: a diagnostic is decided at compile, and the points can change"
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "through=\"$A $B\""'
-            - 'after step 2 (drag): no info at "through=\"$A $B\""'
+            - 'no info at "through=\"$A $B\""'
+```
+
+```yaml case
+name: a line through two points at different places has no diagnostic where only free drags could bring them together, and an info where an input sets a coordinate
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="x" prefill="3"/>
+    <graph>
+      <point name="A">(1,2)</point>
+      <point name="B">(3,4)</point>
+      <point name="C">($x,2)</point>
+      <line name="l" through="$A $B"/>
+      <line name="m" through="$A $C"/>
+    </graph>
+    <p name="p">$l.slope|$m.slope</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1|0" }
+    diagnostics:
+        - { level: info, marks: 'through="$A $C"' }
+steps:
+    - { do: typeMath, name: x, value: "1", expect: { showsOf: [{ name: p, shows: "1|＿" }] } }
+    - { do: typeMath, name: x, value: "5", expect: { showsOf: [{ name: p, shows: "1|0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put both points at one place, and the slope is NaN when they are"
+        fails:
+            - 'no info at "through=\"$A $C\""'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $C\""'
+```
+
+```yaml case
+name: a line through two points at different places held to a grid has an info, as a reader can put both at one place
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <graph>
+      <point name="A">(1,2)<constrainToGrid/></point>
+      <point name="B">(3,4)<constrainToGrid/></point>
+      <line name="l" through="$A $B"/>
+    </graph>
+    <p name="p">$l.slope</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1" }
+    diagnostics:
+        - { level: info, marks: 'through="$A $B"' }
+steps:
+    - { do: drag, name: B, to: [1.1, 2.1], expect: { showsOf: [{ name: p, shows: "＿" }] } }
+    - { do: drag, name: B, to: [2.9, 2.1], expect: { showsOf: [{ name: p, shows: "0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put both points at one place, and the slope is NaN when they are"
+        fails:
+            - 'no info at "through=\"$A $B\""'
+            - 'after step 1 (drag): p shows'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $B\""'
 ```
 
 ## Properties
@@ -954,16 +1083,16 @@ expectedFailures:
 
 ### line.label-position: `labelPosition` places the label along the line
 
-**Statement.** A line is labeled as every object is (INHERITANCE-1.9), by a `<label>` child or,
-with `labelIsName`, by its name. `labelPosition` says where the label is drawn: `center` (the
-default), `upperRight`, `upperLeft`, `lowerRight`, `lowerLeft`, `top`, `bottom`, `left` or `right`,
-in any case, whether the line is written through points or as an equation. It may come from a
-reference, and the label moves when the reference changes. A reference that is blank for now (a
-choice input with nothing chosen) is read as not written: the label is drawn at the center, with
-an info at `labelPosition` while it is blank, which goes once it has a value (DIAGNOSTICS-2.8,
-DIAGNOSTICS-2.9). Another value written in the DoenetML is invalid, an error at `labelPosition`,
-and the label is drawn at the center (DIAGNOSTICS-2.8). A line has no `label` attribute: written,
-it is an attribute the tag doesn't have.
+**Statement.** A line is labeled as every object is (INHERITANCE-1.9), by a `<label>` child or, with
+`labelIsName`, by its name. `labelPosition` says where the label is drawn: `center` (the default),
+`upperRight`, `upperLeft`, `lowerRight`, `lowerLeft`, `top`, `bottom`, `left` or `right`, in any
+case, whether the line is written through points or as an equation. It may come from a reference,
+and the label moves when the reference changes. A reference that is blank for now (a choice input
+with nothing chosen) is read as not written: the label is drawn at the center, with an info at
+`labelPosition`, at load, which stays once it has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+Another value written in the DoenetML is invalid, an error at `labelPosition`, and the label is
+drawn at the center (DIAGNOSTICS-2.8). A line has no `label` attribute: written, it is an attribute
+the tag doesn't have.
 
 ```yaml case
 name: the default and every position written
@@ -1024,6 +1153,8 @@ expect:
     renders:
         l: { label: L, labelPosition: left }
         m: { label: line, labelPosition: upperright }
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$pos"' }
 steps:
     - do: typeText
       name: pos
@@ -1049,10 +1180,21 @@ steps:
       expect:
           renders:
               m: { label: l, labelPosition: upperright }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$pos\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$pos\""'
 ```
 
 ```yaml case
-name: a labelPosition from a choice input with nothing chosen is read as not written, with an info until a choice is made
+name: a labelPosition from a choice input with nothing chosen is read as not written, with an info, which stays once a choice is made
 doenetML: |
     <choiceInput name="ci" inline><choice>left</choice><choice>right</choice></choiceInput>
     <graph><line name="l" through="(0,0) (1,1)" labelPosition="$ci"><label>L</label></line></graph>
@@ -1073,14 +1215,13 @@ expectedFailures:
         ref: "#4210"
         reason: "an info at the whole tag, not at the attribute, which stays once a choice is made"
         fails:
-            - 'after the load: no info at "labelPosition=\"$ci\""'
-            - 'after the load: unexpected info doenet-i0048 at "<line name=\"l\"'
-            - 'after step 1 (choose): unexpected info doenet-i0048 at "<line name=\"l\"'
+            - 'no info at "labelPosition=\"$ci\""'
+            - 'unexpected info doenet-i0048 at "<line name=\"l\" through=\"(0,0) (1,1)\" labelPosition=\"$ci\"><label>L</label></line>"'
     cells:
-        ref: "#4210, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while the reference is blank"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "labelPosition=\"$ci\""'
+            - 'no info at "labelPosition=\"$ci\""'
 ```
 
 ```yaml case
@@ -1144,8 +1285,12 @@ expectedFailures:
 `through` move by the same amount, and so do the points they are written from; a line written with a
 point and a `slope` keeps its slope, and its point moves, and a slope written from an input still
 sets it after the drag; a line written as an equation takes the equation of the line where it is
-dropped, and an equation written from an input is written back to it, as is a number written into
-the equation: dragging `<line>y=$n</line>` changes `n` (INTERACTION-1.2). A point written from a point
+dropped, and an equation written from an input is written back to it. Since the line doesn't turn,
+only the equation's constant changes, never the coefficients of its variables, whether or not they
+could: dragging `<line equation="$a x + $b y = $c"/>` changes `c` alone, and `<line>y=$n</line>`
+changes `n` (INTERACTION-1.2). Where the constant can't take the change, as when `c` is fixed, the
+line stays where it was. A line through points that share a value can turn (INTERACTION-1.4), and so
+can one whose own point is dragged through a reference to it. A point written from a point
 constrained to a grid moves the whole line by where that point lands (point.drag-constrained). A line whose point is a
 symbol, or blank, can't move as a whole, so it doesn't move (INTERACTION-1.4). `fixed`,
 `fixLocation` and `draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3),
@@ -1185,6 +1330,8 @@ expect:
     references:
         - { ref: $l.slope, value: 3 }
         - { ref: $k.slope, value: 2 }
+    diagnostics:
+        - { level: info, marks: 'slope="$m"' }
 steps:
     - do: drag
       name: l
@@ -1217,6 +1364,17 @@ steps:
       expect:
           renders:
               k: { points: [[1, 0], [1.1961161351381842, 0.9805806756909202]] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "slope=\"$m\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "slope=\"$m\""'
 ```
 
 ```yaml case
@@ -1389,4 +1547,26 @@ steps:
               l: { points: [[4, 3], [-4, -4]] }
               P: { coords: [4, 3] }
               Q: { coords: [-4, -4] }
+```
+
+```yaml case
+name: a line written as an equation with references, dragged, doesn't turn, so only its constant changes, and with a fixed constant it stays
+principle: INTERACTION-1.2
+doenetML: |
+    <number name="a">0</number><number name="b">1</number><number name="c">2</number><number name="k" fixed>3</number><number name="s">1</number><number name="n">4</number>
+    <graph><line name="l" equation="$a x + $b y = $c"/><line name="m" equation="$a x + $b y = $k"/><line name="o" equation="y = $s x + $n"/></graph>
+    <p name="p">$a $b $c $k | $s $n</p>
+expect: { showsOf: [{ name: p, shows: "0 1 2 3 | 1 4" }] }
+steps:
+    - { do: drag, name: l, to: [[0, 5], [1, 5]], expect: { showsOf: [{ name: p, shows: "0 1 5 3 | 1 4" }] } }
+    - { do: drag, name: m, to: [[0, 7], [1, 7]], expect: { showsOf: [{ name: p, shows: "0 1 5 3 | 1 4" }] } }
+    - { do: drag, name: o, to: [[-3, 3], [-2.5, 3.5]], expect: { showsOf: [{ name: p, shows: "0 1 5 3 | 1 6" }] } }
+expectedFailures:
+    js:
+        ref: "#5240"
+        reason: "the line stays where it is"
+        fails:
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
 ```

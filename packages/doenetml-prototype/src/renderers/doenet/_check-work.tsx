@@ -236,11 +236,12 @@ export function CheckWorkButton({
         kind = "partialcorrect";
         const percent = Math.round(creditOf(creditAchieved) * 100);
         icon = null;
-        text = liveLabel = t(
-            "answer-percent-correct",
-            { percent },
-            `${percent}% Correct`,
-        );
+        // "Credit" where the credit is reduced by attempt, as
+        // `DoenetViewer`'s: the percent is not of the response's
+        // correctness then.
+        text = liveLabel = creditByAttempt?.creditIsReducedByAttempt
+            ? t("answer-percent-credit", { percent }, `${percent}% Credit`)
+            : t("answer-percent-correct", { percent }, `${percent}% Correct`);
         if (!showText) {
             text = t("answer-percent-short", { percent }, `${percent} %`);
         }

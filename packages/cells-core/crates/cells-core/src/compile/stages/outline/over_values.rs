@@ -466,10 +466,11 @@ impl Outlining<'_> {
                     .count();
                 if elems.len() != written
                     || elems.iter().any(|&k| {
+                        let ty = self.outlined(t).elems[k.index()].component_type;
                         !matches!(
-                            self.outlined(t).elems[k.index()].component_type.text_kind(),
+                            ty.text_kind(),
                             Some(crate::components::TextKind::Coords(..))
-                        )
+                        ) && !one_coordinate(ty)
                     })
                 {
                     continue;
@@ -663,6 +664,10 @@ impl Outlining<'_> {
         use crate::components::TextKind;
         let el = &self.outlined(rt).elems[e.index()];
         let (node, scope, extend, ty) = (el.node, el.name_scope, el.extend, el.component_type);
+        // One value, a math or a number: a point of one coordinate (#4971).
+        if one_coordinate(ty) && !self.tables[rt.index()].is_box(e) {
+            return Some(true);
+        }
         if !matches!(ty.text_kind(), Some(TextKind::Coords(..)))
             || self.tables[rt.index()].is_box(e)
         {
@@ -2182,4 +2187,15 @@ fn one_content_macro(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
         }
     }
     found
+}
+
+/// Whether an element of type `ty` in a list of points or vectors is one
+/// value, a math or a number, which is an entry of one coordinate
+/// (LISTS-1.2, #4971).
+fn one_coordinate(ty: crate::components::ComponentType) -> bool {
+    use crate::compile::api::ValueKind;
+    matches!(
+        crate::components::PropType::Is(ty).value_kind(),
+        Some(ValueKind::Math | ValueKind::Number)
+    )
 }

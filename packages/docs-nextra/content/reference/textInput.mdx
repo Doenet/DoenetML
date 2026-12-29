@@ -216,6 +216,8 @@ The `<textInput/>{:dn}` can be nested in an `<answer>{:dn}` that checks the ente
 expect:
     references:
         - { ref: $shape.anchor, value: "(0,0)" }
+    diagnostics:
+        - { level: info, marks: 'anchor="$userAnchor"' }
 steps:
     - do: typeMath
       name: userAnchor

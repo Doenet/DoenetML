@@ -469,3 +469,31 @@ fn a_parabola_extended_into_a_graph_is_sampled_over_the_graph() {
         "{q:?}"
     );
 }
+
+/// A derivative of a function of several variables that writes none takes
+/// that function's, in their order, through a function and a derivative
+/// of it too, and is its formula's derivative in the first (#2998).
+#[test]
+fn a_derivative_takes_its_function_s_variables_in_their_order() {
+    let doc = load(
+        r#"<setup>
+      <function name="f" variables="x y z">sin(x+y^2)z</function>
+      <function name="f2" variables="z y x">$f</function>
+      <derivative name="d1">$f</derivative>
+      <derivative name="d2">$f2</derivative>
+      <derivative name="d3" derivVariables="x x y">$f</derivative>
+      <derivative name="d4">$d2</derivative>
+      <function name="g" variables="x_1 x_2 x_3">sin(x_1+x_2^2)x_3</function>
+      <function name="g2" variables="x_3 x_2 x_1">$g</function>
+      <derivative name="d5">$g2</derivative>
+    </setup>
+    <p name="q">$d1.variables|$d1.numInputs|$d2.variables|$d2.formula|$d3.derivVariables|$d4.formula|$d5.formula</p>
+    <p name="p">$$d1(0,0,2) $$d2(1,0,0) $$d2(1,0,3)|$$d5(0,0,1)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "2 0 sin(3)|sin(1)");
+    assert_eq!(
+        common::text(&doc, "q"),
+        "x, y, z|3|z, y, x|sin(y² + x)|x, x, y|0|sin(x₂² + x₁)"
+    );
+}

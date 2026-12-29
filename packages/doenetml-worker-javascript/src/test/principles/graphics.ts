@@ -35,6 +35,7 @@ import {
 } from "./correctness";
 import { describeShortDescription } from "./descriptions";
 import { showsMatch } from "./shows";
+import { createFunctionFromDefinition } from "@doenet/utils";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -200,7 +201,14 @@ export type PolylineDescription = LineLikeCommon & {
  * it isn't drawn; `undefined` where what a core sends can't tell. */
 export type CurveHeights = (x: number) => number | null | undefined;
 
-/** A curve's description: a function's, drawn over its domain. */
+/** Where a curve that isn't the graph of a function of `x` is drawn (a
+ * spline through points, a parametrized curve, a function's with
+ * `flipFunction`): the points along it, in order, with `null` where it is
+ * broken. */
+export type CurvePath = ([number, number] | null)[];
+
+/** A curve's description: a function's, drawn over its domain, or a
+ * `<curve>`'s of any kind. */
 export type CurveDescription = {
     kind: "curve";
     /** Its label as typeset, math in `\(…\)`; `""` when it has none. */
@@ -215,9 +223,13 @@ export type CurveDescription = {
      * (its domain is past the graph's edge, or empty); `undefined` when
      * what a core sends doesn't give it. */
     extent: [number | null, number | null] | null | undefined;
-    /** The heights it is drawn at, which a check of `passesThrough`, a
+    /** The heights it is drawn at, or the path of one that isn't the graph
+     * of a function of `x`, which a check of `passesThrough`, a
      * list of points `[x, y]` (`y` `null` where it isn't drawn), reads. */
-    passesThrough: CurveHeights;
+    passesThrough: CurveHeights | CurvePath;
+    /** The handles on a spline's control points, one entry per point it
+     * goes through (`controlHandles`). */
+    handles: ReturnType<typeof controlHandles>;
 };
 
 /** What is placed in a graph at an anchor: a text, a math, a number, a
@@ -436,6 +448,9 @@ export const POLYLINE_FIELDS = new Set([
     "vertices",
     "verticesMovable",
 ]);
+/** Which of the two controls of a point a spline goes through have a handle
+ * (`controlHandles`). */
+export const CURVE_HANDLES = ["none", "previous", "next", "both"] as const;
 /** The fields a `renders` check may name for a curve. Whether a reader can
  * drag a function's curve is stated nowhere, so it has no `movable`. */
 export const CURVE_FIELDS = new Set([
@@ -446,6 +461,7 @@ export const CURVE_FIELDS = new Set([
     "style",
     "extent",
     "passesThrough",
+    "handles",
 ]);
 /** The fields of a line's, a line segment's, a ray's and a polyline's
  * style; and of a circle's and a polygon's, which have a fill. */
@@ -927,26 +943,40 @@ function drawnNowhere(
     return false;
 }
 
+/** The kinds of function that the JavaScript core sends the definition of
+ * for a function's curve: one with a formula, one whose formula evaluates a
+ * function with a domain, one interpolated through points, a
+ * `<piecewiseFunction>`, and one made from another (a `<clampFunction>`, a
+ * `<wrapFunctionPeriodic>`, the `<derivative>` of one with no formula). */
+const FUNCTION_DEFINITIONS = new Set([
+    "formula",
+    "reevaluatedFormula",
+    "interpolated",
+    "piecewise",
+    "functionOperator",
+]);
+
 /** The heights of a function's curve as the JavaScript core sends it
- * (`curveType` `function`, one formula in `fDefinitions`): its formula
- * evaluated at `x`, over `parMin` to `parMax`, its domain. `undefined` for a
- * curve drawn any other way. */
-function heightsFromFormula(props: Record<string, any>): CurveHeights {
+ * (`curveType` `function`, one entry in `fDefinitions`), over `parMin` to
+ * `parMax`: the values of the function its renderer makes from the
+ * definition (`createFunctionFromDefinition`), none outside its domain or
+ * at an end the domain leaves out. `undefined` for a curve drawn any other
+ * way. */
+function heightsFromDefinition(props: Record<string, any>): CurveHeights {
     const definition = Array.isArray(props.fDefinitions)
         ? props.fDefinitions[0]
         : undefined;
     if (
         props.curveType !== "function" ||
         props.fDefinitions?.length !== 1 ||
-        definition?.functionType !== "formula" ||
+        !FUNCTION_DEFINITIONS.has(definition?.functionType) ||
         props.flipFunction === true
     ) {
         return () => undefined;
     }
-    const variable = definition.variables?.[0] ?? "x";
-    let expression: any;
+    let heightAt: (x: number) => unknown;
     try {
-        expression = me.fromAst(definition.formula);
+        heightAt = createFunctionFromDefinition(definition);
     } catch {
         return () => undefined;
     }
@@ -956,9 +986,7 @@ function heightsFromFormula(props: Record<string, any>): CurveHeights {
         if (x < min || x > max) return null;
         let y: unknown;
         try {
-            y = expression
-                .substitute({ [variable]: me.fromAst(x) })
-                .evaluate_to_constant();
+            y = heightAt(x);
         } catch {
             return null;
         }
@@ -990,20 +1018,118 @@ function heightsFromSamples(samples: (number | null)[][]): CurveHeights {
     };
 }
 
+/** How many points along a path the JavaScript core sends by its
+ * definition are read (`pathFromDefinitions`). */
+const PATH_POINTS = 5000;
+
+/** The path of a spline, a parametrized curve or a function's flipped
+ * curve as the JavaScript core sends it: the points its renderer
+ * (`curve.tsx`) draws through, for its parameter from `parMin` to `parMax`:
+ * the values of both functions made from `fDefinitions` (a parametrized
+ * curve's, and a spline's with its extrapolations), or, with
+ * `flipFunction`, the function's value and the parameter. `undefined` for a
+ * curve drawn any other way. */
+function pathFromDefinitions(
+    props: Record<string, any>,
+): CurvePath | undefined {
+    const { fDefinitions, parMin, parMax, curveType } = props;
+    if (!Array.isArray(fDefinitions)) return undefined;
+    const flipped = curveType === "function" && props.flipFunction === true;
+    if (
+        !flipped &&
+        !(
+            (curveType === "bezier" || curveType === "parameterization") &&
+            fDefinitions.length === 2
+        )
+    ) {
+        return undefined;
+    }
+    if (!Number.isFinite(parMin) || !Number.isFinite(parMax)) return undefined;
+    let xAt: (t: number) => unknown;
+    let yAt: (t: number) => unknown;
+    try {
+        xAt = createFunctionFromDefinition(fDefinitions[0]);
+        yAt = flipped
+            ? (t) => t
+            : createFunctionFromDefinition(fDefinitions[1]);
+    } catch {
+        return undefined;
+    }
+    if (parMin > parMax) return [];
+    return pathFromSamples(
+        Array.from({ length: PATH_POINTS + 1 }, (_, i) => {
+            const t = parMin + ((parMax - parMin) * i) / PATH_POINTS;
+            try {
+                return [xAt(t), yAt(t)] as (number | null)[];
+            } catch {
+                return [null, null];
+            }
+        }),
+    );
+}
+
+/** The path through `samples`, points along a curve in order, broken at one
+ * with a coordinate that isn't a number. */
+function pathFromSamples(samples: (number | null)[][]): CurvePath {
+    return samples.map((p) =>
+        Number.isFinite(p[0]) && Number.isFinite(p[1])
+            ? [p[0] as number, p[1] as number]
+            : null,
+    );
+}
+
+/** Whether a curve sent as points along it (the cells core's) is the graph
+ * of a function of `x`, as its `curveType` and `flipFunction` say. */
+function isFunctionOfX(props: Record<string, any>): boolean {
+    return (
+        (props.curveType ?? "function") === "function" &&
+        props.flipFunction !== true
+    );
+}
+
+/** The handles a spline's renderer (`curve.tsx`) draws on its control
+ * points, for a reader to drag, one entry per point the spline goes
+ * through: `previous` or `next`, the side whose control has one, `both`
+ * or `none`. A control has one where its point's direction gives it
+ * (`vectorControlDirections`), but not before the first point or after the
+ * last, unless the spline is extrapolated there (`parMin` below 0, `parMax`
+ * past its last point), nor when it is hidden (`hiddenControls`), nor at
+ * all on a curve a reader can't drag (`movableWhole`). `undefined` for a
+ * curve that is no spline. */
+export function controlHandles(
+    props: Record<string, any>,
+): (typeof CURVE_HANDLES)[number][] | undefined {
+    const directions = props.vectorControlDirections;
+    if (props.curveType !== "bezier" || !Array.isArray(directions)) {
+        return undefined;
+    }
+    const last = directions.length - 1;
+    const movable = movableWhole(props);
+    return directions.map((direction, i) => {
+        if (!movable || props.hiddenControls?.[i]) return "none";
+        const given = (side: string) =>
+            ["symmetric", "both", side].includes(direction);
+        const previous = given("previous") && (i > 0 || props.parMin < 0);
+        const next = given("next") && (i < last || props.parMax > last);
+        return previous ? (next ? "both" : "previous") : next ? "next" : "none";
+    });
+}
+
 /** What a curve's element draws: a function's curve, as each core sends
- * it. The JavaScript core sends a `curve` with the function's formula
+ * it. The JavaScript core sends a `curve` with the function's definition
  * (`fDefinitions`) and the `x` range it is drawn over (`parMin`,
  * `parMax`, past the graph's bounds `graphXmin`, `graphXmax` where it has
  * no domain); the cells core sends a `polyline` of 200 points along it
- * (#3292), over its domain within the graph's bounds, `graph`. Its label
- * and its style are read as a line's. */
+ * (#3292), over its domain within the graph's bounds, `graph`. A curve
+ * that isn't the graph of a function of `x` is read as a path
+ * (`CurvePath`). Its label and its style are read as a line's. */
 export function describeCurve(
     props: Record<string, any>,
     graph: GraphXBounds = {},
 ): CurveDescription {
     const { label, labelHasLatex } = labelOf(props);
     let extent: [number | null, number | null] | null | undefined;
-    let passesThrough: CurveHeights;
+    let passesThrough: CurveHeights | CurvePath;
     if (Array.isArray(props.numericalVertices)) {
         const samples = pointList(props.numericalVertices).filter(
             (p) => typeof p[0] === "number",
@@ -1020,12 +1146,14 @@ export function describeCurve(
             1,
         );
         extent =
-            left === undefined || right === undefined
+            !isFunctionOfX(props) || left === undefined || right === undefined
                 ? undefined
                 : drawnNowhere(xs[0], xs[xs.length - 1], graph.xMin, graph.xMax)
                   ? null
                   : [left, right];
-        passesThrough = heightsFromSamples(samples);
+        passesThrough = isFunctionOfX(props)
+            ? heightsFromSamples(samples)
+            : pathFromSamples(pointList(props.numericalVertices));
     } else {
         const xMin = props.graphXmin ?? graph.xMin;
         const xMax = props.graphXmax ?? graph.xMax;
@@ -1033,13 +1161,15 @@ export function describeCurve(
         const right = curveEnd(props.parMax, xMax, 1);
         extent =
             props.curveType !== "function" ||
+            props.flipFunction === true ||
             left === undefined ||
             right === undefined
                 ? undefined
                 : drawnNowhere(props.parMin, props.parMax, xMin, xMax)
                   ? null
                   : [left, right];
-        passesThrough = heightsFromFormula(props);
+        passesThrough =
+            pathFromDefinitions(props) ?? heightsFromDefinition(props);
     }
     return {
         kind: "curve",
@@ -1051,6 +1181,7 @@ export function describeCurve(
         style: lineLikeStyle(props, label, {}),
         extent,
         passesThrough,
+        handles: controlHandles(props),
     };
 }
 
@@ -1511,9 +1642,10 @@ function entriesDifferences(want: unknown, got: LegendEntry[]): string[] {
  * `null`. */
 function passesThroughDifferences(
     want: unknown,
-    heights: CurveHeights,
+    heights: CurveHeights | CurvePath,
 ): string[] {
     if (!Array.isArray(want)) return ["passesThrough is not a list"];
+    if (Array.isArray(heights)) return pathDifferences(want, heights);
     const differences: string[] = [];
     for (const point of want) {
         if (!Array.isArray(point) || typeof point[0] !== "number") continue;
@@ -1534,6 +1666,69 @@ function passesThroughDifferences(
         } else if (Math.abs(got - y) > 1e-2 * Math.max(1, Math.abs(y))) {
             differences.push(
                 `passesThrough: it is drawn at (${x}, ${round(got)}), expected (${x}, ${y})`,
+            );
+        }
+    }
+    return differences;
+}
+
+/** How a path differs from `want`, a list of points `[x, y]`: whether it
+ * comes within the same tolerance of each point, measured in any direction
+ * (1e-2 of the point's larger coordinate, when that is larger than 1), or,
+ * for `y` `null`, whether it is nowhere at `x`. */
+function pathDifferences(want: unknown[], path: CurvePath): string[] {
+    const differences: string[] = [];
+    // A path of one point, or a point between two breaks, draws nothing.
+    const segments = path.flatMap((end, i) => {
+        const start = i > 0 ? path[i - 1] : null;
+        return start && end ? [[start, end] as const] : [];
+    });
+    for (const point of want) {
+        if (!Array.isArray(point) || typeof point[0] !== "number") continue;
+        const [x, y] = point as [number, number | null];
+        if (y === null) {
+            const crossed = segments.find(
+                ([[x0], [x1]]) => (x0 - x) * (x1 - x) <= 0,
+            );
+            if (crossed) {
+                const [[x0, y0], [x1, y1]] = crossed;
+                const at =
+                    x0 === x1 ? y0 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+                differences.push(
+                    `passesThrough: it is drawn at (${x}, ${round(at)}), expected none at x = ${x}`,
+                );
+            }
+            continue;
+        }
+        let nearest: [number, number] | undefined;
+        let distance = Infinity;
+        for (const [[x0, y0], [x1, y1]] of segments) {
+            const [dx, dy] = [x1 - x0, y1 - y0];
+            const squared = dx * dx + dy * dy;
+            const along =
+                squared === 0
+                    ? 0
+                    : Math.min(
+                          1,
+                          Math.max(
+                              0,
+                              ((x - x0) * dx + (y - y0) * dy) / squared,
+                          ),
+                      );
+            const at: [number, number] = [x0 + along * dx, y0 + along * dy];
+            const away = Math.hypot(at[0] - x, at[1] - y);
+            if (away < distance) {
+                distance = away;
+                nearest = at;
+            }
+        }
+        if (nearest === undefined) {
+            differences.push(
+                `passesThrough: nothing of it is drawn, expected (${x}, ${y})`,
+            );
+        } else if (distance > 1e-2 * Math.max(1, Math.abs(x), Math.abs(y))) {
+            differences.push(
+                `passesThrough: it isn't drawn at (${x}, ${y}), only as near as (${round(nearest[0])}, ${round(nearest[1])})`,
             );
         }
     }

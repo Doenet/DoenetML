@@ -2432,6 +2432,15 @@ impl<'c> Builder<'c> {
                         .map(|digits| (*c, digits)),
                     _ => None,
                 };
+                // The component whose property it is; an entry has its own
+                // settings first (LISTS-1.5).
+                let owner = match &target {
+                    // Not a count, as planning's `owner_setting` has it.
+                    Resolved::Comp(c) if !entries && !prop.of.prop_is_integer(&prop.name()) => {
+                        Some(*c)
+                    }
+                    _ => None,
+                };
                 // Or an entry of a list that decides its entries are
                 // booleans (a sort's).
                 let boolean = match &target {
@@ -2535,6 +2544,23 @@ impl<'c> Builder<'c> {
                     let from = self.slot(answer, digits);
                     let s = self.slot(idx, pi);
                     self.set_source(s, BuiltSource::Alias(from));
+                } else if let Some(owner) = owner {
+                    // Its owner's display settings, as the view reads them
+                    // through it, so a copy of it holds them
+                    // (PROPERTIES-1.1, #4418), as the compile graph has it.
+                    let owner_ty = self.components.component_type[owner.index()];
+                    for name in crate::document::DISPLAY_SETTINGS {
+                        let (Some(pi), Some(oi)) =
+                            (component_type.prop_index(name), owner_ty.prop_index(name))
+                        else {
+                            continue;
+                        };
+                        if pi >= self.slots().n_public(idx) || oi >= self.slots().n_public(owner) {
+                            continue;
+                        }
+                        let (s, from) = (self.slot(idx, pi), self.slot(owner, oi));
+                        self.set_source(s, BuiltSource::Alias(from));
+                    }
                 }
             }
             (target, None) => {

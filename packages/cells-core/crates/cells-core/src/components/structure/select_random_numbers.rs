@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::operators::sort::MAX_LIVE_ITEMS;
 use crate::error::{Error, Result};
-use crate::limits::{MAX_VEC_IN, byte};
+use crate::limits::{MAX_WIDE_VEC_IN, byte};
 use crate::program::{Avoid, Dist, Order, VecOp};
 
 component! {
@@ -589,8 +589,26 @@ pub(super) fn plan_draws_avoiding(
     on: DrawOn,
     live: Option<Source>,
 ) -> Result<(ElemWiring, Vec<Port>)> {
+    plan_draws_with(ctx, dist, n, |_| params, excludes, combos, on, live)
+}
+
+/// As [`plan_draws_avoiding`], the parameters made by `params` in the
+/// wiring, before anything else: ones worked out from what is written (a
+/// sequence's `to` from its `length`).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn plan_draws_with(
+    ctx: &mut PlanCtx<'_, '_>,
+    dist: Dist,
+    n: usize,
+    params: impl FnOnce(&mut ElemWiring) -> Vec<Source>,
+    excludes: Vec<Source>,
+    combos: Vec<Source>,
+    on: DrawOn,
+    live: Option<Source>,
+) -> Result<(ElemWiring, Vec<Port>)> {
     let ty = ctx.component_type();
     let mut wiring = ElemWiring::with_list(ty, n);
+    let params = params(&mut wiring);
     // A multivariate hypergeometric's "excludes" are its categories'
     // counts, one per value it draws, which its planner counts as
     // written: no list among them is spliced here.
@@ -599,11 +617,15 @@ pub(super) fn plan_draws_avoiding(
     } else {
         list_excludes(ctx, &mut wiring, excludes)?
     };
-    if 1 + params.len() + excludes.len() + combos.len() > MAX_VEC_IN {
+    // Its draw reads a seed, the parameters, the excludes, the
+    // combinations' entries and a count read from elsewhere, gathered as
+    // a wide vector operator's are (#4638).
+    let fixed = 1 + params.len() + usize::from(live.is_some());
+    if fixed + excludes.len() + combos.len() > MAX_WIDE_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<{}> excluding more than {} values and combinations' entries",
             ty.tag(),
-            MAX_VEC_IN - 1 - params.len()
+            MAX_WIDE_VEC_IN - fixed
         )));
     }
     let param = |source: Source| match source {

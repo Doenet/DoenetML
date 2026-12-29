@@ -1846,6 +1846,11 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
         if hidden {
             continue;
         }
+        // What the object's settings written as references read (its
+        // `filled`, CORE-REQUESTS row 255): the entry follows them.
+        for cell in doc.setting_reads(k) {
+            r.follow(cell);
+        }
         let style = style_of(r, k);
         let pick = |keys: &[&str]| -> Map<String, Value> {
             keys.iter()

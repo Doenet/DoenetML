@@ -146,6 +146,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.from = letters_number(ctx, &mut wiring, "from", attrs.from.take())?;
         attrs.to = letters_number(ctx, &mut wiring, "to", attrs.to.take())?;
     }
+    if !letters {
+        invalid_infos(ctx, &attrs);
+    }
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let given = [attrs.from, attrs.to, attrs.step, attrs.length];
     if given.iter().all(Option::is_some) {
@@ -308,6 +311,63 @@ pub(crate) const MAX_LETTERS: u64 = 702;
 /// shows lower case, as the current core's `lowercase` reads it: unless its
 /// `from`, else its `to`, is all upper case. None when that parameter is a
 /// reference, read in the tick (`SymKind::LettersLowercase`).
+/// The infos of a number sequence's parameters that one reference to an
+/// input gives, where the input's starting value (its prefill, else
+/// empty) makes the parameter invalid, the sequence then empty: said at
+/// the load and kept, as the compile decides them (DIAGNOSTICS-2.2,
+/// ADR 0013, #3798), in the current core's words.
+fn invalid_infos(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
+    // The number the input starts at, None when it starts invalid.
+    // A copy reports nothing: its source does, where it is written.
+    let starts_invalid =
+        |ctx: &mut PlanCtx<'_, '_>, name: &str, source: &Option<Source>, valid: fn(f64) -> bool| {
+            if ctx.written_attr_nodes(name).is_none() {
+                return false;
+            }
+            let Some(Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))) =
+                source
+            else {
+                return false;
+            };
+            if ctx
+                .input_read_by(source.as_ref().expect("a source"))
+                .is_none()
+            {
+                return false;
+            }
+            ctx.input_start_text(*p)
+                .is_some_and(|start| !start.trim().parse::<f64>().is_ok_and(valid))
+        };
+    if starts_invalid(ctx, "length", &attrs.length, |v| {
+        v.is_finite() && v.round() >= 0.0
+    }) {
+        ctx.info_at_attribute(
+            Some("length"),
+            "doenet-i0012",
+            "Invalid length of sequence.  Must be a non-negative integer.",
+            &[],
+        );
+    }
+    if starts_invalid(ctx, "step", &attrs.step, f64::is_finite) {
+        ctx.info_at_attribute(
+            Some("step"),
+            "doenet-i0013",
+            "Invalid step of sequence.  Must be a number for sequence of type number.",
+            &[("type", "number".into())],
+        );
+    }
+    for (name, source) in [("from", &attrs.from), ("to", &attrs.to)] {
+        if starts_invalid(ctx, name, source, f64::is_finite) {
+            ctx.info_at_attribute(
+                Some(name),
+                "doenet-i0014",
+                &format!("Invalid \"{name}\" of number sequence.  Must be a number."),
+                &[("attribute", name.into())],
+            );
+        }
+    }
+}
+
 fn letters_case(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Option<bool> {
     let Some(source) = attrs.from.as_ref().or(attrs.to.as_ref()) else {
         return Some(true);

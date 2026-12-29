@@ -1787,6 +1787,17 @@ impl SourceReader<'_> {
             return None;
         };
         let def = self.choice(cid);
+        // Of a math or a text in each case: the math made in each, which
+        // reads the text as a math (#5017).
+        if matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
+            && let Some(&id) = self.settled.case_maths.get(&cid)
+        {
+            let ty = ComponentType::from_tag("math")?;
+            let mut q = plan.clone();
+            q.steps.push(Step::Iface(cid, Box::new([id])));
+            q.prop = Some(RefProp::of(ty, ty.default_sel()?));
+            return Some(ar.push_ref(q));
+        }
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re)
             || !def.reactive
             || def.branches.is_empty()

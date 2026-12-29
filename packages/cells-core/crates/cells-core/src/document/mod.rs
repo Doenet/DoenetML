@@ -834,6 +834,12 @@ impl Document {
         }
     }
 
+    /// Whether math cell `cell` holds an expression that is no number
+    /// (`4 + 1`, not `5`).
+    pub(crate) fn holds_formula(&self, cell: CellIdx) -> bool {
+        matches!(self.math_at(cell), MathAt::Expr(h) if !self.math.engine.is_number(h))
+    }
+
     /// Expression `h` (a parsed value, as [`parse_math_latex_for`](Self::parse_math_latex_for)
     /// returns), as text and as LaTeX: what a math input shows while it is
     /// typed into (#3359). Empty for no expression.

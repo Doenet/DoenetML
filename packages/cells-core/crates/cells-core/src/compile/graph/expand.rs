@@ -585,6 +585,14 @@ impl<'c> Stamp<'c> {
                         .map(|digits| self.slot(*c, digits)),
                     _ => None,
                 };
+                // The component whose property it is, whose display
+                // settings it shows with (PROPERTIES-1.1); an entry has
+                // its own first (LISTS-1.5).
+                let owner = match &at {
+                    // Not a count, as planning's `owner_setting` has it.
+                    At::Comp(c) if !entries && !prop.of.prop_is_integer(&prop.name()) => Some(*c),
+                    _ => None,
+                };
                 // Or an entry of a list that decides its entries are
                 // booleans (a sort's), as the build has it.
                 let boolean = match &at {
@@ -665,6 +673,10 @@ impl<'c> Stamp<'c> {
                 {
                     let d = self.slot(Comp::Made(m), pi);
                     self.set(d, Def::Alias(digits));
+                } else if let Some(owner) = owner {
+                    // Its owner's display settings, as the view reads them
+                    // through it, so a copy of it holds them (#4418).
+                    self.owner_settings(Comp::Made(m), component_type, owner);
                 }
             }
             (at, None) => {
@@ -867,6 +879,23 @@ impl<'c> Stamp<'c> {
 
     /// A copy of component `c` in template `t`: of its type, each public
     /// port aliasing `c`'s, unlabelled.
+    /// The display settings of `made`, a value of type `ty` placed for a
+    /// property of `owner`, aliased to the owner's, where it has them
+    /// (PROPERTIES-1.1, #4418).
+    fn owner_settings(&mut self, made: Comp, ty: ComponentType, owner: Comp) {
+        let owner_ty = self.component_type(owner);
+        for name in crate::document::DISPLAY_SETTINGS {
+            let (Some(pi), Some(oi)) = (ty.prop_index(name), owner_ty.prop_index(name)) else {
+                continue;
+            };
+            if pi >= self.n_public(made) || !self.has_port(owner, oi) {
+                continue;
+            }
+            let (s, from) = (self.slot(made, pi), self.slot(owner, oi));
+            self.set(s, Def::Alias(from));
+        }
+    }
+
     pub(super) fn copy_of(&mut self, c: Comp, t: TemplateId) -> Comp {
         let n = self.n_public(c);
         let m = self.make(self.component_type(c), t, n, MadeKind::Alias);

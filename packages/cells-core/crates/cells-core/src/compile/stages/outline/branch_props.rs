@@ -164,6 +164,98 @@ impl Outlining<'_> {
             .insert(key, BranchProp { id, lacked });
     }
 
+    /// Make, for the conditionals from `from` on whose cases each hold one
+    /// math or text, not all one type, and which a math reads bare (`<math>$cc</math>`),
+    /// a math in each case extending what it holds: the math reads the
+    /// case shown through it, a text read as a math (CHOICES-1.8, #5017).
+    pub(super) fn make_case_maths(&mut self, from: usize) {
+        if self.settled.choices.len() <= from {
+            return;
+        }
+        let d = self.dast;
+        // The names read bare in a math, with where each is first.
+        let mut bare: Vec<(Box<str>, NodeId)> = Vec::new();
+        for k in 0..d.len() {
+            let n = NodeId::from_index(k);
+            if d.kind(n) != NodeKind::Element || d.str(n) != "math" {
+                continue;
+            }
+            for &c in d.children(n) {
+                if d.kind(c) == NodeKind::Macro
+                    && let [name] = d.macro_path(c)
+                    && !d.macro_has_index(c)
+                    && !d.macro_written(c).contains(['.', '[', '('])
+                {
+                    let name = d.strings.get(*name).trim();
+                    if !bare.iter().any(|(b, _)| **b == *name) {
+                        bare.push((name.into(), c));
+                    }
+                }
+            }
+        }
+        if bare.is_empty() {
+            return;
+        }
+        let (Some(math), Some(text)) = (
+            ComponentType::from_tag("math"),
+            ComponentType::from_tag("text"),
+        ) else {
+            return;
+        };
+        for c in from..self.settled.choices.len() {
+            let cid = ChoiceId::from_index(c);
+            let def = &self.settled.choices[c];
+            let (at, branches) = (def.at, def.branches.clone());
+            if !def.reactive || branches.is_empty() || self.tables[at.0.index()].is_box(at.1) {
+                continue;
+            }
+            let el = &self.settled.templates[at.0.index()].elems[at.1.index()];
+            if el.name == StrId::NONE {
+                continue;
+            }
+            let name = d.strings.get(el.name).trim();
+            let Some(&(_, m)) = bare.iter().find(|(b, _)| **b == *name) else {
+                continue;
+            };
+            let xs: Option<Vec<ElemId>> = branches
+                .iter()
+                .map(|&b| {
+                    let x = self.rd().one_elem(b)?;
+                    let ty = self.outlined(b).elems[x.index()].component_type;
+                    (ty == math || ty == text).then_some(x)
+                })
+                .collect();
+            let Some(xs) = xs else { continue };
+            if self.rd().branches_type(&branches).is_some() {
+                continue;
+            }
+            let given: Vec<Given> = xs
+                .iter()
+                .zip(&branches)
+                .map(|(&x, &b)| {
+                    // A text's value, which a math reads as a math.
+                    let ty = self.outlined(b).elems[x.index()].component_type;
+                    let prop = (ty == text)
+                        .then(|| ty.default_sel().map(|sel| RefProp::of(ty, sel)))
+                        .flatten();
+                    let p = self.ar.push_ref(RefPlan {
+                        then: None,
+                        hops: 0,
+                        steps: vec![Step::Elem(x)],
+                        prop,
+                        entries: Vec::new(),
+                        display: RefDisplay::Written,
+                        node: m,
+                    });
+                    Given::Is(p, math)
+                })
+                .collect();
+            let id = self.made_name(".=math".into());
+            self.make_in_branches(&branches, &given, math, id, m);
+            self.settled.case_maths.insert(cid, id);
+        }
+    }
+
     /// The name-table id of `text`, a name no author can write.
     fn made_name(&mut self, text: String) -> NameId {
         let text: Box<str> = text.into();

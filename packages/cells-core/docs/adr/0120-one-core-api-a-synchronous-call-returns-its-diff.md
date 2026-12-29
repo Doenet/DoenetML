@@ -1166,7 +1166,11 @@ None remain open.
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
-decisions on its questions (A6–A15). Nothing is implemented yet. It changes the
+decisions on its questions (A6–A15, A17, A18; A16 is proposed). Migration
+step 1 (A1–A4) is implemented, and so are A11 (`LoadInput` and
+`CallResult` carry `seed` and `anchorSalt`), A14's names (with
+`editableProperties` still a list, until A8) and A18's; the rest is not
+yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1308,11 +1312,13 @@ The renames:
 | `ReferenceShown.flatDast` | `ReferenceShown.tree` |
 | `PropChange { prop }` | `PropertyRequest { property }` (A14) |
 | `RefusedRequest { prop }`, `CallResult.refusedRequests` | `RefusedRequest { property }`, `CallResult.refusedRequests` (A14) |
-| `CallResult.stateChanged` | `CallResult.savedStateChanged` |
+| `CallResult.stateChanged` | `snapshotChanged` (A18) |
 | `notWritable` (a refusal's reason) | `notEditable` (A14) |
+| `CallResult`, `.changes`, `.score` | `Update`, `.tree`, `.credit` (A17) |
+| `CallResult.requests`, `HostRequest` | `questions`, `HostQuestion` (A14) |
 
-`savedStateChanged` keeps the word "state" because it names what
-`saveState()` returns, a concept of the API.
+(A4 first renamed `stateChanged` to `savedStateChanged`, keeping the word
+"state" for what `saveState()` returned; A18 names that a snapshot.)
 
 #### A5. A consumer holds the tree the root reaches
 
@@ -1501,7 +1507,7 @@ type Call =
     | { setLocale: LocaleData }
     | { setStyleOverrides: unknown | null }
     | { setVariant: number }
-    | { loadState: SavedState }
+    | { restore: Snapshot } // A18; was loadState
     | { setTime: number };
 ```
 
@@ -1536,6 +1542,12 @@ not the consumer's:
   `refusedChanges` is **`refusedRequests`**, and `RefusedChange` is
   **`RefusedRequest`**. "Changes" then always means what the core sends,
   and "requests" what a consumer asks.
+- **What the core asks the host** was also called a request
+  (`CallResult.requests`, `HostRequest`), beside `refusedRequests`, the
+  consumer's. It is a **question**: `CallResult.requests` is
+  **`questions`**, `HostRequest` is **`HostQuestion`**, and a
+  `solutionView` request is a `solutionView` question, answered by
+  `grantSolutionView` as before.
 
 `notWritable`, a refusal's reason, is **`notEditable`**. The internal Rust
 names (`is_writable_prop`, `is_interactive`) may stay. Both renames are
@@ -1599,6 +1611,233 @@ needs no old release kept. Authors who want something followed across
 releases name it. The API adds nothing for this: logs and statements
 stay the host's (A13).
 
+#### A16 (proposed). The host side reads in references and writes as a reader
+
+Status: proposed 2026-12-29, for the maintainer's decision; not accepted.
+Nothing here is to be implemented until it is.
+
+**Context.** The API serves two models of a document, which share one id
+(`ComponentIdx`):
+
+| | What is shown | What the author wrote |
+| --- | --- | --- |
+| Unit | an element of a vocabulary type (ADR 0146) | a component of an author type |
+| Structure | the tree: shown children, hidden ones removed | the author's children, hidden ones and `<setup>`'s included |
+| Names | id, anchor | reference (`$P.coords`), key |
+| Properties | the element's (`coordinates`, a `MathValue`) | the author's public properties (`coords`, math as text) |
+| Used by | renderers | graders, tests, scripts, the editor |
+
+Ids are given to every component the author's children reach
+(`bridge.ts`, `_assignIds`), so `resolvePath` can return an id that is in
+no tree. Three problems follow:
+
+1. **A host reads in one vocabulary and writes in the other.** ADR 0146
+   Decision 7 has requests use the element's property names, while
+   `readProperties` uses the author's: a test reads `coords` and must
+   request `coordinates`. A grader loaded with `render: false` keeps no
+   view, so it cannot even see the names it must request in.
+2. **Nothing says which model a call belongs to.** `api.md` lists the
+   tree, `readProperties`, `getChildren`, `resolvePath` and `keyOf` side by
+   side.
+3. **Ids may tell where hidden content is.** Ids are given in the order
+   components are first seen, hidden ones included, so a gap in the ids
+   of shown elements may say that something hidden sits between them. The
+   core keeps ids from telling order (#3307), not from telling gaps.
+
+What hosts use today: finding a component by its path (`resolvePath`, in
+25 files), checking a value (`readProperties`, 13, mostly tests; the
+principle cases check `references: { ref: $m.text, value }`), checking
+what something shows (`showReference`, `showsOf`), walking children
+(`getChildren`, 12, mostly tests and headless `setValue`), and writing,
+which headless `setValue` already does as a student would: "what a
+student enters or drags to", by type, by path.
+
+**Proposal.**
+
+1. **Hosts read in DoenetML's reference language.** `value(reference)`
+   gives what an author's reference evaluates to (`doc.value("$P.coords")`),
+   in `readProperties`' encoding. It needs no declaration at load: it
+   resolves the reference and reads the property, as `resolvePath` and
+   `readProperties` do. `preview(reference, { at })` is today's
+   `showReference`: what a reference would show if written at `at`,
+   declared at load as now (`LoadInput.references`). `value` replaces
+   `readProperties`: a host reads what an author would write, in a syntax
+   documented for authors and used by every principle case, not a second
+   list of property names.
+2. **Hosts write as a reader.** There is no write in the author's
+   property names. A host finds a component's id (`find`) and requests in
+   the element's names, as a renderer does, and uses the verbs. A test
+   then does what a student can (editable properties, refusals,
+   constraints, drag rules), and what no student can reach (a hidden
+   input, a `<setup>` value) is not written: to test another start, change
+   the source. This removes problem 1 with one write vocabulary for every
+   consumer.
+3. **One finder.** `find(reference)` gives the component a reference
+   names (found, not found, not unique), replacing `resolvePath`, and
+   `find({ key })` replaces `componentByKey`.
+4. **The two models are explained, not split.** `api.md` describes both
+   and says which calls serve which: renderers read the tree; hosts read
+   references; both write as a reader. Splitting the API into two objects
+   (`doc.view`, `doc.source`) or giving requests a second form for author
+   names was considered and set aside: with no author-name writes, the
+   split would only separate the tree from references.
+5. **Names.** Reads are nouns, named for what they give; calls that change
+   the document stay verbs. A read that re-reads a result's field is named
+   as the field. A DoenetML `$...` string is a reference, not a path. No
+   name clashes with a JavaScript built-in (so not `valueOf`).
+
+   | Today | Proposed |
+   | --- | --- |
+   | `resolvePath(path)`, `componentByKey(key)` | `find(reference)`, `find({ key })` |
+   | `readProperties(id, names)` | `value(reference)` |
+   | `showReference(ref, at?)` | `preview(reference, { at })` |
+   | `keyOf(id)` | `keyOf(id)` |
+   | `sourcePosition(id)` | `positionOf(id)` |
+   | `elementAt(offset)` | `elementAt(offset)` |
+   | `getAnswers()`, `getDocumentCredit()` | `grades()`, giving `{ credit, answers }` |
+   | `CallResult.score` | `credit` |
+   | `getDiagnostics()` | `diagnostics()` |
+   | `saveState()`, `SavedState`, `savedStateChanged` | `snapshot()`, `Snapshot`, `snapshotChanged` (accepted: A18) |
+   | `load({ savedState })`, `loadState(s)` | `load({ snapshot })`, `restore(snapshot)` (accepted: A18) |
+   | `savedStateMismatch` | `snapshotMismatch` (accepted: A18) |
+   | `variant`, `getDocumentStructure()` | `variant()` |
+   | `getChildren(id)` | removed, once checked |
+   | `getTree()` | `tree()` |
+
+   **`snapshot`.** What a host keeps so a student can resume is not
+   saved by the core (saving is the host's) and is opaque: a value the
+   host takes, stores and gives back. "Snapshot" says that, and stays
+   right if it is ever made readable. "State" was rejected as the vaguest
+   word of all, "progress" as suggesting a percentage, "work" as
+   suggesting readable answers.
+6. **Verdicts on the other reads.**
+   - `keyOf` and `find({ key })` stay: keys are the only names that
+     outlast a session (A12, A15).
+   - `positionOf` and `elementAt` stay, for editors (A7).
+   - `grades()` joins `answers()` and `credit()`. A result's `answers` lists
+     only those that changed, so a grader that restores a snapshot needs
+     the read; the document's credit needs the core's weights and
+     sections, so a host cannot sum it; and the two are one question.
+   - `diagnostics()` stays, under the rule below.
+   - `snapshot()` stays: too large to send with every result.
+   - `variant()` stays and takes the variant list of
+     `getDocumentStructure` (`allPossibleVariants`, typed `unknown`). Its
+     `baseComponentCounts`, also `unknown`, is dropped unless a reader of
+     it is found, and then typed.
+   - `getChildren` goes if `find` and `value` cover its uses (tests
+     walking structure; `setValue` finding an answer's unnamed inputs).
+   - `dispose()` stays: WebAssembly memory is not collected.
+7. **What a result reports as state can be re-read; what it reports as
+   an event cannot.** `grades()`, `diagnostics()`, `snapshot()`,
+   `variant()` and `tree()` re-read state; `changes` (as events),
+   `questions`, `refusedRequests` and `nextWakeAt` have no read.
+8. **Two edges, stated in `api.md`.** `preview` needs its references
+   declared at load; `value` does not. A document that renders is pruned
+   (Decision 5): it computes only what its renderers and graders read, so
+   `value` of a property nothing reads is refused, not read stale. A host
+   that reads freely loads with `render: false`.
+
+**To check before acceptance.**
+- Requests in the element's names on a `render: false` document: the core
+  maps an element's property onto the author's without keeping a tree.
+- `value`'s encoding, settled with the encodings of math (text for
+  `readProperties`, LaTeX in the tree, text or `{ latex }` in requests).
+- Every use of `getChildren` is covered.
+- Problem 3: a test that loads a document with hidden parts and checks
+  the shown elements' ids for gaps.
+
+#### A17. What a call returns is an update to what the consumer holds
+
+Decided by the maintainer, 2026-12-29, for implementation with the
+diagnostics change (step D). It renames and reshapes `CallResult`;
+everything it carries is as before unless said here.
+
+**Context.** "CallResult" named the API's mechanics, not what a consumer
+gets, and the object was neither a self-contained outcome nor a clean
+delta. Some fields need the consumer to remember earlier results (the
+tree's changes, the answers that changed, `score` sent only when it
+changed, `diagnostics` sent only when the list changed) and some do not
+(`questions`, `refusedRequests`); and an absent field meant "unchanged"
+for `score` and `diagnostics` but "never" for `nextWakeAt`, in one object.
+ADR 0146's rule for elements (an absent field means one stated thing)
+did not hold for the object that carries them.
+
+**Decision.**
+
+1. **`CallResult` is `Update`**: what changed since the consumer's last
+   call, plus what this call caused. `doc.call(c: Call): Update`, and
+   every method returns one. "Outcome" was rejected because it reads as
+   self-contained when the object is relative to what came before;
+   "Response" because in DoenetML a response is a student's answer;
+   "Result" as the vaguest name, and Rust's.
+2. **Small state is sent whole, in every update.** Nobody has to remember
+   it:
+   - `credit` (was `score`): the document's credit as last submitted;
+   - `nextWakeAt: number | null`: when to call `setTime` next, `null` for
+     never;
+   - `snapshotChanged: boolean` (A18).
+3. **Large state is a delta, under one rule: absent means unchanged.**
+   - `tree?: TreeChanges` (was `changes`): what changed in the tree;
+     never present for a document made with `render: false`;
+   - `answers?: AnswerChange[]`: the answers whose credit or submissions
+     changed, each whole.
+   A consumer that ignores everything but the tree loses nothing: credit
+   and the wake time are on every update.
+4. **Events are about this call alone**, always present, empty when
+   nothing happened: `questions` (A14) and `refusedRequests` (with the
+   messages a call causes, under step D).
+5. **What comes only from a load** stays as step D decides: `diagnostics`
+   only on a call that compiles (a load, or a call that reloads), and
+   `unresolvedExternals` after a load. `ok` and the failure type of a
+   fatal call are as step D gives them.
+
+```ts
+interface Update {
+    ok: boolean;
+    // small state, whole, every time
+    credit: DocumentCredit;
+    nextWakeAt: number | null;
+    snapshotChanged: boolean;
+    // large state, deltas: absent means unchanged
+    tree?: TreeChanges;
+    answers?: AnswerChange[];
+    // events of this call
+    questions: HostQuestion[];
+    refusedRequests: RefusedRequest[];
+    // from a load only (step D)
+    diagnostics?: Diagnostic[];
+    unresolvedExternals?: ExternalReference[];
+}
+```
+
+**Renames:** `CallResult` → `Update`, `CallResult.changes` → `tree`,
+`CallResult.score` → `credit`. The reads that re-read the state an update
+carries are unchanged by this entry (A16 proposes their names).
+
+#### A18. What a host keeps so a student can resume is a snapshot
+
+Decided by the maintainer, 2026-12-29, taken from A16's proposal ahead of
+the rest of it. The core does not save anything (saving is the host's),
+and what it gives is opaque: a value the host takes, stores and gives
+back. "Saved state" said neither. It is a **snapshot**, a copy of the
+document at one point that a host restores from, which stays the right
+word if it is ever made readable. "State" was rejected as the vaguest
+word of all, "progress" as suggesting a percentage, "work" as suggesting
+readable answers.
+
+| Was | Is |
+| --- | --- |
+| `saveState()` | `snapshot()` |
+| `SavedState` | `Snapshot` |
+| `savedStateChanged` (A4; in `Update`, A17) | `snapshotChanged` |
+| `LoadInput.savedState`, `load({ savedState })` | `snapshot`, `load({ snapshot })` |
+| `loadState(s)`, `{ loadState }` in `Call` | `restore(snapshot)`, `{ restore }` |
+| `savedStateMismatch` | `snapshotMismatch` |
+
+The envelope (`dataFormatVersion`, `coreKind`, `release`, `attempt`,
+`variantIndex`, around a `state` only its core reads) is unchanged; its
+inner `state` is the core's own field. A mechanical rename.
+
 ### Migration
 
 1. **Rename (mechanical). Change the types in
@@ -1619,6 +1858,16 @@ stay the host's (A13).
      flat DAST, which the parity tests compare with the Rust view. This
      step either comes after migration step 6 removes it, or renames
      both.
+
+   As done: the bridge no longer built a flat DAST, so nothing waited.
+   The prototype and the worker interface (`DoenetCoreWorker`,
+   `HeadlessCore`) are shared with the JavaScript and the Rust cores, so
+   they keep the flat DAST; the cells worker turns the API's tree into it
+   (`packages/doenetml-worker/src/cells/flatDast.ts`). The prototype
+   moving to the API's types is left to the step that retires those
+   cores' flat DAST. The view keeps each error box's diagnostic index to
+   itself (`View::error_diagnostic`, read by `document.ts` for the box's
+   position) and sends a box whole when its diagnostic moves.
 2. **The tree the root reaches (A5).** The view forgets an element that
    leaves the tree and sends it whole when it comes back. Test: a
    `<conditionalContent>` switched there and back sends the returning

@@ -99,10 +99,21 @@ name: a pattern read from an input is followed as it changes
 doenetML: |
     <mathInput name="pat" prefill="ax+a"/><mathInput name="e" prefill="3x+3"/>
     <p name="p"><matchesPattern name="m" pattern="$pat" parameters="a">$e</matchesPattern> $m.patternMatches</p>
-expect: { showsOf: [{ name: p, shows: "true 3" }] }
+expect: { showsOf: [{ name: p, shows: "true 3" }], diagnostics: [{ level: info, marks: 'parameters="a"' }] }
 steps:
     - { do: typeMath, name: pat, value: "ax^2+a", expect: { showsOf: [{ name: p, shows: "false " }] } }
     - { do: typeMath, name: e, value: "3x^2+3", expect: { showsOf: [{ name: p, shows: "true 3" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "parameters=\"a\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "parameters=\"a\""'
 ```
 
 ### matchesPattern.matches: `patternMatches` is what each placeholder matched, in order, and `numMatches` how many
@@ -122,11 +133,24 @@ expect:
     showsOf: [{ name: p, shows: "true|y|2" }]
     references:
         - { ref: "$m.patternMatches[1]", value: 2 }
+    diagnostics:
+        - { level: info, marks: '$m.patternMatches[2]' }
 steps:
     - do: typeMath
       name: e
       value: "x+y"
       expect: { showsOf: [{ name: p, shows: "false|＿|0" }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$m.patternMatches[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$m.patternMatches[2]"'
 ```
 
 ## What a placeholder matches
@@ -220,7 +244,9 @@ stands in more than one place must match the same math in each, so `sin(a)^2+cos
 function can be a parameter (`f(x)+f(y)` matches `\sin(x)+\sin(y)`), and so can a subscripted
 variable (`x_1`), as a parameter apart from its base `x`. `patternMatches` lists what each
 parameter matched, in the order the parameters are named; a name listed twice is one parameter, at
-its first place. A pattern or parameters read from a reference are followed as they change.
+its first place. Written empty, `parameters=""` is an empty list: the pattern has
+no placeholders, and its blanks are matched as written. A pattern or parameters read from a reference
+are followed as they change.
 
 ```yaml case
 name: a parameter matches the same math wherever it stands, and others are literal
@@ -266,17 +292,29 @@ steps:
     - { do: typeMath, name: e, value: "3x+", expect: { showsOf: [{ name: p, shows: "false |true 3" }] } }
 ```
 
+```yaml case
+name: parameters written empty is an empty list, so the pattern has no placeholders
+doenetML: <p><matchesPattern pattern="3x+()" parameters="">3x+5</matchesPattern> <matchesPattern pattern="3x+()">3x+5</matchesPattern> <matchesPattern pattern="3x+5" parameters="">3x+5</matchesPattern></p>
+expect: { shows: "false true true" }
+expectedFailures:
+    cells:
+        ref: "#5246"
+        reason: "an empty parameters is read as not written, so blanks are placeholders"
+        fails:
+            - "after the load: shows"
+```
+
 ### matchesPattern.parameter-warnings: a parameter the pattern lacks is a warning at `parameters`, and an entry that isn't a variable is an error there, left out
 
-**Statement.** A parameter written in `parameters` that the pattern doesn't have keeps its place
-in `patternMatches`, where it matches a blank, and is a warning at `parameters`. An entry of
+**Statement.** A parameter written in `parameters` that the pattern doesn't have keeps its place in
+`patternMatches`, where it matches a blank, and is a warning at `parameters`. An entry of
 `parameters` that isn't a variable name (a number, an expression such as `x^2`, a blank `()`, a
-primed name such as `f'`) is no parameter: the pattern is matched as if that entry weren't
-written, so a blank in the pattern stays one to match as written. Such an entry is an error at
-`parameters`, as one bad entry of any list attribute is (ATTRIBUTES-1.1), and an error box follows
-the matchesPattern (DIAGNOSTICS-1.2). Where
-`parameters` or `pattern` come from a reference, so that a parameter is missing only while it
-lasts, the level is DIAGNOSTICS-2.2's, and isn't stated here.
+primed name such as `f'`) is no parameter: the pattern is matched as if that entry weren't written,
+so a blank in the pattern stays one to match as written. Such an entry is an error at `parameters`,
+as one bad entry of any list attribute is (ATTRIBUTES-1.1), and an error box follows the
+matchesPattern (DIAGNOSTICS-1.2). Several are one error, which names each. Where a reader could make
+the pattern lack a parameter, as `parameters` or `pattern` comes from an input, it is an info at
+`parameters` instead, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a parameter the pattern lacks matches a blank, with a warning
@@ -313,6 +351,65 @@ expectedFailures:
             - 'after the load: p1 shows "true 3|1", expected "true⟦⟧ 3|1"'
             - 'after the load: no error at "parameters=\"x^2 y\""'
             - 'after the load: unexpected warning doenet-w0017 at "parameters=\"x^2 y\""'
+```
+
+```yaml case
+name: a parameter the pattern may come to lack, as an input gives parameters or the pattern, is an info at load
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="par" prefill="a"/><mathInput name="pat" prefill="a+b"/>
+    <p name="p1"><matchesPattern name="m" pattern="a x" parameters="$par">3x</matchesPattern> $m.patternMatches[1]</p>
+    <p name="p2"><matchesPattern name="n" pattern="$pat" parameters="b">a+4</matchesPattern> $n.patternMatches[1]</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "true 3" }
+        - { name: p2, shows: "true 4" }
+    diagnostics:
+        - { level: info, marks: parameters="$par" }
+        - { level: info, marks: parameters="b" }
+        - { level: info, marks: '$m.patternMatches[1]' }
+        - { level: info, marks: '$n.patternMatches[1]' }
+steps:
+    - { do: typeMath, name: par, value: "x", expect: { showsOf: [{ name: p1, shows: "false ＿" }] } }
+    - { do: typeMath, name: pat, value: "a+4", expect: { showsOf: [{ name: p2, shows: "true ＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "parameters=\"$par\""'
+            - 'no info at "parameters=\"b\""'
+            - 'no info at "$m.patternMatches[1]"'
+            - 'no info at "$n.patternMatches[1]"'
+    cells:
+        ref: "#4904, #5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "parameters=\"$par\""'
+            - 'no info at "parameters=\"b\""'
+            - 'no info at "$m.patternMatches[1]"'
+            - 'no info at "$n.patternMatches[1]"'
+```
+
+```yaml case
+name: several entries of parameters that aren't variables are one error, naming each
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.4]
+doenetML: <matchesPattern pattern="yx" parameters="2 x^2 y">3x</matchesPattern>
+expect: { shows: "true ⟦⟧", diagnostics: [{ level: error, marks: 'parameters="2 x^2 y"', quotes: ["2", "x^2"] }] }
+expectedFailures:
+    js:
+        ref: "#5252, #3072"
+        reason: "two warnings, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "parameters=\"2 x^2 y\"" quoting ["2","x^2"]'
+            - 'after the load: unexpected warning doenet-w0017 at "parameters=\"2 x^2 y\""'
+    cells:
+        ref: "#5253"
+        reason: "two errors, one for each entry"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0017 at "parameters=\"2 x^2 y\""'
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`
@@ -358,18 +455,5 @@ steps:
 
 ## Open items
 
-- **`parameters=""`, an empty list**: not stated. The JavaScript core reads it as parameters named
-  with none in them, so the pattern has no placeholders and its blanks are matched as written; the
-  cells core reads it as `parameters` not written, so its blanks are placeholders.
-  `<matchesPattern pattern="3x+()" parameters="">3x+5</matchesPattern>` is `false` on the
-  JavaScript core, `true` on the cells core.
-- **The entry names `patternMatch1`, `patternMatch2`, …**: PROPERTIES-1.5 makes them deprecated
-  names for `patternMatches[1]`, …; the JavaScript core reads them with no warning (#3446), the
-  cells core not at all. Whether the reference page's example, which uses `$mp.patternMatch1`,
-  should change is not stated.
 - **The compare attributes a matchesPattern takes** (`symbolicEquality`, `allowedErrorInNumbers`,
   `caseInsensitiveMatch`, …): what each does, if anything, is not stated.
-- **Several bad entries in `parameters`**: whether they are one error at the attribute or one each
-  is not stated. `parameters="2 x^2 y"` gives two diagnostics at `parameters` on both cores.
-- **The level of a missing parameter while it comes from a reference** (an info, DIAGNOSTICS-2.2,
-  on the JavaScript core; none on the cells core): not stated (#3949).

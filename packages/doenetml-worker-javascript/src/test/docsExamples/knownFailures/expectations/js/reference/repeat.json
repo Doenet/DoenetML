@@ -1,0 +1,20 @@
+{
+    "reference/repeat.mdx#e3cc8ee8b1": {
+        "ref": "#3949",
+        "reason": "no info at load at a count a reader enters, nor at an index past the entries a smaller one leaves",
+        "fails": [
+            "no info at \"to=\\\"$n\\\"\"",
+            "no info at \"$randomPoints[$n]\""
+        ]
+    },
+    "reference/repeat.mdx#fa4317cee1": {
+        "ref": "#3949",
+        "reason": "no info at load at a count a reader enters, nor at an index past the entries a smaller one leaves",
+        "fails": [
+            "no info at \"to=\\\"$n\\\"\"",
+            "no info at \"$inputs[1]\"",
+            "no info at \"$inputs[2]\"",
+            "no info at \"$inputs[$n]\""
+        ]
+    }
+}

@@ -37,15 +37,29 @@ fn files(dir: &Path, ending: &str) -> Vec<PathBuf> {
     out
 }
 
-/// The DoenetML of the `yaml case` blocks of a spec page, by the line each
-/// starts at: its `doenetML: |` text, or the one line written there.
-fn cases(text: &str) -> Vec<(usize, String)> {
-    let mut out = Vec::new();
+/// A document of a page: the line it starts at, its case's `name:` (empty
+/// for an example), and its DoenetML.
+type Document = (usize, String, String);
+
+/// The DoenetML of the `yaml case` blocks of a spec page: each one's
+/// `doenetML: |` text, or the one line written there.
+fn cases(text: &str) -> Vec<Document> {
+    let mut out: Vec<Document> = Vec::new();
     let mut lines = text.lines().enumerate().peekable();
     let mut in_case = false;
+    // The name of the case being read, and how many documents came before it.
+    let (mut case, mut before) = (String::new(), 0);
     while let Some((n, line)) = lines.next() {
         if line.starts_with("```") {
             in_case = line.starts_with("```yaml case");
+            (case, before) = (String::new(), out.len());
+        }
+        if let Some(name) = line.strip_prefix("name:").filter(|_| in_case) {
+            case = name.trim().trim_matches(['"', '\'']).to_string();
+            // A case may give its name after its document.
+            for held in &mut out[before..] {
+                held.1.clone_from(&case);
+            }
         }
         let Some(rest) = line.strip_prefix("doenetML:").filter(|_| in_case) else {
             continue;
@@ -53,7 +67,7 @@ fn cases(text: &str) -> Vec<(usize, String)> {
         if !rest.trim_start().starts_with('|') {
             // Quoted lines are few, and their escapes YAML's.
             if !rest.trim_start().starts_with(['"', '\'']) {
-                out.push((n + 1, rest.trim().to_string()));
+                out.push((n + 1, case.clone(), rest.trim().to_string()));
             }
             continue;
         }
@@ -69,35 +83,36 @@ fn cases(text: &str) -> Vec<(usize, String)> {
             .min();
         let by = by.unwrap_or(0);
         let source: Vec<&str> = body.iter().map(|l| l.get(by..).unwrap_or("")).collect();
-        out.push((n + 1, source.join("\n")));
+        out.push((n + 1, case.clone(), source.join("\n")));
     }
     out
 }
 
 /// The DoenetML of the documentation's examples in a page.
-fn examples(text: &str) -> Vec<(usize, String)> {
-    let mut out: Vec<(usize, String)> = Vec::new();
+fn examples(text: &str) -> Vec<Document> {
+    let mut out: Vec<Document> = Vec::new();
     let mut open = false;
     for (n, line) in text.lines().enumerate() {
         if open && line.trim_start().starts_with("```") {
             open = false;
         } else if open {
-            let source = &mut out.last_mut().unwrap().1;
+            let source = &mut out.last_mut().unwrap().2;
             source.push_str(line);
             source.push('\n');
         } else if line.starts_with("```doenet-") {
             open = true;
-            out.push((n + 1, String::new()));
+            out.push((n + 1, String::new(), String::new()));
         }
     }
     out
 }
 
-/// Every document: where it is, and its source.
+/// Every document: where it is, with its case's name (`file.md:12: name`),
+/// and its source.
 fn corpus() -> Vec<(String, String)> {
     let root = repo_root().join("../..");
     let mut out = Vec::new();
-    type Read = fn(&str) -> Vec<(usize, String)>;
+    type Read = fn(&str) -> Vec<Document>;
     for (dir, ending, read) in [
         ("docs/principles", ".md", cases as Read),
         ("docs/tags", ".md", cases),
@@ -107,9 +122,10 @@ fn corpus() -> Vec<(String, String)> {
         for path in files(&root.join(dir), ending) {
             let text = std::fs::read_to_string(&path).unwrap();
             let name = path.strip_prefix(&root).unwrap().display().to_string();
-            out.extend(
-                (read(&text).into_iter()).map(|(n, source)| (format!("{name}:{n}"), source)),
-            );
+            out.extend(read(&text).into_iter().map(|(n, case, source)| {
+                let of_case = if case.is_empty() { "" } else { ": " };
+                (format!("{name}:{n}{of_case}{case}"), source)
+            }));
         }
         assert!(out.len() > before + 100, "few documents found in {dir}");
     }
@@ -120,11 +136,32 @@ fn corpus() -> Vec<(String, String)> {
 /// what makes them panic is fixed. One that no longer does is to be taken out.
 const KNOWN_PANICS: &[&str] = &[];
 
+/// Spec cases whose two views are known to differ, by file and the case's
+/// `name:` (not its line, which moves), until the core is fixed. One that no
+/// longer differs, or is no longer there, is to be taken out.
+const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
+    // A property that is `NaN` is null in the pruned load (#5283).
+    (
+        "docs/tags/parabola.md",
+        "too many points, the first three are used, or the vertex and the first, with a warning at through",
+    ),
+];
+
+/// Whether the document `name`, as `corpus` names it, is the case `case` of
+/// `file`.
+fn is_case(name: &str, (file, case): (&str, &str)) -> bool {
+    (name.strip_prefix(file))
+        .and_then(|rest| rest.strip_prefix(':')?.split_once(": "))
+        .is_some_and(|(_, its_case)| its_case == case)
+}
+
 /// How the two views of each document differ, one line for each that does.
 /// One that loads neither way shows nothing to compare; one whose load or
-/// view panics is a line too, unless it is known to.
+/// view panics is a line too. One known to differ or to panic is a line only
+/// when it no longer does.
 fn differences(documents: &[(String, String)]) -> Vec<String> {
     let known = |name: &str| KNOWN_PANICS.iter().any(|k| name.starts_with(k));
+    let known_to_differ = |name: &str| KNOWN_DIFFERENCES.iter().any(|&k| is_case(name, k));
     par_map(documents, |(name, source)| {
         let differs = catch_unwind(AssertUnwindSafe(|| {
             match (load_unpruned(source), load(source)) {
@@ -139,6 +176,10 @@ fn differences(documents: &[(String, String)]) -> Vec<String> {
             Ok(_) if cfg!(debug_assertions) && known(name) => {
                 Some("no longer panics: take it out of KNOWN_PANICS".to_string())
             }
+            Ok(None) if known_to_differ(name) => {
+                Some("no longer differs: take it out of KNOWN_DIFFERENCES".to_string())
+            }
+            Ok(Some(_)) if known_to_differ(name) => None,
             Ok(differs) => differs,
             Err(_) if known(name) => None,
             Err(panic) => {
@@ -165,7 +206,16 @@ fn assert_none(differences: &[String]) {
 
 #[test]
 fn a_reader_sees_every_case_and_example_as_its_unpruned_load() {
-    assert_none(&differences(&corpus()));
+    let corpus = corpus();
+    for &known in KNOWN_DIFFERENCES {
+        let found = corpus.iter().filter(|(name, _)| is_case(name, known));
+        assert_eq!(
+            found.count(),
+            1,
+            "the cases KNOWN_DIFFERENCES has as {known:?}"
+        );
+    }
+    assert_none(&differences(&corpus));
 }
 
 /// Documents the two above have no case of, whose pruned load once failed or

@@ -67,7 +67,8 @@ steps:
 
 **Statement.** What is written inside a code editor is the text it starts from, as `prefill` is:
 the DoenetML as written, which isn't made into components, with the indentation its lines share
-taken off and the blank first line dropped.
+taken off and the blank first line dropped. A name written only there names nothing outside it, so a
+reference to it is an error at the reference (DIAGNOSTICS-2.7).
 
 ```yaml case
 name: the content is the text it starts from, its shared indentation taken off
@@ -107,6 +108,21 @@ expectedFailures:
         reason: "an error at the reference, and an error box beside the code editor"
         fails:
             - 'after the load: unexpected error doenet-e0104 at "$nothing"'
+```
+
+```yaml case
+name: a name written only in a code editor's content names nothing
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <codeEditor><text name="t1">hello</text></codeEditor><p name="p">$t1</p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: $t1 }] }
+expectedFailures:
+    js:
+        ref: "#5238"
+        reason: "no error at the reference"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$t1"'
 ```
 
 ### codeEditor.bound: bound to a text, it shows it, and what is entered goes back to it
@@ -155,6 +171,45 @@ expectedFailures:
             - "after step 2 (typeText): p shows"
 ```
 
+### codeEditor.read-only: `readOnly` refuses what the reader enters
+
+**Statement.** A code editor with `readOnly` takes nothing the reader enters, whatever it is bound to.
+A button or a change to what it is bound to still changes it, as with `disabled` (INHERITANCE-1.4). A
+document a host shows read-only is INHERITANCE-1.4's too, not this attribute.
+
+```yaml case
+name: a readOnly code editor refuses what the reader enters, and a button or a bound value still changes it
+principle: INHERITANCE-1.4
+doenetML: |
+    <codeEditor name="ce" readOnly prefill="a"/><updateValue name="u" target="$ce" newValue="b" type="text"/>
+    <textInput name="ti" prefill="c"/><codeEditor name="cb" readOnly bindValueTo="$ti"/><codeEditor name="free" prefill="d"/>
+    <p name="p">$ce $cb $free</p>
+expect: { showsOf: [{ name: p, shows: "a c d" }] }
+steps:
+    - { do: typeText, name: ce, value: x, expect: { showsOf: [{ name: p, shows: "a c d" }] } }
+    - { do: typeText, name: cb, value: y, expect: { showsOf: [{ name: p, shows: "a c d" }] } }
+    - { do: typeText, name: free, value: z, expect: { showsOf: [{ name: p, shows: "a c z" }] } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "b c z" }] } }
+    - { do: typeText, name: ti, value: e, expect: { showsOf: [{ name: p, shows: "b e z" }] } }
+expectedFailures:
+    js:
+        ref: "#5237"
+        reason: "what the reader enters is taken"
+        fails:
+            - "after step 1 (typeText): p shows"
+            - "after step 2 (typeText): p shows"
+            - "after step 3 (typeText): p shows"
+            - "after step 4 (click): p shows"
+    cells:
+        ref: "#5237"
+        reason: "what the reader enters is taken"
+        fails:
+            - "after step 1 (typeText): p shows"
+            - "after step 2 (typeText): p shows"
+            - "after step 3 (typeText): p shows"
+            - "after step 4 (click): p shows"
+```
+
 ## Properties
 
 ### codeEditor.properties: `value`, `immediateValue` and `text` are texts, and its attributes are what is written
@@ -162,7 +217,7 @@ expectedFailures:
 **Statement.** `$ce.value`, `$ce.immediateValue` and `$ce.text` are texts (codeEditor.value).
 `$ce.prefill` is its `prefill` (PROPERTIES-2.1). `$ce.showResults`, `$ce.readOnly` and
 `$ce.showFormatter` are booleans, `false` where not written; `$ce.resultsLocation` is `bottom`
-where not written.
+where not written. `width` and `height` are attributes only, not properties.
 
 ```yaml case
 name: the properties of a code editor
@@ -170,6 +225,29 @@ doenetML: |
     <codeEditor name="ce" prefill="apple"/><codeEditor name="r" readOnly showResults resultsLocation="end"/>
     <p name="p">$ce.text|$ce.prefill|$ce.showResults $ce.readOnly $ce.showFormatter $ce.resultsLocation|$r.showResults $r.readOnly $r.resultsLocation</p>
 expect: { showsOf: [{ name: p, shows: "apple|apple|false false false bottom|true true end" }] }
+```
+
+```yaml case
+name: a code editor's width and height aren't properties
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <codeEditor name="ce" width="300px" height="200px"/><p name="p">[$ce.width] [$ce.height]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧]" }], diagnostics: [{ level: error, marks: $ce.width }, { level: error, marks: $ce.height }] }
+expectedFailures:
+    js:
+        ref: "#5238"
+        reason: "no error at the reference"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$ce.width"'
+            - 'after the load: no error at "$ce.height"'
+    cells:
+        ref: "#5238"
+        reason: "a code editor's width and height are properties, and no error is at the reference"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "$ce.width"'
+            - 'no error at "$ce.height"'
 ```
 
 ### codeEditor.initial-open-tab: `initialOpenTab` names the tab first shown, `first` by default, in any letter case
@@ -209,14 +287,6 @@ expectedFailures:
 
 ## Open items
 
-- **A name written in its content**: not stated. `<codeEditor><text name="t1">hello</text></codeEditor><p>$t1</p>`
-  shows `＿` with no diagnostic on the JavaScript core; the cells core gives an error at `$t1`, as
-  for a name with no referent (DIAGNOSTICS-2.7).
-- **The `readOnly` attribute**: what it refuses is not stated. Both cores take a typed entry in a
-  code editor written with it; the reference page says the reader can't change its source. A
-  document a host shows read-only is INHERITANCE-1.4's, not this attribute.
-- **`width` and `height` as properties**: not stated. The JavaScript core gives no value for
-  either, and the cells core has neither property.
 - **The results panel** (`showResults`, `resultsLocation`) and what it renders: not checked;
   `renders` doesn't describe a code editor.
 - **The variants of its content**: not stated. A `<selectFromSequence>` in its content adds no

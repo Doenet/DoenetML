@@ -113,7 +113,9 @@ checkboxes: checking one adds it, unchecking it takes it away. `$ci.selectedValu
 for checkboxes, and in the order picked, for a dropdown that takes several (`inline`). `$ci` is the
 list of values chosen (REFERENCES-1.3; a choice answer's response is that list, ANSWERS-1.2), and
 `$ci.selectedValue` and `$ci.selectedIndex` the first of them. A reload keeps them, in their order
-(SAVING-2.1).
+(SAVING-2.1). A tag of one value, such as a `<point>`, made from `$ci`, or from any choice input's
+`selectedValues`, is an error at load, as from any list, whatever is chosen (LISTS-1.3,
+REFERENCES-2.2); one made from an entry, `$ci.selectedValues[1]`, isn't.
 
 ```yaml case
 name: checking and unchecking choices, listed in the order shown
@@ -162,7 +164,7 @@ doenetML: |
     <choiceInput name="ci" shuffleOrder selectMultiple><choice name="c1">cat</choice><choice name="c2">dog</choice><choice name="c3">monkey</choice><choice name="c4">mouse</choice></choiceInput>
     <p name="p">$ci.selectedIndices|$c1.selected $c2.selected $c3.selected $c4.selected|<boolean>$ci.selectedValues = $ci.choiceTexts</boolean></p>
     <p name="q"><boolean>$ci.selectedIndices[1] &lt; $ci.selectedIndices[2]</boolean> <boolean><indexOf type="text" target="$ci.selectedValues">$ci.choiceTexts</indexOf> = $ci.selectedIndices</boolean></p>
-expect: { showsOf: [{ name: p, shows: "|false false false false|false" }] }
+expect: { showsOf: [{ name: p, shows: "|false false false false|false" }], diagnostics: [{ level: info, marks: '$ci.selectedIndices[1]' }, { level: info, marks: '$ci.selectedIndices[2]' }] }
 steps:
     - do: choose
       name: ci
@@ -174,6 +176,19 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
     - do: reload
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$ci.selectedIndices[1]"'
+            - 'no info at "$ci.selectedIndices[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$ci.selectedIndices[1]"'
+            - 'no info at "$ci.selectedIndices[2]"'
 ```
 
 ```yaml case
@@ -195,6 +210,56 @@ steps:
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
     - do: reload
       expect: { shows: "[monkey, cat] monkey, cat|3, 1" }
+```
+
+```yaml case
+name: a tag of one value made from a choice input with selectMultiple, or from any selectedValues, is an error at load, whatever is chosen, and one made from an entry of it isn't
+principle: [LISTS-1.3, REFERENCES-2.2]
+doenetML: |
+    <choiceInput name="ci" selectMultiple><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
+    <choiceInput name="c1"><choice><math>(5,6)</math></choice><choice><math>(7,8)</math></choice></choiceInput>
+    <p name="p">[<point extend="$ci"/>] [<math extend="$ci"/>] [<point copy="$ci.selectedValues"/>] [<point extend="$c1.selectedValues"/>]</p>
+    <p name="q">[<point extend="$ci.selectedValues[1]"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }, { name: q, shows: "[＿]" }]
+    diagnostics:
+        - { level: error, marks: '<point extend="$ci"/>' }
+        - { level: error, marks: '<math extend="$ci"/>' }
+        - { level: error, marks: '<point copy="$ci.selectedValues"/>' }
+        - { level: error, marks: '<point extend="$c1.selectedValues"/>' }
+        - { level: info, marks: '<point extend="$ci.selectedValues[1]"/>' }
+steps:
+    - { do: choose, name: ci, index: [2], expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }, { name: q, shows: "[(3,4)]" }] } }
+    - { do: choose, name: c1, index: 1, expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }] } }
+expectedFailures:
+    js:
+        ref: "#5021, #3949"
+        reason: "missing unless exactly one choice is chosen, with an info that comes and goes"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (choose): p shows"
+            - "after step 2 (choose): p shows"
+            - "after the load: q shows"
+            - 'no error at "<point extend=\"$ci\"/>"'
+            - 'no error at "<math extend=\"$ci\"/>"'
+            - 'no error at "<point copy=\"$ci.selectedValues\"/>"'
+            - 'no error at "<point extend=\"$c1.selectedValues\"/>"'
+            - 'after the load: unexpected info doenet-i0061 at "<point extend=\"$ci\"/>"'
+            - 'unexpected info doenet-i0061 at "<point copy=\"$ci.selectedValues\"/>"'
+            - 'after the load: unexpected info doenet-i0061 at "<point extend=\"$c1.selectedValues\"/>"'
+            - 'after step 1 (choose): unexpected info doenet-i0061 at "<point extend=\"$c1.selectedValues\"/>"'
+            - 'after step 1 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
+            - 'after step 2 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
+    cells:
+        ref: "#5021, #5180"
+        reason: "made from what is chosen, or refused with another error, and no info at load where a reader could cause it"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (choose): p shows'
+            - 'after step 2 (choose): p shows'
+            - 'no error at "<point extend=\"$ci\"/>"'
+            - 'no error at "<math extend=\"$ci\"/>"'
+            - 'no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
 ```
 
 ### choiceInput.inline: `inline` draws a dropdown, which chooses the same way
@@ -603,17 +668,16 @@ expectedFailures:
 ### choiceInput.preselect: `preselectChoice` and `preSelect` choose a choice to start from
 
 **Statement.** `preselectChoice="n"` starts the choice input with its `n`-th choice as shown chosen;
-an `n` that names no choice chooses none. A `<choice preSelect>` starts chosen instead, winning
-over `preselectChoice`; of several, in an input that chooses one, the first as shown, and with
+an `n` that names no choice chooses none. A `<choice preSelect>` starts chosen instead, winning over
+`preselectChoice`; of several, in an input that chooses one, the first as shown, and with
 `selectMultiple`, every one (#3725). What is ignored is a warning at the ignored attribute
-(DIAGNOSTICS-2.8): a `preselectChoice` a `preSelect` wins over, a `preSelect` after the first shown in
-an input that chooses one, a `preselectChoice` or `preSelect` in an input with `bindValueTo`, whose
-binding decides what is chosen (choiceInput.bind), and a `preselectChoice` naming no choice, which
-does nothing: a warning where the DoenetML fixes its value, an info instead where its value can
-change, while it names no choice (DIAGNOSTICS-2.2). What starts
-chosen isn't an entry: `valueChanged` is `false`
-until the reader chooses (INTERACTION-1.8). The reader's choice replaces it, and a reload keeps the
-reader's choice (SAVING-2.1).
+(DIAGNOSTICS-2.8): a `preselectChoice` a `preSelect` wins over, a `preSelect` after the first shown
+in an input that chooses one, and a `preselectChoice` or `preSelect` in an input with `bindValueTo`,
+whose binding decides what is chosen (choiceInput.bind). A `preselectChoice` written as an `n` that
+names no choice is an error at it (DIAGNOSTICS-2.8), and one whose value can change an info
+(DIAGNOSTICS-2.9). What starts chosen isn't an entry: `valueChanged` is `false` until the
+reader chooses (INTERACTION-1.8). The reader's choice replaces it, and a reload keeps the reader's
+choice (SAVING-2.1).
 
 ```yaml case
 name: preselectChoice and preSelect start a choice chosen, and the reader's choice replaces it
@@ -672,39 +736,45 @@ expectedFailures:
             - 'after the load (variant 2): no warning at "preSelect"'
             - 'after the load (variant 3): no warning at "preSelect"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "which preSelect is ignored follows the order drawn at the load; diagnostics are the compile's, so there is no warning (the choice made is right)"
+        ref: "#5180"
+        reason: "which preSelect is ignored follows the order drawn at the load, and there is no warning (the choice made is right)"
         fails:
-            - 'after the load (variant 1): no warning at "preSelect"'
-            - 'after the load (variant 2): no warning at "preSelect"'
-            - 'after the load (variant 3): no warning at "preSelect"'
+            - 'no warning at "preSelect"'
 ```
 
 ```yaml case
-name: preselectChoice naming no choice chooses none
+name: preselectChoice naming no choice chooses none, an error at it
 doenetML: |
     <choiceInput name="e" preselectChoice="5"><choice>cat</choice><choice>dog</choice></choiceInput>
     <p name="p">$e.selectedIndex</p>
 expect:
-    shows: "[] ＿"
+    shows: "[] ⟦⟧ ＿"
     diagnostics:
-        - { level: warning, marks: 'preselectChoice="5"' }
+        - { level: error, marks: 'preselectChoice="5"' }
 steps:
     - do: choose
       name: e
       text: dog
       expect:
-          shows: "[dog] 2"
+          shows: "[dog] ⟦⟧ 2"
           diagnostics:
-              - { level: warning, marks: 'preselectChoice="5"' }
+              - { level: error, marks: 'preselectChoice="5"' }
 expectedFailures:
     js:
-        ref: "#3727"
-        reason: "nothing is chosen, but selectedIndex is 5; and no warning at preselectChoice (#3750)"
+        ref: "#5234, #3727"
+        reason: "selectedIndex is 5, and no diagnostic"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "preselectChoice=\"5\""'
-            - 'after step 1 (choose): no warning at "preselectChoice=\"5\""'
+            - "after step 1 (choose): shows"
+            - 'no error at "preselectChoice=\"5\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (choose): shows"
+            - 'no error at "preselectChoice=\"5\""'
+            - 'unexpected warning cells-preselect-no-choice at "preselectChoice=\"5\""'
 ```
 
 ```yaml case
@@ -725,8 +795,8 @@ expectedFailures:
             - "after the load: shows"
             - 'no info at "preselectChoice=\"$n\"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "what a value that can change names is a runtime fact; diagnostics are the compile's, so there is no info (nothing is chosen, as it should be)"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "preselectChoice=\"$n\"'
 ```
@@ -911,7 +981,7 @@ doenetML: |
     <textInput name="ts" prefill="monkey"/>
     <choiceInput name="cx" extend="$cs" inline/>
     <p name="q"><boolean>$ci.selectedIndices[1] &lt; $ci.selectedIndices[2]</boolean> <boolean><indexOf type="text" target="$cs">$cs.choiceTexts</indexOf> = $cs.selectedIndex</boolean> <boolean>$cx.selectedIndex = $cs.selectedIndex</boolean></p>
-expect: { showsOf: [{ name: o, shows: "«a», «b», «c»" }, { name: ti, shows: "[monkey]" }] }
+expect: { showsOf: [{ name: o, shows: "«a», «b», «c»" }, { name: ti, shows: "[monkey]" }], diagnostics: [{ level: info, marks: '$ci.selectedIndices[1]' }, { level: info, marks: '$ci.selectedIndices[2]' }] }
 steps:
     - do: choose
       name: ci
@@ -930,17 +1000,25 @@ steps:
       text: cat
       expect: { showsOf: [{ name: ts, shows: "[cat]" }, { name: q, shows: "true true true" }] }
 expectedFailures:
-    cells:
-        ref: "#2995"
-        reason: "parked, feature work: selectMultiple with bindValueTo and shuffled choices is refused loudly (choice_input.rs `bound_chosen`, cells-unsupported); TextItemsNamed and its inverse read the choices as written, not as shown"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load (variant 3): o shows"
-            - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple>'
+            - 'no info at "$ci.selectedIndices[1]"'
+            - 'no info at "$ci.selectedIndices[2]"'
+    cells:
+        ref: "#2995, #5180"
+        reason: "parked, feature work: selectMultiple with bindValueTo and shuffled choices is refused loudly (choice_input.rs `bound_chosen`, cells-unsupported); TextItemsNamed and its inverse read the choices as written, not as shown; no info at load where a reader could cause it"
+        fails:
+            - 'after the load (variant 3): o shows'
             - 'after step 1 (choose) (variant 3): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - "after the load (variant 7): o shows"
+            - 'after the load (variant 7): o shows'
             - 'after step 1 (choose) (variant 7): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - "after the load (variant 9): o shows"
+            - 'after the load (variant 9): o shows'
             - 'after step 1 (choose) (variant 9): Error: "ci" is a <_error>: a choose step chooses in a choice input'
+            - 'no info at "$ci.selectedIndices[1]"'
+            - 'no info at "$ci.selectedIndices[2]"'
+            - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>"'
 ```
 
 ```yaml case
@@ -1037,16 +1115,16 @@ expectedFailures:
 ### choiceInput.write: a value written to a choice input from elsewhere chooses the choice it names
 
 **Statement.** A value written to a choice input from elsewhere, by an entry in an input bound to
-`$ci`, `$ci.selectedValue` or an entry of `$ci.selectedValues`, or by an `<updateValue>` (ACTIONS-1.3),
-chooses the choice whose text it is, as a bound value names one (choiceInput.bind). One naming no
-choice is refused: the entry snaps back and nothing changes, with no diagnostic (INTERACTION-1.1,
-#3695). An `<updateValue>` naming no choice can never act when the DoenetML fixes the choices and
-its `newValue` is written: an error at load, at it, with an error box in its place; when the
-choices or a choice's text can change, it changes nothing when clicked, with an info at it
-(ACTIONS-1.3). A place written to `$ci.selectedIndex` or an entry of `$ci.selectedIndices` chooses the
-choice shown there, and a place naming no choice is refused the same way (#3721). With
-`selectMultiple`, an entry replaces the choice it held, the choices chosen listed in the order
-shown, and an entry naming a choice already chosen leaves it chosen once.
+`$ci`, `$ci.selectedValue` or an entry of `$ci.selectedValues`, or by an `<updateValue>`
+(ACTIONS-1.3), chooses the choice whose text it is, as a bound value names one (choiceInput.bind).
+One naming no choice is refused: the entry snaps back and nothing changes, with no diagnostic
+(INTERACTION-1.1, #3695). An `<updateValue>` naming no choice can never act when the DoenetML fixes
+the choices and its `newValue` is written: an error at load, at it, with an error box in its place;
+when the choices or a choice's text can change, it is an info at it, at load, and a click while it
+names none changes nothing (ACTIONS-1.3). A place written to `$ci.selectedIndex` or an entry of
+`$ci.selectedIndices` chooses the choice shown there, and a place naming no choice is refused the
+same way (#3721). With `selectMultiple`, an entry replaces the choice it held, the choices chosen
+listed in the order shown, and an entry naming a choice already chosen leaves it chosen once.
 
 ```yaml case
 name: a text or a place written to a choice input chooses the choice it names, and one naming none is refused
@@ -1093,16 +1171,14 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an updateValue naming no choice, where a choice's text can change, is an info when clicked, and chooses it once it is there
+name: an updateValue naming no choice, where a choice's text can change, is an info at load, and chooses it once it is there
 doenetML: <textInput name="t" prefill="x"/><choiceInput name="ci"><choice>a</choice><choice>$t</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="c"/>
-expect: { shows: "[x] [] ＿" }
+expect: { shows: "[x] [] ＿", diagnostics: [{ level: info, marks: <updateValue name="uv" target="$ci" newValue="c"/> }] }
 steps:
     - do: click
       name: uv
       expect:
           shows: "[x] [] ＿"
-          diagnostics:
-              - { level: info, marks: <updateValue name="uv" target="$ci" newValue="c"/> }
     - do: typeText
       name: t
       value: c
@@ -1112,20 +1188,17 @@ steps:
       expect: { shows: "[c] [c] c" }
 expectedFailures:
     js:
-        ref: "#2706"
-        reason: "a choice input target is ignored, with a warning that it has no value (w0044)"
+        ref: "#2706, #3949"
+        reason: "a choice input target is ignored, with a warning that it has no value (w0044); no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - 'after step 2 (typeText): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after step 3 (click): shows'
+            - 'no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the click's info stays among the diagnostics through the steps after it: diagnostics are of the compile stage, and don't come and go as values change (#3949, decided 2026-12-21; ADR 0013)"
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case
@@ -1138,6 +1211,10 @@ doenetML: |
     <p name="p">$ci.selectedValues</p>
 expect:
     shows: "[] [] [] [] "
+    diagnostics:
+        - { level: info, marks: '$ci.selectedValues[1]' }
+        - { level: info, marks: '$ci.selectedValues[2]' }
+        - { level: info, marks: '$ci.selectedIndices[2]' }
 steps:
     - do: typeText
       name: a
@@ -1163,6 +1240,21 @@ steps:
       name: d
       value: "4"
       expect: { shows: "[yes, no] [yes] [no] [2] yes, no" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$ci.selectedValues[1]"'
+            - 'no info at "$ci.selectedValues[2]"'
+            - 'no info at "$ci.selectedIndices[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$ci.selectedValues[1]"'
+            - 'no info at "$ci.selectedValues[2]"'
+            - 'no info at "$ci.selectedIndices[2]"'
 ```
 
 ```yaml case
@@ -1217,11 +1309,10 @@ steps:
 dropdown, is on: `start` (the default), before it, or `end`, after it, read in any letter case
 (ATTRIBUTES-1.1). Before is to its left in a left-to-right document, and to its right in a
 right-to-left one. A value from a reference is followed as it changes (ATTRIBUTES-1.2). Another
-value is an error at `labelPosition`, which is read as not written, and one that a value that can
-change gives is read as not written with an info while it is (DIAGNOSTICS-2.8). A choice input
-drawn as a list of buttons places its label above them, so `labelPosition` written on one is a
-warning at the attribute, and changes nothing. `$ci.labelPosition` is the position used
-(PROPERTIES-2.1).
+value is an error at `labelPosition`, which is read as not written, and so is one that a value that
+can change gives, with an info at `labelPosition`, at load (DIAGNOSTICS-2.8). A choice input drawn
+as a list of buttons places its label above them, so `labelPosition` written on one is a warning at
+the attribute, and changes nothing. `$ci.labelPosition` is the position used (PROPERTIES-2.1).
 
 ```yaml case
 name: labelPosition on a dropdown, and a warning on a list of buttons
@@ -1260,7 +1351,8 @@ doenetML: |
 expect:
     renders:
         ci: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -1268,14 +1360,23 @@ steps:
       expect:
           renders:
               ci: { labelPosition: start }
-          diagnostics: []
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               ci: { labelPosition: end }
-          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -1300,14 +1401,15 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: a labelPosition read from a text input that isn't one is read as not written, with an info while it isn't
+name: a labelPosition read from a text input is read as not written while it isn't one, with an info at load
 doenetML: |
     <textInput name="ti" prefill="end"/>
     <choiceInput name="ci" inline labelPosition="$ti"><label>L</label><choice>a</choice></choiceInput>
 expect:
     renders:
         ci: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -1315,27 +1417,24 @@ steps:
       expect:
           renders:
               ci: { labelPosition: start }
-          diagnostics: [ { level: info, marks: 'labelPosition="$ti"' } ]
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               ci: { labelPosition: end }
-          diagnostics: []
 expectedFailures:
     js:
         ref: "#4210"
         reason: "the info is at the whole tag, and stays once the value is a position"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
-            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
-            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
+            - 'no info at "labelPosition=\"$ti\""'
+            - 'unexpected info doenet-i0048 at "<choiceInput name=\"ci\" inline labelPosition=\"$ti\"><label>L</label><choice>a</choice></choiceInput>"'
     cells:
-        ref: "#4210 (decided 2026-12-21; ADR 0013)"
-        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ## The choices

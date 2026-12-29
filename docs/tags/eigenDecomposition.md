@@ -42,9 +42,9 @@ expectedFailures:
 ### eigenDecomposition.sign: an eigenvector has length 1, its largest entry positive
 
 **Statement.** An eigenvector is found only up to a factor, so one is fixed: it has length 1, and its
-entry largest in size is positive, and real where the eigenvector is complex. Where two entries are
-largest, the first of them is. So the same matrix gives the same eigenvectors on every load. Which
-eigenvectors a repeated eigenvalue gives isn't stated.
+entry largest in size is positive, and real where the eigenvector is complex. Where two entries tie
+for largest, the first of them is; entries equal up to rounding tie. So the same matrix gives the
+same eigenvectors on every load. Which eigenvectors a repeated eigenvalue gives isn't stated.
 
 ```yaml case
 name: the largest entry of each eigenvector is positive, wherever it is
@@ -83,6 +83,14 @@ expectedFailures:
         reason: "the eigenvector is another multiple of it"
         fails:
             - "after the load: x shows"
+```
+
+```yaml case
+name: of two entries tied for largest, the first is positive, also where they differ by rounding
+doenetML: |
+    <setup><math name="A" format="latex">\begin{bmatrix}2 & 1\\1 & 2\end{bmatrix}</math><eigenDecomposition name="e">$A</eigenDecomposition><math name="B" format="latex">\begin{bmatrix}0.1 & 0.3\\0.3 & 0.1\end{bmatrix}</math><eigenDecomposition name="f">$B</eigenDecomposition></setup>
+    <p name="p"><number>$e.eigenvectors[1].x</number> <number>$e.eigenvectors[2].x</number> <number>$f.eigenvectors[1].x</number> <number>$f.eigenvectors[2].x</number></p>
+expect: { showsOf: [{ name: p, shows: "0.707 0.707 0.707 0.707" }] }
 ```
 
 ## Open items

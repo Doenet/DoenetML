@@ -82,7 +82,8 @@ expectedFailures:
 point in it: its `x` is put into the interval (the nearest end when it is outside), then its `y`
 between the two functions' values at that `x` (the nearer of them when it is outside). With
 `flipFunctions`, `y` is put into the interval and `x` between the functions' values at that `y`. A
-point inside stays where it is. A drag rests where the constraint puts the drop point
+point inside stays where it is, and one with a coordinate that isn't a number keeps its coordinates. A
+drag rests where the constraint puts the drop point
 (point.drag-constrained), and a reload restores it (SAVING-2.1). The constraint follows what the
 region is written from: `boundaryValues` from an input move the interval, and the point with it when
 it would be outside.
@@ -102,6 +103,8 @@ doenetML: |
 expect:
     references:
         - { ref: $P, value: "(0,1)" }
+    diagnostics:
+        - { level: info, marks: 'boundaryValues="$a $b"' }
 steps:
     - do: drag
       name: P
@@ -137,6 +140,17 @@ steps:
       expect:
           references:
               - { ref: $P, value: "(-2,-0.2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "boundaryValues=\"$a $b\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "boundaryValues=\"$a $b\""'
 ```
 
 ```yaml case
@@ -173,6 +187,22 @@ expect:
         P: { coords: [2, 2] }
         Q: { coords: [2, 4] }
         R: { coords: [4, 8] }
+```
+
+```yaml case
+name: a point with a coordinate that isn't a number, constrained to a region, keeps its coordinates
+principle: [regionBetweenCurveXAxis.constraint]
+doenetML: |
+    <graph><function name="f">x^2</function><function name="g">4</function><regionBetweenCurves name="r">$f $g</regionBetweenCurves><regionBetweenCurveXAxis name="s" function="$f"/>
+    <point name="A">(a,9)<constrainTo>$r</constrainTo></point><point name="B">(2,b)<constrainTo>$s</constrainTo></point></graph>
+expect: { references: [{ ref: $A, value: "(a,9)" }, { ref: $B, value: "(2,b)" }] }
+expectedFailures:
+    cells:
+        ref: "#5247"
+        reason: "the coordinate is NaN"
+        fails:
+            - "after the load: $A is"
+            - "after the load: $B is"
 ```
 
 ### regionBetweenCurves.boundary-input: an input bound to `boundaryValues` sets them
@@ -216,24 +246,86 @@ steps:
               P: { coords: [5, 5] }
 ```
 
+## Diagnostics
+
+### regionBetweenCurves.diagnostics: too few functions, extra ones, and a region outside a graph are warnings; `boundaryValues` that aren't two numbers an error
+
+**Statement.** A region needs two functions as its content: with fewer, there is no region, a point
+constrained to it stays where it is, and there is a warning at the region (DIAGNOSTICS-2.1). Functions
+past the second are ignored, with a warning at each. `boundaryValues` that isn't two numbers (`3`,
+`1 2 3`, `a 2`) is an error at the attribute, read as not written (DIAGNOSTICS-2.8), and written empty
+it is read as not written, with a warning. Outside a graph a region shows nothing, with a warning at it.
+
+```yaml case
+name: fewer than two functions is a warning at the region
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <graph><regionBetweenCurves name="r"><function>x^2</function></regionBetweenCurves><regionBetweenCurves name="s"/><point name="P">(3,4)</point></graph>
+expect: { diagnostics: [{ level: warning, marks: '<regionBetweenCurves name="r"><function>x^2</function></regionBetweenCurves>' }, { level: warning, marks: '<regionBetweenCurves name="s"/>' }] }
+expectedFailures:
+    js:
+        ref: "#5235"
+        reason: "no region, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<regionBetweenCurves name=\"r\"><function>x^2</function></regionBetweenCurves>"'
+            - 'after the load: no warning at "<regionBetweenCurves name=\"s\"/>"'
+    cells:
+        ref: "#5235"
+        reason: "no region, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<regionBetweenCurves name=\"r\"><function>x^2</function></regionBetweenCurves>"'
+            - 'after the load: no warning at "<regionBetweenCurves name=\"s\"/>"'
+```
+
+```yaml case
+name: more than two functions, the extra ones are ignored, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <graph><regionBetweenCurves name="r" boundaryValues="0 2"><function>x+4</function><function>1</function><function name="f3">-10</function><function>-20</function></regionBetweenCurves><point name="P">(1,-5)<constrainTo>$r</constrainTo></point></graph>
+expect: { renders: { P: { coords: [1, 1] } }, diagnostics: [{ level: warning, marks: '<function name="f3">-10</function>' }, { level: warning, marks: '<function>-20</function>' }] }
+expectedFailures:
+    js:
+        ref: "#5247"
+        reason: "no warning at a function that is ignored"
+        fails:
+            - 'after the load: no warning at "<function name=\"f3\">-10</function>"'
+            - 'after the load: no warning at "<function>-20</function>"'
+    cells:
+        ref: "#5247"
+        reason: "no warning at a function that is ignored"
+        fails:
+            - 'after the load: no warning at "<function name=\"f3\">-10</function>"'
+            - 'after the load: no warning at "<function>-20</function>"'
+```
+
+```yaml case
+name: outside a graph a region shows nothing, with a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><function name="f">x</function></setup>
+    <p name="p">a <regionBetweenCurveXAxis name="reg" function="$f"/> b <regionBetweenCurves>$f <function>1</function></regionBetweenCurves> c</p>
+expect:
+    showsOf: [{ name: p, shows: "a b c" }]
+    diagnostics:
+        - { level: warning, marks: '<regionBetweenCurveXAxis name="reg" function="$f"/>' }
+        - { level: warning, marks: <regionBetweenCurves>$f <function>1</function></regionBetweenCurves> }
+expectedFailures:
+    js:
+        ref: "#5247, #5232"
+        reason: "the warning is at the paragraph"
+        fails:
+            - 'after the load: no warning at "<regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/>"'
+            - 'after the load: no warning at "<regionBetweenCurves>$f <function>1</function></regionBetweenCurves>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/> b <regionBetweenCurves>$f <function>1</function></regionBetweenCurves> c</p>"'
+    cells:
+        ref: "#5247"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/>"'
+            - 'after the load: no warning at "<regionBetweenCurves>$f <function>1</function></regionBetweenCurves>"'
+```
+
 ## Open items
 
-- **Fewer than two functions**: not stated. With one function or none, both cores make no region
-  and leave a point constrained to it where it is, with no diagnostic; whether that is an error at
-  the region, as a constraint with no object it can use is (point.constraints), is undecided.
-- **More than two functions**: not stated. Both cores use the first two and ignore the rest, with
-  no diagnostic. A function that does nothing is a warning by DIAGNOSTICS-2.1, and for `<circle>`
-  and `<line>` the maintainer decided that points past those used are ignored with a warning at
-  `through` (#4167, #4071); where the warning goes here (the region, or each function past the
-  second) isn't decided.
-- **`boundaryValues` not two numbers**: not stated. With one value, three, or one that isn't a
-  number (`boundaryValues="3"`, `"1 2 3"`, `"a 2"`), the JavaScript core keeps what is written
-  (`3`, `1, 2, 3`, `NaN, 2`), with no diagnostic; the cells core gives an error at the region or at
-  the attribute, and an empty `boundaryValues=""` is `0, 1` there, the empty list on the JavaScript
-  core.
-- **Outside a graph**: not stated. `$r` in a `<p>` shows nothing on the JavaScript core, with a
-  warning that it is an invalid child; on the cells core it is an error, with an error box.
 - **How it is drawn**: not stated. What is shaded, its fill and how a flipped region is drawn have
   no `renders` description.
-- **A point constrained to it with a coordinate that isn't a number**: not stated (point.constraints
-  doesn't say). The JavaScript core leaves `(a, 9)` where it is, the cells core gives `(NaN, 9)`.

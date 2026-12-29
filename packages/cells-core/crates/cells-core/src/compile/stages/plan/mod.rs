@@ -697,7 +697,7 @@ impl<'a> Planning<'a> {
         let Some(crate::components::TextKind::Coords(n, ..)) = ty.text_kind() else {
             return None;
         };
-        let &[_, _, third] = sel.parts() else {
+        let &[_, _, third, ..] = sel.parts() else {
             return None;
         };
         let names = [n, usize::from(third)].map(|pi| ty.prop_defs()[pi].name);
@@ -1397,6 +1397,7 @@ impl<'a> Planning<'a> {
         self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
         self.hide_of_content_extend(t, e);
+        self.hide_with_group_of_one(t, e);
         self.hide_while_withheld(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
@@ -1694,8 +1695,14 @@ impl<'a> Planning<'a> {
         if !written {
             return Ok(());
         }
+        // The reference as written, its index too (`$ml[1]`, #4730).
+        let node = self.ar.refs[p.index()].node;
+        let referent = match node != NodeId::NONE && d.kind(node) == crate::dast::NodeKind::Macro {
+            true => d.macro_written(node),
+            false => self.ar.ref_display(d, p).to_string(),
+        };
         Err(Error::ExtendChildrenChangeContent {
-            referent: format!("${}", self.ar.ref_display(d, p)),
+            referent: format!("${referent}"),
             tag: d.str(row.node).to_string(),
         })
     }

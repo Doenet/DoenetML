@@ -84,3 +84,44 @@ fn the_rows_of_a_copied_display_count_on() {
         shows(&format!("{source}{z}"), asked, expected);
     }
 }
+
+/// A numbered `<odeSystem>` is one of the document's equations, as the
+/// current core's: its `equationTag` counts it, its LaTeX's first line
+/// says that number, and the equations after it count on. Not numbered,
+/// it counts nothing and its tag is empty.
+#[test]
+fn a_numbered_ode_system_counts_among_the_equations() {
+    let ode = |number: &str| {
+        format!(
+            r#"<men name="m">a</men><odeSystem name="o"{number}><rightHandSide>x</rightHandSide></odeSystem><men name="z">z</men>"#
+        )
+    };
+    shows(
+        &ode(" number"),
+        "$o.equationTag|$o.number|$z.equationTag|$o.latex",
+        r"2|true|3|\frac{dx}{dt} &=  x\tag{2}\\x(0) &= 0\notag",
+    );
+    shows(
+        &ode(""),
+        "[$o.equationTag]|$o.number|$z.equationTag|$o.latex",
+        r"[]|false|2|\frac{dx}{dt} &=  x\notag\\x(0) &= 0\notag",
+    );
+    shows(&ode(r#" number="false""#), "$z.equationTag", "2");
+}
+
+/// Whether an `<odeSystem>` is numbered decides what the equations after
+/// it count: a reference there is refused, loudly.
+#[test]
+fn an_ode_system_s_number_must_be_a_literal() {
+    let doc = load(
+        r#"<boolean name="b">true</boolean><odeSystem name="o" number="$b"><rightHandSide>x</rightHandSide></odeSystem>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d
+            .message
+            .contains("'number' on an <odeSystem> must be a literal")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

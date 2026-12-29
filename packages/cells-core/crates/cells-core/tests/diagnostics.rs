@@ -689,8 +689,8 @@ fn several_type_failures_compile_twice() {
 fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     let line = r#"<graph><line name="l">y = $b</line></graph>"#;
     for maths in [
-        r#"<point name="p"/><math name="b" simplify="$p">2x + 1</math>"#,
-        r#"<point name="p"/><math name="a" simplify="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
+        r#"<point name="p"/><math name="b" expand="$p">2x + 1</math>"#,
+        r#"<point name="p"/><math name="a" expand="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
     ] {
         for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
             let (codes, plans) = error_codes_and_plans(&src);
@@ -926,12 +926,12 @@ fn drawn_boxes(doc: &cells_core::Document) -> usize {
         cells_core::view::DisplayFlags::default(),
         std::collections::HashMap::new(),
     );
-    let root = serde_json::to_value(view.flat_dast(doc)).unwrap();
+    let root = serde_json::to_value(view.tree(doc)).unwrap();
     root["elements"]
         .as_object()
         .unwrap()
         .values()
-        .filter(|e| e["type"] == "error")
+        .filter(|e| e["kind"] == "error")
         .count()
 }
 
@@ -1441,4 +1441,87 @@ fn a_module_attribute_reaching_a_kept_select_is_a_warning_and_the_count_stays() 
             assert_eq!(doc.rendered_text(q1), doc.rendered_text(qw), "{body}");
         }
     }
+}
+
+/// A `copyWithState` of a select that writes `numToSelect` or
+/// `withReplacement` would pick again: an error at it, and a copy takes
+/// them (COPIES-1.3, #4941).
+#[test]
+fn a_copy_with_state_of_a_select_cannot_give_what_decides_its_picks() {
+    let doc = load(
+        r#"<p><select name="s" type="text" numToSelect="2">a b c</select></p>
+           <p name="p"><select copyWithState="$s" numToSelect="3"/>|<select copyWithState="$s" withReplacement/></p>
+           <p name="c"><select copy="$s" numToSelect="3"/></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0068", "doenet-e0068"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()).len(), 3);
+}
+
+/// A number sequence's parameter from an input that starts invalid (empty,
+/// or a prefill that is no number) is an info at it, said at the load
+/// (DIAGNOSTICS-2.2, ADR 0013, #3798); one from an input that starts
+/// valid, or in a copy, is none.
+#[test]
+fn a_sequence_parameter_from_an_input_that_starts_invalid_is_an_info() {
+    let infos = |src: &str| -> Vec<(&'static str, Option<String>)> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Info)
+            .map(|d| (d.code, d.attribute.clone()))
+            .collect()
+    };
+    assert_eq!(
+        infos(r#"<mathInput name="n"/><p><sequence from="2" to="$n"/></p>"#),
+        [("doenet-i0014", Some("to".to_string()))]
+    );
+    assert_eq!(
+        infos(
+            r#"<mathInput name="k"/><mathInput name="st" prefill="x"/><p><sequence from="2" length="$k" step="$st"/></p>"#
+        ),
+        [
+            ("doenet-i0012", Some("length".to_string())),
+            ("doenet-i0013", Some("step".to_string()))
+        ]
+    );
+    assert!(infos(r#"<mathInput name="n" prefill="3"/><p><sequence to="$n"/></p>"#).is_empty());
+    assert!(
+        infos(
+            r#"<section name="a"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n">$v</repeatForSequence></section><section copy="$a"/>"#
+        )
+        .is_empty()
+    );
+}
+
+/// Content of a point or a vector from a math input, whose value can give
+/// one coordinate, is an info naming every coordinate attribute written,
+/// where `x` would override that one (VALUES-2.6, DIAGNOSTICS-2.2, #4608,
+/// #4853); with `z` written, a `y` the value doesn't give is 0.
+#[test]
+fn content_from_an_input_that_x_can_override_is_an_info_and_y_is_0() {
+    let doc = load(
+        r#"<mathInput name="m" prefill="5"/><graph><point name="P" x="3">$m</point><point name="Z" x="3" z="7">$m</point><vector name="V" x="3" z="7">$m</vector></graph><p name="p">[$P] [$Z] [$V]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "[3] [(3, 0, 7)] [(3, 0, 7)]"
+    );
+    let infos: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0202")
+        .map(|d| (d.kind, d.message.contains("`x` and `z`")))
+        .collect();
+    assert_eq!(
+        infos,
+        [
+            (DiagnosticKind::Info, false),
+            (DiagnosticKind::Info, true),
+            (DiagnosticKind::Info, true)
+        ]
+    );
 }
