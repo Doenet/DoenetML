@@ -2492,6 +2492,13 @@ impl Reader<'_> {
                         }
                         AttrValue::Absent
                     }
+                    // So is a region's `boundaryValues` (#5234).
+                    Err(Error::BadValue { .. })
+                        if decl.name == "boundaryValues" && self.attr_text(a).is_some() =>
+                    {
+                        self.invalid_value(ar, node, a, InvalidKind::Number);
+                        AttrValue::Absent
+                    }
                     list => AttrValue::Scalars(list?),
                 }
             }

@@ -93,15 +93,6 @@ expectedFailures:
             - 'after the load: no error at "boundaryValues=\"1 2 3\""'
             - 'after the load: no error at "boundaryValues=\"a 2\""'
             - 'after the load: no warning at "boundaryValues=\"\""'
-    cells:
-        ref: "#5234"
-        reason: "an error at the region for another count, which has no boundaryValues then"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "boundaryValues=\"3\""'
-            - 'after the load: no error at "boundaryValues=\"1 2 3\""'
-            - 'after the load: unexpected error cells-unsupported at "<regionBetweenCurveXAxis name=\"a\" function=\"$f\" boundaryValues=\"3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<regionBetweenCurveXAxis name=\"b\" function=\"$f\" boundaryValues=\"1 2 3\"/>"'
 ```
 
 ## Constraining a point

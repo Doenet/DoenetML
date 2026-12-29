@@ -276,10 +276,25 @@ pub(crate) fn boundary_values(
             Wire::scalar(b, GivenId::Attr(at, 1)),
         ]),
         Err(v) if v.is_empty() => Ok([Wire::constant(0.0), Wire::constant(1.0)]),
-        Err(v) => Err(Error::Unsupported(format!(
-            "a region's boundaryValues of {} values: it takes two",
-            v.len()
-        ))),
+        // Another count can't be used: an error at it, and the region is
+        // from 0 to 1, as if it weren't written (DIAGNOSTICS-2.8, #5234).
+        Err(_) => {
+            let text = ctx.written_attr_text("boundaryValues").unwrap_or_default();
+            ctx.error_at_attribute(
+                "boundaryValues",
+                "cells-bad-attribute-value",
+                &format!(
+                    "`boundaryValues` is `{}`, and it takes two numbers, so the region is from 0 to 1, as if it weren't written.",
+                    text.trim()
+                ),
+                &[
+                    ("attribute", "boundaryValues".to_string()),
+                    ("value", text.trim().to_string()),
+                    ("wanted", "other".to_string()),
+                ],
+            );
+            Ok([Wire::constant(0.0), Wire::constant(1.0)])
+        }
     }
 }
 
