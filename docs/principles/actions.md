@@ -1215,8 +1215,9 @@ errors show no error box), #4120 (a literal `newValue` the target can't hold is 
 `w0203`, not an error, and the `<updateValue>` a button; one reference of a type the target can't
 hold is the same on the JavaScript core, and on the cells core has no diagnostic, and sets a
 `<boolean>` from a number or a text), #3190 (the JavaScript core: a `newValue` from a value that can
-change that the target can't hold isn't refused: a `<number>` shows `NaN`), #3949 (both cores: the
-info of a click that could be refused is given when it is refused, not at load), #2647 (a `type` in
+change that the target can't hold isn't refused: a `<number>` shows `NaN`), #3949 (the
+JavaScript core) and #5179 (the cells core: the info of a click that could be refused is given when it is
+refused, not at load), #2647 (a `type` in
 another case is applied with no warning).
 
 **Cases.**

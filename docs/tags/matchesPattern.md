@@ -99,10 +99,21 @@ name: a pattern read from an input is followed as it changes
 doenetML: |
     <mathInput name="pat" prefill="ax+a"/><mathInput name="e" prefill="3x+3"/>
     <p name="p"><matchesPattern name="m" pattern="$pat" parameters="a">$e</matchesPattern> $m.patternMatches</p>
-expect: { showsOf: [{ name: p, shows: "true 3" }] }
+expect: { showsOf: [{ name: p, shows: "true 3" }], diagnostics: [{ level: info, marks: 'parameters="a"' }] }
 steps:
     - { do: typeMath, name: pat, value: "ax^2+a", expect: { showsOf: [{ name: p, shows: "false " }] } }
     - { do: typeMath, name: e, value: "3x^2+3", expect: { showsOf: [{ name: p, shows: "true 3" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "parameters=\"a\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "parameters=\"a\""'
 ```
 
 ### matchesPattern.matches: `patternMatches` is what each placeholder matched, in order, and `numMatches` how many
@@ -353,6 +364,8 @@ expect:
     diagnostics:
         - { level: info, marks: parameters="$par" }
         - { level: info, marks: parameters="b" }
+        - { level: info, marks: '$m.patternMatches[1]' }
+        - { level: info, marks: '$n.patternMatches[1]' }
 steps:
     - { do: typeMath, name: par, value: "x", expect: { showsOf: [{ name: p1, shows: "false ＿" }] } }
     - { do: typeMath, name: pat, value: "a+4", expect: { showsOf: [{ name: p2, shows: "true ＿" }] } }
@@ -363,12 +376,16 @@ expectedFailures:
         fails:
             - 'no info at "parameters=\"$par\""'
             - 'no info at "parameters=\"b\""'
+            - 'no info at "$m.patternMatches[1]"'
+            - 'no info at "$n.patternMatches[1]"'
     cells:
         ref: "#4904, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "parameters=\"$par\""'
             - 'no info at "parameters=\"b\""'
+            - 'no info at "$m.patternMatches[1]"'
+            - 'no info at "$n.patternMatches[1]"'
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`

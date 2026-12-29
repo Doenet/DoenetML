@@ -347,7 +347,7 @@ doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="m" prefill="10"/>
     <p>|<sampleRandomNumbers name="s" to="$m" numSamples="$n"/>|</p>
     <p>$s.numItems <boolean><min>$s</min> >= 0 and <max>$s</max> < $m</boolean></p>
-expect: { shows: "[2] [10] |«a»| 2 true", diagnostics: [{ level: info, marks: 'numSamples="$n"' }] }
+expect: { shows: "[2] [10] |«a»| 2 true", diagnostics: [{ level: info, marks: 'numSamples="$n"' }, { level: info, marks: '<min>$s</min>' }, { level: info, marks: '<max>$s</max>' }] }
 steps:
     - do: typeMath
       name: n
@@ -365,11 +365,15 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "numSamples=\"$n\""'
+            - 'no info at "<min>$s</min>"'
+            - 'no info at "<max>$s</max>"'
     cells:
-        ref: "#5180"
+        ref: "#5180, #4235"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numSamples=\"$n\""'
+            - 'no info at "<min>$s</min>"'
+            - 'no info at "<max>$s</max>"'
 ```
 
 ```yaml case
@@ -3096,7 +3100,7 @@ doenetML: |
     </conditionalContent>
     <list name="l2" extend="$cc2.z"/>
     <p>$l2.numItems: $l2</p>
-expect: { shows: "[true] [false] \\text{H}, \\text{He} \\text{H}, \\text{He} 2: \\text{H}, \\text{He} ＿ 1: ＿" }
+expect: { shows: "[true] [false] \\text{H}, \\text{He} \\text{H}, \\text{He} 2: \\text{H}, \\text{He} ＿ 1: ＿", diagnostics: [{ level: info, marks: '<list name="l" extend="$cc.r"/>' }, { level: info, marks: '<list name="l2" extend="$cc2.z"/>' }] }
 steps:
     - { do: setBoolean, name: c, value: true, expect: { shows: "[true] [true] \\text{H}, \\text{He} \\text{H}, \\text{He} 2: \\text{H}, \\text{He} \\text{C}, \\text{O} \\text{C}, \\text{O} 2: \\text{C}, \\text{O}" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [true] ＿ 1: ＿ \\text{C}, \\text{O} \\text{C}, \\text{O} 2: \\text{C}, \\text{O}" } }
@@ -3110,6 +3114,19 @@ steps:
           <list name="l" extend="$cc.r"/>
           <p>$l.numItems: $l[2].name</p>
       expect: { shows: "\\text{H}, \\text{He} \\text{H}, \\text{He} 2: Helium" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "<list name=\"l\" extend=\"$cc.r\"/>"'
+            - 'no info at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<list name=\"l\" extend=\"$cc.r\"/>"'
+            - 'no info at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
 ```
 
 ```yaml case
@@ -4117,28 +4134,26 @@ expectedFailures:
 principle: REFERENCES-1.1
 name: on a tag, with no else, a name is a blank while no case is shown
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case></conditionalContent><p><math extend="$cc.x"/><math extend="$x"/></p>
-expect: { shows: "[false] ＿ ＿" }
+expect: { shows: "[false] ＿ ＿", diagnostics: [{ level: info, marks: '<math extend="$cc.x"/>' }, { level: info, marks: '<math extend="$x"/>' }] }
 steps:
     - do: setBoolean
       name: b
       value: true
       expect: { shows: "[true] 1 1 1" }
 expectedFailures:
-    cells:
-        ref: "#4776"
-        reason: "the case lists no info, where VALUES-1.2 makes a blank a value decides an info: the cells core gives one at each tag (doenet-i0055)"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'no info at "<math extend=\"$cc.x\"/>"'
+            - 'no info at "<math extend=\"$x\"/>"'
 ```
 
 ```yaml case
 principle: REFERENCES-1.1
 name: on a tag, with no else, a name is missing while no case is shown and made again each time one is, in a select in the case too
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case></conditionalContent><p>[<number extend="$x"/>][<number extend="$cc.x"/>][<math extend="$x"/>][$x]</p>
-expect: { shows: "[false] [＿] [＿] [＿] [＿]" }
+expect: { shows: "[false] [＿] [＿] [＿] [＿]", diagnostics: [{ level: info, marks: '<number extend="$x"/>' }, { level: info, marks: '<number extend="$cc.x"/>' }, { level: info, marks: '<math extend="$x"/>' }] }
 steps:
     - do: setBoolean
       name: b
@@ -4154,7 +4169,7 @@ steps:
       expect: { shows: "[true] 1 [1] [1] [1] [1]" }
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><select name="s"><option><number name="x">1</number></option><option><number name="x">1</number></option></select></case></conditionalContent><p>[<number extend="$s.x"/>][<number extend="$x"/>][$s.x]</p>
-      expect: { shows: "[false] [＿] [＿] [＿]" }
+      expect: { shows: "[false] [＿] [＿] [＿]", diagnostics: [{ level: info, marks: '<number extend="$s.x"/>' }, { level: info, marks: '<number extend="$x"/>' }] }
     - do: setBoolean
       name: b
       value: true
@@ -4169,37 +4184,17 @@ steps:
       expect: { shows: "[true] 1 [1] [1] [1]" }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a <number> made from a name not there shows NaN, not a blank"
+        ref: "#3210, #3949"
+        reason: "a <number> made from a name not there shows NaN, not a blank; an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: shows'
             - 'after step 2 (setBoolean): shows'
             - 'after step 4 (load): shows'
             - 'after step 6 (setBoolean): shows'
-    cells:
-        ref: "#4600, #4017, #4776"
-        reason: "the case lists no info for a tag made from a name in a conditionalContent with no else, which the cells core gives (doenet-i0055, VALUES-1.2)"
-        fails:
-            - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
-            - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
-            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
-            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
-            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
-            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
-            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
-            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
-            - 'after step 4 (load): unexpected info doenet-i0055 at "<number extend=\"$s.x\"/>"'
-            - 'after step 5 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$s.x\"/>"'
-            - 'after step 6 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$s.x\"/>"'
-            - 'after step 7 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$s.x\"/>"'
-            - 'after step 4 (load): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
-            - 'after step 5 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
-            - 'after step 6 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
-            - 'after step 7 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'no info at "<number extend=\"$x\"/>"'
+            - 'no info at "<number extend=\"$cc.x\"/>"'
+            - 'no info at "<math extend=\"$x\"/>"'
+            - 'no info at "<number extend=\"$s.x\"/>"'
 ```
 
 ```yaml case

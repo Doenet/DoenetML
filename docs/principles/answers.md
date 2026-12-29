@@ -507,20 +507,25 @@ expect:
         - { level: error, marks: $a.currentResponses.mi, code: doenet-e0101 }
         - { level: error, marks: $a.submittedResponses.mi, code: doenet-e0101 }
         - { level: error, marks: $b.currentResponses.mi, code: doenet-e0101 }
+        - { level: info, marks: '$mi[1]' }
+        - { level: info, marks: '$mi[1]' }
 steps:
     - { do: submit, name: a, expect: { diagnostics: *entryNotField } }
 expectedFailures:
     js:
-        ref: "#4482"
-        reason: "the input's name reads nothing, with no error"
+        ref: "#4482, #3949"
+        reason: "the input's name reads nothing, with no error; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.currentResponses.mi"'
-            - 'after the load: no error at "$a.submittedResponses.mi"'
-            - 'after the load: no error at "$b.currentResponses.mi"'
-            - 'after step 1 (submit): no error at "$a.currentResponses.mi"'
-            - 'after step 1 (submit): no error at "$a.submittedResponses.mi"'
-            - 'after step 1 (submit): no error at "$b.currentResponses.mi"'
+            - 'after the load: shows'
+            - 'no error at "$a.currentResponses.mi"'
+            - 'no error at "$a.submittedResponses.mi"'
+            - 'no error at "$b.currentResponses.mi"'
+            - 'no info at "$mi[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$mi[1]"'
 ```
 
 ```yaml case
@@ -528,16 +533,22 @@ name: a list input is one field holding a list, with its entries
 doenetML: |
     <answer name="a"><mathInput name="mi" list/><award><when>true</when></award></answer>
     <p>$a.submittedResponses.mi | $a.submittedResponse | $a.submittedResponses.mi[2]</p>
-expect: { shows: "[answer] ＿ | ＿ | ＿" }
+expect: { shows: "[answer] ＿ | ＿ | ＿", diagnostics: [{ level: info, marks: '$a.submittedResponses.mi[2]' }] }
 steps:
     - { do: typeMath, name: a, value: "1,2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1, 2 | 1, 2 | 2" } }
 expectedFailures:
     js:
-        ref: "#3747"
-        reason: "the list response shows nothing before the first submission"
+        ref: "#3747, #3949"
+        reason: "the list response shows nothing before the first submission; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'no info at "$a.submittedResponses.mi[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$a.submittedResponses.mi[2]"'
 ```
 
 ```yaml case
@@ -577,11 +588,22 @@ doenetML: |
     <text name="t">a b</text><mathInput name="mi" list prefill="3"/>
     <answer name="a"><considerAsResponses>$mi <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
     <p name="p">$a.currentResponses.mi | $a.submittedResponses.mi | $a.currentResponses.mi[1]</p>
-expect: {}
+expect: { diagnostics: [{ level: info, marks: '$a.currentResponses.mi[1]' }] }
 steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3 | 3 | 3" }] } }
     - { do: typeMath, name: mi, value: "3,4", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3, 4 | 3, 4 | 3" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$a.currentResponses.mi[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$a.currentResponses.mi[1]"'
 ```
 
 ```yaml case
@@ -693,16 +715,22 @@ name: a choice input selecting several is one field holding a list, with its ent
 doenetML: |
     <answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice>y</choice><choice>z</choice></choiceInput></answer>
     <p>$a.submittedResponses.ci | $a.submittedResponses.ci[2] | $a.submittedResponse | $a.numResponses</p>
-expect: { shows: "[answer] ＿ | ＿ | ＿ | 1" }
+expect: { shows: "[answer] ＿ | ＿ | ＿ | 1", diagnostics: [{ level: info, marks: '$a.submittedResponses.ci[2]' }] }
 steps:
     - { do: choose, name: ci, text: [x, z], expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] x, z | z | x, z | 1" } }
 expectedFailures:
     js:
-        ref: "#3747"
-        reason: "the list response shows nothing before the first submission"
+        ref: "#3747, #3949"
+        reason: "the list response shows nothing before the first submission; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
+            - 'no info at "$a.submittedResponses.ci[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$a.submittedResponses.ci[2]"'
 ```
 
 ```yaml case
@@ -780,27 +808,35 @@ expect:
     diagnostics: &d
         - { level: error, marks: '$t.submittedResponse[1]' }
         - { level: error, marks: '$t.currentResponse[1]' }
+        - { level: info, marks: '$a.currentResponse[1]' }
+        - { level: info, marks: '$a.currentResponse[2]' }
+        - { level: info, marks: '$a.submittedResponse[1]' }
+        - { level: info, marks: '$a.submittedResponse[2]' }
 steps:
     - { do: typeMath, name: mi, value: '(1,2)', expect: { showsOf: [{ name: c, shows: '1|2|(1, 2)' }, { name: s, shows: '＿|＿' }], diagnostics: *d } }
     - { do: submit, name: a, expect: { showsOf: [{ name: s, shows: '1|2' }], diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#2674"
-        reason: "a warning or silent, and a blank, not an error"
+        ref: "#2674, #3949"
+        reason: "a warning or silent, and a blank, not an error; no info at load where a reader could cause it"
         fails:
-            - "after the load: t1 shows"
-            - 'after the load: no error at "$t.submittedResponse[1]"'
-            - 'after the load: no error at "$t.currentResponse[1]"'
-            - 'after the load: unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
-            - 'after the load: unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-            - 'after step 1 (typeMath): no error at "$t.submittedResponse[1]"'
-            - 'after step 1 (typeMath): no error at "$t.currentResponse[1]"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-            - 'after step 2 (submit): no error at "$t.submittedResponse[1]"'
-            - 'after step 2 (submit): no error at "$t.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
-            - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
+            - 'after the load: t1 shows'
+            - 'no error at "$t.submittedResponse[1]"'
+            - 'no error at "$t.currentResponse[1]"'
+            - 'no info at "$a.currentResponse[1]"'
+            - 'no info at "$a.currentResponse[2]"'
+            - 'no info at "$a.submittedResponse[1]"'
+            - 'no info at "$a.submittedResponse[2]"'
+            - 'unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
+            - 'unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$a.currentResponse[1]"'
+            - 'no info at "$a.currentResponse[2]"'
+            - 'no info at "$a.submittedResponse[1]"'
+            - 'no info at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -816,24 +852,31 @@ expect:
         - { name: e, shows: '⟦⟧' }
     diagnostics: &d
         - { level: error, marks: '$a.submittedResponse[2][1]' }
+        - { level: info, marks: '$a.currentResponse[1]' }
+        - { level: info, marks: '<text extend="$a.currentResponse[1]"/>' }
+        - { level: info, marks: '$a.submittedResponse[2]' }
 steps:
     - { do: choose, name: ci, text: [x, z], expect: { showsOf: [{ name: c, shows: 'x|x' }, { name: s, shows: '＿' }], diagnostics: *d } }
     - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 'x|x' }, { name: s, shows: 'z' }], diagnostics: *d } }
     - { do: reload, expect: { showsOf: [{ name: c, shows: 'x|x' }, { name: s, shows: 'z' }], diagnostics: *d } }
 expectedFailures:
     js:
-        ref: "#2674"
-        reason: "a warning or silent, and a blank, not an error"
+        ref: "#2674, #3949"
+        reason: "a warning or silent, and a blank, not an error; no info at load where a reader could cause it"
         fails:
-            - "after the load: e shows"
-            - 'after the load: no error at "$a.submittedResponse[2][1]"'
-            - 'after the load: unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-            - 'after step 1 (choose): no error at "$a.submittedResponse[2][1]"'
-            - 'after step 1 (choose): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-            - 'after step 2 (submit): no error at "$a.submittedResponse[2][1]"'
-            - 'after step 2 (submit): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-            - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]"'
-            - 'after step 3 (reload): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
+            - 'after the load: e shows'
+            - 'no error at "$a.submittedResponse[2][1]"'
+            - 'no info at "$a.currentResponse[1]"'
+            - 'no info at "<text extend=\"$a.currentResponse[1]\"/>"'
+            - 'no info at "$a.submittedResponse[2]"'
+            - 'unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$a.currentResponse[1]"'
+            - 'no info at "<text extend=\"$a.currentResponse[1]\"/>"'
+            - 'no info at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case

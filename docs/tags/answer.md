@@ -5577,13 +5577,26 @@ doenetML: |
     <text name="t">a b</text>
     <answer name="c"><considerAsResponses>$c1 $c2 <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
     <p>$a.currentResponses.c1 | $b.currentResponses.c2 | $b.currentResponses.c2[1] | $c.currentResponses.c1 | $c.currentResponses.c2 | $c.currentResponses.c2[1]</p>
-expect: { shows: "[] [] [answer] [answer] a b [answer] ＿ | | ＿ | ＿ | | ＿" }
+expect: { shows: "[] [] [answer] [answer] a b [answer] ＿ | | ＿ | ＿ | | ＿", diagnostics: [{ level: info, marks: '$b.currentResponses.c2[1]' }, { level: info, marks: '$c.currentResponses.c2[1]' }] }
 steps:
     - { do: choose, name: c1, text: p, expect: {} }
     - do: choose
       name: c2
       text: [p]
       expect: { shows: "[p] [p] [answer] [answer] a b [answer] p | p | p | p | p | p" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$b.currentResponses.c2[1]"'
+            - 'no info at "$c.currentResponses.c2[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$b.currentResponses.c2[1]"'
+            - 'no info at "$c.currentResponses.c2[1]"'
 ```
 
 ```yaml case

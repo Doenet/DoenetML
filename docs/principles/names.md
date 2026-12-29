@@ -623,7 +623,20 @@ expect: { shows: "(3, 4) ((1,2),(3,4)) 4 3" }
 ```yaml case
 name: an index on an input is an index on its value
 doenetML: <mathInput name="mi" prefill="(5,6)"/><p>$mi[2] $mi.value[2]</p>
-expect: { shows: "[(5, 6)] 6 6" }
+expect: { shows: "[(5, 6)] 6 6", diagnostics: [{ level: info, marks: '$mi[2]' }, { level: info, marks: '$mi.value[2]' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'after the load: no info at "$mi[2]"'
+            - 'after the load: no info at "$mi.value[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$mi[2]"'
+            - 'after the load: no info at "$mi.value[2]"'
 ```
 
 ```yaml case
@@ -1261,7 +1274,20 @@ name: an index selects a coordinate of a point, a vector or coords, and an entry
 doenetML: |
     <setup><point name="P">(3,4)</point><vector name="v">(5,6)</vector><coords name="c">(1,2)</coords><math name="mt">(8,9)</math><math name="mv">⟨8,9⟩</math></setup><mathInput name="x" prefill="(1,2)"/>
     <p name="p">$P[1]|$v[2]|$c[1]|$mt[2]|$mv[1]|$x[1]</p><p name="q">$P.value[2]|$mt.value[1]|$x.value[2]</p>
-expect: { showsOf: [{ name: p, shows: '3|6|1|9|8|1' }, { name: q, shows: '4|8|2' }] }
+expect: { showsOf: [{ name: p, shows: '3|6|1|9|8|1' }, { name: q, shows: '4|8|2' }], diagnostics: [{ level: info, marks: '$x[1]' }, { level: info, marks: '$x.value[2]' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'after the load: no info at "$x[1]"'
+            - 'after the load: no info at "$x.value[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$x[1]"'
+            - 'after the load: no info at "$x.value[2]"'
 ```
 
 ```yaml case
@@ -1271,7 +1297,28 @@ doenetML: |
     <setup><matrix name="M"><row>1 2</row><row>3 4</row></matrix><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math></setup>
     <mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/><matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
     <p name="p">$M[1][2]|$mm[2][1]|$xm[2][1]|$mi[2][1]</p><p name="q">$M.value[1][2]|$xm.value[2][1]|$mi.value[2][1]|$xm.immediateValue[2][1]</p><p name="r">$M.matrix[2][1]|$mi.matrix[2][1]</p>
-expect: { showsOf: [{ name: p, shows: '2|3|3|3' }, { name: q, shows: '2|3|3|3' }, { name: r, shows: '3|3' }] }
+expect: { showsOf: [{ name: p, shows: '2|3|3|3' }, { name: q, shows: '2|3|3|3' }, { name: r, shows: '3|3' }], diagnostics: [{ level: info, marks: '$xm[2][1]' }, { level: info, marks: '$mi[2][1]' }, { level: info, marks: '$xm.value[2][1]' }, { level: info, marks: '$mi.value[2][1]' }, { level: info, marks: '$xm.immediateValue[2][1]' }, { level: info, marks: '$mi.matrix[2][1]' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'after the load: no info at "$xm[2][1]"'
+            - 'after the load: no info at "$mi[2][1]"'
+            - 'after the load: no info at "$xm.value[2][1]"'
+            - 'after the load: no info at "$mi.value[2][1]"'
+            - 'after the load: no info at "$xm.immediateValue[2][1]"'
+            - 'after the load: no info at "$mi.matrix[2][1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$xm[2][1]"'
+            - 'after the load: no info at "$mi[2][1]"'
+            - 'after the load: no info at "$xm.value[2][1]"'
+            - 'after the load: no info at "$mi.value[2][1]"'
+            - 'after the load: no info at "$xm.immediateValue[2][1]"'
+            - 'after the load: no info at "$mi.matrix[2][1]"'
 ```
 
 ```yaml case
@@ -1281,14 +1328,26 @@ doenetML: |
     <setup><matrix name="M"><row>1 2</row><row>3 4</row></matrix><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math></setup>
     <mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/><matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
     <p name="p"><boolean>$M[1] = ⟨1,2⟩</boolean>|<boolean>$mm[1] = ⟨1,2⟩</boolean>|<boolean>$xm[2] = ⟨3,4⟩</boolean>|<boolean>$mi[1] = ⟨1,2⟩</boolean></p><p name="q"><boolean>$mi.value[1] = ⟨1,2⟩</boolean>|<boolean>$M.matrix[1] = ⟨1,2⟩</boolean>|<boolean>$xm.immediateValue[2] = ⟨3,4⟩</boolean></p>
-expect: { showsOf: [{ name: p, shows: 'true|true|true|true' }, { name: q, shows: 'true|true|true' }] }
+expect: { showsOf: [{ name: p, shows: 'true|true|true|true' }, { name: q, shows: 'true|true|true' }], diagnostics: [{ level: info, marks: '$xm[2]' }, { level: info, marks: '$mi[1]' }, { level: info, marks: '$mi.value[1]' }, { level: info, marks: '$xm.immediateValue[2]' }] }
 expectedFailures:
     js:
-        ref: "#3241"
-        reason: "a row is a 1×n matrix, equal to no vector"
+        ref: "#3241, #3949"
+        reason: "a row is a 1×n matrix, equal to no vector; no info at load where a reader could cause it"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: no info at "$xm[2]"'
+            - 'after the load: no info at "$mi[1]"'
+            - 'after the load: no info at "$mi.value[1]"'
+            - 'after the load: no info at "$xm.immediateValue[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$xm[2]"'
+            - 'after the load: no info at "$mi[1]"'
+            - 'after the load: no info at "$mi.value[1]"'
+            - 'after the load: no info at "$xm.immediateValue[2]"'
 ```
 
 ```yaml case
@@ -1383,13 +1442,30 @@ doenetML: |
     <matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
     <mathInput name="w1" bindValueTo="$mt[1]"/><mathInput name="w2" bindValueTo="$tt[1][2]"/><mathInput name="w3" bindValueTo="$M[1][2]"/><mathInput name="w4" bindValueTo="$mm[2][2]"/><mathInput name="w5" bindValueTo="$mi[2][1]"/>
     <p name="p">$mt|$tt</p><p name="q">$M[1][1] $M[1][2] $M[2][1] $M[2][2]|$mm[1][1] $mm[1][2] $mm[2][1] $mm[2][2]|$mi[1][1] $mi[1][2] $mi[2][1] $mi[2][2]</p>
-expect: { showsOf: [{ name: p, shows: '(8, 9)|((1, 2), (3, 4))' }, { name: q, shows: '1 2 3 4|1 2 3 4|1 2 3 4' }] }
+expect: { showsOf: [{ name: p, shows: '(8, 9)|((1, 2), (3, 4))' }, { name: q, shows: '1 2 3 4|1 2 3 4|1 2 3 4' }], diagnostics: [{ level: info, marks: '$mi[2][1]' }, { level: info, marks: '$mi[1][1]' }, { level: info, marks: '$mi[1][2]' }, { level: info, marks: '$mi[2][1]' }, { level: info, marks: '$mi[2][2]' }] }
 steps:
     - { do: typeMath, name: w1, value: '6', expect: {} }
     - { do: typeMath, name: w2, value: '9', expect: { showsOf: [{ name: p, shows: '(6, 9)|((1, 9), (3, 4))' }] } }
     - { do: typeMath, name: w3, value: '7', expect: {} }
     - { do: typeMath, name: w4, value: 'x', expect: {} }
     - { do: typeMath, name: w5, value: '5', expect: { showsOf: [{ name: q, shows: '1 7 3 4|1 2 3 x|1 2 5 4' }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$mi[2][1]"'
+            - 'no info at "$mi[1][1]"'
+            - 'no info at "$mi[1][2]"'
+            - 'no info at "$mi[2][2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$mi[2][1]"'
+            - 'no info at "$mi[1][1]"'
+            - 'no info at "$mi[1][2]"'
+            - 'no info at "$mi[2][2]"'
 ```
 
 ```yaml case
@@ -1413,11 +1489,30 @@ doenetML: |
     <setup><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><list name="l"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math> 5</list></setup><mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/>
     <mathInput name="w1" bindValueTo="$mm[1]"/><mathInput name="w2" bindValueTo="$xm[2]"/><mathInput name="w3" bindValueTo="$l[1][2]"/>
     <p name="p">$mm[1][1] $mm[1][2] $mm[2][1] $mm[2][2]|$xm[1][1] $xm[1][2] $xm[2][1] $xm[2][2]|$l[1][1][1] $l[1][1][2] $l[1][2][1] $l[1][2][2]</p>
-expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4|1 2 3 4' }] }
+expect: { showsOf: [{ name: p, shows: '1 2 3 4|1 2 3 4|1 2 3 4' }], diagnostics: [{ level: info, marks: '$xm[2]' }, { level: info, marks: '$xm[1][1]' }, { level: info, marks: '$xm[1][2]' }, { level: info, marks: '$xm[2][1]' }, { level: info, marks: '$xm[2][2]' }] }
 steps:
     - { do: typeMath, name: w1, value: '(7,8)', expect: {} }
     - { do: typeMath, name: w2, value: '(5,6)', expect: {} }
     - { do: typeMath, name: w3, value: '(7,8)', expect: { showsOf: [{ name: p, shows: '7 8 3 4|1 2 5 6|1 2 7 8' }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$xm[2]"'
+            - 'no info at "$xm[1][1]"'
+            - 'no info at "$xm[1][2]"'
+            - 'no info at "$xm[2][1]"'
+            - 'no info at "$xm[2][2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$xm[2]"'
+            - 'no info at "$xm[1][1]"'
+            - 'no info at "$xm[1][2]"'
+            - 'no info at "$xm[2][1]"'
+            - 'no info at "$xm[2][2]"'
 ```
 
 ```yaml case
@@ -1751,10 +1846,23 @@ expectedFailures:
 name: an index follows an input's value as its entries change, by the input and by a math that reads it
 doenetML: |
     <mathInput name="a" prefill="(1,2)"/><setup><math name="m">$a</math></setup><p name="p">$m[2]|$a[2]</p>
-expect: { showsOf: [{ name: p, shows: '2|2' }] }
+expect: { showsOf: [{ name: p, shows: '2|2' }], diagnostics: [{ level: info, marks: '$m[2]' }, { level: info, marks: '$a[2]' }] }
 steps:
     - { do: typeMath, name: a, value: '(3,4,5)', expect: { showsOf: [{ name: p, shows: '4|4' }] } }
     - { do: typeMath, name: a, value: '((1,2),(3,4))', expect: { showsOf: [{ name: p, shows: '(3, 4)|(3, 4)' }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$m[2]"'
+            - 'no info at "$a[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$m[2]"'
+            - 'no info at "$a[2]"'
 ```
 
 ```yaml case
@@ -5185,8 +5293,10 @@ doenetML: |
 expect:
     renders:
         l: { label: "\\(0 = -x + y\\)" }
+        m: { label: "0 = y - 1" }
         n: { label: "\\(0 = -2 x + y\\)" }
         c: { label: "＿" }
+        d: { label: "a ＿" }
     diagnostics: [{ level: warning, marks: $c }, { level: warning, marks: $d2 }]
 expectedFailures:
     js:
@@ -5203,6 +5313,8 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "$d2"'
             - 'after the load: unexpected error doenet-e0005 at "$l"'
             - 'after the load: unexpected error doenet-e0005 at "$c"'
+            - 'after the load: renders m: it'
+            - 'after the load: renders d: it'
     cells:
         ref: "#5187"
         reason: "a line in a label is a blank with a warning, not its equation"
@@ -5213,6 +5325,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "$l"'
             - 'after the load: unexpected warning doenet-w0203 at "$m"'
             - 'after the load: unexpected warning doenet-w0203 at "$n2"'
+            - 'after the load: renders m: label'
+            - 'after the load: renders d: label'
 ```
 
 ```yaml case

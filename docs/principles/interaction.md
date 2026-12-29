@@ -693,7 +693,7 @@ doenetML: |
     <textInput name="ti" prefill="3"/><setup><text name="t">4</text><number name="a" extend="$ti"/><number name="b">$ti</number><number name="c" extend="$t"/></setup>
     <mathInput name="ia" bindValueTo="$a"/><mathInput name="ib" bindValueTo="$b"/><mathInput name="ic" bindValueTo="$c"/>
     <p name="p">$ti $a $b|$t $c</p>
-expect: { showsOf: [{ name: p, shows: "3 3 3|4 4" }] }
+expect: { showsOf: [{ name: p, shows: "3 3 3|4 4" }], diagnostics: [{ level: info, marks: '<number name="a" extend="$ti"/>' }] }
 steps:
     - { do: typeMath, name: ia, value: "7", expect: { showsOf: [{ name: p, shows: "7 7 7|4 4" }] } }
     - { do: typeMath, name: ib, value: "2", expect: { showsOf: [{ name: p, shows: "2 2 2|4 4" }] } }
@@ -701,6 +701,17 @@ steps:
     - { do: typeMath, name: ib, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ib, shows: "[2]" }] } }
     - { do: typeMath, name: ic, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ic, shows: "[9]" }] } }
     - { do: typeMath, name: ic, value: "7", expect: { showsOf: [{ name: p, shows: "2 2 2|7 7" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<number name=\"a\" extend=\"$ti\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<number name=\"a\" extend=\"$ti\"/>"'
 ```
 
 ```yaml case
@@ -1534,7 +1545,7 @@ doenetML: |
     <list name="l">3 4</list> <list name="ml" type="math">1, 2</list> <list name="one">5</list> <list name="none" type="math"/>
     <mathInput list name="mi">$l</mathInput><mathInput list name="mi2" bindValueTo="$l"/><mathInput list name="mml">$ml</mathInput><mathInput list name="mone">$one</mathInput><mathInput list name="mnone" bindValueTo="$none"/>
     <p>$l.numItems|$none[2]|$none.numItems</p>
-expect: { shows: "3, 4 1, 2 5 [3, 4] [3, 4] [1, 2] [5] [] 2|＿|0" }
+expect: { shows: "3, 4 1, 2 5 [3, 4] [3, 4] [1, 2] [5] [] 2|＿|0", diagnostics: [{ level: info, marks: '$none[2]' }] }
 steps:
     - { do: typeMath, name: mi, value: "7, 8", expect: { shows: "7, 8 1, 2 5 [7, 8] [7, 8] [1, 2] [5] [] 2|＿|0" } }
     - { do: typeMath, name: mi2, value: "1, 2, 3", expect: { shows: "1, 2, 3 1, 2 5 [1, 2, 3] [1, 2, 3] [1, 2] [5] [] 3|＿|0" } }
@@ -1546,6 +1557,17 @@ steps:
     - { do: typeMath, name: mnone, value: "u, v", expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: reload, expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: typeMath, name: mi, value: "1", expect: { shows: "1 a, b, c 7, 8 u, v [1] [1] [a, b, c] [7, 8] [u, v] 1|v|2" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$none[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$none[2]"'
 ```
 
 ```yaml case

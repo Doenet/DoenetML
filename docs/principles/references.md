@@ -3468,9 +3468,22 @@ doenetML: |
     <p name="q2">$cc.rr|$cc[2]|<text extend="$cc.rr[2]"/>|<sort><shuffle>$cc.rr</shuffle></sort></p>
 expect:
     showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i2, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }, { name: q2, shows: "b4, b5|b5|b5|b4, b5" }]
+    diagnostics:
+        - { level: info, marks: '<repeat extend="$outer[$k].inner"/>' }
 steps:
     - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|1|3" }, { name: q2, shows: "a1, a2, a3|a2|a2|a1, a2, a3" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<repeat extend=\"$outer[$k].inner\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<repeat extend=\"$outer[$k].inner\"/>"'
 ```
 
 ```yaml case
@@ -5592,9 +5605,20 @@ doenetML: |
     <p name="p">$a1.degrees|$a2.radians|$a3.radians|$a4.radians|$a5.radians|$a6.radians|$a7.radians</p>
     <p name="w"><boolean>$a8.radians = <math extend="$word"/></boolean></p>
     <p name="q"><number extend="$a2"/>|<text extend="$a2"/></p>
-expect: { showsOf: [{ name: p, shows: '90|1|2|1|3|\frac{\pi}{3}|\pi' }, { name: w, shows: "true" }, { name: q, shows: "1|1" }] }
+expect: { showsOf: [{ name: p, shows: '90|1|2|1|3|\frac{\pi}{3}|\pi' }, { name: w, shows: "true" }, { name: q, shows: "1|1" }], diagnostics: [{ level: info, marks: '<angle name="a4" extend="$mi"/>' }] }
 steps:
     - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: '90|1|2|2|3|\frac{\pi}{3}|\pi' }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<angle name=\"a4\" extend=\"$mi\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<angle name=\"a4\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -5685,10 +5709,25 @@ principle: REFERENCES-1.4
 doenetML: |
     <textInput name="ti" prefill="5"/><setup><conditionalContent name="cc"><else><text>$ti</text></else></conditionalContent><group name="g"><text>$ti</text></group></setup>
     <p><number extend="$ti"/>|<number extend="$cc"/>|<number extend="$g"/></p>
-expect: { shows: "[5] 5|5|5" }
+expect: { shows: "[5] 5|5|5", diagnostics: [{ level: info, marks: '<number extend="$ti"/>' }, { level: info, marks: '<number extend="$cc"/>' }, { level: info, marks: '<number extend="$g"/>' }] }
 steps:
     - { do: typeText, name: ti, value: "7", expect: { shows: "[7] 7|7|7" } }
     - { do: reload, expect: { shows: "[7] 7|7|7" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<number extend=\"$ti\"/>"'
+            - 'no info at "<number extend=\"$cc\"/>"'
+            - 'no info at "<number extend=\"$g\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<number extend=\"$ti\"/>"'
+            - 'no info at "<number extend=\"$cc\"/>"'
+            - 'no info at "<number extend=\"$g\"/>"'
 ```
 
 ```yaml case

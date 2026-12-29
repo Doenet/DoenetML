@@ -1994,7 +1994,7 @@ expect:
         - { level: info, marks: $P.z }
         - { level: info, marks: "$P[3]" }
         - { level: info, marks: "$P.xs[3]" }
-        - { level: info, marks: $P.z }
+        - { level: info, marks: '<number extend="$P.z"/>' }
 steps:
     - { do: typeMath, name: mi, value: "(3,4,5)", expect: { showsOf: [{ name: p, shows: "[5] [5] [5] [5]" }] } }
 expectedFailures:
@@ -2006,6 +2006,7 @@ expectedFailures:
             - 'no info at "$P.z"'
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
+            - 'no info at "<number extend=\"$P.z\"/>"'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
@@ -2013,6 +2014,7 @@ expectedFailures:
             - 'no info at "$P.z"'
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
+            - 'no info at "<number extend=\"$P.z\"/>"'
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank

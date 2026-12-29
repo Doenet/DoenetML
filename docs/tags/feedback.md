@@ -935,7 +935,7 @@ doenetML: |
       <award credit="0.3"><math>sin(x)</math></award>
     </answer>
     <div>all: $ans.feedbacks | n: $ans.numFeedbacks | first: $ans.feedbacks[1]</div>
-expect: { shows: "[answer] all: | n: 0 | first: ＿" }
+expect: { shows: "[answer] all: | n: 0 | first: ＿", diagnostics: [{ level: info, marks: '$ans.feedbacks[1]' }] }
 steps:
     - { do: typeMath, name: mi, value: "\\sin(\\pi x)", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] all: Good job! | n: 1 | first: Good job!" } }
@@ -944,6 +944,17 @@ steps:
     - { do: reload, expect: { shows: "[answer] all: Close | n: 1 | first: Close" } }
     - { do: typeMath, name: mi, value: "\\sin(x)", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] all: | n: 0 | first: ＿" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$ans.feedbacks[1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$ans.feedbacks[1]"'
 ```
 
 ```yaml case
@@ -1168,7 +1179,7 @@ principle: PROPERTIES-1.5
 doenetML: |
     <answer name="a"><choiceInput name="ci"><choice name="c1" credit="1" feedbackText="Good" feedbackCodes="goodJob">x</choice><choice name="c2" feedbackText="No">y</choice><choice name="c3">z</choice></choiceInput></answer>
     <p name="p">$c1.feedbacks[1]|$c1.feedbacks[2]|$c1.feedbacks[3]|$c2.feedbacks[1]|$c3.feedbacks[1]</p><div name="d">$c1.feedbacks|$c2.feedbacks</div>
-expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: d, shows: "|" }] }
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: d, shows: "|" }], diagnostics: [{ level: info, marks: '$c1.feedbacks[1]' }, { level: info, marks: '$c1.feedbacks[2]' }, { level: info, marks: '$c2.feedbacks[1]' }] }
 steps:
     - { do: choose, name: ci, index: 1, expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }] } }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "Good job!|Good|＿|＿|＿" }, { name: d, shows: "Good job!Good|" }] } }
@@ -1180,4 +1191,11 @@ expectedFailures:
         reason: "the document doesn't load"
         fails:
             - "does not load: Error: Cannot read properties of undefined (reading 'createAttributesObject')"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$c1.feedbacks[1]"'
+            - 'no info at "$c1.feedbacks[2]"'
+            - 'no info at "$c2.feedbacks[1]"'
 ```

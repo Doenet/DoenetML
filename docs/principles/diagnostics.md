@@ -6169,7 +6169,9 @@ interaction doesn't help them, because they wouldn't know which interactions to 
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.2, DIAGNOSTICS-2.6, DIAGNOSTICS-1.3, INTERACTION-1.1.
 
-**Status.** Known violations: #3949 (the JavaScript core: an info comes and goes with the value).
+**Status.** Known violations: #3949 (the JavaScript core: an info comes and goes with the value), #5179,
+#5180, #5181 (the cells core: no info at an action a value could make refuse, or for many of the others a
+reader could cause, and one at an index from a slider that takes only the places of the entries).
 
 **Cases.**
 
