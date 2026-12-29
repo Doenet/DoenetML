@@ -3953,7 +3953,7 @@ expectedFailures:
 name: a target with an index into what has no entries, a missing property with indices, in an updateValue, an extend of one and an animation, is an error at each reference written, and a click changes nothing
 principle: DIAGNOSTICS-2.7
 doenetML: |
-    <graph><point name="P">(1,2)</point></graph><p name="p">$P</p><number name="n">2</number>
+    <graph><point name="P">(1,2)</point></graph><p name="p">$P</p><number name="n">2</number><number name="m">1</number><p name="q">$m</p><updateValue name="free" target="$m" newValue="7"/>
     <updateValue name="u" target="$P.styleDescription[1]" newValue="x"/> <updateValue name="u2" extend="$u"/> <updateValue name="v" target="$P.foo[$n][3]" newValue="x"/> <animateFromSequence target="$P.styleDescription[2]" from="1" to="3" animationOn/>
 expect:
     showsOf: [{ name: p, shows: "(1, 2)" }]
@@ -3964,7 +3964,8 @@ expect:
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
-    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "1" }] } }
+    - { do: click, name: free, expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "7" }] } }
 expectedFailures:
     js:
         ref: "#2674, #3949"
@@ -3978,20 +3979,26 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
             - 'after step 2 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
             - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
             - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
             - 'after step 2 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
             - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
     cells:
         ref: "#5179"
         reason: "an info at the extend once it is clicked"
         fails:
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
             - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
 ```
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before

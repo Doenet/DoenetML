@@ -57,7 +57,9 @@ the forgiveness without hiding the mistake.
 **Status.** Holds; the fallback becomes an error in a later release (#2627). Known violations:
 #2647 (`<collect componentType="$t">` is matched only as the document runs, `<select type="Math">`
 isn't given its spelling, a `<collect>`'s passed-on attribute that no tag has is ignored silently,
-`sortByProp=" x "` isn't trimmed).
+`sortByProp=" x "` isn't trimmed), #5343 (the cells core: the error for a tag or a
+property in another case suggests no name), #5344 (the cells core: some names in another case are
+read with no warning, or taken for another name).
 
 **Cases.**
 
@@ -430,7 +432,8 @@ name follows.
 
 **Related.** NAMES-1.1.
 
-**Status.** Holds.
+**Status.** Holds. Known violations: #5343 and #5344 (the cells core: the error for an all-lowercase
+property suggests no name, and some are read).
 
 **Cases.**
 

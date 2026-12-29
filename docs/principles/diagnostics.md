@@ -1551,7 +1551,8 @@ a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `fr
 `to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
 the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
 attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
-`<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler).
+`<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351
+(the cells core: a tag a `<point>` doesn't take makes the point the error).
 
 **Cases.**
 
@@ -2095,7 +2096,9 @@ type has nothing to change, so its diagnostics are infos.
 component decides in content never made), #1499 (`w0181` past the end of a repeat), #3074 (a
 sampler that samples nothing shows `NaN`, not `＿`), #4033 (the cells a `<conditionalContent>`
 makes in a tabular's `<column>` are a warning, not an info), #4261 and #4270 (no info for a
-`<slider>` whose range or step a value makes blank or impossible).
+`<slider>` whose range or step a value makes blank or impossible), #5341 (the cells core: an index into
+a math that is one number is an error where a reader can change the math), #5379 (the cells core: no
+warning for a circle too small for a point given by a reference).
 
 **Cases.**
 
@@ -2555,8 +2558,8 @@ expect:
         - { level: info, marks: '$l[2]' }
 expectedFailures:
     cells:
-        ref: "#5341"
-        reason: "an error where a reader can change the math"
+        ref: "#5341, #5378"
+        reason: "an error where a reader can change the math, and no diagnostic for a math made from one"
         fails:
             - 'after the load: p shows'
             - 'after the load: no info at "$a[2]"'
@@ -2875,8 +2878,8 @@ expectedFailures:
             - 'after the load: no error at "$m[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$m[2]"'
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5378"
+        reason: "no info at an index into a math made from an input"
         fails:
             - 'after the load: no info at "$i[2]"'
 ```
@@ -3035,8 +3038,8 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$f.d[2]"'
     cells:
-        ref: "#5180"
-        reason: "no info at load where a value could cause it"
+        ref: "#5180, #5378"
+        reason: "no info at load where a value could cause it: a case decides the math, or it is made from another value"
         fails:
             - 'after the load: no info at "$a[2]"'
             - 'after the load: no info at "$b[2]"'
@@ -3102,6 +3105,7 @@ expect:
     showsOf: [{ name: p, shows: "⟦⟧|＿|＿|⟦⟧|⟦⟧|＿" }]
     diagnostics:
         - { level: error, marks: '<updateValue target="$P" newValue="(3,4)"/>' }
+        - { level: info, marks: '<point fixLocation>(<math name="c">5</math>,1)</point>' }
         - { level: error, marks: '$b[2]' }
         - { level: info, marks: '$c[2]' }
         - { level: info, marks: '$d[2]' }
@@ -3110,9 +3114,10 @@ expect:
         - { level: info, marks: '$g[2]' }
 expectedFailures:
     js:
-        ref: "#2674, #4120"
-        reason: "a warning, and a blank, where the DoenetML proves it never gives anything, and no error at the action"
+        ref: "#2674, #4120, #3949"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything, no error at the action, and no info at load where a reader could cause it"
         fails:
+            - 'after the load: no info at "<point fixLocation>(<math name=\"c\">5</math>,1)</point>"'
             - 'after the load: p shows'
             - 'after the load: no error at "$b[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$b[2]"'
@@ -3122,9 +3127,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
             - 'after the load: no error at "<updateValue target=\"$P\" newValue=\"(3,4)\"/>"'
     cells:
-        ref: "#5341"
-        reason: "an error where a reader can change the math"
+        ref: "#5341, #5180"
+        reason: "an error where a reader can change the math, and no info where a reader could leave the point with no position"
         fails:
+            - 'after the load: no info at "<point fixLocation>(<math name=\"c\">5</math>,1)</point>"'
             - 'after the load: p shows'
             - 'after the load: no info at "$c[2]"'
             - 'after the load: unexpected error cells-no-entry at "$c[2]"'
@@ -4136,7 +4142,8 @@ after the case that has it in error is left), #5077, #5080, #5082, #5083 (the ce
 in a point, a function in error evaluated, an index that isn't math after a name in error, and a function
 reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
 cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
-unknown tag inside a list's item stands among the items, or in place of the whole list).
+unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the cells
+core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an item in error).
 
 **Cases.**
 
@@ -4869,24 +4876,6 @@ expectedFailures:
             - 'after the load: p3 shows'
 ```
 
-```yaml case
-name: a group of several, one an input, is read in a text and a math as its content, the input as its value
-principle: LISTS-2.4
-doenetML: |
-    <setup><group name="g"><mathInput name="mi" prefill="7"/> <math>2</math></group></setup><p name="p"><text>$g</text>|<math>$g</math></p>
-expect: { showsOf: [{ name: p, shows: "7 2|7 2" }] }
-steps:
-    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "5 2|5 2" }] } }
-expectedFailures:
-    js:
-        ref: "#5377"
-        reason: "the text leaves the input out, with a warning, and an entry in the input is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected warning doenet-w0107 at "<text>$g</text>"'
-            - 'after step 1 (typeMath): Error: The core refused the action "updateRawValue": Cannot read properties of undefined (reading ''replace'')'
-```
-
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -5072,7 +5061,8 @@ right after an answer's record, `$a.submittedResponses[1]`, is the error box alo
 cells core: a tag made from a reference that is an error by the branch rule is the error box alone).
 #1499: an index past an end that can change is a silent `＿`, with no info. #5057 (the cells core:
 `$vc.hide` and `$vc.hidden` of a `<variantControl>` show `false`, with no error), #5295 (the cells core:
-a collect whose `from` only one option holds is an error).
+a collect whose `from` only one option holds is an error), #5378 (the cells core: an index into a math
+made from a text or a coordinate that is one number is a silent `＿`).
 
 **Cases.**
 
@@ -6399,7 +6389,8 @@ cells core reads as true), #5234 (both cores: more values that are errors now ar
 silent), #5253 (the cells core: an attribute written twice on an unknown tag gives a warning beside
 the tag's error), #5292 (the cells core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>`
 without `symbolicEquality` has no warning), #5293 (the cells core: a `type` that names no
-distribution refuses the sampler).
+distribution refuses the sampler), #5344 (the cells core: a second `name` on a `<division>` whose
+`type` names no division gives a warning beside the tag's error).
 
 **Cases.**
 

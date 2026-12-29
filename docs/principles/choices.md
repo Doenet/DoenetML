@@ -528,7 +528,10 @@ parameter may take: CHOICES-2.6. What "can change by a reader" means is DIAGNOST
 
 **Related.** CHOICES-1.2, CHOICES-2.2, CHOICES-2.6, DIAGNOSTICS-2.2, INTERACTION-1.2.
 
-**Status.** Known violations: #2578.
+**Status.** Known violations: #2578, #5339 (the JavaScript core: a selection that reads the value of a
+repeat over a selection of one value is an error), #5345 (the cells core: no error for some
+parameters that read what a reader can change), #5346 (the cells core: an error where a parameter
+reads the value of a repeat over a written list, or a number a point outside a graph reads).
 
 **Cases.**
 
@@ -880,7 +883,7 @@ expect:
         - { level: error, marks: 'to="$n"' }
         - { level: error, marks: 'numToSelect="$n"' }
 steps:
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿|＿|＿|＿" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: n, shows: "[1]" }, { name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿|＿|＿|＿" }] } }
 expectedFailures:
     js:
         ref: "#3210"
@@ -1725,7 +1728,8 @@ as `selectWeight`, isn't held to this rule. The list of forms may grow.
 
 **Related.** CHOICES-2.1, CHOICES-2.5.
 
-**Status.** Holds.
+**Status.** Holds. Known violation: #5347 (the cells core: `coprime` or `withReplacement` from another
+selection is an error).
 
 **Cases.**
 

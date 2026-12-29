@@ -862,7 +862,11 @@ a wrapper holds is counted as the document runs; a wrapper of one input in a `<s
 linked input), #3015 (the cells core: a bare reference to a group is an error, and an extend of one
 in a math or a number is nothing, in a text or a boolean an error), #3163 (the cells core: a list
 holding a group of several, read where a value is read, and a wrapper of one input in a list or a
-sort, are an error for another reason, at the tag that reads it).
+sort, are an error for another reason, at the tag that reads it), #5338 (both cores:
+a label holding a reference to a group of one input shows the input), #5342 (the cells core: a number
+made from a group of one text or text input is a wrong number), #5350 (the cells core: a group holding
+an input or a conditional gives no value in a text, or the input in a list), #5377 (the JavaScript
+core: a text reading a group of several leaves out an input in it).
 
 **Cases.**
 
@@ -1262,6 +1266,34 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "$h"'
 ```
 
+```yaml case
+name: a group of several, one an input, is read in a text and a math as its content, the input as its value
+principle: LISTS-2.4
+doenetML: |
+    <booleanInput name="b"/><setup><group name="g"><mathInput name="mi" prefill="7"/> <math>2</math></group><group name="g3"><group><mathInput prefill="7"/></group> <math>2</math></group><group name="h"><mathInput prefill="8"/> <conditionalContent condition="$b"><math>3</math></conditionalContent></group></setup><p name="p"><text>$g</text>|<math>$g</math>|<text>$g3</text></p><p name="q"><text>$h</text></p>
+expect: { showsOf: [{ name: p, shows: "7 2|7 2|7 2" }, { name: q, shows: "8" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "8 3" }] } }
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "5 2|5 2|7 2" }] } }
+expectedFailures:
+    js:
+        ref: "#5377"
+        reason: "the text leaves the input out, with a warning, and an entry in the input is refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (setBoolean): q shows'
+            - 'unexpected warning doenet-w0107 at "<text>$g</text>"'
+            - 'unexpected warning doenet-w0107 at "<text>$g3</text>"'
+            - 'after step 2 (typeMath): Error: The core refused the action "updateRawValue": Cannot read properties of undefined (reading ''replace'')'
+    cells:
+        ref: "#5350"
+        reason: "a conditional's math isn't read through a group, with a warning"
+        fails:
+            - 'after the load: q shows'
+            - 'after step 1 (setBoolean): q shows'
+            - 'unexpected warning doenet-w0203 at "$h"'
+```
+
 ### REFERENCES-1.11: an input you write is shown where you write it
 
 **Rule.** An input written as a tag is an input, shown where it is written, never a value. So it may
@@ -1305,7 +1337,9 @@ an input read as a number; the error says where it belongs.
 **Related.** REFERENCES-1.3, LISTS-2.5, COPIES-1.1, DIAGNOSTICS-1.1, TYPES-2.5.
 
 **Status.** Known violations: #2857 (the JavaScript core: an input written as an item of a list
-shows its error box in the item's place, not `＿` with the box after the list).
+shows its error box in the item's place, not `＿` with the box after the list), #5340 (the cells
+core: an input written in a link, a label, a choice, an award or a wrapper has no error, or another
+one).
 
 **Cases.**
 
@@ -1697,7 +1731,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5340"
-        reason: "another error, at the whole tag"
+        reason: "another error, at the whole tag, which a copy with no input in it has too"
         fails:
             - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<textInput/>"'

@@ -846,7 +846,8 @@ name made for each entry, which no list of a tag's properties shows.
 
 **Related.** PROPERTIES-1.1, PROPERTIES-1.3, NAMES-1.3.
 
-**Status.** Known violation: #3446 (an entry name is read with no warning). Open: whether entry
+**Status.** Known violations: #3446 (an entry name is read with no warning), #5343 (the cells core:
+the error for one in another case suggests no name). Open: whether entry
 names become errors (#3284).
 
 **Cases.**

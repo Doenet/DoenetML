@@ -118,7 +118,8 @@ boolean input bound to a type mix); #3613 (the cells core: a text input bound to
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
 following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
 input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no
-warning for an input bound to the radius of a circle that can never have one).
+warning for an input bound to the radius of a circle that can never have one); #5337 (both cores: an entry in a text input bound to
+a math's `format` stays, with no warning at the input).
 
 **Cases.**
 
