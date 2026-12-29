@@ -2582,31 +2582,6 @@ steps:
     - { do: drag, name: h1.g.P, to: [3, 5], expect: { renders: { h2.g3.c: { center: [3, 5] }, h3.h2.g4.s: { endpoints: [[0, 0], [3, 5]] }, h3.g5.P: { coords: [3, 5] }, h3.g5.c: { center: [3, 5] } } } }
     - { do: drag, name: h1.g2.v, part: head, to: [5, 1], expect: { renders: { h3.h2.g4.v: { tail: [0, 0], head: [5, 1] }, h3.g5.w: { tail: [0, 0], head: [5, 1] } } } }
     - { do: drag, name: h1.g3.d, to: [-6, 2], expect: { renders: { h2.g4.s: { endpoints: [[-6, 2], [3, 5]] }, h3.g5.d: { center: [-6, 2] }, h3.g5.w: { tail: [-6, 2], head: [5, 1] } } } }
-expectedFailures:
-    cells:
-        ref: "#4897"
-        reason: "content written on an extend of what an extend made is refused"
-        fails:
-            - 'after the load: renders h3.h2.g4.s: it does not resolve (notFound)'
-            - 'after the load: renders h3.g5.P: it does not resolve (notFound)'
-            - 'after the load: renders h3.g5.c: it does not resolve (notFound)'
-            - 'after the load: renders h3.g5.w: it does not resolve (notFound)'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
-            - 'after the load: unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
-            - 'after step 1 (drag): renders h3.h2.g4.s: it does not resolve (notFound)'
-            - 'after step 1 (drag): renders h3.g5.P: it does not resolve (notFound)'
-            - 'after step 1 (drag): renders h3.g5.c: it does not resolve (notFound)'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
-            - 'after step 2 (drag): renders h3.h2.g4.v: it does not resolve (notFound)'
-            - 'after step 2 (drag): renders h3.g5.w: it does not resolve (notFound)'
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
-            - 'after step 2 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
-            - 'after step 3 (drag): renders h2.g4.s: it does not resolve (notFound)'
-            - 'after step 3 (drag): renders h3.g5.d: it does not resolve (notFound)'
-            - 'after step 3 (drag): renders h3.g5.w: it does not resolve (notFound)'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<graph name=\"g4\" extend=\"$g3\"><lineSegment name=\"s\" endpoints=\"$g4.d.center $g.P\"/></graph>"'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<graph name=\"g5\" extend=\"$h2.g4\"><vector name=\"w\" tail=\"$g5.s.endpoints[1]\" head=\"$h3.v.head\"/></graph>"'
 ```
 
 ```yaml case

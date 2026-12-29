@@ -1629,11 +1629,16 @@ impl<'a> Planning<'a> {
     /// copied paragraph), which is read through to what it was cloned from,
     /// so the copy holds a value of its own (COPIES-1.1, #4438).
     fn copied_referent(&mut self, t: TemplateId, copy: CopyKind, p: RefId) -> Option<Referent> {
-        self.extend_referent(t, p).or_else(|| {
-            let r = (self.rd.plan_elem_target(&self.ar, t, p)).filter(|_| copy.unlinked())?;
-            let ((wt, w), _) = self.clones.origin(t, r)?;
-            (self.rd.own_row(wt, w).node != NodeId::NONE).then_some(Referent::Here(r))
-        })
+        self.extend_referent(t, p)
+            .or_else(|| copy.unlinked().then(|| self.clone_referent(t, p)).flatten())
+    }
+
+    /// The clone in a copied container that reference `p` of template `t`
+    /// names, where it was cloned from an element the author wrote.
+    fn clone_referent(&self, t: TemplateId, p: RefId) -> Option<Referent> {
+        let r = self.rd.plan_elem_target(&self.ar, t, p)?;
+        let ((wt, w), _) = self.clones.origin(t, r)?;
+        (self.rd.own_row(wt, w).node != NodeId::NONE).then_some(Referent::Here(r))
     }
 
     /// What copy `e` copies, where that is a clone in this template
@@ -2028,7 +2033,13 @@ impl<'a> Planning<'a> {
         let mut holds = None;
         let (record, referent, inherited) = match extend {
             Some(p) => {
-                let r = self.copied_referent(t, copy, p).ok_or_else(|| {
+                // An extend with children or attributes of its own of a
+                // clone (`<p extend="$a">B</p>` in an extend of the group
+                // holding `a`) takes the clone's, as a copy of it does
+                // (#4897).
+                let r = (self.copied_referent(t, copy, p))
+                    .or_else(|| self.clone_referent(t, p))
+                    .ok_or_else(|| {
                     Error::Unsupported(format!(
                         "attributes or children on an extend of '${}', which names no element; a bare extend of it works",
                         self.ar.ref_display(self.rd.dast, p)
