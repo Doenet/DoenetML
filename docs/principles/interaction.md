@@ -9998,9 +9998,9 @@ outside it isn't. That is so for every tag with a threshold of attraction:
   angle between a side of a rigid object being turned and what it lines up with;
 - `<cobwebPolyline>`: `attractThreshold`, 0.5 by default, from a vertex to where it belongs.
 
-With a threshold of 0 only an object exactly in place is attracted, and it is: its
-`constraintUsed` is `true`. A grid whose thresholds are half its spacing attracts a point wherever it
-is.
+With a threshold of 0 only an object exactly in place is attracted, and it is: a point with such
+an attraction written in it has a `constraintUsed` of `true`. A grid whose thresholds are half its
+spacing attracts a point wherever it is.
 
 An error of floating-point arithmetic doesn't decide it: 3.2 is within 0.2 of 3, though the
 difference worked out is 0.2000000000000002.
@@ -10242,6 +10242,58 @@ expectedFailures:
 ```
 
 ```yaml case
+name: with a threshold of 0, a stickyGroup moves nothing that isn't in place
+doenetML: |
+    <graph><stickyGroup threshold="0"><point name="A">(3,0)</point><lineSegment name="s" endpoints="(0,3) (4,3)"/><point name="B">(-5,-5)</point></stickyGroup></graph>
+    <p name="p">$B</p>
+expect:
+    showsOf: [{ name: p, shows: "(-5,-5)" }]
+steps:
+    - { do: drag, name: B, to: [3.125, 0], expect: { showsOf: [{ name: p, shows: "(3.13,0)" }] } }
+    - { do: drag, name: B, to: [3, 0], expect: { showsOf: [{ name: p, shows: "(3,0)" }] } }
+    - { do: drag, name: B, to: [2, 3.125], expect: { showsOf: [{ name: p, shows: "(2,3.13)" }] } }
+```
+
+```yaml case
+name: with relativeToGraphScales the threshold of a stickyGroup is a fraction of the graph's width and height
+doenetML: |
+    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><point name="A">(1,0)</point><point name="B">(-3,-5)</point></stickyGroup></graph>
+    <p name="p">$B</p>
+expect:
+    showsOf: [{ name: p, shows: "(-3,-5)" }]
+steps:
+    - { do: drag, name: B, to: [1, 1.75], expect: { showsOf: [{ name: p, shows: "(1,0)" }] } }
+    - { do: drag, name: B, to: [1, 2.25], expect: { showsOf: [{ name: p, shows: "(1,2.25)" }] } }
+    - { do: drag, name: B, to: [1.875, 0], expect: { showsOf: [{ name: p, shows: "(1,0)" }] } }
+    - { do: drag, name: B, to: [2.125, 0], expect: { showsOf: [{ name: p, shows: "(2.13,0)" }] } }
+```
+
+```yaml case
+name: with relativeToGraphScales a stickyGroup attracts a point exactly at the threshold
+doenetML: |
+    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><stickyGroup threshold="0.125" relativeToGraphScales><point name="A">(1,0)</point><point name="B">(-3,-5)</point></stickyGroup></graph>
+    <p name="p">$B</p>
+expect:
+    showsOf: [{ name: p, shows: "(-3,-5)" }]
+steps:
+    - { do: drag, name: B, to: [1, 2], expect: { showsOf: [{ name: p, shows: "(1,0)" }] } }
+    - { do: drag, name: B, to: [2, 0], expect: { showsOf: [{ name: p, shows: "(1,0)" }] } }
+expectedFailures:
+    js:
+        ref: "#5603"
+        reason: "it isn't attracted at exactly the threshold"
+        fails:
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+    cells:
+        ref: "#5603"
+        reason: "it isn't attracted at exactly the threshold"
+        fails:
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+```
+
+```yaml case
 name: a point in a stickyGroup is attracted to a polygon's side inside the threshold, and not outside it
 doenetML: |
     <graph><stickyGroup threshold="0.25"><polygon name="Q" vertices="(0,0) (4,0) (4,4) (0,4)"/><point name="B">(-5,-5)</point></stickyGroup></graph>
@@ -10439,17 +10491,6 @@ steps:
 ```
 
 ```yaml case
-name: a rigid polygon in a stickyGroup is turned to an axis exactly angleThreshold off
-doenetML: |
-    <graph><stickyGroup angleThreshold="0.6435011087932844"><polygon name="R" rigid vertices="(-5,-5) (5,-5) (5,5) (-5,5)"/></stickyGroup></graph>
-    <p name="p">$R.vertices</p>
-expect:
-    showsOf: [{ name: p, shows: "(-5,-5), (5,-5), (5,5), (-5,5)" }]
-steps:
-    - { do: drag, name: R, part: 2, to: [7, -1], expect: { showsOf: [{ name: p, shows: "(-5,-5), (5,-5), (5,5), (-5,5)" }] } }
-```
-
-```yaml case
 name: a vertex of a cobwebPolyline is attracted inside its threshold and exactly at it, not outside
 doenetML: |
     <setup><function name="f">x/2</function></setup>
@@ -10569,6 +10610,55 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an error of floating-point arithmetic keeps no side and no segment of a stickyGroup from a threshold it is exactly at
+doenetML: |
+    <graph><stickyGroup threshold="0.2"><lineSegment name="s" endpoints="(0,3) (10,3)"/><polygon name="R" vertices="(1,8) (3,8) (3,10) (1,10)"/><lineSegment name="t" endpoints="(6,6) (8,6)"/></stickyGroup></graph>
+    <p name="p">$R.vertices</p>
+    <p name="q">$t.endpoints</p>
+expect:
+    showsOf: [{ name: p, shows: "(1,8), (3,8), (3,10), (1,10)" }, { name: q, shows: "(6,6), (8,6)" }]
+steps:
+    - { do: drag, name: R, to: [[1, 3.2], [3, 3.2], [3, 5.2], [1, 5.2]], expect: { showsOf: [{ name: p, shows: "(1,3), (3,3), (3,5), (1,5)" }] } }
+    - { do: drag, name: t, to: [[6, 3.2], [8, 3.2]], expect: { showsOf: [{ name: q, shows: "(6,3), (8,3)" }] } }
+    - { do: drag, name: t, to: [[6, 3.21], [8, 3.21]], expect: { showsOf: [{ name: q, shows: "(6,3.21), (8,3.21)" }] } }
+expectedFailures:
+    js:
+        ref: "#5604"
+        reason: "an error of floating-point arithmetic keeps it out"
+        fails:
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): q shows"
+    cells:
+        ref: "#5604"
+        reason: "an error of floating-point arithmetic keeps it out"
+        fails:
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): q shows"
+```
+
+```yaml case
+name: an error of floating-point arithmetic keeps no rigid polygon in a stickyGroup from an axis angleThreshold off
+doenetML: |
+    <graph><stickyGroup angleThreshold="0.24870998909352288"><polygon name="R" rigid vertices="(-65,-65) (65,-65) (65,65) (-65,65)"/></stickyGroup></graph>
+    <p name="p">$R.vertices</p>
+expect:
+    showsOf: [{ name: p, shows: "(-65,-65), (65,-65), (65,65), (-65,65)" }]
+steps:
+    - { do: drag, name: R, part: 2, to: [79, 47], expect: { showsOf: [{ name: p, shows: "(65,-65), (65,65), (-65,65), (-65,-65)" }] } }
+expectedFailures:
+    js:
+        ref: "#5604"
+        reason: "an error of floating-point arithmetic keeps it out"
+        fails:
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#5604"
+        reason: "an error of floating-point arithmetic keeps it out"
+        fails:
+            - "after step 1 (drag): p shows"
+```
+
+```yaml case
 name: an error of floating-point arithmetic keeps no vertex of a cobwebPolyline from a threshold it is exactly at
 doenetML: |
     <setup><function name="f">x/2</function></setup>
@@ -10659,8 +10749,8 @@ doenetML: |
     <graph>
       <point name="A">(1.125,2)<attractToGrid xThreshold="-0.25"/></point>
       <point name="B">(1.25,2)<attractToGrid xThreshold="-0.25"/></point>
-      <point name="C">(1,2.125)<attractToGrid yThreshold="-0.25"/></point>
-      <point name="D">(1,2,3.125)<attractToGrid zThreshold="-0.25"/></point>
+      <point name="C">(1,2.125)<attractToGrid yThreshold="-0.0625"/></point>
+      <point name="D">(1,2,3.125)<attractToGrid zThreshold="-0.0625"/></point>
     </graph>
     <p name="p">$A $A.constraintUsed | $B $B.constraintUsed | $C $C.constraintUsed | $D $D.constraintUsed</p>
 expect:
@@ -10668,8 +10758,8 @@ expect:
     diagnostics:
         - { level: error, marks: 'xThreshold="-0.25"' }
         - { level: error, marks: 'xThreshold="-0.25"' }
-        - { level: error, marks: 'yThreshold="-0.25"' }
-        - { level: error, marks: 'zThreshold="-0.25"' }
+        - { level: error, marks: 'yThreshold="-0.0625"' }
+        - { level: error, marks: 'zThreshold="-0.0625"' }
 expectedFailures:
     js:
         ref: "#5605"
@@ -10677,30 +10767,30 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "xThreshold=\"-0.25\""'
-            - 'after the load: no error at "yThreshold=\"-0.25\""'
-            - 'after the load: no error at "zThreshold=\"-0.25\""'
+            - 'after the load: no error at "yThreshold=\"-0.0625\""'
+            - 'after the load: no error at "zThreshold=\"-0.0625\""'
     cells:
         ref: "#5605"
         reason: "no error, and the threshold isn't read as not written"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "xThreshold=\"-0.25\""'
-            - 'after the load: no error at "yThreshold=\"-0.25\""'
-            - 'after the load: no error at "zThreshold=\"-0.25\""'
+            - 'after the load: no error at "yThreshold=\"-0.0625\""'
+            - 'after the load: no error at "zThreshold=\"-0.0625\""'
 ```
 
 ```yaml case
 name: a negative threshold of an attractToAngles is an error at it, read as not written
 doenetML: |
     <graph>
-      <point name="A">(3,0.125)<attractToAngles threshold="-0.25">0</attractToAngles></point>
+      <point name="A">(3,0.125)<attractToAngles threshold="-0.0625">0</attractToAngles></point>
       <point name="B">(3,0.5)<attractToAngles threshold="-0.25">0</attractToAngles></point>
     </graph>
     <p name="p">$A $A.constraintUsed | $B $B.constraintUsed</p>
 expect:
     showsOf: [{ name: p, shows: "(3,0) true | (3,0.5) false" }]
     diagnostics:
-        - { level: error, marks: 'threshold="-0.25"' }
+        - { level: error, marks: 'threshold="-0.0625"' }
         - { level: error, marks: 'threshold="-0.25"' }
 expectedFailures:
     js:
@@ -10708,12 +10798,14 @@ expectedFailures:
         reason: "no error, and the threshold isn't read as not written"
         fails:
             - "after the load: p shows"
+            - 'after the load: no error at "threshold=\"-0.0625\""'
             - 'after the load: no error at "threshold=\"-0.25\""'
     cells:
         ref: "#5605"
         reason: "no error, and the threshold isn't read as not written"
         fails:
             - "after the load: p shows"
+            - 'after the load: no error at "threshold=\"-0.0625\""'
             - 'after the load: no error at "threshold=\"-0.25\""'
 ```
 
@@ -10872,7 +10964,7 @@ expect:
     diagnostics:
         - { level: info, marks: 'xThreshold="$n"' }
 steps:
-    - { do: typeMath, name: n, value: "-0.25", expect: { showsOf: [{ name: p, shows: "(1,2) true" }] } }
+    - { do: typeMath, name: n, value: "-0.0625", expect: { showsOf: [{ name: p, shows: "(1,2) true" }] } }
     - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "(1.13,2) false" }] } }
 expectedFailures:
     js:
@@ -10902,7 +10994,7 @@ expect:
     diagnostics:
         - { level: info, marks: 'threshold="$n"' }
 steps:
-    - { do: typeMath, name: n, value: "-0.25", expect: { showsOf: [{ name: p, shows: "(3,0) true" }] } }
+    - { do: typeMath, name: n, value: "-0.0625", expect: { showsOf: [{ name: p, shows: "(3,0) true" }] } }
     - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "(3,0.125) false" }] } }
 expectedFailures:
     js:
