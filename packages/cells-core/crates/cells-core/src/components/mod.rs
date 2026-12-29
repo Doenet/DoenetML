@@ -3725,7 +3725,9 @@ mod tests {
         // that takes a fixed count, is an info at load (#5179).
         // `position_reads_an_input`: a position in an element's content a
         // reader enters is an info at load (DIAGNOSTICS-2.9, #5180).
-        const PLAN_CTX_METHODS: usize = 339;
+        // `with_sequence`: a point constrained to a curve through points
+        // reads its control vectors, which no reference names (#5258).
+        const PLAN_CTX_METHODS: usize = 341;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

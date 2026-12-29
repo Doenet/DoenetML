@@ -241,6 +241,20 @@ pub enum SymKind {
         /// Whether its parameter is the second coordinate.
         flipped: bool,
     },
+    /// The point of a parametric curve nearest (input 0, input 1),
+    /// distances measured in the scales of inputs 2 and 3, its parameter
+    /// from input 4 to input 5: its x and y. Inputs 6.. are its two
+    /// coordinates' functions (`D`, then one piece, each). Where it has no
+    /// point there, where it was asked to be.
+    NearestOnCurve,
+    /// The point of a `<curve>`'s Bézier spline nearest (input 0, input
+    /// 1), distances measured in the scales of inputs 2 and 3, its
+    /// parameter from input 4 to input 5: its x and y. Inputs 6.. are the
+    /// spline as [`Self::SampleBezier`] with `ends` reads it.
+    NearestOnSpline {
+        /// The uniform spline instead of the centripetal one.
+        uniform: bool,
+    },
     /// Inputs 2.. a function (`D`, then pieces) at `SAMPLES` evenly spaced
     /// x from input 0 to input 1: its curve.
     SampleFunction,
@@ -1852,7 +1866,10 @@ impl SymKind {
             SymKind::IterateFunction { n } => 1 + n as usize,
             SymKind::IntervalEnds { vars, .. } => 4 * vars as usize,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
-            SymKind::ParseLength | SymKind::OnFunction { .. } => 2,
+            SymKind::ParseLength
+            | SymKind::OnFunction { .. }
+            | SymKind::NearestOnCurve
+            | SymKind::NearestOnSpline { .. } => 2,
             SymKind::MatchPattern => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { pieces, .. } => {
@@ -2446,8 +2463,10 @@ impl OpSpec {
                 | SymKind::OnFunction { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
+                | SymKind::NearestOnSpline { .. }
                 | SymKind::BezierEnds { .. },
             ) => usize::MAX,
+            OpSpec::Sym(SymKind::NearestOnCurve) => 6 + 2 * (DOMAIN_CELLS + PIECE_CELLS),
             OpSpec::Sym(
                 SymKind::DerivativeBy
                 | SymKind::Subset { .. }
@@ -2598,6 +2617,9 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },
             ) => n >= 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS),
+            OpSpec::Sym(SymKind::NearestOnSpline { .. }) => {
+                n >= 13 && (n - 13).is_multiple_of(BEZIER_POINT_CELLS)
+            }
             OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierEnds { .. }) => {
                 n >= 7 && (n - 7).is_multiple_of(BEZIER_POINT_CELLS)
             }
@@ -2792,6 +2814,8 @@ mod arity {
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::OnFunction { flipped: false }),
+            OpSpec::Sym(SymKind::NearestOnCurve),
+            OpSpec::Sym(SymKind::NearestOnSpline { uniform: false }),
             OpSpec::Sym(SymKind::SampleFunction),
             OpSpec::Sym(SymKind::DerivativeBy),
             OpSpec::Sym(SymKind::SampleBezier {
@@ -3279,6 +3303,8 @@ mod arity {
                     SymKind::CoordEntry => 161,
                     SymKind::CoordCount => 162,
                     SymKind::NearestAlong { .. } => 150,
+                    SymKind::NearestOnCurve => 167,
+                    SymKind::NearestOnSpline { .. } => 168,
                     SymKind::PackLists { .. } => 151,
                     SymKind::TextListJoin { .. } => 153,
                 }
@@ -3287,7 +3313,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 195;
+    const N_TAGS: usize = 197;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3355,6 +3381,8 @@ mod arity {
                 OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
                     6 + DOMAIN_CELLS + PIECE_CELLS
                 }
+                OpSpec::Sym(SymKind::NearestOnCurve) => 6 + 2 * (DOMAIN_CELLS + PIECE_CELLS),
+                OpSpec::Sym(SymKind::NearestOnSpline { .. }) => 13 + 2 * BEZIER_POINT_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(
                     SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },

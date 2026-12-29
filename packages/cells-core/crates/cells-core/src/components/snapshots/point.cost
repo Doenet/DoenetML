@@ -48,9 +48,9 @@ attracted to a function's graph, then to a point on it (CORE-REQUESTS row 228): 
 a function's graph among a constraint's targets, and after another constraint: cells 260 · essential 9 · constant 27 · instrs 12 · components 6
 riding a curve, a point stays in its function's domain: cells 240 · essential 6 · constant 24 · instrs 9 · components 4
 a circle's center and a line's point in a point's arithmetic: cells 54 · essential 16 · constant 26 · instrs 11 · components 10
-refused: constrained to a parametric curve: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
-refused: constrained to a parametric curve given by a function: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
-refused: constrained to a curve through points: cells 449 · essential 10 · constant 23 · instrs 12 · components 4
+constrained to a parametric curve, at its nearest point: cells 847 · essential 8 · constant 829 · instrs 4 · components 6
+constrained to a curve through points, at its nearest point: cells 456 · essential 10 · constant 25 · instrs 14 · components 4
+refused: constrained to a copy of a curve that writes its shape anew: cells 261 · essential 10 · constant 27 · instrs 18 · components 5
 four coordinates: cells 31 · essential 12 · constant 19 · instrs 0 · components 4
 refused: five coordinates: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
 attracted to a line: projected onto it only when near it: cells 43 · essential 12 · constant 25 · instrs 2 · components 5

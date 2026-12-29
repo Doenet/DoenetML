@@ -825,19 +825,24 @@ fn vector(toks: &[Token]) -> Result<[Source; 2]> {
 
 /// What a `<constrainTo>` naming a curve of record `record` makes of it
 /// (ADR 0087): its function's graph, ridden, when it is the graph of one
-/// function; a parametric curve or a spline is refused. Told from what the
-/// author wrote, as the planner tells it: through points make a spline,
-/// two coordinates a parametric curve.
+/// function; else its nearest point, of a parametric curve or a spline
+/// (#5258). Told from what the author wrote, as the planner tells it:
+/// through points make a spline, two coordinates a parametric curve.
 pub(crate) fn constrain_target(
     ctx: &mut PlanCtx<'_, '_>,
     record: &Record,
 ) -> Result<ConstrainTarget> {
     let attrs = Attrs::of(record);
     if !attrs.through.is_empty() {
-        return Err(Error::Unsupported(
-            "constrainTo a <curve> through points (a Bézier spline): only a function's graph"
-                .into(),
-        ));
+        let uniform = match attrs.splineForm.as_deref().map(str::trim) {
+            None | Some("centripetal") => false,
+            Some("uniform") => true,
+            Some(other) => return Err(Error::Unsupported(format!("splineForm=\"{other}\""))),
+        };
+        return Ok(ConstrainTarget::Spline {
+            n: attrs.through.len(),
+            uniform,
+        });
     }
     let mut n = 0;
     let mut count = |ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]| -> Result<()> {
@@ -862,9 +867,7 @@ pub(crate) fn constrain_target(
             // Drawn `x = f(y)`, it is ridden so (ADR 0092).
             flipped: attrs.flipFunction == Some(Some(true)),
         }),
-        2 => Err(Error::Unsupported(
-            "constrainTo a parametric <curve>: only a function's graph".into(),
-        )),
+        2 => Ok(ConstrainTarget::Parametric),
         _ => Err(Error::Unsupported(
             "constrainTo a <curve> that is not one function's graph".into(),
         )),

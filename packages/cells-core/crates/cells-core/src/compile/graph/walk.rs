@@ -1790,6 +1790,18 @@ impl<'c> Stamp<'c> {
                 })
                 .collect();
         }
+        // A sequence of points (a curve's control vectors): each entry's
+        // two cells in turn.
+        if let Some(PropSel::At(PropAt::Sequence(i))) = sel {
+            let shape = self.shape(c);
+            if shape.sequence_width(i) == 2 {
+                let slots: Vec<usize> = shape.sequence_slots(self.n_public(c), i).collect();
+                return slots
+                    .chunks_exact(2)
+                    .map(|xy| [Some(self.slot(c, xy[0])), Some(self.slot(c, xy[1]))])
+                    .collect();
+            }
+        }
         if sel != Some(PropSel::TableList) {
             self.fail(Error::UnknownProp {
                 name: self.comp_label(c),

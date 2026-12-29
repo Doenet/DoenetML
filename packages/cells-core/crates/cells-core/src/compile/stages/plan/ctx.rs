@@ -2876,6 +2876,29 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_with_prop(&mut self.p.ar, self.t, p, prop)
     }
 
+    /// The named sequence `name` of the element `p` names, of type `ty`,
+    /// one no reference names (a curve's `previousControls`): read by its
+    /// position. None where `p` names a prop, or `ty` has no such
+    /// sequence.
+    pub(crate) fn with_sequence(
+        &mut self,
+        p: RefId,
+        ty: ComponentType,
+        name: &'static str,
+    ) -> Option<RefId> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let at = ty.shape().sequence_position(name)?;
+        plan.prop = Some(RefProp::of(
+            ty,
+            crate::components::PropSel::At(crate::components::PropAt::Sequence(at)),
+        ));
+        plan.display = RefDisplay::Prop(Box::new(plan.display), name);
+        Some(self.p.ar.push_ref(plan))
+    }
+
     /// [`with_prop`](Self::with_prop) for a prop of the element `p` names,
     /// of type `ty`, that may be private, which no reference names: read
     /// by its position. None where `p` names a prop, or `ty` has no
@@ -3219,9 +3242,38 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(declared);
         };
         // Decided by what the element is (ADR 0087), from its record.
-        let (_, record) = self
-            .target_record(p)?
-            .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
+        let Some((mut rt, mut re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+            return Err(Error::Unsupported(format!(
+                "constrainTo a <{}>",
+                target.tag()
+            )));
+        };
+        // A copy written with nothing of its own (`<curve extend="$c"
+        // nearestPointAsCurve/>` in the constraint, #5258) is what it
+        // copies; one writing its shape anew is refused.
+        for _ in 0..32 {
+            let el = self.p.rd.own_row(rt, re);
+            let Some(q) = el.extend else { break };
+            let d = self.p.rd.dast;
+            let node = el.node;
+            let writes = node != NodeId::NONE
+                && (d.children(node).iter().any(|&k| {
+                    d.kind(k) != crate::dast::NodeKind::Text || !d.str(k).trim().is_empty()
+                }) || EXTEND_SHAPE_ATTRS
+                    .iter()
+                    .any(|a| d.attr_peek(node, a).is_some()));
+            if writes {
+                return Err(Error::Unsupported(format!(
+                    "constrainTo a <{}> that copies another and writes more of its shape",
+                    target.tag()
+                )));
+            }
+            let Some(source) = self.p.rd.static_target(&self.p.ar, rt, q) else {
+                break;
+            };
+            (rt, re) = source;
+        }
+        let record = self.p.parsed.record(rt, re)?;
         (decide.0)(self, &record)
     }
 
@@ -9655,4 +9707,15 @@ const READER_SET: &[&str] = &[
     "selectedValues",
     "selectedIndex",
     "selectedIndices",
+];
+
+/// The attributes that change what shape a copy is: a copy writing one is
+/// no constraint target as its referent is.
+const EXTEND_SHAPE_ATTRS: [&str; 6] = [
+    "through",
+    "flipFunction",
+    "splineForm",
+    "variable",
+    "parMin",
+    "parMax",
 ];

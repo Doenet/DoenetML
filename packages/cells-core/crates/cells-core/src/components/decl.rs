@@ -548,6 +548,19 @@ pub enum ConstrainTarget {
         /// Whether the functions are of `y`, drawn `x = f(y)`.
         flipped: bool,
     },
+    /// The point is held at the point of a parametric curve nearest what it
+    /// was asked (a `<curve>` of two coordinates' functions, #5258): its
+    /// props `parMin`, `parMax` and its two functions' (ADR 0092).
+    Parametric,
+    /// The point is held at the point of a `<curve>`'s Bézier spline
+    /// nearest what it was asked (#5258): its `n` through points and their
+    /// control vectors, past an end where it is extrapolated.
+    Spline {
+        /// How many through points it has, as written.
+        n: usize,
+        /// The uniform spline instead of the centripetal one.
+        uniform: bool,
+    },
     /// Decided per element, by what its record says it is (ADR 0087): a
     /// `<curve>` that is a function's graph is ridden as the function, a
     /// parametric or Bézier one refused. The function returns the target

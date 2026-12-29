@@ -3016,6 +3016,19 @@ impl<'c> Builder<'c> {
                 .collect();
             return Ok(items);
         }
+        // A sequence of points (a curve's control vectors): each entry's
+        // two cells in turn.
+        if let Some(PropSel::At(PropAt::Sequence(i))) = sel {
+            let shape = self.components.shape(comp);
+            if shape.sequence_width(i) == 2 {
+                let n = self.slots().n_public(comp);
+                let slots: Vec<usize> = shape.sequence_slots(n, i).collect();
+                return Ok(slots
+                    .chunks_exact(2)
+                    .map(|xy| [self.slot(comp, xy[0]), self.slot(comp, xy[1])])
+                    .collect());
+            }
+        }
         if sel != Some(PropSel::TableList) {
             return Err(Error::UnknownProp {
                 name: self.slots().comp_label(comp),

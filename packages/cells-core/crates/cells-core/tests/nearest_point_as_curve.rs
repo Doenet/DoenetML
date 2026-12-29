@@ -70,3 +70,55 @@ fn a_point_rides_a_piecewise_function() {
     near(&doc, "E", 3.5, 9.0);
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
+
+fn near_to(doc: &cells_core::Document, name: &str, x: f64, y: f64, tol: f64) {
+    let at = (v(doc, name, "x"), v(doc, name, "y"));
+    assert!(
+        (at.0 - x).abs() < tol && (at.1 - y).abs() < tol,
+        "{name} is at {at:?}, not ({x}, {y})"
+    );
+}
+
+/// A point constrained to a parametric curve goes to its nearest point,
+/// over its parameter from `parMin` to `parMax`, as the current core's
+/// (#5258): `(t^2, t)` nearest (5, 2) at `t` where `4t^3 - 18t - 4 = 0`.
+#[test]
+fn a_point_goes_to_the_nearest_point_of_a_parametric_curve() {
+    let mut doc = load(
+        r#"<graph><shortDescription>g</shortDescription>
+             <curve name="c" variable="t">(t^2,t)</curve>
+             <curve name="d" parMin="-1" parMax="1"><function variables="s">s^3</function><function variables="s">sin(2s)</function></curve>
+             <point name="P" x="5" y="2"><constrainTo>$c</constrainTo></point>
+             <point name="Q" x="7" y="1"><constrainTo>$d</constrainTo></point></graph>"#,
+    )
+    .unwrap();
+    near_to(&doc, "P", 4.9493, 2.2247, 1e-3);
+    // Held at the end of its range.
+    // sin 2.
+    near_to(&doc, "Q", 1.0, 0.909_297_426_825_681_7, 1e-6);
+    move_point(&mut doc, "P", -3.0, 0.0);
+    near_to(&doc, "P", 0.0, 0.0, 1e-6);
+}
+
+/// A point constrained to a curve through points goes to the nearest
+/// point of its spline, past its last point where it is extrapolated
+/// (#5258); one constrained to a copy written in the constraint, to the
+/// copy's.
+#[test]
+fn a_point_goes_to_the_nearest_point_of_a_spline_and_of_a_copy() {
+    let mut doc = load(
+        r#"<graph><shortDescription>g</shortDescription>
+             <curve name="c" through="(-6,0) (0,0) (6,3)" splineTension="0"/>
+             <curve name="d" through="(0,0) (1,1)" extrapolateForward><bezierControls>(-0.2,-0.2) (-0.2,-0.2)</bezierControls></curve>
+             <curve name="e" flipFunction><function variables="u">u^4-5u^2</function></curve>
+             <point name="P" x="-3" y="4"><constrainTo>$c</constrainTo></point>
+             <point name="R" x="8" y="6"><constrainTo>$d</constrainTo></point>
+             <point name="S" x="5" y="3"><constrainTo><curve extend="$e" nearestPointAsCurve/></constrainTo></point></graph>"#,
+    )
+    .unwrap();
+    near_to(&doc, "P", -3.0, 0.0, 1e-6);
+    near_to(&doc, "R", 7.0, 7.0, 1e-6);
+    near_to(&doc, "S", 5.02, 2.42, 1e-2);
+    move_point(&mut doc, "P", 3.0, 4.0);
+    near_to(&doc, "P", 4.0, 2.0, 1e-6);
+}
