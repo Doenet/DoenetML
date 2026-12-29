@@ -116,6 +116,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Bound to a `<math>` the build lowers to numbers (`$n+1`): that math as
     // written, which an entry is written through (INTERACTION-1.3).
     let mut lowered = None;
+    // Bound to a point: the tuple of its coordinates, inside math.
+    let mut point = None;
     let mut written = None;
     let value: Wire = match (&attrs.children.value, &attrs.bindValueTo) {
         _ if element => {
@@ -129,9 +131,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
             let p = *p;
             lowered = lowered_text(ctx, p)?;
-            match lowered {
-                Some(_) => Wire::absent(),
-                None => bound_value(ctx, p)?,
+            point = point_math(ctx, p)?;
+            match (&lowered, &point) {
+                (None, None) => bound_value(ctx, p)?,
+                _ => Wire::absent(),
             }
         }
         // Given by its prefill where one is written, so an extend writing
@@ -216,6 +219,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     if let Some((spec, math, mut args)) = lowered {
         args[0] = Arg::Own(wiring.hidden(math));
+        wiring.replace(at.value, Source::op(spec, args));
+    }
+    // A point's text, as a math's, which an entry is read back into as
+    // math: a tuple of its dimension writes each coordinate, anything else
+    // is refused and the point kept (COPIES-1.10, #4979; ADR 0076 §4,
+    // amended).
+    if let Some(tuple) = point {
+        let tuple = Arg::Own(wiring.hidden(tuple));
+        let mut args = vec![tuple, tuple];
+        args.extend(
+            (2..crate::components::derived::MATH_SHOWN.len()).map(|_| Arg::Const(NO_VALUE)),
+        );
+        let spec = OpSpec::Sym(crate::program::SymKind::MathText {
+            latex: false,
+            number: false,
+            rounded: false,
+            plain: false,
+        });
         wiring.replace(at.value, Source::op(spec, args));
     }
     if let Some(written) = written {
@@ -530,6 +551,22 @@ fn lowered_text(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<(OpSpec, S
         plain: false,
     });
     Ok(Some((spec, math, args)))
+}
+
+/// The tuple of the coordinates of the point named whole by `p`, inside
+/// math (ADR 0089), as a math input bound to it holds it. None for any
+/// other referent.
+fn point_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Source>> {
+    let q = bound(ctx, p)?;
+    if ctx.ref_prop_name(q).is_some()
+        || ctx.entry_kind(&ListEntry::Ref(q)) != Some(ValueKind::Point)
+    {
+        return Ok(None);
+    }
+    let reference = Source::reference(q);
+    Ok(ctx
+        .operand_expr(&reference)
+        .map(|id| Source::Flow(Flow::MathHandle(id, crate::program::Post::None))))
 }
 
 /// The input's value bound by reference `p` ([`bound`]): a number, an

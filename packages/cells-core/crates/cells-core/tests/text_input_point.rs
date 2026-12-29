@@ -1,0 +1,44 @@
+//! A text input whose value is a point shows the point's text, and an
+//! entry is read back as a point: a tuple of its dimension writes it,
+//! anything else is refused and the point kept (COPIES-1.10, #4979; ADR
+//! 0076 §4, amended).
+
+mod common;
+
+use cells_core::testing::test_utils::load;
+use common::*;
+
+#[test]
+fn a_text_input_bound_to_a_point_shows_and_writes_it() {
+    for body in [
+        r#"<textInput name="a">$P</textInput>"#,
+        r#"<textInput name="a" copy="$ti">$P</textInput>"#,
+        r#"<textInput name="a" bindValueTo="$P"/>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<point name="P">(8,9)</point><textInput name="ti" prefill="hi"/><p name="q">$a.value|$P</p>{body}"#
+        ))
+        .unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells-")),
+            "{body}"
+        );
+        assert_eq!(text(&doc, "q"), "(8, 9)|(8, 9)", "{body}");
+        let a = doc.resolve_path("a").unwrap();
+        let mut enter = |doc: &mut cells_core::Document, typed: &str| {
+            let id = doc.typed_text(typed);
+            doc.act(a, "updateImmediateValue", &[id]);
+            doc.act(a, "updateValue", &[])
+        };
+        let out = enter(&mut doc, "(3,4)");
+        assert!(out.dropped.is_empty(), "{body}");
+        assert_eq!(text(&doc, "q"), "(3, 4)|(3, 4)", "{body}");
+        for refused in ["(1,2,3)", "x", "hello"] {
+            let out = enter(&mut doc, refused);
+            assert!(!out.dropped.is_empty(), "{body} {refused}");
+            assert_eq!(text(&doc, "q"), "(3, 4)|(3, 4)", "{body} {refused}");
+        }
+    }
+}

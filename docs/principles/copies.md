@@ -4827,13 +4827,6 @@ doenetML: |
     <textInput name="ti" prefill="hi"/>
     <p name="p"><text copy="$t">$P</text></p><p name="q"><textInput name="ti2" copy="$ti">$P</textInput></p>
 expect: { showsOf: [{ name: p, shows: "(8, 9)" }, { name: q, shows: "[(8, 9)]" }] }
-expectedFailures:
-    cells:
-        ref: "#4979"
-        reason: "a point in a text input is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti2\" copy=\"$ti\">$P</textInput>"'
 ```
 
 ```yaml case
