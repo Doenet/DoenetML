@@ -338,7 +338,9 @@ passes**, and on a listed case that fails other than as listed, so the lists sta
 cells core, whose markers move each time main is merged, those two are reported instead of
 failed (`src/test/principles/markerDrift.ts`): the run ends with a summary, "unexpected passes: N" and
 "drifts: M" with each case, that CI also writes to the job summary, and the cells integrator's
-hourly pass clears them. A `fails` of the wrong form fails on both cores. The docs examples'
+hourly pass clears them. One failure of a listed case still fails there: when its `fails` names only
+infos that aren't there (`no info at …`), a line that no entry names and that isn't about an info. A
+`fails` of the wrong form fails on both cores. The docs examples'
 cells known-failure lists are treated the same. A core that
 throws while the case loads it, reads it or takes a step fails the case, as a check that doesn't
 hold does. Set `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's
