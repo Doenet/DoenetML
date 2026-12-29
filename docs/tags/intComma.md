@@ -77,7 +77,8 @@ expectedFailures:
 
 **Statement.** The grouping and the point follow the language the document is written in: with
 `lang="es"` on the `<document>`, `25236501.35` is `25.236.501,35`, and with `lang="hi"` the digits
-before the last three are grouped in twos, `2,52,36,501.35`.
+before the last three are grouped in twos, `2,52,36,501.35`. The digits are `0` to `9` in every
+language, as they are in the maths beside them.
 
 ```yaml case
 name: a document in Spanish groups with points and a decimal comma
@@ -89,5 +90,21 @@ expect: { shows: "25.236.501,35" }
 name: a document in Hindi groups in twos before the last three digits
 doenetML: <document lang="hi"><p><intComma>25236501.35</intComma></p></document>
 expect: { shows: "2,52,36,501.35" }
+```
+
+```yaml case
+name: in a page's Spanish, the digits after the point, the zeros written and a text that isn't a number are kept
+locale: es
+doenetML: <p><intComma>25236501</intComma>|<intComma>1000.50</intComma>|<intComma>999</intComma>|<intComma>007</intComma>|<intComma>not a number</intComma></p>
+expect: { shows: "25.236.501|1.000,50|999|007|not a number" }
+```
+
+```yaml case
+name: the digits stay 0 to 9 in a language that has its own, and a regional tag groups as its language does
+locale: bn
+doenetML: <p><intComma>25236501</intComma>|<intComma>1000.50</intComma>|<intComma>999</intComma></p>
+expect: { shows: "2,52,36,501|1,000.50|999" }
+steps:
+    - { do: load, doenetML: '<document lang="hi-IN"><p><intComma>1234567</intComma></p></document>', expect: { shows: "12,34,567" } }
 ```
 

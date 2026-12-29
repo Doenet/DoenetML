@@ -130,6 +130,30 @@ steps:
 ```
 
 ```yaml case
+name: numbers that aren't numbers, or aren't real, earn nothing, and those before them their part
+principle: ANSWERS-1.1
+doenetML: |
+    <setup><periodicSet name="right" offsets="0" period="3"/></setup>
+    <mathInput list name="o"/>
+    <answer name="a" matchPartial><award><when><list>$o</list> = $right</when></award></answer><answer name="b" matchPartial><award><when><periodicSet offsets="$o" period="3"/> = $right</when></award></answer><p name="c">$a.creditAchieved $b.creditAchieved</p>
+expect: { showsOf: [{ name: c, shows: 0 0 }] }
+steps:
+    - { do: typeMath, name: o, value: "0,3,6", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0.9 0 }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: 0.9 1 }] } }
+    - { do: typeMath, name: o, value: "y,z,w", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0 1 }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
+    - { do: typeMath, name: o, value: "x-x,z,w", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
+    - { do: typeMath, name: o, value: "0,y,6", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0.3 0 }] } }
+    - { do: typeMath, name: o, value: "\\sqrt{-4}", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
+```
+
+```yaml case
 name: minIndex and maxIndex limit the set, so a set cut on one side isn't the whole one
 doenetML: |
     <periodicSet name="a" offsets="0" period="1"/><periodicSet name="b" offsets="0" period="1" minIndex="0"/>

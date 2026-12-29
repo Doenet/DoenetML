@@ -320,6 +320,32 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a host's language: at the load, a reload and a load, and a document's own comes before it", async () => {
+                const BOOLEAN =
+                    '<setup><boolean name="b">true</boolean></setup><p>$b.text</p>';
+                const c = (shows: string, locale?: string): RunnableCase => ({
+                    doenetML: BOOLEAN,
+                    ...(locale ? { locale } : {}),
+                    expect: { shows },
+                    steps: [
+                        { do: "reload", expect: { shows } },
+                        { do: "load", expect: { shows } },
+                        {
+                            do: "load",
+                            doenetML: `<document lang="fr">${BOOLEAN}</document>`,
+                            expect: { shows: "vrai" },
+                        },
+                    ],
+                });
+                expect(await failures(c("verdadero", "es"), core)).toBe("");
+                // a region is served by its language
+                expect(await failures(c("verdadero", "es-MX"), core)).toBe("");
+                expect(await failures(c("true"), core)).toBe("");
+                expect(await failures(c("true", "es"), core)).toMatch(
+                    /^after the load: shows "verdadero", expected "true"/,
+                );
+            });
+
             it("a reader's style overrides: a step on a case loaded with none", async () => {
                 const c: RunnableCase = {
                     doenetML: STYLED,

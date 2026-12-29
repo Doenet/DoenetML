@@ -797,6 +797,13 @@ expect: { shows: "5, 3, 1 3 3" }
 ```
 
 ```yaml case
+name: an index into an extend of a list, both in a setup, is its entry
+principle: REFERENCES-1.2
+doenetML: <setup><list name="l" type="math">a b c</list><list extend="$l" name="m"/></setup><p>$m[2]</p>
+expect: { shows: b }
+```
+
+```yaml case
 name: a list read by a list is its entries
 doenetML: <list name="l">1 2 3</list><list name="m" type="number">$l</list><p>$m[2]</p>
 expect: { shows: "1, 2, 3 1, 2, 3 2" }

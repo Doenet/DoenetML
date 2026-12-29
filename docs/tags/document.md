@@ -9,6 +9,7 @@ What a document shares with other tags is stated by the principles, and checked 
 here names the principle:
 
 - the last of several `<title>`s is the title (REFERENCES-1.7);
+- which words of a style follow the language (INHERITANCE-1.14);
 - the document's credit is the weighted mean of what it holds, and a part with nothing to weigh
   carries no weight (ANSWERS-1.5).
 
@@ -32,6 +33,56 @@ expect: { shows: "Games of chance [Games of chance]" }
 name: a document with no title has none
 doenetML: <document name="d"><p>[$d.title]</p></document>
 expect: { shows: "[]" }
+```
+
+## Language
+
+### document.language: the words written for the author are in the document's `lang`, else the page's language
+
+**Statement.** The words the core writes itself, such as "Section", "Table", "Check Work" and a
+boolean's `text`, are in the language of the document they are in. That is the document's `lang`, a
+language tag; for a document with no `lang`, or a blank one, it is the language of the document
+around it, and for the outermost one the language the page gives, or English. A regional tag is
+served by its language where it has no words of its own (`es-MX` by Spanish). `$d.locale` is the
+language, its tag in the usual case (`es-MX` for `lang="ES-mx"`). What the author writes stays as
+written, a label that is the English default too.
+
+```yaml case
+name: a document's language is its lang, else the page's
+locale: es-MX
+doenetML: <document name="d"><p name="p">$d.locale</p></document>
+expect: { shows: es-MX }
+steps:
+    - { do: load, doenetML: '<document name="d" lang="fr"><p name="p">$d.locale</p></document>', expect: { shows: fr } }
+    - { do: load, doenetML: '<document name="d" lang="  "><p name="p">$d.locale</p></document>', expect: { shows: es-MX } }
+    - { do: reload, expect: { shows: es-MX } }
+```
+
+```yaml case
+name: with no language given it is English, and a tag is written in the usual case
+doenetML: <document name="d"><p>$d.locale</p></document>
+expect: { shows: en }
+steps:
+    - { do: load, doenetML: '<document name="d" lang="ES-mx"><p>$d.locale</p></document>', expect: { shows: es-MX } }
+```
+
+```yaml case
+name: a document in a document has its own language, or that of the one around it, and so has what is in it
+doenetML: |
+    <document name="d" lang="es" sectionWideCheckWork><answer name="a">1</answer><document name="i" lang="de" sectionWideCheckWork><answer name="b">1</answer></document><document name="j"/><document name="k" lang=""/>
+    <p name="p">$d.locale|$i.locale|$j.locale|$k.locale</p><p name="q">$d.submitLabel|$a.submitLabel|$i.submitLabel|$b.submitLabel</p></document>
+expect: { showsOf: [{ name: p, shows: es|de|es|es }, { name: q, shows: Revisar|Revisar|Prüfen|Prüfen }] }
+expectedFailures:
+    cells:
+        ref: "#5574"
+        reason: "the inner document is refused, and one with no lang has no locale"
+        fails:
+            - 'p shows'
+            - 'q shows'
+            - 'unexpected error cells-unsupported at "<document name=\"i\" lang=\"de\" sectionWideCheckWork><answer name=\"b\">1</answer></document>"'
+            - 'unexpected error doenet-e0106 at "$j.locale"'
+            - 'unexpected error doenet-e0106 at "$k.locale"'
+            - 'unexpected error doenet-e0104 at "$b.submitLabel"'
 ```
 
 ## Credit

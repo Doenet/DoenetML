@@ -233,6 +233,18 @@ expect:
 ```
 
 ```yaml case
+name: a name drawn is in the page's language, with a colon before a title, and the name read has none
+principle: document.language
+locale: es
+doenetML: |
+    <table name="t"><title>Results</title><p>x</p></table><table name="u"><p>y</p></table><table name="v" number="false"><title>R</title><p>z</p></table><table name="w" number="false"><p>z</p></table>
+    <p name="p">$t.tableName|$u.tableName|$v.tableName|$w.tableName|$u.tableEnumeration</p>
+expect:
+    showsOf: [{ name: p, shows: Tabla 1|Tabla 2|Tabla|Tabla|2 }]
+    renders: { t: { heading: "Tabla 1: Results" }, u: { heading: Tabla 2 }, v: { heading: "Tabla: R" }, w: { heading: Tabla } }
+```
+
+```yaml case
 name: a hidden table keeps its number
 principle: INHERITANCE-1.12
 doenetML: |

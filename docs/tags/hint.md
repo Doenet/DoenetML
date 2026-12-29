@@ -37,6 +37,21 @@ expect:
 ```
 
 ```yaml case
+name: a hint with no title is headed in the document's language, and a title stays as written
+principle: document.language
+locale: es
+doenetML: <hint name="h"><title>Hint</title><p>k</p></hint><hint name="g"><p>k</p></hint><p name="p">$h.title|$g.title</p>
+expect: { showsOf: [{ name: p, shows: Hint|Pista }], renders: { h: { heading: Hint }, g: { heading: Pista } } }
+expectedFailures:
+    cells:
+        ref: "#5573"
+        reason: "it is headed Hint"
+        fails:
+            - 'p shows'
+            - 'renders g: heading'
+```
+
+```yaml case
 name: a hint opens and closes, and a reload keeps it open
 doenetML: <hint name="h"><title>Try this</title><p>Look</p></hint><hint name="g"><p>Other</p></hint>
 expect: { shows: Try this }

@@ -221,6 +221,11 @@ export type Case = {
      * at every `reload` and `load` step, as they are then (a
      * `setStyleOverrides` step changes them). */
     styleOverrides?: CaseStyleOverrides;
+    /** The host's language (`locale`), a BCP 47 tag, as a page gives it to
+     * the viewer: each core is created with it and with its translations,
+     * at the load and at every `reload` and `load` step. A `lang` the
+     * document writes comes before it. */
+    locale?: string;
     expect: Expectation;
     steps?: Step[];
     expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
@@ -254,6 +259,7 @@ const CASE_KEYS = new Set([
     "variants",
     "flags",
     "styleOverrides",
+    "locale",
     "expect",
     "steps",
     "expectedFailures",
@@ -432,6 +438,12 @@ export function caseProblems(c: any): string[] {
         problems.push(
             ...styleOverridesProblems(c.styleOverrides, "styleOverrides"),
         );
+    }
+    if (
+        c.locale !== undefined &&
+        (typeof c.locale !== "string" || !isLanguageTag(c.locale))
+    ) {
+        problems.push("locale is not a language tag");
     }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
@@ -785,6 +797,7 @@ const NOT_IN_DOCS_EXPECTATIONS: Record<string, string> = {
     flags: "an example is shown with the viewer's flags as they are",
     styleOverrides:
         "an example is shown as an author sees it, with no reader's style overrides",
+    locale: "an example is shown with no host's language",
     expectedFailures:
         "a core's known failures are listed in the docs-example runner (knownFailures/expectations.ts), not on the page",
 };
@@ -839,6 +852,15 @@ function expectedFailuresProblems(expectedFailures: unknown): string[] {
         if (form) problems.push(`${where}: ${form}`);
     }
     return problems;
+}
+
+/** Whether `tag` is a well-formed BCP 47 language tag (`es`, `hi-IN`). */
+function isLanguageTag(tag: string): boolean {
+    try {
+        return Intl.getCanonicalLocales(tag).length === 1;
+    } catch {
+        return false;
+    }
 }
 
 /** What is wrong with a reader's style overrides (`CaseStyleOverrides`),

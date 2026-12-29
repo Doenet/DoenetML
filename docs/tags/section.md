@@ -195,6 +195,18 @@ expect:
 ```
 
 ```yaml case
+name: the name in a heading is in the document's language, and a title and a number aren't
+principle: document.language
+locale: es
+doenetML: |
+    <section name="a"><p>x</p><subsection name="b"><p>y</p></subsection></section><section name="c"><title>Intro</title><p>x</p></section><section name="d" includeAutoName includeAutoNumber><title>Section</title><p>x</p></section><section name="e" includeAutoNumber><title>T</title><p>x</p></section>
+    <p name="p">$a.title|$b.sectionNumber|$c.title</p>
+expect:
+    showsOf: [{ name: p, shows: Sección 1|1.1|Intro }]
+    renders: { a: { heading: Sección 1 }, b: { heading: Sección 1.1 }, c: { heading: Intro }, d: { heading: "Sección 3: Section" }, e: { heading: 4. T } }
+```
+
+```yaml case
 name: the attributes that ask for the name and number in the heading
 doenetML: |
     <section name="s1" includeAutoNumber><title>T</title><p>a</p></section>

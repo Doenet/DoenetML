@@ -400,6 +400,11 @@ expectedFailures:
   and `load` step, as they are then (a `setStyleOverrides` step changes them). A core that doesn't
   take them fails the case at the load (`does not load: Error: the cells core takes no reader's
   style overrides`). A docs expectation has none: an example is shown as an author sees it.
+- `locale` (optional): the host's language, a language tag, as a page gives it to the viewer:
+  `locale: es`. Each core is created with it at the load and at every `reload` and `load` step, with
+  the translations the viewer loads for it. Without it the host's language is English. A `lang` the
+  document writes comes before it, and its translations are loaded without a `locale`. A docs
+  expectation has none.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
@@ -537,8 +542,8 @@ core what was left of it, so a case that waits again reloads just after a step.
 `setStyleOverrides`, which the JavaScript core's runs as the document-level action the viewer sends
 when its host's overrides change, and the cells core's as its document's.
 `reload` is `serializeState`, then a new core created with that as its `savedState`; `load` is a
-new core created with no `savedState`. Each core is created with the case's `flags`, and with the
-reader's style overrides the host gives then.
+new core created with no `savedState`. Each core is created with the case's `flags` and `locale`,
+and with the reader's style overrides the host gives then.
 
 ### Checks
 
