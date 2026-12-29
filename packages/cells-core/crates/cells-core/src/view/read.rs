@@ -648,6 +648,23 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         return true;
     }
     let no_own = own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const));
+    // A copy of a module plans what it holds anew, with the attributes
+    // the copy writes (COPIES-1.12): the `hide` of an element it copies
+    // from the module is read with those, a constant where they make one
+    // (`b="false"`), and is its own, not the module's (#4881). A row a
+    // copy of a list in it makes, whose source is in the copy, is not.
+    if let Some((_, v)) = own
+        && !v.is_nan()
+        && let Some(source) = doc.copied_row(c).or_else(|| doc.referent(c))
+        && std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+            .filter(|&p| is_tag(doc, p, "module"))
+            .filter_map(|p| doc.referent(p))
+            .any(|module| {
+                std::iter::successors(doc.parent(source), |&p| doc.parent(p)).any(|p| p == module)
+            })
+    {
+        return v != 0.0;
+    }
     if !capped_row
         && no_own
         && let Some(source) = doc.copied_row(c)
