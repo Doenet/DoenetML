@@ -11469,13 +11469,6 @@ doenetML: |
     <p><math name="e1" extend="$l2[1]"/> <math name="e2" extend="$l2[2]"/> <math name="e3" extend="$s[1]"/> <math name="e4" extend="$s[2]"/> <math name="e5" extend="$l3[1]"/> <math name="e6" extend="$l3[2]"/> <math name="e7" extend="$l4[1]"/> <math name="e8" extend="$l4[2]"/> <math name="e9" extend="$s2[1]"/> <math name="e10" extend="$s2[2]"/> <math name="e11" extend="$l5[1]"/> <math name="e12" extend="$l5[2]"/> <math name="e13" extend="$l6[1]"/> <math name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -11486,13 +11479,6 @@ doenetML: |
     <p><number name="e1" extend="$l2[1]"/> <number name="e2" extend="$l2[2]"/> <number name="e3" extend="$s[1]"/> <number name="e4" extend="$s[2]"/> <number name="e5" extend="$l3[1]"/> <number name="e6" extend="$l3[2]"/> <number name="e7" extend="$l4[1]"/> <number name="e8" extend="$l4[2]"/> <number name="e9" extend="$s2[1]"/> <number name="e10" extend="$s2[2]"/> <number name="e11" extend="$l5[1]"/> <number name="e12" extend="$l5[2]"/> <number name="e13" extend="$l6[1]"/> <number name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -11503,13 +11489,6 @@ doenetML: |
     <p><text name="e1" extend="$l2[1]"/> <text name="e2" extend="$l2[2]"/> <text name="e3" extend="$s[1]"/> <text name="e4" extend="$s[2]"/> <text name="e5" extend="$l3[1]"/> <text name="e6" extend="$l3[2]"/> <text name="e7" extend="$l4[1]"/> <text name="e8" extend="$l4[2]"/> <text name="e9" extend="$s2[1]"/> <text name="e10" extend="$s2[2]"/> <text name="e11" extend="$l5[1]"/> <text name="e12" extend="$l5[2]"/> <text name="e13" extend="$l6[1]"/> <text name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -11520,13 +11499,6 @@ doenetML: |
     <p><boolean name="e1" extend="$l2[1]"/> <boolean name="e2" extend="$l2[2]"/> <boolean name="e3" extend="$s[1]"/> <boolean name="e4" extend="$s[2]"/> <boolean name="e5" extend="$l3[1]"/> <boolean name="e6" extend="$l3[2]"/> <boolean name="e7" extend="$l4[1]"/> <boolean name="e8" extend="$l4[2]"/> <boolean name="e9" extend="$s2[1]"/> <boolean name="e10" extend="$s2[2]"/> <boolean name="e11" extend="$l5[1]"/> <boolean name="e12" extend="$l5[2]"/> <boolean name="e13" extend="$l6[1]"/> <boolean name="e14" extend="$l6[2]"/></p>
     <p name="p">$e1.fixed $e2.fixed $e3.fixed $e4.fixed $e5.fixed $e6.fixed $e7.fixed $e8.fixed $e9.fixed $e10.fixed $e11.fixed $e12.fixed $e13.fixed $e14.fixed</p><p name="q">$e1.fixLocation $e2.fixLocation $e3.fixLocation $e4.fixLocation $e5.fixLocation $e6.fixLocation $e7.fixLocation $e8.fixLocation $e9.fixLocation $e10.fixLocation $e11.fixLocation $e12.fixLocation $e13.fixLocation $e14.fixLocation</p>
 expect: { showsOf: [{ name: p, shows: "true false false true true false true false false true true false true false" }, { name: q, shows: "true false false true true false true false false true true false true false" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -11539,8 +11511,8 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "true false true false true false true false true false true false true false" }, { name: q, shows: "true false true false true false true false true false true false true false" }] }
 expectedFailures:
     cells:
-        ref: "#3844, #4717"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is, and a sort of a list of points is refused"
+        ref: "#4717"
+        reason: "a sort of a list of points is refused"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
@@ -11566,11 +11538,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
+        reason: "a tag made from an entry of a list whose entry an index from a value picks ($l[$i]) isn't fixed as the entry it picks"
         fails:
             - 'after the load: p shows'
             - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (click): p shows'
             - 'after step 4 (click): p shows'
 ```
 

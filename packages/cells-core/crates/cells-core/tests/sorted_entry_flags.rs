@@ -60,3 +60,30 @@ fn a_sort_with_a_collect_among_its_operands_shows() {
         "1, 3"
     );
 }
+
+/// A sort of a list of references to another list's entries (`<sort>$l2
+/// </sort>`) gives each entry the fixed of the entry its order puts there,
+/// as an extend of it reads (INHERITANCE-1.6, #3844); so does a sort of
+/// entries of a list of points.
+#[test]
+fn a_sort_of_a_list_of_references_has_their_sources_fixed() {
+    let doc = load(
+        r#"<setup><list type="math" name="l"><math fixed fixLocation>1</math><math>2</math></list><list type="math" name="l2">$l[1] $l[2]</list><sort name="s2">$l2</sort></setup>
+        <p><math name="a" extend="$s2[1]"/><math name="b" extend="$s2[2]"/></p>
+        <p name="p">$a.fixed $b.fixed $a.fixLocation $b.fixLocation $s2[1].fixed $s2[2].fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "true false true false true false"
+    );
+    let doc = load(
+        r#"<setup><list type="point" name="l"><point fixed>(1,2)</point><point>(3,4)</point></list><sort name="s">$l[1] $l[2]</sort></setup>
+        <point name="e" extend="$s[1]"/><p name="p">$s[1].fixed $s[2].fixed $e.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "true false true"
+    );
+}

@@ -3995,20 +3995,41 @@ impl<'a> SourceReader<'a> {
     /// list, or an entry of a list by a literal index (`$l[1]`), as the
     /// build makes each row's flags its operand's (`operand_flags`).
     pub(crate) fn orders_single_operands(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
-        let d = self.dast;
         let row = self.outlined(t).elems[e.index()].clone();
         if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
             return false;
         }
+        self.single_entries(ar, t, row.name_scope, row.node, 0)
+    }
+
+    /// Whether every child of `node`, written in template `t` in scope
+    /// `scope`, is one entry: a component written there, none a list, a
+    /// reference to an entry of a list by a literal index (`$l[1]`) or to
+    /// one component, or a reference to a list whole whose own children
+    /// are such entries (`$l2` of `<list>$l[1] $l[2]</list>`, #3844), as
+    /// the build makes each row's flags its operand's (`operand_flags`).
+    /// False where there are none.
+    fn single_entries(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        depth: usize,
+    ) -> bool {
+        let d = self.dast;
+        if depth > 8 {
+            return false;
+        }
         let mut any = false;
-        for &n in d.children(row.node) {
+        for &n in d.children(node) {
             let one = match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => continue,
                 NodeKind::Element => ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
                     ty.entry_row().is_none() && !ty.plays(Role::Group) && !ty.lists_items()
                 }),
                 NodeKind::Macro => {
-                    let Ok(q) = self.plan_ref_naming(ar, t, row.name_scope, n) else {
+                    let Ok(q) = self.plan_ref_naming(ar, t, scope, n) else {
                         return false;
                     };
                     let plan = &ar.refs[q.index()];
@@ -4021,12 +4042,14 @@ impl<'a> SourceReader<'a> {
                                     Some(PropSel::At(PropAt::List))
                                 )
                         }
-                        ([], Some(Step::Item(Collection::Items, ip))) => {
+                        ([], Some(Step::Item(Collection::Items | Collection::ListPoints, ip))) => {
                             plan.prop.is_none() && ip.constant_value().is_some()
                         }
                         _ => false,
                     };
-                    entry || self.one_component(ar, t, q).is_some() || self.lists_written(ar, t, q)
+                    entry
+                        || self.one_component(ar, t, q).is_some()
+                        || self.lists_written(ar, t, q, depth)
                 }
                 _ => false,
             };
@@ -4038,31 +4061,27 @@ impl<'a> SourceReader<'a> {
         any
     }
 
-    /// Whether plan `q` of template `t` names a list whole whose entries
-    /// are components written in it, none a reference.
-    fn lists_written(&self, ar: &Arenas, t: TemplateId, q: RefId) -> bool {
-        let d = self.dast;
+    /// Whether plan `q` of template `t` names a list whole, in the same
+    /// template, whose entries are components written in it or single
+    /// entries its references name ([`Self::single_entries`]).
+    fn lists_written(&self, ar: &mut Arenas, t: TemplateId, q: RefId, depth: usize) -> bool {
         let plan = &ar.refs[q.index()];
         let (None, [], None, Some(&Step::Elem(e))) =
             (&plan.prop, &plan.entries[..], &plan.then, plan.steps.last())
         else {
             return false;
         };
-        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        if plan.hops != 0 || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return false;
         }
-        let row = &self.outlined(self.template_up(t, plan.hops)).elems[e.index()];
+        let row = self.outlined(t).elems[e.index()].clone();
         if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
             return false;
         }
         let ty = row.component_type;
         (crate::components::values::list::holds_sources(ty)
             || crate::components::values::list::is_list(ty))
-            && d.children(row.node).iter().all(|&n| match d.kind(n) {
-                NodeKind::Text => d.str(n).trim().is_empty(),
-                NodeKind::Element => true,
-                _ => false,
-            })
+            && self.single_entries(ar, t, row.name_scope, row.node, depth + 1)
     }
 
     /// The one type of the operands written in sort or shuffle `e` of

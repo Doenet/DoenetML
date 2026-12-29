@@ -332,7 +332,7 @@ Parked:
 - #4273 (L): a list through a conditional, with writes from a list input over 14 steps.
 
 
-## 6. `fixed` doesn't flow through derived values (16 markers)
+## 6. `fixed` doesn't flow through derived values (12 markers)
 
 **Owner:** C4.
 
@@ -371,12 +371,16 @@ exists for a reload.
 - `principles/interaction.md#a math that adds a repeat's value to another number takes what is typed only where the value is fixed` (#5164)
 - `principles/lists.md#a boolean made from an entry of a list, a collect, a sort or a list of a list is fixed as the entry's source is, one made by copy not by the group its list sits in` (#3844, #4995)
 - `principles/lists.md#the true entry of a shuffle of a list of booleans, the one written fixed, is the one that's fixed` (#3844)
-- `principles/lists.md#a math made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
-- `principles/lists.md#a number made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
-- `principles/lists.md#a text made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
-- `principles/lists.md#a boolean made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
 - `principles/lists.md#an entry of a list or a sort of another list's entries follows its source's fixed, and which entry an index picks` (#3844)
 - `principles/lists.md#a math made from an entry of a list that is a coordinate, a sequence's entry or an entry of a fixed list is fixed, or fixed in place, as that is, in a sort of the list or beside a value too` (#3844)
+
+**Deferred: a vector entry kind for sorts and shuffles of vectors** (1 marker,
+`principles/copies.md#a copy of an entry of a sort of vectors is a vector with the
+entry's tail and head`, #4917). A sort's rows are points, its operands'
+displacements (`EntryKind` has no vector), so no row has a tail or head to choose
+by `componentOrder`. Until rows can be vectors, `<vector extend="$s[1]"/>` of a
+sort of vectors is a `cells-unsupported` error (C8, bb28648e), not a vector from
+the origin.
 
 **Touches:** `compile/stages/plan/ctx.rs`, `compile/stages/plan/lists.rs`, the
 chooser components (`components/structure/select_*.rs`, `sample_*.rs`,

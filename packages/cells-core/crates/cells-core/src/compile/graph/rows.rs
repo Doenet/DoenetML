@@ -200,6 +200,7 @@ impl<'c> Stamp<'c> {
             let Some(flags) = ops
                 .iter()
                 .map(|&of| {
+                    let of = self.flag_holder(of, name);
                     let pi = self.component_type(of).prop_index(name)?;
                     self.has_port(of, pi).then(|| self.slot(of, pi))
                 })
@@ -229,6 +230,54 @@ impl<'c> Stamp<'c> {
                 self.set(s, Def::Alias(chosen));
             }
         }
+    }
+
+    /// Whose flag `name` operand `of` has, as the build finds it
+    /// (`Builder::flag_holder`): its own, or, for a row a list made for a
+    /// reference (`$l[1]` in `<list>$l[1] $l[2]</list>`), that of what the
+    /// reference names (#3844).
+    fn flag_holder(&mut self, of: Comp, name: &str) -> Comp {
+        let mut of = of;
+        for _ in 0..8 {
+            if matches!(of, Comp::Elem(..)) || self.component_type(of).prop_index(name).is_none() {
+                return of;
+            }
+            let Some((Comp::Elem(t, e), k)) = self.row_of.get(&of).copied() else {
+                return of;
+            };
+            let Some(p) = (self.c.plans.templates[t.index()].plan(e).entry_elems)
+                .iter()
+                .find_map(|&(j, x)| match x {
+                    EntryOf::StyleOf(p) if j as usize + 1 == k => Some(p),
+                    _ => None,
+                })
+            else {
+                return of;
+            };
+            let next = match self.resolve(p, t) {
+                (At::Comp(c), None, _) => c,
+                (At::Comp(list), Some(rp), _) => {
+                    let plan = &self.c.plans.refs[p.index()];
+                    let j = match (&plan.entries[..], plan.then, rp.sel) {
+                        ([entry], None, PropSel::At(PropAt::List)) => entry.index.constant_value(),
+                        _ => None,
+                    };
+                    match j
+                        .and_then(|j| usize::try_from(j - 1).ok())
+                        .and_then(|j| self.children(list).get(j).copied())
+                    {
+                        Some(row) => row,
+                        None => return of,
+                    }
+                }
+                _ => return of,
+            };
+            if next == of || self.component_type(next).prop_index(name).is_none() {
+                return of;
+            }
+            of = next;
+        }
+        of
     }
 
     /// The view reads the hides of list `c`'s entries where they show

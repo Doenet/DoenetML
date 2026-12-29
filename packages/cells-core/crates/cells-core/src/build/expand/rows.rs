@@ -207,6 +207,7 @@ impl<'c> Builder<'c> {
             let Some(flags) = ops
                 .iter()
                 .map(|&of| {
+                    let of = self.flag_holder(of, name);
                     let ty = self.components.component_type[of.index()];
                     // One whose slots are not made yet (an iteration's) has
                     // none to read.
@@ -239,6 +240,48 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(chosen));
             }
         }
+    }
+
+    /// Whose flag `name` operand `of` has: its own, or, for a row a list
+    /// made for a reference (`$l[1]` in `<list>$l[1] $l[2]</list>`), that
+    /// of what the reference names, as a reference to that row's flag
+    /// plans it (`written_entry_ref`, #3844). The template graph finds the
+    /// same (`Stamp::flag_holder`).
+    fn flag_holder(&self, of: CompIdx, name: &str) -> CompIdx {
+        let mut of = of;
+        for _ in 0..8 {
+            if self.components.dast_node[of.index()] != NodeId::NONE
+                || self.components.component_type[of.index()]
+                    .prop_index(name)
+                    .is_none()
+            {
+                return of;
+            }
+            let next = if let Some(&(list, j)) = self.components.row_of_entry.get(&of) {
+                let s = self.components.child_start[list.index()] as usize;
+                let c = self.components.child_count[list.index()] as usize;
+                match self.components.child_list[s..s + c]
+                    .get(j as usize)
+                    .and_then(|e| e.as_comp())
+                {
+                    Some(row) => row,
+                    None => return of,
+                }
+            } else if let Some(&from) = self.components.settings_from.get(&of) {
+                from
+            } else {
+                return of;
+            };
+            if next == of
+                || (self.components.component_type[next.index()])
+                    .prop_index(name)
+                    .is_none()
+            {
+                return of;
+            }
+            of = next;
+        }
+        of
     }
 
     /// Piece `k` (0-based) of capped list `comp` is what reference `p`
