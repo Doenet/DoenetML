@@ -10,6 +10,6 @@
         "noEmit": true,
         "types": ["vite/client"]
     },
-    "include": ["./**/*.ts", "../elementDataProps.ts"],
+    "include": ["./**/*.ts", "../elementDataProps.ts", "../flatDastTypes.ts"],
     "exclude": ["./**/*.test.ts"]
 }
