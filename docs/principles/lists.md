@@ -9834,12 +9834,6 @@ expect:
         - { level: error, marks: '<list extend="$n"><circle/></list>', code: doenet-e0076 }
         - { level: error, marks: '<list extend="$m"><label>L</label></list>', code: doenet-e0076 }
         - { level: error, marks: '<list extend="$m"><shortDescription>S</shortDescription></list>', code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4974"
-        reason: "the label is left out"
-        fails:
-            - 'after the load: r shows'
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there

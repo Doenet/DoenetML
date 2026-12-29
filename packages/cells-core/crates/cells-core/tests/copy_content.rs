@@ -89,3 +89,19 @@ fn content_in_a_copy_of_an_m_replaces_the_source() {
         assert_eq!(text(&doc, "p"), shows, "{body}");
     }
 }
+
+/// A label written in an extend of a list of texts is an entry of its
+/// text, as in the list written alone (#4974).
+#[test]
+fn a_label_in_an_extend_of_a_list_of_texts_is_an_entry() {
+    for body in [
+        r#"<list type="text">a <label>L</label></list>"#,
+        r#"<list extend="$t"><label>L</label></list>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<setup><list name="t" type="text">a</list></setup><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "a, L", "{body}");
+    }
+}
