@@ -899,8 +899,10 @@ export class CellsDocument implements DoenetDocument {
             bridge.table.sync();
             const c = bridge._componentById.get(action.componentIdx);
             if (c === undefined || c === NONE) {
-                console.warn(
-                    `the cells document: no element ${action.componentIdx} for ${action.actionName}`,
+                this._refuseAction(
+                    action.componentIdx,
+                    "cells-action-no-element",
+                    `no element ${action.componentIdx} takes the action ${action.actionName}`,
                 );
                 return;
             }
@@ -911,8 +913,10 @@ export class CellsDocument implements DoenetDocument {
                 action.args ?? {},
             );
             if (effect === null) {
-                console.warn(
-                    `the cells document has no renderer action ${bridge.table.componentType(c)}.${action.actionName}`,
+                this._refuseAction(
+                    action.componentIdx,
+                    "cells-action-unknown",
+                    `a <${bridge.table.componentType(c)}> has no action ${action.actionName}`,
                 );
                 return;
             }
@@ -1320,6 +1324,18 @@ export class CellsDocument implements DoenetDocument {
                 ...(at ? { position: at } : {}),
             });
         }
+    }
+
+    /** A renderer action the document can't take (on no element, or one no
+     * entry translates): refused in the call's update, once, as an action
+     * its target doesn't allow (step D), never a diagnostic. */
+    _refuseAction(component: number, code: string, message: string) {
+        this._tickRefusals.push({
+            component,
+            reason: "notAllowedNow",
+            code,
+            message,
+        });
     }
 
     /** A verb: `act` runs it, and returns whether it changed the state, or

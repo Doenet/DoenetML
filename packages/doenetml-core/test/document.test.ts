@@ -2042,4 +2042,37 @@ describe("what a call refuses", () => {
         expect(doc.setTime(0).refusedRequests).toEqual([]);
         doc.dispose();
     });
+
+    it("refuses a renderer action the element doesn't have, and one on no element", () => {
+        const doc = core.createDocument({ render: true });
+        doc.load({ source: `<text name="t">a</text>` });
+        const diagnostics = JSON.stringify(doc.getDiagnostics());
+        const t = idOf(doc, "t");
+        const unknown = (doc as any)._rendererAction({
+            componentIdx: t,
+            actionName: "noSuchAction",
+        });
+        expect(unknown.ok).toBe(true);
+        expect(unknown.refusedRequests).toEqual([
+            expect.objectContaining({
+                component: t,
+                reason: "notAllowedNow",
+                code: "cells-action-unknown",
+            }),
+        ]);
+        expect(unknown.refusedRequests[0].message).toMatch(/noSuchAction/);
+        const nowhere = (doc as any)._rendererAction({
+            componentIdx: 99999,
+            actionName: "updateValue",
+        });
+        expect(nowhere.refusedRequests).toEqual([
+            expect.objectContaining({
+                component: 99999,
+                reason: "notAllowedNow",
+                code: "cells-action-no-element",
+            }),
+        ]);
+        expect(JSON.stringify(doc.getDiagnostics())).toBe(diagnostics);
+        doc.dispose();
+    });
 });
