@@ -1328,7 +1328,7 @@ doenetML: |
     <setup><matrix name="M"><row>1 2</row><row>3 4</row></matrix><math name="mm" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math></setup>
     <mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/><matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
     <p name="p"><boolean>$M[1] = ⟨1,2⟩</boolean>|<boolean>$mm[1] = ⟨1,2⟩</boolean>|<boolean>$xm[2] = ⟨3,4⟩</boolean>|<boolean>$mi[1] = ⟨1,2⟩</boolean></p><p name="q"><boolean>$mi.value[1] = ⟨1,2⟩</boolean>|<boolean>$M.matrix[1] = ⟨1,2⟩</boolean>|<boolean>$xm.immediateValue[2] = ⟨3,4⟩</boolean></p>
-expect: { showsOf: [{ name: p, shows: 'true|true|true|true' }, { name: q, shows: 'true|true|true' }], diagnostics: [{ level: info, marks: '$xm[2]' }, { level: info, marks: '$mi[1]' }, { level: info, marks: '$mi.value[1]' }, { level: info, marks: '$xm.immediateValue[2]' }] }
+expect: { showsOf: [{ name: p, shows: 'true|true|true|true' }, { name: q, shows: 'true|true|true' }], diagnostics: [{ level: info, marks: '$xm[2]' }, { level: info, marks: '$xm.immediateValue[2]' }] }
 expectedFailures:
     js:
         ref: "#3241, #3949"
@@ -1337,16 +1337,12 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: q shows'
             - 'after the load: no info at "$xm[2]"'
-            - 'after the load: no info at "$mi[1]"'
-            - 'after the load: no info at "$mi.value[1]"'
             - 'after the load: no info at "$xm.immediateValue[2]"'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$xm[2]"'
-            - 'after the load: no info at "$mi[1]"'
-            - 'after the load: no info at "$mi.value[1]"'
             - 'after the load: no info at "$xm.immediateValue[2]"'
 ```
 
@@ -1442,7 +1438,7 @@ doenetML: |
     <matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
     <mathInput name="w1" bindValueTo="$mt[1]"/><mathInput name="w2" bindValueTo="$tt[1][2]"/><mathInput name="w3" bindValueTo="$M[1][2]"/><mathInput name="w4" bindValueTo="$mm[2][2]"/><mathInput name="w5" bindValueTo="$mi[2][1]"/>
     <p name="p">$mt|$tt</p><p name="q">$M[1][1] $M[1][2] $M[2][1] $M[2][2]|$mm[1][1] $mm[1][2] $mm[2][1] $mm[2][2]|$mi[1][1] $mi[1][2] $mi[2][1] $mi[2][2]</p>
-expect: { showsOf: [{ name: p, shows: '(8, 9)|((1, 2), (3, 4))' }, { name: q, shows: '1 2 3 4|1 2 3 4|1 2 3 4' }], diagnostics: [{ level: info, marks: '$mi[2][1]' }, { level: info, marks: '$mi[1][1]' }, { level: info, marks: '$mi[1][2]' }, { level: info, marks: '$mi[2][1]' }, { level: info, marks: '$mi[2][2]' }] }
+expect: { showsOf: [{ name: p, shows: '(8, 9)|((1, 2), (3, 4))' }, { name: q, shows: '1 2 3 4|1 2 3 4|1 2 3 4' }], diagnostics: [{ level: info, marks: '$mi[2][1]' }, { level: info, marks: '$mi[1][2]' }, { level: info, marks: '$mi[2][1]' }, { level: info, marks: '$mi[2][2]' }] }
 steps:
     - { do: typeMath, name: w1, value: '6', expect: {} }
     - { do: typeMath, name: w2, value: '9', expect: { showsOf: [{ name: p, shows: '(6, 9)|((1, 9), (3, 4))' }] } }
@@ -1455,7 +1451,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$mi[2][1]"'
-            - 'no info at "$mi[1][1]"'
             - 'no info at "$mi[1][2]"'
             - 'no info at "$mi[2][2]"'
     cells:
@@ -1463,7 +1458,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$mi[2][1]"'
-            - 'no info at "$mi[1][1]"'
             - 'no info at "$mi[1][2]"'
             - 'no info at "$mi[2][2]"'
 ```

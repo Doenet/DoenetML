@@ -143,7 +143,8 @@ expect:
 ### matrixInput.size: adding or removing a row or a column keeps what each box holds, and a box removed comes back with what it held
 
 **Statement.** Setting `numRows` or `numColumns`, as the size controls do, adds rows at the bottom
-and columns at the right, or removes them from there. A box that stays keeps what it holds. A box
+and columns at the right, or removes them from there; the controls stop at one row and one
+column. A box that stays keeps what it holds. A box
 added holds `defaultEntry`, empty when it isn't written, unless it was there before: a box removed
 and added again holds what it held, also a box of the prefill that the size written cut off. A
 size may be `0`, and the value is then the empty matrix. A reload keeps the size and what each box
