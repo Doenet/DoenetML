@@ -2594,6 +2594,7 @@ impl<'a> SourceReader<'a> {
                     // A matrix input has a first row and column always.
                     (None, [Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
+                            && !self.copies_whole(m)
                             && self.shape_typed(rt, *x, 0)
                             && (self.elem(rt, *x).component_type.tag() != "matrixInput"
                                 || plan
@@ -2986,6 +2987,17 @@ impl<'a> SourceReader<'a> {
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.attr_peek(el.node, "list").is_some()
+    }
+
+    /// Whether reference `m` is what a `copy` attribute copies: a copy keeps
+    /// the value it took once its source has none (SAVING-2.1).
+    fn copies_whole(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        NodeId::below(d.len()).any(|n| {
+            d.kind(n) == NodeKind::Element
+                && d.attr_peek(n, "copy")
+                    .is_some_and(|a| d.attr_children(a).contains(&m))
+        })
     }
 
     /// Whether node `m` is inside a `<when>`, where a blank is an operand.
