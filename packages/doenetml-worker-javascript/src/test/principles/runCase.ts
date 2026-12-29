@@ -16,7 +16,7 @@
  * one component renders (`renders`: its element's props, described the
  * same way for every core, by `./graphics.ts` in a graph and for a graph
  * itself, by `./correctness.ts` outside one; a spreadsheet's, by
- * `./spreadsheets.ts`), and what a
+ * `./spreadsheets.ts`; a chart's, by `./charts.ts`), and what a
  * reference is, written where the document doesn't have it: each reference
  * check is declared to the core at the load (`references`) and read with
  * `showReference`, its value compared by `./values.ts`. A reload saves the state
@@ -53,6 +53,7 @@ import {
     showsOfElement,
     UnboundDiffers,
 } from "./shows";
+import { chartFailures, isChartCheck } from "./charts";
 import {
     describeSpreadsheet,
     isSpreadsheetCheck,
@@ -1090,6 +1091,13 @@ async function check(
                     idx,
                     want,
                 )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
+            // A check of a chart's drawing (`kind: chart`, `./charts.ts`).
+            if (isChartCheck(want)) {
+                for (const difference of chartFailures(flatDast, idx, want)) {
                     failures.push(`${when}: renders ${name}: ${difference}`);
                 }
                 continue;
