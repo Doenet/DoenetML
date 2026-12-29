@@ -9691,6 +9691,19 @@ impl<'a> SourceReader<'a> {
         if ar.prop_sel(self.dast, ty, name).is_some() {
             return None;
         }
+        // A module holding one component, its attributes and a setup
+        // aside, stands for it as a group of one does (LISTS-2.4, #5276).
+        let el = &self.outlined(t).elems[e.index()];
+        if el.component_type.plays(Role::Module) && matches!(el.body, Body::Plain) {
+            let mut held = el.children.iter().filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                c => !self.never_shown(t, c),
+            });
+            return match (held.next(), held.next()) {
+                (Some(&Child::Elem(k)), None) => Some(k),
+                _ => None,
+            };
+        }
         self.one_held(t, e)
     }
 

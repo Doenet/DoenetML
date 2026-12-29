@@ -5186,19 +5186,6 @@ steps:
       name: ci
       text: b
       expect: { showsOf: [{ name: p, shows: "2" }] }
-expectedFailures:
-    cells:
-        ref: "#5276"
-        reason: "a property isn't read from what a module holds"
-        fails:
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - 'unexpected error doenet-e0106 at "$M.selectedIndex"'
-            - 'unexpected error doenet-e0106 at "$Q.x"'
-            - 'unexpected error doenet-e0106 at "$Q.y"'
-            - 'unexpected error doenet-e0106 at "$D.y"'
-            - 'unexpected error doenet-e0106 at "$E.y"'
-            - "after step 1 (choose): p shows"
 ```
 
 ```yaml case
