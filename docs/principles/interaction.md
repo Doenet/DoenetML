@@ -6598,6 +6598,9 @@ expect:
     showsOf:
         - { name: p, shows: "0 0 0" }
         - { name: q1, shows: "1 + 0, 2 + 0, 3 + 0" }
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="i1" bindValueTo="$r1[2]"/>' }
+        - { level: warning, marks: '<mathInput name="i2" bindValueTo="$r2[2]"/>' }
 steps:
     - do: typeMath
       name: i1
@@ -6621,6 +6624,12 @@ steps:
               - { name: p, shows: "0 0 6" }
               - { name: q3, shows: "1 + 6, 2 + 6, 3 + 6" }
 expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at either binding"
+        fails:
+            - 'no warning at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
+            - 'no warning at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
     cells:
         ref: "#5164"
         reason: "an input bound to a sequence value plus another under fixed=\"false\" has a warning the case doesn't list: the values match"

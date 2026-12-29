@@ -82,8 +82,8 @@ but says nothing about what the argument has to be.
 ## WASM initialization
 
 The Rust engine's WASM is **inlined** into `dist/engine-rust.js` as base64 — at
-`math-expressions@3.0.0-alpha.1`, 1.69 MiB of WASM becoming 2.25 MiB of base64
-in a 2.38 MiB chunk (777 kB gzipped) — the same approach `packages/doenetml-worker/src/CoreWorker.ts` uses for
+`math-expressions@3.0.0-alpha.2`, 1.69 MiB of WASM becoming 2.25 MiB of base64
+in a 2.38 MiB chunk (783 kB gzipped) — the same approach `packages/doenetml-worker/src/CoreWorker.ts` uses for
 `lib_doenetml_worker_bg.wasm`. It instantiates from bytes, so it needs no
 `fetch` — which matters because `fetch` is blocked for blob/data URLs in the VS
 Code web-worker extension host. (`CoreWorker.ts` cites issue #1375 for this; that

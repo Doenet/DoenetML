@@ -85,7 +85,7 @@ so that an application embedding several `@doenet/*` libraries resolves one copy
 one per library:
 
 ```
-npm install math-expressions@^3.0.0-alpha.1
+npm install math-expressions@^3.0.0-alpha.2
 ```
 
 That is the whole of it — no code, and no initialization step. `@doenet/doenetml` brings the engine

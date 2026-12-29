@@ -4205,8 +4205,13 @@ name: a math in a repeat extending the repeat is an error at it, once, and the r
 principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
 doenetML: |
     <p name="p"><repeat name="r" for="1 2"><math extend="$r"/></repeat></p><p name="q">after</p>
-expect: { showsOf: [{ name: p, shows: "⟦⟧⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$r"/>' }] }
+expect: { showsOf: [{ name: p, shows: "⟦⟧, ⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$r"/>' }] }
 expectedFailures:
+    js:
+        ref: "#3303"
+        reason: "no comma between the iterations in error"
+        fails:
+            - "after the load: p shows"
     cells:
         ref: "#4791"
         reason: "the cells core shows \"⟦⟧, ⟦⟧\", keeping the comma between iterations in error as LISTS-2.1 has it; the case expects the JavaScript core's #3303 behavior, no comma"

@@ -34,7 +34,7 @@ describe("the built package", () => {
         expect(manifest.private).toBeUndefined();
         expect(manifest.bin).toEqual({ "doenet-headless": "./cli.js" });
         expect(manifest.peerDependencies).toEqual({
-            "math-expressions": "^3.0.0-alpha.1",
+            "math-expressions": "^3.0.0-alpha.2",
         });
         // The types a consumer uses are in the package itself, not imported
         // from `@doenet/utils`, which is not published with it.

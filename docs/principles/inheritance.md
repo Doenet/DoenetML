@@ -373,11 +373,16 @@ principle: PROPERTIES-1.2
 doenetML: |
     <tabular><row><cell name="c" fixed>5</cell><cell name="d">6</cell></row></tabular>
     <mathInput name="mi" bindValueTo="$c.math"/><mathInput name="free" bindValueTo="$d.math"/>
-expect: { shows: "5 6 [5] [6]" }
+expect: { shows: "5 6 [5] [6]", diagnostics: [{ level: warning, marks: '<mathInput name="mi" bindValueTo="$c.math"/>' }] }
 steps:
     - { do: typeMath, name: mi, value: "4", expect: { shows: "5 6 [5] [6]" } }
     - { do: typeMath, name: free, value: "7", expect: { shows: "5 7 [5] [7]" } }
 expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\" bindValueTo=\"$c.math\"/>"'
     cells:
         ref: "#3178"
         reason: "the binding to the fixed cell warns that a change to it can never land, which the case doesn't list"
@@ -2244,6 +2249,20 @@ expect:
 name: with no styleNumber, text is style 0 and a graphical object style 1
 doenetML: <text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>
 expect: { shows: "a [graph] 0 1" }
+```
+
+```yaml case
+name: a legend is style 0 by default, and takes a styleNumber written on it or on its graph
+doenetML: |
+    <graph><function name="f">x^2</function><legend name="g" boxed><label forObject="$f">a</label></legend><legend name="h" styleNumber="2"><label forObject="$f">a</label></legend></graph>
+    <graph styleNumber="3"><function name="k">x^2</function><legend name="i"><label forObject="$k">a</label></legend></graph><p name="p">$g.styleNumber $h.styleNumber $i.styleNumber</p>
+expect: { showsOf: [{ name: p, shows: "0 2 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5477"
+        reason: "a legend with no styleNumber is style 1"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -4513,6 +4532,7 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
+    diagnostics: [{ level: warning, marks: '<mathInput name="mi" bindValueTo="$r4[2]"/>' }]
 steps:
     - do: drag
       name: r1[2].P
@@ -4551,6 +4571,11 @@ steps:
           showsOf:
               - { name: p, shows: "1 + 1, 2 + 1, 3 + 1" }
 expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
     cells:
         ref: "#5164"
         reason: "the values match; the core keeps on purpose the cells-request-lands-nowhere warning at an input whose change can never land, which the case doesn't list (spec question #5164, parked in #4057)"

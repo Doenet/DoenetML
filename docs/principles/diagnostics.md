@@ -1634,13 +1634,14 @@ expect:
               code: doenet-w0107,
           }
 expectedFailures:
-    js:
+    js: &pgFails
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
             - 'after the load: no warning at "<point>(1,2)</point>"'
             - 'after the load: no warning at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>"'
+    cells: *pgFails
 ```
 
 ```yaml case

@@ -1171,8 +1171,7 @@ with the reader's answers.
 
 **Status.** Known violations: #2485 (a source made by a composite inside a case, `$cc.r[2].p`, is
 made after a reload from what the reference names then), #3243 (the reader's `fixed`, and a value
-written as text in a repeat iteration such as `xMin`, aren't carried), #3803 (the cells core
-refuses a change to a `copyWithState` of a generated value).
+written as text in a repeat iteration such as `xMin`, aren't carried).
 
 **Cases.**
 
@@ -2019,6 +2018,20 @@ expectedFailures:
             - 'after step 2 (setBoolean): shows'
             - 'after step 3 (typeMath): shows'
             - 'after step 4 (reload): shows'
+```
+
+```yaml case
+name: a copy of a group holding an input starts from the prefill, and a copyWithState from what the reader entered; neither follows the source or changes it, through a reload
+doenetML: |
+    <group name="g"><mathInput name="mi" prefill="7"/></group><booleanInput name="show"/><p name="p"><conditionalContent condition="$show"><group name="c" copy="$g"/> <group name="w" copyWithState="$g"/></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: "" }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "[7] [5]" }] } }
+    - { do: typeMath, name: mi, value: "6", expect: { showsOf: [{ name: p, shows: "[7] [5]" }] } }
+    - { do: typeMath, name: c.mi, value: "8", expect: { showsOf: [{ name: p, shows: "[8] [5]" }] } }
+    - { do: typeMath, name: w.mi, value: "9", expect: { showsOf: [{ name: p, shows: "[8] [9]" }, { name: mi, shows: "[6]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[8] [9]" }, { name: mi, shows: "[6]" }] } }
 ```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
@@ -3799,6 +3812,16 @@ steps:
     - { do: click, name: s3.rem, expect: { showsOf: [{ name: s1.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s2.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s3.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s4.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s5.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }] } }
 ```
 
+```yaml case
+name: an extend and a copy of a polygon whose vertices are a list of points, and a copy pasted in a repeat with a list of the name, keep the list
+principle: LISTS-2.2
+doenetML: |
+    <graph><list name="l" type="point">(1,2) (3,4) (0,5)</list><polygon name="pg" vertices="$l"/><polygon name="e" extend="$pg"/><polygon name="c" copy="$pg"/></graph>
+    <repeat name="r" for="1 2" valueName="v"><graph><list name="l" type="point">($v,0) (0,$v) (0,0)</list><polygon name="k" copy="$pg"/></graph></repeat>
+    <p name="p">$e.vertices|$c.vertices|$r[1].k.vertices|$r[2].k.vertices</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)" }] }
+```
+
 ### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
 
 **Rule.** A copy pastes a definition, and references in it stay live (COPIES-1.6), so a copy is
@@ -3940,10 +3963,8 @@ the component gathered: a copy of it keeps everything its source wrote, `styleNu
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
-**Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy
-of a tag made from a property keeps following it), #5241 (the cells core: a copy of an entry of a
-`<collect>` loses what its source wrote).
+**Status.** Known violation: #5241 (the cells core: a copy of an entry of a `<collect>` loses what
+its source wrote).
 
 **Cases.**
 
@@ -4364,11 +4385,8 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
-blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
-`y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a
-`<choice>` of words written in a copy of a `<choiceInput>` of maths is an error), #5232 (both cores:
-the warning for a misplaced tag is at what holds it, not at the tag).
+blank with no message), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
+error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at the tag).
 
 **Cases.**
 
@@ -5074,8 +5092,7 @@ tag it is, and the attributes on the copy reach its content as they would on m. 
 
 **Related.** COPIES-1.1, COPIES-1.5, REFERENCES-1.9, INHERITANCE-1.5.
 
-**Status.** Known violation: #4418 (the cells core: a copy of an `extend` of a property keeps
-following it).
+**Status.** Holds.
 
 **Cases.**
 

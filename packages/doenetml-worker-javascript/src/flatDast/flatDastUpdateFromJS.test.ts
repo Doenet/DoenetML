@@ -203,7 +203,7 @@ describe("flatDastUpdateFromJS", () => {
                 name: "p",
                 attributes: {},
                 children: ["the answer"],
-                data: { id: 2, props: { hidden: false } },
+                data: { id: 2, props: { hidden: false }, action_names: [] },
             },
         });
     });
@@ -634,5 +634,45 @@ describe("composite list (asList) wrapping", () => {
         ]);
         // No synthetic wrapper entry.
         expect(updates[2]).toBeUndefined();
+    });
+
+    it("a new element sent after load carries the action names of its child instruction", () => {
+        const updateInstructions: UpdateInstruction[] = [
+            {
+                instructionType: "updateRendererStates",
+                rendererStatesToUpdate: [
+                    {
+                        componentIdx: 1,
+                        stateValues: {},
+                        childrenInstructions: [
+                            componentInstruction({
+                                componentIdx: 2,
+                                componentType: "text",
+                                id: "/_text1",
+                                actions: {
+                                    setValue: {
+                                        actionName: "setValue",
+                                        componentIdx: 2,
+                                    },
+                                },
+                            }),
+                        ],
+                    },
+                    { componentIdx: 2, stateValues: { text: "hi" } },
+                ],
+            },
+        ];
+
+        // Component 1 is known; component 2 appears for the first time here.
+        const updates = flatDastUpdateFromJS(
+            updateInstructions,
+            { 1: "p", 2: "text" },
+            {},
+            new Set([1]),
+        );
+
+        expect(updates[2].newFlatDastElement?.data.action_names).toEqual([
+            "setValue",
+        ]);
     });
 });

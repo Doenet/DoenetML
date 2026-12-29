@@ -161,7 +161,9 @@ or `null` when it is drawn over none of the graph, and `passesThrough`, points `
 through, compared to within 1e-2, `y` `null` where it isn't drawn
 (`passesThrough: [[1, 2], [3, null]]`). A `<curve>`'s are the same, with no `extent` for one that isn't the graph of a function of
 `x`, and with `handles` for one through points, which of each point's controls a reader can drag
-(`handles: [next, both, previous]`). A `<legend>`'s are `kind`, `position`, `boxed` and `entries`,
+(`handles: [next, both, previous]`). An `<angle>`'s are `kind`, `vertex`, `arc`, the directions of its
+two sides in degrees, its arc counterclockwise from the first to the second (`arc: [0, 90]`), `null`
+when it isn't drawn, `radius`, `square`, `label`, `labelHasLatex` and `style`. A `<legend>`'s are `kind`, `position`, `boxed` and `entries`,
 one per label drawn, each with its `swatch` (`line`, `marker` or `rectangle`), `label`,
 `labelHasLatex` and `style` (the swatch's colors, width, dash, marker shape and size, fill). A
 `<graph>` drawn outside a graph is described itself: `kind`, its
@@ -178,7 +180,7 @@ head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of 
 a polygon (and a triangle, a rectangle, a regular polygon), a polyline, a segment or a line
 whole, to every vertex or endpoint (a line's two points; `to: [[0, 0], [2, 0], [0, 2]]`), each
 moved as the first is, as a reader's drag of the shape moves them, or by its `part` a number, from 1,
-that vertex or endpoint alone (`part: 2`, `to: [3, 1]`); and a curve through points by its `part`, a
+that vertex or endpoint alone (`part: 2`, `to: [3, 1]`); a ray whole, to its endpoint and the point it goes through; and a curve through points by its `part`, a
 number for a point it goes through, or a pair for a control of one (`part: [2, 1]`), dragged until its
 control vector is `to`. For example, a point's fields:
 
@@ -363,7 +365,7 @@ source.
   `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
   (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>`, a `<function>`
   (its curve), a `<curve>`, a `<legend>` and what is placed at an anchor (a text, a math, a number,
-  a label, an input, a button, an image): another graphical object (an angle) has no description
+  a label, an input, a button, an image), and an `<angle>`: another graphical object (a pegboard, a slope field) has no description
   yet, a graph drawn in a graph is described by its kind alone, and an off-graph indicator isn't
   described. A graph's tick scale factors and its controls (`addControls`) aren't described. Grading
   isn't checked yet.
@@ -508,6 +510,8 @@ The features of the case format a row may name, as `open: needs a format feature
   only a `<point>` and the other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
 - `a drag by one coordinate`: a move that gives only an `x` or only a `y`, which no renderer sends.
+- `a drag of one end of a ray`: a move that gives only a ray's endpoint or only its through point,
+  which no renderer sends (a reader drags a ray whole).
 - `a step that opens a hint`: opening a `<hint>`, as a reader does, which its `open` reports and a
   read-only document still allows.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`

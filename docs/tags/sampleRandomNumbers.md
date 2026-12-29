@@ -1483,7 +1483,13 @@ expect:
         - level: info
           marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
           code: doenet-i0025
+        - { level: info, marks: "$nums[2]" }
 expectedFailures:
+    js:
+        ref: "#3906"
+        reason: "no info at an index past another variant's count"
+        fails:
+            - 'no info at "$nums[2]"'
     cells:
         ref: "#5474"
         reason: "the info at an index past some variants' count is in every variant, as select.md and selectFromSequence.md ask"

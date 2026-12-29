@@ -42,7 +42,6 @@ prefigure/graph-prefigure-text.test.ts
 prefigure/grid.test.ts
 prefigure/style.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
-tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/containerWordsLocale.test.ts
@@ -56,8 +55,6 @@ tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/pegboard.test.ts
 tagSpecific/pretzel.test.ts
-tagSpecific/ray.test.ts
-tagSpecific/regularPolygon.test.ts
 tagSpecific/singlecharactercomponents.test.ts
 tagSpecific/slopeField.test.ts
 tagSpecific/solveequations.test.ts

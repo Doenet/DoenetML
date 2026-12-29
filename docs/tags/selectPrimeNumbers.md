@@ -200,6 +200,7 @@ expect:
     diagnostics:
         - level: info
           marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+        - { level: info, marks: '<selectPrimeNumbers name="s" to="30" numToSelect="$n"/>' }
         - { level: info, marks: "$s[2]" }
 steps:
     - do: load
@@ -209,12 +210,14 @@ steps:
           diagnostics:
               - level: info
                 marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+              - { level: info, marks: '<selectPrimeNumbers name="s" to="30" numToSelect="$n"/>' }
               - { level: info, marks: "$s[2]" }
 expectedFailures:
     js:
-        ref: "#3906"
-        reason: "no info at an index past this variant's count"
+        ref: "#3906, #3888"
+        reason: "no info at an index past this variant's count, and one info in a document that variants may repeat, at the first selection"
         fails:
+            - 'no info at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
             - 'no info at "$s[2]"'
 ```
 
