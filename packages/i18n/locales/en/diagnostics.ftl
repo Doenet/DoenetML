@@ -2372,6 +2372,18 @@ component-size-percentage-does-nothing = { $attribute ->
    *[other] The `{ $attribute }` attribute is `{ $value }`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.
 }
 
+# A percentage size past 100% (`150%`, `2em`), more than the space there is,
+# which can't be used: an error at the attribute, which is read as not
+# written. $attribute is an attribute name and $value what the author wrote;
+# both stay in English.
+component-size-past-all-the-space-unusable = The `{ $attribute }` attribute is `{ $value }`, more than all the space available, which can't be used: it is read as not written.
+
+# A percentage `height` on an expanded input (`50%`), which a page that grows to
+# fit its content gives nothing to be a share of: an error at the attribute,
+# which is read as not written. $attribute is `height` and $value what the
+# author wrote; both stay in English.
+component-size-percentage-height-unusable = The `{ $attribute }` attribute is `{ $value }`, a percentage, which can't be used: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is read as not written.
+
 ## Falling back to a default
 
 # The attribute had a default to fall back to, and the message names it: the

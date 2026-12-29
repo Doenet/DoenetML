@@ -7422,6 +7422,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
+    /// An error with code `code` at the element's attribute `attr`, which
+    /// is then read as not written: its box follows the element
+    /// (DIAGNOSTICS-2.1, DIAGNOSTICS-2.8, #5234).
+    pub(crate) fn error_at_attribute(
+        &mut self,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return;
+        }
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.kind = crate::diagnostics::Kind::Error;
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.attribute = Some(attr.to_string());
+        self.p.ar.report(d);
+    }
+
     /// A warning with code `code` at the element, whatever its code's
     /// prefix: the current core's `doenet-i…` reported as a warning where
     /// the DoenetML decides it (DIAGNOSTICS-2.2; an array written as a

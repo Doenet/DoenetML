@@ -348,21 +348,20 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
     let Some(text) = written else {
         return default;
     };
+    // As if not written: an extend's, a copy's or a copyWithState's is
+    // its source's (REFERENCES-1.5, #5092), else the default.
+    let unwritten = |ctx: &mut PlanCtx<'_, '_>, default: String| {
+        ctx.extend_attr_text(name)
+            .and_then(|source| read_size(&source))
+            .filter(|&(v, unit)| unit != "%" || (name == "height") != expanded && v <= 100.0)
+            .map_or(default, |(v, unit)| format!("{}{unit}", number_text(v)))
+    };
     let Some((v, unit)) = read_size(text) else {
         ctx.error_not_boxing(&Error::BadSize {
             attr: name.into(),
             text: text.into(),
         });
-        // An extend's, a copy's or a copyWithState's is its source's
-        // (REFERENCES-1.5, #5092), else the default.
-        return ctx
-            .extend_attr_text(name)
-            .and_then(|source| read_size(&source))
-            .filter(|&(_, unit)| unit != "%" || (name == "height") != expanded)
-            .map_or(default, |(v, unit)| match unit {
-                "%" if v > 100.0 => "100%".into(),
-                _ => format!("{}{unit}", number_text(v)),
-            });
+        return unwritten(ctx, default);
     };
     if name == "height" && !expanded {
         height_ignored(ctx);
@@ -370,36 +369,47 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
     // A percentage height, or a percentage width on a one-line input, is
     // a share of nothing fixed: it does nothing, a warning, and is ignored
     // (textInput.size).
-    if unit == "%" && (name == "height") == expanded {
-        ctx.warn_at_attribute(
+    // A percentage height can't be used: the page grows to fit what it
+    // holds, so there is nothing for it to be a share of. An error at it,
+    // read as not written (textInput.size, #5234).
+    if unit == "%" && name == "height" && expanded {
+        ctx.error_at_attribute(
             name,
-            "doenet-w0269",
-            &if name == "height" {
-                format!(
-                    "The `height` attribute is `{}`, a percentage, which does nothing: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is ignored.",
-                    text.trim()
-                )
-            } else {
-                format!(
-                    "The `{name}` attribute is `{}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.",
-                    text.trim()
-                )
-            },
-            &[("attribute", name.into()), ("value", text.trim().into())],
-        );
-        return default;
-    }
-    if unit == "%" && v > 100.0 {
-        ctx.warn_at_attribute(
-            name,
-            "doenet-w0220",
+            "doenet-e0110",
             &format!(
-                "The `{name}` attribute is `{}`, more than all the space available, so it is read as `100%`.",
+                "The `{name}` attribute is `{}`, a percentage, which can't be used: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is read as not written.",
                 text.trim()
             ),
             &[("attribute", name.into()), ("value", text.trim().into())],
         );
-        return "100%".into();
+        return unwritten(ctx, default);
+    }
+    // A percentage width on a one-line input does nothing: its line closes
+    // around the input. A warning, and it is ignored.
+    if unit == "%" && name == "width" && !expanded {
+        ctx.warn_at_attribute(
+            name,
+            "doenet-w0269",
+            &format!(
+                "The `{name}` attribute is `{}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.",
+                text.trim()
+            ),
+            &[("attribute", name.into()), ("value", text.trim().into())],
+        );
+        return default;
+    }
+    // More than all the space available: an error, read as not written.
+    if unit == "%" && v > 100.0 {
+        ctx.error_at_attribute(
+            name,
+            "doenet-e0109",
+            &format!(
+                "The `{name}` attribute is `{}`, more than all the space available, which can't be used: it is read as not written.",
+                text.trim()
+            ),
+            &[("attribute", name.into()), ("value", text.trim().into())],
+        );
+        return unwritten(ctx, default);
     }
     format!("{}{unit}", number_text(v))
 }

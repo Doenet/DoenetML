@@ -803,13 +803,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "width=\"150%\""'
             - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
-    cells:
-        ref: "#5234"
-        reason: "read as 100% or ignored, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "width=\"150%\""'
-            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
 ```
 
 ```yaml case
@@ -823,13 +816,6 @@ expect:
         - { level: error, marks: 'height="50%"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "read as 100% or ignored, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "height=\"50%\""'
-            - 'after the load: unexpected warning doenet-w0269 at "height=\"50%\""'
-    cells:
         ref: "#5234"
         reason: "read as 100% or ignored, with a warning"
         fails:
@@ -919,13 +905,6 @@ expect:
     diagnostics: [{ level: error, marks: 'width="150%"' }]
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "read as 100% or ignored, with a warning"
-        fails:
-            - "after the load: renders t1: width"
-            - 'after the load: no error at "width=\"150%\""'
-            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
-    cells:
         ref: "#5234"
         reason: "read as 100% or ignored, with a warning"
         fails:

@@ -730,6 +730,8 @@ export type MessageKey =
     | "component-size-em-is-percentage"
     | "component-size-past-all-the-space"
     | "component-size-percentage-does-nothing"
+    | "component-size-past-all-the-space-unusable"
+    | "component-size-percentage-height-unusable"
     | "attribute-value-invalid-using-default"
     | "attribute-value-invalid-ignoring"
     | "doenetml-version-not-found"
@@ -1773,6 +1775,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "component-size-em-is-percentage",
     "component-size-past-all-the-space",
     "component-size-percentage-does-nothing",
+    "component-size-past-all-the-space-unusable",
+    "component-size-percentage-height-unusable",
     "attribute-value-invalid-using-default",
     "attribute-value-invalid-ignoring",
     "doenetml-version-not-found",

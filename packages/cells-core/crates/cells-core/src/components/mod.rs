@@ -3705,7 +3705,9 @@ mod tests {
         // slider whose range keeps it valid (DIAGNOSTICS-2.9).
         // `ref_may_be_hidden`, `ref_entry_past_end`, `attr_ref_written`: an
         // action a value can make change nothing is an info at load (#5179).
-        const PLAN_CTX_METHODS: usize = 327;
+        // `error_at_attribute`: an attribute value that can't be used is an
+        // error at it, read as not written (#5234).
+        const PLAN_CTX_METHODS: usize = 328;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

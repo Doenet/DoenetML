@@ -477,6 +477,8 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-e0106": "reference-property-not-on-component",
     "doenet-e0107": "style-definition-style-zero",
     "doenet-e0108": "graphical-style-number-zero",
+    "doenet-e0109": "component-size-past-all-the-space-unusable",
+    "doenet-e0110": "component-size-percentage-height-unusable",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",
