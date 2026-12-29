@@ -50,3 +50,20 @@ fn an_index_reads_an_entry() {
     assert_eq!(got, "2");
     assert!(codes.is_empty(), "{codes:?}");
 }
+
+/// A `<list>` written inside an operator over math of one value is the
+/// list it applies to each entry of, as a reference to one is (LISTS-1.9,
+/// #4934).
+#[test]
+fn a_list_written_inside_an_operator_is_its_operand() {
+    let doc = load(
+        r#"<p name="q"><setSmallToZero><list>0.000000000000001 3</list></setSmallToZero>|<abs><list>-1 3</list></abs>|<floor><list>1.5 x</list></floor></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "0, 3|1, 3|1, floor(x)");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a"))
+    );
+}

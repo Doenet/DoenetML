@@ -97,11 +97,4 @@ doenetML: |
     <p><setSmallToZero>$l</setSmallToZero></p>
     <p><setSmallToZero><list>0.000000000000001 3</list></setSmallToZero></p>
 expect: { shows: "0, 2 0, 3" }
-expectedFailures:
-    cells:
-        ref: "#4934"
-        reason: "a <list> written inside is refused (unsupported); a reference to one applies to each entry"
-        fails:
-            - 'after the load: shows "\n0, 2\n⟦cells-unsupported⟧", expected "0, 2 0, 3"'
-            - 'after the load: unexpected error cells-unsupported at "<setSmallToZero><list>0.000000000000001 3</list></setSmallToZero>"'
 ```

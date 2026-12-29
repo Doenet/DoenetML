@@ -11164,12 +11164,6 @@ expectedFailures:
         reason: "the abs applies to the list as one value: |-1, 2|"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#1954"
-        reason: "an error: a <list> inside an <abs> is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<abs><list>-1 2</list></abs>"'
 ```
 
 ```yaml case

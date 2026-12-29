@@ -56,6 +56,16 @@ impl SourceReader<'_> {
         if def.children.kind == ChildrenKind::Math && self.is_list_element(n) {
             return true;
         }
+        // In an operator over math of one value (an `<abs>`), a `<list>` is
+        // the list it applies to each entry of, as a reference to one is
+        // (LISTS-1.9, #4934).
+        if def.children.kind == ChildrenKind::Value
+            && crate::components::PropType::Is(owner).value_kind()
+                == Some(crate::compile::api::ValueKind::Math)
+            && self.is_list_element(n)
+        {
+            return true;
+        }
         if (def.flags.shows_evaluations || owner.plays(crate::components::Role::BooleanValue))
             && self.dast.kind(n) == NodeKind::Element
             && self.dast.str(n) == "evaluate"
