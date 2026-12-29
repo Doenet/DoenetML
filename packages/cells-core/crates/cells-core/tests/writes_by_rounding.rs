@@ -3,7 +3,8 @@
 //! coordinate with a term times 0 is the number the rest gives (#4846).
 //! A rectangle by its center, or a circle through points, takes the first of
 //! writes that disagree (#4845). A whole list of points takes arithmetic on
-//! tuples as the coordinates it gives (#4857).
+//! tuples as the coordinates it gives, and a point of one coordinate no
+//! tuple (#4857).
 
 use cells_core::PointRequest;
 use cells_core::testing::test_utils::load;
@@ -134,4 +135,22 @@ fn arithmetic_on_tuples_written_to_a_whole_list_of_points_is_its_coordinates() {
     let c = doc.resolve_path("u").unwrap();
     doc.act(c, "updateValue", &[]);
     assert_eq!(text(&doc, "q"), "(3, 3), (1, 2, 3)");
+}
+
+/// A math input bound to a point of one coordinate shows it and takes a
+/// number, and refuses a tuple, or arithmetic that gives one, which is no
+/// one coordinate (INTERACTION-1.6, #4857).
+#[test]
+fn an_input_bound_to_a_point_of_one_coordinate_takes_a_number_not_a_tuple() {
+    let mut doc = load(
+        r#"<p name="p"><point name="One">3</point></p><mathInput name="i">$One</mathInput><p name="v">$i</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "v"), "3");
+    common::type_into(&mut doc, "i", "(1,2)+(3,4)");
+    assert_eq!(text(&doc, "p"), "3");
+    common::type_into(&mut doc, "i", "4");
+    assert_eq!(text(&doc, "p"), "4");
+    common::type_into(&mut doc, "i", "(5,6)");
+    assert_eq!(text(&doc, "p"), "4");
 }

@@ -1845,6 +1845,9 @@ impl RequestEngine<'_> {
                     } else if symbolic
                         && !d.is_nan()
                         && !self.sym.engine.is_the_blank(Handle::from_value(d))
+                        // A tuple, or arithmetic that gives one, is no
+                        // coordinate: refused (INTERACTION-1.6, #4857).
+                        && !self.sym.engine.gives_entries(Handle::from_value(d))
                     {
                         // A coordinate takes a math that is no number as a
                         // symbolic number (ADR 0139, #3441).

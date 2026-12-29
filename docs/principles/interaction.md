@@ -3043,12 +3043,6 @@ steps:
           showsOf:
               - { name: p, shows: "(x, 2 x) | (3,3) | (0,1) | 4" }
               - { name: q, shows: "(1, 2), (4, 5), (5, 7) | (3, 3), (1, 2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#4857, #2989"
-        reason: "an input bound to a point of one coordinate takes nothing"
-        fails:
-            - 'after step 15 (typeMath): p shows'
 ```
 
 ```yaml case

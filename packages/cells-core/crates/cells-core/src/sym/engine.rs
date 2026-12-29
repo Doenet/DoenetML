@@ -1990,6 +1990,17 @@ impl Engine {
         Some(self.push(e))
     }
 
+    /// Whether `h` is a tuple, or arithmetic on tuples that gives one: no
+    /// one coordinate (INTERACTION-1.6, #4857).
+    pub fn gives_entries(&self, h: Handle) -> bool {
+        use me::expr::SeqKind;
+        let e = &self.exprs[h.index()];
+        matches!(
+            e,
+            Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, _)
+        ) || tuple_arithmetic_of_any(e).is_some()
+    }
+
     /// `d` as [`Self::tuple_arithmetic`] gives it where `like` is a tuple
     /// or a vector, of as many entries as `like`; else `d` (#4857).
     pub fn tuple_arithmetic_like(&mut self, d: Handle, like: Handle) -> Handle {
@@ -4263,6 +4274,11 @@ fn exact_decimal(v: f64) -> Expr {
 /// tuple written as one among it, and for tuples of different counts,
 /// which have no sum (INTERACTION-1.6, #4857).
 pub(crate) fn tuple_arithmetic(e: &Expr, n: usize) -> Option<Expr> {
+    tuple_arithmetic_of_any(e).filter(|t| matches!(t, Expr::Seq(_, xs) if xs.len() == n))
+}
+
+/// [`tuple_arithmetic`], of any count.
+fn tuple_arithmetic_of_any(e: &Expr) -> Option<Expr> {
     use me::expr::SeqKind;
     if !matches!(e, Expr::Add(..) | Expr::Mul(..) | Expr::Neg(_)) {
         return None;
@@ -4280,9 +4296,6 @@ pub(crate) fn tuple_arithmetic(e: &Expr, n: usize) -> Option<Expr> {
     let Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), xs) = out else {
         return None;
     };
-    if xs.len() != n {
-        return None;
-    }
     Some(Expr::Seq(
         kind,
         xs.iter().map(me::evaluate_numbers).collect(),
