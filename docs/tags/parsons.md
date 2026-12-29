@@ -58,13 +58,6 @@ doenetML: |
     </parsons>
     <p name="q">$p.numBlocks $p.numBlocksNeeded</p>
 expect: { showsOf: [{ name: q, shows: "3 3" }] }
-expectedFailures:
-    cells:
-        ref: "#4925"
-        reason: "blocks a repeat makes are not blocks of the problem"
-        fails:
-            - "after the load: q shows"
-            - "after the load: unexpected warning doenet-w0255"
 ```
 
 ```yaml case
