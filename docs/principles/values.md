@@ -4132,7 +4132,8 @@ expectedFailures:
 
 **Rule.** The value of a `<text>` is what it shows: each run of spaces and line breaks written in it
 is one space, a run at its start or its end included, where the space is part of the value. A text
-written with no space at an end has none there. Its properties and a reference to it read that
+written with no space at an end has none there. Spaces that meet where a text holds another are one
+space too: with `<text name="t">hello </text>`, `<text>$t there</text>` is `hello there`. Its properties and a reference to it read that
 value. Comparing two texts ignores the spaces at their ends.
 
 **Examples.**
@@ -4226,6 +4227,24 @@ expectedFailures:
         reason: "the value keeps every space and line break written"
         fails:
             - "after the load: $t is"
+```
+
+```yaml case
+name: spaces that meet where a text holds another are one space
+doenetML: |
+    <p name="p">[<text name="t">hello </text>][<text name="u">$t there</text>][<text><text>a </text> <text> b</text></text>][<text> $t </text>]</p>
+expect: { references: [{ ref: $u, value: "hello there" }] }
+expectedFailures:
+    js:
+        ref: "#21"
+        reason: "both spaces are kept"
+        fails:
+            - 'after the load: $u is'
+    cells:
+        ref: "#21"
+        reason: "both spaces are kept"
+        fails:
+            - 'after the load: $u is'
 ```
 
 ## Math operators
