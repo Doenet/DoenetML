@@ -2200,9 +2200,10 @@ expectedFailures:
         ref: "#5278"
         reason: "refused as a cycle"
         fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0005 at "<curve name=\"c\" through=\"(1,2) (3,4) (-5,6)\"><bezierControls><controlVectors>(2,1)</controlVectors><controlVectors>($c.controlVectors[3][1][2],4)</controlVectors><controlVectors>($c.controlVectors[2][1][2],-2)</controlVectors></bezierControls></curve>"'
-            - "after step 1 (drag): Error: a <_error> has no part"
+            - 'after the load: p shows'
+            - 'after step 1 (drag): Error: a <_error> has no part'
+            - 'after the load: unexpected error doenet-e0005 at "$c.controlVectors[3][1][2]"'
+            - 'after the load: unexpected error doenet-e0005 at "$c.controlVectors[2][1][2]"'
 ```
 
 ```yaml case
