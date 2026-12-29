@@ -1046,11 +1046,6 @@ expectedFailures:
             - 'after step 5 (reload): p shows'
             - 'after step 2 (typeMath): no info at "<sampleRandomNumbers name=\"s\" type=\"gaussian\" standardDeviation=\"$sd\"/>"'
             - 'after step 3 (click): no info at "<sampleRandomNumbers name=\"s\" type=\"gaussian\" standardDeviation=\"$sd\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleRandomNumbers name=\"s\" type=\"gaussian\" standardDeviation=\"$sd\"/>"'
 ```
 
 ```yaml case
@@ -1095,13 +1090,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no error at "type=\"banana\""'
             - 'after the load: unexpected info doenet-i0048 at "<sampleRandomNumbers type=\"banana\" from=\"3\" to=\"3\"/>"'
-    cells:
-        ref: "#5293"
-        reason: "the sampler is refused, an error box in its place"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "type=\"banana\""'
-            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers type=\"banana\" from=\"3\" to=\"3\"/>"'
 ```
 
 ### sampleRandomNumbers.draw-limit: a count distribution that would take more than ten million draws for one value is unusable
