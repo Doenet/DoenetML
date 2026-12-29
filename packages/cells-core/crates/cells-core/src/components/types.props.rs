@@ -593,6 +593,7 @@ impl ComponentType {
             Legend => &[("position", Is(Text))],
             Matching => &[
                 ("numPremises", Is(Integer)),
+                ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 ("activePremises", Is(Integer)),
                 ("activeResponses", Is(Integer)),
@@ -617,6 +618,7 @@ impl ComponentType {
             ],
             CardSort => &[
                 ("numPremises", Is(Integer)),
+                ("numSubmittedResponses", Is(Integer)),
                 ("responseOrder", Is(Math)),
                 ("activeCards", Is(Integer)),
                 ("numResponses", Is(Integer)),

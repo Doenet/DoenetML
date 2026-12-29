@@ -52,7 +52,7 @@ component! {
         numPremises: by_planner { read_by_action },
         // How many responses were submitted: none before the first
         // submission, then one per card (#4908).
-        numSubmittedResponses: by_planner { private },
+        numSubmittedResponses: by_planner,
         // The cards taking part (not hidden): bit `k` for card `k + 1`,
         // in the order written.
         activeCards: by_planner { read_by_action },

@@ -59,6 +59,9 @@ component! {
         // `credit_digits`).
         displayDigitsForCreditAchieved: echo("3"),
         numPremises: by_planner,
+        // How many premises were submitted: none before the first
+        // submission, then one per premise (#5245).
+        numSubmittedResponses: by_planner,
         numResponses: by_planner { read_by_action },
         // The premises and the responses taking part (not hidden): bit `k`
         // for item `k + 1`, in the order written.
@@ -576,8 +579,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         out_of_attempts,
         at.credit,
     )?;
+    let submitted_once = wiring.hidden(Source::computed_k(OpSpec::Min, at.numSubmissions, 1.0));
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
+        numSubmittedResponses: Source::computed_k(OpSpec::Mul, submitted_once, n as f64).into(),
         numResponses: Wire::constant(m as f64),
         activePremises: active_premises,
         activeResponses: active_responses,
