@@ -2567,7 +2567,22 @@ impl<'c> Builder<'c> {
                         1 => ValueType::Math,
                         _ => ValueType::Number,
                     },
-                    None => self.value_type(targets[0]),
+                    None => match self.value_type(targets[0]) {
+                        // A text its type declares, held as a constant
+                        // (the label of a point a list makes, which has
+                        // none: LISTS-1.4, #2984), is a text.
+                        ValueType::Number
+                            if prop.sel.parts().is_empty()
+                                && prop
+                                    .of
+                                    .prop_type(&prop.name())
+                                    .and_then(|t| t.held_as_text())
+                                    == Some(true) =>
+                        {
+                            ValueType::Text
+                        }
+                        held => held,
+                    },
                 };
                 // A number its type declares a math (a circle's radius, a
                 // list operator's entry) shows as a math of it, as the

@@ -101,11 +101,13 @@ impl SentIfGiven {
 /// What a point a list of points gives takes, beside its style, from the
 /// point its reference names (`<list>$B</list>`), with what it is where the
 /// entry is written as coordinates; none for one left the missing value.
+/// Its label is none, as a point's with none written: an entry of a list
+/// has no label (LISTS-1.4, #2984).
 pub(crate) const POINT_ROW_SETTINGS: [(&str, Option<f64>); 5] = [
     ("draggable", Some(1.0)),
     ("fixed", Some(0.0)),
     ("fixLocation", Some(0.0)),
-    ("label", None),
+    ("label", Some(crate::compile::ir::NO_VALUE)),
     ("labelPosition", None),
 ];
 
