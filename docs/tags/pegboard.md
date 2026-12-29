@@ -11,7 +11,8 @@ numbers; `dx` and `dy` are 1 and the offsets 0 when they aren't written. Each is
 (PROPERTIES-2.1). A `dx` or a `dy` that is 0, or isn't a number, is an error at the attribute, read
 as not written, and one written empty is read as not written with a warning (DIAGNOSTICS-2.8). A `dx` or a `dy` that a reader could make 0, or
 not a number, has an info at it, at load (DIAGNOSTICS-2.9), and is read as not written while it is 0 or
-holds something that isn't a number, as `k` (DIAGNOSTICS-2.8).
+holds something that isn't a number, as `k`, or nothing, once it is cleared
+(DIAGNOSTICS-2.8).
 
 ```yaml case
 name: the lattice when nothing is written, and as written
@@ -71,7 +72,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a dx or dy a reader can make 0, or not a number, has an info at it, at load, and is read as not written while it is
+name: a dx or dy a reader can make 0, or not a number, or clear, has an info at it, at load, and is read as not written while it is
 principle: [DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
 doenetML: |
     <mathInput name="n" prefill="2"/>
@@ -94,10 +95,14 @@ steps:
       name: n
       value: "k"
       expect: { renders: { a: { dx: 1 }, b: { dy: 1 } } }
+    - do: typeMath
+      name: n
+      value: ""
+      expect: { renders: { a: { dx: 1 }, b: { dy: 1 } } }
 expectedFailures:
     js:
         ref: "#3949, #5234"
-        reason: "no info, and 0 and k are used as entered"
+        reason: "no info, and 0, k and nothing are used as entered"
         fails:
             - 'no info at "dx=\"$n\""'
             - 'no info at "dy=\"$n\""'
@@ -105,9 +110,11 @@ expectedFailures:
             - "after step 1 (typeMath): renders b: dy"
             - "after step 3 (typeMath): renders a: dx"
             - "after step 3 (typeMath): renders b: dy"
+            - "after step 4 (typeMath): renders a: dx"
+            - "after step 4 (typeMath): renders b: dy"
     cells:
         ref: "#5180, #5234"
-        reason: "no info, and 0 and k are used as entered"
+        reason: "no info, and 0, k and nothing are used as entered"
         fails:
             - 'no info at "dx=\"$n\""'
             - 'no info at "dy=\"$n\""'
@@ -115,6 +122,8 @@ expectedFailures:
             - "after step 1 (typeMath): renders b: dy"
             - "after step 3 (typeMath): renders a: dx"
             - "after step 3 (typeMath): renders b: dy"
+            - "after step 4 (typeMath): renders a: dx"
+            - "after step 4 (typeMath): renders b: dy"
 ```
 
 ### pegboard.no-label: it takes no label
