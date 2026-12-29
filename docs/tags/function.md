@@ -184,7 +184,8 @@ is `x^2` wherever it is evaluated. `variables` names several, one per input, and
 takes that many arguments, in that order. A variable that isn't a symbol (`variables="2"`) is an
 error at `variables`, and the function is made as if it weren't written, its variable `x`
 (DIAGNOSTICS-2.8). So is an empty `variables=""`: a function has a variable, so an empty list isn't
-a value `variables` can have.
+a value `variables` can have. A variable a reference gives that isn't a symbol is a warning there, or an
+info at load where a reader can change it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the variable named by variables, and a symbol that isn't it is a constant
@@ -309,6 +310,27 @@ expect:
     references:
         - { ref: $f4.numInputs, value: 2 }
         - { ref: $f5.numInputs, value: 1 }
+```
+
+```yaml case
+name: a variable written as a reference to a text that isn't one symbol is a warning at variables, and the variable is x
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><text name="v">x y</text><function name="f" variables="$v">x+y</function></setup>
+    <p name="p">$$f(1)</p>
+expect: { showsOf: [{ name: p, shows: "y + 1" }], diagnostics: [{ level: warning, marks: 'variables="$v"' }] }
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "the function's variable is the text"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5354"
+        reason: "no diagnostic, and a blank"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "variables=\"$v\""'
 ```
 
 ### function.from-function: a function made from another is that function, in its variable unless one is written
@@ -748,8 +770,9 @@ number gives a number (`$$f(2)` of `x^2+1` is `5`), a symbol a formula in it (`$
 `z^2+1`), and a function whose formula is a tuple gives a tuple. It is that value wherever it is
 written, in a paragraph, in a `<number>`, in a `<math>`. An argument that is a reference is
 computed again when it changes (VALUES-1.1). More arguments than the function has inputs is a
-blank, with a warning at the evaluation (LISTS-1.7). `$$f` with no arguments after it evaluates
-nothing: it is an error, not `$f` (NAMES-1.3).
+blank, with a warning at the evaluation (LISTS-1.7), and so are fewer: `$$f()` has none, too few for
+a function of one input or more. `$$f` with no parentheses after it evaluates nothing: it is an error, not `$f`
+(NAMES-1.3).
 
 ```yaml case
 name: a number, a symbol and an expression as the argument
@@ -827,6 +850,30 @@ doenetML: |
     <p>$$f(3)|$$f(<math>3</math>)|$$f(<!-- c --><math>3</math>)</p>
     <p>$$g($$f(<math>3</math>), 1)|$$g(1, $$f(<math>3</math>))</p>
 expect: { shows: "9|9|9 10|10" }
+```
+
+```yaml case
+name: with no arguments between the parentheses an evaluation has too few, a blank with a warning, for a function of two inputs or of one
+principle: [LISTS-1.7, DIAGNOSTICS-2.1]
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="g">2x</function></setup>
+    <p name="p">$$f()|$$g()|$$g(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|2" }]
+    diagnostics: [{ level: warning, marks: "$$f()" }, { level: warning, marks: "$$g()" }]
+expectedFailures:
+    js:
+        ref: "#2851"
+        reason: "a function of one input is given a blank, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "$$g()"'
+    cells:
+        ref: "#5390"
+        reason: "a function of one input is evaluated at letters that aren't there, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "$$g()"'
 ```
 
 ## Domain
@@ -2660,7 +2707,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   A reference to an `<interval>` is stated (function.domain).
 - **`inf` written as an end of a domain**: not stated (open: needs a decision); the cases write
   `infinity`, `∞` or `oo`.
-- **An evaluation with no argument, `$$f()`**: not stated (open: needs a decision).
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.
 - **A formula written with `through`, `minima` or the like** (`<function maxima="(5,4)">x^2</function>`):

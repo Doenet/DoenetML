@@ -3259,7 +3259,7 @@ expectedFailures:
             - 'unexpected warning doenet-i0053 at "endpoint=\"[3, 4]\""'
     cells:
         ref: "#3327, #4868, #5234"
-        reason: "an array is read as a point, with no diagnostic; it is an error in a list of points, and an info in a list of vectors"
+        reason: "in an attribute and in a list of points, an array is read as a point, with no diagnostic; in a list of vectors it is an info"
         fails:
             - "after the load: p shows"
             - "after step 1 (reload): p shows"
@@ -3299,7 +3299,8 @@ the select; both cores report at the references into it instead, bare and throug
 it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
 again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
 that collect is a warning, and a reference to it shows nothing), #5138 (the cells core: an index
-after a select in error is a second error). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
+after a select in error is a second error), #5354 (the cells core: no warning at a function's
+`variables` that is a reference to a text that isn't a symbol). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
 blank does to it).
 
 **Cases.**
@@ -4034,6 +4035,55 @@ doenetML: |
     <list type="number" name="l">100 300 200 50</list><p name="p">$l[<indexOf target="2"><repeat for="1 2" valueName="v"><number>$v</number></repeat></indexOf>]</p>
 expect:
     showsOf: [{ name: p, shows: "300" }]
+```
+
+```yaml case
+name: a repeat in a case whose for is empty is the one error, though the case beside it has a repeat of the name
+principle: CHOICES-1.5
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="" valueName="v">$v</repeat></case><else><repeat name="r" for="1 2" valueName="v">$v</repeat></else></conditionalContent>
+    <p name="p">$cc.r</p>
+expect: { showsOf: [{ name: p, shows: "1, 2" }], diagnostics: [{ level: error, marks: 'for=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'no error at "for=\"\""'
+            - 'unexpected error doenet-e0072 at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
+    cells:
+        ref: "#3840"
+        reason: "a repeat named in a case is refused"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-unsupported at "$cc.r"'
+```
+
+```yaml case
+name: a reference that names nothing in an attribute the tag doesn't have adds nothing to the attribute's error
+principle: DIAGNOSTICS-2.8
+doenetML: <p><math foo="$nothere">x</math></p>
+expect: { shows: "x⟦⟧", diagnostics: [{ level: error, marks: 'foo="$nothere"' }] }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a variable a reference gives that isn't a symbol is the one warning, with none about the count of arguments
+principle: function.variables
+doenetML: |
+    <setup><text name="v">x y</text><function name="f" variables="$v">x+y</function></setup><p name="p">$$f(1, 2)</p>
+expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: warning, marks: 'variables="$v"' }] }
+expectedFailures:
+    cells:
+        ref: "#5354"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "variables=\"$v\""'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document

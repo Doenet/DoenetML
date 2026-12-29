@@ -6427,6 +6427,22 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1 5 1 1 5 5" }] }
 ```
 
+```yaml case
+name: an extend of a sort, and a repeat of a property of several values, named in a case, are compared by their items
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><sort name="s"><math>3</math><math>1</math></sort><point name="P">(1,2)</point></setup><booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><sort name="x" extend="$s"/><sort name="y" extend="$s"/><repeat name="z" for="1 2">$P.xs</repeat></case><else><list name="x" type="text">a b</list><list name="y" type="math">5 6</list><list name="z" type="text">c d</list></else></conditionalContent>
+    <p name="p">$cc.x|$cc.y|$cc.z</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|5, 6|⟦⟧" }]
+    diagnostics: &d
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+        - { level: error, marks: $cc.z, code: doenet-e0094 }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "⟦⟧|1, 3|⟦⟧" }], diagnostics: *d } }
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with

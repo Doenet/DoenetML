@@ -52,13 +52,10 @@ tagSpecific/clickTarget.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
 tagSpecific/endpoint.test.ts
-tagSpecific/expressionAttributes.test.ts
-tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
 tagSpecific/lorem.test.ts
-tagSpecific/matrix.test.ts
 tagSpecific/page.test.ts
 tagSpecific/paginator.test.ts
 tagSpecific/pegboard.test.ts
@@ -69,7 +66,6 @@ tagSpecific/singlecharactercomponents.test.ts
 tagSpecific/slopeField.test.ts
 tagSpecific/solveequations.test.ts
 tagSpecific/subsetofreals.test.ts
-tagSpecific/substitute.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
 utils/deferredRendererUpdates.test.ts
