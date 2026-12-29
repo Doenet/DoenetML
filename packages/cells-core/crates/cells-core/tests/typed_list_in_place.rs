@@ -108,3 +108,17 @@ fn a_value_in_a_copy_of_a_list_of_points_is_an_entry_after_the_sources() {
         );
     }
 }
+
+#[test]
+fn text_beside_an_item_another_list_of_components_gives_by_an_index_is_an_error() {
+    let doc = load(
+        r#"<list name="a"><atom symbol="H"/><atom symbol="C"/></list><p name="p"><list>$a[2] 5</list></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "");
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0076"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

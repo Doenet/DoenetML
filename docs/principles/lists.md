@@ -6278,14 +6278,6 @@ expectedFailures:
         fails:
             - 'after the load: p2 shows'
             - 'after the load: no error at "<list name=\"k\"><math>1</math> $l[1]</list>"'
-    cells:
-        ref: "#4618"
-        reason: "neither list is an error"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: no error at "<list name=\"l\"><text>a</text> $k[1]</list>"'
-            - 'after the load: no error at "<list name=\"k\"><math>1</math> $l[1]</list>"'
 ```
 
 ```yaml case

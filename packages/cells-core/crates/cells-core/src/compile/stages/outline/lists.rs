@@ -96,9 +96,15 @@ impl Outlining<'_> {
             self.blank_inputs_in_cases(t, e);
         }
         // Each list's references, planned once.
-        let refs: Vec<Vec<RefId>> = lists
+        let mut refs: Vec<Vec<RefId>> = lists
             .iter()
             .map(|&(t, e, _)| self.list_refs(t, e))
+            .collect();
+        // Those with a reference to an entry of a list not settled yet
+        // (`$a[2]`), planned again once more lists are (LISTS-2.5).
+        let early: Vec<bool> = lists
+            .iter()
+            .map(|&(t, e, _)| self.names_an_unsettled_entry(t, e))
             .collect();
         // What the items of each sort a list names whole are of, where
         // its record alone doesn't say (`ordered_items_kind`).
@@ -141,9 +147,12 @@ impl Outlining<'_> {
         // What the items of each list of components are, which an empty list
         // written in it takes (LISTS-1.8, #4332).
         let mut held: HeldItems = HashMap::default();
-        for _ in 0..=lists.len() {
+        for pass in 0..=lists.len() {
             let mut changed = false;
             for (k, &(t, e, settle)) in lists.iter().enumerate() {
+                if pass > 0 && early[k] {
+                    refs[k] = self.list_refs(t, e);
+                }
                 let mut r = self.list_settled(
                     t,
                     e,
@@ -1268,7 +1277,8 @@ impl Outlining<'_> {
                 items.push(Role::ItemList.ty());
                 continue;
             }
-            // A list of components named whole: its items (#4694).
+            // A list of components named whole: its items (#4694), or
+            // one of them by an index, of their type (LISTS-2.5).
             if let Some((rt, x)) = self.item_list_named(t, p) {
                 let list = &self.outlined(rt).elems[x.index()];
                 if let Some(x) = components_written(rd, list).or_else(|| {
@@ -1532,8 +1542,9 @@ impl Outlining<'_> {
     /// names alone, and its template.
     fn item_list_named(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
         let plan = &self.ar.refs[p.index()];
+        // One item of it by an index is of its items' type too (LISTS-2.5).
         if plan.prop.is_some()
-            || !plan.entries.is_empty()
+            || plan.entries.len() > 1
             || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
         {
             return None;
@@ -2414,6 +2425,22 @@ impl Outlining<'_> {
 
     /// The references `<list>` `e` of template `t` reads as items: its
     /// children's and its `extend`'s, each planned from where it is.
+    /// Whether a reference written in list `e` names an entry of a list
+    /// whose type isn't settled yet, which planning refuses until it is.
+    fn names_an_unsettled_entry(&mut self, t: TemplateId, e: ElemId) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, scope) = (el.node, el.name_scope);
+        let macros: Vec<NodeId> = (d.children(node).iter().copied())
+            .filter(|&n| d.kind(n) == NodeKind::Macro)
+            .collect();
+        let rd = Reader::new(self.dast, &self.settled);
+        macros.into_iter().any(|m| {
+            matches!(rd.plan_ref_naming(&mut self.ar, t, scope, m),
+                Err(crate::error::Error::Unsupported(why)) if why.ends_with("read before its type is settled"))
+        })
+    }
+
     pub(super) fn list_refs(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
