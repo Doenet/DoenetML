@@ -10003,10 +10003,10 @@ an attraction written in it has a `constraintUsed` of `true`. A grid whose thres
 spacing attracts a point wherever it is.
 
 An error of floating-point arithmetic doesn't decide it: 3.2 is within 0.2 of 3, though the
-difference worked out is 0.2000000000000002.
+difference worked out is 0.20000000000000018.
 
-A point's constraints and attractions apply in the order written, so the distance of each is from
-where the one before put the point (point.constraints).
+The distance of each of a point's attractions is from where the constraint or attraction written
+before it put the point (point.constraints).
 
 A negative threshold is a value the attribute can't use, read as not written: written, it is an error
 at the attribute (DIAGNOSTICS-2.8); from a value nothing can change, a warning there (DIAGNOSTICS-2.2);
@@ -10024,8 +10024,8 @@ the entry snaps back (INTERACTION-1.1).
 **Exceptions.** `<setSmallToZero>`'s `threshold` attracts nothing: a number at it is kept
 (setSmallToZero.threshold). Not stated: how far a `<stickyGroup>` counts two sides or a segment and a
 side to be as a whole, when their ends are at different distances; how near an object being turned has
-to be to line up with another's side; and a distance from a segment's middle to a point with
-`relativeToGraphScales`.
+to be to line up with another's side; and, with `relativeToGraphScales`, how far a whole side or
+segment is from a point beside its middle or a segment shorter than it.
 
 **Why.** An author who writes `threshold="0.25"` means that 0.25 counts, and a point the reader puts
 exactly in place is in place. One rule for every tag is easier to rely on than one for each.
@@ -10035,7 +10035,10 @@ point.constraints, point.attraction, cobwebPolyline.attraction.
 
 **Status.** Known violations: #5603 (both cores: a grid, angles and a sticky group don't attract at the
 threshold), #5568 (the JavaScript core: nor does a cobweb), #5604 (both cores: an error of
-floating-point arithmetic decides it), #5605 (both cores: a negative threshold has no diagnostic).
+floating-point arithmetic decides it), #5605 (both cores: a negative threshold is used, with no
+diagnostic, and one typed into a bound input is taken), #5606 (the cells core: the unwritten
+`threshold` of a `<stickyGroup>` reads `NaN`), #5624 (the JavaScript core: an entry in an input bound
+to the written `threshold` of an `<attractTo>` or a `<stickyGroup>` is an internal error).
 
 **Cases.**
 
@@ -10488,7 +10491,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a rigid polygon in a stickyGroup is turned to an axis within angleThreshold, and not farther off
+name: a rigid polygon in a stickyGroup is turned to an axis within angleThreshold
 doenetML: |
     <graph><stickyGroup angleThreshold="0.7"><polygon name="R" rigid vertices="(-5,-5) (5,-5) (5,5) (-5,5)"/></stickyGroup></graph>
     <p name="p">$R.vertices</p>
@@ -10557,6 +10560,31 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an error of floating-point arithmetic keeps no point from a threshold it is exactly at, through an intersection or with relativeToGraphScales
+doenetML: |
+    <graph><line name="h" through="(0,3) (1,3)"/><line name="m" through="(0,0) (0,1)"/><intersection name="X">$h $m</intersection><point name="Q">(3,0)</point>
+      <point name="A">(0,3.2)<attractTo threshold="0.2">$X</attractTo></point>
+      <point name="B">(3.2,0)<attractTo threshold="0.01" relativeToGraphScales>$Q</attractTo></point>
+      <point name="C">(1,3.2)<attractTo threshold="0.01" relativeToGraphScales>$h</attractTo></point>
+      <point name="D">(3.21,0)<attractTo threshold="0.01" relativeToGraphScales>$Q</attractTo></point>
+    </graph>
+    <p name="p">$A $A.constraintUsed | $B $B.constraintUsed | $C $C.constraintUsed | $D $D.constraintUsed</p>
+expect:
+    showsOf: [{ name: p, shows: "(0,3) true | (3,0) true | (1,3) true | (3.21,0) false" }]
+expectedFailures:
+    js:
+        ref: "#5604"
+        reason: "an error of floating-point arithmetic keeps it out"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5604"
+        reason: "an error of floating-point arithmetic keeps it out"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
 name: an error of floating-point arithmetic keeps no point from a grid or an angle it is exactly at the threshold of
 doenetML: |
     <graph>
@@ -10607,6 +10635,29 @@ expectedFailures:
         fails:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
+```
+
+```yaml case
+name: an error of floating-point arithmetic keeps no point of a stickyGroup with relativeToGraphScales from a threshold it is exactly at
+doenetML: |
+    <graph><stickyGroup threshold="0.01" relativeToGraphScales><point name="A">(3,0)</point><point name="B">(-5,-5)</point></stickyGroup></graph>
+    <p name="p">$B</p>
+expect:
+    showsOf: [{ name: p, shows: "(-5,-5)" }]
+steps:
+    - { do: drag, name: B, to: [3.2, 0], expect: { showsOf: [{ name: p, shows: "(3,0)" }] } }
+    - { do: drag, name: B, to: [3.21, 0], expect: { showsOf: [{ name: p, shows: "(3.21,0)" }] } }
+expectedFailures:
+    js:
+        ref: "#5604"
+        reason: "an error of floating-point arithmetic keeps it out"
+        fails:
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#5604"
+        reason: "an error of floating-point arithmetic keeps it out"
+        fails:
+            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -10686,15 +10737,17 @@ expectedFailures:
 ```yaml case
 name: a negative threshold of an attractTo is an error at it, read as not written
 doenetML: |
-    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><line name="l" through="(0,0) (1,0)"/><point name="Q">(1,0)</point>
+    <graph xMin="-4" xMax="4" yMin="-8" yMax="8"><line name="l" through="(0,0) (1,0)"/><line name="m" through="(0,0) (0,1)"/><intersection name="X">$l $m</intersection><point name="Q">(1,0)</point>
       <point name="A">(1,0.375)<attractTo threshold="-0.25">$l</attractTo></point>
       <point name="B">(1,0.625)<attractTo threshold="-0.25">$l</attractTo></point>
       <point name="C">(1,1)<attractTo threshold="-0.125" relativeToGraphScales>$Q</attractTo></point>
+      <point name="D">(0,0.375)<attractTo threshold="-0.25">$X</attractTo></point>
     </graph>
-    <p name="p">$A $A.constraintUsed | $B $B.constraintUsed | $C $C.constraintUsed</p>
+    <p name="p">$A $A.constraintUsed | $B $B.constraintUsed | $C $C.constraintUsed | $D $D.constraintUsed</p>
 expect:
-    showsOf: [{ name: p, shows: "(1,0) true | (1,0.625) false | (1,1) false" }]
+    showsOf: [{ name: p, shows: "(1,0) true | (1,0.625) false | (1,1) false | (0,0) true" }]
     diagnostics:
+        - { level: error, marks: 'threshold="-0.25"' }
         - { level: error, marks: 'threshold="-0.25"' }
         - { level: error, marks: 'threshold="-0.25"' }
         - { level: error, marks: 'threshold="-0.125"' }
@@ -11153,16 +11206,18 @@ doenetML: |
       <point>(1,5)<attractToConstraint name="c" threshold="0.25"><constrainTo>$l</constrainTo></attractToConstraint></point>
       <point>(1,5)<attractToGrid name="d" xThreshold="0.25"/></point>
       <cobwebPolyline name="w" function="$f" attractThreshold="0.25"/>
+      <stickyGroup name="s" angleThreshold="0.5"><point>(1,7)</point></stickyGroup>
     </graph>
-    <mathInput name="mc" bindValueTo="$c.threshold"/><mathInput name="md" bindValueTo="$d.xThreshold"/><mathInput name="mw" bindValueTo="$w.attractThreshold"/>
-    <p name="p">$c.threshold $d.xThreshold $w.attractThreshold</p>
+    <mathInput name="mc" bindValueTo="$c.threshold"/><mathInput name="md" bindValueTo="$d.xThreshold"/><mathInput name="mw" bindValueTo="$w.attractThreshold"/><mathInput name="mg" bindValueTo="$s.angleThreshold"/>
+    <p name="p">$c.threshold $d.xThreshold $w.attractThreshold $s.angleThreshold</p>
 expect:
-    showsOf: [{ name: p, shows: "0.25 0.25 0.25" }]
+    showsOf: [{ name: p, shows: "0.25 0.25 0.25 0.5" }]
 steps:
-    - { do: typeMath, name: mc, value: "0.375", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25" }] } }
-    - { do: typeMath, name: mc, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25" }, { name: mc, shows: "[0.375]" }] } }
-    - { do: typeMath, name: md, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25" }, { name: md, shows: "[0.25]" }] } }
-    - { do: typeMath, name: mw, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25" }, { name: mw, shows: "[0.25]" }] } }
+    - { do: typeMath, name: mc, value: "0.375", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25 0.5" }] } }
+    - { do: typeMath, name: mc, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25 0.5" }, { name: mc, shows: "[0.375]" }] } }
+    - { do: typeMath, name: md, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25 0.5" }, { name: md, shows: "[0.25]" }] } }
+    - { do: typeMath, name: mw, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25 0.5" }, { name: mw, shows: "[0.25]" }] } }
+    - { do: typeMath, name: mg, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25 0.5" }, { name: mg, shows: "[0.5]" }] } }
 expectedFailures:
     js:
         ref: "#5605"
@@ -11174,6 +11229,8 @@ expectedFailures:
             - "after step 3 (typeMath): md shows"
             - "after step 4 (typeMath): p shows"
             - "after step 4 (typeMath): mw shows"
+            - "after step 5 (typeMath): p shows"
+            - "after step 5 (typeMath): mg shows"
     cells:
         ref: "#5605"
         reason: "the negative value is taken"
@@ -11184,10 +11241,44 @@ expectedFailures:
             - "after step 3 (typeMath): md shows"
             - "after step 4 (typeMath): p shows"
             - "after step 4 (typeMath): mw shows"
+            - "after step 5 (typeMath): p shows"
+            - "after step 5 (typeMath): mg shows"
 ```
 
 ```yaml case
-name: the threshold of each tag when none is written
+name: a negative threshold typed into an input bound to that of an attractTo or a stickyGroup is refused, and the entry snaps back
+principle: INTERACTION-1.1
+doenetML: |
+    <graph>
+      <line name="l" through="(0,0) (1,0)"/>
+      <point>(1,5)<attractTo name="a" threshold="0.25">$l</attractTo></point>
+      <stickyGroup name="s" threshold="0.25"><point>(1,7)</point></stickyGroup>
+    </graph>
+    <mathInput name="ma" bindValueTo="$a.threshold"/><mathInput name="ms" bindValueTo="$s.threshold"/>
+    <p name="p">$a.threshold $s.threshold</p>
+expect:
+    showsOf: [{ name: p, shows: "0.25 0.25" }]
+steps:
+    - { do: typeMath, name: ma, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.25 0.25" }, { name: ma, shows: "[0.25]" }] } }
+    - { do: typeMath, name: ms, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.25 0.25" }, { name: ms, shows: "[0.25]" }] } }
+expectedFailures:
+    js:
+        ref: "#5624"
+        reason: "the entry is an internal error"
+        fails:
+            - 'after step 1 (typeMath): Error: The core refused the action "updateValue": Invalid inverse definition of threshold'
+    cells:
+        ref: "#5605"
+        reason: "the negative value is taken"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): ma shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): ms shows"
+```
+
+```yaml case
+name: the threshold of each tag but a stickyGroup when none is written
 doenetML: |
     <setup><function name="f">x/2</function></setup>
     <graph>
