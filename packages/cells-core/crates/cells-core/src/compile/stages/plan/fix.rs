@@ -905,6 +905,28 @@ impl<'a> Planning<'a> {
             self.ar.ref_mut(own).prop = Some(named);
             return Ok(Some(Source::reference(own)));
         }
+        // An entry of a sort or a shuffle by a literal index (`$s[1]`):
+        // held as the operand its order puts there is, which only the run
+        // decides, so its row's flag, which the build makes that operand's
+        // (INHERITANCE-1.6, #3844, #2982).
+        if !of_prop
+            && self.flag_given(name)
+            && let Some((list, k)) = self.entry_by_literal(p)
+            && let Some((lt, le)) = self.rd.static_target(&self.ar, t, list)
+            && (self.rd.own_row(lt, le).component_type)
+                .resolve_prop("componentOrder")
+                .is_some()
+            && self.rd.orders_single_operands(&mut self.ar, lt, le)
+            && let Some(prop) = (self.rd.sorted_rows_type(&mut self.ar, lt, le))
+                .and_then(|ty| RefProp::named(ty, name))
+        {
+            let mut row = self.ar.refs[list.index()].clone();
+            row.steps
+                .push(Step::Item(Collection::Items, IndexPlan::constant(k)));
+            row.prop = Some(prop);
+            row.display = RefDisplay::Prop(Box::new(row.display), name);
+            return Ok(Some(Source::reference(self.ar.push_ref(row))));
+        }
         // A collect's entry (`$cv[1]`) is a component of its own, held as
         // its source plans it, not as the collect is, for what a graph
         // draws as one a reader can't drag (#3292).

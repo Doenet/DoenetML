@@ -11400,15 +11400,6 @@ expectedFailures:
 name: a sorted or shuffled point has its source's fixed
 doenetML: <p><sort name="s"><point fixed>(3,4)</point><point>(1,2)</point></sort> <shuffle name="h"><point fixed>(3,4)</point></shuffle></p><p>$s[1].fixed $s[2].fixed $h[1].fixed</p>
 expect: { shows: "(1, 2), (3, 4) (3, 4) false true true" }
-expectedFailures:
-    cells:
-        ref: "#4430, #2982(b)"
-        reason: "a property after an index into a sort of points is refused: which point is there only the run decides (the per-entry choice is #2982(b))"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[1].fixed"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[2].fixed"'
-            - 'after the load: unexpected error cells-path-too-deep at "$h[1].fixed"'
 ```
 
 ```yaml case
@@ -11451,11 +11442,10 @@ doenetML: |
 expect: { showsOf: [{ name: b, shows: "true false true" }, { name: p, shows: "true true" }, { name: r, shows: "false false true true" }, { name: t, shows: "false false" }, { name: q, shows: "true false true false true false true" }] }
 expectedFailures:
     cells:
-        ref: "#3844, #4995"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is, and a copy of an entry is fixed by the group the list sits in"
+        ref: "#4995"
+        reason: "a copy of an entry is fixed by the group the list sits in"
         fails:
             - 'after the load: t shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -11465,12 +11455,6 @@ doenetML: |
     <setup><list type="boolean" name="bl"><boolean fixed>true</boolean><boolean>false</boolean></list><shuffle name="sh">$bl</shuffle><boolean name="e1" extend="$sh[1]"/><boolean name="e2" extend="$sh[2]"/></setup>
     <p name="p"><boolean>$e1 = $e1.fixed</boolean> <boolean>$e2 = $e2.fixed</boolean> <boolean>$e1.fixed or $e2.fixed</boolean></p>
 expect: { showsOf: [{ name: p, shows: "true true true" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a tag made from an entry isn't fixed, or fixed in place, as the entry's source is"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case

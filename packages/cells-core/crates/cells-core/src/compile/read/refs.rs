@@ -3705,6 +3705,36 @@ impl<'a> SourceReader<'a> {
             .checked_sub(1)?;
         let rt = self.template_up(t, plan.hops);
         let row = &self.outlined(rt).elems[e.index()];
+        // A sort's or a shuffle's entry: its row, whose flags are the
+        // operand's its order puts there (#4430, #2982).
+        if row.component_type.resolve_prop("componentOrder").is_some() {
+            if !["fixed", "fixLocation", "draggable"]
+                .iter()
+                .any(|f| f.eq_ignore_ascii_case(name))
+            {
+                return None;
+            }
+            // The rows' type is its operands', read as the build reads
+            // the prop on a row, by its name.
+            if !self.orders_single_operands(ar, rt, e) {
+                return None;
+            }
+            let prop = RefProp::named(self.sorted_rows_type(ar, rt, e)?, name)?;
+            let mut steps = plan.steps.clone();
+            steps.push(Step::Item(
+                Collection::Items,
+                IndexPlan::constant(i64::try_from(k).ok()? + 1),
+            ));
+            return Some(ar.push_ref(RefPlan {
+                then: None,
+                hops: plan.hops,
+                steps,
+                prop: Some(prop),
+                entries: Vec::new(),
+                display: plan.display.clone(),
+                node: m,
+            }));
+        }
         if row.extend.is_some()
             || row.cloned
             || row.node == NodeId::NONE
@@ -3802,6 +3832,136 @@ impl<'a> SourceReader<'a> {
                 Some(ar.push_ref(plan))
             }
         }
+    }
+
+    /// The type of the rows of sort or shuffle `e` of template `t`: its
+    /// operands' where one type of component, else its entries'.
+    pub(crate) fn sorted_rows_type(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        use crate::compile::api::ValueKind as K;
+        use crate::components::EntryKind;
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        // As the sort's mode decides its entries (`sort::mode_of`).
+        let kind = match self
+            .operands_type(ar, t, e)
+            .and_then(|o| crate::components::PropType::Is(o).value_kind())
+        {
+            Some(K::Number) => EntryKind::Number,
+            Some(K::Text) => EntryKind::Text,
+            Some(K::Boolean) => EntryKind::Boolean,
+            Some(K::Point) => EntryKind::Point,
+            Some(K::Math) => EntryKind::Math,
+            _ => return crate::components::ListShape::new(ty, None).entry_row(),
+        };
+        Some(crate::components::entry_row_type(kind))
+    }
+
+    /// Whether every operand written in sort or shuffle `e` of template
+    /// `t` is one entry: a component written there or named whole, none a
+    /// list, or an entry of a list by a literal index (`$l[1]`), as the
+    /// build makes each row's flags its operand's (`operand_flags`).
+    pub(crate) fn orders_single_operands(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+        let d = self.dast;
+        let row = self.outlined(t).elems[e.index()].clone();
+        if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
+            return false;
+        }
+        let mut any = false;
+        for &n in d.children(row.node) {
+            let one = match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => continue,
+                NodeKind::Element => ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                    ty.entry_row().is_none() && !ty.plays(Role::Group) && !ty.lists_items()
+                }),
+                NodeKind::Macro => {
+                    let Ok(q) = self.plan_ref_naming(ar, t, row.name_scope, n) else {
+                        return false;
+                    };
+                    let plan = &ar.refs[q.index()];
+                    let entry = match (&plan.entries[..], plan.steps.last()) {
+                        ([one], _) => {
+                            plan.then.is_none()
+                                && one.index.constant_value().is_some()
+                                && matches!(
+                                    plan.prop.as_ref().map(|rp| rp.sel),
+                                    Some(PropSel::At(PropAt::List))
+                                )
+                        }
+                        ([], Some(Step::Item(Collection::Items, ip))) => {
+                            plan.prop.is_none() && ip.constant_value().is_some()
+                        }
+                        _ => false,
+                    };
+                    entry || self.one_component(ar, t, q).is_some() || self.lists_written(ar, t, q)
+                }
+                _ => false,
+            };
+            if !one {
+                return false;
+            }
+            any = true;
+        }
+        any
+    }
+
+    /// Whether plan `q` of template `t` names a list whole whose entries
+    /// are components written in it, none a reference.
+    fn lists_written(&self, ar: &Arenas, t: TemplateId, q: RefId) -> bool {
+        let d = self.dast;
+        let plan = &ar.refs[q.index()];
+        let (None, [], None, Some(&Step::Elem(e))) =
+            (&plan.prop, &plan.entries[..], &plan.then, plan.steps.last())
+        else {
+            return false;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let row = &self.outlined(self.template_up(t, plan.hops)).elems[e.index()];
+        if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
+            return false;
+        }
+        let ty = row.component_type;
+        (crate::components::values::list::holds_sources(ty)
+            || crate::components::values::list::is_list(ty))
+            && d.children(row.node).iter().all(|&n| match d.kind(n) {
+                NodeKind::Text => d.str(n).trim().is_empty(),
+                NodeKind::Element => true,
+                _ => false,
+            })
+    }
+
+    /// The one type of the operands written in sort or shuffle `e` of
+    /// template `t`, components written there or named whole by
+    /// references, none a list. None where they differ or are entries or
+    /// values written as text.
+    fn operands_type(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        let d = self.dast;
+        let row = self.outlined(t).elems[e.index()].clone();
+        if row.node == NodeId::NONE || row.extend.is_some() || row.cloned {
+            return None;
+        }
+        let mut ty = None;
+        for &n in d.children(row.node) {
+            let one = match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => continue,
+                NodeKind::Element => ComponentType::from_tag(d.str(n))?,
+                NodeKind::Macro => {
+                    let q = self.plan_ref_naming(ar, t, row.name_scope, n).ok()?;
+                    self.one_component(ar, t, q)?
+                }
+                _ => return None,
+            };
+            if ty.is_some_and(|ty| ty != one) {
+                return None;
+            }
+            ty = Some(one);
+        }
+        ty
     }
 
     /// The type of the one component plan `q` of template `t` names whole,

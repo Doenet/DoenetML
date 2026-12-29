@@ -34,7 +34,7 @@ pub(crate) use containers::DESCRIBED_THROUGH;
 pub use containers::SECTION_TAGS;
 pub use decl::*;
 pub use shape::{ListShape, Live};
-pub(crate) use shape::{SameCell, entry_item_type};
+pub(crate) use shape::{SameCell, entry_item_type, entry_row_type};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
