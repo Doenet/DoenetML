@@ -14,6 +14,7 @@ import {
     useSubmitWithPending,
     validationState,
     defaultSubmitLabel,
+    type CreditByAttempt,
 } from "./_check-work";
 import { defaultHtmlId, IdPrefixContext, suffixedId } from "../utils";
 import { ownLabel } from "./_labeled-input";
@@ -22,7 +23,7 @@ import { AnswerResponseButton } from "./_answer-responses";
 import { useCoreAction } from "./_core-action";
 
 type AnswerData = {
-    props: {
+    props: CreditByAttempt & {
         /** Its own `<description>` (`useDescription`, #2927). */
         descriptionElementId?: number;
         /** The credit the last submission earned, from 0 to 1; absent
@@ -188,6 +189,10 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         justSubmitted,
         numAttemptsLeft,
         disabled,
+        creditIsReducedByAttempt,
+        numIncorrectSubmissions,
+        creditFactorUsed,
+        nextCreditFactor,
         delegateCheckWork,
         delegateCheckWorkToInput,
         submitLabel,
@@ -283,6 +288,12 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
             showText={showText}
             disabled={disabled}
             numAttemptsLeft={numAttemptsLeft}
+            creditByAttempt={{
+                creditIsReducedByAttempt,
+                numIncorrectSubmissions,
+                creditFactorUsed,
+                nextCreditFactor,
+            }}
             pending={pending}
             onSubmit={submitWithPending}
         />
