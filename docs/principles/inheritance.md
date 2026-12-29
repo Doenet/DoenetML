@@ -3073,12 +3073,6 @@ expectedFailures:
         fails:
             - "after step 1 (click): p shows"
             - "after step 2 (click): p shows"
-    cells:
-        ref: "#4819"
-        reason: "a write to a styleNumber taken from the graph goes to the graph"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (click): p shows"
 ```
 
 ```yaml case

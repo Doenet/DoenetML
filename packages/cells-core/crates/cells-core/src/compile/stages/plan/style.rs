@@ -76,11 +76,24 @@ impl<'a> Planning<'a> {
             // Nothing writes one: the default, from the types alone.
             Source::constant(self.style_default(t, e))
         } else {
-            let found = match self.style_walk(t, e, false)? {
+            let walked = self.style_walk(t, e, false)?;
+            let from_around = !matches!(walked, Found::Default(_)) && self.takes_style_around(t, e);
+            let found = match walked {
                 Found::Default(v) => self.style_unwritten(t, e, v),
                 found => found,
             };
-            self.found_source(t, e, component_type, found)
+            let source = self.found_source(t, e, component_type, found);
+            if from_around {
+                // A change to the style number it takes from its container
+                // is its own from then on (INHERITANCE-1.5, ACTIONS-1.2,
+                // #4819), as a flag's is: a value that holds none until
+                // then.
+                let own = self.hidden_given_flag(t, e, "styleNumber", Source::given(f64::NAN));
+                let around = self.style_arg(t, e, component_type, source);
+                Source::Flow(Flow::op(OpSpec::NanTo, vec![own, around]))
+            } else {
+                source
+            }
         };
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props[pi] = source;
@@ -93,6 +106,20 @@ impl<'a> Planning<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Whether element `e`, which a reference names the style number of,
+    /// takes it from what it sits in: it writes none, and refers to
+    /// nothing that could (a copy takes its source's, INHERITANCE-1.7).
+    fn takes_style_around(&self, t: TemplateId, e: ElemId) -> bool {
+        let row = self.rd.own_row(t, e);
+        let node = row.attr_node(self.rd.dast, "styleNumber");
+        self.style_is_named(t, e)
+            && (node == NodeId::NONE || self.rd.dast.attr(node, "styleNumber").is_none())
+            && row.extend.is_none()
+            && self.tables[t.index()].plans[e.index()].extend.is_none()
+            && !row.cloned
+            && !row.component_type.gathers_components()
     }
 
     /// The literal style number an extend made whole from its referent

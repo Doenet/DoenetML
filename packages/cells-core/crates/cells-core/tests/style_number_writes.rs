@@ -56,9 +56,12 @@ fn what_takes_a_style_from_around_it_follows_a_write() {
             format!("{graph}<circle name=\"c\"/><point name=\"p\" styleNumber=\"4\"/></graph>");
         assert_eq!(after(&source, "g", &["g", "c", "p"]), [2.0, 2.0, 4.0]);
     }
+    // A write to what one takes from the graph is its own from then on
+    // (INHERITANCE-1.5, ACTIONS-1.2, #4819): the graph and the rest keep
+    // theirs.
     let within =
         "<graph name=\"g\" styleNumber=\"3\"><circle name=\"c\"/><point name=\"p\"/></graph>";
-    assert_eq!(after(within, "c", &["g", "c", "p"]), [2.0; 3]);
+    assert_eq!(after(within, "c", &["g", "c", "p"]), [3.0, 2.0, 3.0]);
 }
 
 #[test]
