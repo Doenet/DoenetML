@@ -526,6 +526,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-evaluates-nothing": "reference-evaluates-nothing",
     "cells-renamed-prop": "reference-renamed-property",
     "cells-graph-bounds-cross": "graph-bounds-cross",
+    "cells-graph-bounds-may-cross": "graph-bounds-may-cross",
     "cells-is-response-outside-award": "is-response-outside-award",
     "cells-iterates-cannot": "function-iterates-none",
     "cells-label-labels-nothing": "label-labels-nothing",

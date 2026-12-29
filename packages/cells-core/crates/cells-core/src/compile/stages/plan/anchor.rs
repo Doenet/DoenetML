@@ -132,11 +132,16 @@ impl Planning<'_> {
         a: crate::dast::AttrId,
         given: &GivenPoint,
     ) {
-        let GivenPoint::Ref(p) = *given else { return };
-        let d = self.rd.dast;
-        if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math)
-            || !self.rd.reads_an_input(t, scope, d.attr_children(a))
+        // A point named whole when it is a math, or one whose coordinates
+        // are written (`(1,$y)`): a coordinate that is no number leaves
+        // it undrawn (graph.anchor).
+        if let GivenPoint::Ref(p) = *given
+            && self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math)
         {
+            return;
+        }
+        let d = self.rd.dast;
+        if !self.rd.reads_an_input(t, scope, d.attr_children(a)) {
             return;
         }
         let mut info = Diagnostic::info(

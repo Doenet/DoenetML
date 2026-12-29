@@ -4150,6 +4150,13 @@ graph-bounds-cross =
        *[both] This `<graph>`'s `xMin` isn't less than its `xMax`, and its `yMin` isn't less than its `yMax`.
     }
 
+graph-bounds-may-cross =
+    { $axes ->
+        [x] A reader can set this `<graph>`'s `xMin` or `xMax`: while `xMin` is greater than `xMax`, the x-axis is drawn reversed, and while they are equal, the graph can't be drawn.
+        [y] A reader can set this `<graph>`'s `yMin` or `yMax`: while `yMin` is greater than `yMax`, the y-axis is drawn reversed, and while they are equal, the graph can't be drawn.
+       *[both] A reader can set this `<graph>`'s bounds: while a minimum is greater than its maximum, that axis is drawn reversed, and while they are equal, the graph can't be drawn.
+    }
+
 # $attribute of a <$componentType> is read from an input, which can hold
 # anything; while it holds no value the attribute takes, the component has
 # no values (a sequence is empty, a sampler draws nothing).

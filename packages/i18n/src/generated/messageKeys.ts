@@ -939,6 +939,7 @@ export type MessageKey =
     | "random-numbers-range-empty"
     | "choice-parameter-may-change"
     | "graph-bounds-cross"
+    | "graph-bounds-may-cross"
     | "parameter-empty-while-unusable"
     | "attribute-default-while-unusable"
     | "choice-input-preselect-names-none"
@@ -1984,6 +1985,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "random-numbers-range-empty",
     "choice-parameter-may-change",
     "graph-bounds-cross",
+    "graph-bounds-may-cross",
     "parameter-empty-while-unusable",
     "attribute-default-while-unusable",
     "choice-input-preselect-names-none",

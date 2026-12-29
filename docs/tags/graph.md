@@ -102,11 +102,6 @@ expectedFailures:
             - 'no info at "xMin=\"$n\""'
             - 'no info at "xMax=\"2-$n\""'
             - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
-    cells:
-        ref: "#5180, #4079"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
 ```
 
 ```yaml case
@@ -166,11 +161,6 @@ expectedFailures:
             - 'after step 1 (typeMath): renders g: xMin'
             - 'after step 1 (typeMath): $g.xMin is'
             - 'no info at "xMin=\"$n\""'
-            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
@@ -277,11 +267,6 @@ expectedFailures:
         fails:
             - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
             - 'no info at "xMin=\"$n\""'
-    cells:
-        ref: "#4079, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -1639,12 +1624,6 @@ expectedFailures:
         fails:
             - 'no info at "width=\"$w\""'
             - 'no info at "size=\"$s\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "width=\"$w\""'
-            - 'no info at "size=\"$s\""'
 ```
 
 ```yaml case
@@ -1854,11 +1833,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "aspectRatio=\"$r\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "aspectRatio=\"$r\""'
 ```
 
 ```yaml case
@@ -2010,11 +1984,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "xMax=\"$n\""'
-            - 'no info at "<graph name=\"g\" identicalAxisScales xMax=\"$n\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "<graph name=\"g\" identicalAxisScales xMax=\"$n\"/>"'
 ```
 
@@ -2563,11 +2532,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "anchor=\"(1,$y)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"(1,$y)\""'
 ```
