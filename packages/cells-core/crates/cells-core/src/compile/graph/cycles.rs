@@ -712,6 +712,10 @@ fn loop_references(
         .filter(|p| p.node != NodeId::NONE)
         .map(|p| (p.node, p))
         .collect();
+    // Whether template `t` has element `x`. A macro planned in several
+    // templates (an option of a select, each copy of it) has one plan
+    // here, which may be another's: none where it names past its rows.
+    let has = |t: TemplateId, x: ElemId| x.index() < tpls[t.index()].outlined.elems.len();
     // The element plan `p`, read from template `t`, names: the last
     // element step, in the template `p.hops` levels up.
     let target = |t: TemplateId, p: &RefPlan| -> Option<(TemplateId, ElemId)> {
@@ -726,6 +730,7 @@ fn loop_references(
             Step::Elem(x) => Some((at, *x)),
             _ => None,
         }
+        .filter(|&(at, x)| has(at, x))
     };
     // The element whose entry or item plan `p` names by an index
     // (`$a[1]` of a sequence): asked where no path names an element on
@@ -741,6 +746,7 @@ fn loop_references(
             Step::Elem(x) => Some((at, *x)),
             _ => None,
         }
+        .filter(|&(at, x)| has(at, x))
     };
     // The source in document order (an element's attributes, then its
     // children), and the elements a `<moduleAttributes>` declares.
