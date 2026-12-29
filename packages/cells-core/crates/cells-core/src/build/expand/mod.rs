@@ -3198,6 +3198,20 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        // An aggregate its plan keeps is left to the tree to wire
+        // (`fill_aggregate`), never the referent's alias: a copy of an
+        // `<odeSystem>` (a list copy), whose flags are aliases, is not
+        // counted, and its tag and LaTeX stay its referent's.
+        let n = self.slots().n_public(referent).min(n_props);
+        for pi in 0..n {
+            let plan = &self.compiled.plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props[pi];
+            if matches!(plan, Source::Flow(Flow::Aggregate(_))) {
+                let s = self.slot(inst.comp, pi);
+                self.set_source(s, BuiltSource::Unset);
+            }
+        }
         if let Some(pi) = component_type.prop_index("expr")
             && pi < self.slots().n_public(referent)
         {
