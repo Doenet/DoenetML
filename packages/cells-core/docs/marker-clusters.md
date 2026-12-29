@@ -133,7 +133,7 @@ step one level down. So is the case where the target is the source of an
 
 - `principles/copies.md#where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload` (#4378) — needs made rows with state: a sorted row has no essential key, so a dragged anchor has nowhere to live (`build/expand/rows.rs` `rows_of`) and saving it touches the saved state; queued with C3
 - `principles/lists.md#a property after an index into a list operator's results is the result's, and after the operator its own` (#4176, #4378, #3822)
-- `principles/lists.md#hidden content between an entry and its list hides the entry there and in a reference to the list, while a reference to the entry shows it` (#2982, #4178, #4278, #4502)
+- `principles/lists.md#hidden content between an entry and its list hides the entry there and in a reference to the list, while a reference to the entry shows it` (#2982: a choice's text over a hidden collect, a list's splice of a gathered collect; #5391: spec, a group of one list in a sort)
 
 **Touches:** `compile/read/refs.rs` (`walk_ref`, `walk_ref_upto`, `point_part`, the
 `walk_entry_*` family), and the matching `build/expand/resolve.rs` (`resolve_one`).

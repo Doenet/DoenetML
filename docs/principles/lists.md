@@ -13387,8 +13387,8 @@ expect:
         - { ref: $ch15.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a group holding a list are refused: the sort doesn't read its entries' own hides, as are those of an entry of a collect in a list"
+        ref: "#2982, #5391"
+        reason: "a choice's text counts the content of a hidden collect in a typed list (#2982); a group of one list in a sort is a list of lists by LISTS-2.11, which this case doesn't expect (spec question #5391)"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch3.text is'
