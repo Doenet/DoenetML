@@ -2339,12 +2339,6 @@ expect:
 steps:
     - { do: typeMath, name: m, value: "1", expect: { diagnostics: *d } }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1 1" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4818"
-        reason: "the document's credit is 1 at the load, before the answer that isn't broken is submitted"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2362,13 +2356,6 @@ expectedFailures:
         ref: "#5236"
         reason: "the answer in the solution counts in the credit once the solution is opened"
         fails:
-            - "after step 3 (open): p shows"
-            - "after step 4 (submit): p shows"
-    cells:
-        ref: "#5236"
-        reason: "the answer in the solution counts in the credit"
-        fails:
-            - "after step 2 (submit): p shows"
             - "after step 3 (open): p shows"
             - "after step 4 (submit): p shows"
 ```
