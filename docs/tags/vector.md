@@ -447,11 +447,39 @@ them (`(3,4) + 2(1,-1)`). `⟨5,6⟩` is the displacement (5, 6). A single value
 dimension, and a tuple of three a vector of three. A comma outside brackets, as in
 `<vector>1, 2</vector>` or `head="1, 2"`, is an error. Which of these comes first when several are
 written, what `x`, `y` or `z` alone give, and how many components content known only as the
-document runs gives, is VALUES-2.6's order, as for a point; an array, a set or an interval isn't
+document runs gives, is VALUES-2.6's order, as for a point. Of `displacement` and `xs` written
+together, `displacement` is used, whichever is first, with a warning at `xs`, the attribute ignored
+(DIAGNOSTICS-2.8), as for a point's `coords` and `xs` (point.attribute-order). An array, a set or an interval isn't
 coordinates and gives a blank, which takes no drag, with a warning, or an info where a value
 decides it (DIAGNOSTICS-2.2), and so does an entry of a `<list type="vector">` written that way,
 with the warning at the list. A drag of a vector passes back to what its displacement
 is written from (INTERACTION-1.2), as vector.drag says.
+
+```yaml case
+name: displacement is used before xs, whichever is written first, with a warning at xs
+principle: DIAGNOSTICS-2.8
+doenetML: <graph><vector name="v" displacement="(1,2)" xs="3 4"/><vector name="w" xs="5 6" displacement="(1,2)"/></graph>
+expect:
+    renders:
+        v: { tail: [0, 0], head: [1, 2] }
+        w: { tail: [0, 0], head: [1, 2] }
+    diagnostics:
+        - { level: warning, marks: 'xs="3 4"' }
+        - { level: warning, marks: 'xs="5 6"' }
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "no warning at the xs that displacement overrides"
+        fails:
+            - 'after the load: no warning at "xs=\"3 4\""'
+            - 'after the load: no warning at "xs=\"5 6\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning at the xs that displacement overrides"
+        fails:
+            - 'after the load: no warning at "xs=\"3 4\""'
+            - 'after the load: no warning at "xs=\"5 6\""'
+```
 
 ```yaml case
 name: a tuple, a point, a vector, a math and coords as content, and xs, x and y as attributes

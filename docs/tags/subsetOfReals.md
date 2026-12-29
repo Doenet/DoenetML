@@ -8,7 +8,8 @@ run on the JavaScript core and the cells core.
 What it shares with other tags is stated by the principles; a statement here names the principle:
 
 - a bare reference to it is the subset, and one compared or in another math is a set
-  (REFERENCES-1.3, boolean.intervals), but for one shown as inequalities (see Open items).
+  (REFERENCES-1.3, boolean.intervals); what another math reads of one shown as inequalities isn't stated
+  (see Open items).
 
 How a subset of ℝⁿ is written is a question of its own (#4757); nothing here is about one.
 
@@ -22,6 +23,9 @@ which is `{5}`. An end at `infinity` or `-infinity` is no end, whichever its bra
 interval is all the real numbers, `R`. `{1, 3}` is a set of numbers, a number alone is the set of it,
 and `R` and `emptyset` are all the real numbers and none. Whatever isn't a subset of the real numbers
 that can be worked out, as one with a letter for an end, is a blank, and so is one with nothing written.
+Content that isn't one has a warning at the `<subsetOfReals>`, as content that can't be read has
+(DIAGNOSTICS-2.1), or an info there, at load, where the content reads a value a reader enters
+(DIAGNOSTICS-2.9).
 
 ```yaml case
 name: intervals, open and closed
@@ -54,6 +58,55 @@ expect:
     shows: |-
         \{ 5 \} | \{ 5 \} | \{ 1 \} \cup \{ 3 \} | R | \varnothing
         ＿ | ＿ | ＿
+    diagnostics:
+        - { level: warning, marks: '<subsetOfReals>(a,b)</subsetOfReals>' }
+        - { level: warning, marks: '<subsetOfReals>{a}</subsetOfReals>' }
+        - { level: warning, marks: '<subsetOfReals>x</subsetOfReals>' }
+expectedFailures:
+    js:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals>(a,b)</subsetOfReals>"'
+            - 'after the load: no warning at "<subsetOfReals>{a}</subsetOfReals>"'
+            - 'after the load: no warning at "<subsetOfReals>x</subsetOfReals>"'
+    cells:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals>(a,b)</subsetOfReals>"'
+            - 'after the load: no warning at "<subsetOfReals>{a}</subsetOfReals>"'
+            - 'after the load: no warning at "<subsetOfReals>x</subsetOfReals>"'
+```
+
+```yaml case
+name: one from an input is a blank while the input holds no subset, with an info at it at load
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="i" prefill="(1,2)"/><mathInput name="n" prefill="1"/>
+    <p name="p"><subsetOfReals>$i</subsetOfReals> | <subsetOfReals>($n,5)</subsetOfReals></p>
+expect:
+    showsOf: [{ name: p, shows: "(1,2) | (1,5)" }]
+    diagnostics:
+        - { level: info, marks: '<subsetOfReals>$i</subsetOfReals>' }
+        - { level: info, marks: '<subsetOfReals>($n,5)</subsetOfReals>' }
+steps:
+    - { do: typeMath, name: i, value: "(a,b)", expect: { showsOf: [{ name: p, shows: "＿ | (1,5)" }] } }
+    - { do: typeMath, name: n, value: "a", expect: { showsOf: [{ name: p, shows: "＿ | ＿" }] } }
+    - { do: typeMath, name: i, value: "[3,4]", expect: { showsOf: [{ name: p, shows: "[3,4] | ＿" }] } }
+expectedFailures:
+    js:
+        ref: "#5543"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<subsetOfReals>$i</subsetOfReals>"'
+            - 'no info at "<subsetOfReals>($n,5)</subsetOfReals>"'
+    cells:
+        ref: "#5543"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<subsetOfReals>$i</subsetOfReals>"'
+            - 'no info at "<subsetOfReals>($n,5)</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -138,6 +191,22 @@ expect:
         (4,\infty) | (-\infty,5] | \varnothing | \varnothing | R
         \varnothing | \{ 5 \} | \varnothing
         (-\infty,6) \cup (6,\infty) | (-\infty,6) \cup (6,\infty) | R | \{ 5 \} | \varnothing | ＿ | ＿
+    diagnostics:
+        - { level: warning, marks: '<subsetOfReals>x &lt; a</subsetOfReals>' }
+        - { level: warning, marks: '<subsetOfReals>x = a</subsetOfReals>' }
+expectedFailures:
+    js:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals>x &lt; a</subsetOfReals>"'
+            - 'after the load: no warning at "<subsetOfReals>x = a</subsetOfReals>"'
+    cells:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals>x &lt; a</subsetOfReals>"'
+            - 'after the load: no warning at "<subsetOfReals>x = a</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -147,6 +216,22 @@ doenetML: |
 expect:
     shows: |-
         (4,5) | [4,\infty) | (-\infty,6) \cup (6,\infty) | \{ 5 \} | ＿ | (4,5) | ＿
+    diagnostics:
+        - { level: warning, marks: '<subsetOfReals variable="q">x &gt; 4</subsetOfReals>' }
+        - { level: warning, marks: '<subsetOfReals variable="q">x elementof (4,5)</subsetOfReals>' }
+expectedFailures:
+    js:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals variable=\"q\">x &gt; 4</subsetOfReals>"'
+            - 'after the load: no warning at "<subsetOfReals variable=\"q\">x elementof (4,5)</subsetOfReals>"'
+    cells:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals variable=\"q\">x &gt; 4</subsetOfReals>"'
+            - 'after the load: no warning at "<subsetOfReals variable=\"q\">x elementof (4,5)</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -156,6 +241,18 @@ doenetML: |
 expect:
     shows: |-
         (4,5) | [4,\infty) | (-\infty,6) \cup (6,\infty) | \{ 5 \} | ＿ | \varnothing
+    diagnostics: [{ level: warning, marks: '<subsetOfReals>{q | x &gt; 4}</subsetOfReals>' }]
+expectedFailures:
+    js:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals>{q | x &gt; 4}</subsetOfReals>"'
+    cells:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals>{q | x &gt; 4}</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -220,7 +317,9 @@ expectedFailures:
 what its variable satisfies: an interval as an inequality, with `or` between two, all the real numbers as
 `x ∈ R`, and the empty set as `x ∈ ∅`. It may be a reference, which it follows (ATTRIBUTES-1.2). Another
 value is an error at the attribute, read as not written (DIAGNOSTICS-2.8). Its `points` and
-its `intervals` are the same either way, and so is a subset written from it in the same `variable`.
+its `intervals` are the same either way, and so is a subset written from it in the same `variable`. A
+comparison reads the set, whatever the `displayMode` and the `variable`: with `$s` the set `(4,5)`,
+`4.5 elementof $s` is true, and `$s` equals `(4,5)`.
 
 ```yaml case
 name: intervals as inequalities
@@ -231,6 +330,19 @@ expect:
     shows: |-
         4 < x < 5 | 4 \le x \le 5 | 4 < x \le 5 | x \ge 4 | x < 5
         x \in \varnothing | x \in R | (1 < x < 3) \lor (x > 6) | ＿
+    diagnostics:
+        - { level: warning, marks: '<subsetOfReals displayMode="inequalities">(a,b)</subsetOfReals>' }
+expectedFailures:
+    js:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals displayMode=\"inequalities\">(a,b)</subsetOfReals>"'
+    cells:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals displayMode=\"inequalities\">(a,b)</subsetOfReals>"'
 ```
 
 ```yaml case
@@ -246,6 +358,29 @@ expect:
 name: one shown as inequalities has the points and the intervals it has otherwise, and so does one written from it
 doenetML: <p><subsetOfReals name="s" displayMode="inequalities">(4,5)</subsetOfReals> | $s.points | $s.intervals | <subsetOfReals>$s</subsetOfReals></p>
 expect: { shows: "4 < x < 5 | 4, 5 | (4,5) | (4,5)" }
+```
+
+```yaml case
+name: one shown as inequalities is the set in a comparison, whatever its variable
+doenetML: |
+    <setup><subsetOfReals name="s" displayMode="inequalities">(4,5)</subsetOfReals><subsetOfReals name="t">(4,5)</subsetOfReals><subsetOfReals name="z" displayMode="inequalities" variable="q">(4,5)</subsetOfReals></setup>
+    <p><boolean>4.5 elementof $s</boolean> <boolean>5 elementof $s</boolean> <boolean>5 notelementof $s</boolean> <boolean>4.5 notelementof $s</boolean></p>
+    <p><boolean>$s = $t</boolean> <boolean>$s = (4,5)</boolean> <boolean>$s != $t</boolean> <boolean>$z = $s</boolean> <boolean>4.5 elementof $z</boolean></p>
+expect:
+    shows: |-
+        true false true false
+        true true false true true
+expectedFailures:
+    js:
+        ref: "#5542"
+        reason: "a comparison reads the inequality"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5542"
+        reason: "a comparison reads the inequality"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -270,7 +405,7 @@ doenetML: |
     <mathInput name="v" prefill="x"/><mathInput name="i" prefill="x > 1"/>
     <choiceInput name="m" preselectChoice="1"><choice>intervals</choice><choice>inequalities</choice></choiceInput>
     <p name="p"><subsetOfReals name="r" variable="$v" displayMode="$m">$i</subsetOfReals></p>
-expect: { showsOf: [{ name: p, shows: "(1,\\infty)" }], diagnostics: [{ level: info, marks: 'variable="$v"' }] }
+expect: { showsOf: [{ name: p, shows: "(1,\\infty)" }], diagnostics: [{ level: info, marks: 'variable="$v"' }, { level: info, marks: '<subsetOfReals name="r" variable="$v" displayMode="$m">$i</subsetOfReals>' }] }
 steps:
     - { do: choose, name: m, index: 2, expect: { showsOf: [{ name: p, shows: "x > 1" }] } }
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: p, shows: ＿ }] } }
@@ -282,15 +417,17 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(1 < y < 3) \\lor (y > 6)" }] } }
 expectedFailures:
     js:
-        ref: "#3949"
+        ref: "#5543, #3949"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "variable=\"$v\""'
+            - 'no info at "<subsetOfReals name=\"r\" variable=\"$v\" displayMode=\"$m\">$i</subsetOfReals>"'
     cells:
-        ref: "#5469, #5180"
+        ref: "#5469, #5543, #5180"
         reason: "the display mode isn't followed, with a warning, and no info at load where a reader could cause it"
         fails:
             - 'no info at "variable=\"$v\""'
+            - 'no info at "<subsetOfReals name=\"r\" variable=\"$v\" displayMode=\"$m\">$i</subsetOfReals>"'
             - 'unexpected warning cells-unsupported-attribute at "<subsetOfReals name=\"r\" variable=\"$v\" displayMode=\"$m\">$i</subsetOfReals>"'
             - "after step 1 (choose): p shows"
             - "after step 3 (typeMath): p shows"
@@ -359,17 +496,23 @@ doenetML: |
     <mathInput name="m" prefill="1"/>
     <p name="p"><subsetOfReals name="a">(0,1)</subsetOfReals> | <subsetOfReals name="b">($m,5)</subsetOfReals> | $m</p>
     <mathInput name="ia" bindValueTo="$a"/><mathInput name="ib" bindValueTo="$b"/><updateValue name="u" target="$a" newValue="(6,7)"/>
-expect: { showsOf: [{ name: p, shows: "(0,1) | (1,5) | 1" }] }
+expect: { showsOf: [{ name: p, shows: "(0,1) | (1,5) | 1" }], diagnostics: [{ level: info, marks: '<subsetOfReals name="b">($m,5)</subsetOfReals>' }] }
 steps:
     - { do: typeMath, name: ia, value: "(2,3)", expect: { showsOf: [{ name: p, shows: "(2,3) | (1,5) | 1" }] } }
     - { do: typeMath, name: ib, value: "(3,5)", expect: { showsOf: [{ name: p, shows: "(2,3) | (3,5) | 3" }] } }
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(6,7) | (3,5) | 3" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(6,7) | (3,5) | 3" }] } }
 expectedFailures:
-    cells:
-        ref: "#5493"
-        reason: "the change is refused, with an info at the button once it is clicked"
+    js:
+        ref: "#5543"
+        reason: "no info at load where a reader could cause it"
         fails:
+            - 'no info at "<subsetOfReals name=\"b\">($m,5)</subsetOfReals>"'
+    cells:
+        ref: "#5493, #5543"
+        reason: "the change is refused, with an info at the button once it is clicked, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<subsetOfReals name=\"b\">($m,5)</subsetOfReals>"'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (click): p shows"
@@ -383,7 +526,7 @@ doenetML: |
     <mathInput name="i0" prefill="(0,1)"/>
     <p name="p"><subsetOfReals name="a">$i0</subsetOfReals> | <subsetOfReals extend="$a" name="b"/> | <subsetOfReals extend="$a.value" name="c"/> | <subsetOfReals name="d">$a</subsetOfReals></p>
     <mathInput name="i1" bindValueTo="$a"/><mathInput name="i2" bindValueTo="$b"/><mathInput name="i3" bindValueTo="$c"/><mathInput name="i4" bindValueTo="$d"/>
-expect: { showsOf: [{ name: p, shows: "(0,1) | (0,1) | (0,1) | (0,1)" }] }
+expect: { showsOf: [{ name: p, shows: "(0,1) | (0,1) | (0,1) | (0,1)" }], diagnostics: [{ level: info, marks: '<subsetOfReals name="a">$i0</subsetOfReals>' }, { level: info, marks: '<subsetOfReals name="d">$a</subsetOfReals>' }] }
 steps:
     - do: typeMath
       name: i0
@@ -411,6 +554,19 @@ steps:
       expect: { showsOf: [{ name: p, shows: "＿ | ＿ | ＿ | ＿" }] }
     - do: reload
       expect: { showsOf: [{ name: p, shows: "＿ | ＿ | ＿ | ＿" }] }
+expectedFailures:
+    js:
+        ref: "#5543"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<subsetOfReals name=\"a\">$i0</subsetOfReals>"'
+            - 'no info at "<subsetOfReals name=\"d\">$a</subsetOfReals>"'
+    cells:
+        ref: "#5543"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<subsetOfReals name=\"a\">$i0</subsetOfReals>"'
+            - 'no info at "<subsetOfReals name=\"d\">$a</subsetOfReals>"'
 ```
 
 ### subsetOfReals.from-input: one extending a `<subsetOfRealsInput>` is what the input holds, in its variable
@@ -450,5 +606,5 @@ steps:
 - **What else a `<subsetOfReals>` does**: not stated yet, as what an end typed as `π` becomes in another
   input bound to it, an inequality that has to be solved (`2x < 4`, `x + 1 = 5`) and `not (x > 4)`, which both
   cores make a blank, a subset in another variable written from one shown as inequalities, a blank on both
-  too, and what a comparison or another math reads of one shown as inequalities: on both cores it is the
-  inequality, so with `displayMode="inequalities"` on `s`, `(4,5)`, `4.5 elementof $s` is `false`.
+  too, and what another math or a text reads of one shown as inequalities: on both cores it is the inequality,
+  so with `displayMode="inequalities"` on `s`, `(4,5)`, `<math>$s</math>` is `4 < x < 5`.
