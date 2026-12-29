@@ -2359,10 +2359,10 @@ steps:
   the cells core `f`'s formula there.
 - **A formula written with `through`, `minima` or the like** (`<function maxima="(5,4)">x^2</function>`):
   not stated. Both cores make the function from the points and ignore the formula.
-- **The kind of an extremum of `extrema` with nothing before it**, when what comes after it is a point
-  of `through` or an extremum with a coordinate left out: not stated. Both cores may make it the kind
-  that doesn't fit, with a turn added: `extrema="(0,0)" through="(3,5)"` and `extrema="(0,0) (,5)"`
-  have a maximum at `(0,0)`. With its height left out before a point of `through`
+- **The kind of an extremum of `extrema` with nothing before it**, beyond what the cases check: not
+  stated. Both cores may make it the kind that doesn't fit, with a turn added:
+  `extrema="(0,0)" through="(3,5)"` has a maximum at `(0,0)`, and `extrema="(0,0)" minima="(3,-5)"` a
+  minimum. With its height left out before a point of `through`
   (`extrema="(2,)" through="(5,3)"`) the JavaScript core doesn't load the document (#5229), and the
   cells core makes it a maximum.
 - **A point of `through` with a coordinate left out** (`through="(0,3) (2,) (5,8)"`): not stated. The
