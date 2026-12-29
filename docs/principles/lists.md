@@ -5579,9 +5579,7 @@ refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a re
 number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
 JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`), #5594
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
-mix). Open: which tags are built on which (#3867), and whether a name that is a `<sum>` in one
-branch of a choice and a `<math>` in another has one type, as the two have as items, or two, as a
-part's type is its tag (REFERENCES-2.2; #5615).
+mix). Open: which tags are built on which (#3867).
 
 **Cases.**
 

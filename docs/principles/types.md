@@ -103,8 +103,9 @@ expectedFailures:
 
 **Rule.** A property has the type its tag gives it, or, where that depends on the document, the
 type worked out when the document loads from what is written: the attributes that say a type
-(`type`), and the tags of the components it is made from. A part's type is its tag, as
-REFERENCES-2.2 types parts: a bare `$y` is y's tag, a list's entry its entry type, and a part
+(`type`), and the tags of the components it is made from. A part's type is its tag, or
+its value's where it would have that as an item of a list (a `<sum>` is a math: LISTS-2.5), as
+REFERENCES-2.2 types parts: a bare `$y` is y's type, a list's entry its entry type, and a part
 inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 - A selectable type (`<select>`, `<selectFromSequence>`, a `<slider>`'s `value` and `items`,
   `<animateFromSequence>`'s `value`) is typed by its `type`.

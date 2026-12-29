@@ -5889,6 +5889,9 @@ own: those that can are written, and the others keep what they computed.
 A list's items in brackets are coordinates of the tuple too (LISTS-2.9): each item takes its
 coordinate, as `$a` does in `($a, x)`, and an empty list takes none. An entry with another count
 than the tuple has snaps back whole (INTERACTION-2.2).
+So does a text whose whole content is one list, written there or a reference to one
+(`<text>$l</text>`): what is typed is split at its commas outside brackets, each item takes its part,
+and an entry of another count snaps back whole. An item that can't take a change keeps its value.
 
 A drag gives decimals, and what it sets back in a math or a math input is a decimal too: with `2$a`
 a point's x, a drag to x = 5 sets `a` to `2.5`, not `5/2`. Typing keeps the kind of number typed: in
@@ -5915,7 +5918,7 @@ INTERACTION-2.3.
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
 fraction in a math or a math input), #5597 (the cells core: typing beside a LaTeX command, such as a
 `\frac`, in a tuple snaps back), #5607 (the JavaScript core: an entry of more coordinates than the
-tuple has is written). Open: whether a text that holds a list takes a change (#5598).
+tuple has is written), #5598 (both cores: what is typed for a text that holds a list).
 
 **Cases.**
 
@@ -6840,6 +6843,52 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
 ```
 
+```yaml case
+name: what is typed for a text that is a list goes to what each item is written from, and a fixed item keeps its value, through a reload
+doenetML: |
+    <text name="x">a</text><list name="l" type="text">$x <text name="y">b</text> <text fixed>c</text></list><text name="t">$l</text><textInput name="ti">$t</textInput><p name="p">$x|$y|$l|$t</p>
+expect: { showsOf: [{ name: p, shows: "a|b|a, b, c|a, b, c" }] }
+steps:
+    - { do: typeText, name: ti, value: "d, e, f", expect: { showsOf: [{ name: p, shows: "d|e|d, e, c|d, e, c" }, { name: ti, shows: "[d, e, c]" }] } }
+    - { do: typeText, name: ti, value: "g, h", expect: { showsOf: [{ name: p, shows: "d|e|d, e, c|d, e, c" }, { name: ti, shows: "[d, e, c]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "d|e|d, e, c|d, e, c" }] } }
+expectedFailures:
+    cells:
+        ref: "#5598"
+        reason: "every entry snaps back"
+        fails:
+            - 'after step 1 (typeText): p shows'
+            - 'after step 1 (typeText): ti shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 2 (typeText): ti shows'
+            - 'after step 3 (reload): p shows'
+```
+
+```yaml case
+name: what is typed for a text that is a list of maths or of numbers goes to each item, as it goes to the one math or number a text holds
+doenetML: |
+    <list name="l">x y</list><text name="t">$l</text><textInput name="ti">$t</textInput><list name="n" type="number">1 2</list><text name="u">$n</text><textInput name="ui">$u</textInput>
+    <math name="m">x</math><text name="v">$m</text><textInput name="vi">$v</textInput><p name="p">$l|$n|$m</p>
+expect: { showsOf: [{ name: p, shows: "x, y|1, 2|x" }] }
+steps:
+    - { do: typeText, name: vi, value: z^2, expect: { showsOf: [{ name: p, shows: "x, y|1, 2|z^{2}" }] } }
+    - { do: typeText, name: ti, value: "z^2, 3", expect: { showsOf: [{ name: p, shows: "z^{2}, 3|1, 2|z^{2}" }] } }
+    - { do: typeText, name: ui, value: "5, 7", expect: { showsOf: [{ name: p, shows: "z^{2}, 3|5, 7|z^{2}" }] } }
+expectedFailures:
+    js:
+        ref: "#5598"
+        reason: "an entry for a list of maths or numbers snaps back"
+        fails:
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+    cells:
+        ref: "#5598"
+        reason: "every entry for a list snaps back"
+        fails:
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
@@ -6851,8 +6900,8 @@ binding to one of these is a warning (INTERACTION-1.1).
   `$b or false`, `true implies $b`, `$b implies false`). The same holds for the tags (`<not>`,
   `<xor>`, …). Two changeable values (`$a xor $b`), or a comparison of numbers (`$x > 3`), never run
   backward.
-- **A `<text>` runs backward only when it is one value as written:** `<text>Hello $t</text>` takes
-  no change.
+- **A `<text>` runs backward only when it is one value as written, or one list
+  (INTERACTION-1.3):** `<text>Hello $t</text>` and `<text>Hello $l</text>` take no change.
 
 **Examples.**
 | Written | Result |
