@@ -354,17 +354,6 @@ steps:
     - { do: submit, name: ans, expect: { showsOf: [{ name: c, shows: "«a»X 0 «a»X" }] } }
     - { do: click, name: fill, expect: {} }
     - { do: submit, name: ans, expect: { showsOf: [{ name: c, shows: "«a» 1 «a»" }] } }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a path to a select in a picked option is an error, so the paragraph, the answer's award and the two updateValues that read it are errors, and the answer gets no response and no credit"
-        fails:
-            - "e shows"
-            - "c shows"
-            - 'unexpected error cells-unsupported at "$s2.p.word"'
-            - 'unexpected error cells-unsupported at "<award>$s2.p.word</award>"'
-            - 'unexpected error cells-unsupported at "<updateValue name=\"fill\"'
-            - 'unexpected error cells-unsupported at "<updateValue name=\"wrong\"'
 ```
 
 ```yaml case
@@ -944,13 +933,6 @@ expectedFailures:
             - 'after the load (variant 1): unexpected info doenet-i0025 at "<select><option selectForVariants=\"apple\">apple</option><option selectForVariants=\"cherry\"'
             - 'after the load (variant 2): unexpected info doenet-i0025 at "<select><option selectForVariants=\"apple\">apple</option><option selectForVariants=\"cherry\"'
             - 'after the load (variant 3): unexpected info doenet-i0025 at "<select><option selectForVariants=\"apple\">apple</option><option selectForVariants=\"cherry\"'
-    cells:
-        ref: "#3898"
-        reason: "the error is reported, but no error box is drawn inside the <text>"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
 ```
 
 ```yaml case

@@ -30,11 +30,74 @@ spec! {
                  "w.values" = [3, 5], "w.numSeries" = 1 }
     }
 
+    // A type that names no chart is an error at the attribute, and the
+    // chart has none: a blank type, and a warning (chart.type).
     case "no type, or one it does not know, is none" {
         doenet r#"<chart name="c" categories="A B C"><number>4</number><number>9</number><number>2</number></chart>
-                  <chart name="d" type="donut"><number>4</number></chart>"#;
-        diagnostics["doenet-w0146", "doenet-w0146"]
-        expect { "c.values" = [4, 9, 2], "d.values" = 4, "d.numValues" = 1, "c.type" = "", "d.type" = "" }
+                  <chart name="d" type="donut"><number>4</number></chart>
+                  <text name="t">[$c.type][$d.type]</text>"#;
+        diagnostics["doenet-w0146", "cells-bad-keyword", "doenet-w0146"]
+        expect { "c.values" = [4, 9, 2], "d.values" = 4, "d.numValues" = 1, "t.value" = "[＿][＿]" }
+    }
+
+    // The type follows a reference to a text, in any letter case, and is
+    // a blank while the text names no chart (chart.type).
+    case "the type follows a reference" {
+        doenet r#"<textInput name="ti" prefill="bar"/>
+                  <chart name="c" type="$ti" decorative>4 9</chart>
+                  <text name="t">[$c.type]</text>"#;
+        expect { "t.value" = "[bar]" }
+        request { "ti.value" = " Line" }
+        expect { "t.value" = "[line]" }
+        request { "ti.value" = "donut" }
+        expect { "t.value" = "[＿]" }
+    }
+
+    // A legend is drawn for a labeled series holding values, unless
+    // `legend` is false or the chart has no type (chart.legend).
+    case "showLegend" {
+        doenet r#"<chart type="bar" name="a" decorative><series><label>2024</label>4</series></chart>
+                  <chart type="bar" name="b" decorative><series>4</series><series>9</series></chart>
+                  <chart type="bar" name="c" legend="false" decorative><series><label>2024</label>4</series></chart>
+                  <chart name="d" decorative><series><label>2024</label>4</series></chart>
+                  <chart type="bar" name="e" decorative><series><label>x</label></series></chart>
+                  <chart type="bar" name="f" decorative>4 5</chart>
+                  <text name="t">$a.showLegend $b.showLegend $c.showLegend $d.showLegend $e.showLegend $f.showLegend</text>"#;
+        diagnostics ["doenet-w0146"]
+        expect { "t.value" = "true false false false false false" }
+    }
+
+    // A hidden series, or one in a hidden group, is no series of the
+    // chart; a hidden chart keeps its series; a hidden title is no title
+    // (chart.series, chart.title).
+    case "hidden series and titles" {
+        doenet r#"<chart name="c" type="bar" decorative><series name="s1">1 2</series><series name="s2" hide>4 5</series><series name="s3"/></chart>
+                  <chart name="d" type="bar" hide decorative><series>4 9</series><series>6 1</series></chart>
+                  <chart name="e" type="bar" decorative><series>1 2</series><series/></chart><text name="te">$e.values|$e.numValues</text>
+                  <chart name="g" type="bar" decorative><series>4 9</series><group hide><series>6 1</series></group></chart>
+                  <chart name="h" type="bar" decorative><title hide>Not this</title>4</chart>
+                  <chart name="k" type="bar" hide decorative><title>Kept</title>4</chart>
+                  <text name="t">$c.numSeries|$c.values|$s2.values|$d.numSeries|$d.values|$g.values|$g.numSeries|[$h.title]|$k.title</text>"#;
+        diagnostics []
+        expect { "t.value" = "2|1, 2|4, 5|2|4, 9, 6, 1|4, 9|1|[]|Kept", "te.value" = "1, 2|2" }
+    }
+
+    // Its series are drawn in consecutive styles from its own, by place,
+    // hidden or not, and one written is kept (chart.series-style).
+    case "the series' style numbers" {
+        doenet r#"<chart type="bar" name="c" styleNumber="2" decorative><series name="s1">4</series><series name="s2">6</series><series name="s3" styleNumber="6">1</series></chart>
+                  <chart type="bar" name="d" decorative><series name="t1">4</series><series name="t2" hide>9</series><series name="t3">2</series></chart>
+                  <series name="u">1</series>
+                  <text name="t">$s1.styleNumber $s2.styleNumber $s3.styleNumber|$t1.styleNumber $t2.styleNumber $t3.styleNumber|$u.styleNumber</text>"#;
+        expect { "t.value" = "2 3 6|1 2 3|1" }
+    }
+
+    // Its axis labels are its properties, as a graph's (chart.axis-labels).
+    case "xLabel and yLabel" {
+        doenet r#"<chart name="c" type="line" decorative><xLabel>trial</xLabel><yLabel>value</yLabel>1 2</chart>
+                  <chart name="d" type="line" decorative>1 2</chart>
+                  <text name="t">$c.xLabel|$c.yLabel|$c.values|[$d.xLabel][$d.yLabel]</text>"#;
+        expect { "t.value" = "trial|value|1, 2|[][]" }
     }
 
     // The aspect ratio, the bars' width and the title it is drawn with: as

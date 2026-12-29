@@ -1,31 +1,47 @@
 import type { FlatDastRoot } from "@doenet/doenetml-worker";
 
-/** The flat DAST the core API gives (`@doenet/doenetml-core`'s
- * `getFlatDast`, ADR 0120): its elements by id, each without
- * `attributes`, with its `writable` props. Declared here so this package
- * doesn't depend on the core. */
-export type ApiFlatDast = {
-    children: unknown[];
+/** The tree the core API gives (`@doenet/doenetml-core`'s `getTree`, ADR
+ * 0120): its root, the document element, and its elements by id, each
+ * without `attributes`, with its `writable` properties. Declared here so
+ * this package doesn't depend on the core. */
+export type ApiTree = {
+    root: number;
     elements: Record<
         number | string,
         | {
-              type: "element";
-              name: string;
-              children: unknown[];
-              data: {
-                  id: number;
-                  props: Record<string, unknown>;
-                  [key: string]: unknown;
-              };
+              kind: "component";
+              id: number;
+              type: string;
+              properties: Record<string, unknown>;
+              children: (string | number)[];
+              [key: string]: unknown;
           }
-        | { type: "error"; message: string; data: { id: number } }
+        | { kind: "error"; id: number; message: string }
     >;
 };
+
+/** An element as the renderers read it (the flat DAST's). */
+type RenderedElement = {
+    type: "element";
+    name: string;
+    children: unknown[];
+    data: {
+        id: number;
+        props: Record<string, unknown>;
+        [key: string]: unknown;
+    };
+};
+
+/** A child of the API's (text, or an element's id) as the renderers read
+ * it. */
+function renderedChild(c: string | number): unknown {
+    return typeof c === "number" ? { id: c, annotation: "original" } : c;
+}
 
 /** What of the core API (`@doenet/doenetml-core`'s `DoenetCore`, ADR
  * 0120) the export uses, declared here so this package doesn't depend on
  * the core: a document loaded from source with the viewer flags, and its
- * flat DAST. */
+ * tree. */
 export type ApiCore = {
     createDocument(): {
         load(input: {
@@ -33,7 +49,7 @@ export type ApiCore = {
             variantIndex?: number;
             flags?: Record<string, unknown>;
         }): { ok: boolean; diagnostics?: { message: string }[] };
-        getFlatDast(): ApiFlatDast;
+        getTree(): ApiTree;
         dispose(): void;
     };
 };
@@ -85,28 +101,42 @@ function nameOf(element: {
 }
 
 /**
- * The core API's flat DAST as the PreTeXt renderers read one: its elements
- * in an array by id, each with the (empty) `attributes` the current core's
- * elements carry, and without the API's `writable`, which nothing printed
- * reads. The renderers already read the element names and props the API
- * sends (the prototype viewer's).
+ * The core API's tree as the PreTeXt renderers read a flat DAST: its
+ * elements in an array by id, each named by its type and with the (empty)
+ * `attributes` the current core's elements carry, its properties as its
+ * `props`, and without the API's `writable`, which nothing printed reads.
+ * The renderers already read the element names and props the API sends
+ * (the prototype viewer's).
  *
- * An error box, which the API sends as an entry of type `error`, becomes
+ * An error box, which the API sends as an element of kind `error`, becomes
  * the `_error` element the current core sends in its place, which the
  * export prints where it stands (`<_error />`); an entry of type `error`
  * would stop the whole export.
  */
-export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
+export function fromApiTree(tree: ApiTree): FlatDastRoot {
     const elements: unknown[] = [];
-    for (const [id, element] of Object.entries(flat.elements)) {
-        if (element.type === "element") {
-            const { writable: _writable, ...data } = element.data;
+    for (const [id, element] of Object.entries(tree.elements)) {
+        if (element.kind === "component") {
+            const {
+                kind: _kind,
+                type,
+                id: elementId,
+                properties,
+                children,
+                writable: _writable,
+                ...rest
+            } = element;
+            const rendered: RenderedElement = {
+                type: "element",
+                name: type,
+                children: children.map(renderedChild),
+                data: { id: elementId, ...rest, props: properties },
+            };
             elements[Number(id)] = {
-                ...element,
-                name: nameOf(element),
+                ...rendered,
+                name: nameOf(rendered),
                 attributes: {},
-                data,
-                children: childrenOf(element),
+                children: childrenOf(rendered),
             };
         } else {
             elements[Number(id)] = {
@@ -115,7 +145,7 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
                 attributes: {},
                 children: [],
                 data: {
-                    id: element.data.id,
+                    id: element.id,
                     props: { message: element.message },
                 },
             };
@@ -163,7 +193,11 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
     }
     return {
         type: "root",
-        children: splice(flat.children),
+        children: splice(
+            tree.elements[tree.root] !== undefined
+                ? [renderedChild(tree.root)]
+                : [],
+        ),
         elements,
     } as unknown as FlatDastRoot;
 }

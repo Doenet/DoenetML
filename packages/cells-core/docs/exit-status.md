@@ -1,102 +1,99 @@
 # Exit status: where `claude/cells-exit` stands against the exit criteria
 
-Measured 2026-12-26 against [exit-criteria.md](exit-criteria.md), at 04:00 to 05:00 UTC on `60ac294a4`
-unless a line names another commit. The runs are local, on cloud containers. CI's "Cells core" workflow
-finishes on the branch, so far always with a failure; its "CI" workflow is still cancelled by each new
-push. The integrator (stream 14) replaces this file at each six-hourly re-check. Streams S and W measured
-what is marked with their letter. Reds on the tip are in [known-tip-reds.md](known-tip-reds.md).
+Measured on 2026-12-29 at 02:00 UTC against [exit-criteria.md](exit-criteria.md). The runs are Pass 37,
+on `f8b4d26da`, which includes the ADR 0120 rename `b007dabf3`. Pass 37 ran locally on a fresh release
+wasm, built with binaryen 117 as CI builds it. The marker counts are on `f2608ed70`. CI evidence comes from
+the checkpoint `e90dd1cc2` on `claude/cells-exit-ci`, which was re-cut with main's #5161. CI on the branch
+tip itself is cancelled by each next push. Stream T (tip health) replaces this file at each six-hourly
+re-check. Reds on the tip are in [known-tip-reds.md](known-tip-reds.md).
 
-| Criterion                           | Status | In one line                                                                                              |
-| ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| 1. The specification holds | fail | 5,485 cases; 411 carry a `cells` marker: 255 to do, 156 accepted divergences |
-| 2. Nothing silently missing | gap | 152 schema gaps; 26 docs examples known to fail |
-| 3. Every consumer on the core API | gap | #2930 open; 10 of 245 parity rows open (S) |
-| 4. Students' work is safe | fail | 21 marked cases fail at a reload, none of them only there |
-| 5. No known crash from author input | fail   | The nightly fuzzer on `main` failed its last 4 runs                                                      |
-| 6. Not worse for students           | pass   | Faster or equal wherever comparable (W)                                                                  |
-| The wasm's size | pass | 9,080.4 kB raw (99.0% of the ceiling), 2,405.6 kB brotli (93.8%) |
-| Long-session memory | pass | 113 of 138 pages on `9c2382dd4`; no core leaves a byte behind |
-| Load time against `main` | pass | CI's gate on `eaeddf0b5`: 1.09 times at most (limit 1.2) |
-| Exact counts of the core's work | pass | Recorded in `c54be4cf9`; CI hasn't confirmed them yet |
+| Criterion | Status | In one line |
+| --- | --- | --- |
+| 1. The specification holds | fail | 6,734 cases; 557 carry a `cells` marker (352 to do, 205 accepted divergences) |
+| 2. Nothing silently missing | gap | P1's audit: no silent gap, 11 loud core gaps, each assigned. 128 schema gaps; 18 docs examples known to fail |
+| 3. Every consumer on the core API | gap | #2930 and #2934 open; 8 of 253 parity rows open, 3 of them on the core |
+| 4. Students' work is safe | fail | 43 marked cases fail at a reload, none of them only there |
+| 5. No known crash from author input | fail | The nightly fuzzer on `main` failed its last 9 runs (12-20 to 12-28); its panics are with stream C4 |
+| 6. Not worse for students | pass | CI's Viewer Perf on `e90dd1cc2`: first render 0.30×, drag 0.02×, key 0.03× |
+| The wasm's size | pass | CI on `e90dd1cc2`: 9,134.8 kB raw (99.6% of the old ceiling), 2,487.0 kB brotli (97.0%); ae7efaacc raised the ceilings to 5% over that build |
+| Long-session memory | pass | CI's Checks job, which runs the session check, is green on `e90dd1cc2` |
+| Load time against the merge base | pass | CI's perf gate on `e90dd1cc2`: 0.97 to 1.05 times (limit 1.2) |
+| Exact counts of the core's work | pass | CI's perf gate on `e90dd1cc2`: every count equal |
 
 ## 1. The specification holds: fail
 
-- **Cases:** no unmarked failure, and for the first time no marker out of date. The JavaScript core has 1,231
-  markers.
-- **Markers:** 411, from 499 at 22:20 and 605 at 16:30 on 12-25, and 1,404 on 12-23.
-- **Tag coverage:** 142 of the 272 schema tags have neither a page in `docs/tags` nor an entry in
-  [removed-in-0.8.md](removed-in-0.8.md). [tags-without-a-page.md](tags-without-a-page.md) lists
-  them with what each needs.
-- **Divergence list:** there is no single list reviewed by the maintainer yet.
+- **Cases** (Pass 37, on `f8b4d26da`): on cells, 6,169 pass and 563 fail as marked, with no unexpected
+  pass and no drift. Every test in the principles directory passes (23,693).
+- **Markers:** 557 of 6,734 on `f2608ed70`, down from 676 of 6,679 at the last re-check (12-28, 21:30).
+  205 are accepted divergences; #3949 (diagnostics at compile stage only, ADR 0013) is the largest cause,
+  at 143. The JavaScript core has 1,529. `node scripts/cells-markers.mjs` gives the table.
+- **Tag coverage:** 114 of the 272 schema tags have neither a page in `docs/tags` nor an entry in
+  [removed-in-0.8.md](removed-in-0.8.md), down from 121.
+- **Divergence list:** the maintainer hasn't reviewed a single list yet.
 
 ## 2. Nothing an author can write is silently missing: gap
 
-- **Properties and attributes:** `schema-gaps.txt` has 152 entries.
-- **Docs examples:** 26 known failures, and no other fails.
-- **Compared with JavaScript** (stream 19, on `e8e7183bd`, 5,538 documents, pruned): 4,097 the same, 130
-  refused loudly, and 133 different in silence (114 in what shows, 11 in a component's kind, 8 in
-  credit). None of the 8 is a fault of the cells core; the 114 aren't all judged. The other 1,178 are set
-  aside, mostly by a script: random draws, the harness, diagnostics.
+- **Audit:** P1's audit finds no silent gap. It finds 11 loud core gaps, all assigned.
+- **Properties and attributes:** `schema-gaps.txt` has 128 entries.
+- **Docs examples:** 4,950 of 4,950 as recorded on `f8b4d26da`, with no stale record. 18 known failures,
+  down from 20.
 
 ## 3. Every consumer on the core API: gap
 
-- **Component specs** (S, on `267d00acb`): of 153 cases, 130 are covered, 1 is blocked by #2930, and
-  the rest are kept or JS-only.
-- **End-to-end specs** (W, #2934): every source case is ported or settled, by the title-level map in
-  [cypress-specs.md](../../doenetml-prototype/docs/cypress-specs.md) §5.3.
-- **Parity rows** (S): of 245, 216 are fixed on the core side and 121 of those checked gone; 19 are
-  closed otherwise; 10 are open, each with an owner.
-- **Parity lock**: 62 documents, no difference without a record.
-- **PreTeXt export:** 1,838 examples, none worse than recorded.
-- **Pruned loads:** the viewer loads pruned, the spec runner doesn't. The two differ in nothing a reader
-  sees: what is left is generated ids, and one case whose steps the pruned document refuses to run.
-- **Other consumers:** headless grading, the language server and PreTeXt export have an API test (S). W
-  added one each for printing (`a35a77f3c`), the docs site (`c7fa1d7db`) and the editor (`584868a0b`);
-  stream 14 hasn't run the last two, which need Cypress.
+- **Parity rows:** [CORE-REQUESTS.md](../../test-cypress/parity/CORE-REQUESTS.md) has 253 rows. By what
+  each row says, 8 are open:
+  - On the core: 187 and 250, plus 252, which P1 reopened.
+  - With P2: 119 and 120 (`<animateFromSequence>`), and 140 and 151 (the math parse layer).
+  - Waiting on spec #4807: 234.
+
+  Row 41's prototype case passes now (9cb362ec1).
+- **Parity lock:** CI's job is green on `e90dd1cc2`, with `matrixinput.cy.js:10` recorded as CI-only.
+- **Issues:** #2930 (UI strings through `@doenet/i18n`), #2934 (porting the behavioural specs) and #2868
+  (the prototype viewer becomes the viewer) are open.
+- **What a host receives** (`doenetml-worker` `test/events.test.ts`, on `f8b4d26da`): 146 of 146.
+- **Checkpoint CI:** on `e90dd1cc2`, two jobs were red, and both are fixed on the tip:
+  - e2e-group1 failed only because a knownFailure now passes: answerTag.cy.js "integrated submit
+    buttons". 9cb362ec1 made it an `it`.
+  - Test Main failed on bridgeAsView's curve samples. 6a2d19ba8 fixed them; doenetml-core passes 288/288
+    on `f8b4d26da`.
 
 ## 4. Students' work is safe: fail
 
-- **What a host receives** (29 documents, compared with the JavaScript core's): every `submitted` event
-  is the same. On `60ac294a4` no event of any kind differs.
-- **Reloads:** 21 marked cases name a failure at a reload. None fails only there: each fails before the
-  reload too. Five of the six cases named here on 12-23 pass now (S).
-- **Saving** (stream 7, on `858d81688` with the fixes of #4420 and #4515): the unmarked cells cases with
-  steps, about 2,090, run again with a save and reload after the load and after each step. No value is
-  lost or changed; 6 lose the info a click gave, which belongs to the click, and 1 has an unentered edit
-  that the reload enters (SAVING-2.4). Not covered: about 55 cases with unentered edits, waits or style
-  overrides, and the cases with a cells marker.
-- **Clean slate:** decided (2026-12-16). Nothing to check.
+- **Reloads:** 43 marked cases name a failure at a reload, down from 68. None fails only there: each
+  fails before its first reload too.
+- **Saving** (stream 7, 12-26, not re-run): the unmarked cases with steps keep every value through a save
+  and reload after each step.
+- **Clean slate:** decided on 2026-12-16. Nothing to check.
 
 ## 5. No known crash from author input: fail
 
-- **Fuzzer:** it failed on 12-22, 12-23, 12-24 and 12-25, the last time in `load_json`. Two clean weeks
-  are needed.
-- **Open issues,** each checked on `f1b4322fe`: #3746, #3913, #4213, #4230, #4348, #4579, #4591 and #4595
-  no longer stop the core. #3775 and #3776 are not confirmed: three of the fuzzer's inputs are only in
-  run artifacts, which stream 14 can't download.
-- **Panics** (on `9c2382dd4`): none in a debug load of 7,567 cases and docs examples, and none in 101,919
-  random everyday documents. On a wasm with overflow checks one case stopped, at a sum that is harmless in
-  the shipped wasm; `d96e75414` mends it by its message.
-- **Renderer** (W, on `de670421`): every case, docs example and tag alone, and about 36,000 fuzzed
-  documents, with only environment findings left.
+- **Fuzzer:** it has failed on `main` every night from 12-20 to 12-28. The last clean run was 12-19.
+  - On 12-28, `load_and_tick` (#3775) and `load_binary` (#5127) panic at `plan/condition.rs` `refs[k]`.
+  - `load_json` (#3776) panics at `ir/math.rs` "a plan per reference".
+  - Both panics are stream C4's. C4 says 6eb1fa03, which is on the tip but not in `main`, fixed the
+    condition.rs one.
+
+  Two clean weeks are needed. The 12-29 nightly runs at about 06:45 UTC and goes into the next re-check.
+- **Reproducing:** the crash inputs exist only in the run's artifacts, which a cloud session can't
+  download.
 
 ## 6. Not worse for students: pass
 
-W's evidence is in
-[packages/doenetml-prototype/docs/criterion-6.md](../../doenetml-prototype/docs/criterion-6.md), on
-`b05973408`.
+CI's Viewer Perf on `e90dd1cc2`, as the median of cells over JS across 8 documents:
 
-- **First render:** first paint 0.20 to 0.36 times the JavaScript viewer's, interactive 0.47 to 0.76.
-  The first math on a warm homework load reads 1.10, within overlapping ranges.
-- **Drags:** 0.05 to 0.14 times, up to 100 points. At 1,000 points the JavaScript viewer times out and
-  the cells viewer misses the 16 ms frame.
-- **Memory:** 75 MB for each extra viewer against 194 MB. The 20 MB budget is not part of the criterion.
+| Measure | Cells / JS | Slower |
+| --- | --- | --- |
+| First render | 0.30× | — |
+| Drag | 0.02× | — |
+| Key | 0.03× | — |
+| Action | 1.00× | 2 of 3 |
+| Enter | 0.99× | — |
+
+W's fuller evidence is in [criterion-6.md](../../doenetml-prototype/docs/criterion-6.md), on
+`b05973408`.
 
 ## Speed of a load
 
-- **Against `main`** (`7f1a486ff`, CI, `eaeddf0b5`): 1.04 to 1.09 times, and 0.98 to 1.03 for symbolic
-  documents. The gate allows 1.2. The evening before it was 1.24 for breadth, from `10ee12bf5`, which
-  `f58e07eda` mended.
-- **Exact counts** (stream 6, `c54be4cf9`): a load asks for 430 to 1,760 bytes less for each element than
-  recorded on 12-25, with 3 to 9 fewer allocations; in a repeat of maths, 490 bytes less. Nothing grows
-  for each element.
+- **Against the merge base** (CI on `e90dd1cc2`): 0.97 to 1.05 times for every case.
+- **Exact counts:** equal to `perf-gate-counts/` in every case. On the earlier checkpoint `6ca87755f`
+  they were about 96 to 128 bytes over; they were not re-recorded.

@@ -390,6 +390,16 @@ impl Record {
         }
     }
 
+    /// A `TextOrRef`: the text written, or the reference.
+    pub(crate) fn text_or_ref(&self, attr: Attr) -> Option<crate::components::OrRef<String>> {
+        use crate::components::OrRef;
+        match self.get(attr) {
+            AttrValue::Text(t) => Some(OrRef::Literal(t.clone())),
+            AttrValue::Ref(p) => Some(OrRef::Ref(*p)),
+            _ => None,
+        }
+    }
+
     /// A `Choice`: the one written, none when absent.
     pub(crate) fn choice(&self, attr: Attr) -> Option<&'static str> {
         match self.get(attr) {
@@ -621,6 +631,21 @@ impl Record {
             _ => return None,
         };
         Some(self)
+    }
+
+    /// The record with text `id` (`text`) as its children, read as a
+    /// value's, where the element wrote no content: what a group of one
+    /// text holds, of a text extending it (LISTS-2.4).
+    pub(crate) fn given_child_text(mut self, text: String, id: StrId) -> Record {
+        if matches!(self.children.content, Content::Absent) {
+            self.children.content = Content::Value(ValueChildren {
+                nodes: Box::new([]),
+                value: ChildValue::Text { text, id: Some(id) },
+                element: None,
+                references: 0,
+            });
+        }
+        self
     }
 
     /// The record with `pieces` as its children, read as a list's, where
@@ -901,11 +926,42 @@ impl Reader<'_> {
         if self.settled().extend_as_content.contains(&(t, e))
             && let Some(a) = self.dast.attr(node, "extend")
         {
-            // Then what is written in it (REFERENCES-1.9).
-            let kids = [self.dast.attr_children(a), self.dast.children(node)].concat();
+            // Then what is written in it (REFERENCES-1.9), a piece of its
+            // own: `$s` and `3` are two, not `$s3`.
             let tag = self.dast.str(node);
-            record.children =
-                self.parse_children(ar, t, scope, &kids, &planned_as.def().children, tag)?;
+            let decl = &planned_as.def().children;
+            let extended =
+                self.parse_children(ar, t, scope, self.dast.attr_children(a), decl, tag)?;
+            let written = self.parse_children(ar, t, scope, self.dast.children(node), decl, tag)?;
+            record.children = match (extended, written) {
+                (
+                    Children {
+                        content: Content::List(mut pieces),
+                        groups,
+                    },
+                    Children {
+                        content: Content::List(more),
+                        ..
+                    },
+                ) => {
+                    pieces.extend(more);
+                    Children {
+                        content: Content::List(pieces),
+                        groups,
+                    }
+                }
+                (
+                    extended,
+                    Children {
+                        content: Content::Absent,
+                        ..
+                    },
+                ) => extended,
+                _ => {
+                    let kids = [self.dast.attr_children(a), self.dast.children(node)].concat();
+                    self.parse_children(ar, t, scope, &kids, decl, tag)?
+                }
+            };
         }
         if let Some(a) = given {
             record.children = self.given_children(ar, t, given_scope, a, planned_as)?;
@@ -1152,41 +1208,100 @@ impl Reader<'_> {
     }
 
     /// What a `copyWithState` of a module passes that clone `e`'s
-    /// attributes read, each written as one reference to what a module's
-    /// attribute gives: the module copy and its attribute, once each
+    /// attributes read, through the references written in them and those
+    /// the values they name read in turn (`numToSelect="$n"`, `n` written
+    /// `$k+1`): the module copy, by template, and its attribute, once each
     /// (COPIES-1.3). A choice `e` makes keeps its source's, so these are
-    /// held at the source's values.
+    /// held at the source's values. A choice made again in a copied
+    /// container (#3839) is read from its source's node, or `written`,
+    /// the element it was made again from, when the caller knows it. One
+    /// written in a template, as an iteration's, is held when the
+    /// template is in a `copyWithState`.
     pub(in crate::compile) fn held_module_attrs(
         &self,
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-    ) -> Vec<(ElemId, AttrId)> {
-        let elems = &self.outlined(t).elems;
-        let el = &elems[e.index()];
-        let mut held: Vec<(ElemId, AttrId)> = Vec::new();
-        if !el.cloned || el.copy != CopyKind::CopyWithState {
+        written: Option<NodeId>,
+    ) -> Vec<(TemplateId, ElemId, AttrId)> {
+        let el = &self.outlined(t).elems[e.index()];
+        let mut held = Vec::new();
+        let made_again = !el.cloned && el.node == NodeId::NONE && el.source() != NodeId::NONE;
+        let in_copy = |mut at: TemplateId| {
+            for _ in 0..64 {
+                let Some((pt, pe)) = self.outlined(at).parent else {
+                    return false;
+                };
+                if self.outlined(pt).elems[pe.index()].copy == CopyKind::CopyWithState {
+                    return true;
+                }
+                at = pt;
+            }
+            false
+        };
+        let held_here = match el.copy {
+            CopyKind::CopyWithState => el.cloned || made_again,
+            _ => el.node != NodeId::NONE && in_copy(t),
+        };
+        if !held_here {
             return held;
         }
-        let Some(node) = self.clone_source(ar, t, e) else {
+        let source = match written {
+            Some(n) => Some(n),
+            None if el.node != NodeId::NONE => Some(el.node),
+            None if made_again => Some(el.source()),
+            None => self.clone_source(ar, t, e),
+        };
+        let Some(node) = source else {
             return held;
         };
-        for a in self.dast.attrs(node) {
-            let Some(m) = self.single_macro(a) else {
+        let d = self.dast;
+        let macros_in = |nodes: &[NodeId]| -> Vec<NodeId> {
+            (nodes.iter())
+                .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                .copied()
+                .collect()
+        };
+        let mut work: Vec<(TemplateId, ElemId, NodeId)> = d
+            .attrs(node)
+            .flat_map(|a| macros_in(d.attr_children(a)))
+            .map(|m| (t, el.name_scope, m))
+            .collect();
+        let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
+        while let Some((st, scope, m)) = work.pop() {
+            // The references in its indices (`$ns[$k]`) too.
+            for part in d.macro_parts(m) {
+                for index in d.part_indices(part) {
+                    work.extend(macros_in(index).into_iter().map(|r| (st, scope, r)));
+                }
+            }
+            let Some((at_t, at)) = self.literal_target(st, scope, m) else {
                 continue;
             };
-            let Some((at_t, at)) = self.literal_target(t, el.name_scope, m) else {
+            if seen.contains(&(at_t, at)) || seen.len() > 64 {
+                continue;
+            }
+            seen.push((at_t, at));
+            if let Some((module, given)) = self.module_attr(ar, at_t, at) {
+                if self.outlined(at_t).elems[module.index()].copy == CopyKind::CopyWithState
+                    && !held.contains(&(at_t, module, given))
+                {
+                    held.push((at_t, module, given));
+                }
+                continue;
+            }
+            // A value that reads one: the references in what it writes.
+            let x = &self.outlined(at_t).elems[at.index()];
+            if x.planned_as.def().flags.container {
+                continue;
+            }
+            let Some(written) = self.clone_source(ar, at_t, at) else {
                 continue;
             };
-            if at_t != t {
-                continue;
-            }
-            if let Some((module, given)) = self.module_attr(ar, t, at)
-                && elems[module.index()].copy == CopyKind::CopyWithState
-                && !held.contains(&(module, given))
-            {
-                held.push((module, given));
-            }
+            let refs = macros_in(d.children(written))
+                .into_iter()
+                .chain(d.attrs(written).flat_map(|a| macros_in(d.attr_children(a))));
+            work.extend(refs.map(|r| (at_t, x.name_scope, r)));
         }
         held
     }
@@ -1571,6 +1686,53 @@ impl Reader<'_> {
         )))
     }
 
+    /// The `copy` on member `n` read, where what it gives is all replaced:
+    /// it writes content of its own, which replaces the source's
+    /// (COPIES-1.10), and names one member of its tag that writes no
+    /// attribute but its name, so there is nothing else to inherit
+    /// (`<controlVectors copy="$cv">(2,2)</controlVectors>`, #4967). Any
+    /// other copy of a member is left unread, an error.
+    fn read_content_copy(&self, n: NodeId) {
+        let d = self.dast;
+        let Some(a) = d.attr_peek(n, "copy") else {
+            return;
+        };
+        let &[m] = d.attr_children(a) else {
+            return;
+        };
+        let &[name] = d.macro_path(m) else {
+            return;
+        };
+        if d.macro_has_index(m) {
+            return;
+        }
+        let own = d
+            .children(n)
+            .iter()
+            .any(|&c| d.kind(c) != crate::dast::NodeKind::Text || !d.str(c).trim().is_empty());
+        if !own {
+            return;
+        }
+        let (name, tag) = (d.strings.get(name), d.str(n));
+        let named = |s: NodeId| {
+            d.kind(s) == crate::dast::NodeKind::Element
+                && d.str(s) == tag
+                && d.attr_peek(s, "name").is_some_and(|a| {
+                    matches!(d.attr_children(a), &[c]
+                        if d.kind(c) == crate::dast::NodeKind::Text && d.str(c).trim() == name)
+                })
+        };
+        let mut sources = (0..d.len()).map(NodeId::from_index).filter(|&s| named(s));
+        let (Some(source), None) = (sources.next(), sources.next()) else {
+            return;
+        };
+        if d.attrs(source)
+            .all(|a| crate::dast::same_attr(d.attr_name(a), "name"))
+        {
+            d.attr(n, "copy");
+        }
+    }
+
     /// Element child `n` as a member of a group of `decl` (of group `g`
     /// when it sits in that group's wrapper): an error when no group (or
     /// not that one) takes its type.
@@ -1596,6 +1758,7 @@ impl Reader<'_> {
                 Error::Unsupported(format!("<{tag}> among the {}", names.join(" or ")))
             })?;
         let record = self.parse_node_record(ar, t, scope, n, component_type)?;
+        self.read_content_copy(n);
         // A member is no component, so no reference reaches it by name: the
         // name the normalizer gives an unnamed element for compatibility
         // (`_function1`) is accepted, an author's is not (ADR 0092).
@@ -2335,7 +2498,9 @@ impl Reader<'_> {
             }
             // One reference, for the planner to read as the document runs;
             // an expression is refused (ATTRIBUTES-1.2).
-            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef if self.attr_text(a).is_none() => {
+            AttrKind::ChoiceOrRef(_) | AttrKind::LengthOrRef | AttrKind::TextOrRef
+                if self.attr_text(a).is_none() =>
+            {
                 let m = self.single_macro(a).ok_or_else(|| {
                     Error::Unsupported(format!(
                         "'{}' written as an expression: write it in a named <text> or <math> and reference it",
@@ -2398,7 +2563,7 @@ impl Reader<'_> {
                     _ => AttrValue::Content(v),
                 }
             }
-            AttrKind::Text => match self.attr_text(a) {
+            AttrKind::Text | AttrKind::TextOrRef => match self.attr_text(a) {
                 Some(text) => AttrValue::Text(text),
                 None => AttrValue::Absent,
             },

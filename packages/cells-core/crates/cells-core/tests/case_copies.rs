@@ -96,10 +96,15 @@ fn codes(doc: &Document) -> Vec<&str> {
 /// The tags of the elements shown, each inside its container's braces, but
 /// for the spans a conditional and a group are.
 fn outline_of(doc: &Document) -> String {
-    use cells_core::api::{FlatDastContent, FlatDastElement, FlatDastRoot};
+    use cells_core::api::{Child, Element, Tree};
     use cells_core::view::{DisplayFlags, View};
-    fn walk(root: &FlatDastRoot, id: u32, out: &mut String) {
-        let Some(FlatDastElement::Element { name, children, .. }) = root.elements.get(&id) else {
+    fn walk(root: &Tree, id: u32, out: &mut String) {
+        let Some(Element::Component {
+            component_type: name,
+            children,
+            ..
+        }) = root.elements.get(&id)
+        else {
             return;
         };
         let shown = name != "span" && name != "document";
@@ -107,19 +112,19 @@ fn outline_of(doc: &Document) -> String {
             out.push_str(&format!("{name}{{"));
         }
         for c in children {
-            if let FlatDastContent::Element(c) = c {
-                walk(root, c.id, out);
+            if let Child::Element(c) = c {
+                walk(root, *c, out);
             }
         }
         if shown {
             out.push('}');
         }
     }
-    let root = View::new(doc, DisplayFlags::default(), Default::default()).flat_dast(doc);
+    let root = View::new(doc, DisplayFlags::default(), Default::default()).tree(doc);
     let mut out = String::new();
-    for c in &root.children {
-        if let FlatDastContent::Element(c) = c {
-            walk(&root, c.id, &mut out);
+    for c in &[Child::Element(root.root)] {
+        if let Child::Element(c) = c {
+            walk(&root, *c, &mut out);
         }
     }
     out

@@ -138,3 +138,31 @@ fn a_collection_beside_others_of_no_values_is_refused() {
         );
     }
 }
+
+/// A repeat over a conditional is over the items of the case shown, as
+/// beside other items (`for="$cc 5"`), and follows a switch of case
+/// (CHOICES-1.8, #5047): its value and its index read.
+#[test]
+fn a_repeat_over_a_conditional_is_over_the_case_shown() {
+    const CC: &str = r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list type="number">3 4</list></case><else><list type="number">1 2</list></else></conditionalContent>"#;
+    for (body, before, after) in [
+        (r#"$v"#, "1, 2", "3, 4"),
+        (r#"$i:$v"#, "1:1, 2:2", "1:3, 2:4"),
+        (r#"x"#, "xx", "xx"),
+    ] {
+        for load in [load, load_unpruned] {
+            let mut doc = load(&format!(
+                r#"{CC}<p name="p"><repeat for="$cc" valueName="v" indexName="i">{body}</repeat></p>"#
+            ))
+            .unwrap();
+            assert!(
+                !(doc.diagnostics().iter()).any(|d| d.kind == cells_core::DiagnosticKind::Error),
+                "{body}: {:?}",
+                doc.diagnostics()
+            );
+            assert_eq!(text(&doc, "p"), before, "{body}");
+            common::set(&mut doc, "b", "value", 1.0);
+            assert_eq!(text(&doc, "p"), after, "{body}");
+        }
+    }
+}

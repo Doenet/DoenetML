@@ -33,8 +33,8 @@ export function loadDefaultCellsCore(): Promise<ApiCore> {
                       await (await fetch(String(cellsWasmUrl))).arrayBuffer(),
                   );
             // `ApiCore` is the part of `DoenetCore` the export reads, typed
-            // as `fromApiFlatDast` reads it; only the flat DAST's index
-            // signature (`number` keys, not `string | number`) differs.
+            // as `fromApiTree` reads it; only the tree's index signature
+            // (`number` keys, not `string | number`) differs.
             return (await loadCore({ wasm })) as unknown as ApiCore;
         })();
         loading = attempt;

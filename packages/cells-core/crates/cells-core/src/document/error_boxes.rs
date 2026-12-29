@@ -94,6 +94,7 @@ impl Document {
                 self.components.dast_node[c.index()] == node
                     && self.component_type(c).plays(Role::Refused)
                     && rendered[c.index()]
+                    && !self.made_blank(c)
             })
         };
         // A box drawn with no node of its own (a reference on a cycle boxed
@@ -115,6 +116,29 @@ impl Document {
             }
             false
         };
+        // Whether a component is in the document's tree, under its root.
+        let attached = |c: CompIdx| {
+            let mut at = c;
+            while let Some(p) = self.parent(at) {
+                at = p;
+            }
+            self.component_type(at).plays(Role::Root)
+        };
+        // Whether `x` is `of`, or refers to it through references.
+        let refers_to = |x: CompIdx, of: CompIdx| {
+            let mut at = x;
+            for _ in 0..n {
+                if at == of {
+                    return true;
+                }
+                let r = self.components.referent[at.index()];
+                if r == CompIdx::NONE {
+                    return false;
+                }
+                at = r;
+            }
+            false
+        };
         let mut out = Vec::new();
         for (i, chain, cause) in chains.iter() {
             if chain.is_empty() {
@@ -129,10 +153,24 @@ impl Document {
             }
             // The component made for the cause, else for the nearest
             // element around it (an attribute's tag, a case not made).
+            // One the document holds: an argument of `$$f(...)` is made
+            // as an input of the function's evaluate and placed nowhere,
+            // so its box goes with the evaluate's, around it (#5081).
             let Some((k, cs)) = chain
                 .iter()
                 .enumerate()
-                .find_map(|(k, a)| by_node.get(a).map(|cs| (k, cs)))
+                .find_map(|(k, a)| {
+                    by_node
+                        .get(a)
+                        .filter(|cs| cs.iter().any(|&c| attached(c)))
+                        .map(|cs| (k, cs))
+                })
+                .or_else(|| {
+                    chain
+                        .iter()
+                        .enumerate()
+                        .find_map(|(k, a)| by_node.get(a).map(|cs| (k, cs)))
+                })
             else {
                 continue;
             };
@@ -153,13 +191,56 @@ impl Document {
             // for its clones not shown (in an award's copy, say); else at
             // each, moved out to where it would be.
             let shown: Vec<CompIdx> = cs.iter().copied().filter(|c| rendered[c.index()]).collect();
-            let cs: &[CompIdx] = if shown.is_empty() { cs } else { &shown };
+            let mut cs: Vec<CompIdx> = if shown.is_empty() { cs.clone() } else { shown };
+            // None shown: not again at a clone, one inside a copy of an
+            // element around another of them (a conditional's case naming
+            // a second one whose case not shown holds the cause, #5013).
+            if !(cs.iter()).any(|c| rendered[c.index()]) && cs.len() > 1 {
+                let around = |c: CompIdx| {
+                    let mut out = Vec::new();
+                    let mut at = self.parent(c);
+                    while let Some(k) = at {
+                        out.push(k);
+                        at = self.parent(k);
+                    }
+                    out
+                };
+                let clone_of = |x: CompIdx, c: CompIdx| {
+                    let of = around(c);
+                    around(x).into_iter().any(|ax| {
+                        !of.contains(&ax) && of.iter().any(|&ac| ax != ac && refers_to(ax, ac))
+                    })
+                };
+                let originals: Vec<CompIdx> = (cs.iter().copied())
+                    .filter(|&x| !cs.iter().any(|&c| c != x && clone_of(x, c)))
+                    .collect();
+                if !originals.is_empty() {
+                    cs = originals;
+                }
+            }
+            // An extend or a copy of an element around the cause shows its
+            // box again, at the clone of the cause it holds; a reference
+            // to the cause alone shows none (#5081).
+            let clones: Vec<CompIdx> = CompIdx::below(n)
+                .filter(|&x| rendered[x.index()] && !cs.contains(&x))
+                .filter(|&x| {
+                    cs.iter().any(|&c| {
+                        x != c
+                            && refers_to(x, c)
+                            && matches!(
+                                (self.parent(x), self.parent(c)),
+                                (Some(px), Some(pc)) if px != pc && refers_to(px, pc)
+                            )
+                    })
+                })
+                .collect();
+            cs.extend(clones);
             let place = match cause {
                 Cause::Reference if k == 0 => BoxPlace::Instead,
                 Cause::MadeChild => BoxPlace::Before,
                 _ => BoxPlace::After,
             };
-            for &c in cs {
+            for &c in &cs {
                 // Before the answer or the choice input holding it.
                 let c = match cause {
                     Cause::MadeChild if k == 0 => self.parent(c).unwrap_or(c),
@@ -178,6 +259,15 @@ impl Document {
             }
         }
         out
+    }
+
+    /// Whether component `c` is a box made for a tag made from a reference
+    /// in error, which shows the blank (DIAGNOSTICS-2.7, #4900).
+    pub(crate) fn made_blank(&self, c: CompIdx) -> bool {
+        self.component_type(c).plays(Role::Refused)
+            && (self.loaded.made_from_error)
+                .binary_search(&self.components.dast_node[c.index()])
+                .is_ok()
     }
 
     /// Where the error box of a rebuild refused at `input`, the input whose
@@ -260,14 +350,22 @@ impl Document {
                 place = BoxPlace::After;
             }
         }
-        // A row, a cell or a column of a tabular draws no box among the
-        // table's rows and cells: after the tabular (`tabular.md`'s
-        // DIAGNOSTICS-1.2 and DIAGNOSTICS-2.8 cases).
-        if self
-            .component_type(c)
-            .table_part()
-            .is_some_and(|part| part != TablePart::Tabular)
-        {
+        // A row, a cell or a column of a tabular, or what is in one, draws
+        // no box among the table's rows and cells: after the tabular
+        // (`tabular.md`'s DIAGNOSTICS-1.2 and DIAGNOSTICS-2.8 cases, #5088).
+        let in_table = |k: CompIdx| {
+            (self.component_type(k).table_part()).is_some_and(|part| part != TablePart::Tabular)
+        };
+        let mut up = Some(c);
+        let mut table_part = false;
+        while let Some(k) = up {
+            if in_table(k) {
+                table_part = true;
+                break;
+            }
+            up = self.parent(k);
+        }
+        if table_part {
             let mut up = self.parent(c);
             while let Some(t) = up {
                 if self.component_type(t).table_part() == Some(TablePart::Tabular) {
@@ -277,6 +375,29 @@ impl Document {
                 }
                 up = self.parent(t);
             }
+        }
+        // A feedback is a box of its own, and a list of values draws its
+        // entries: neither shows a box inside it, so the box follows it,
+        // the outermost (DIAGNOSTICS-1.2, #5081, #5088). A feedback not
+        // shown now has its box at its place.
+        let mut up = self.parent(c);
+        while let Some(p) = up {
+            if self.written_tag(p) == Some("feedback") {
+                c = p;
+                let choice = self
+                    .prop_cells(p, "choice")
+                    .and_then(|v| v.first().copied());
+                let shown = choice.is_some_and(|cell| self.cells[cell.index()] != 0.0);
+                place = if shown && rendered[p.index()] {
+                    BoxPlace::After
+                } else {
+                    BoxPlace::Before
+                };
+            } else if rendered[p.index()] && self.component_type(p).plays(Role::ItemList) {
+                c = p;
+                place = BoxPlace::After;
+            }
+            up = self.parent(p);
         }
         let mut up = self.parent(c);
         while let Some(g) = up {
@@ -305,15 +426,6 @@ pub(crate) fn error_chains(
         .iter()
         .enumerate()
         .filter(|(_, d)| d.kind == Kind::Error)
-        // An error in a `<variantControl>`'s attributes, which decide the
-        // variants before anything is shown, has no place among what is
-        // shown: no box (CHOICES-2.9's cases).
-        .filter(|(_, d)| {
-            !(d.attribute.is_some()
-                && d.node.is_some_and(|n| {
-                    dast.kind(n) == NodeKind::Element && dast.str(n) == "variantControl"
-                }))
-        })
         // An answer's `type` that disagrees with its input is ignored, and
         // the answer built as its input decides (ANSWERS-1.3): no box.
         .filter(|(_, d)| {
@@ -366,6 +478,45 @@ pub(crate) fn error_chains(
                 Cause::Other
             };
             Some((i, chain, cause))
+        })
+        .collect()
+}
+
+/// The element nodes made blank for a reference that names nothing
+/// (`doenet-e0104` to `e0106`): a container whose `extend` or `copy` is
+/// such a reference, with content of its own, which planning boxes
+/// without an error of its own (DIAGNOSTICS-2.7, #4900), in node order
+/// ([`Loaded::made_from_error`]).
+pub(crate) fn made_from_error(
+    dast: &Dast,
+    diagnostics: &[crate::Diagnostic],
+) -> std::sync::Arc<[NodeId]> {
+    const NAMES_NOTHING: [&str; 3] = ["doenet-e0104", "doenet-e0105", "doenet-e0106"];
+    let naming_nothing: crate::fx::HashSet<NodeId> = diagnostics
+        .iter()
+        .filter(|d| d.kind == Kind::Error && NAMES_NOTHING.contains(&d.code))
+        .filter_map(|d| d.node)
+        .collect();
+    if naming_nothing.is_empty() {
+        return std::sync::Arc::default();
+    }
+    let writes_content = |n: NodeId| {
+        dast.children(n).iter().any(|&c| match dast.kind(c) {
+            NodeKind::Element => true,
+            NodeKind::Text => !dast.str(c).trim().is_empty(),
+            _ => false,
+        })
+    };
+    NodeId::below(dast.len())
+        .filter(|&n| {
+            dast.kind(n) == NodeKind::Element
+                && crate::components::ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.container())
+                && writes_content(n)
+                && dast.attrs(n).any(|a| {
+                    crate::dast::is_extend_attr(dast.attr_name(a))
+                        && (dast.attr_children(a).iter()).any(|m| naming_nothing.contains(m))
+                })
         })
         .collect()
 }

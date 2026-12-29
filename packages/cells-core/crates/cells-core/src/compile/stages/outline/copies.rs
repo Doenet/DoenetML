@@ -7,6 +7,10 @@ use crate::components::types::ExtendAs;
 use crate::components::values::typed_sequence::SeqKind;
 use crate::order::InOrder;
 
+/// The most iterations a container copied by an index a value gives
+/// makes a case for (`copy_iterations_by_index`).
+const MAX_INDEXED_ITERATIONS: usize = 64;
+
 /// Outlining, extends and container copies: every `extend`'s reference, and
 /// container copies' clones, made once every name is in the table. Plans
 /// nothing else (ADR 0030).
@@ -275,6 +279,18 @@ impl Outlining<'_> {
         if self.ar.refs[p.index()].names_nothing() {
             return Ok(());
         }
+        // A copy of a value with content of its own, by an index a value
+        // gives (`<text copy="$r[$n]">!</text>`): the iteration it names
+        // at load, with that content ([`Self::copy_value_by_index`]).
+        // Planning refuses any other.
+        if !self.outlined(t).elems[e.index()].component_type.container()
+            && self.value_copy_by_index(self.outlined(t).elems[e.index()].node)
+        {
+            if let Some((it, y, n)) = self.value_by_index(t, e, p) {
+                return self.copy_value_by_index(t, e, p, (it, y), n);
+            }
+            return Ok(());
+        }
         // A referent that is itself a copy has its clones first; one that
         // is a box has none to clone.
         // An index into a name, or a conditional, every case declares as a
@@ -346,13 +362,29 @@ impl Outlining<'_> {
                 self.settled.iteration_copies.insert((t, e), p);
                 return self.copy_values_by_cell(t, e, p, it, &xs);
             }
+            // An iteration an index a value gives names (`<p
+            // extend="$r[$n]">`, #3811): a conditional of a copy of each
+            // iteration, the one the index names shown, else a blank.
+            // So is an item of a shuffle or a sort of elements (`$sh[1]`),
+            // the one it puts there.
+            None if let Some((cases, index)) = self.cases_by_index(t, e, p) => {
+                return self.copy_cases_by_index(t, e, p, cases, index);
+            }
             // A pick of a select of several options, each holding one
             // element: the copy holds a select picking as that pick does,
             // each option a copy of its element read through the pick
             // when it is that option (#3894).
             None if let Some((st, x, k)) = self.several_options_pick(t, p) => {
                 self.settled.pick_copies.insert((t, e), p);
-                return self.copy_pick_of_several(t, e, p, (st, x), k);
+                return self.copy_pick_of_several(t, e, p, (st, x), k, None);
+            }
+            // A name every option of a select holds, read whole through
+            // a pick (`<problem extend="$s.problem"/>`): as a pick of
+            // several, each option a copy of what it names (#3894).
+            None if let Some((st, x, k, xs)) = self.named_in_each_option(p) => {
+                self.settled.pick_copies.insert((t, e), p);
+                self.ar.ref_mut(p).steps.pop();
+                return self.copy_pick_of_several(t, e, p, (st, x), k, Some(&xs));
             }
             // An interface name of a conditional read whole (`<p
             // copy="$cc.p"/>`): the copy holds a conditional following
@@ -480,11 +512,25 @@ impl Outlining<'_> {
         map.path = (rt != t).then_some(p);
         map.unlinked = unlinked;
         map.elems.insert(r, e);
+        if unlinked && r != ROOT_SCOPE {
+            let origin = self.written_origin(rt, r);
+            self.settled.copy_written_from.insert((t, e), origin);
+        }
         let kids = self.clone_children(t, rt, r, scope, &[(r, e)], e)?;
-        // The clones come first, then the copy's own children.
-        self.outlined_mut(t).elems[e.index()]
-            .children
-            .splice(0..0, kids);
+        // The clones come first, then the copy's own children; a copy of
+        // math notation (an `<m>`) with content of its own is that
+        // content, its value (COPIES-1.10, #4969).
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        let own_content = el.children.iter().any(|c| match c {
+            Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        if !(unlinked && el.component_type.is_notation() && own_content) {
+            self.outlined_mut(t).elems[e.index()]
+                .children
+                .splice(0..0, kids);
+        }
         // A pick's content is its clones alone: the copy reads no
         // component of its own through the path.
         if r == ROOT_SCOPE {
@@ -497,6 +543,30 @@ impl Outlining<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Element `e` of template `t` followed back through the copies and
+    /// extends that made it, as their clone maps record them, to the one
+    /// written in the source.
+    fn written_origin(&self, mut t: TemplateId, mut e: ElemId) -> (TemplateId, ElemId) {
+        let clones = &self.work.clones;
+        for _ in 0..64 {
+            if let Some(&((ft, from), _)) = clones.of.get(&(t, e)) {
+                (t, e) = (ft, from);
+                continue;
+            }
+            let Some(map) = clones.maps.get(&(t, e)) else {
+                break;
+            };
+            let Some((&from, _)) = map.elems.iter().find(|&(_, &to)| to == e) else {
+                break;
+            };
+            if (map.from, from) == (t, e) || from == ROOT_SCOPE {
+                break;
+            }
+            (t, e) = (map.from, from);
+        }
+        (t, e)
     }
 
     /// Make the clones of each cell in component `r` of template `t`, or in
@@ -544,6 +614,24 @@ impl Outlining<'_> {
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.str(el.node) == "group"
+    }
+
+    /// Reference `p`, planned in template `from`, as read from template
+    /// `t`: the same when they are one; with more hops when `from` is
+    /// around `t`; None otherwise.
+    fn ref_read_from(&mut self, p: RefId, from: TemplateId, t: TemplateId) -> Option<RefId> {
+        let mut at = t;
+        let mut up = 0;
+        while at != from {
+            at = self.outlined(at).parent?.0;
+            up += 1;
+        }
+        if up == 0 {
+            return Some(p);
+        }
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.hops += up;
+        Some(self.ar.push_ref(plan))
     }
 
     /// The one option's template of the select whose pick reference `p`
@@ -670,6 +758,509 @@ impl Outlining<'_> {
             }
         }
         Some((template, xs))
+    }
+
+    /// Make element `ne` of template `t` a reactive choice of `branches`
+    /// picking its case by an index (`by`), written in attribute `at`: no
+    /// case is an `<else>`, each shown while what `at` names is there. One
+    /// made for a `$ref` child has no attribute: its cases are read as
+    /// a repeat's item's are, by position.
+    fn push_by_index(
+        &mut self,
+        (t, ne): (TemplateId, ElemId),
+        branches: &[TemplateId],
+        by: ByIndex,
+        at: Option<AttrId>,
+    ) {
+        let cases = branches.len();
+        let id = self.settled.choices.len();
+        self.settled.choices.push(ChoiceDef {
+            at: (t, ne),
+            reactive: true,
+            branches: branches.to_vec(),
+            branch_keys: (1..=cases)
+                .map(|k| format!("iteration#{k}").into())
+                .collect(),
+            conditions: vec![at; cases],
+            num_to_select: Some(1),
+            count_at: None,
+            with_replacement: false,
+            weights: vec![1.0; cases],
+            for_variants: Vec::new(),
+            iface: HashMap::default(),
+            used: Vec::new(),
+            used_at: HashMap::default(),
+            follows: None,
+            follow_pick: None,
+            follow_held: false,
+            by_iteration: false,
+            by_index: Some(by),
+        });
+        self.set_choice(t, ne, ChoiceId::from_index(id));
+    }
+
+    /// The repeat's iteration template, the one element it holds and how
+    /// many iterations there are at load, where value `e` of template `t`
+    /// copies through reference `p` an iteration by an index a value gives
+    /// (`<text copy="$r[$n]">!</text>`).
+    fn value_by_index(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId, usize)> {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.copy.unlinked() && el.component_type.def().static_count.is_none() {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iter(ip)) = plan.steps.last() else {
+            return None;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !ip.is_dynamic()
+            || ip
+                .terms
+                .iter()
+                .any(|term| matches!(term, IndexTerm::Iter(_)))
+        {
+            return None;
+        }
+        let (st, x) = self.repeat_iterated(t, p)?;
+        let Body::Repeat { template: it } = self.outlined(st).elems[x.index()].body else {
+            return None;
+        };
+        let mut held = self.outlined(it).children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(&Child::Elem(y)), None) = (held.next(), held.next()) else {
+            return None;
+        };
+        if !matches!(self.outlined(it).elems[y.index()].body, Body::Plain) {
+            return None;
+        }
+        let n = usize::try_from(self.rd().iterations_at_load(st, x)?).ok()?;
+        (1..MAX_INDEXED_ITERATIONS)
+            .contains(&n)
+            .then_some((it, y, n))
+    }
+
+    /// Warn at element `e` of template `t` where the index `index` of its
+    /// reference `p` is fixed when compiled, a value nothing writes, and
+    /// names none of the `n` iterations (DIAGNOSTICS-2.2): so it is decided
+    /// from the source, for good (#3949, ADR 0013).
+    fn warn_fixed_index_past(
+        &mut self,
+        (t, e): (TemplateId, ElemId),
+        index: &IndexPlan,
+        p: RefId,
+        n: usize,
+    ) {
+        let Some(k) = self.fixed_index(t, index) else {
+            return;
+        };
+        if k.fract() == 0.0 && k >= 1.0 && k <= n as f64 {
+            return;
+        }
+        let node = self.outlined(t).elems[e.index()].node;
+        let Some(m) = (node != NodeId::NONE)
+            .then(|| self.dast.attr(node, "extend"))
+            .flatten()
+            .and_then(|a| self.rd().single_macro(a))
+        else {
+            return;
+        };
+        let Some((st, x)) = self.repeat_iterated(t, p) else {
+            return;
+        };
+        let tag = self.outlined(st).elems[x.index()].component_type.tag();
+        let reference = format!("${}", self.dast.macro_written(m));
+        let plural = if n == 1 { "iteration" } else { "iterations" };
+        let mut w = Diagnostic::warning(
+            "doenet-w0181",
+            Some(node),
+            format!("`{reference}`: the `<{tag}>` made only {n} {plural}."),
+        );
+        w.args = crate::diagnostics::texts(vec![
+            ("reference", reference),
+            ("component", tag.to_string()),
+            ("kind", "iteration".to_string()),
+            ("count", n.to_string()),
+        ]);
+        self.ar.report(w);
+    }
+
+    /// The value of index `index`, read from template `t`, where it is
+    /// fixed when compiled: constants, and values written as one number
+    /// (`<number name="n">5</number>`) that are no input and that no
+    /// attribute that writes (`target`, `bindValueTo`) names anywhere.
+    fn fixed_index(&self, t: TemplateId, index: &IndexPlan) -> Option<f64> {
+        let d = self.dast;
+        let mut sum = 0.0;
+        for term in &index.terms {
+            let (v, neg) = match *term {
+                IndexTerm::Const(k) => (k as f64, false),
+                IndexTerm::Cell(q, neg) => {
+                    if !matches!(self.ar.refs[q.index()].steps.last(), Some(Step::Elem(_)))
+                        || self.ar.refs[q.index()].prop.is_some()
+                    {
+                        return None;
+                    }
+                    let (_, Some((rt, x))) = self.rd().ref_target(&self.ar, t, q).ok()? else {
+                        return None;
+                    };
+                    let el = &self.outlined(rt).elems[x.index()];
+                    let node = el.node;
+                    if node == NodeId::NONE
+                        || el.cloned
+                        || el.component_type.is_input()
+                        || d.attrs(node)
+                            .any(|a| !d.attr_name(a).eq_ignore_ascii_case("name"))
+                    {
+                        return None;
+                    }
+                    let [c] = d.children(node) else {
+                        return None;
+                    };
+                    if d.kind(*c) != NodeKind::Text {
+                        return None;
+                    }
+                    let v = d.str(*c).trim().parse::<f64>().ok()?;
+                    let name = d.attr(node, "name").and_then(|a| self.rd().attr_text(a))?;
+                    if self.written_somewhere(&name) {
+                        return None;
+                    }
+                    (v, neg)
+                }
+                IndexTerm::Iter(_) => return None,
+            };
+            sum += if neg { -v } else { v };
+        }
+        Some(sum)
+    }
+
+    /// Whether an attribute that writes a value (`target`, `bindValueTo`)
+    /// names `name` anywhere in the document.
+    fn written_somewhere(&self, name: &str) -> bool {
+        let d = self.dast;
+        (0..d.len()).map(NodeId::from_index).any(|n| {
+            d.attrs(n).any(|a| {
+                let an = d.attr_name(a);
+                (an.eq_ignore_ascii_case("target") || an.eq_ignore_ascii_case("bindValueTo"))
+                    && d.attr_children(a).iter().any(|&c| {
+                        d.is_macro(c)
+                            && d.macro_path(c)
+                                .iter()
+                                .any(|&s| d.strings.get(s).eq_ignore_ascii_case(name))
+                    })
+            })
+        })
+    }
+
+    /// Make value copy `e` of template `t` ([`Self::value_by_index`]) a
+    /// group holding what it copies at load: case `k`, a copy of the one
+    /// element `y` of iteration `k` with what `e` writes, while the index
+    /// names iteration `k` (at load, for a copy, which holds what it copies,
+    /// COPIES-2.2); a blank while it names none (REFERENCES-1.1).
+    fn copy_value_by_index(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        (_, y): (TemplateId, ElemId),
+        n: usize,
+    ) -> Result<()> {
+        let plan = self.ar.refs[p.index()].clone();
+        let Some(Step::Iter(index)) = plan.steps.last().cloned() else {
+            return Ok(());
+        };
+        let (copy, own, ty) = {
+            let el = &self.outlined(t).elems[e.index()];
+            (el.copy, el.children.clone(), el.component_type)
+        };
+        let node = self.outlined(t).elems[e.index()].node;
+        let at = (node != NodeId::NONE)
+            .then(|| self.dast.attr(node, "extend"))
+            .flatten();
+        let scope = self.rd().child_scope(t, e);
+        let down = self.ar.plan_down(&plan, 1);
+        let ne = self.push_elem_visible_to(
+            t,
+            NodeId::NONE,
+            Role::Conditional.ty(),
+            StrId::NONE,
+            scope,
+            e,
+        )?;
+        let mut branches = Vec::with_capacity(n);
+        for k in 1..=n {
+            let bt = self.push_template(Some((t, ne)));
+            let r = self.add_synthetic(bt, ty, StrId::NONE);
+            let mut through = down.clone();
+            if let Some(Step::Iter(at)) = through.steps.last_mut() {
+                *at = IndexPlan::constant(k as i64);
+            }
+            through.steps.push(Step::Elem(y));
+            let rp = self.ar.push_ref(through);
+            let el = &mut self.outlined_mut(bt).elems[r.index()];
+            el.extend = Some(rp);
+            el.copy = copy;
+            el.children = own.clone();
+            el.node = node;
+            self.work.to_plan.push((bt, r));
+            self.outlined_mut(bt).children = vec![Child::Elem(r)];
+            branches.push(bt);
+        }
+        let count = n as u32;
+        let held = copy.unlinked();
+        self.warn_fixed_index_past((t, e), &index, p, n);
+        let by = ByIndex {
+            index: index.clone(),
+            count,
+            blank: false,
+            held,
+        };
+        self.push_by_index((t, ne), &branches, by, at);
+        self.work.to_plan.push((t, ne));
+        let nb = self.push_elem_visible_to(
+            t,
+            NodeId::NONE,
+            Role::Conditional.ty(),
+            StrId::NONE,
+            scope,
+            e,
+        )?;
+        let bt = self.push_template(Some((t, nb)));
+        let r = self.add_synthetic(bt, Role::MathValue.ty(), StrId::NONE);
+        let nothing = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Nothing],
+            None,
+            plan.display.clone(),
+        ));
+        self.outlined_mut(bt).elems[r.index()].extend = Some(nothing);
+        self.work.to_plan.push((bt, r));
+        self.outlined_mut(bt).children = vec![Child::Elem(r)];
+        let by = ByIndex {
+            index,
+            count,
+            blank: true,
+            held,
+        };
+        self.push_by_index((t, nb), &[bt], by, at);
+        self.work.to_plan.push((t, nb));
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.component_type = Role::Group.ty();
+        el.planned_as = Role::Group.ty();
+        el.children = vec![Child::Elem(ne), Child::Elem(nb)];
+        el.extend = None;
+        el.cloned = false;
+        Ok(())
+    }
+
+    /// What container `e` of template `t` extends through reference `p`
+    /// by an index a value gives, case by case: the path to each thing the
+    /// index may name, read one template down, and the index. An
+    /// iteration of a repeat whose DoenetML fixes its count (`<p
+    /// extend="$r[$n]">`), or an item of a shuffle or a sort of elements
+    /// (`$sh[1]`, which its order gives). None where `e` writes an element
+    /// of its own: [`Self::copy_cases_by_index`] makes one case for each.
+    fn cases_by_index(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Option<(Vec<RefPlan>, IndexPlan)> {
+        let el = &self.outlined(t).elems[e.index()];
+        let ty = el.component_type;
+        if !ty.container() || el.children.iter().any(|c| !matches!(c, Child::Text(_))) {
+            return None;
+        }
+        let plan = self.ar.refs[p.index()].clone();
+        let (Some(Step::Iter(ip) | Step::Item(Collection::Items, ip)), before) = (
+            plan.steps.last(),
+            &plan.steps[..plan.steps.len().saturating_sub(1)],
+        ) else {
+            return None;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !ip.is_dynamic()
+            || ip
+                .terms
+                .iter()
+                .any(|term| matches!(term, IndexTerm::Iter(_)))
+        {
+            return None;
+        }
+        let ip = ip.clone();
+        let down = self.ar.plan_down(&plan, 1);
+        let cases: Vec<RefPlan> = match plan.steps.last() {
+            Some(Step::Iter(_)) => {
+                let (st, x) = self.repeat_iterated(t, p)?;
+                let n = usize::try_from(self.rd().iterations_at_load(st, x)?).ok()?;
+                (1..=n)
+                    .map(|k| {
+                        let mut through = down.clone();
+                        if let Some(Step::Iter(at)) = through.steps.last_mut() {
+                            *at = IndexPlan::constant(k as i64);
+                        }
+                        through
+                    })
+                    .collect()
+            }
+            _ => {
+                // The items written as elements of a shuffle or a sort in
+                // this template, reached by names alone.
+                let [.., Step::Elem(x)] = before else {
+                    return None;
+                };
+                if !before.iter().all(|s| matches!(s, Step::Elem(_))) {
+                    return None;
+                }
+                let st = self.rd().template_up(t, plan.hops);
+                let of = &self.outlined(st).elems[x.index()];
+                if !of.component_type.reads_literals_as_math() {
+                    return None;
+                }
+                let items = self.rd().list_items(st, *x);
+                let xs: Vec<ElemId> = items
+                    .iter()
+                    .map(|c| match *c {
+                        Child::Elem(y)
+                            if matches!(self.outlined(st).elems[y.index()].body, Body::Plain) =>
+                        {
+                            Some(y)
+                        }
+                        _ => None,
+                    })
+                    .collect::<Option<_>>()?;
+                xs.into_iter()
+                    .map(|y| {
+                        let mut through = down.clone();
+                        if let Some(last) = through.steps.last_mut() {
+                            *last = Step::Elem(y);
+                        }
+                        through
+                    })
+                    .collect()
+            }
+        };
+        (1..MAX_INDEXED_ITERATIONS)
+            .contains(&cases.len())
+            .then_some((cases, ip))
+    }
+
+    /// Make container `e` of template `t`, extending what an index a
+    /// value gives names through reference `p`, one holding a conditional
+    /// whose case `k` is a copy of what `cases[k]` reads with what `e`
+    /// writes after it, shown while the index is `k`; while it names none,
+    /// none is shown, and a container that is no group shows a blank,
+    /// without what it writes (REFERENCES-1.1, #3811).
+    fn copy_cases_by_index(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        cases: Vec<RefPlan>,
+        index: IndexPlan,
+    ) -> Result<()> {
+        let plan = self.ar.refs[p.index()].clone();
+        let n = cases.len();
+        let (copy, own) = {
+            let el = &self.outlined(t).elems[e.index()];
+            (el.copy, el.children.clone())
+        };
+        // Each case a group of what it copies and what `e` writes, shown
+        // in `e` as `<p extend="$r[2]">!</p>` shows them.
+        let ty = Role::Group.ty();
+        let scope = self.rd().child_scope(t, e);
+        let ne = self.push_elem_visible_to(
+            t,
+            NodeId::NONE,
+            Role::Conditional.ty(),
+            StrId::NONE,
+            scope,
+            e,
+        )?;
+        let mut branches = Vec::with_capacity(n);
+        for through in cases {
+            let bt = self.push_template(Some((t, ne)));
+            let r = self.add_synthetic(bt, ty, StrId::NONE);
+            let rp = self.ar.push_ref(through);
+            let el = &mut self.outlined_mut(bt).elems[r.index()];
+            el.extend = Some(rp);
+            el.copy = copy;
+            self.expand_container_copy(bt, r)?;
+            self.outlined_mut(bt).elems[r.index()]
+                .children
+                .extend(own.iter().cloned());
+            self.work.to_plan.push((bt, r));
+            self.outlined_mut(bt).children = vec![Child::Elem(r)];
+            self.lift_names(bt, r);
+            branches.push(bt);
+        }
+        let count = n as u32;
+        let node = self.outlined(t).elems[e.index()].node;
+        let at = (node != NodeId::NONE)
+            .then(|| self.dast.attr(node, "extend"))
+            .flatten();
+        let by = ByIndex {
+            index: index.clone(),
+            count,
+            blank: false,
+            held: false,
+        };
+        self.push_by_index((t, ne), &branches, by, at);
+        self.register_branch_names(t, ne, &branches, e);
+        self.work.to_plan.push((t, ne));
+        // The blank, a value made from nothing, shown beside it while the
+        // index names no iteration: a missing container is one, a group
+        // shows nothing (REFERENCES-1.1).
+        if self.outlined(t).elems[e.index()]
+            .component_type
+            .plays(Role::Group)
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.children = vec![Child::Elem(ne)];
+            el.extend = None;
+            el.cloned = false;
+            return Ok(());
+        }
+        let nb = self.push_elem_visible_to(
+            t,
+            NodeId::NONE,
+            Role::Conditional.ty(),
+            StrId::NONE,
+            scope,
+            e,
+        )?;
+        let bt = self.push_template(Some((t, nb)));
+        let r = self.add_synthetic(bt, Role::MathValue.ty(), StrId::NONE);
+        let nothing = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Nothing],
+            None,
+            plan.display.clone(),
+        ));
+        self.outlined_mut(bt).elems[r.index()].extend = Some(nothing);
+        self.work.to_plan.push((bt, r));
+        self.outlined_mut(bt).children = vec![Child::Elem(r)];
+        let by = ByIndex {
+            index,
+            count,
+            blank: true,
+            held: false,
+        };
+        self.push_by_index((t, nb), &[bt], by, at);
+        self.work.to_plan.push((t, nb));
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children = vec![Child::Elem(ne), Child::Elem(nb)];
+        el.extend = None;
+        el.cloned = false;
+        Ok(())
     }
 
     /// Give group `e` of template `t` one component of type `ty` reading
@@ -830,10 +1421,61 @@ impl Outlining<'_> {
         .then_some((st, x, k))
     }
 
+    /// The select whose pick reference `p` reads interface name `path` of
+    /// (`$s.problem`, `$s[2].problem`), by a literal index `k`, with no
+    /// prop, when each of its options has one element of that name, of
+    /// no value type and no collection (a section, a problem, a
+    /// paragraph): the select, `k`, and that element in each option. One of
+    /// values is read through the interface's stand-in.
+    fn named_in_each_option(&self, p: RefId) -> Option<(TemplateId, ElemId, u32, Vec<ElemId>)> {
+        let plan = &self.ar.refs[p.index()];
+        let n = plan.steps.len();
+        if plan.prop.is_some() || !plan.entries.is_empty() || n < 3 {
+            return None;
+        }
+        let Step::Iface(cid, path) = &plan.steps[n - 1] else {
+            return None;
+        };
+        let Step::Item(Collection::Picks, ip) = &plan.steps[n - 2] else {
+            return None;
+        };
+        let k = u32::try_from(ip.constant_value()?)
+            .ok()
+            .filter(|&k| k >= 1)?;
+        let def = &self.settled.choices[cid.index()];
+        if def.reactive || def.branches.is_empty() || path.is_empty() {
+            return None;
+        }
+        let rd = self.rd();
+        let xs: Vec<ElemId> = (def.branches.iter())
+            .map(|&b| match rd.iface_hit(b, path) {
+                NameHit::One(x) => Some(x),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        let ty0 = self.outlined(def.branches[0]).elems[xs[0].index()].component_type;
+        let all_same = (def.branches.iter().zip(&xs)).all(|(&b, &x)| {
+            let el = &self.outlined(b).elems[x.index()];
+            el.component_type == ty0 && !matches!(el.body, Body::Choice(_))
+        });
+        // A collection (a repeat) is no component a copy is made of: an
+        // error where it is read (REFERENCES-2.2).
+        if !all_same
+            || ty0.copyable()
+            || ty0.plays(Role::Group)
+            || rd.iface_collection(*cid, path).is_some()
+            || (def.branches.iter().zip(&xs)).any(|(&b, &x)| rd.collection_item(b, x).is_some())
+        {
+            return None;
+        }
+        Some((def.at.0, def.at.1, k, xs))
+    }
+
     /// Give copy `e` of template `t`, of pick `k` of select `sel` (reference
     /// `p`), a select picking as that pick does: one option per option of
     /// `sel`, each a copy of that option's element read through the pick
-    /// when it is that option ([`Step::InOption`]).
+    /// when it is that option ([`Step::InOption`]): its one element, or
+    /// `named[i]` in option `i`.
     fn copy_pick_of_several(
         &mut self,
         t: TemplateId,
@@ -841,6 +1483,7 @@ impl Outlining<'_> {
         p: RefId,
         sel: (TemplateId, ElemId),
         k: u32,
+        named: Option<&[ElemId]>,
     ) -> Result<()> {
         let Body::Choice(cid) = self.outlined(sel.0).elems[sel.1.index()].body else {
             unreachable!("a pick's select is a choice")
@@ -854,11 +1497,14 @@ impl Outlining<'_> {
         followed.steps.pop();
         let follows = self.ar.push_ref(followed);
         let mut branches = Vec::with_capacity(def.branches.len());
-        for &b in &def.branches {
-            let x = self
-                .rd()
-                .one_elem(b)
-                .expect("each option holds one element");
+        for (i, &b) in def.branches.iter().enumerate() {
+            let x = match named {
+                Some(xs) => xs[i],
+                None => self
+                    .rd()
+                    .one_elem(b)
+                    .expect("each option holds one element"),
+            };
             let ty = self.outlined(b).elems[x.index()].component_type;
             let bt = self.push_template(Some((t, ne)));
             let r = self.add_synthetic(bt, ty, StrId::NONE);
@@ -896,6 +1542,7 @@ impl Outlining<'_> {
             follow_pick: Some(k),
             follow_held: false,
             by_iteration: false,
+            by_index: None,
         });
         self.set_choice(t, ne, ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches, e);
@@ -1018,7 +1665,7 @@ impl Outlining<'_> {
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
                         self.outlined_mut(bt).elems[r.index()].copy = copy;
-                        self.copy_pick_of_several(bt, r, rp, (b, x), k)?;
+                        self.copy_pick_of_several(bt, r, rp, (b, x), k, None)?;
                         r
                     }
                 };
@@ -1097,6 +1744,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: held,
             by_iteration: false,
+            by_index: None,
         });
         self.set_choice(t, ne, ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches, e);
@@ -1513,6 +2161,20 @@ impl Outlining<'_> {
                     }
                     if collect {
                         let source = self.source_node(ft, c);
+                        // One made from another collect still collects as
+                        // that one does, the source's referent (#4755).
+                        // Its original made from one first, when it is not yet.
+                        let mut collect_body = collect_body;
+                        if !matches!(collect_body, Body::Collect { .. })
+                            && self.plan_extend(ft, c).is_ok()
+                        {
+                            collect_body = self.outlined(ft).elems[c.index()].body.clone();
+                        }
+                        if let Some(&q) = self.settled.collect_copies.get(&(ft, c))
+                            && let Some(q) = self.ref_read_from(q, ft, t)
+                        {
+                            self.settled.collect_copies.insert((t, ne), q);
+                        }
                         {
                             let el = &mut self.outlined_mut(t).elems[ne.index()];
                             el.cloned = false;
@@ -1701,6 +2363,28 @@ impl Outlining<'_> {
             .then(|| kids.iter().map(|&c| d.str(c)).collect())
     }
 
+    /// The text element `re` of template `rt`, an input, starts as: its
+    /// `prefill`, written as text alone, else nothing; none where anything
+    /// else gives it (an extend, `bindValueTo`, a reference in it).
+    fn prefill_of(&self, rt: TemplateId, re: ElemId) -> Option<String> {
+        let el = &self.outlined(rt).elems[re.index()];
+        let d = self.rd().dast;
+        if el.extend.is_some()
+            || el.cloned
+            || el.node == NodeId::NONE
+            || d.attr_peek(el.node, "bindValueTo").is_some()
+        {
+            return None;
+        }
+        let Some(a) = d.attr_peek(el.node, "prefill") else {
+            return Some(String::new());
+        };
+        let kids = d.attr_children(a);
+        kids.iter()
+            .all(|&c| matches!(d.kind(c), NodeKind::Text))
+            .then(|| kids.iter().map(|&c| d.str(c)).collect())
+    }
+
     /// Whether element `g` of template `t` is a `<group>` that holds
     /// nothing: no element, no reference and no text but white space.
     fn empty_group(&self, t: TemplateId, g: ElemId) -> bool {
@@ -1783,11 +2467,20 @@ impl Outlining<'_> {
         // One thing that is no list (`<list extend="$a"/>` of an atom, a
         // math, a repeat's `$r[1]`): the list of it alone (LISTS-1.8,
         // #4579).
+        // A group of one stands in as its component (ADR 0076 §5, #4747).
         if blank
             && tag == "list"
             && plan.prop.is_none()
             && plan.entries.is_empty()
-            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
+            && let rt = match at {
+                Some((rt_t, re)) if rt.plays(Role::Group) => {
+                    self.rd().stands_in_element(rt_t, re).map_or(rt, |one| {
+                        self.outlined(rt_t).elems[one.index()].component_type
+                    })
+                }
+                _ => rt,
+            }
             && rt.entry_row().is_none()
             && rt.structure_kind().is_none()
             && !rt.plays(Role::Group)
@@ -1840,7 +2533,9 @@ impl Outlining<'_> {
             return self.outlined(rt).elems[x.index()].extend.is_some()
                 || d.is_case_list_node(node);
         }
-        blank
+        // A list, written with entries or not: the collection's items, then
+        // those written (REFERENCES-1.9, #4975).
+        (blank || whole)
             && plan.prop.is_none()
             && plan.entries.is_empty()
             // Named whole, not one pick or iteration of it (`$s[1]`).
@@ -1853,6 +2548,21 @@ impl Outlining<'_> {
                     if rt != el.component_type && match self.outlined(rt_t).elems[re.index()].body {
                         // A repeat written with a body, not one whose
                         // items follow a table (a regular polygon's).
+                        // One value of a whole repeat is an error, even of
+                        // one iteration (REFERENCES-2.2, #5013).
+                        Body::Repeat { .. } if !whole => false,
+                        // The repeat over the picks of a select whose count
+                        // only the check knows, which stands for it
+                        // (LISTS-2.5, #4531, #5018).
+                        Body::Repeat { .. }
+                            if self
+                                .settled
+                                .pick_repeats
+                                .iter()
+                                .any(|(&(pt, _), &r)| pt == rt_t && r == re) =>
+                        {
+                            true
+                        }
                         Body::Repeat { template } => {
                             matches!(rt.structure_kind(), Some(StructureKind::Repeat { .. }))
                                 && (self
@@ -1860,6 +2570,14 @@ impl Outlining<'_> {
                                     .elems
                                     .iter()
                                     .any(|r| r.node != NodeId::NONE)
+                                    // Or a reference alone in each
+                                    // iteration (`$x` of a list, #3853).
+                                    || whole && {
+                                        let kids = &self.outlined(template).children;
+                                        let mut held = kids.iter().filter(|c| !matches!(c,
+                                            Child::Text(id) if d.strings.get(*id).trim().is_empty()));
+                                        matches!((held.next(), held.next()), (Some(Child::Macro(_)), None))
+                                    }
                                     // Or a sequence of a computed length,
                                     // whose items it makes itself.
                                     || whole && {
@@ -1873,10 +2591,21 @@ impl Outlining<'_> {
                         }
                         // A sort or a shuffle: its items, in its order.
                         Body::Plain if rt.reads_literals_as_math() => true,
-                        // A select of several picks (LISTS-2.5).
+                        // A sequence whose values the DoenetML writes: its
+                        // values, as `<list>$s</list>` reads them (#4975).
+                        Body::Plain
+                            if {
+                                let node = self.outlined(rt_t).elems[re.index()].node;
+                                node != NodeId::NONE && d.str(node) == "sequence"
+                            } =>
+                        {
+                            true
+                        }
+                        // A select of several picks, or of as many as a
+                        // value gives (LISTS-2.5, #5018).
                         Body::Choice(cid) => {
                             let def = &self.settled.choices[cid.index()];
-                            !def.reactive && def.num_to_select.is_some_and(|n| n > 1)
+                            !def.reactive && def.num_to_select.is_none_or(|n| n > 1)
                         }
                         // A group holding a collection alone: refused as
                         // the list's one item, as `<list>$g</list>` is
@@ -1941,7 +2670,9 @@ impl Outlining<'_> {
         if let Some(p) = self.outlined(t).elems[e.index()].extend {
             return Ok(Some(p));
         }
-        if self.settled.extend_as_content.contains(&(t, e)) {
+        if self.settled.extend_as_content.contains(&(t, e))
+            || self.settled.collect_copies.contains_key(&(t, e))
+        {
             return Ok(None);
         }
         let Elem {
@@ -2021,11 +2752,32 @@ impl Outlining<'_> {
                 p = self.ar.push_ref(q);
             }
         }
+        // A `<collect>` of no `componentType` of its own, made from
+        // another: it collects as that one does (#4755).
+        if own.def().machinery == Some(Machinery::Collect)
+            && !matches!(self.outlined(t).elems[e.index()].body, Body::Collect { .. })
+        {
+            let plan = &self.ar.refs[p.index()];
+            let of = (plan.prop.is_none() && plan.entries.is_empty())
+                .then(|| self.rd().static_target(&self.ar, t, p))
+                .flatten()
+                .and_then(|(rt, x)| match self.outlined(rt).elems[x.index()].body {
+                    Body::Collect { component_type } => Some(component_type),
+                    _ => None,
+                });
+            let Some(component_type) = of else {
+                return Err(Error::BadCollect);
+            };
+            self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
+            self.settled.collect_copies.insert((t, e), p);
+            return Ok(None);
+        }
         // A `<list>` of a repeat, written as nothing but `extend="$r"` or
         // `copy="$r"`: the repeat's values, the reference its content,
         // as `<list>$r</list>` reads it (names.md, #3015).
         if self.list_of_a_repeat(t, e, a, p) {
             self.settled.extend_as_content.insert((t, e));
+            self.settled.content_extends.insert((t, e), p);
             // A list of components shows its items: the reference is its
             // one child, as written in it.
             if self.outlined(t).elems[e.index()]
@@ -2034,7 +2786,9 @@ impl Outlining<'_> {
             {
                 let kids =
                     self.add_children(t, Some(e), name_scope, self.dast.attr_children(a), false);
-                self.outlined_mut(t).elems[e.index()].children.extend(kids);
+                // Before what is written in it (REFERENCES-1.9).
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.children.splice(0..0, kids);
             }
             return Ok(None);
         }
@@ -2113,16 +2867,19 @@ impl Outlining<'_> {
             el.planned_as = component_type;
         }
         // A group of one stands in as its one component (§5): the extend
-        // is of it.
-        if !component_type.container()
+        // is of it, a list's too, of that one item (#4747).
+        if (!component_type.container() || component_type.plays(Role::ItemList))
             && component_type.choice_prop().is_none()
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && let Some(one) = self.rd().stands_in_element(rt_t, re)
-            && let Some(Step::Elem(last)) = self.ar.ref_mut(p).steps.last_mut()
-            && *last == re
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
         {
-            *last = one;
+            let group = self.ar.push_ref(self.ar.refs[p.index()].clone());
+            self.settled.group_of_one_extends.insert((t, e), group);
+            if let Some(Step::Elem(last)) = self.ar.ref_mut(p).steps.last_mut() {
+                *last = one;
+            }
         }
         // A reactive choice whose cases each hold one component, of types
         // that join (`<math extend="$cc"/>` of a number and a math), is
@@ -2319,6 +3076,18 @@ impl Outlining<'_> {
                 referent,
             });
         }
+        // A value made from a sort or a shuffle written with one component
+        // is made from that one, as the current core's (#5011).
+        if !component_type.container()
+            && crate::components::PropType::Is(component_type)
+                .value_kind()
+                .is_some()
+            && self.ar.refs[p.index()].prop.is_none()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Some(x) = self.sole_operand(t, p)
+        {
+            self.ar.ref_mut(p).steps.push(Step::Elem(x));
+        }
         if !component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
             && !over_points(self)
@@ -2368,7 +3137,11 @@ impl Outlining<'_> {
             if let Some((rt_t, re)) = at
                 && (of_latex
                     || crate::components::values::text::a_number_of_text(component_type, rt))
-                && let Some(text) = self.written_text_of(rt_t, re)
+                && let Some(text) =
+                    match crate::components::inputs::text_input::starts_as_prefill(rt) {
+                        true => self.prefill_of(rt_t, re),
+                        false => self.written_text_of(rt_t, re),
+                    }
                 && crate::program::is_missing(number(&text))
             {
                 let held = match text.trim() {
@@ -2438,7 +3211,35 @@ impl Outlining<'_> {
                         component_type: component_type.tag().into(),
                     });
                 }
+                // A shape that is one of this tag's kind, its points the same
+                // list (`<polygon extend="$rectangle"/>`, REFERENCES-2.2,
+                // #5109): a copy of it, so its vertices, a drag of it and
+                // its settings are its source's.
+                ExtendAs::Copy
+                    if crate::components::types::is_a(rt, component_type)
+                        && rt != component_type
+                        && same_points(rt, component_type) =>
+                {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = rt;
+                    el.planned_as = rt;
+                }
                 ExtendAs::Copy => {}
+                // A tuple as coords, of any number of entries, or a value
+                // that may be one: the math whole (#5010).
+                ExtendAs::Prop("entries")
+                    if crate::components::values::math::reads_whole_tuple(component_type)
+                        && (held.is_some_and(|n| n >= 2)
+                            || held.is_none()
+                                && self.rd().names_live_math(&self.ar, t, p)
+                                // One written as no tuple (`x+1`) is none.
+                                && at.is_none_or(|(rt, re)| {
+                                    self.rd().written_entries(&self.ar, rt, re) != Some(0)
+                                })) =>
+                {
+                    let named = self.rd().prop_named(&self.ar, t, p, "expr")?;
+                    self.ar.ref_mut(p).prop = named;
+                }
                 // A math of three entries, or of as many as a value gives, is
                 // a point or a vector of as many, as one with the math as
                 // its content is (#2989).
@@ -2459,6 +3260,12 @@ impl Outlining<'_> {
                 // (`doenet-i0053`), and the element extends nothing.
                 ExtendAs::Prop("entries") if held != Some(2) => {
                     let message = match held {
+                        _ if crate::components::values::math::reads_whole_tuple(component_type) => {
+                            format!(
+                                "`${referent}` is not written as a tuple: a <{}> of it has no coordinates",
+                                component_type.tag()
+                            )
+                        }
                         Some(n) => format!(
                             "`${referent}` holds {n} entries, not a pair: a <{}> of it has no coordinates",
                             component_type.tag()
@@ -2468,7 +3275,9 @@ impl Outlining<'_> {
                             component_type.tag()
                         ),
                     };
-                    let node = self.ar.refs[p.index()].node;
+                    // Said at the element that is missing, not at the
+                    // reference it is made from (REFERENCES-1.1, #4957).
+                    let node = self.outlined(t).elems[e.index()].node;
                     self.ar.warn(node, "doenet-i0053", &message);
                     let r = self.ar.ref_mut(p);
                     r.steps = vec![Step::Nothing];
@@ -2533,6 +3342,24 @@ impl Outlining<'_> {
                 });
             }
         }
+        // So is a prop named (`$fr.value`): an input made from the value it
+        // would hold is no input of it (REFERENCES-2.2, #4912).
+        if self.ar.refs[p.index()].prop.is_some()
+            && let Typed::Is(crate::components::PropType::Is(rt)) =
+                self.rd().ref_type(&self.ar, t, p)
+        {
+            let referent = self.rd().dast.macro_written(m);
+            if matches!(
+                crate::components::types::extend_as(rt, component_type, &referent),
+                ExtendAs::InputFromValue
+            ) {
+                return Err(Error::InputFromValue {
+                    referent,
+                    referent_type: rt.tag().into(),
+                    component_type: component_type.tag().into(),
+                });
+            }
+        }
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         Ok(Some(p))
     }
@@ -2553,6 +3380,12 @@ impl Outlining<'_> {
         // Named whole, not an entry of it, one iteration or a range.
         let plan = &self.ar.refs[p.index()];
         if !plan.entries.is_empty() || !matches!(plan.steps.last(), Some(Step::Elem(_))) {
+            return None;
+        }
+        // An index written names one entry (`$l[2]`), even where it reads
+        // the whole list here because the list's entries are in error,
+        // which is said at the list (#4735, #2989).
+        if plan.node != NodeId::NONE && self.dast.macro_has_index(plan.node) {
             return None;
         }
         let (rt, at) = self.rd().ref_target(&self.ar, t, p).ok()?;
@@ -2578,6 +3411,35 @@ impl Outlining<'_> {
             // Not a part the core makes, which no author names.
             .filter(|tag| !tag.starts_with('_'))
             .map(|tag| format!("`<{tag}>`"))
+    }
+
+    /// The one component a sort or a shuffle reference `p` names whole
+    /// holds, written as its only child among blank text; None for any
+    /// other reference.
+    fn sole_operand(&self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let (rt_t, re) = self.rd().static_target(&self.ar, t, p)?;
+        if plan.steps.last() != Some(&Step::Elem(re)) {
+            return None;
+        }
+        let of = &self.outlined(rt_t).elems[re.index()];
+        if !of.component_type.reads_literals_as_math() || !matches!(of.body, Body::Plain) {
+            return None;
+        }
+        let mut one = None;
+        for c in &of.children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) if one.is_none() => one = Some(x),
+                _ => return None,
+            }
+        }
+        let x = one?;
+        let el = &self.outlined(rt_t).elems[x.index()];
+        (matches!(el.body, Body::Plain) && el.copy == Default::default()).then_some(x)
     }
 
     /// What a value `e` copied from an interface name of a conditional is
@@ -2611,6 +3473,7 @@ impl Outlining<'_> {
             .expect("an element with no name is no duplicate");
         self.outlined_mut(t).elems[x.index()].copy = copy;
         self.work.to_plan.push((t, x));
+        self.warn_case_of_no_pair(t, e, cid, &path, m);
         let held = self.hold_case(t, x, of).ok_or_else(|| {
             Error::Unsupported(
                 "a copy of what a case holds, from where its path cannot name the <conditionalContent>"
@@ -2628,6 +3491,56 @@ impl Outlining<'_> {
         el.copy = CopyKind::Extend;
         el.extend = Some(q);
         Ok(Some(q))
+    }
+
+    /// An info at a point or a vector `e` copied from what each case of
+    /// conditional `cid` holds under `path`, where a case holds a math
+    /// that is no pair: when that case is the one shown as it is made, it
+    /// is missing, and stays so (COPIES-1.1, REFERENCES-2.2). Said where
+    /// the copy is written whatever is shown, as an index that may name
+    /// nothing is (#3949).
+    fn warn_case_of_no_pair(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        cid: ChoiceId,
+        path: &[NameId],
+        m: NodeId,
+    ) {
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, ty) = (el.node, el.component_type);
+        if node == NodeId::NONE
+            || !matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        {
+            return;
+        }
+        let rd = self.rd();
+        let no_pair = rd
+            .choice(cid)
+            .branches
+            .iter()
+            .position(|&b| match rd.iface_hit(b, path) {
+                NameHit::One(x) => {
+                    matches!(
+                        rd.elem(b, x).component_type.def().extend_value,
+                        Some(crate::components::ExtendValue::Expr(_))
+                    ) && rd.held_entries(&self.ar, b, x) != Some(2)
+                }
+                _ => false,
+            });
+        let Some(k) = no_pair else {
+            return;
+        };
+        let written = self.dast.macro_written(m);
+        let message = format!(
+            "`${written}` names what a case holds, and case {} holds a math that is not written as a pair: a <{}> copied while it is shown has no coordinates, and is missing",
+            k + 1,
+            ty.tag()
+        );
+        self.ar.warn(node, "doenet-i0053", &message);
     }
 
     /// A `<group>` `e` made from the choice reference `p` names, of type
@@ -2951,6 +3864,21 @@ impl Outlining<'_> {
     /// Whether a reference to iteration `it` is a group copying it: one
     /// holding other than one component, or one with text beside it, or one
     /// that is a container with no value to read (a `<p>`) or a repeat, whose components it shows.
+    /// Whether iteration template `it` holds one value and nothing beside
+    /// it, which an index a value gives reads through (`$r[$n]` of a
+    /// repeat of maths).
+    fn holds_one_value(&self, it: TemplateId) -> bool {
+        let mut held = self.outlined(it).children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(Child::Elem(x)), None) = (held.next(), held.next()) else {
+            return false;
+        };
+        let el = &self.outlined(it).elems[x.index()];
+        matches!(el.body, Body::Plain) && el.component_type.copyable()
+    }
+
     fn copied_whole(&self, it: TemplateId) -> bool {
         let mut held = self.outlined(it).children.iter().filter_map(|c| match c {
             Child::Elem(x) => Some(&self.outlined(it).elems[x.index()]),
@@ -3034,6 +3962,24 @@ impl Outlining<'_> {
                     ty.container() || ty.plays(Role::Root)
                 })
                 && self.copied_whole(it)
+            {
+                return Some((p, Role::Group.ty()));
+            }
+            // One by an index a value gives (`$r[$n]`) into iterations
+            // that hold other than one value, which a value is read
+            // through: a group copying the iteration it names, as `<group
+            // extend="$r[$n]"/>` does (#3811, #3794).
+            if let [.., Step::Iter(ip)] = &plan.steps[..]
+                && ip.is_dynamic()
+                && plan.prop.is_none()
+                && owner.is_none_or(|o| {
+                    let ty = self.outlined(t).elems[o.index()].component_type;
+                    ty.container() || ty.plays(Role::Root)
+                })
+                && let Some((st, x)) = self.repeat_iterated(t, p)
+                && let Body::Repeat { template: it } = self.outlined(st).elems[x.index()].body
+                && !self.holds_one_value(it)
+                && self.rd().iterations_at_load(st, x).is_some()
             {
                 return Some((p, Role::Group.ty()));
             }
@@ -3136,6 +4082,11 @@ impl Outlining<'_> {
                     // The document shows its children too (REFERENCES-1.2),
                     // and a piecewise function takes a group's functions.
                     ty.container() || ty.plays(Role::Root) || ty.plays(Role::PiecewiseFunction)
+                })
+                || owner.is_some_and(|o| {
+                    // A sort or a shuffle of components moves a group of
+                    // several whole, a copy of it (LISTS-2.5, #3163).
+                    self.orders_groups_copied(t, o) && self.rd().kept_whole(rt, r)
                 });
             // So is a `<sort>` or `<shuffle>` of components (LISTS-2.5),
             // whose children are those it shows.
@@ -3257,6 +4208,38 @@ impl Outlining<'_> {
 
     /// Whether element `e` of template `t` is a `<sort>` or `<shuffle>` of
     /// components (LISTS-2.5), or a copy of one.
+    /// Whether `e` of template `t` shows components in order, a group
+    /// copy among them whose clones are not made yet counted as the group
+    /// it copies (LISTS-2.5, #3163).
+    fn orders_groups_copied(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.orders_by_draw() {
+            return false;
+        }
+        if self.shows_components_in_order(t, e) {
+            return true;
+        }
+        if el.children.is_empty() {
+            return false;
+        }
+        let rd = self.rd();
+        el.children.iter().all(|c| match *c {
+            Child::Elem(k) => {
+                let kid = &self.outlined(t).elems[k.index()];
+                rd.kept_whole(t, k)
+                    || kid.clones_pending
+                        && kid.component_type.plays(Role::Group)
+                        && kid.extend.is_some_and(|p| {
+                            rd.static_target(&self.ar, t, p)
+                                .is_some_and(|(rt, r)| rd.kept_whole(rt, r))
+                        })
+            }
+            // Another reference among them is decided in its turn.
+            Child::Macro(_) => true,
+            Child::Text(_) => false,
+        })
+    }
+
     fn shows_components_in_order(&self, t: TemplateId, e: ElemId) -> bool {
         self.rd().orders_components(t, e).is_some()
             || self.ref_copies.contains(&(t, e))
@@ -3645,8 +4628,42 @@ impl Outlining<'_> {
             && !el.cloned
             && (el.component_type.container()
                 || self.answer_copy_with_content(el.node)
-                || self.choice_input_copy(el.node))
+                || self.choice_input_copy(el.node)
+                || self.value_copy_by_index(el.node))
             && self.dast.attr_peek(el.node, "extend").is_some()
+    }
+
+    /// Whether `node` is a copy (`copy`, `copyWithState`) of a value by an
+    /// index, which writes content of its own (`<text
+    /// copy="$r[$n]">!</text>`): [`Self::value_by_index`] says whether its
+    /// index is one a value gives.
+    ///
+    /// So is a bare extend, no name or other attribute, of a list that
+    /// counts its own entries (`<sequence extend="$r[$n]"/>`): its count
+    /// is the iterations' own, so it is a blank only as a case of its own.
+    fn value_copy_by_index(&self, node: NodeId) -> bool {
+        let d = self.dast;
+        if node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || !d.attr_peek(node, "extend").is_some_and(|a| {
+                self.rd()
+                    .single_macro(a)
+                    .is_some_and(|m| d.macro_has_index(m))
+            })
+        {
+            return false;
+        }
+        let content = d.children(node).iter().any(|&n| match d.kind(n) {
+            NodeKind::Element | NodeKind::Macro => true,
+            NodeKind::Text => !d.str(n).trim().is_empty(),
+            NodeKind::Other => false,
+        });
+        // One that writes an attribute changes the list, which an extend
+        // can't (REFERENCES-1.9).
+        let counted = ComponentType::from_tag(d.str(node))
+            .is_some_and(|ty| ty.def().static_count.is_some())
+            && d.attrs(node).len() == 1;
+        (content && d.copy_kind(node).is_some_and(|k| k.unlinked())) || (!content && counted)
     }
 
     /// Whether `node` is a choice input's copy (`copy`, `copyWithState`):
@@ -3714,6 +4731,15 @@ impl Outlining<'_> {
                 r => return r,
             }
         }
+    }
+}
+
+/// Whether types `a` and `b` hold their points as one list of the same
+/// names (a rectangle's and a polygon's `vertices`).
+fn same_points(a: ComponentType, b: ComponentType) -> bool {
+    match (&a.def().list, &b.def().list) {
+        (Some(x), Some(y)) => x.names == y.names && x.item == y.item,
+        _ => false,
     }
 }
 

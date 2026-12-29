@@ -709,30 +709,30 @@ impl<'c> Stamp<'c> {
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
         let (mut nodes, label) = self.port_targets_of(p, at, prop, label, t, expected);
-        // An answer's response, as no request reaches back to it
-        // (`Plans::responses_shown`), as a build makes it.
-        let plans = self.c.plans;
-        if !(plans.responses_shown).contains(&plans.refs[p.index()].node) {
+        // An answer's response, or a list entry's flag, as no request
+        // reaches back to it (`Plans::read_only`), as a build makes it.
+        let Some(op) = self.c.plans.read_only(p) else {
             return (nodes, label);
-        }
+        };
         for node in nodes.iter_mut().flatten() {
-            *node = self.shown(*node, &label, t);
+            *node = self.shown(op, *node, &label, t);
         }
         (nodes, Label::new())
     }
 
-    /// What `node`, read with `label`, holds, where no request reaches back
-    /// to it, and the expression it stands for, if it stands for one.
-    fn shown(&mut self, node: GraphNode, label: &Label, t: TemplateId) -> GraphNode {
+    /// What `node`, read with `label`, holds, through `op`, where no
+    /// request reaches back to it, and the expression it stands for, if it
+    /// stands for one.
+    fn shown(&mut self, op: OpSpec, node: GraphNode, label: &Label, t: TemplateId) -> GraphNode {
         let expr = self.expr_target(node).filter(|&e| e != node);
-        let shown = self.op(t, OpSpec::Shown, vec![node]);
+        let shown = self.op(t, op, vec![node]);
         self.label(shown, node, label);
         let kind = self.value_type(node);
         if kind != PortType::Num {
             self.g.typed.push((shown, kind.value_type()));
         }
         if let Some(expr) = expr {
-            let expr = self.shown(expr, label, t);
+            let expr = self.shown(op, expr, label, t);
             self.chosen_exprs.insert(shown, expr);
         }
         shown
@@ -1208,10 +1208,35 @@ impl<'c> Stamp<'c> {
                 let walking = self.walking;
                 let (referent, _, _) = self.resolve(p, t);
                 self.walking = walking;
+                // A clone in a copied container holds its original's
+                // ports, its echo too, read by its own references (#4419).
+                if row.cloned
+                    && row.copy.unlinked()
+                    && let At::Comp(Comp::Elem(rt, re)) = referent
+                    && let Some(port) = self.clone_echo_port(t, e, (rt, re), op)
+                {
+                    return self.slot(c, port);
+                }
                 self.echo_node(referent, t, op, depth + 1)
             }
             _ => self.echo_default(op),
         }
+    }
+
+    /// The port of echo row `op` that clone `e` of template `t` holds as
+    /// its original `(rt, re)` does, planned alike.
+    fn clone_echo_port(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        (rt, re): (TemplateId, ElemId),
+        op: u8,
+    ) -> Option<usize> {
+        let plans = &self.c.plans;
+        let original = plans.templates[rt.index()].row(re).node;
+        let port = plans.echoes.get(&(original, op))?.index();
+        let n = |t: TemplateId, e: ElemId| plans.templates[t.index()].plan(e).props.len();
+        (port < n(t, e) && n(t, e) == n(rt, re)).then_some(port)
     }
 
     /// Echo row `op`'s default, a constant.

@@ -137,6 +137,21 @@ fn context(tag: &str) -> Context {
             attrs: r#"numToSelect="2""#,
             ..BARE
         },
+        // A select of no options is refused, and one that picks one has no
+        // `numItems` (CHOICES-1.8): one of two picking two.
+        "select" => Context {
+            attrs: r#"numToSelect="2""#,
+            body: "<option><math>1</math></option><option><math>2</math></option>",
+            ..BARE
+        },
+        // One of one target is one number, which has no `numItems`
+        // (LISTS-2.4, #4191): probed with a list target, a list.
+        "indexOf" | "searchSorted" => Context {
+            before: r#"<list name="probeTargets">20</list>"#,
+            attrs: r#"target="$probeTargets""#,
+            body: "10 20 30",
+            after: "",
+        },
         "functionIterates" => Context {
             attrs: r#"function="$probeFunction" initialValue="1" numIterates="2""#,
             ..BARE

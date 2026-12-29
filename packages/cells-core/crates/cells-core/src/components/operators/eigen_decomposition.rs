@@ -17,7 +17,7 @@ component! {
     /// else. Each is one math value, a list (ADR 0063): an eigenvalue is
     /// `$e.eigenvalues[i]`. Nothing renders.
     tags: ["eigenDecomposition"],
-    flags: [copyable],
+    flags: [copyable, own_display_settings],
     renders: Never,
     props {
         eigenvalues: by_planner { expr_when: eigenvalues },

@@ -2,7 +2,7 @@
 
 use super::combinations::{self, ComboEntry};
 use super::select_prime_numbers::order;
-use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding};
+use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding, plan_draws_with};
 use crate::compile::api::*;
 use crate::compile::ir::Sel;
 use crate::components::define::*;
@@ -70,7 +70,7 @@ component! {
         excludeCombinations: Entries,
         coprime: Bool(false),
         sort: Text,
-        withReplacement: Bool(false),
+        withReplacement: Flag(false),
         hide: Flag(false),
     }
     static_count: count,
@@ -108,8 +108,9 @@ const DRAW_ON: DrawOn = DrawOn {
 /// `from`, `step` and `to` as the planner wires them: the attributes
 /// themselves when `to` is given and `length` is not, else, from literal
 /// parameters, the sequence a `<sequence>` counts from whichever are
-/// given (1 to 10 by default).
-fn bounds(attrs: &Attrs) -> Result<(Source, Source, Source)> {
+/// given (1 to 10 by default); from any other, those written, which the
+/// draw works its sequence out from ([`Bounds::Written`]).
+fn bounds(attrs: &Attrs) -> Result<Bounds> {
     let literal = |source: &Option<Source>| match source {
         None => Some(None),
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Some(Some(*v)),
@@ -124,7 +125,7 @@ fn bounds(attrs: &Attrs) -> Result<(Source, Source, Source)> {
         && !counted_down
     {
         let one = || Source::constant(1.0);
-        return Ok((
+        return Ok(Bounds::Ready(
             attrs.from.clone().unwrap_or_else(one),
             attrs.step.clone().unwrap_or_else(one),
             to.clone(),
@@ -136,10 +137,25 @@ fn bounds(attrs: &Attrs) -> Result<(Source, Source, Source)> {
         literal(&attrs.step),
         literal(&attrs.length),
     ) else {
-        return Err(Error::Unsupported(
-            "<selectFromSequence> with a `length`, or no `to`, and a parameter that is no number"
-                .into(),
-        ));
+        // A parameter read from elsewhere: the draw works the sequence
+        // out from those written, as a `<sequence>` whose count follows
+        // a value does, and the check proves it can be drawn from, or
+        // refuses each that reads an input (CHOICES-2.3, #3896).
+        if [&attrs.from, &attrs.to, &attrs.step, &attrs.length]
+            .iter()
+            .all(|s| s.is_some())
+        {
+            return Err(Error::UnsupportedFor {
+                reason: "allFour",
+                message: "<selectFromSequence> with from, to, step and length all given".into(),
+            });
+        }
+        return Ok(Bounds::Written([
+            attrs.from.clone(),
+            attrs.to.clone(),
+            attrs.step.clone(),
+            attrs.length.clone(),
+        ]));
     };
     let (from, step, length) =
         sequence_parameters(from, to, step, length).ok_or_else(|| Error::UnsupportedFor {
@@ -153,11 +169,44 @@ fn bounds(attrs: &Attrs) -> Result<(Source, Source, Source)> {
         });
     }
     let to = from + step * (length - 1.0);
-    Ok((
+    Ok(Bounds::Ready(
         Source::constant(from),
         Source::constant(step),
         Source::constant(to),
     ))
+}
+
+/// A selection's sequence, as [`bounds`] finds it.
+enum Bounds {
+    /// Its `from`, `step` and `to`.
+    Ready(Source, Source, Source),
+    /// Its `from`, `to`, `step` and `length` as written, some read from
+    /// elsewhere, its sequence worked out as the document runs.
+    Written([Option<Source>; 4]),
+}
+
+/// The `from`, `step` and `to` of the sequence `given` (`from`, `to`,
+/// `step` and `length`, those written) makes, worked out in `wiring`
+/// (`VecOp::SequenceParams`): `to` is its last value, `from + step
+/// (length - 1)`.
+fn worked_out(wiring: &mut ElemWiring, given: [Option<Source>; 4]) -> Vec<Source> {
+    let mut mask = 0u8;
+    let mut inputs = Vec::new();
+    for (bit, source) in given.into_iter().enumerate() {
+        if let Some(source) = source {
+            mask |= 1 << bit;
+            inputs.push(wiring.hidden(source));
+        }
+    }
+    let [from, step, length] =
+        wiring.hidden_vector(VecOp::SequenceParams { given: mask }, inputs)[..]
+    else {
+        unreachable!("a sequence's three parameters")
+    };
+    let steps = wiring.hidden(Source::computed_k(OpSpec::Sub, length, 1.0));
+    let span = wiring.hidden(Source::computed(OpSpec::Mul, vec![step, steps]));
+    let to = wiring.hidden(Source::computed(OpSpec::Add, vec![from, span]));
+    vec![Source::own(from), Source::own(step), Source::own(to)]
 }
 
 /// Its picks, from `from, from + step, ..., to` less what it excludes. One
@@ -211,10 +260,46 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return plan_typed(ctx, attrs, kind, n, combos);
     }
     let exclude = exclude_sources(ctx, std::mem::take(&mut attrs.exclude))?;
-    let (from, step, to) = bounds(&attrs)?;
+    let bounds = bounds(&attrs)?;
     let order = order(attrs.sort)?;
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let replace = attrs.withReplacement;
+    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
+    let (from, step, to) = match bounds {
+        Bounds::Ready(from, step, to) => (from, step, to),
+        Bounds::Written(given) => {
+            if has_combos || coprime {
+                return Err(Error::Unsupported(
+                    "<selectFromSequence> with excludeCombinations or coprime, and a `length`, or no `to`, read from elsewhere".into(),
+                ));
+            }
+            let dist = Dist::Sequence {
+                replace,
+                order,
+                avoid: Avoid::Nothing,
+            };
+            let mut wiring = plan_draws_with(
+                ctx,
+                dist,
+                n,
+                |w| worked_out(w, given),
+                exclude,
+                Vec::new(),
+                DRAW_ON,
+                live,
+            )?
+            .0;
+            if ctx.fixed_written() {
+                wiring.written_over_entries(Leaf::Given(NO_VALUE, crate::dast::StrId::NONE));
+            }
+            let value = if n == 0 {
+                Wire::absent()
+            } else {
+                Wire::own(wiring.entry(0))
+            };
+            wiring.set_planned(Planned { value, hide });
+            return Ok(wiring);
+        }
+    };
     // One number drawn has no factor in common with another: `coprime`
     // does nothing, a warning at it (#3933).
     if coprime && live.is_none() && n <= 1 {
@@ -263,8 +348,8 @@ const MAX_LISTED: f64 = 100_000.0;
 /// less `exclude`, avoids (ADR 0079): the combinations `combos`, else,
 /// with `coprime` and more than one value, a common factor, else nothing.
 /// What the current core refuses before it draws is refused here when the
-/// parameters are literals: combinations excluding over 70% of the draws
-/// (`doenet-e0044`), and a `coprime` selection from values that are no
+/// parameters are literals: combinations that leave no draw, or exclude
+/// over 70% of more draws than are searched (`doenet-e0044`), and a `coprime` selection from values that are no
 /// positive whole numbers (`doenet-e0041`), whose `from` and `step` share
 /// a factor (`doenet-e0042`), of a single value but 1 (`doenet-e0043`), or
 /// of values that all share one (`doenet-e0045`).
@@ -308,8 +393,7 @@ fn avoid_numbers(
             &left,
         ) {
             let listed = count - ex.len() as f64;
-            let merged = combinations::merged(lits);
-            if combinations::too_many(&merged, listed, left.len() as f64, replace, n) {
+            if combinations::none_left(lits, listed, left, replace, n) {
                 return Err(domain(
                     "doenet-e0044",
                     "Excluded over 70% of combinations in selectFromSequence",
@@ -469,7 +553,7 @@ fn plan_typed(
         })
         .collect();
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
-    let replace = attrs.withReplacement;
+    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
     // One letter drawn is a text, as the current core reads it: beside a
     // `<text>` in a branch interface, the two join (CORE-REQUESTS row 71).
     if kind == SeqKind::Letters && n == 1 {
@@ -493,7 +577,7 @@ fn plan_typed(
             let order = order(attrs.sort)?;
             let letters = |t: &str| letters_to_number(t);
             let numbers = run.numbers()?;
-            avoid_typed(&combos, letters, numbers.len(), replace, n)?;
+            avoid_typed(&combos, letters, &numbers, replace, n)?;
             let combos = combinations::sources(&combos, letters)?;
             let combos = all_reading(&mut wiring, combos, &combo_reads);
             let picks = draws(&mut wiring, n, replace, order, combos, |w| {
@@ -524,7 +608,8 @@ fn plan_typed(
                 let k = probes.iter().position(|p| p == t)?;
                 Some(places[k].map_or(0.0, |i| (i + 1) as f64))
             };
-            avoid_typed(&combos, place, trees.len(), replace, n)?;
+            let places: Vec<f64> = (1..=trees.len()).map(|k| k as f64).collect();
+            avoid_typed(&combos, place, &places, replace, n)?;
             let combos = combinations::sources(&combos, place)?;
             let combos = all_reading(&mut wiring, combos, &combo_reads);
             let values: Vec<Port> = trees
@@ -615,12 +700,13 @@ fn exclude_read(wiring: &mut ElemWiring, params: &mut Vec<Port>, refs: &[RefId])
 
 /// What the current core refuses before it draws letters or math avoiding
 /// `combos` (each entry the number `number` reads it as, ADR 0079):
-/// combinations excluding over 70% of the draws of `n` of `left` values.
+/// combinations that leave no draw of `n` of the values `left`, or
+/// exclude over 70% of more draws than are searched.
 /// A combination naming a value only a build knows is not supported here.
 fn avoid_typed(
     combos: &[Vec<ComboEntry>],
     number: impl Fn(&str) -> Option<f64>,
-    left: usize,
+    left: &[f64],
     replace: bool,
     n: usize,
 ) -> Result<()> {
@@ -634,14 +720,13 @@ fn avoid_typed(
                 .into(),
         ));
     }
-    if let Some(lits) = combinations::literal(combos, number) {
-        let merged = combinations::merged(lits);
-        if combinations::too_many(&merged, left as f64, left as f64, replace, n) {
-            return Err(combinations::refused(
-                "doenet-e0044",
-                "Excluded over 70% of combinations in selectFromSequence",
-            ));
-        }
+    if let Some(lits) = combinations::literal(combos, number)
+        && combinations::none_left(lits, left.len() as f64, left, replace, n)
+    {
+        return Err(combinations::refused(
+            "doenet-e0044",
+            "Excluded over 70% of combinations in selectFromSequence",
+        ));
     }
     Ok(())
 }

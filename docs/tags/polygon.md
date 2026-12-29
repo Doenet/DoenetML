@@ -901,13 +901,6 @@ expectedFailures:
             - "after step 1 (drag): renders r: vertices"
             - "after step 2 (drag): renders q: vertices"
             - "after step 2 (drag): renders g: vertices"
-    cells:
-        ref: "#5109"
-        reason: "the polygon is refused"
-        fails:
-            - "after the load: renders p: it"
-            - 'after the load: unexpected error doenet-e0065 at "<polygon name=\"p\" extend=\"$r\"/>"'
-            - "after step 1 (drag): Error: a <_error> has no part 3 to drag"
 ```
 
 ### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape

@@ -33,9 +33,9 @@ pub const MAX_RIGID_VERTICES: usize = (MAX_VEC_IN - 3) / 2;
 /// The most entries of a tuple.
 pub const MAX_TUPLE: usize = 8;
 
-/// The most coordinates of a point or a vector (#2989): `x`, `y` and `z`,
-/// a capped list of ADR 0041 whose cap is three coordinates.
-pub(crate) const MAX_POINT_DIMS: usize = 3;
+/// The most coordinates of a point or a vector (#2989, #4315): `x`, `y`,
+/// `z` and `x4`, a capped list of ADR 0041 whose cap is four coordinates.
+pub(crate) const MAX_POINT_DIMS: usize = 4;
 
 /// The most inputs a function takes: its domains, four ports for each,
 /// are packed by an operator whose input count is a byte.

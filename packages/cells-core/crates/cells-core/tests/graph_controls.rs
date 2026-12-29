@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use cells_core::Document;
-use cells_core::api::FlatDastElement;
+use cells_core::api::Element;
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use serde_json::{Value, json};
@@ -14,10 +14,13 @@ use serde_json::{Value, json};
 /// The props the view sends for the graph `path` names.
 fn graph_props(doc: &Document, path: &str) -> serde_json::Map<String, Value> {
     let mut view = View::new(doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(doc);
+    let root = view.tree(doc);
     let id = view.id_of(doc.resolve_path(path).unwrap()).unwrap();
     match root.elements.get(&id) {
-        Some(FlatDastElement::Element { data, .. }) => data.props.clone().into_iter().collect(),
+        Some(Element::Component {
+            properties: data_props,
+            ..
+        }) => data_props.clone().into_iter().collect(),
         _ => panic!("no element for {path}"),
     }
 }

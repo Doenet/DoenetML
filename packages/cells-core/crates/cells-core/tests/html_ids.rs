@@ -7,35 +7,42 @@
 
 use std::collections::HashMap;
 
-use cells_core::api::{FlatDastElement, FlatDastRoot};
+use cells_core::api::{Element, Tree};
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use cells_core::{Document, Request};
 
-fn view(doc: &Document, flags: DisplayFlags) -> (View, FlatDastRoot) {
+fn view(doc: &Document, flags: DisplayFlags) -> (View, Tree) {
     let mut view = View::new(doc, flags, HashMap::new());
-    let root = view.flat_dast(doc);
+    let root = view.tree(doc);
     (view, root)
 }
 
 /// The html id sent for the component `path` names.
-fn html_id(doc: &Document, view: &View, root: &FlatDastRoot, path: &str) -> Option<String> {
+fn html_id(doc: &Document, view: &View, root: &Tree, path: &str) -> Option<String> {
     let c = doc
         .resolve_path(path)
         .unwrap_or_else(|| panic!("no {path}"));
     let id = view.id_of(c)?;
     match root.elements.get(&id)? {
-        FlatDastElement::Element { data, .. } => data.html_id.clone(),
-        FlatDastElement::Error { .. } => None,
+        Element::Component {
+            html_id: data_html_id,
+            ..
+        } => data_html_id.clone(),
+        Element::Error { .. } => None,
     }
 }
 
 /// Every html id sent, of the elements of `name`.
-fn html_ids_of(root: &FlatDastRoot, name: &str) -> Vec<String> {
+fn html_ids_of(root: &Tree, name: &str) -> Vec<String> {
     root.elements
         .values()
         .filter_map(|e| match e {
-            FlatDastElement::Element { name: n, data, .. } if n == name => data.html_id.clone(),
+            Element::Component {
+                component_type: n,
+                html_id: data_html_id,
+                ..
+            } if n == name => data_html_id.clone(),
             _ => None,
         })
         .collect()
@@ -138,7 +145,7 @@ fn an_unnamed_element_keeps_its_id_across_a_rebuild() {
     .unwrap();
     let (mut v, root) = view(&doc, DisplayFlags::default());
     // The ids of the unnamed paragraphs: the repeat's and `after`.
-    let unnamed = |root: &FlatDastRoot| -> Vec<String> {
+    let unnamed = |root: &Tree| -> Vec<String> {
         html_ids_of(root, "p")
             .into_iter()
             .filter(|id| id.starts_with("_id_"))
@@ -151,7 +158,7 @@ fn an_unnamed_element_keeps_its_id_across_a_rebuild() {
     let tick = doc.request(&[Request { cell, value: 3.0 }]);
     assert!(tick.rebuilt, "a repeat's count rebuilds");
     v.after_tick(&doc, &tick);
-    let root = v.flat_dast(&doc);
+    let root = v.tree(&doc);
     let now = unnamed(&root);
     // Every id from before is still sent, and the new iterations have ids.
     for id in &before {
@@ -250,7 +257,11 @@ fn a_copy_carries_its_source_nodes() {
             .elements
             .values()
             .filter_map(|e| match e {
-                FlatDastElement::Element { name: n, data, .. } if n == name => Some(data.node),
+                Element::Component {
+                    component_type: n,
+                    node,
+                    ..
+                } if n == name => Some(*node),
                 _ => None,
             })
             .collect();

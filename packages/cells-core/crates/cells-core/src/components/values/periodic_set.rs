@@ -66,6 +66,13 @@ component! {
         parseScientificNotation: Bool(false),
         // How it is typeset, as a `<math>`'s; it renders nothing.
         renderMode: Choice(&["inline", "display"]),
+        // Done to its value, as a `<math>`'s, as the current core's: to
+        // the offsets and period in it (`simplify` makes `pi/4 + pi`
+        // `5pi/4`); its `offsets`, `period` and `asList` are as written.
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
     }
     children: None,
     planner: Plan(plan),
@@ -167,7 +174,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
             let redundant = wiring.hidden(Source::Flow(Flow::VecOut(set, 1)));
             let listed = wiring.hidden(Source::Flow(Flow::VecOut(set, 2)));
-            (Wire::own(set), Wire::own(redundant), Wire::own(listed))
+            let value = over_math::done_after(
+                ctx,
+                &mut wiring,
+                Wire::own(set),
+                attrs.simplify.as_deref(),
+                attrs.expand,
+                (attrs.createVectors, attrs.createIntervals),
+            );
+            (value, Wire::own(redundant), Wire::own(listed))
         }
         _ => (Wire::absent(), Wire::constant(0.0), Wire::absent()),
     };

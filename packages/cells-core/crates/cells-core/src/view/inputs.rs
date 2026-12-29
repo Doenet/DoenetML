@@ -76,6 +76,28 @@ fn no_correctness_label(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let mut out = answer_button_props(r, c);
+    // Its credit by attempt, which its button shows ("Max credit
+    // available"), as the current core's (CORE-REQUESTS row 252): none
+    // reduced without `creditByAttempt`.
+    let reduced = prop_cell(r.doc, c, "creditIsReducedByAttempt").is_some()
+        && r.bool(c, "creditIsReducedByAttempt");
+    out.insert("creditIsReducedByAttempt".into(), reduced.into());
+    for (name, none) in [
+        ("numIncorrectSubmissions", 0.0),
+        ("creditFactorUsed", 1.0),
+        ("nextCreditFactor", 1.0),
+    ] {
+        let v = match prop_cell(r.doc, c, name) {
+            Some(_) if reduced => r.num(c, name),
+            _ => none,
+        };
+        out.insert(name.into(), v.into());
+    }
+    out
+}
+
+fn answer_button_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     props([
         ("creditAchieved", r.num(c, "credit").into()),
         ("numSubmissions", r.num(c, "numSubmissions").into()),
@@ -1048,8 +1070,12 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A label of one literal text holds it as a value a write through the
     // label changes (`<textInput>$P.label</textInput>`, #3398): drawn as
-    // its value, which the view follows.
-    if is_tag(doc, c, "label")
+    // its value, which the view follows. So does a graph's axis label, of
+    // one literal text, which an input bound to the graph's `xLabel`
+    // writes (#3000).
+    if ["label", "xLabel", "yLabel"]
+        .iter()
+        .any(|&tag| is_tag(doc, c, tag))
         && let [Child::Text(text)] = &doc.children(c).collect::<Vec<_>>()[..]
         && let Some(cell) = prop_cell(doc, c, "value")
     {

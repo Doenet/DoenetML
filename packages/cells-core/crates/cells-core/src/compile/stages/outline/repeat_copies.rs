@@ -605,6 +605,15 @@ impl Outlining<'_> {
                                 mark: m,
                                 error: Box::new(e),
                             }
+                        } else if matches!(
+                            e,
+                            Error::NameMissingInBranch { .. }
+                                | Error::NameTypeChangesWithBranch { .. }
+                        ) {
+                            // A name a branch lacks, or of two types: the
+                            // every-branch error, at the reference, which
+                            // it marks (DIAGNOSTICS-2.7, #4745).
+                            e
                         } else {
                             not_a_repeat()
                         }

@@ -136,15 +136,6 @@ expectedFailures:
             - 'after the load: no error at "step"'
             - 'after the load: unexpected error doenet-e0072 at "<number displayDigits>1.23456</number>"'
             - 'after the load: unexpected error doenet-e0072 at "<sequence from=\"1\" to=\"3\" step/>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty: the digits are 1, with no diagnostic, and the step is read as not written, with a warning"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no error at "displayDigits"'
-            - 'after the load: no error at "step"'
-            - 'after the load: unexpected warning doenet-e0072 at "step"'
 ```
 
 ```yaml case
@@ -159,12 +150,6 @@ expectedFailures:
     js:
         ref: "#5104"
         reason: "no warning, and the digits are read as no value: 1.23456"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "displayDigits=\"\""'
-    cells:
-        ref: "#5105"
-        reason: "the digits are read as 1, with no warning"
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "displayDigits=\"\""'
@@ -353,11 +338,12 @@ expectedFailures:
         ref: "#5065"
         reason: "read as written empty, with no diagnostic"
         fails:
-            - "after the load: q shows"
-            - "after the load: s shows"
+            - 'after the load: q shows'
+            - 'after the load: s shows'
             - 'after the load: no error at "prefill"'
             - 'after the load: no error at "parameters"'
-            - 'after the load: no error at "widths"'
+            - 'after the load: ti shows "[true]", expected "[]"'
+            - 'after the load: p shows "[true]", expected "[]"'
 ```
 
 ```yaml case
@@ -1083,13 +1069,6 @@ steps:
     - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false false" }, { name: i4, shows: "[false]" }] } }
     - { do: setBoolean, name: i5, value: true, expect: { showsOf: [{ name: v5, shows: "false true" }, { name: i5, shows: "[true]" }] } }
     - { do: setBoolean, name: i5, value: false, expect: { showsOf: [{ name: v5, shows: "false false" }, { name: i5, shows: "[false]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4997"
-        reason: "a change through an extend of another type is refused"
-        fails:
-            - 'after step 5 (setBoolean): v3 shows'
-            - 'after step 5 (setBoolean): i3 shows'
 ```
 
 ```yaml case
@@ -1144,17 +1123,6 @@ steps:
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
     - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4998"
-        reason: "a change through a tag made from a list's entry is taken, and so changes the entry and its source"
-        fails:
-            - 'after step 1 (setBoolean): v1 shows'
-            - 'after step 1 (setBoolean): i1 shows'
-            - 'after step 2 (setBoolean): v2 shows'
-            - 'after step 2 (setBoolean): i2 shows'
-            - 'after step 3 (setBoolean): v3 shows'
-            - 'after step 3 (setBoolean): i3 shows'
 ```
 
 ```yaml case
@@ -1176,15 +1144,6 @@ steps:
     - { do: setBoolean, name: i2, value: false, expect: { showsOf: [{ name: v2, shows: "false false" }, { name: i2, shows: "[false]" }] } }
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "true true" }, { name: i3, shows: "[true]" }] } }
     - { do: setBoolean, name: i3, value: false, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4997"
-        reason: "a change through an extend of another type is refused"
-        fails:
-            - 'after step 3 (setBoolean): v2 shows'
-            - 'after step 3 (setBoolean): i2 shows'
-            - 'after step 5 (setBoolean): v3 shows'
-            - 'after step 5 (setBoolean): i3 shows'
 ```
 
 ```yaml case
@@ -1205,17 +1164,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
             - 'after step 2 (setBoolean): unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
-    cells:
-        ref: "#5109"
-        reason: "a polygon made from a rectangle or a triangle is refused, an error at the polygon"
-        fails:
-            - "after the load: v shows"
-            - 'after the load: unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
-            - "after step 1 (setBoolean): v shows"
-            - "after step 1 (setBoolean): i shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
-            - "after step 2 (setBoolean): v shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
 ```
 
 ```yaml case
@@ -1250,15 +1198,6 @@ steps:
     - { do: setBoolean, name: i7, value: true, expect: { showsOf: [{ name: v7, shows: "false false" }, { name: i7, shows: "[false]" }] } }
     - { do: setBoolean, name: i8, value: true, expect: { showsOf: [{ name: v8, shows: "false false" }, { name: i8, shows: "[false]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4998"
-        reason: "a change through a tag made from a list's entry is taken, and so changes the entry and its source"
-        fails:
-            - 'after step 7 (setBoolean): v7 shows'
-            - 'after step 7 (setBoolean): i7 shows'
-            - 'after step 8 (setBoolean): v8 shows'
-            - 'after step 8 (setBoolean): i8 shows'
 ```
 
 ```yaml case
@@ -1311,16 +1250,6 @@ steps:
     - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
     - { do: setBoolean, name: l1, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
     - { do: setBoolean, name: f, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4998"
-        reason: "a change through an input made from the entry's fixed or fixLocation is taken"
-        fails:
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 5 (setBoolean): p shows'
-            - 'after step 6 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -1338,16 +1267,6 @@ steps:
     - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
     - { do: setBoolean, name: l1, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
     - { do: setBoolean, name: f, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4998"
-        reason: "a change through an input made from the entry's fixed or fixLocation is taken"
-        fails:
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 5 (setBoolean): p shows'
-            - 'after step 6 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -1365,16 +1284,6 @@ steps:
     - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
     - { do: setBoolean, name: l1, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
     - { do: setBoolean, name: f, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4998"
-        reason: "a change through an input made from the entry's fixed or fixLocation is taken"
-        fails:
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 5 (setBoolean): p shows'
-            - 'after step 6 (setBoolean): p shows'
 ```
 
 ```yaml case
@@ -1392,16 +1301,6 @@ steps:
     - { do: setBoolean, name: i2, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
     - { do: setBoolean, name: l1, value: true, expect: { showsOf: [{ name: p, shows: "true false true false false|true false true false" }] } }
     - { do: setBoolean, name: f, value: false, expect: { showsOf: [{ name: p, shows: "false false false false false|false false false false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4998"
-        reason: "a change through an input made from the entry's fixed or fixLocation is taken"
-        fails:
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 5 (setBoolean): p shows'
-            - 'after step 6 (setBoolean): p shows'
 ```
 
 ---

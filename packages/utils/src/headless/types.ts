@@ -241,6 +241,13 @@ export type HeadlessCoreOptions = {
      * shown only with that language's catalog here. None: English.
      */
     localeData?: LocaleData;
+    /**
+     * The load's random seed: what a sampler without
+     * `variantDeterminesSeed` draws from. Left out, a new load draws one,
+     * so it draws again (#3011). A test runner gives one, so that its runs
+     * are the same. A core that draws otherwise may ignore it.
+     */
+    seed?: number;
 };
 
 /** A reference and its place, as `showReference` takes them. */

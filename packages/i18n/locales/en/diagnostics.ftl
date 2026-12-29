@@ -174,6 +174,13 @@ invalid-type-defaulting-to-number = Invalid type { $type }, setting type to numb
 
 invalid-variable-value = Invalid value of a variable: `{ $value }`
 
+# A function's `variables` (or `variable`) read from an input, `variables="$v"`:
+# a reader could enter other variables than its formula's, or another number of
+# them, at load or later. An info at load, whatever is entered then. $attribute
+# is the attribute as written and $reference the input's reference, both
+# DoenetML, which stay in English.
+function-variables-from-input = `{ $attribute }` is read from `{ $reference }`, which a reader enters: if they enter other variables than the formula's, or another number of them, what the function gives changes, or is a blank
+
 ## Variants
 
 # $index is what the author wrote, reproduced verbatim rather than as a number:
@@ -235,6 +242,35 @@ variants-all-excluded = `variantsToExclude` excludes every variant of this { $co
         [yes] {" "}that `variantsToInclude` names
        *[no] {""}
     }, which leaves none. Every variant is included.
+
+# Translators: `numVariants` stays in English. $value is the number written,
+# as written; $numVariants is the number of variants there are instead, 1 or
+# 1000.
+variant-num-variants-limited = `numVariants` is { $value }, but a document has from 1 to 1000 variants, so it has { $numVariants }.
+
+# Translators: `variantNames` stays in English. $names lists the names that
+# are not used, each already in backticks; $count is how many there are.
+# $numVariants is how many variants there are, fewer than the names: those
+# `numVariants` says, or the combinations of the selections.
+variant-names-unused = `variantNames` names more variants than there are, so these names are not used: { $names }. There { $numVariants ->
+        [one] is one variant
+       *[other] are { $numVariants } variants
+    }.
+
+# Translators: `seeds` and `uniqueVariants="false"` stay in English. Where
+# the variants are unique, each is one combination of the selections, so
+# the seeds written do nothing.
+variant-seeds-no-effect = `seeds` has no effect: the variants are unique, each a combination of the selections rather than a draw from a seed. To draw each variant from its seed, write `uniqueVariants="false"`.
+
+# Translators: `seeds` stays in English. $given is how many seeds are written;
+# $numVariants is how many variants there are, each needing one.
+variant-seeds-too-few = `seeds` lists { $given ->
+        [one] one seed
+       *[other] { $given } seeds
+    }, but there { $numVariants ->
+        [one] is one variant
+       *[other] are { $numVariants } variants
+    }, so none is used. Write a seed for each variant.
 
 # Translators: `<variantControl>`, `extend`, `copy` and `copyWithState` stay
 # in English. A document's variants are decided before anything else in it,
@@ -2240,6 +2276,12 @@ type-change-value-not-convertible =
 # DoenetML and stays in English.
 attribute-empty = The `{ $attribute }` attribute is empty, and it needs a value. Write one, as `{ $attribute }="…"`, or remove the attribute.
 
+# An attribute read before anything else in the document (such as
+# `numVariants` on a `<variantControl>`), written empty: `numVariants=""`. It
+# is read as though it weren't written. $attribute is its name, DoenetML, which
+# stays in English.
+attribute-empty-ignored = The `{ $attribute }` attribute is empty, so it is read as not written. Write a value, or remove the attribute.
+
 # An attribute that needs a number, read before anything else in the
 # document (such as `numVariants` on a `<variantControl>`), written as text
 # that isn't one: `numVariants="abc"`. The attribute is ignored. $attribute
@@ -3850,6 +3892,9 @@ circle-through-points-in-a-line =
 line-through-one-point-twice =
     The two points this `<line>` goes through are the same point, so they do not make a line.
 
+parabola-through-points-above-one-another =
+    Two points this `<parabola>` is given stand one above the other, so no parabola goes through them.
+
 cobweb-polyline-point-invalid =
     The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
 
@@ -3879,6 +3924,10 @@ cells-limit-reached =
 
 reference-goes-too-far =
     `{ $reference }` can't be used: what it writes after the name names nothing there, or goes further than is supported yet.
+
+# $reference is written with its `$$`, such as `$$s`; `$$f(2)` is an example.
+reference-evaluates-nothing =
+    `{ $reference }` evaluates nothing: `$$` calls a function at the inputs in parentheses after it, as `$$f(2)`. A value is named with one `$`.
 
 # $name is a name an older version made for an entry, such as `x1`; `$P` and
 # `$g` are example names.
@@ -3972,6 +4021,7 @@ list-of-lists-unsupported =
         [repeat] `{ $reference }` would make a list of lists, which is not supported yet: each of its iterations holds a list. Write the values without the inner list.
         [collect] `{ $reference }` would make a list of lists, which is not supported yet: each component it gathers is a list. Name one by its index, as `{ $suggestion }`, or gather the values by their own type.
         [select] `{ $reference }` would make a list of lists, which is not supported yet: each option it picks holds a list. Name one pick by its index for that list's items.
+        [iteration] This iteration holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the iteration's values in a `<list>`, or name one of them.
         [case] A case of this `<conditionalContent>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the case's values in a `<list>`.
        *[group] This `<group>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the list, or the values, without the `<group>`.
     }
@@ -4157,7 +4207,9 @@ answer-inside-math =
 # is a `<{ $targetType }>`, which orders other values; `dimension`, the new
 # value has $found coordinates and the target $expected; `maxNumber`,
 # `tooManyEntries` and `tooFewEntries`, the new value has $found entries and
-# the list $target takes $expected; `noSuchChoice`, $value
+# the list $target takes $expected; `entryDimension`, entry $entry of the
+# list $target, which comes from elsewhere, has $expected coordinates and the
+# new value's entry $entry has $found; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`.
 action-can-never-act =
     { $reason ->
@@ -4190,6 +4242,10 @@ action-can-never-act =
            *[other] { $found } entries
         }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. Write that many.
         [refused] This `<{ $componentType }>` can never act: `{ $target }` has `{ $attribute }="false"`.
+        [entryDimension] This `<{ $componentType }>` can never act: the entries of `{ $target }` come from elsewhere, and each keeps its own dimension: entry { $entry } has { $expected } { $expected ->
+            [one] coordinate
+           *[other] coordinates
+        }, and the new value's entry { $entry } has { $found }.
         [collected] This `<{ $componentType }>` can never act: what a `<{ $targetType }>` gathers can't be changed as a whole. Change one of them, as in `{ $target }[1]`.
        *[fixed] { $target ->
             [none] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.

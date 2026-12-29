@@ -125,6 +125,119 @@ impl<'c> Builder<'c> {
                 EntryOf::Elem(_) | EntryOf::MayBeNone => {}
             }
         }
+        // Not where an operand is what a collect gathers, which the template
+        // graph can't read before it gathers (as `operand_flags` there).
+        let operands = elems.iter().filter_map(|(_, x)| match x {
+            EntryOf::Operand(p) => Some(*p),
+            _ => None,
+        });
+        let mut any = false;
+        if !gathered
+            && operands
+                .inspect(|_| any = true)
+                .all(|p| !self.compiled.plans.refs[p.index()].names_gathered())
+            && any
+        {
+            self.operand_flags(comp, inst.scope);
+        }
+    }
+
+    /// The rows of `comp`, a list that orders its operands (a `<sort>`),
+    /// each the operand its order puts there, as the document runs: each
+    /// made row's `fixed`, `fixLocation` and `draggable` are that
+    /// operand's (INHERITANCE-1.6, LISTS-1.4, #4430, #2982), where every
+    /// operand is a component of the row's type.
+    fn operand_flags(&mut self, comp: CompIdx, scope: ScopeId) {
+        let Some(operands) = self.components.operands.get(&comp) else {
+            return;
+        };
+        // An operand that is an entry of a list (`$l[1]`) is that list's
+        // row there.
+        let operands = operands.clone();
+        let Some(ops) = operands
+            .iter()
+            .map(|o| match *o {
+                Some((of, None)) => Some(of),
+                Some((list, Some(j))) => {
+                    let s = self.components.child_start[list.index()] as usize;
+                    let c = self.components.child_count[list.index()] as usize;
+                    self.components.child_list[s..s + c]
+                        .get(j as usize)
+                        .and_then(|e| e.as_comp())
+                }
+                None => None,
+            })
+            .collect::<Option<Vec<CompIdx>>>()
+        else {
+            return;
+        };
+        let shape = self.components.shape(comp);
+        let n = self.slots().n_public(comp);
+        let Some(i) = shape.sequence_position("componentOrder") else {
+            return;
+        };
+        let order: Vec<usize> = shape.sequence_slots(n, i).collect();
+        let s = self.components.child_start[comp.index()] as usize;
+        let c = self.components.child_count[comp.index()] as usize;
+        let rows: Vec<CompIdx> = self.components.child_list[s..s + c]
+            .iter()
+            .filter_map(|e| e.as_comp())
+            .collect();
+        if ops.is_empty() || rows.len() != order.len() || rows.len() != ops.len() {
+            return;
+        }
+        let ty = self.components.component_type[rows[0].index()];
+        // Made rows of one type alone; an operand may be of another
+        // (a `<math>` read into a math value), its flag by name.
+        if rows.iter().any(|&r| {
+            self.components.component_type[r.index()] != ty
+                || self.components.dast_node[r.index()] != NodeId::NONE
+        }) {
+            return;
+        }
+        for name in ["fixed", "fixLocation", "draggable"] {
+            // Only where the source writes or names it, as a reference
+            // plans it (`Planning::flag_given`).
+            let given =
+                self.compiled.dast.mentions_part(name) || self.compiled.dast.writes_attr(name);
+            let Some(pi) = ty.prop_index(name).filter(|_| given) else {
+                continue;
+            };
+            let Some(flags) = ops
+                .iter()
+                .map(|&of| {
+                    let ty = self.components.component_type[of.index()];
+                    // One whose slots are not made yet (an iteration's) has
+                    // none to read.
+                    let at = self.slot_or_const(of, ty.prop_index(name)?)?;
+                    (at.index() < self.slot_comp.len()).then_some(at)
+                })
+                .collect::<Option<Vec<SlotId>>>()
+            else {
+                continue;
+            };
+            // Every operand's the same constant, the row's own too: as it
+            // stands.
+            let constant = |b: &Self, s: SlotId| match b.sources[s.index()] {
+                BuiltSource::Const(v) => Some(v.to_bits()),
+                _ => None,
+            };
+            let first = constant(self, flags[0]);
+            if first.is_some()
+                && flags.iter().all(|&f| constant(self, f) == first)
+                && rows
+                    .iter()
+                    .all(|&r| constant(self, self.slot(r, pi)) == first)
+            {
+                continue;
+            }
+            for (&row, &at) in rows.iter().zip(&order) {
+                let index = self.slot(comp, at);
+                let chosen = self.choose_over(index, &flags, false, scope);
+                let s = self.slot(row, pi);
+                self.set_source(s, BuiltSource::Alias(chosen));
+            }
+        }
     }
 
     /// Piece `k` (0-based) of capped list `comp` is what reference `p`

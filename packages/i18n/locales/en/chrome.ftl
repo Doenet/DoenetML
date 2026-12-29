@@ -328,9 +328,20 @@ something-went-wrong = Something went wrong.
 # Shown in place of a single renderer whose code chunk never arrived.
 renderer-load-failed = a renderer failed to load. Please reload the page.
 
+# Shown in an error box in place of one element whose renderer failed while
+# drawing it: `name` is the element's tag name, `detail` what was thrown (the
+# renderer's own words, untranslated). The second stands for `detail` when
+# what was thrown has no message that can be shown, so it begins in lower case.
+renderer-failed = <{ $name }> could not be shown: { $detail }
+renderer-failed-unshowable = an error that cannot be shown
+
 # Shown in place of the document when the core worker could not be started
 # after retries, rather than leaving the pane blank.
 core-start-failed = This document could not be started. Please reload the page.
+
+# Shown in place of the document when its load failed with no message of
+# its own to show.
+document-load-failed = The document could not be loaded.
 
 # Replaces `core-start-failed` when several documents were starting at the
 # same time — counted across every same-origin tab, so not necessarily all on

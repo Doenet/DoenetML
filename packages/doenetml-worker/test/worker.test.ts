@@ -1954,24 +1954,18 @@ describe("the force flags", () => {
         const textInput = () =>
             (root.elements as any[]).find((e) => e?.name === "textInput");
         const disabled = (reply: any) =>
-            Object.values(reply.diff?.elements ?? {}).find(
-                (u: any) => u.newFlatDastElement?.name === "textInput",
+            Object.values(reply.changes?.elements ?? {}).find(
+                (u: any) => u.element?.type === "textInput",
             ) as any;
         expect(textInput().data.props.disabled).toBe(false);
         const forced = await worker.setFlags({ forceDisable: true } as any);
         expect(forced.ok).toBe(true);
-        expect(disabled(forced)?.newFlatDastElement.data.props.disabled).toBe(
-            true,
-        );
+        expect(disabled(forced)?.element.properties.disabled).toBe(true);
         // Another flag alone leaves forceDisable as it was.
         const again = await worker.setFlags({ showHints: false });
-        expect(
-            disabled(again)?.newFlatDastElement.data.props.disabled ?? true,
-        ).toBe(true);
+        expect(disabled(again)?.element.properties.disabled ?? true).toBe(true);
         const released = await worker.setFlags({ forceDisable: false } as any);
-        expect(disabled(released)?.newFlatDastElement.data.props.disabled).toBe(
-            false,
-        );
+        expect(disabled(released)?.element.properties.disabled).toBe(false);
     });
 
     it("forceShowSolution shows the solutions solutionDisplayMode none withholds", async () => {
@@ -2007,19 +2001,21 @@ describe("the core API's calls", () => {
         const reply = await worker.loadDocument();
         const id = (name: string) =>
             Number(
-                Object.values(reply.diff!.elements).find(
-                    (u: any) => u.newFlatDastElement?.name === name,
-                )!.newFlatDastElement!.data.id,
+                (
+                    Object.values(reply.changes!.elements).find(
+                        (u: any) => u.element?.type === name,
+                    ) as any
+                ).element.id,
             );
         return { worker, reply, id };
     }
 
-    it("loads with the whole flat DAST as its diff", async () => {
+    it("loads with the whole tree as its changes", async () => {
         const { worker, reply } = await loaded(`<p>Hi <text>there</text></p>`);
         expect(reply.ok).toBe(true);
-        expect(reply.diff!.root).toHaveLength(1);
-        const flat = await worker.getFlatDast();
-        expect(Object.keys(reply.diff!.elements).sort()).toEqual(
+        const flat = await worker.getTree();
+        expect(reply.changes!.elements[flat.root]).toHaveProperty("element");
+        expect(Object.keys(reply.changes!.elements).sort()).toEqual(
             Object.keys(flat.elements).sort(),
         );
         await end(worker);
@@ -2031,10 +2027,10 @@ describe("the core API's calls", () => {
         );
         const b = id("booleanInput");
         const reply = await worker.request([
-            { component: b, prop: "value", value: true },
+            { component: b, property: "value", value: true },
         ]);
         expect(reply.ok).toBe(true);
-        expect(JSON.stringify(reply.diff)).toContain("true");
+        expect(JSON.stringify(reply.changes)).toContain("true");
         await end(worker);
     });
 
@@ -2042,11 +2038,11 @@ describe("the core API's calls", () => {
         const { worker, id } = await loaded(`<mathInput name="m"/>`);
         const m = id("mathInput");
         const [first, second] = await Promise.all([
-            worker.request([{ component: m, prop: "value", value: "1" }]),
-            worker.request([{ component: m, prop: "value", value: "2" }]),
+            worker.request([{ component: m, property: "value", value: "1" }]),
+            worker.request([{ component: m, property: "value", value: "2" }]),
         ]);
-        expect(first.diff).toEqual({ elements: {} });
-        expect(JSON.stringify(second.diff)).toContain("2");
+        expect(first.changes).toEqual({ elements: {} });
+        expect(JSON.stringify(second.changes)).toContain("2");
         await end(worker);
     });
 
@@ -2061,7 +2057,7 @@ describe("the core API's calls", () => {
         const reply = await worker.revealSolution(id("solution"));
         expect(reply.ok).toBe(true);
         await vi.waitFor(() => expect(pushed).toHaveLength(1));
-        expect(JSON.stringify(pushed[0].diff)).toContain("inside");
+        expect(JSON.stringify(pushed[0].changes)).toContain("inside");
         await end(worker);
     });
 
@@ -2234,9 +2230,9 @@ describe("a student's work through a save and a reload", () => {
                 // What the student sees of the input, as before the reload.
                 const input = steps[0][0];
                 const props = (w: any) =>
-                    Object.values(w._cells.doc.getFlatDast().elements as any[])
-                        .filter((e) => e?.name === input)
-                        .map((e) => e.data.props);
+                    Object.values(w._cells.doc.getTree().elements as any[])
+                        .filter((e) => e?.type === input)
+                        .map((e) => e.properties);
                 expect(props(other), kind).toEqual(props(worker));
                 expect(props(other).length, kind).toBeGreaterThan(0);
                 void restored;

@@ -467,7 +467,9 @@ impl<'c> Builder<'c> {
         if def.follow_pick.is_some() {
             return self.pick(cid, scope);
         }
-        // What the document's variant picks (ADR 0085).
+        // What the document's variant picks (ADR 0085), or the variant of
+        // the section it sits in.
+        self.settle_sections(scope, t, e);
         if let Some(indices) = self.desired_indices(scope, t, e)
             && indices.iter().all(|&i| i >= 1 && i as usize <= n)
         {

@@ -58,7 +58,9 @@ component! {
         labelIsName: echo("false"),
     }
     attributes {
-        prefill: Text,
+        // Rows of boxes, as an `<orbitalDiagram>`'s text writes them, or a
+        // reference to a diagram known at load (`known_diagram`).
+        prefill: Content,
         prefillLabel: Text,
     }
     actions {
@@ -118,12 +120,18 @@ impl Row {
 }
 
 /// The rows it starts with: its `prefill` (rows of boxes as an
-/// `<orbitalDiagram>`'s text writes them), each named by its
-/// `prefillLabel` where that names it; one empty row without one. Rows,
-/// boxes and arrows past the grid's are dropped.
-fn prefilled(attrs: &Attrs) -> Vec<(String, Vec<String>)> {
-    let pieces = sugar_pieces(attrs.prefill.as_deref().unwrap_or(""));
-    let diagram = diagram_of_sugar(&pieces, attrs.prefillLabel.as_deref());
+/// `<orbitalDiagram>`'s text writes them, each named by its
+/// `prefillLabel` where that names it, or the diagram it names), one empty
+/// row without one. Rows, boxes and arrows past the grid's are dropped.
+fn prefilled(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Vec<(String, Vec<String>)>> {
+    let diagram = match attrs.prefill.as_ref().map(|v| &v.value) {
+        None | Some(ChildValue::Blank) => diagram_of_sugar(&[], attrs.prefillLabel.as_deref()),
+        Some(ChildValue::Text { text, .. }) => {
+            diagram_of_sugar(&sugar_pieces(text), attrs.prefillLabel.as_deref())
+        }
+        Some(ChildValue::Reference(p)) => known_diagram(ctx, *p).ok_or_else(unsupported_prefill)?,
+        Some(ChildValue::Math) => return Err(unsupported_prefill()),
+    };
     let mut rows = diagram_rows(&diagram).unwrap_or_default();
     rows.truncate(MAX_ROWS);
     for (_, boxes) in &mut rows {
@@ -132,14 +140,50 @@ fn prefilled(attrs: &Attrs) -> Vec<(String, Vec<String>)> {
             b.truncate(MAX_ARROWS);
         }
     }
-    rows
+    Ok(rows)
+}
+
+/// The diagram reference `p` names where the load knows it, as an
+/// `<orbitalDiagram>` holds it: an `<atom>`'s `orbitalDiagram`, the atom
+/// written with a literal `symbol` or `atomicNumber` (`$boron.orbitalDiagram`,
+/// as the docs write it), or an `<orbitalDiagram>` of rows written as text.
+/// None for any other, which a reader's change could move: the grid starts
+/// from its prefill once, at the load.
+fn known_diagram(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> Option<String> {
+    let prop = ctx.ref_prop_name(p);
+    let e = ctx.ref_of_elem(p)?;
+    if !ctx.ref_written_alone(e) {
+        return None;
+    }
+    match (ctx.ref_elem_type(e)?, prop.as_deref()) {
+        (ComponentType::Atom, Some(prop)) if prop.eq_ignore_ascii_case("orbitalDiagram") => {
+            let number = match ctx.ref_written_text(e, "symbol") {
+                Some(symbol) => crate::sym::chemistry::number_of_symbol(&symbol),
+                None => ctx.ref_written_text(e, "atomicNumber")?.parse().ok()?,
+            };
+            let element = crate::sym::chemistry::element(number)?;
+            crate::sym::chemistry::orbital_diagram(&element.electron_configuration)
+        }
+        (ComponentType::OrbitalDiagram, None) => {
+            let (text, _) = ctx.ref_written_content(e)?;
+            let labels = ctx.ref_written_text(e, "labels");
+            Some(diagram_of_sugar(&sugar_pieces(&text), labels.as_deref()))
+        }
+        _ => None,
+    }
+}
+
+fn unsupported_prefill() -> crate::error::Error {
+    crate::error::Error::Unsupported(
+        "<orbitalDiagramInput> with a prefill other than rows of boxes or a diagram known at load (an <atom>'s orbitalDiagram, the atom written with a literal symbol or atomicNumber)".into(),
+    )
 }
 
 /// The grid's essential cells, its prefill in them; `value` and `rows`
 /// the diagram of the live rows.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let rows = prefilled(&attrs);
+    let rows = prefilled(ctx, &attrs)?;
     let mut cells = Vec::with_capacity(GRID);
     for r in 0..MAX_ROWS {
         let at = |j: usize| GivenId::Attr(attr::prefill, (r * ROW_CELLS + j) as u32);

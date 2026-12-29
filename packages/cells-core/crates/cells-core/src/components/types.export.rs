@@ -178,6 +178,7 @@ pub(crate) const ONE_TAGS_ATTRS: &[(&[ComponentType], &[&str])] = &[
             "unordered",
             "format",
             "splitSymbols",
+            "functionSymbols",
             "parseScientificNotation",
         ],
     ),
@@ -202,6 +203,10 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
             "numAwardsCredited",
             "disableAfterCorrect",
             "displayDigitsForResponses",
+            // A `videoWatched` answer's video and the label of its credit,
+            // read by its sugar (dast/answer_runs.rs).
+            "video",
+            "videoCreditLabel",
         ],
     ),
     ("answer", COMPARE_SETTINGS),
@@ -216,6 +221,8 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
             "parseScientificNotation",
             "feedbackText",
             "feedbackCodes",
+            // What else its responses are (ANSWERS-1.2).
+            "referencesAreResponses",
         ],
     ),
     ("choice", &["feedbackCodes"]),
@@ -227,8 +234,9 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("conditionalContent", &["condition"]),
     // A case's condition, which its conditional reads (outline/choice.rs).
     ("case", &["condition"]),
-    // What a collect gathers, read where it settles (`CollectsByAttr`).
-    ("collect", &["componentType"]),
+    // What a collect gathers, read where it settles (`CollectsByAttr`),
+    // and the most it gathers, read where it is planned (`collect_max`).
+    ("collect", &["componentType", "maxNumber"]),
     // What a repeat iterates over (outline/repeat_items.rs).
     // What it iterates over, and the names each iteration's value and
     // index go by.
@@ -341,6 +349,7 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("group", &["rendered"]),
     ("sampleRandomNumbers", &["variantDeterminesSeed"]),
     ("samplePrimeNumbers", &["variantDeterminesSeed"]),
+    ("sampleMultivariateRandomNumber", &["variantDeterminesSeed"]),
     (
         "module",
         &["hide", "disabled", "isResponse", "rendered", "asList"],
@@ -366,7 +375,7 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
         Some(AttrKind::Points { .. }) => json!({ "name": name, "type": "pointList" }),
         Some(AttrKind::Scalars) => json!({ "name": name, "type": "numberList" }),
         Some(AttrKind::Entries) => json!({ "name": name, "type": "textList" }),
-        Some(AttrKind::Text) => json!({ "name": name, "type": "text" }),
+        Some(AttrKind::Text | AttrKind::TextOrRef) => json!({ "name": name, "type": "text" }),
         Some(AttrKind::Choice(values) | AttrKind::ChoiceOrRef(values)) => json!({
             "name": name,
             "type": "text",

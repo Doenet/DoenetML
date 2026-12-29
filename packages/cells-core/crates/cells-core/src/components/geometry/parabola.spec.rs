@@ -26,6 +26,34 @@ spec! {
         expect { "e.expr" = "y = x^2" }
     }
 
+    case "points above one another make no parabola: blank, a warning where written" {
+        doenet r#"<graph>
+                    <parabola name="pa" through="(1,2) (1,3)"/>
+                    <parabola name="pb" vertex="(1,2)" through="(1,3)"/>
+                    <point name="A">(1,2)</point><point name="B">(1,3)</point>
+                    <parabola name="pc" through="$A $B"/>
+                  </graph>
+                  <text name="a">$pa.a, $pa.b, $pa.c|$pa.vertex|$pa.equation</text>
+                  <text name="b">$pb.a|$pb.vertex</text>
+                  <text name="c">$pc.a|$pc.equation</text>"#;
+        diagnostics["cells-parabola-above", "cells-parabola-above"]
+        expect {
+            "a.value" = "＿, ＿, ＿|(＿, ＿)|＿",
+            "b.value" = "＿|(＿, ＿)",
+            "c.value" = "＿|＿",
+        }
+        request { "B.coords" = (2, 3) }
+        expect { "c.value" = "1|y = x² - 2 x + 3" }
+    }
+
+    case "an extend in a graph its source isn't in stays linked to it" {
+        doenet r#"<parabola name="p"/>
+                  <graph xMin="-2" xMax="20"><parabola name="q" extend="$p"/></graph>
+                  <mathInput name="na" bindValueTo="$q.a"/>"#;
+        request { "na.value" = 3 }
+        expect { "p.a" = 3, "q.a" = 3 }
+    }
+
     case "nothing given: y = x², each coefficient its own" {
         doenet r#"<graph><parabola name="p"/></graph>
                   <mathInput name="na" bindValueTo="$p.a"/>
@@ -121,8 +149,10 @@ spec! {
         expect { "p.b" = f64::NAN }
     }
 
+    // Sampled past each side by a tenth of the graph's width, as the
+    // current core's curve (CORE-REQUESTS row 29).
     case "its curve spans the graph" {
         doenet r#"<graph xMin="-4" xMax="6"><parabola name="p"/></graph>"#;
-        expect { "p.xmin" = -4, "p.xmax" = 6, "p.curve" = 1, "p.samples" = 16 }
+        expect { "p.xmin" = -5, "p.xmax" = 7, "p.curve" = 1, "p.samples" = 25 }
     }
 }

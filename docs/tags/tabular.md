@@ -1379,13 +1379,10 @@ expect: { shows: "7x 7 7+1 8 x^{2}" }
 expectedFailures:
     cells:
         ref: "#4034"
-        reason: "a cell has no value: a warning in a text, an error in a math or a number"
+        reason: "a cell in a text has no value: a blank with a warning (a math and a number read its math)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0203 at "$c"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$c+1</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$c+1</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$d^2</math>"'
 ```
 
 ### tabular.cell-prefill: a cell that holds nothing holds its `prefill`

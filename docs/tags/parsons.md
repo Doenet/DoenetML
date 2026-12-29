@@ -59,13 +59,6 @@ doenetML: |
     </parsons>
     <p name="q">$p.numBlocks $p.numBlocksNeeded</p>
 expect: { showsOf: [{ name: q, shows: "3 3" }] }
-expectedFailures:
-    cells:
-        ref: "#4925"
-        reason: "blocks a repeat makes are not blocks of the problem"
-        fails:
-            - "after the load: q shows"
-            - "after the load: unexpected warning doenet-w0255"
 ```
 
 ```yaml case
@@ -78,13 +71,6 @@ doenetML: |
     </parsons>
     <p name="q">$p.numBlocks $p.numBlocksNeeded</p>
 expect: { showsOf: [{ name: q, shows: "11 11" }] }
-expectedFailures:
-    cells:
-        ref: "#4926"
-        reason: "a problem of more than ten blocks is refused"
-        fails:
-            - "after the load: q shows"
-            - "after the load: unexpected error cells-unsupported"
 ```
 
 ```yaml case
@@ -126,14 +112,13 @@ steps:
     - { do: load, doenetML: '<parsons><shortDescription>S</shortDescription><block>a</block><block>b</block><block>c</block><block distractor>d</block></parsons>', expect: { numVariants: 24 } }
     - { do: load, doenetML: '<parsons><shortDescription>S</shortDescription><block>a</block><block>b</block></parsons><p><select>u v w</select></p>', expect: { numVariants: 6 } }
 expectedFailures:
-    js: &f4
+    js:
         ref: "#5064"
         reason: "the orders aren't counted"
         fails:
             - 'after the load: the document has 1 variants'
             - 'after step 1 (load): the document has 1 variants'
             - 'after step 2 (load): the document has 3 variants'
-    cells: *f4
 ```
 
 ```yaml case
@@ -157,13 +142,12 @@ steps:
     # no warning that seeds has no effect, as there is where the variants are unique (variantControl.seeds)
     - { do: load, doenetML: '<variantControl numVariants="3" seeds="7 8 9"/><parsons><shortDescription>S</shortDescription><block>a1</block><block>a2</block><block>a3</block><block>a4</block><block>a5</block><block>a6</block><block>a7</block><block>a8</block><block>a9</block></parsons><parsons><shortDescription>T</shortDescription><block>b1</block><block>b2</block><block>b3</block><block>b4</block><block>b5</block><block>b6</block><block>b7</block><block>b8</block><block>b9</block></parsons>', expect: { numVariants: 3 } }
 expectedFailures:
-    js: &f5
+    js:
         ref: "#5064"
         reason: "the orders aren't counted, so there is one variant"
         fails:
             - 'after the load: the document has 1 variants'
             - 'after step 1 (load): the document has 1 variants'
-    cells: *f5
 ```
 
 ```yaml case
@@ -219,12 +203,6 @@ doenetML: |
     </parsons>
     <p name="q">$p.numBlocksInSolution|$p.solutionOrder|$p.solutionIndents</p>
 expect: { showsOf: [{ name: q, shows: "0||" }] }
-expectedFailures:
-    cells:
-        ref: "#4927"
-        reason: "solutionOrder and solutionIndents hold a blank for each block"
-        fails:
-            - "after the load: q shows"
 ```
 
 Beyond the empty solution column, no case checks this yet (`a step for <parsons>`).
@@ -482,6 +460,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0262 at "<parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0258 at "<parsons><shortDescription>c</shortDescription><block>f</block><anyOrder><block>g</block><block>h</block><anyOrder><block>i</block><block>j</block></anyOrder></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
 ```
 
 ```yaml case

@@ -403,7 +403,7 @@ impl<'c> Builder<'c> {
             }
             Resolved::Iter(repeat, s) => {
                 for c in self.iteration_components(repeat, s) {
-                    if self.components.component_type[c.index()] == component_type {
+                    if self.components.component_type[c.index()].gathered_by(component_type) {
                         found.push(c);
                     } else {
                         self.collect_descendants(c, component_type, &mut found);
@@ -431,7 +431,8 @@ impl<'c> Builder<'c> {
                 inst.scope,
                 0,
             );
-            if self.components.component_type[c.index()] == component_type {
+            let found_type = self.components.component_type[c.index()];
+            if found_type == component_type || found_type.built_on(component_type) {
                 self.copy_into(copy, c);
                 // One of a list has rows of its own over its entries.
                 self.rows_of(copy, &[], &[]);
@@ -484,6 +485,7 @@ impl<'c> Builder<'c> {
         self.allocate_slots(made, ty.prop_defs().len());
         let (expr, value) = ty.math_ports().expect("a math's expression");
         let missing = self.missing_slot();
+        let anchor = ty.anchor_props().unwrap_or([usize::MAX; 2]);
         self.typed_slots
             .push((self.slot(made, expr), ValueType::Math));
         for pi in 0..ty.prop_defs().len() {
@@ -526,6 +528,13 @@ impl<'c> Builder<'c> {
             } else if Some(pi) == ty.prop_index("written") {
                 // It shows its `expr`.
                 BuiltSource::Const(f64::NAN)
+            } else if let Some(k) = anchor.iter().position(|&a| a == pi) {
+                // Where it is drawn in a graph: where its value is, else
+                // the origin, as a math written there with none is.
+                match row_type.anchor_props() {
+                    Some(at) => BuiltSource::Alias(self.slot(row, at[k])),
+                    None => BuiltSource::Const(0.0),
+                }
             } else {
                 BuiltSource::Alias(missing)
             };

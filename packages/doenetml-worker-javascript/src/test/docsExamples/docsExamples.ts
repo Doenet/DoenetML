@@ -23,7 +23,7 @@ import {
     docsExpectationProblems,
     type DocsExpectation,
 } from "../principles/specCases";
-import { roundTrip, runCase } from "../principles/runCase";
+import { loadSeed, roundTrip, runCase } from "../principles/runCase";
 import { type NamedFailure } from "../principles/namedFailures";
 import {
     checkMarked,
@@ -554,7 +554,10 @@ export async function loadDocsExampleOnCells(example: DocsExample) {
 
     let core: HeadlessCore;
     try {
-        core = await made.create({ doenetML: example.source });
+        core = await made.create({
+            doenetML: example.source,
+            seed: loadSeed(1, 1),
+        });
     } catch (e) {
         throw new DocsExampleFailure(
             "does not load",
@@ -615,7 +618,11 @@ export async function loadDocsExampleOnCells(example: DocsExample) {
         const savedState = await core.serializeState();
         const before = await core.getFlatDast();
         await core.terminate();
-        core = await made.create({ doenetML: example.source, savedState });
+        core = await made.create({
+            doenetML: example.source,
+            savedState,
+            seed: loadSeed(1, 1),
+        });
         const differences = await roundTrip(
             core,
             before,
@@ -649,7 +656,10 @@ export async function roundTripDocsExampleOnCells(
     const made = await headlessFactory("cells");
     let core: HeadlessCore;
     try {
-        core = await made.create({ doenetML: example.source });
+        core = await made.create({
+            doenetML: example.source,
+            seed: loadSeed(1, 1),
+        });
     } catch {
         return undefined;
     }
@@ -668,7 +678,11 @@ export async function roundTripDocsExampleOnCells(
         const savedState = await core.serializeState();
         const before = await core.getFlatDast();
         await core.terminate();
-        core = await made.create({ doenetML: example.source, savedState });
+        core = await made.create({
+            doenetML: example.source,
+            savedState,
+            seed: loadSeed(1, 1),
+        });
         return await roundTrip(
             core,
             before,

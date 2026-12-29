@@ -139,9 +139,28 @@ pub(crate) struct Plans {
     /// submission, changes one (answer.current-response, #3735). Only in a
     /// document where something could.
     pub(crate) responses_shown: crate::fx::HashSet<crate::dast::NodeId>,
+    /// The references that name the flag of a list's entry
+    /// (`$l[1].fixed`), which read the entry's source and take no change
+    /// (LISTS-1.4, #4998).
+    pub(crate) entry_flags: crate::fx::HashSet<crate::dast::NodeId>,
 }
 
 impl Plans {
+    /// The operator reference `p` is read through, where no request
+    /// reaches back through it: an answer's response
+    /// ([`Self::responses_shown`]), or a list entry's flag
+    /// ([`Self::entry_flags`]), whose change is refused with no warning.
+    pub(crate) fn read_only(&self, p: RefId) -> Option<crate::program::OpSpec> {
+        let node = self.refs[p.index()].node;
+        if self.responses_shown.contains(&node) {
+            Some(crate::program::OpSpec::Shown)
+        } else if self.entry_flags.contains(&node) {
+            Some(crate::program::OpSpec::ReadOnly)
+        } else {
+            None
+        }
+    }
+
     /// The operator that parses the text reference `p` names into the math
     /// it writes: as LaTeX, or by the math's settings, where the reader
     /// says so (VALUES-2.7).

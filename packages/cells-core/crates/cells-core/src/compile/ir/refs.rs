@@ -392,6 +392,15 @@ impl RefPlan {
     pub(crate) fn names_nothing(&self) -> bool {
         matches!(self.steps[..], [Step::Nothing])
     }
+
+    /// Whether it names a flag (`fixed`, `fixLocation`, …) of what it
+    /// reaches: a prop of every type that holds it (ADR 0087).
+    pub(crate) fn names_a_flag(&self) -> bool {
+        self.prop.is_some_and(|prop| {
+            matches!(prop.sel, PropSel::At(PropAt::Position(i))
+                if prop.of.prop_defs().get(i).is_some_and(|d| d.from == PropFrom::Hold))
+        })
+    }
 }
 
 /// The port a reference plan names, resolved on the type the path

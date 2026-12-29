@@ -17,7 +17,7 @@ component! {
     /// `math`, `Fe^(2+)`. Made from an atom (`<ion extend="$fe"/>`) it is
     /// the ion of the atom's element, its atomic number.
     tags: ["ion"],
-    flags: [copyable],
+    flags: [copyable, math_in_math],
     text: Text(text),
     extend_value: Attr(atomicNumber),
     props {

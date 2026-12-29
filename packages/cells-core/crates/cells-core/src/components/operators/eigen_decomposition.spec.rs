@@ -82,4 +82,16 @@ spec! {
         expect { "v.expr" = "(1, 0)", "x.expr" = "1" }
         diagnostics []
     }
+
+    // Its numbers show by its own settings or the default, 3 digits, never
+    // a sole child's: a matrix input's 10 don't reach it, as the current
+    // core's `EigenDecomposition.js` (no `childGroupsIfSingleMatch`).
+    case "it shows 3 digits by default, whatever its child shows" {
+        doenet r#"<matrixInput name="A" numRows="2" numColumns="2" prefill="\begin{matrix}2 & 1\\ 1 & 2\end{matrix}" format="latex"/>
+                  <eigenDecomposition name="e">$A</eigenDecomposition>
+                  <eigenDecomposition name="f" displayDigits="5">$A</eigenDecomposition>
+                  <text name="t">$e.eigenvectors[1]</text>
+                  <text name="u">$f.eigenvectors[1]</text>"#;
+        expect { "t.value" = "(0.707, -0.707)", "u.value" = "(0.70711, -0.70711)" }
+    }
 }

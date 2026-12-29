@@ -1959,6 +1959,52 @@ impl Engine {
         !self.has_entries(h) && !matches!(self.exprs[h.index()], Expr::Blank)
     }
 
+    /// Arithmetic on tuples written as the tuple it gives (`2(3,4)`,
+    /// `(1,1)+(2,2)`, `x(1,2)`): the sums and scalar multiples moved
+    /// inside, each entry's numbers evaluated, a tuple of `n` entries.
+    /// None for anything else, a tuple written as one among it, and for
+    /// tuples of different counts, which have no sum (INTERACTION-1.6,
+    /// #4857).
+    pub fn tuple_arithmetic(&mut self, h: Handle, n: usize) -> Option<Handle> {
+        use me::expr::SeqKind;
+        let e = &self.exprs[h.index()];
+        if !matches!(e, Expr::Add(..) | Expr::Mul(..) | Expr::Neg(_)) {
+            return None;
+        }
+        // A negation, `-(1,0)`, as the multiple it is.
+        fn negations(e: &Expr) -> Expr {
+            match e {
+                Expr::Neg(x) => Expr::Mul(vec![Expr::Num(Number::Int(-1)), negations(x)]),
+                Expr::Add(xs) => Expr::Add(xs.iter().map(negations).collect()),
+                Expr::Mul(xs) => Expr::Mul(xs.iter().map(negations).collect()),
+                other => other.clone(),
+            }
+        }
+        let out = me::perform_vector_matrix_additions_scalar_multiplications(&negations(e));
+        let Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), xs) = out
+        else {
+            return None;
+        };
+        if xs.len() != n {
+            return None;
+        }
+        let xs = xs.iter().map(me::evaluate_numbers).collect();
+        Some(self.push(Expr::Seq(kind, xs)))
+    }
+
+    /// `d` as [`Self::tuple_arithmetic`] gives it where `like` is a tuple
+    /// or a vector, of as many entries as `like`; else `d` (#4857).
+    pub fn tuple_arithmetic_like(&mut self, d: Handle, like: Handle) -> Handle {
+        use me::expr::SeqKind;
+        match &self.exprs[like.index()] {
+            Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, xs) => {
+                let n = xs.len();
+                self.tuple_arithmetic(d, n).unwrap_or(d)
+            }
+            _ => d,
+        }
+    }
+
     /// The position (0-based) entry `k` (1-based) of `n` names: none for
     /// an index that is no integer from 1 to `n` (ADR 0041, decision 3).
     fn entry_at(k: f64, n: usize) -> Option<usize> {
@@ -3094,6 +3140,12 @@ impl Engine {
         }
     }
 
+    /// Whether `h` is the number NaN: a number with no value read as a
+    /// math, which equals nothing (#4342).
+    pub fn is_nan_number(&self, h: Handle) -> bool {
+        matches!(&self.exprs[h.index()], Expr::Num(n) if n.to_f64().is_nan())
+    }
+
     /// Whether `h` is or holds the blank expression.
     pub fn is_blank(&self, h: Handle) -> bool {
         has_blank(&self.exprs[h.index()])
@@ -3101,7 +3153,7 @@ impl Engine {
 
     /// The derivative of `h` with respect to `var`.
     pub fn derivative(&mut self, h: Handle, var: &str) -> Handle {
-        let e = me::derivative(&self.exprs[h.index()], var);
+        let e = derivative_of(&self.exprs[h.index()], var);
         self.push(e)
     }
 
@@ -3173,6 +3225,19 @@ impl Engine {
     /// (`<abs>`, `<sign>`, `<floor>`, `<ceil>`), as the current core's
     /// computes one.
     pub fn apply_numeric(&mut self, h: Handle, name: &str, f: fn(f64) -> f64) -> Handle {
+        // A list, each item (LISTS-1.9).
+        if let Some(xs) = Self::list_items(&self.exprs[h.index()]) {
+            let xs = xs.to_vec();
+            let items: Vec<Expr> = xs
+                .into_iter()
+                .map(|x| {
+                    let x = self.push(x);
+                    let y = self.apply_numeric(x, name, f);
+                    self.exprs[y.index()].clone()
+                })
+                .collect();
+            return self.push(Expr::Seq(me::expr::SeqKind::List, items));
+        }
         match real(evaluate_to_constant(&self.exprs[h.index()])) {
             v if v.is_finite() => self.num(f(v)),
             _ => {
@@ -3572,6 +3637,15 @@ impl Engine {
     /// cannot say (sets, relations, a function of several arguments).
     pub fn export<L: Leaf>(&self, h: Handle) -> Option<Tree<L>> {
         to_tree(&self.exprs[h.index()])
+    }
+
+    /// The name of the symbol `h` is, a subscripted one (`x_1`) by its
+    /// flat name, as the current core reads a variable.
+    pub fn variable_name(&self, h: Handle) -> Option<String> {
+        match me::subscripts_to_strings(&self.exprs[h.index()]) {
+            Expr::Sym(s) => Some(s.name()),
+            _ => None,
+        }
     }
 
     /// The name of the symbol `h` is, if it is one (a function's
@@ -4448,6 +4522,32 @@ fn spelling(e: &Expr) -> u64 {
         Expr::Neg(x) => next(0, x),
         Expr::Apply(f, xs) => xs.iter().fold(next(0, f), next),
         _ => e.children().into_iter().fold(0, next),
+    }
+}
+
+/// The derivative of `e` by `var`; of a tuple or a vector, the tuple or the
+/// vector of its entries' derivatives (derivative.tuple).
+fn derivative_of(e: &Expr, var: &str) -> Expr {
+    use me::expr::SeqKind;
+    match e {
+        Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), entries) => {
+            Expr::Seq(
+                *kind,
+                entries.iter().map(|x| derivative_of(x, var)).collect(),
+            )
+        }
+        // By a subscripted variable (`x_2`): by its flat name, as the
+        // current core reads a variable.
+        // A flat one stays flat (an interpolated function's pieces).
+        _ if var.contains('_') => {
+            let flat = me::subscripts_to_strings(e);
+            let d = me::derivative(&flat, var);
+            match flat == *e {
+                true => d,
+                false => me::strings_to_subscripts(&d),
+            }
+        }
+        _ => me::derivative(e, var),
     }
 }
 

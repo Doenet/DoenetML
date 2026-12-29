@@ -24,7 +24,7 @@ beforeAll(async () => {
 /** The core's flat DAST (its view, ADR 0120) of `core`. */
 function flatDast(core: Core): { elements: Record<string, any> } {
     core.view_enable("{}", "{}", 0);
-    return JSON.parse(core.view_flat_dast_json()!);
+    return JSON.parse(core.view_tree_json()!);
 }
 
 /** The flat DAST of `source` loaded as the worker loads it, and as it
@@ -57,7 +57,7 @@ describe("the binary wire format", () => {
         expect(
             Object.values(binary.elements).some(
                 (e: any) =>
-                    e?.type === "error" &&
+                    e?.kind === "error" &&
                     e.message.startsWith("Invalid DoenetML"),
             ),
         ).toBe(true);

@@ -17,7 +17,7 @@
 //
 // A marker is a to-do when its `ref` cites an issue (#1234) and nothing
 // else, and an accepted divergence when it cites an ADR or a decision (a
-// document section, "ADR 0021"). Its cause is its ref, and for the
+// document section, "ADR 0021", "decided 2026-12-28"). Its cause is its ref, and for the
 // catch-all refs (CATCH_ALL) also the diagnostic its reason names, or the
 // kind of failure it describes.
 //
@@ -105,9 +105,10 @@ function readCases(commit) {
 // ---- Counting ---------------------------------------------------------------
 
 /** Whether a marker's ref records a deliberate divergence rather than work
- * to do: it cites an ADR, a document section or a decision. */
+ * to do: it cites an ADR, a document section or a decision ("decided" with
+ * its date, as `#5170 (decided 2026-12-28)`). */
 function isDivergence(ref) {
-    return /ADR|§|\.md|decision/i.test(ref);
+    return /ADR|§|\.md|decision|decided/i.test(ref);
 }
 
 /** The kind of failure a reason describes, for a catch-all ref. */

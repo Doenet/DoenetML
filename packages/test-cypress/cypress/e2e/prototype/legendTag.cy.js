@@ -174,16 +174,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "boxed legend is painted over what passes behind it",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("boxed legend is painted over what passes behind it", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
         <legend boxed><label forObject="$f">f</label></legend>
@@ -193,37 +189,35 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         <styleDefinition styleNumber="10" lineColor="#ff0000" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            // With no background in its style definition, the box paints the
-            // canvas color, opaquely.
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").then(
-                ($box) => {
-                    cy.get(".jxgbox svg [stroke='#ff0000']").then(
-                        ($strokes) => {
-                            // The function's curve is drawn below the box; the
-                            // legend's swatch, in the same color, above it.
-                            expect($strokes.length).to.eq(2);
-                            assertPaintedAbove($box, $strokes.eq(0));
-                            assertPaintedAbove($strokes.eq(1), $box);
-                        },
-                    );
                 },
+                "*",
             );
-        },
-    );
+        });
+
+        // With no background in its style definition, the box paints the
+        // canvas color, opaquely.
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+
+        // The curve and the swatch are drawn a moment apart: wait for
+        // both before comparing how they are painted.
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").then(($box) => {
+            cy.get(".jxgbox svg [stroke='#ff0000']").then(($strokes) => {
+                // The function's curve is drawn below the box; the
+                // legend's swatch, in the same color, above it.
+                expect($strokes.length).to.eq(2);
+                assertPaintedAbove($box, $strokes.eq(0));
+                assertPaintedAbove($strokes.eq(1), $box);
+            });
+        });
+    });
 
     knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
+        "CORE-REQUESTS row 254",
+        "the view sends a legend no selectedStyle, so its box ignores the style's backgroundColor (and the renderer reads none yet)",
         "boxed legend takes its background from a style definition",
         () => {
             cy.window().then(async (win) => {
@@ -355,8 +349,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     });
 
     knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
+        "CORE-REQUESTS row 254",
+        "the view sends a legend no selectedStyle, so its box ignores the style's backgroundColor (and the renderer reads none yet)",
         "a boxed legend follows the dark-mode background",
         () => {
             cy.window().then(async (win) => {
@@ -640,56 +634,51 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         assertLabelInsideBox(grown);
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a legend follows a latex label that grows where it stands",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a legend follows a latex label that grows where it stands", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <mathInput name="mi" prefill="x" />
     <graph>
         <function name="f">x^2</function>
         <legend boxed><label forObject="$f"><m>g = $mi</m></label></legend>
     </graph>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            function latexLabel() {
-                return cy.get(".jxgbox .JXGtext").filter(":has(.MathJax)");
-            }
-
-            let shortWidth;
-            latexLabel().should(($label) => {
-                shortWidth = $label[0].getBoundingClientRect().width;
-                expect(shortWidth, "typeset width").to.be.greaterThan(0);
-            });
-
-            cy.get("#mi textarea").type(
-                "{selectall}{backspace}abcdefghijklmnop{enter}",
-                { force: true },
+                },
+                "*",
             );
+        });
 
-            // The label is the text object that was already there, typeset in
-            // place, and it is measured where the short label left it — hard
-            // against the graph's right edge on this right-aligned legend. The
-            // box has to be sized from what MathJax made of the new latex, so it
-            // still encloses the label once the label is several times wider.
-            latexLabel().should(($label) => {
-                expect(
-                    $label[0].getBoundingClientRect().width,
-                    "typeset width after the label grew",
-                ).to.be.greaterThan(shortWidth * 2);
-            });
-            assertBoxContainsLabel(latexLabel);
-        },
-    );
+        function latexLabel() {
+            return cy.get(".jxgbox .JXGtext").filter(":has(.MathJax)");
+        }
+
+        let shortWidth;
+        latexLabel().should(($label) => {
+            shortWidth = $label[0].getBoundingClientRect().width;
+            expect(shortWidth, "typeset width").to.be.greaterThan(0);
+        });
+
+        cy.get("#mi textarea").type(
+            "{selectall}{backspace}abcdefghijklmnop{enter}",
+            { force: true },
+        );
+
+        // The label is the text object that was already there, typeset in
+        // place, and it is measured where the short label left it — hard
+        // against the graph's right edge on this right-aligned legend. The
+        // box has to be sized from what MathJax made of the new latex, so it
+        // still encloses the label once the label is several times wider.
+        latexLabel().should(($label) => {
+            expect(
+                $label[0].getBoundingClientRect().width,
+                "typeset width after the label grew",
+            ).to.be.greaterThan(shortWidth * 2);
+        });
+        assertBoxContainsLabel(latexLabel);
+    });
 
     // once a known failure (#2921); passes on the cells core now
     it("a legend can gain and lose its box while it is shown", () => {
@@ -730,16 +719,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.contains(".jxgbox .JXGtext", "a label").should("be.visible");
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "marker and rectangle swatches are restyled in place",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("marker and rectangle swatches are restyled in place", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <booleanInput name="bi" prefill="true" />
     <graph>
         <point name="P" styleNumber="10">(1,2)</point>
@@ -756,65 +741,60 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
             lineColor="#0000ff" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
+                },
+                "*",
+            );
+        });
+
+        cy.contains(".jxgbox .JXGtext", "a circle").should("be.visible");
+
+        // The marker swatch is the only fully opaque red element: the point it
+        // stands for is drawn translucent. The rectangle swatch is the only
+        // green polygon; the circle it stands for is an ellipse.
+        const ids = {};
+        cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='1']")
+            .should("have.length", 1)
+            .then(($marker) => {
+                ids.marker = $marker.attr("id");
+                expect(ids.marker).to.be.a("string").and.not.be.empty;
+            });
+        cy.get(".jxgbox svg polygon[fill='#00ff00']")
+            .should("have.length", 1)
+            .then(($rectangle) => {
+                ids.rectangle = $rectangle.attr("id");
+                expect(ids.rectangle).to.be.a("string").and.not.be.empty;
             });
 
-            cy.contains(".jxgbox .JXGtext", "a circle").should("be.visible");
+        // Unfilling the circle restyles the rectangle swatch, which JSXGraph
+        // draws unfilled by taking its fill opacity to zero. Both swatches are
+        // still the objects they were: only their attributes changed.
+        cy.get("#bi").click();
 
-            // The marker swatch is the only fully opaque red element: the point it
-            // stands for is drawn translucent. The rectangle swatch is the only
-            // green polygon; the circle it stands for is an ellipse.
-            const ids = {};
-            cy.get(".jxgbox svg [fill='#ff0000'][fill-opacity='1']")
+        cy.then(() => {
+            cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
                 .should("have.length", 1)
-                .then(($marker) => {
-                    ids.marker = $marker.attr("id");
-                    expect(ids.marker).to.be.a("string").and.not.be.empty;
-                });
-            cy.get(".jxgbox svg polygon[fill='#00ff00']")
+                .and("have.attr", "fill-opacity", "0");
+            cy.get(`.jxgbox svg #${ids.marker}`)
                 .should("have.length", 1)
-                .then(($rectangle) => {
-                    ids.rectangle = $rectangle.attr("id");
-                    expect(ids.rectangle).to.be.a("string").and.not.be.empty;
-                });
+                .and("have.attr", "fill", "#ff0000");
+        });
 
-            // Unfilling the circle restyles the rectangle swatch, which JSXGraph
-            // draws unfilled by taking its fill opacity to zero. Both swatches are
-            // still the objects they were: only their attributes changed.
-            cy.get("#bi").click();
+        cy.get("#bi").click();
 
-            cy.then(() => {
-                cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
-                    .should("have.length", 1)
-                    .and("have.attr", "fill-opacity", "0");
-                cy.get(`.jxgbox svg #${ids.marker}`)
-                    .should("have.length", 1)
-                    .and("have.attr", "fill", "#ff0000");
-            });
+        cy.then(() => {
+            cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
+                .should("have.length", 1)
+                .and("have.attr", "fill", "#00ff00")
+                .and("have.attr", "fill-opacity", "1");
+        });
+    });
 
-            cy.get("#bi").click();
-
-            cy.then(() => {
-                cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
-                    .should("have.length", 1)
-                    .and("have.attr", "fill", "#00ff00")
-                    .and("have.attr", "fill-opacity", "1");
-            });
-        },
-    );
-
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "swatches agree with their objects in both themes",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("swatches agree with their objects in both themes", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
         <point name="P" styleNumber="11">(1,2)</point>
@@ -833,63 +813,59 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
             lineColor="#996633" lineColorDarkMode="#663399" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.contains(".jxgbox .JXGtext", "a circle").should("be.visible");
-
-            // Two elements stroked the curve's light-mode color: the curve itself
-            // and the line swatch that stands for it. That they are both there is
-            // the assertion — a legend whose swatch disagreed with its object
-            // would leave one of each color.
-            cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
-
-            // The marker swatch is the only fully opaque green element; the point
-            // it stands for is drawn translucent. The rectangle swatch is the only
-            // blue polygon; the circle it stands for is an ellipse.
-            const ids = {};
-            cy.get(".jxgbox svg [fill='#00ff00'][fill-opacity='1']")
-                .should("have.length", 1)
-                .then(($marker) => {
-                    ids.marker = $marker.attr("id");
-                });
-            cy.get(".jxgbox svg polygon[fill='#0000ff']")
-                .should("have.length", 1)
-                .then(($rectangle) => {
-                    ids.rectangle = $rectangle.attr("id");
-                });
-
-            // Switch the document into dark mode. Every swatch takes the dark-mode
-            // color of the object it labels, and does so by being repainted rather
-            // than rebuilt: each is still the object it was.
-            cy.window().then((win) => {
-                win.postMessage({ usePrototype: true, darkMode: "dark" }, "*");
-            });
-            cy.get('[data-theme="dark"]').should("exist");
-
-            cy.get(".jxgbox svg [stroke='#ffcc00']").should("have.length", 2);
-            cy.get(".jxgbox svg [stroke='#ff0000']").should("not.exist");
-
-            cy.then(() => {
-                cy.get(`.jxgbox svg #${ids.marker}`)
-                    .should("have.length", 1)
-                    .and("have.attr", "fill", "#00ffff");
-                cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
-                    .should("have.length", 1)
-                    .and("have.attr", "fill", "#ff00ff");
-            });
-
-            // The rectangle swatch's border follows the theme alongside its fill:
-            // the circle's outline and the swatch's are drawn the same color.
-            cy.get(".jxgbox svg [stroke='#663399']").should(
-                "have.length.gte",
-                2,
+                },
+                "*",
             );
-            cy.get(".jxgbox svg [stroke='#996633']").should("not.exist");
-        },
-    );
+        });
+
+        cy.contains(".jxgbox .JXGtext", "a circle").should("be.visible");
+
+        // Two elements stroked the curve's light-mode color: the curve itself
+        // and the line swatch that stands for it. That they are both there is
+        // the assertion — a legend whose swatch disagreed with its object
+        // would leave one of each color.
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
+
+        // The marker swatch is the only fully opaque green element; the point
+        // it stands for is drawn translucent. The rectangle swatch is the only
+        // blue polygon; the circle it stands for is an ellipse.
+        const ids = {};
+        cy.get(".jxgbox svg [fill='#00ff00'][fill-opacity='1']")
+            .should("have.length", 1)
+            .then(($marker) => {
+                ids.marker = $marker.attr("id");
+            });
+        cy.get(".jxgbox svg polygon[fill='#0000ff']")
+            .should("have.length", 1)
+            .then(($rectangle) => {
+                ids.rectangle = $rectangle.attr("id");
+            });
+
+        // Switch the document into dark mode. Every swatch takes the dark-mode
+        // color of the object it labels, and does so by being repainted rather
+        // than rebuilt: each is still the object it was.
+        cy.window().then((win) => {
+            win.postMessage({ usePrototype: true, darkMode: "dark" }, "*");
+        });
+        cy.get('[data-theme="dark"]').should("exist");
+
+        cy.get(".jxgbox svg [stroke='#ffcc00']").should("have.length", 2);
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("not.exist");
+
+        cy.then(() => {
+            cy.get(`.jxgbox svg #${ids.marker}`)
+                .should("have.length", 1)
+                .and("have.attr", "fill", "#00ffff");
+            cy.get(`.jxgbox svg polygon#${ids.rectangle}`)
+                .should("have.length", 1)
+                .and("have.attr", "fill", "#ff00ff");
+        });
+
+        // The rectangle swatch's border follows the theme alongside its fill:
+        // the circle's outline and the swatch's are drawn the same color.
+        cy.get(".jxgbox svg [stroke='#663399']").should("have.length.gte", 2);
+        cy.get(".jxgbox svg [stroke='#996633']").should("not.exist");
+    });
 
     it("a legend follows entries being added and removed", () => {
         cy.window().then(async (win) => {

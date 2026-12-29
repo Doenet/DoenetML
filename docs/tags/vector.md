@@ -360,17 +360,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(0, 0, 0) | (0, 0) (1, 1) (1, 1) | 0 2 | (0, 0)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a list of tags of different dimensions is an arity error"
-        fails:
-            - 'after the load: p shows'
-            - "after the load: unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - "after the load: unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
-            - 'after step 1 (reload): p shows'
-            - "after step 1 (reload): unexpected error cells-arity-mismatch at \"<list name=\\\"l\\\"><vector>(7,8,9)</vector><vector>(1,1)</vector><vector>2</vector></list>\": prop 'coords' of <vectorList> expects 2 cell(s) but the reference supplies 1"
-            - "after step 1 (reload): unexpected error doenet-e0064 at \"<vector name=\\\"X\\\" extend=\\\"$l[2]\\\"/>\": `<vector>` can't be made from `$l[2]` (a `<list>`): that is"
 ```
 
 ```yaml case
@@ -2392,14 +2381,6 @@ steps:
       expect:
           showsOf:
               - { name: p4, shows: "2 6 1" }
-expectedFailures:
-    cells:
-        ref: "#4851"
-        reason: "the head moves with the tail"
-        fails:
-            - 'after step 2 (drag): p2 shows'
-            - 'after step 5 (drag): p3 shows'
-            - 'after step 8 (drag): p4 shows'
 ```
 
 ```yaml case

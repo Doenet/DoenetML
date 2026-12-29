@@ -15,10 +15,10 @@ fn an_angle_in_text_is_rounded() {
     )
     .unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+    let root = serde_json::to_value(view.tree(&doc)).unwrap();
     let shown = ["a", "b", "c", "d", "e", "f"].map(|name| {
         let id = view.id_of(doc.resolve_path(name).unwrap()).unwrap();
-        let latex = &root["elements"][id.to_string()]["data"]["props"]["latex"];
+        let latex = &root["elements"][id.to_string()]["properties"]["latex"];
         latex.as_str().unwrap().to_string()
     });
     let expected = [

@@ -18,6 +18,24 @@ spec! {
         expect { "a.value" = 10, "b.value" = 20, "d.value" = 30 }
     }
 
+    // A math's value copied into a graph is gathered as a math drawn at
+    // the origin, whose anchor a math reads as a point (row 68 of the
+    // viewer's core requests; the current core's math.cy.js).
+    case "a math's value copied into a graph is gathered with an anchor at the origin" {
+        doenet r#"<graph><math name="m1">x^2</math><math name="m2" anchor="(3,4)">x^3</math></graph>
+                  <graph name="g3">$m1.value $m2.value</graph>
+                  <collect componentType="math" from="$g3" name="col2"/>
+                  <graph><math name="c" extend="$m1.value"/></graph>
+                  <math name="a" extend="$col2[1].anchor"/>
+                  <graph name="g2">$m1 $m2</graph>
+                  <collect componentType="math" from="$g2" name="col1"/>
+                  <math name="a1" extend="$col1[2].anchor"/>"#;
+        expect {
+            "col2.count" = 2, "col2[1].anchor" = (0, 0), "col2[2].anchor" = (0, 0),
+            "c.anchor" = (0, 0), "a.expr" = "(0, 0)", "a1.expr" = "(3, 4)",
+        }
+    }
+
     case "only the components of its type" {
         doenet r#"<graph name="g"><point name="A" x="1" y="2"/><circle/><point name="B" x="3" y="4"/></graph>
                   <graph><collect name="c" componentType="point" from="$g"/></graph>"#;

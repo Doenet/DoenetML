@@ -9,7 +9,6 @@ use crate::components::values::curve::variables_of;
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{Post, SymKind};
-use crate::sym::PatternOpts;
 
 component! {
     /// `<matchesPattern pattern="()^2">$mi</matchesPattern>`: true when the
@@ -49,21 +48,23 @@ component! {
         numPeriodicSetMatchesRequired: echo("3"),
         caseInsensitiveMatch: echo("false"),
         matchBlanks: echo("false"),
-        allowImplicitIdentities: echo("false"),
-        allowPermutations: echo("true"),
-        requireNumericMatches: echo("false"),
-        requireVariableMatches: echo("false"),
-        matchExpressionWithBlanks: echo("false"),
+        // What says how it matches, each a value it follows (a reference
+        // in it too, ATTRIBUTES-1.2, #4903).
+        allowImplicitIdentities: by_planner { boolean },
+        allowPermutations: by_planner { boolean },
+        requireNumericMatches: by_planner { boolean },
+        requireVariableMatches: by_planner { boolean },
+        matchExpressionWithBlanks: by_planner { boolean },
     }
     attributes {
         pattern: Content,
         parameters: Entries,
         excludeMatches: Entries,
-        allowImplicitIdentities: Bool(false),
-        allowPermutations: Bool(true),
-        requireNumericMatches: Bool(false),
-        requireVariableMatches: Bool(false),
-        matchExpressionWithBlanks: Bool(false),
+        allowImplicitIdentities: Flag(false),
+        allowPermutations: Flag(true),
+        requireNumericMatches: Flag(false),
+        requireVariableMatches: Flag(false),
+        matchExpressionWithBlanks: Flag(false),
     }
     children: Value,
     planner: Plan(plan),
@@ -71,18 +72,12 @@ component! {
 
 /// Its `MatchPattern` over its children held as math, its pattern, its
 /// parameters and the excluded matches, each a math cell (the last two
-/// lists, absent when none is written): the matches its first output,
-/// whether it matched its second.
+/// lists, absent when none is written), then the five settings of how it
+/// matches: the matches its first output, whether it matched its second.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let opts = PatternOpts {
-        implicit_identities: attrs.allowImplicitIdentities,
-        permutations: attrs.allowPermutations,
-        numeric: attrs.requireNumericMatches,
-        variables: attrs.requireVariableMatches,
-        with_blanks: attrs.matchExpressionWithBlanks,
-    };
+    let at = Props::PORTS;
     let absent = |wiring: &mut ElemWiring| wiring.hidden(Source::absent());
     let math = match held(ctx, &mut wiring, &attrs.children)? {
         Some(p) => p,
@@ -109,8 +104,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let none_excluded = excluded.is_empty();
     let excluded = list_of(&mut wiring, excluded, "excluded matches")?;
     let head = wiring.hidden(Source::computed(
-        OpSpec::Sym(SymKind::MatchPattern { opts }),
-        vec![math, pattern, parameters, excluded],
+        OpSpec::Sym(SymKind::MatchPattern),
+        vec![
+            math,
+            pattern,
+            parameters,
+            excluded,
+            at.allowImplicitIdentities,
+            at.allowPermutations,
+            at.requireNumericMatches,
+            at.requireVariableMatches,
+            at.matchExpressionWithBlanks,
+        ],
     ));
     wiring.set_planned(Planned {
         value: Source::Flow(Flow::VecOut(head, byte(1))).into(),
@@ -121,6 +126,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         } else {
             Wire::own(excluded)
         },
+        allowImplicitIdentities: Wire::scalar(
+            attrs.allowImplicitIdentities,
+            GivenId::Attr(attr::allowImplicitIdentities, 0),
+        ),
+        allowPermutations: Wire::scalar(
+            attrs.allowPermutations,
+            GivenId::Attr(attr::allowPermutations, 0),
+        ),
+        requireNumericMatches: Wire::scalar(
+            attrs.requireNumericMatches,
+            GivenId::Attr(attr::requireNumericMatches, 0),
+        ),
+        requireVariableMatches: Wire::scalar(
+            attrs.requireVariableMatches,
+            GivenId::Attr(attr::requireVariableMatches, 0),
+        ),
+        matchExpressionWithBlanks: Wire::scalar(
+            attrs.matchExpressionWithBlanks,
+            GivenId::Attr(attr::matchExpressionWithBlanks, 0),
+        ),
     });
     Ok(wiring)
 }

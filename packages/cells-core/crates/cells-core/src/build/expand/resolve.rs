@@ -66,6 +66,10 @@ impl<'c> Builder<'c> {
                 if targets.is_empty() || targets == [missing] {
                     return Ok(missing);
                 }
+                // The fourth of a point of three is the blank (#4315).
+                if j >= 3 && targets.len() <= j as usize {
+                    return Ok(missing);
+                }
                 if targets.len() < 2 || targets.len() <= j as usize {
                     return Err(Error::ArityMismatch {
                         component_type: component_type.tag().into(),
@@ -691,10 +695,11 @@ impl<'c> Builder<'c> {
         self.port_targets(target, prop, plan, expected, scope)
     }
 
-    /// What a reference to a port names, an answer's response as no request
-    /// reaches back to it ([`Plans::responses_shown`]).
+    /// What a reference to a port names, an answer's response or a list
+    /// entry's flag as no request reaches back to it
+    /// ([`Plans::read_only`]).
     ///
-    /// [`Plans::responses_shown`]: crate::compile::ir::Plans::responses_shown
+    /// [`Plans::read_only`]: crate::compile::ir::Plans::read_only
     pub(in crate::build) fn port_targets(
         &mut self,
         target: Resolved,
@@ -704,30 +709,26 @@ impl<'c> Builder<'c> {
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
         let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
-        let plans = &self.compiled.plans;
-        if plans
-            .responses_shown
-            .contains(&plans.refs[plan.index()].node)
-        {
+        if let Some(op) = self.compiled.plans.read_only(plan) {
             for s in &mut slots {
-                *s = self.shown(*s, scope);
+                *s = self.shown(op, *s, scope);
             }
         }
         Ok(slots)
     }
 
-    /// What `slot` holds, where no request reaches back to it, and the
-    /// expression it stands for, if it stands for one.
-    fn shown(&mut self, slot: SlotId, scope: ScopeId) -> SlotId {
+    /// What `slot` holds, through `op`, where no request reaches back to
+    /// it, and the expression it stands for, if it stands for one.
+    fn shown(&mut self, op: OpSpec, slot: SlotId, scope: ScopeId) -> SlotId {
         let expr = self.expr_target(slot).filter(|&e| e != slot);
-        let shown = self.op_slot(OpSpec::Shown, &[slot], scope);
+        let shown = self.op_slot(op, &[slot], scope);
         let kind = self.value_type(slot);
         if kind != ValueType::Number {
             self.derived.insert(shown, kind);
             self.typed_slots.push((shown, kind));
         }
         if let Some(expr) = expr {
-            let expr = self.shown(expr, scope);
+            let expr = self.shown(op, expr, scope);
             self.chosen_exprs.insert(shown, expr);
         }
         shown
@@ -890,6 +891,14 @@ impl<'c> Builder<'c> {
                             CompIdx::NONE => self.written_extend_referent(c),
                             r => Some(r),
                         };
+                        // A clone in a copied container holds its original's
+                        // ports, its echo too, read by its own references
+                        // (#4419).
+                        if let Some(r) = next
+                            && let Some(port) = self.clone_echo_port(c, r, op)
+                        {
+                            return Ok(Some(self.slot(c, port)));
+                        }
                         return match next {
                             Some(r) => {
                                 self.echo_slot(Resolved::Comp(r), op, plan, scope, depth + 1)
@@ -916,6 +925,30 @@ impl<'c> Builder<'c> {
             .map(|s| s.unwrap_or_else(|| self.echo_default(op)))
             .collect();
         Ok(Some(self.choose_over(index, &each, false, scope)))
+    }
+
+    /// The port of echo row `op` that `c`, a clone of `r` in a copied
+    /// container, holds as `r` does, planned alike.
+    fn clone_echo_port(&self, c: CompIdx, r: CompIdx, op: u8) -> Option<usize> {
+        let plans = self.compiled.plans;
+        let row_of = |x: CompIdx| {
+            let i = *self.comp_instance.get(x.index())?;
+            if i == InstanceId::NONE {
+                return None;
+            }
+            let inst = self.instances.get(i.index())?;
+            let tpl = &plans.templates[inst.template.index()];
+            Some((tpl.row(inst.elem), tpl.plan(inst.elem).props.len()))
+        };
+        let ((row, n), (_, rn)) = (row_of(c)?, row_of(r)?);
+        if !row.cloned || !row.copy.unlinked() || n != rn {
+            return None;
+        }
+        let port = plans
+            .echoes
+            .get(&(self.components.dast_node[r.index()], op))?
+            .index();
+        (port < n).then_some(port)
     }
 
     /// Echo row `op`'s default.

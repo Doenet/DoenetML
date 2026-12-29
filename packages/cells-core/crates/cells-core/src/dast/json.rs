@@ -183,7 +183,7 @@ impl Item for Node {
                 // A function macro, `$$f(x)`, read as `<evaluate>`.
                 let mut function = false;
                 // Its arguments, each as its nodes.
-                let mut input: Vec<Vec<NodeId>> = Vec::new();
+                let mut input: Option<Vec<Vec<NodeId>>> = None;
                 let mut name: Option<StrId> = None;
                 let mut value: Option<StrId> = None;
                 // (name, index expressions as node lists) per path part
@@ -279,7 +279,18 @@ impl Item for Node {
                         id
                     }
                     NodeKind::Other if function => {
-                        function_macro(b, path, input, source_doc.unwrap_or(0))
+                        let bare = input.is_none();
+                        let e = function_macro(
+                            b,
+                            path,
+                            input.unwrap_or_default(),
+                            source_doc.unwrap_or(0),
+                        );
+                        // `$$s`, with no parentheses: it calls nothing (#5118).
+                        if bare {
+                            b.bare_call(e);
+                        }
+                        e
                     }
                     NodeKind::Other => b.leaf(NodeKind::Other, StrId::new(0)),
                 };
@@ -348,12 +359,13 @@ fn function_macro(
     e
 }
 
-/// A function macro's arguments: `null`, or an array of arrays of nodes.
+/// A function macro's arguments: `null` (none written, `$$s`), or an
+/// array of arrays of nodes.
 #[derive(Clone, Copy)]
 struct Args;
 
 impl Item for Args {
-    type Value = Vec<Vec<NodeId>>;
+    type Value = Option<Vec<Vec<NodeId>>>;
     fn read<'de, D: de::Deserializer<'de>>(
         self,
         b: &mut DastWriter,
@@ -361,21 +373,23 @@ impl Item for Args {
     ) -> Result<Self::Value, D::Error> {
         struct V<'b>(&'b mut DastWriter);
         impl<'de> Visitor<'de> for V<'_> {
-            type Value = Vec<Vec<NodeId>>;
+            type Value = Option<Vec<Vec<NodeId>>>;
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
                 f.write_str("a function macro's arguments")
             }
             fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
-                Ok(Vec::new())
+                Ok(None)
             }
             fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-                Ok(Vec::new())
+                Ok(None)
             }
             fn visit_some<D2: de::Deserializer<'de>>(
                 self,
                 d: D2,
             ) -> Result<Self::Value, D2::Error> {
-                Seq(NODES, "an array of arguments").read(self.0, d)
+                Seq(NODES, "an array of arguments")
+                    .read(self.0, d)
+                    .map(Some)
             }
         }
         d.deserialize_option(V(b))
@@ -410,7 +424,8 @@ impl Item for Part {
                         }
                         // Only each index object's `value` node list matters.
                         "index" => {
-                            indices = m.next_value_seed(Seed(
+                            self.0.in_index += 1;
+                            let read = m.next_value_seed(Seed(
                                 &mut *self.0,
                                 Seq(
                                     Field {
@@ -419,7 +434,9 @@ impl Item for Part {
                                     },
                                     "an index array",
                                 ),
-                            ))?
+                            ));
+                            self.0.in_index -= 1;
+                            indices = read?;
                         }
                         _ => {
                             m.next_value::<de::IgnoredAny>()?;

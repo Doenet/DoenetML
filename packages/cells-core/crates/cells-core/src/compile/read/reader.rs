@@ -71,6 +71,11 @@ pub(in crate::compile) struct WrittenAt {
 pub(in crate::compile) struct Arenas {
     /// The reference arena: every reference's plan, by [`RefId`].
     pub(in crate::compile) refs: Vec<RefPlan>,
+    /// The references whose path takes an item of a list of components
+    /// by a literal index (`$l[1]`), by node: one that names a flag of it
+    /// (`$l[1].fixed`) reads the entry's source and takes no change
+    /// (LISTS-1.4, #4998).
+    pub(in crate::compile) list_entries: crate::fx::HashSet<NodeId>,
     /// References an earlier compile found an error on a tag, each
     /// planned as naming nothing, its error reported already
     /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).
@@ -103,6 +108,11 @@ pub(in crate::compile) struct Arenas {
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// The elements whose parameters their planner found unusable, with
+    /// an error at them that boxes nothing (`PlanCtx::unusable_parameters`):
+    /// a selection among them draws nothing, so adds no variants
+    /// (CHOICES-2.10, #5061).
+    pub(in crate::compile) draws_nothing: HashSet<NodeId>,
     /// Each reference planned with a literal index that a list's written
     /// end may be before (`$l[6]`), with the template it is read from:
     /// planning checks them once every element is planned
@@ -971,14 +981,12 @@ impl Arenas {
     /// An error about `node` that boxes nothing: what it names is built
     /// all the same, holding the blank where the cause is (DIAGNOSTICS-2.5), and
     /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported
-    /// once per node and message.
+    /// once per node and message; a warning of the same words is another.
     pub(in crate::compile) fn error_at(&mut self, node: NodeId, error: &Error) {
         let d = Diagnostic::error(at_written(node), error);
-        if !self
-            .warnings
-            .iter()
-            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
-        {
+        if !self.warnings.iter().any(|w| {
+            w.node == d.node && w.code == d.code && w.message == d.message && w.kind == d.kind
+        }) {
             self.warnings.push(d);
         }
     }

@@ -1,7 +1,7 @@
 /**
  * PreTeXt export through the core API (ADR 0120, migration step 10): each
  * docs example, exported from the current core's flat DAST and from the
- * core API's (`fromApiFlatDast`), gives the same PreTeXt. Each side runs
+ * core API's (`fromApiTree`), gives the same PreTeXt. Each side runs
  * the document as its export does: the current core on the source
  * rewritten by `preprocessDastForPretext` (a graph then carries the core's
  * own PreFigure XML), the API with the export's draw flags. The renderers are
@@ -22,7 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { toXml } from "xast-util-to-xml";
 import { renderFlatDastToPretext } from "../../../../doenetml-to-pretext/src/utils/pretext/render-to-pretext";
-import { fromApiFlatDast } from "../../../../doenetml-to-pretext/src/utils/pretext/api-flat-dast";
+import { fromApiTree } from "../../../../doenetml-to-pretext/src/utils/pretext/api-flat-dast";
 import { preprocessDastForPretext } from "../../../../doenetml-to-pretext/src/utils/pretext/preprocess-dast";
 import { lezerToDast, toXml as dastToXml } from "@doenet/parser";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
@@ -134,7 +134,7 @@ async function throughTheApi(source: string): Promise<string> {
     const doc = (await api()).createDocument();
     try {
         doc.load({ source, variantIndex: 1, flags: API_FLAGS });
-        return pretext(fromApiFlatDast(doc.getFlatDast()));
+        return pretext(fromApiTree(doc.getTree() as any));
     } catch (e) {
         return `throws: ${String(e).split("\n")[0]}`;
     } finally {

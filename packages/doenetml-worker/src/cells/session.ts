@@ -17,13 +17,9 @@ import type {
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
 import type { FlatDastRootWithErrors } from "../CoreWorker";
-import type { DiagnosticRecord } from "@doenet/utils";
-import type {
-    CallResult,
-    FlatDastElementUpdate,
-    FlatDastRoot,
-    Flags,
-} from "../../../doenetml-core/src/index";
+import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
+import type { CallResult, Flags, Tree } from "../../../doenetml-core/src/index";
+import { flatDastTree, flatDastUpdates } from "./flatDast";
 import {
     CellsDocument,
     FATAL_PREFIX,
@@ -125,13 +121,16 @@ export function provideCellsWasmModule(module: WebAssembly.Module): boolean {
     return true;
 }
 
-/** A call's flat-DAST diff as a renderer action's updates. */
+/** A call's changes to the tree as a renderer action's updates, in the
+ * worker interface's flat DAST (`./flatDast`). */
 export function actionResponse(result: CallResult): ActionResponse {
     const payload: ActionResponse["payload"] = {};
-    for (const [id, update] of Object.entries(result.diff?.elements ?? {})) {
+    for (const [id, update] of Object.entries(
+        flatDastUpdates(result.changes),
+    )) {
         payload[Number(id)] = {
             type: "elementUpdate",
-            ...(update as FlatDastElementUpdate),
+            ...update,
         } as ActionResponse["payload"][number];
     }
     return { payload };
@@ -157,6 +156,9 @@ export class CellsSession {
     _display: DisplayFlags = SHOW_EVERYTHING;
     /** The host's locale and catalogs, from `initialize`. */
     _localeData: LocaleData | undefined = undefined;
+    /** The reader's style overrides (`DoenetML`'s `styleOverrides`), from
+     * `initialize` or `setStyleOverrides`, set on every load. */
+    _styleOverrides: ReaderStyleOverrides | null = null;
 
     /**
      * Load as variant `variant` (ADR 0085) and restore `state`, a state
@@ -167,6 +169,7 @@ export class CellsSession {
         display = SHOW_EVERYTHING,
         force = {},
         localeData,
+        styleOverrides = null,
         ...options
     }: Omit<CellsLoadOptions, "seed" | "words"> & {
         readOnly?: boolean;
@@ -174,12 +177,14 @@ export class CellsSession {
         /** The JavaScript viewer's `force*` props (`ForceFlags`). */
         force?: ForceFlags;
         localeData?: LocaleData;
+        styleOverrides?: ReaderStyleOverrides | null;
     }) {
         this._load = options;
         this._readOnly = readOnly;
         this._display = display;
         this._force = force;
         this._localeData = localeData;
+        this._styleOverrides = styleOverrides;
     }
 
     /** The JavaScript viewer's `force*` props the document draws by. */
@@ -237,6 +242,8 @@ export class CellsSession {
         this._checkInstance();
         const doc = new CellsDocument(handle, true);
         doc.setForceFlags(this._force);
+        // Set before the load, which draws with them.
+        if (this._styleOverrides) doc.setStyleOverrides(this._styleOverrides);
         this.unrestorable = null;
         const result = doc._loadDast(
             dast,
@@ -269,7 +276,7 @@ export class CellsSession {
             );
         }
         const described = performance.now();
-        const root = doc.getFlatDast();
+        const root = flatDastTree(doc.getTree());
         // The benchmark's column for the flat DAST the load sends.
         const bridge = doc._bridge;
         if (bridge) bridge.loadTiming.bridge += performance.now() - described;
@@ -290,9 +297,9 @@ export class CellsSession {
         };
     }
 
-    /** The loaded document's flat DAST, as the API returns it. */
-    flatDast(): FlatDastRoot {
-        return this._loaded("read the flat DAST").getFlatDast();
+    /** The loaded document's tree, as the API returns it. */
+    tree(): Tree {
+        return this._loaded("read the tree").getTree();
     }
 
     /** What the last load returned. */
@@ -396,11 +403,11 @@ export class CellsSession {
         // sent its props again, so a renderer that moved ahead of the core
         // (a drag, a keystroke) returns to them.
         if (this._readOnly && !(action.componentIdx in response.payload)) {
-            const sent = doc.getFlatDast().elements[action.componentIdx];
-            if (sent && sent.type === "element") {
+            const sent = doc.getTree().elements[action.componentIdx];
+            if (sent && sent.kind === "component") {
                 response.payload[action.componentIdx] = {
                     type: "elementUpdate",
-                    changedState: { ...sent.data.props },
+                    changedState: { ...sent.properties },
                 } as ActionResponse["payload"][number];
             }
         }
@@ -432,7 +439,7 @@ export class CellsSession {
      * later load: every essential cell that differs from its default. */
     saveState(): string | undefined {
         if (!this.doc) return undefined;
-        return this._loaded("save").saveState().state;
+        return this._loaded("save").snapshot().state;
     }
 
     /**
@@ -523,6 +530,22 @@ export class CellsSession {
         const bridge = this.bridge;
         if (!bridge) return null;
         return JSON.parse(bridge.core.variant_json());
+    }
+
+    /**
+     * The reader's style overrides changed (`null` for none): the loaded
+     * document draws with them at once, as `DoenetViewer`'s core takes its
+     * `setStyleOverrides`, and every later load does too. The updates are
+     * an action's.
+     */
+    setStyleOverrides(overrides: ReaderStyleOverrides | null): ActionResponse {
+        this._styleOverrides = overrides;
+        if (!this.doc) return { payload: {} };
+        const result = this._loaded(
+            "set the style overrides",
+        ).setStyleOverrides(overrides);
+        this._throwIfFailed(result, { load: false });
+        return actionResponse(result);
     }
 
     /** Submit every answer, one tick each. */

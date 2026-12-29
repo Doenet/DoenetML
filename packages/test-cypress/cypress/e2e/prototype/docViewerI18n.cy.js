@@ -386,8 +386,8 @@ describe("Prototype Translation Tests", { tags: ["@group3"] }, function () {
         }
 
         knownFailure(
-            "#2930",
-            "the cells core refuses a nested <document> (CORE-REQUESTS row 54)",
+            "#4057",
+            "the cells core refuses a nested <document> whose lang differs from its parent's, a decided divergence (CORE-REQUESTS row 54)",
             "labels a nested document with its own language",
             () => {
                 render({ doenetML: nested("es") });

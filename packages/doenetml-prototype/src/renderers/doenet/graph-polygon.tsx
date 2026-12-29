@@ -28,6 +28,10 @@ type PolygonData = {
             /** Whether a drag may move one vertex; true when a core does not
              * say. */
             verticesDraggable?: boolean;
+            /** The vertices a drag may move on their own, by index: a rigid
+             * shape's or a regular polygon's one handle (vertex 0). Every
+             * vertex when a core does not say. */
+            vertexIndicesDraggable?: number[];
             /** Its inside shaded. */
             filled?: boolean;
         };
@@ -183,9 +187,17 @@ function Shape({
                 setFixed(border, !draggable);
             }
             const verticesMove = verticesDraggable !== false && !held;
-            for (const v of vertices) {
-                setVisible(v, verticesMove);
-            }
+            // Only the vertices the core lets move have a handle, as
+            // DoenetViewer's (#2981): a rigid polygon is turned by its
+            // vertex 0 alone.
+            const movable = props.vertexIndicesDraggable;
+            vertices.forEach((v, i) =>
+                setVisible(
+                    v,
+                    verticesMove &&
+                        (!Array.isArray(movable) || movable.includes(i)),
+                ),
+            );
             if (verticesMove) {
                 attachVertexHandlers();
             }

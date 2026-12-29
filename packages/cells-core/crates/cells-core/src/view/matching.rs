@@ -285,7 +285,9 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("numAttemptsLeft".into(), left.into());
     // Colored only where correctness is shown and colored
     // (answer.color-correctness).
-    let color = r.bool(c, "showCorrectness") && r.bool(c, "colorCorrectness");
+    let show = r.bool(c, "showCorrectness");
+    let color = show && r.bool(c, "colorCorrectness");
+    out.insert("showCorrectness".into(), show.into());
     out.insert("colorCorrectness".into(), color.into());
     out.insert("fixed".into(), false.into());
     out.insert("hidden".into(), false.into());

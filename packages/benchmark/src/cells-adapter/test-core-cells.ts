@@ -103,8 +103,7 @@ export async function createTestCoreCells({
                     source: doenetML,
                     variantIndex: requestedVariantIndex,
                 });
-                const restored =
-                    loaded.ok && reading.loadState(doc.saveState());
+                const restored = loaded.ok && reading.restore(doc.snapshot());
                 if (!restored || !restored.ok) {
                     throw new CellsCoreGap(`${name}: not restored to read`);
                 }
@@ -122,10 +121,10 @@ export async function createTestCoreCells({
                 reading.dispose();
             }
         },
-        /** How many error elements the flat DAST holds. */
+        /** How many error elements the tree holds. */
         errorElements(): number {
-            return Object.values(doc.getFlatDast().elements).filter(
-                (e) => e.type === "error",
+            return Object.values(doc.getTree().elements).filter(
+                (e) => e.kind === "error",
             ).length;
         },
         /** The saved state the worker reports to its host. */

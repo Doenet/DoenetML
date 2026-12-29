@@ -694,112 +694,86 @@ describe("Prototype Video Tag Tests", { tags: ["@group3"] }, function () {
         cy.get("#duration").should("have.text", String(duration));
     }
 
-    knownFailure(
-        "#2934",
-        "a video has no state, time, duration, secondsWatched or segmentsWatched props (CORE-REQUESTS row 66)",
-        "moving a cued youtube video cues it at the new time rather than seeking it",
-        () => {
-            visitWithFakeYouTube({ duration: 300 });
+    it("moving a cued youtube video cues it at the new time rather than seeking it", () => {
+        visitWithFakeYouTube({ duration: 300 });
 
-            cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
-                force: true,
-            });
-            cy.get("#time").should("have.text", "60");
+        cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
+            force: true,
+        });
+        cy.get("#time").should("have.text", "60");
 
-            cy.window().then((win) => {
-                expect(win.fakeYouTubeCalls).to.deep.eq([
-                    [
-                        "cueVideoById",
-                        { videoId: "tJ4ypc5L6uU", startSeconds: 60 },
-                    ],
-                ]);
-            });
-        },
-    );
+        cy.window().then((win) => {
+            expect(win.fakeYouTubeCalls).to.deep.eq([
+                ["cueVideoById", { videoId: "tJ4ypc5L6uU", startSeconds: 60 }],
+            ]);
+        });
+    });
 
-    knownFailure(
-        "#2934",
-        "a video has no state, time, duration, secondsWatched or segmentsWatched props (CORE-REQUESTS row 66)",
-        "moving a cued youtube video that was asked to play seeks it rather than cueing it",
-        () => {
-            visitWithFakeYouTube({ duration: 300 });
+    it("moving a cued youtube video that was asked to play seeks it rather than cueing it", () => {
+        visitWithFakeYouTube({ duration: 300 });
 
-            cy.get("#playAction").click();
-            cy.window().should((win) => {
-                expect(win.fakeYouTubeCalls).to.deep.eq([["playVideo"]]);
-            });
+        cy.get("#playAction").click();
+        cy.window().should((win) => {
+            expect(win.fakeYouTubeCalls).to.deep.eq([["playVideo"]]);
+        });
 
-            cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
-                force: true,
-            });
-            cy.get("#time").should("have.text", "60");
+        cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
+            force: true,
+        });
+        cy.get("#time").should("have.text", "60");
 
-            // Cueing here would cancel the play that was just requested.
-            cy.window().then((win) => {
-                expect(win.fakeYouTubeCalls).to.deep.eq([
-                    ["playVideo"],
-                    ["seekTo", 60],
-                ]);
-            });
-        },
-    );
+        // Cueing here would cancel the play that was just requested.
+        cy.window().then((win) => {
+            expect(win.fakeYouTubeCalls).to.deep.eq([
+                ["playVideo"],
+                ["seekTo", 60],
+            ]);
+        });
+    });
 
-    knownFailure(
-        "#2934",
-        "a video has no state, time, duration, secondsWatched or segmentsWatched props (CORE-REQUESTS row 66)",
-        "a youtube player that reports no duration yet does not reset the time",
-        () => {
-            visitWithFakeYouTube({ duration: 0 });
+    it("a youtube player that reports no duration yet does not reset the time", () => {
+        visitWithFakeYouTube({ duration: 0 });
 
-            cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
-                force: true,
-            });
-            cy.get("#time").should("have.text", "60");
+        cy.get("#mi textarea").type("{end}{backspace}60{enter}", {
+            force: true,
+        });
+        cy.get("#time").should("have.text", "60");
 
-            cy.window().then((win) => {
-                expect(win.fakeYouTubeCalls).to.deep.eq([
-                    [
-                        "cueVideoById",
-                        { videoId: "tJ4ypc5L6uU", startSeconds: 60 },
-                    ],
-                ]);
-            });
-        },
-    );
+        cy.window().then((win) => {
+            expect(win.fakeYouTubeCalls).to.deep.eq([
+                ["cueVideoById", { videoId: "tJ4ypc5L6uU", startSeconds: 60 }],
+            ]);
+        });
+    });
 
-    knownFailure(
-        "#2934",
-        "a video has no state, time, duration, secondsWatched or segmentsWatched props (CORE-REQUESTS row 66)",
-        "a youtube player that reports playing right after paused (a seek) is not paused",
-        () => {
-            visitWithFakeYouTube({ duration: 300 });
-            cy.get("#state").should("have.text", "stopped");
+    it("a youtube player that reports playing right after paused (a seek) is not paused", () => {
+        visitWithFakeYouTube({ duration: 300 });
+        cy.get("#state").should("have.text", "stopped");
 
-            const PLAYING = 1;
-            const PAUSED = 2;
-            cy.window().then((win) => {
-                win.fakeYouTube.events.onStateChange({ data: PLAYING });
-            });
-            cy.get("#state").should("have.text", "playing");
+        const PLAYING = 1;
+        const PAUSED = 2;
+        cy.window().then((win) => {
+            win.fakeYouTube.events.onStateChange({ data: PLAYING });
+        });
+        cy.get("#state").should("have.text", "playing");
 
-            // A seek within what is loaded: PAUSED, then PLAYING at once. The
-            // pause is not settled before playing resumes, so it is no pause.
-            cy.window().then((win) => {
-                win.fakeYouTube.player.currentTime = 5;
-                win.fakeYouTube.events.onStateChange({ data: PAUSED });
-                win.fakeYouTube.events.onStateChange({ data: PLAYING });
-            });
-            // Longer than the 250 ms a pause waits to be settled.
-            cy.wait(600);
-            cy.get("#state").should("have.text", "playing");
+        // A seek within what is loaded: PAUSED, then PLAYING at once. The
+        // pause is not settled before playing resumes, so it is no pause.
+        cy.window().then((win) => {
+            win.fakeYouTube.player.currentTime = 5;
+            win.fakeYouTube.events.onStateChange({ data: PAUSED });
+            win.fakeYouTube.events.onStateChange({ data: PLAYING });
+        });
+        // Longer than the 250 ms a pause waits to be settled.
+        cy.wait(600);
+        cy.get("#state").should("have.text", "playing");
 
-            // A pause that is not followed by playing is recorded.
-            cy.window().then((win) => {
-                win.fakeYouTube.events.onStateChange({ data: PAUSED });
-            });
-            cy.get("#state").should("have.text", "stopped");
-        },
-    );
+        // A pause that is not followed by playing is recorded.
+        cy.window().then((win) => {
+            win.fakeYouTube.events.onStateChange({ data: PAUSED });
+        });
+        cy.get("#state").should("have.text", "stopped");
+    });
 
     it("with description", () => {
         cy.window().then(async (win) => {

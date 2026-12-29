@@ -26,6 +26,10 @@ pub(crate) struct Watch {
     /// Its `numSubmissions`, `credit` and `creditLive`: a tick that counts
     /// a submission records the credit it then earns (#3009).
     store: Option<(CellIdx, CellIdx, CellIdx)>,
+    /// Its awards' `fractionSatisfied`, `creditAchieved` and `awarded`,
+    /// each with what a submission now would leave it: recorded with the
+    /// credit (tags/answer.md).
+    award_stores: Vec<(CellIdx, CellIdx)>,
     /// Its responses, each its live cell, the copy a submit took and
     /// whether it is a choice's place, where its credit reads one of them
     /// only through whether anything was entered; else none.
@@ -49,8 +53,8 @@ impl Document {
     }
 
     /// The essential cells of each input that has an edit being typed in
-    /// it (`immediateEdit`), each with that edit's cell, sorted by the
-    /// first: what an answer's credit may read of the input (its value, a
+    /// it (`immediateEdit`), each with that edit's cell and the LaTeX
+    /// typed (`typedLatex`), sorted by the first: what an answer's credit may read of the input (its value, a
     /// math input's expression).
     fn edits(&self) -> Vec<(CellIdx, CellIdx)> {
         let essentials = self.essentials();
@@ -64,12 +68,22 @@ impl Document {
             if !essentials.contains(&edit.index()) {
                 continue;
             }
-            out.extend(
-                cells
-                    .iter()
-                    .filter(|&&cell| cell != edit && essentials.contains(&cell.index()))
-                    .map(|&cell| (cell, edit)),
-            );
+            // The LaTeX typed too: any change to it, though it parses to
+            // what was submitted (`x+y\ ` after `x+y`), makes the answer
+            // not just submitted, as the current core does (CORE-REQUESTS
+            // row 41, #5165).
+            let typed = ty
+                .prop_index("typedLatex")
+                .and_then(|pi| cells.get(pi))
+                .copied()
+                .filter(|t| essentials.contains(&t.index()));
+            for &cell in cells {
+                if cell == edit || Some(cell) == typed || !essentials.contains(&cell.index()) {
+                    continue;
+                }
+                out.push((cell, edit));
+                out.extend(typed.map(|t| (cell, t)));
+            }
         }
         out.order();
         out
@@ -194,9 +208,12 @@ impl Document {
         // `immediateValue` with what was submitted does.
         let typed: Vec<CellIdx> = out
             .iter()
-            .filter_map(|v| {
-                let at = edits.binary_search_by_key(v, |&(value, _)| value).ok()?;
-                Some(edits[at].1)
+            .flat_map(|v| {
+                let at = edits.partition_point(|&(value, _)| value < *v);
+                edits[at..]
+                    .iter()
+                    .take_while(|&&(value, _)| value == *v)
+                    .map(|&(_, e)| e)
             })
             .collect();
         out.extend(typed);
@@ -206,11 +223,13 @@ impl Document {
             (Some(n), Some(l)) => Some((cells[n], cells[credit], cells[l])),
             _ => None,
         };
+        let award_stores = self.award_stores(c);
         Some(Watch {
             comp: c,
             just,
             cells: out,
             store,
+            award_stores,
             entered,
             read,
             reads: seen.iter().filter(|&&s| s).count(),
@@ -292,6 +311,45 @@ impl Document {
         writes.extend(clears);
     }
 
+    /// The awards of answer `c`, among its descendants short of another
+    /// answer: each recorded prop's cell and its live `…IfSubmit` one.
+    fn award_stores(&self, c: CompIdx) -> Vec<(CellIdx, CellIdx)> {
+        const RECORDED: [(&str, &str); 3] = [
+            ("fractionSatisfied", "fractionSatisfiedIfSubmit"),
+            ("creditAchieved", "creditAchievedIfSubmit"),
+            ("awarded", "awardedIfSubmit"),
+        ];
+        let mut out = Vec::new();
+        let mut todo: Vec<CompIdx> = self
+            .children(c)
+            .filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+            .collect();
+        while let Some(k) = todo.pop() {
+            let ty = self.component_type(k);
+            if ty.def().submit.is_some() {
+                continue;
+            }
+            if ty.plays(crate::components::Role::Award) {
+                let cells = self.comp_cells(k);
+                for (kept, live) in RECORDED {
+                    if let (Some(a), Some(b)) = (ty.prop_index(kept), ty.prop_index(live))
+                        && self.is_essential(cells[a])
+                    {
+                        out.push((cells[a], cells[b]));
+                    }
+                }
+            }
+            todo.extend(self.children(k).filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            }));
+        }
+        out
+    }
+
     /// Note, in the session, which answers were just submitted before the
     /// rebuild about to be made and which the tick, having changed
     /// `changed`, submits: a rebuild numbers the cells anew, and
@@ -363,6 +421,15 @@ impl Document {
                     cell: credit,
                     value,
                 });
+            }
+            if submitted {
+                for &(kept, live) in &w.award_stores {
+                    let value = self.cells[live.index()];
+                    let value = if value.is_nan() { 0.0 } else { value };
+                    if self.cells[kept.index()] != value {
+                        out.push(crate::Request { cell: kept, value });
+                    }
+                }
             }
         }
         out

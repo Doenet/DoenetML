@@ -1272,6 +1272,9 @@ fn check_sequence(
         let writes = |name| !node.is_none() && c.dast.attr_peek(node, name).is_some();
         let name = match name {
             "to" if !writes("to") && writes("length") => "length",
+            // A `from` or `step` not written, worked out from the length
+            // and the others: those written are each refused (#3896).
+            "from" | "step" if !writes(name) && writes("length") => continue,
             name => name,
         };
         if let Err(e) = constant_param(k, c, tag, node, name, n)

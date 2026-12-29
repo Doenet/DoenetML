@@ -64,6 +64,28 @@ impl<'a> Rows<'a> {
         self.whole.settled().extend_as_content.contains(&(t, e))
     }
 
+    /// The collect `e`, written as a copy or an extend of another with no
+    /// The group of one element `e` of template `t` extends or copies,
+    /// read as its one component, as outlining settled it.
+    pub(super) fn group_of_one_extend(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.whole
+            .settled()
+            .group_of_one_extends
+            .get(&(t, e))
+            .copied()
+    }
+
+    /// What list `e` of template `t`, reading what its `extend` or `copy`
+    /// names as its content, reads, as outlining settled it.
+    pub(super) fn content_extend(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.whole.settled().content_extends.get(&(t, e)).copied()
+    }
+
+    /// `componentType`, collects as (#4755), as outlining settled it.
+    pub(super) fn collect_copy_of(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.whole.settled().collect_copies.get(&(t, e)).copied()
+    }
+
     /// Whether the item of the repeat whose body is `sub` is a record
     /// (CHOICES-1.5), as outlining settled it.
     pub(super) fn item_is_record(&self, sub: TemplateId) -> bool {
@@ -130,8 +152,9 @@ impl<'a> Rows<'a> {
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-    ) -> Vec<(ElemId, AttrId)> {
-        self.whole.held_module_attrs(ar, t, e)
+        written: Option<NodeId>,
+    ) -> Vec<(TemplateId, ElemId, AttrId)> {
+        self.whole.held_module_attrs(ar, t, e, written)
     }
 
     /// The row of element `e` of template `t`, the element being planned.

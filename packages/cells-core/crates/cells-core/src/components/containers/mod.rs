@@ -38,6 +38,7 @@ pub(crate) mod tabular;
 pub(crate) use tabular::row;
 pub(crate) mod markup;
 pub(crate) mod media;
+pub(crate) mod prefigure_formula;
 pub(crate) mod reference;
 pub mod section;
 pub(crate) mod side_by_side;
@@ -545,8 +546,12 @@ pub(crate) mod notation;
 pub(crate) use equation::{math_row, numbered_display_math, numbered_equation};
 
 containers! {
-    /// `<stack>`: its children one above the other.
-    stack: ["stack"];
+    /// `<stack>`: its children one above the other. It forwards a list
+    /// item's lead to its first child that renders, as a `<div>` does
+    /// (the current core's pass-through, CORE-REQUESTS row 251).
+    stack: ["stack"] {
+        list_item: Wrapper,
+    };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
     /// graph's curves appear.

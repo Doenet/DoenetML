@@ -126,7 +126,10 @@ export type MessageKey =
     | "accessibility-heading-level-2"
     | "something-went-wrong"
     | "renderer-load-failed"
+    | "renderer-failed"
+    | "renderer-failed-unshowable"
     | "core-start-failed"
+    | "document-load-failed"
     | "core-start-failed-busy"
     | "core-start-failed-retry"
     | "core-start-failed-busy-retry"
@@ -486,12 +489,17 @@ export type MessageKey =
     | "string-not-valid-component-to-arrange"
     | "invalid-type-defaulting-to-number"
     | "invalid-variable-value"
+    | "function-variables-from-input"
     | "variant-index-must-be-number"
     | "variant-index-must-be-integer"
     | "variant-name-unknown"
     | "variant-control-reference"
     | "variant-name-repeated"
     | "variants-all-excluded"
+    | "variant-num-variants-limited"
+    | "variant-names-unused"
+    | "variant-seeds-no-effect"
+    | "variant-seeds-too-few"
     | "variant-control-made-from"
     | "reference-to-variant-control"
     | "side-by-side-absolute-widths"
@@ -711,6 +719,7 @@ export type MessageKey =
     | "type-change-property-not-one-value"
     | "type-change-value-not-convertible"
     | "attribute-empty"
+    | "attribute-empty-ignored"
     | "attribute-not-a-number"
     | "children-invalid-attribute-format"
     | "children-invalid"
@@ -889,6 +898,7 @@ export type MessageKey =
     | "select-from-sequence-coprime-ignored-for-one"
     | "circle-through-points-in-a-line"
     | "line-through-one-point-twice"
+    | "parabola-through-points-above-one-another"
     | "cobweb-polyline-point-invalid"
     | "label-labels-nothing"
     | "ref-no-text"
@@ -896,6 +906,7 @@ export type MessageKey =
     | "style-definitions-not-needed"
     | "cells-limit-reached"
     | "reference-goes-too-far"
+    | "reference-evaluates-nothing"
     | "reference-entry-by-made-name"
     | "reference-renamed-property"
     | "reference-has-no-value"
@@ -1156,7 +1167,10 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "accessibility-heading-level-2",
     "something-went-wrong",
     "renderer-load-failed",
+    "renderer-failed",
+    "renderer-failed-unshowable",
     "core-start-failed",
+    "document-load-failed",
     "core-start-failed-busy",
     "core-start-failed-retry",
     "core-start-failed-busy-retry",
@@ -1516,12 +1530,17 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "string-not-valid-component-to-arrange",
     "invalid-type-defaulting-to-number",
     "invalid-variable-value",
+    "function-variables-from-input",
     "variant-index-must-be-number",
     "variant-index-must-be-integer",
     "variant-name-unknown",
     "variant-control-reference",
     "variant-name-repeated",
     "variants-all-excluded",
+    "variant-num-variants-limited",
+    "variant-names-unused",
+    "variant-seeds-no-effect",
+    "variant-seeds-too-few",
     "variant-control-made-from",
     "reference-to-variant-control",
     "side-by-side-absolute-widths",
@@ -1741,6 +1760,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "type-change-property-not-one-value",
     "type-change-value-not-convertible",
     "attribute-empty",
+    "attribute-empty-ignored",
     "attribute-not-a-number",
     "children-invalid-attribute-format",
     "children-invalid",
@@ -1919,6 +1939,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "select-from-sequence-coprime-ignored-for-one",
     "circle-through-points-in-a-line",
     "line-through-one-point-twice",
+    "parabola-through-points-above-one-another",
     "cobweb-polyline-point-invalid",
     "label-labels-nothing",
     "ref-no-text",
@@ -1926,6 +1947,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "style-definitions-not-needed",
     "cells-limit-reached",
     "reference-goes-too-far",
+    "reference-evaluates-nothing",
     "reference-entry-by-made-name",
     "reference-renamed-property",
     "reference-has-no-value",

@@ -392,5 +392,45 @@ describe(
                 ).to.equal(KEYBOARD_MAX_WIDTH_PX.fine);
             });
         });
+
+        it("lets a math answer be entered and submitted on a phone with the virtual keyboard (#2928)", () => {
+            // A phone held upright, its primary pointer coarse, as a
+            // fingertip's.
+            cy.viewport(375, 667);
+            emulateTouchDevice(true);
+            cy.get("#testRunner_toggleControls").should("exist");
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `<p><answer name="a"><mathInput name="mi" /><award><math>12</math></award></answer></p>
+<p>Credit: <number extend="$a.creditAchieved" name="c" /></p>`,
+                    },
+                    "*",
+                );
+            });
+            cy.get("#c").should("have.text", "0");
+            cy.window().should((win) => {
+                expect(win.matchMedia("(pointer: coarse)").matches).to.equal(
+                    true,
+                );
+            });
+
+            // The math input's focus opens the tray, in place of the
+            // phone's own keyboard. (Its keys are pressed as clicks, as in
+            // mathInputUiTag: a tap sent through the devtools protocol
+            // reaches the tray's close button but not its keys, in
+            // DoenetViewer as in the prototype.)
+            cy.get("#mi textarea").focus();
+            cy.get("#virtual-keyboard-tray.open").should("exist");
+            cy.get("#virtual-keyboard-tray .key-1").click({ force: true });
+            cy.get("#virtual-keyboard-tray .key-2").click({ force: true });
+            cy.get("#mi .mq-editable-field").should("contain.text", "12");
+            cy.focused().should("match", "#mi textarea");
+
+            // Enter on the tray submits the answer, as a physical one does.
+            cy.get("#virtual-keyboard-tray .key-enter").click({ force: true });
+            cy.get("#c").should("have.text", "1");
+        });
     },
 );

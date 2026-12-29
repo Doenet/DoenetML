@@ -255,6 +255,9 @@ pub struct Dast {
 struct Rare {
     /// The parser's error nodes, by node ([`ParseError`]).
     parse_errors: Vec<ParseError>,
+    /// The `<evaluate>`s a function macro written with no parentheses
+    /// (`$$s`) stands for, in node order ([`Dast::is_bare_call`]).
+    bare_calls: Vec<NodeId>,
     /// The elements another document gave, each with that document's
     /// index in the parser's `sources` (1 or more), in node order: content
     /// an external reference loaded (`copy="doenet:…"`, NAMES-1.6). Empty
@@ -294,6 +297,9 @@ struct Rare {
     /// The `<boolean>`s made of boolean attributes written as expressions
     /// ([`Dast::write_conditions`]), each with its element, in node order.
     conditions: Vec<(NodeId, NodeId)>,
+    /// The `true` texts given to the attributes written with no value
+    /// ([`Dast::write_bare_true`]), in node order.
+    bare_true: Vec<NodeId>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -468,6 +474,9 @@ impl Dast {
         }
         for &(n, s) in self.contents() {
             h = words(h, [n.index() as u32, s.index() as u32].into_iter());
+        }
+        if let Some(r) = &self.rare {
+            h = words(h, r.bare_calls.iter().map(|n| n.index() as u32));
         }
         // What the parser's error nodes say is part of the source.
         for e in self.parse_errors() {
@@ -920,6 +929,35 @@ impl Dast {
         (self.attr_children(function) == [n] && read.first()?.index() < n.index()).then_some(read)
     }
 
+    /// Whether element `n` is the `<evaluate>` a function macro written
+    /// with no parentheses stands for (`$$s`, not `$$s(2)` nor `$$s()`):
+    /// one that evaluates nothing (#5118). The binary wire format doesn't
+    /// carry it: the encoder refuses such a DAST, as one with a parser
+    /// error, for JSON to be sent.
+    pub(crate) fn is_bare_call(&self, n: NodeId) -> bool {
+        self.rare
+            .as_ref()
+            .is_some_and(|r| r.bare_calls.binary_search(&n).is_ok())
+    }
+
+    /// Whether macro `m` is the function of a function macro written with
+    /// no parentheses (`$$s`, [`Dast::is_bare_call`]): it names nothing,
+    /// as its `<evaluate>` is the error.
+    pub(crate) fn is_bare_call_function(&self, m: NodeId) -> bool {
+        if self.rare.as_ref().is_none_or(|r| r.bare_calls.is_empty()) {
+            return false;
+        }
+        (m.index() + 1..self.len())
+            .map(NodeId::from_index)
+            .find(|&k| self.kind(k) != NodeKind::Text)
+            .is_some_and(|e| {
+                self.is_bare_call(e)
+                    && self
+                        .attr_peek(e, "function")
+                        .is_some_and(|a| self.attr_children(a) == [m])
+            })
+    }
+
     /// Whether node `n` is the function of a function macro (`$$f(2)`).
     pub(crate) fn is_function_macro(&self, n: NodeId) -> bool {
         self.kind(n) == NodeKind::Macro && self.function_macro_input(n).is_some()
@@ -1021,6 +1059,7 @@ impl Dast {
     /// What every loader does once the tree is built: takes out the
     /// attributes the core reads as not written.
     pub(crate) fn settle_attributes(&mut self) {
+        self.write_bare_true();
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
         self.take_out_negative_styles();
@@ -1028,6 +1067,50 @@ impl Dast {
         self.round_counts();
         self.gather_table_rows();
         self.write_conditions(crate::components::attr_is_flag);
+    }
+
+    /// Each attribute written with no value (`hide`, not `hide=""`) is
+    /// that attribute written `"true"`, whatever its type (ATTRIBUTES-1.1,
+    /// #5065): a text attribute is the text `true`, and one that reads a
+    /// number doesn't take it, an error at it. Not a name or a reference,
+    /// whose own readers judge one written with nothing, nor the parser's
+    /// bookkeeping.
+    fn write_bare_true(&mut self) {
+        let names = ["name", "extend", "copy", "copyWithState"];
+        let found: Vec<AttrId> = NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .flat_map(|n| self.attrs(n))
+            .filter(|&a| {
+                let name = self.attr_name(a);
+                self.attr_children(a).is_empty()
+                    && !is_bookkeeping(name)
+                    && !names.iter().any(|n| n.eq_ignore_ascii_case(name))
+            })
+            .collect();
+        if found.is_empty() {
+            return;
+        }
+        let mut w = DastWriter::resume(std::mem::take(self));
+        let word = w.intern("true");
+        let mut made = Vec::with_capacity(found.len());
+        for a in found {
+            let text = w.leaf(NodeKind::Text, word);
+            let d = &mut w.dast;
+            d.attr_c_start[a.index()] = d.children.len() as u32;
+            d.attr_c_count[a.index()] = 1;
+            d.children.push(text);
+            made.push(text);
+        }
+        *self = w.dast;
+        self.rare_mut().bare_true = made;
+    }
+
+    /// Whether text node `n` is the `true` given to an attribute written
+    /// with no value ([`Dast::write_bare_true`]).
+    pub(crate) fn is_bare_true(&self, n: NodeId) -> bool {
+        self.rare
+            .as_ref()
+            .is_some_and(|r| r.bare_true.binary_search(&n).is_ok())
     }
 
     /// Takes out a `styleNumber` written below 0 on what a style styles: an
@@ -1462,6 +1545,10 @@ pub(crate) struct DastWriter {
     /// order: read from JSON alone, to slice an element's content from
     /// ([`DastWriter::slice_contents`]).
     spans: Vec<(NodeId, Span)>,
+    /// How many references' indices the reader is inside: a function
+    /// macro written there with no parentheses, `$hex[$$k]`, is the value
+    /// of `k`, not a bare call ([`DastWriter::bare_call`]).
+    pub(crate) in_index: u32,
 }
 
 /// A node's place in the source document it came from: its start and end
@@ -1500,6 +1587,7 @@ impl DastWriter {
             },
             intern: HashMap::default(),
             spans: Vec::new(),
+            in_index: 0,
         };
         let empty = w.intern("");
         w.push_node(NodeKind::Element, empty);
@@ -1577,6 +1665,7 @@ impl DastWriter {
             dast,
             intern,
             spans: Vec::new(),
+            in_index: 0,
         }
     }
 

@@ -2926,13 +2926,15 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<point name=\"P\" x=\"3\">$ml[$i]</point>"'
             - 'after step 1 (typeMath): no info at "<point name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</point>"'
     cells:
-        ref: "#4608, #4853"
-        reason: "no info at the tag; y is blank, not 0"
+        ref: "#4608"
+        reason: "no info at load for a list's entry an input picks, which may be one coordinate"
         fails:
-            - 'after the load: p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'no info at "<point name=\"P\" x=\"3\">$ml[$i]</point>"'
-            - 'no info at "<point name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</point>"'
+            - "after the load: no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
+            - "after the load: no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
+            - "after step 1 (typeMath): no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
+            - "after step 1 (typeMath): no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
+            - "after step 2 (typeMath): no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
+            - "after step 2 (typeMath): no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
 ```
 
 ```yaml case
@@ -2967,14 +2969,6 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<point name=\"P\" x=\"3\">$m</point>"'
             - 'after step 1 (typeMath): no info at "<point name=\"Z\" x=\"3\" z=\"7\">$m</point>"'
-    cells:
-        ref: "#4608, #4853"
-        reason: "no info at the tag; y is blank, not 0"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'no info at "<point name=\"P\" x=\"3\">$m</point>"'
-            - 'no info at "<point name=\"Z\" x=\"3\" z=\"7\">$m</point>"'
 ```
 
 ```yaml case
@@ -3014,13 +3008,15 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<vector name=\"P\" x=\"3\">$ml[$i]</vector>"'
             - 'after step 1 (typeMath): no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</vector>"'
     cells:
-        ref: "#4608, #4853"
-        reason: "no info at the tag; y is blank, not 0"
+        ref: "#4608"
+        reason: "no info at load for a list's entry an input picks, which may be one coordinate"
         fails:
-            - 'after the load: p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'no info at "<vector name=\"P\" x=\"3\">$ml[$i]</vector>"'
-            - 'no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</vector>"'
+            - "after the load: no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
+            - "after the load: no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
+            - "after step 1 (typeMath): no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
+            - "after step 1 (typeMath): no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
+            - "after step 2 (typeMath): no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
+            - "after step 2 (typeMath): no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
 ```
 
 ```yaml case
@@ -3056,13 +3052,11 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
             - 'after step 1 (typeMath): no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$m</vector>"'
     cells:
-        ref: "#4608, #4853"
-        reason: "no info at the tag; y is blank, not 0"
+        ref: "#4608"
+        reason: "a vector with x written reads a math input as two components, so it shows a blank y, not one component"
         fails:
-            - 'after the load: p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
-            - 'no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$m</vector>"'
+            - "after the load: p shows \"[( 3, ＿ )] [( 3, 0, 7 )]\", expected \"[3] [(3, 0, 7)]\""
+            - "after step 2 (typeMath): p shows \"[( 3, ＿ )] [( 3, 0, 7 )]\", expected \"[3] [(3, 0, 7)]\""
 ```
 
 ```yaml case
@@ -3115,19 +3109,6 @@ steps:
               - { level: warning, marks: '<vector name="a10" x="3">⟨5⟩</vector>', quotes: ["`x`"] }
               - { level: warning, marks: '<vector name="a12" x="1" y="2">⟨5,6⟩</vector>', quotes: ["`x`", "`y`"] }
               - { level: warning, marks: '<vector name="a14" x="3" z="7">5</vector>', quotes: ["`x`", "`z`"] }
-expectedFailures:
-    cells:
-        ref: "#4853"
-        reason: "the warning names only x where x and z give the coordinates"
-        fails:
-            - 'after the load: no warning at "<point name=\"a7\" x=\"3\" z=\"7\">5</point>" quoting ["`x`","`z`"]'
-            - 'after the load: no warning at "<vector name=\"a14\" x=\"3\" z=\"7\">5</vector>" quoting ["`x`","`z`"]'
-            - "after the load: unexpected warning doenet-w0202 at \"<point name=\\\"a7\\\" x=\\\"3\\\" z=\\\"7\\\">5</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
-            - "after the load: unexpected warning doenet-w0202 at \"<vector name=\\\"a14\\\" x=\\\"3\\\" z=\\\"7\\\">5</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
-            - 'after step 1 (reload): no warning at "<point name=\"a7\" x=\"3\" z=\"7\">5</point>" quoting ["`x`","`z`"]'
-            - 'after step 1 (reload): no warning at "<vector name=\"a14\" x=\"3\" z=\"7\">5</vector>" quoting ["`x`","`z`"]'
-            - "after step 1 (reload): unexpected warning doenet-w0202 at \"<point name=\\\"a7\\\" x=\\\"3\\\" z=\\\"7\\\">5</point>\": Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
-            - "after step 1 (reload): unexpected warning doenet-w0202 at \"<vector name=\\\"a14\\\" x=\\\"3\\\" z=\\\"7\\\">5</vector>\": Every coordinate the content of this `<vector>` would give is given by `x`, so its content isn't used. Remove the content or `x`."
 ```
 
 ## Values of different types

@@ -94,30 +94,40 @@ impl Dast {
         !self.choice_repeats().is_empty()
     }
 
-    /// Each element that holds repeats to write out, with its children.
+    /// Each element that holds repeats to write out, with its children:
+    /// a `<choiceInput>`'s of choices, and a `<parsons>`' of blocks, its
+    /// `<anyOrder>`s' too (#4925), as a problem has as many blocks as its
+    /// DoenetML gives when it loads.
     fn choice_repeats(&self) -> Vec<(NodeId, Vec<Kid>)> {
         let mut out = Vec::new();
         for n in NodeId::below(self.len()) {
-            if self.kind(n) == NodeKind::Element && self.str(n) == "choiceInput" {
-                self.repeats_in(n, &mut out);
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            match self.str(n) {
+                "choiceInput" => self.repeats_in(n, "choice", &mut out),
+                "parsons" => self.repeats_in(n, "block", &mut out),
+                _ => {}
             }
         }
         out
     }
 
-    fn repeats_in(&self, n: NodeId, out: &mut Vec<(NodeId, Vec<Kid>)>) {
+    fn repeats_in(&self, n: NodeId, tag: &str, out: &mut Vec<(NodeId, Vec<Kid>)>) {
         let mut kids = Vec::new();
-        if self.kids_in(n, self.str(n) == "choiceInput", &mut kids, out) {
+        let ungroup = matches!(self.str(n), "choiceInput" | "parsons");
+        if self.kids_in(n, tag, ungroup, &mut kids, out) {
             out.push((n, kids));
         }
     }
 
-    /// Adds what `n` holds to `kids`: a repeat written out and, where
-    /// `ungroup`, what a `<group>` holds in its place (PLACEMENT-1.2).
-    /// Whether there is one of either.
+    /// Adds what `n` holds to `kids`: a repeat of `<tag>`s written out
+    /// and, where `ungroup`, what a `<group>` holds in its place
+    /// (PLACEMENT-1.2). Whether there is one of either.
     fn kids_in(
         &self,
         n: NodeId,
+        tag: &str,
         ungroup: bool,
         kids: &mut Vec<Kid>,
         out: &mut Vec<(NodeId, Vec<Kid>)>,
@@ -127,13 +137,14 @@ impl Dast {
             if self.kind(k) == NodeKind::Element {
                 match self.str(k) {
                     "group" if ungroup && self.is_only_its_children(k) => {
-                        self.kids_in(k, true, kids, out);
+                        self.kids_in(k, tag, true, kids, out);
                         found = true;
                         continue;
                     }
-                    "shuffle" | "sort" | "group" => self.repeats_in(k, out),
+                    "shuffle" | "sort" | "group" if tag == "choice" => self.repeats_in(k, tag, out),
+                    "anyOrder" if tag == "block" => self.repeats_in(k, tag, out),
                     "repeat" | "repeatForSequence" => {
-                        if let Some(r) = self.unrolled(k, "choice") {
+                        if let Some(r) = self.unrolled(k, tag) {
                             found = true;
                             kids.push(Kid::Repeat(r));
                             continue;

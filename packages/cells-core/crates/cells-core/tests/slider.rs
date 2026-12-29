@@ -140,22 +140,23 @@ fn a_slider_in_a_graph_or_a_paragraph_is_a_warning_at_it() {
         cells_core::view::DisplayFlags::default(),
         std::collections::HashMap::new(),
     );
-    let json = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+    let json = serde_json::to_value(view.tree(&doc)).unwrap();
     let elements = json["elements"].as_object().unwrap();
     let id_of = |name: &str| {
         let c = doc.resolve_path(name).unwrap();
         elements
             .values()
-            .find(|e| e["data"]["id"] == serde_json::json!(c.index()))
-            .map(|e| e["data"]["id"].clone())
+            .find(|e| e["id"] == serde_json::json!(c.index()))
+            .map(|e| e["id"].clone())
     };
     let children = |name: &str| {
         let id = id_of(name).unwrap();
-        elements.values().find(|e| e["data"]["id"] == id).unwrap()["children"]
+        elements.values().find(|e| e["id"] == id).unwrap()["children"]
             .as_array()
             .unwrap()
             .iter()
-            .filter_map(|ch| ch.get("id").cloned())
+            .filter(|ch| ch.is_u64())
+            .cloned()
             .collect::<Vec<_>>()
     };
     assert!(!children("g").contains(&id_of("s").unwrap_or_default()));
@@ -336,4 +337,23 @@ fn a_slider_whose_values_are_not_written_has_no_items() {
             assert_eq!(codes, ["doenet-e0106"], "{sliders}: {read}");
         }
     }
+}
+
+/// A slider's `initialValue` that reads the slider itself, whole or by its
+/// value, is a cycle: an error at the reference, and the slider starts as
+/// with none; the rest renders (NAMES-1.7, #5175).
+#[test]
+fn an_initial_value_that_reads_the_slider_is_an_error() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<slider name="i" initialValue="$i.value"/><slider name="k" initialValue="$k+1"/>
+           <slider name="t" initialValue="$t"><number>1</number><number>5</number></slider><p name="end">end</p>"#,
+    )
+    .unwrap();
+    let cycles = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-e0005")
+        .count();
+    assert_eq!(cycles, 3, "{:?}", doc.diagnostics());
+    assert_eq!(doc.rendered_text(doc.resolve_path("end").unwrap()), "end");
 }

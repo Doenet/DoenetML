@@ -7,8 +7,8 @@ component! {
     /// how far its `<when>` holds (1 or 0, a fraction with `matchPartial`;
     /// whether its content equals the submitted response),
     /// `creditAchieved` is `credit` times that, and `awarded` whether the
-    /// last submission used it (`answer.awards-credited`). Planned with
-    /// its answer.
+    /// last submission used it (`answer.awards-credited`), each as the
+    /// last submission left it. Planned with its answer.
     tags: ["award"],
     flags: [owned],
     renders: Never,
@@ -21,9 +21,17 @@ component! {
         // Its credit as given or written, before it is held from 0 to 1:
         // named, so a write saves and reloads (#3758).
         writtenCredit: by_planner { private },
-        fractionSatisfied: by_planner,
-        creditAchieved: computed(OpSpec::Mul, [credit, fractionSatisfied]),
-        awarded: by_planner,
+        // What its last submission left, recorded as its answer's credit
+        // is (#3009): each of them its `…IfSubmit`, what a submission now
+        // would leave, once the submission's tick settled; nothing changes
+        // them until the next (answer.just-submitted, tags/answer.md). Kept
+        // as scores are, which the document reads at a submission.
+        fractionSatisfied: by_planner { written_by_action },
+        creditAchieved: by_planner { written_by_action },
+        awarded: by_planner { written_by_action },
+        fractionSatisfiedIfSubmit: by_planner { private, score },
+        creditAchievedIfSubmit: computed(OpSpec::Mul, [credit, fractionSatisfiedIfSubmit]) { private, score },
+        awardedIfSubmit: by_planner { private, score },
         // Its feedback (the structure-pages group): its `feedbackText`
         // as written; how many feedbacks it shows, those its
         // `feedbackCodes` name in the `<feedbackDefinition>`s around it

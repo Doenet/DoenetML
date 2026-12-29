@@ -6,6 +6,7 @@
 
 use super::walk::At;
 use super::*;
+use crate::order::InOrder;
 
 /// Stamping, rows: the entries of a list as components.
 impl<'c> Stamp<'c> {
@@ -81,6 +82,20 @@ impl<'c> Stamp<'c> {
     /// those.
     fn row_givers(&mut self, t: TemplateId, e: ElemId, gathered: bool) {
         let c = self.c;
+        // Not where an operand is what a collect gathers, not read yet.
+        let mut operands = (c.plans.templates[t.index()].plan(e).entry_elems)
+            .iter()
+            .filter_map(|(_, x)| match x {
+                EntryOf::Operand(p) => Some(*p),
+                _ => None,
+            })
+            .peekable();
+        if !gathered
+            && operands.peek().is_some()
+            && operands.all(|p| !c.plans.refs[p.index()].names_gathered())
+        {
+            self.operand_flags(t, e);
+        }
         let mut last = None;
         for &(k, x) in &c.plans.templates[t.index()].plan(e).entry_elems {
             let (EntryOf::StyleOf(p) | EntryOf::HiddenWith(p)) = x else {
@@ -115,6 +130,103 @@ impl<'c> Stamp<'c> {
             for pi in ty.row_settings() {
                 let (s, from) = (self.slot(row, pi), self.slot(of, pi));
                 self.set(s, Def::Alias(from));
+            }
+        }
+    }
+
+    /// The rows of list `e` of template `t` that orders its operands (a
+    /// `<sort>`): each made row's `fixed`, `fixLocation` and `draggable`
+    /// are the operand's its order puts there, as the build makes them
+    /// (`operand_flags` there).
+    fn operand_flags(&mut self, t: TemplateId, e: ElemId) {
+        let c = self.c;
+        let list = Comp::Elem(t, e);
+        let Some(rows) = self.elem_children.get(&(t, e)).cloned() else {
+            return;
+        };
+        let mut operands: Vec<(u32, RefId)> = (c.plans.templates[t.index()].plan(e).entry_elems)
+            .iter()
+            .filter_map(|&(k, x)| match x {
+                EntryOf::Operand(p) => Some((k, p)),
+                _ => None,
+            })
+            .collect();
+        operands.order_by_key(|&(k, _)| k);
+        let mut ops = Vec::with_capacity(operands.len());
+        for (_, p) in operands {
+            match self.resolve(p, t) {
+                (At::Comp(of), None, _) => ops.push(of),
+                (At::Comp(of), Some(rp), _) => {
+                    let plan = &c.plans.refs[p.index()];
+                    let j = match (&plan.entries[..], plan.then, rp.sel) {
+                        ([entry], None, PropSel::At(PropAt::List)) => entry.index.constant_value(),
+                        _ => None,
+                    };
+                    let Some(row) = j
+                        .and_then(|j| usize::try_from(j - 1).ok())
+                        .and_then(|j| self.children(of).get(j).copied())
+                    else {
+                        return;
+                    };
+                    ops.push(row);
+                }
+                _ => return,
+            }
+        }
+        let (shape, n) = (self.shape(list), self.n_public(list));
+        let Some(i) = shape.sequence_position("componentOrder") else {
+            return;
+        };
+        let order: Vec<usize> = shape.sequence_slots(n, i).collect();
+        if ops.is_empty() || rows.len() != order.len() || rows.len() != ops.len() {
+            return;
+        }
+        let ty = self.component_type(rows[0]);
+        // Made rows of one type alone, as the build's; an operand's flag by
+        // name.
+        if rows
+            .iter()
+            .any(|&r| self.component_type(r) != ty || matches!(r, Comp::Elem(..)))
+        {
+            return;
+        }
+        for name in ["fixed", "fixLocation", "draggable"] {
+            // Only where the source writes or names it, as a reference
+            // plans it (`Planning::flag_given`).
+            let given = self.c.dast.mentions_part(name) || self.c.dast.writes_attr(name);
+            let Some(pi) = ty.prop_index(name).filter(|_| given) else {
+                continue;
+            };
+            let Some(flags) = ops
+                .iter()
+                .map(|&of| {
+                    let pi = self.component_type(of).prop_index(name)?;
+                    self.has_port(of, pi).then(|| self.slot(of, pi))
+                })
+                .collect::<Option<Vec<GraphNode>>>()
+            else {
+                continue;
+            };
+            // Every operand's the same constant, the row's own too, as the
+            // build leaves it.
+            let constant = |g: &Self, s: GraphNode| match g.g.defs[s.index()] {
+                Def::Const(k) => Some(k),
+                _ => None,
+            };
+            let first = constant(self, flags[0]);
+            if first.is_some()
+                && flags.iter().all(|&f| constant(self, f) == first)
+                && rows
+                    .iter()
+                    .all(|&r| constant(self, self.slot(r, pi)) == first)
+            {
+                continue;
+            }
+            for (&row, &at) in rows.iter().zip(&order) {
+                let index = self.slot(list, at);
+                let chosen = self.choose_over(index, &[], &flags, &[], false, t);
+                let s = self.slot(row, pi);
+                self.set(s, Def::Alias(chosen));
             }
         }
     }

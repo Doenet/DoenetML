@@ -110,4 +110,7 @@ something-went-wrong = Algo salió mal.
 # Follows `error-heading` and a colon, so it begins in lower case, as in
 # English. The instruction is an infinitive, per the register note above.
 renderer-load-failed = no se pudo cargar un componente. Recargar la página.
+renderer-failed = No se pudo mostrar <{ $name }>: { $detail }
+renderer-failed-unshowable = un error que no se puede mostrar
 core-start-failed = No se pudo iniciar el visor del documento. Recargar la página.
+document-load-failed = No se pudo cargar el documento.

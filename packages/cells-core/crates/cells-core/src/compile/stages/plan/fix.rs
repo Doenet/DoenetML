@@ -163,7 +163,10 @@ impl<'a> Planning<'a> {
             again = true;
         }
         if again {
-            let hold = self.plan_holds(t, e, true)?;
+            let outer = self.holding_of.replace(of);
+            let hold = self.plan_holds(t, e, true);
+            self.holding_of = outer;
+            let hold = hold?;
             self.tables[t.index()].plans[e.index()].hold = hold;
         }
         Ok(())
@@ -277,6 +280,18 @@ impl<'a> Planning<'a> {
                 // and of what holds it (INHERITANCE-1.4): elsewhere it is
                 // not read, so the unread check refuses it (ADR 0021),
                 // and the flag is off.
+                // A graphical's holds nothing and takes nobody's: a value
+                // of its own a request sets where a reference names the
+                // flag (a bound input), held as the rest of it is (ADR
+                // 0122, addendum).
+                if k == DISABLED && component_type.disabled_holds_nothing() {
+                    self.tables[t.index()].plans[e.index()].props[pi] = if self.flags_named[k] {
+                        Source::given(0.0)
+                    } else {
+                        Source::constant(0.0)
+                    };
+                    continue;
+                }
                 // A type with a `disabled` of its own plans it itself.
                 if k == DISABLED
                     && (!component_type.takes_disabled() || !component_type.disabled_is_flag())
@@ -471,6 +486,7 @@ impl<'a> Planning<'a> {
                 && let Some(of_referent) =
                     self.referent_flag(t, p, name, row.component_type.is_graphical())?
             {
+                let of_referent = self.op_as_port(t, e, of_referent);
                 if is_constant(&own, 0.0) {
                     return Ok(of_referent);
                 }
@@ -521,6 +537,9 @@ impl<'a> Planning<'a> {
             // A copy (`copy="$P"`) takes what its source writes, nothing
             // from where the source sits (INHERITANCE-1.7): a point fixed
             // only by its graph gives a copy that drags.
+            // A copy of a prop is a new value, with no flag from its holder:
+            // only where it sits fixes it (#4994).
+            Some(p) if unlinked && self.names_a_prop(p) => None,
             Some(p) if unlinked => match self.written_flag(t, p, name)? {
                 Some(written) => written,
                 // What a tag generates is a value written in the copy's
@@ -532,13 +551,14 @@ impl<'a> Planning<'a> {
             Some(p) => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
             None => None,
         };
+        let of_referent = of_referent.map(|r| self.op_as_port(t, e, r));
         // A copy is a new component with a flag of its own (ATTRIBUTES-2.4):
         // what its source writes, a literal or a reference that stays live
         // (LISTS-1.4), else a value of its own, which a copy with state
         // starts at the source's.
         let of_referent = match (of_referent, referent) {
             (Some(Source::Flow(Flow::Alias(arg))), Some(p))
-                if copy.unlinked() && !self.referent_writes(t, p, name) =>
+                if copy.unlinked() && !self.copied_source_writes(t, p, name) =>
             {
                 Some(match copy {
                     CopyKind::CopyWithState => Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg))),
@@ -551,7 +571,7 @@ impl<'a> Planning<'a> {
         // is the copy's, ahead of its container's (INHERITANCE-1.7).
         let source_writes = !cloned
             && copy.unlinked()
-            && referent.is_some_and(|p| self.referent_writes(t, p, name));
+            && referent.is_some_and(|p| self.copied_source_writes(t, p, name));
         // A copy built whole from its referent has no value of its own for a
         // container's literal to start: a constant (#4557, #4746).
         let around = match around {
@@ -584,6 +604,36 @@ impl<'a> Planning<'a> {
                     && referent.is_some_and(|p| self.original_writes(t, p, name)) =>
             {
                 r
+            }
+            // One whose original is an extend is fixed while that
+            // extend's source is, whatever the copy writes
+            // (INHERITANCE-1.6, #4996).
+            (Some(c), Some(_)) if cloned && unlinked && k != DISABLED => {
+                match self.extended_source_flag(t, e, referent, name)? {
+                    Some(src) if !is_constant(&src, 0.0) => {
+                        if is_constant(&c, 0.0) || is_constant(&src, 1.0) {
+                            src
+                        } else if is_constant(&c, 1.0) {
+                            c
+                        } else {
+                            // A literal is a value of its own a change sets
+                            // (INHERITANCE-1.1), still under the source's.
+                            let ca = match c {
+                                Source::Leaf(Leaf::Given(_, _)) => {
+                                    Some(self.hidden_given_flag(t, e, name, c.clone()))
+                                }
+                                _ => as_arg(&c),
+                            };
+                            match (ca, as_arg(&src)) {
+                                (Some(ca), Some(sa)) => {
+                                    Source::Flow(Flow::op(OpSpec::Max, vec![ca, sa]))
+                                }
+                                _ => c,
+                            }
+                        }
+                    }
+                    _ => c,
+                }
             }
             (Some(c), Some(_)) if cloned && (unlinked || k == DISABLED) => c,
             (Some(_), Some(r)) if source_writes => r,
@@ -714,6 +764,18 @@ impl<'a> Planning<'a> {
     /// Element `e`'s own flag `name`, a given `source`, in a hidden port
     /// after its planned ones, saved as the attribute's given leaf is: the
     /// argument that reads it.
+    /// `source`, an operator, as a hidden port of element `e` after its
+    /// own, so that it is an argument a flag's [`OpSpec::Max`] can take;
+    /// any other source as it is.
+    fn op_as_port(&mut self, t: TemplateId, e: ElemId, source: Source) -> Source {
+        if !matches!(source, Source::Flow(Flow::Op(..))) {
+            return source;
+        }
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props.push(source);
+        Source::own(Port::table(plan.props.len() - 1))
+    }
+
     pub(super) fn hidden_given_flag(
         &mut self,
         t: TemplateId,
@@ -743,8 +805,19 @@ impl<'a> Planning<'a> {
         p: RefId,
         name: &'static str,
     ) -> Result<Option<Option<Source>>> {
+        self.written_flag_at(t, p, name, 0)
+    }
+
+    /// [`Self::written_flag`], `depth` extends deep.
+    fn written_flag_at(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+        depth: u32,
+    ) -> Result<Option<Option<Source>>> {
         let plan = &self.ar.refs[p.index()];
-        if plan.names_nothing() || names_a_flag(plan) || plan.hops != 0 {
+        if plan.names_nothing() || plan.names_a_flag() || plan.hops != 0 {
             return Ok(None);
         }
         let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
@@ -754,8 +827,21 @@ impl<'a> Planning<'a> {
             return Ok(None);
         }
         let row = self.rd.referent_row(rt, re);
-        if row.node == NodeId::NONE || row.extend.is_some() {
+        if row.node == NodeId::NONE {
             return Ok(None);
+        }
+        if let Some(q) = row.extend {
+            // An extend that writes none takes what its source writes
+            // (INHERITANCE-1.5), which a copy of it takes as written, not
+            // a change to it (COPIES-1.4, #5000).
+            let writes = self.rd.dast.attr_peek(row.node, name).is_some();
+            if writes || row.cloned || row.copy.unlinked() || depth >= 16 {
+                return Ok(None);
+            }
+            return Ok(match self.written_flag_at(rt, q, name, depth + 1)? {
+                Some(Some(flag)) => Some(Some(flag)),
+                _ => None,
+            });
         }
         let Some(attr) = self.rd.dast.attr(row.node, name) else {
             return Ok(Some(None));
@@ -787,7 +873,7 @@ impl<'a> Planning<'a> {
         graphical: bool,
     ) -> Result<Option<Source>> {
         let plan = &self.ar.refs[p.index()];
-        if plan.names_nothing() || names_a_flag(plan) {
+        if plan.names_nothing() || plan.names_a_flag() {
             return Ok(None);
         }
         // An extend of a prop (`extend="$m.value"`) holds the value, not
@@ -818,6 +904,41 @@ impl<'a> Planning<'a> {
         }
         flag.display = RefDisplay::Prop(Box::new(flag.display), name);
         let holder = self.ar.push_ref(flag);
+        // An entry of a list an author writes, by a literal index, that is
+        // a component written in it (`$ml[1]` of `<list><math
+        // fixed>a</math>…`): held as that component is, whatever its type
+        // (INHERITANCE-1.6, #3844).
+        if !of_prop
+            && self.flag_given(name)
+            && let Some((list, k)) = self.entry_by_literal(p)
+            && let Some(own) = self.written_entry_ref(t, list, k, 0)
+            && let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name)
+        {
+            self.ar.ref_mut(own).prop = Some(named);
+            return Ok(Some(Source::reference(own)));
+        }
+        // An entry of a sort or a shuffle by a literal index (`$s[1]`):
+        // held as the operand its order puts there is, which only the run
+        // decides, so its row's flag, which the build makes that operand's
+        // (INHERITANCE-1.6, #3844, #2982).
+        if !of_prop
+            && self.flag_given(name)
+            && let Some((list, k)) = self.entry_by_literal(p)
+            && let Some((lt, le)) = self.rd.static_target(&self.ar, t, list)
+            && (self.rd.own_row(lt, le).component_type)
+                .resolve_prop("componentOrder")
+                .is_some()
+            && self.rd.orders_single_operands(&mut self.ar, lt, le)
+            && let Some(prop) = (self.rd.sorted_rows_type(&mut self.ar, lt, le))
+                .and_then(|ty| RefProp::named(ty, name))
+        {
+            let mut row = self.ar.refs[list.index()].clone();
+            row.steps
+                .push(Step::Item(Collection::Items, IndexPlan::constant(k)));
+            row.prop = Some(prop);
+            row.display = RefDisplay::Prop(Box::new(row.display), name);
+            return Ok(Some(Source::reference(self.ar.push_ref(row))));
+        }
         // A collect's entry (`$cv[1]`) is a component of its own, held as
         // its source plans it, not as the collect is, for what a graph
         // draws as one a reader can't drag (#3292).
@@ -865,8 +986,36 @@ impl<'a> Planning<'a> {
                         self.rd.own_row(ht, he).component_type.gathers_components()
                     }))
         {
-            let mut own = whole;
+            let mut own = whole.clone();
             own.prop = None;
+            own.display = RefDisplay::Prop(Box::new(own.display), name);
+            let own = self.ar.push_ref(own);
+            if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
+                self.ar.ref_mut(own).prop = Some(named);
+                return Ok(Some(read_only_if(entry, Source::reference(own))));
+            }
+        }
+        // A prop of a component a collect gathers or a list holds
+        // (`<text extend="$c[1]"/>`, `<math extend="$pl[1]"/>`,
+        // `$pl[1].x`): held as that component is, not as the collect or
+        // the list is (INHERITANCE-1.6, #3844).
+        // Only where the source writes or names the flag somewhere: else
+        // every component's is its default, as the holder's is.
+        if of_prop
+            && self.flag_given(name)
+            && whole.steps.iter().any(|s| {
+                matches!(
+                    s,
+                    Step::Item(
+                        Collection::Gathered | Collection::Items | Collection::ListPoints,
+                        _
+                    )
+                )
+            })
+        {
+            let mut own = whole.clone();
+            own.prop = None;
+            own.then = None;
             own.display = RefDisplay::Prop(Box::new(own.display), name);
             let own = self.ar.push_ref(own);
             if let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, own, name) {
@@ -888,7 +1037,17 @@ impl<'a> Planning<'a> {
                 return Ok(Some(Source::constant(v)));
             }
         }
-        if of_prop {
+        // An extend of another type (`<number extend="$m"/>`) reads the
+        // source's value, but names the source: its flag is the source's,
+        // which a change through it reaches (ATTRIBUTES-2.4, #4997). An
+        // input's value is a property of the input: refused.
+        let names_source = of_prop
+            && whole.node != NodeId::NONE
+            && self.rd.dast.macro_path(whole.node).len() == 1
+            && (self.rd.static_target(&self.ar, t, holder))
+                .is_some_and(|(rt, re)| !self.rd.own_row(rt, re).component_type.is_input());
+        let written_prop = of_prop && !names_source;
+        if written_prop {
             // One a request may set (the source names it): what the
             // literals on the holder and around it give, as the load gives
             // it (INHERITANCE-1.5, 1.6), a constant no change through it
@@ -901,12 +1060,206 @@ impl<'a> Planning<'a> {
             return Ok(None);
         };
         self.ar.ref_mut(holder).prop = Some(named);
-        Ok(Some(Source::reference(holder)))
+        Ok(Some(read_only_if(
+            entry || item.is_some(),
+            Source::reference(holder),
+        )))
+    }
+
+    /// A reference to the component written as entry `k` (from 1) of the
+    /// list `holder` names ([`Self::written_entry`]), or of the list it
+    /// stands for: one that extends a list and writes no content of its
+    /// own (`<list extend="$pl"/>`), one whose content is a reference to
+    /// a list (`<list>$pl</list>`), or one whose content is references
+    /// each to an entry of a list (`<list>$pl[1] $pl[2]</list>`), followed
+    /// to the component written there (INHERITANCE-1.6, #3844). `depth`
+    /// lists deep.
+    fn written_entry_ref(
+        &mut self,
+        t: TemplateId,
+        holder: RefId,
+        k: i64,
+        depth: u32,
+    ) -> Option<RefId> {
+        if let Some(x) = self.written_entry(t, holder, k) {
+            let mut own = self.ar.refs[holder.index()].clone();
+            own.steps.push(Step::Elem(x));
+            return Some(self.ar.push_ref(own));
+        }
+        let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
+        if depth >= 16 || !self.is_authored_list(ht, he) {
+            return None;
+        }
+        let whole = |s: &Self, q: RefId| {
+            let plan = &s.ar.refs[q.index()];
+            plan.prop.is_none()
+                && plan.entries.is_empty()
+                && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        };
+        let row = self.rd.own_row(ht, he);
+        let content: Vec<Child> = (row.children.iter())
+            .filter(
+                |c| !matches!(c, Child::Text(s) if self.rd.dast.strings.get(*s).trim().is_empty()),
+            )
+            .cloned()
+            .collect();
+        if let Some(q) = row.extend {
+            // An extend or a copy of a whole list, with no content of its
+            // own: a copy takes what is written on its source too
+            // (COPIES-1.9).
+            // What a copy clones of its source's content is no content of
+            // its own.
+            let cloned = |c: &Child| matches!(*c, Child::Elem(x) if self.rd.own_row(ht, x).node == NodeId::NONE);
+            let own = content.iter().any(|c| !(row.copy.unlinked() && cloned(c)));
+            if own || !whole(self, q) {
+                return None;
+            }
+            let own = self.written_entry_ref(ht, q, k, depth + 1)?;
+            return self.rehome(own, t, ht);
+        }
+        // The references its content is: its `$ref` children, or, for a
+        // typed list, which reads its content as its value, the ones
+        // written in it.
+        let d = self.rd.dast;
+        let mut macros = Vec::new();
+        if !content.is_empty() {
+            for c in &content {
+                let Child::Macro(id) = *c else { return None };
+                macros.push(self.rd.ref_child(ht, id).node);
+            }
+        } else if row.node != NodeId::NONE {
+            for &n in d.children(row.node) {
+                match d.kind(n) {
+                    NodeKind::Text if d.str(n).trim().is_empty() => {}
+                    NodeKind::Macro => macros.push(n),
+                    _ => return None,
+                }
+            }
+        }
+        let scope = row.name_scope;
+        let mut refs = Vec::new();
+        for n in macros {
+            refs.push(self.rd.plan_ref_naming(&mut self.ar, ht, scope, n).ok()?);
+        }
+        match refs[..] {
+            // One reference to a whole list: its entries.
+            [q] if whole(self, q) => {
+                let own = self.written_entry_ref(ht, q, k, depth + 1)?;
+                self.rehome(own, t, ht)
+            }
+            // References each to one entry, by a literal index.
+            _ if !refs.is_empty() => {
+                let q = *refs.get(usize::try_from(k).ok()?.checked_sub(1)?)?;
+                let (list, k) = self.entry_by_literal(q)?;
+                let own = self.written_entry_ref(ht, list, k, depth + 1)?;
+                self.rehome(own, t, ht)
+            }
+            _ => None,
+        }
+    }
+
+    /// Reference `p`, planned in template `from`, read from template `t`
+    /// instead: `from` is `t` or an ancestor of it, which `p` then climbs
+    /// to first. None where `from` is neither (a repeat's body read from
+    /// outside it).
+    fn rehome(&mut self, p: RefId, t: TemplateId, from: TemplateId) -> Option<RefId> {
+        let mut at = t;
+        let mut up = 0;
+        while at != from {
+            at = self.rd.template_parent(at)?.0;
+            up += 1;
+        }
+        if up == 0 {
+            return Some(p);
+        }
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.hops += up;
+        Some(self.ar.push_ref(plan))
+    }
+
+    /// Reference `p` as entry `k`, a literal index, of the list the
+    /// returned reference names (`$pl[2]`, by an entry or by an item step
+    /// after elements alone); None for any other.
+    fn entry_by_literal(&mut self, p: RefId) -> Option<(RefId, i64)> {
+        let plan = &self.ar.refs[p.index()];
+        let elems = |steps: &[Step]| steps.iter().all(|s| matches!(s, Step::Elem(_)));
+        let (k, mut list) = match (&plan.entries[..], plan.steps.split_last()) {
+            ([only], _) if plan.prop.is_some() && elems(&plan.steps) => {
+                (only.index.constant_value()?, plan.clone())
+            }
+            ([], Some((Step::Item(Collection::Items | Collection::ListPoints, ip), before)))
+                if plan.prop.is_none() && elems(before) =>
+            {
+                let k = ip.constant_value()?;
+                let mut list = plan.clone();
+                list.steps.pop();
+                (k, list)
+            }
+            _ => return None,
+        };
+        list.entries.clear();
+        list.prop = None;
+        list.then = None;
+        Some((self.ar.push_ref(list), k))
+    }
+
+    /// Whether the source writes flag `name` (of [`HOLD_PROPS`]) as an
+    /// attribute anywhere or names it in a reference: else every
+    /// component's is its default. Read from what [`Planning::new`] found
+    /// once, so a reference costs no scan of the document.
+    fn flag_given(&self, name: &str) -> bool {
+        HOLD_PROPS
+            .iter()
+            .position(|&n| n == name)
+            .is_some_and(|k| self.flags_written[k] || self.flags_named[k])
+    }
+
+    /// The component written as entry `k` (from 1) of the list `holder`
+    /// names, where its children are components written in it, beside
+    /// blank text, and it has as many entries as them: one each. None for
+    /// any other list, or an index past them.
+    fn written_entry(&self, t: TemplateId, holder: RefId, k: i64) -> Option<ElemId> {
+        let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
+        let row = self.rd.own_row(ht, he);
+        if row.extend.is_some() || !self.is_authored_list(ht, he) {
+            return None;
+        }
+        let mut items = Vec::new();
+        for c in &row.children {
+            match *c {
+                Child::Text(s) if self.rd.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) => {
+                    let x_row = self.rd.own_row(ht, x);
+                    let ty = x_row.component_type;
+                    if x_row.node == NodeId::NONE
+                        || ty.structure_kind().is_some()
+                        || ty.plays(Role::ItemList)
+                        || x_row.extend.is_some()
+                    {
+                        return None;
+                    }
+                    items.push(x);
+                }
+                _ => return None,
+            }
+        }
+        // One entry each: as many entries as components.
+        let points = row.component_type.lists_points();
+        if self.list_len(ht, he, &mut Vec::new(), points) != Some(items.len()) {
+            return None;
+        }
+        let k = usize::try_from(k).ok()?.checked_sub(1)?;
+        items.get(k).copied()
     }
 
     /// Whether `p`, the referent of a copy, names a value a tag generates:
     /// an entry of it ([`Self::generated_entries`]) or a repeat's value.
     fn copies_generated(&mut self, t: TemplateId, p: RefId, k: usize) -> bool {
+        self.copies_generated_at(t, p, k, 0)
+    }
+
+    /// [`Self::copies_generated`], `depth` extends deep.
+    fn copies_generated_at(&mut self, t: TemplateId, p: RefId, k: usize, depth: u32) -> bool {
         let mut holder = self.ar.refs[p.index()].clone();
         // An item, or an iteration of a tag that makes one an entry.
         let item = holder
@@ -914,16 +1267,33 @@ impl<'a> Planning<'a> {
             .iter()
             .position(|s| matches!(s, Step::Item(..) | Step::Iter(_)));
         if holder.entries.is_empty() && item.is_none() {
+            if holder.prop.is_some() || k != 0 {
+                return false;
+            }
+            let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                return false;
+            };
+            let row = self.rd.referent_row(rt, re);
             // A repeat's `valueName` or `indexName`, which no source writes.
-            return holder.prop.is_none()
-                && k == 0
-                && self
-                    .rd
-                    .static_target(&self.ar, t, p)
-                    .is_some_and(|(rt, re)| {
-                        let row = self.rd.referent_row(rt, re);
-                        row.node == NodeId::NONE && !row.cloned
-                    });
+            if row.node == NodeId::NONE {
+                return !row.cloned;
+            }
+            // An extend of one that writes no flag is what it extends: a
+            // copy of it is a copy of that generated value (COPIES-1.5,
+            // #4999).
+            let name = HOLD_PROPS[k];
+            return match row.extend {
+                Some(q)
+                    if rt == t
+                        && !row.cloned
+                        && !row.copy.unlinked()
+                        && depth < 16
+                        && self.rd.dast.attr_peek(row.node, name).is_none() =>
+                {
+                    self.copies_generated_at(rt, q, k, depth + 1)
+                }
+                _ => false,
+            };
         }
         if let Some(i) = item {
             holder.steps.truncate(i);
@@ -991,11 +1361,109 @@ impl<'a> Planning<'a> {
         false
     }
 
+    /// The flag `name` of the source of clone `e` of a copied container
+    /// whose original is an extend (`<math extend="$mf"/>` in a section a
+    /// copy writes again): the clone is a reference too, so it is fixed
+    /// while its source is (INHERITANCE-1.6, 1.7). `referent` is the
+    /// clone's referent, that extend's written again.
+    fn extended_source_flag(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        referent: Option<RefId>,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let Some((ot, oe)) = self.holding_of else {
+            return Ok(None);
+        };
+        let original = self.rd.own_row(ot, oe);
+        let written = self.rd.dast.attr_peek(original.node, "extend");
+        let extends = original.extend.is_some()
+            && !original.cloned
+            && written.is_some_and(|a| {
+                CopyKind::of_attr(self.rd.dast.attr_name(a)) == Some(CopyKind::Extend)
+            });
+        let Some(p) = referent.filter(|_| extends) else {
+            return Ok(None);
+        };
+        let graphical = self.rd.own_row(t, e).component_type.is_graphical();
+        let flag = self.referent_flag(t, p, name, graphical)?;
+        // A flag no element writes and no reference names is never set: no
+        // cell to read it by.
+        let never_set = !self.rd.dast.writes_attr(name) && !self.rd.dast.mentions_part(name);
+        Ok(flag.filter(|f| !never_set || matches!(f, Source::Leaf(Leaf::Const(_)))))
+    }
+
     /// Whether the element reference `p` names writes attribute `name`
     /// itself; an entry, an item or a pick (`$c[1]`) is read through what
     /// it names, as a list's entries are, so it counts as written.
     fn referent_writes(&self, t: TemplateId, p: RefId, name: &str) -> bool {
         self.referent_writes_at(t, p, name, 0)
+    }
+
+    /// Whether `p` is written naming a prop of what it names (`$m.value`,
+    /// `$P.x`), not the element (a copy as another type reads a prop of
+    /// it too), nor an entry, an item or a pick of it.
+    fn names_a_prop(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let Some(prop) = &plan.prop else {
+            return false;
+        };
+        let dast = self.rd.dast;
+        plan.entries.is_empty()
+            && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+            && dast
+                .macro_path(plan.node)
+                .last()
+                .is_some_and(|&last| prop.of.prop_index(dast.strings.get(last)).is_some())
+            && dast.macro_path(plan.node).len() > 1
+    }
+
+    /// [`Self::referent_writes`] for a copy (`copy="$x"`) of what `p`
+    /// names: a copy of an entry, an item or a pick takes the flag written
+    /// on the list that holds it, not where that list sits (#4995); a copy
+    /// of a prop takes none from its holder, only where it sits (#4994).
+    fn copied_source_writes(&mut self, t: TemplateId, p: RefId, name: &str) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let item = plan.steps.iter().position(|s| matches!(s, Step::Item(..)));
+        if plan.entries.is_empty() && item.is_none() {
+            return !self.names_a_prop(p) && self.referent_writes(t, p, name);
+        }
+        let plan = plan.clone();
+        let mut holder = plan.clone();
+        holder.entries.clear();
+        holder.prop = None;
+        if let Some(i) = item {
+            // What a collect gathers is a component of its own, the
+            // copy's source (INHERITANCE-1.7).
+            if matches!(plan.steps[i], Step::Item(Collection::Gathered, _)) {
+                return true;
+            }
+            holder.steps.truncate(i);
+        }
+        let holder = self.ar.push_ref(holder);
+        if self.referent_writes(t, holder, name) {
+            return true;
+        }
+        // An entry of a list of components written in it (`<list><boolean
+        // fixed>`) is that component, the copy's source.
+        if self
+            .rd
+            .static_target(&self.ar, t, holder)
+            .is_some_and(|(rt, re)| {
+                let row = self.rd.referent_row(rt, re);
+                row.children.iter().any(
+                    |c| matches!(*c, Child::Elem(x) if self.rd.own_row(rt, x).node != NodeId::NONE),
+                )
+            })
+        {
+            return true;
+        }
+        // So is one of a list that stands for such a list: an extend of
+        // it, or references to it or its entries (#3844).
+        self.entry_by_literal(p)
+            .and_then(|(list, k)| self.written_entry_ref(t, list, k, 0))
+            .is_some()
     }
 
     /// [`Self::referent_writes`], `depth` extends deep: what a linked
@@ -1096,7 +1564,7 @@ impl<'a> Planning<'a> {
         };
         let of_referent = match row.extend {
             // A copy takes only what its source writes (INHERITANCE-1.7).
-            Some(p) if row.copy.unlinked() && !names_a_flag(&self.ar.refs[p.index()]) => {
+            Some(p) if row.copy.unlinked() && !self.ar.refs[p.index()].names_a_flag() => {
                 let plan = &self.ar.refs[p.index()];
                 if plan.names_nothing() {
                     None
@@ -1121,7 +1589,7 @@ impl<'a> Planning<'a> {
                         })
                 }
             }
-            Some(p) if depth < 32 && !names_a_flag(&self.ar.refs[p.index()]) => {
+            Some(p) if depth < 32 && !self.ar.refs[p.index()].names_a_flag() => {
                 let plan = &self.ar.refs[p.index()];
                 if plan.names_nothing() {
                     None
@@ -1324,13 +1792,15 @@ impl Planning<'_> {
     }
 }
 
-/// Whether reference `plan` names a flag that holds an element itself
-/// (`$P.fixed`): no copy of its holder.
-fn names_a_flag(plan: &RefPlan) -> bool {
-    plan.prop.is_some_and(|prop| {
-        matches!(prop.sel, PropSel::At(PropAt::Position(i))
-            if prop.of.prop_defs().get(i).is_some_and(|d| d.from == PropFrom::Hold))
-    })
+/// `source`, read through an operator no request reaches back through
+/// when `entry`: the flag of what holds an entry a tag is made from is
+/// read, and a change to the tag's is refused, as a property's is
+/// (ATTRIBUTES-2.4, INHERITANCE-2.3, #4998).
+fn read_only_if(entry: bool, source: Source) -> Source {
+    match source {
+        Source::Flow(Flow::Alias(a)) if entry => Source::op(OpSpec::ReadOnly, vec![a]),
+        source => source,
+    }
 }
 
 /// `source` as an operator's argument: a constant or an alias.

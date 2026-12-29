@@ -36,6 +36,7 @@ import {
     SUPPORTED_LOCALES_FILE,
     catalogParseErrors,
     cellsCodesRaised,
+    cellsCoreSource,
     multilinePatterns,
     numberingSystemOverrides,
     allowedPluralCategories,
@@ -292,10 +293,14 @@ for (const use of diagnosticUsage.codes) {
     }
 }
 
-// The cells core raises its own codes in Rust, which the source scan skips.
+// The cells core raises its own codes in Rust, which the source scan skips,
+// and numbered codes too, some of which only it raises so far.
 const codedCallSites = new Set([
     ...diagnosticUsage.codes.map((use) => use.key),
     ...[...cellsCodesRaised()].filter(isDiagnosticCode),
+    ...[...cellsCoreSource().matchAll(/"(doenet-[weia]\d{4})"/g)]
+        .map((m) => m[1])
+        .filter(isDiagnosticCode),
 ]);
 
 // 8: every registered code is actually raised, unless it says it is retired.

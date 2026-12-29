@@ -246,6 +246,20 @@ describe("an inline choice input", () => {
         expect(select("ci").classList).toContain("custom-select-correct");
         expect(input("ci").getAttribute("aria-label")).toBe("color (Correct)");
     });
+
+    test("with its answer's colorCorrectness false, its border takes no credit class, as DoenetViewer's", async () => {
+        const doc = await open(
+            `<answer colorCorrectness="false"><choiceInput inline name="ci"><choice credit="1">blue</choice><choice>green</choice></choiceInput></answer>`,
+        );
+        expect(select("ci").className).not.toMatch(
+            /custom-select-(unvalidated|correct|incorrect|partialcorrect)/,
+        );
+        await choose("ci", "blue");
+        doc.submit();
+        expect(select("ci").className).not.toMatch(
+            /custom-select-(unvalidated|correct|incorrect|partialcorrect)/,
+        );
+    });
 });
 
 describe("an inline choice input inside a block choice", () => {

@@ -115,3 +115,60 @@ fn an_argument_may_hold_spaces() {
         assert_eq!(common::text(&doc, "p"), shown, "{content}");
     }
 }
+
+/// `$$` with no parentheses after it calls nothing: an error at the
+/// reference quoting what is written, never read as one `$` (#5118). In a
+/// reference's index, `$hex[$$k]`, it stays the value of `k` (choice.rs).
+#[test]
+fn a_function_macro_with_no_call_is_an_error_at_the_reference() {
+    let doc = load(
+        r#"<math name="s">x+1</math><function name="f">x^2</function><text name="t">hi</text>
+           <p name="a">$$s</p><p name="b">$$f</p><p name="c">$$t</p>"#,
+    )
+    .unwrap();
+    let errs: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-evaluates-nothing")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errs.len(), 3, "{:?}", doc.diagnostics());
+    for (e, w) in errs.iter().zip(["$$s", "$$f", "$$t"]) {
+        assert!(e.contains(&format!("'{w}'")), "{e}");
+    }
+    // Never read as `$t`.
+    assert!(!text(&doc, "c").contains("hi"), "{}", text(&doc, "c"));
+}
+
+/// An index after one function in a call selects nothing, whatever the
+/// index: an error at the call, and a box in its place; one that names
+/// a repeat's iteration calls its function (DIAGNOSTICS-2.7, #4913).
+#[test]
+fn an_index_into_one_function_in_a_call_is_an_error() {
+    let doc = load(
+        r#"<setup><function name="f">x^2</function><number name="k">1</number>
+           <group name="g1"><function>x^2</function></group>
+           <repeat name="r" for="1 2" valueName="v"><function>x^$v</function></repeat></setup>
+           <p name="a">$$f[1](3)</p><p name="b">$$f[$k][1](3)</p><p name="c">$$g1[2](2)</p>
+           <p name="d">$$r[2](3)</p><p name="e">$$f(3)</p>"#,
+    )
+    .unwrap();
+    let errs: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0180")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errs.len(), 3, "{:?}", doc.diagnostics());
+    for (e, w) in errs
+        .iter()
+        .zip(["$$f[1](3)", "$$f[$k][1](3)", "$$g1[2](2)"])
+    {
+        assert!(e.contains(w), "{e}");
+    }
+    for p in ["a", "b", "c"] {
+        assert!(!text(&doc, p).contains("NaN"), "{p}: {}", text(&doc, p));
+    }
+    assert_eq!(text(&doc, "d"), "9");
+    assert_eq!(text(&doc, "e"), "9");
+}

@@ -94,7 +94,7 @@ export function recordBoardObjectsSource(
  * a press near a point (`DoenetViewer`'s objects report from their `up`
  * handler), the one within its reach, a point before the rest. */
 export function clickedBoardObjectNode(
-    event: MouseEvent,
+    event: MouseEvent | KeyboardEvent,
     root: Element,
 ): number | undefined {
     const target = event.target as Element | null;
@@ -114,6 +114,8 @@ export function clickedBoardObjectNode(
             }
         }
     }
+    // A key is pressed on the focused object itself: nothing is near.
+    if (!("clientX" in event)) return undefined;
     const entries = [...drawn].reverse();
     const board = entries.find(([objects]) => objects[0]?.board)?.[0][0]?.board;
     const at = board?.getMousePosition?.(event);
@@ -197,7 +199,7 @@ export function useSourceNavigation({
     React.useEffect(() => {
         if (!root) return;
         const element = root;
-        function onClick(event: MouseEvent) {
+        function onClick(event: MouseEvent | KeyboardEvent) {
             const report = latest.current.onSourcePositionClick;
             if (!report || !hasNavigationModifier(event)) return;
             const positions = sourcePositions(
@@ -222,10 +224,26 @@ export function useSourceNavigation({
             }
             if (chosen) report(chosen);
         }
+        // Cmd/Ctrl+Enter on a focused graph object navigates as a
+        // Cmd/Ctrl+click on it does, as `DoenetViewer`'s objects take it
+        // (`reportNavigationClick` on keyboard Enter; #2927). Only there:
+        // Enter elsewhere is an input's or a button's.
+        function onKeyDown(event: KeyboardEvent) {
+            if (
+                event.key === "Enter" &&
+                clickedBoardObjectNode(event, element) !== undefined
+            ) {
+                onClick(event);
+            }
+        }
         // In the capture phase, as `DocViewer`'s, so a renderer that stops
         // the click does not stop the navigation.
         element.addEventListener("click", onClick, true);
-        return () => element.removeEventListener("click", onClick, true);
+        element.addEventListener("keydown", onKeyDown, true);
+        return () => {
+            element.removeEventListener("click", onClick, true);
+            element.removeEventListener("keydown", onKeyDown, true);
+        };
     }, [root, nodes]);
 
     React.useEffect(() => {

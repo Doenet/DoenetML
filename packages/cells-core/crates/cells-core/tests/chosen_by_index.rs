@@ -6,6 +6,7 @@ mod common;
 
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
+use common::{text, type_into};
 
 /// What `$x[$i]` shows for each of `values` typed in `$i`, `items` being
 /// what names `x`.
@@ -112,22 +113,30 @@ fn one_of_more_than_one_choose_reads_is_shown() {
     );
 }
 
-/// What shows by more than its values is refused where it is written, not
-/// shown wrong.
+/// An iteration that shows by more than its values (a paragraph) is copied
+/// whole where `$x[$i]` is written, the one the index names, and nothing
+/// while it names none (#3794).
 #[test]
-fn what_a_choice_of_values_cannot_show_is_refused() {
-    for of in ["<p>P$v</p>", "<p><math>$v</math></p>"] {
+fn an_iteration_that_shows_more_than_values_is_copied_whole() {
+    for (of, first, third) in [
+        ("<p>P$v</p>", "P1", "P3"),
+        ("<p><math>$v</math></p>", "1", "3"),
+    ] {
         let src = format!(
             r#"<setup><mathInput name="i" prefill="1"/>{}</setup><p name="p">$x[$i]</p>"#,
             repeat(of)
         );
-        let doc = load(&src).unwrap();
+        let mut doc = load(&src).unwrap();
         assert!(
-            doc.diagnostics()
+            !doc.diagnostics()
                 .iter()
-                .any(|d| d.kind == cells_core::DiagnosticKind::Error
-                    && d.message.contains("names a component by a cell")),
+                .any(|d| d.kind == cells_core::DiagnosticKind::Error),
             "{src}"
         );
+        assert_eq!(text(&doc, "p"), first, "{src}");
+        type_into(&mut doc, "i", "3");
+        assert_eq!(text(&doc, "p"), third, "{src}");
+        type_into(&mut doc, "i", "4");
+        assert_eq!(text(&doc, "p"), "", "{src}");
     }
 }

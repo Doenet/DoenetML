@@ -295,7 +295,7 @@ fn a_lines_text_and_latex_are_its_equation_rounded() {
 /// anchor, not its value (INTERACTION-1.1, INHERITANCE-1.2).
 #[test]
 fn an_anchored_values_position_and_draggable_follow_inputs() {
-    use cells_core::api::FlatDastElement;
+    use cells_core::api::Element;
     use cells_core::view::{DisplayFlags, View};
     const SOURCE: &str = r#"<graph decorative>
              <text name="t" anchor="(1,3)" positionFromAnchor="$pos" draggable="$d" fixLocation="$fl">t</text>
@@ -312,10 +312,13 @@ fn an_anchored_values_position_and_draggable_follow_inputs() {
     let mut doc = load(SOURCE).unwrap();
     let rendered = |doc: &cells_core::Document, name: &str, prop: &str| {
         let mut view = View::new(doc, DisplayFlags::default(), Default::default());
-        let root = view.flat_dast(doc);
+        let root = view.tree(doc);
         let c = doc.resolve_path(name).unwrap();
         match view.id_of(c).and_then(|id| root.elements.get(&id)) {
-            Some(FlatDastElement::Element { data, .. }) => data.props.get(prop).cloned(),
+            Some(Element::Component {
+                properties: data_props,
+                ..
+            }) => data_props.get(prop).cloned(),
             _ => None,
         }
     };

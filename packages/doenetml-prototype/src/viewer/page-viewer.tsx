@@ -17,7 +17,14 @@ import {
 import { localizeDiagnostics } from "../state/instance";
 import { selfSelector as coreSelector } from "../state/redux-slices/core/slice";
 import { coreActions } from "../state/redux-slices/core";
-import { ContentCatalogsContext, localeResourceKey } from "../i18n";
+import {
+    ContentCatalogsContext,
+    localeResourceKey,
+    useT,
+    type Translator,
+} from "../i18n";
+import { CORE_START_FAILED_MESSAGE } from "../state/boot";
+import type { ReaderStyleOverrides } from "@doenet/utils";
 import { StateLoadNotice } from "./state-load-notice";
 
 export function PageViewer({
@@ -25,6 +32,7 @@ export function PageViewer({
     flags,
     darkMode,
     attempt = {},
+    styleOverrides = null,
     host,
     render = true,
 }: {
@@ -34,6 +42,9 @@ export function PageViewer({
     darkMode?: string;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
+    /** The reader's style overrides, as `DoenetViewer`'s: the document
+     * draws with them, and a change redraws it without reloading. */
+    styleOverrides?: ReaderStyleOverrides | null;
     /** The host's attempt and callbacks; the latest are used. They are
      * kept beside this document's store, so another document on the page
      * has its own. */
@@ -46,7 +57,22 @@ export function PageViewer({
     if (host) {
         store.instance.host = host;
     }
+    store.instance.styleOverrides = styleOverrides;
     const dispatch = useAppDispatch();
+
+    // A change of the reader's style overrides after the load is sent to
+    // the core, as `DocViewer` sends `setStyleOverrides`; the load draws
+    // with the latest. Compared by value: a host may pass a fresh but
+    // equal object each render.
+    const styleKey = JSON.stringify(styleOverrides);
+    const sentStyleKey = React.useRef(styleKey);
+    React.useEffect(() => {
+        if (sentStyleKey.current === styleKey) return;
+        sentStyleKey.current = styleKey;
+        dispatch(coreActions.setStyleOverrides(styleOverrides));
+        // `styleKey` is `styleOverrides` by value.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [styleKey]);
 
     // The theme: the host's when it names one (the editor passes the one
     // it resolved from its own `darkMode`), and otherwise the system's,
@@ -145,6 +171,7 @@ export function PageViewer({
     // document, as `DoenetViewer`'s failure pane, rather than a blank page;
     // and beneath it the host's words when it couldn't give the saved work.
     const loadError = useAppSelector(coreSelector).loadError;
+    const t = useT();
     if (!render) {
         return null;
     }
@@ -165,7 +192,7 @@ export function PageViewer({
                     padding: "0.5em",
                 }}
             >
-                {loadError}
+                {loadFailedMessage(t, loadError)}
                 {/* The host's words about the saved work, when it couldn't
                     give it, beneath the give-up message whatever the order
                     they came in (#1741, defect 2): the notice the document
@@ -180,4 +207,24 @@ export function PageViewer({
     // content around it (its ADR 0096), and a warning (a deprecation, an
     // attribute's case) goes to the diagnostics, not over the document.
     return <Element id={0} ancestors="" annotation="original" />;
+}
+
+/**
+ * A failed load's message in the reader's language: the prototype's own
+ * messages are catalog keys' English fallbacks (a worker that never
+ * started, `core-start-failed`, as `DocViewer`'s; a failure with no message,
+ * `document-load-failed`); any other is the core's or the worker's words.
+ */
+export function loadFailedMessage(t: Translator, loadError: string): string {
+    if (loadError === CORE_START_FAILED_MESSAGE) {
+        return t("core-start-failed", undefined, CORE_START_FAILED_MESSAGE);
+    }
+    if (loadError === "") {
+        return t(
+            "document-load-failed",
+            undefined,
+            "The document could not be loaded.",
+        );
+    }
+    return loadError;
 }

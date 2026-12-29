@@ -96,4 +96,19 @@ spec! {
                   </cardSort>"#;
         expect { "s.showCorrectness" = 0, "s.colorCorrectness" = 0 }
     }
+
+    // `disableAfterCorrect` and `displayDigitsForResponses` written: read
+    // back as written; it stays open until a submission earns full
+    // credit (`matching::closed_after`).
+    case "disableAfterCorrect and displayDigitsForResponses as written" {
+        doenet r#"<cardSort name="s" shuffleOrder="false" disableAfterCorrect displayDigitsForResponses="3">
+                    <pile><card>a</card><card>b</card></pile>
+                    <card>c</card>
+                  </cardSort>
+                  <boolean name="d">$s.disableAfterCorrect</boolean>
+                  <integer name="g">$s.displayDigitsForResponses</integer>"#;
+        expect { "d.value" = 1, "g.value" = 3, "s.disabled" = 0 }
+        act("s", "submitAnswer")
+        expect { "s.numSubmissions" = 1, "s.disabled" = 0 }
+    }
 }

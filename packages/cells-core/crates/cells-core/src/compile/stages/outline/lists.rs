@@ -753,25 +753,37 @@ impl Outlining<'_> {
     /// Whether the elements written in `e` of template `t`, and what the
     /// references `macros` written there name, are all components.
     fn holds_components(&mut self, t: TemplateId, e: ElemId, macros: &[NodeId]) -> bool {
-        self.rd()
-            .elem_children(t, e)
-            .into_iter()
-            .all(|k| is_component(self.outlined(t).elems[k.index()].component_type))
-            && macros.iter().all(|&m| {
-                let rd = Reader::new(self.dast, &self.settled);
-                let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, e, m) else {
-                    return false;
-                };
-                if self.ar.refs[p.index()].prop.is_some() {
-                    return false;
+        // A shuffle moves a group of several whole; a sort can't compare
+        // one (LISTS-2.5, #3163).
+        let drawn = self.outlined(t).elems[e.index()]
+            .component_type
+            .orders_by_draw();
+        let whole_group = |this: &Self, rt: TemplateId, k: ElemId| {
+            drawn
+                && this.outlined(rt).elems[k.index()]
+                    .component_type
+                    .plays(Role::Group)
+                && this.rd().kept_whole(rt, k)
+        };
+        self.rd().elem_children(t, e).into_iter().all(|k| {
+            is_component(self.outlined(t).elems[k.index()].component_type)
+                || whole_group(self, t, k)
+        }) && macros.iter().all(|&m| {
+            let rd = Reader::new(self.dast, &self.settled);
+            let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, e, m) else {
+                return false;
+            };
+            if self.ar.refs[p.index()].prop.is_some() {
+                return false;
+            }
+            match self.rd().static_target(&self.ar, t, p) {
+                Some((rt, x)) => {
+                    is_component(self.outlined(rt).elems[x.index()].component_type)
+                        || whole_group(self, rt, x)
                 }
-                match self.rd().static_target(&self.ar, t, p) {
-                    Some((rt, x)) => {
-                        is_component(self.outlined(rt).elems[x.index()].component_type)
-                    }
-                    None => false,
-                }
-            })
+                None => false,
+            }
+        })
     }
 
     /// List of components `e` of template `t` with its `$ref` children
@@ -931,12 +943,15 @@ impl Outlining<'_> {
     }
 
     /// The list each of `lists` extends, of them: its `extend` names that
-    /// list itself (not a `copy`, a list of its own).
+    /// list itself; with `copies`, its `copy` or `copyWithState` too,
+    /// which takes what isn't written on it from that list (COPIES-1.9).
     fn lists_extended(
         &self,
         lists: &[(TemplateId, ElemId, super::ListSettle)],
         refs: &[Vec<RefId>],
+        copies: bool,
     ) -> Vec<Option<usize>> {
+        use crate::dast::CopyKind;
         let d = self.dast;
         let rd = self.rd();
         let node = |&(t, e, _): &(TemplateId, ElemId, super::ListSettle)| {
@@ -946,11 +961,14 @@ impl Outlining<'_> {
             .iter()
             .enumerate()
             .map(|(k, l)| {
-                if d.copy_kind(node(l)) != Some(crate::dast::CopyKind::Extend) {
-                    return None;
-                }
+                let attr = match d.copy_kind(node(l))? {
+                    CopyKind::Extend => "extend",
+                    CopyKind::Copy if copies => "copy",
+                    CopyKind::CopyWithState if copies => "copyWithState",
+                    _ => return None,
+                };
                 let m = d
-                    .attr_peek(node(l), "extend")
+                    .attr_peek(node(l), attr)
                     .and_then(|a| rd.single_macro(a))?;
                 let &p = refs[k]
                     .iter()
@@ -983,7 +1001,7 @@ impl Outlining<'_> {
         if !written.contains(&Some(true)) {
             return vec![false; lists.len()];
         }
-        let source = self.lists_extended(lists, refs);
+        let source = self.lists_extended(lists, refs, false);
         (0..lists.len())
             .map(|k| {
                 let mut at = Some(k);
@@ -1033,7 +1051,8 @@ impl Outlining<'_> {
             .iter()
             .map(|l| d.attr_peek(node(l), "type").is_some())
             .collect();
-        let source = self.lists_extended(lists, refs);
+        // A copy's too: as written on its source (COPIES-1.9, #4964).
+        let source = self.lists_extended(lists, refs, true);
         for _ in 0..lists.len() {
             let mut changed = false;
             for k in 0..lists.len() {
@@ -1207,7 +1226,32 @@ impl Outlining<'_> {
             items
                 .iter()
                 .chain(&inputs)
-                .find_map(|&i| crate::components::values::list::refuses(w, i))
+                .find_map(|&i| crate::components::values::list::refuses(w, i, true))
+        }) {
+            return Err(error);
+        }
+        // So is a component named whole by a reference, as if written
+        // there (VALUES-1.1, #4970).
+        if let Some(error) = written.as_deref().and_then(|w| {
+            refs.iter().find_map(|&p| {
+                // One naming the items a component makes (`$rp.vertices`)
+                // names them, not it.
+                if self.ar.refs[p.index()].prop.is_some()
+                    || rd.names_all_items(&self.ar, t, p).is_some()
+                {
+                    return None;
+                }
+                let (rt, x) = rd.static_target(&self.ar, t, p)?;
+                // A list, a group or a repeat named whole is its items,
+                // read below.
+                let own = rd.outlined(rt).elems[x.index()].component_type;
+                if !matches!(own.type_decl(), crate::components::TypeDecl::Named(_))
+                    || own.plays(Role::ItemList)
+                {
+                    return None;
+                }
+                crate::components::values::list::refuses(w, rd.elem_author_type(rt, x)?, false)
+            })
         }) {
             return Err(error);
         }

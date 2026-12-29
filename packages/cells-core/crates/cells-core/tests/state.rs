@@ -1281,3 +1281,66 @@ fn a_list_in_a_copied_list_written_whole_is_the_copys() {
         assert_eq!(common::text(&doc, "p"), "3, 5|3, 1, 2", "{src}");
     }
 }
+
+/// What a reader writes into a value of a `<repeatForSequence>` of math or
+/// letters with `fixed="false"` is saved by its position, and a reload
+/// keeps it (SAVING-2.1, INHERITANCE-2.3).
+#[test]
+fn a_value_written_into_a_typed_sequence_repeat_is_kept_through_a_reload() {
+    let src = r#"<p name="pm"><repeatForSequence name="rm" type="math" from="x" step="y" length="3" valueName="v" fixed="false"><math>$v</math></repeatForSequence></p>
+<p name="pl"><repeatForSequence name="rl" type="letters" from="a" to="c" valueName="v" fixed="false"><text>$v</text></repeatForSequence></p>
+<mathInput name="im" bindValueTo="$rm[2]"/><textInput name="il" bindValueTo="$rl[2]"/>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(unsaved_essentials(&doc), Vec::<String>::new());
+    type_into(&mut doc, "im", "z");
+    type_text(&mut doc, "il", "zz");
+    let shown = |doc: &Document| (common::text(doc, "pm"), common::text(doc, "pl"));
+    assert_eq!(shown(&doc), ("x, z, x + 2 y".into(), "a, zz, c".into()));
+    let mut reloaded = load(src).unwrap();
+    reloaded.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(shown(&reloaded), shown(&doc));
+}
+
+/// A drag of the second point of a line given by a point and a slope
+/// writes its slope, which is saved, and a reload keeps the line where the
+/// reader left it (SAVING-2.1).
+#[test]
+fn a_lines_slope_a_drag_wrote_is_kept_through_a_reload() {
+    let src = r#"<graph><line name="l" through="(1,2)" slope="3"/></graph>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(unsaved_essentials(&doc), Vec::<String>::new());
+    let t = doc.request(&[
+        common::req(&doc, "l", "x2", 5.0),
+        common::req(&doc, "l", "y2", 1.0),
+    ]);
+    assert!(t.dropped.is_empty());
+    let mut reloaded = load(src).unwrap();
+    reloaded.restore_state(&doc.save_state()).unwrap();
+    for prop in ["x1", "y1", "x2", "y2"] {
+        assert_eq!(v(&reloaded, "l", prop), v(&doc, "l", prop), "{prop}");
+    }
+    assert_eq!(v(&doc, "l", "x2"), 5.0);
+}
+
+/// A drag of the second point of a line given by a direction, parallel
+/// or perpendicular, writes that direction, which is saved, and a reload
+/// keeps the line where the reader left it (SAVING-2.1).
+#[test]
+fn a_lines_direction_a_drag_wrote_is_kept_through_a_reload() {
+    for by in ["parallelTo", "perpendicularTo"] {
+        let src = format!(r#"<graph><line name="l" through="(1,2)" {by}="(1,1)"/></graph>"#);
+        let mut doc = load(&src).unwrap();
+        assert_eq!(unsaved_essentials(&doc), Vec::<String>::new(), "{by}");
+        let t = doc.request(&[
+            common::req(&doc, "l", "x2", 5.0),
+            common::req(&doc, "l", "y2", 1.0),
+        ]);
+        assert!(t.dropped.is_empty(), "{by}");
+        let mut reloaded = load(&src).unwrap();
+        reloaded.restore_state(&doc.save_state()).unwrap();
+        for prop in ["x1", "y1", "x2", "y2"] {
+            assert_eq!(v(&reloaded, "l", prop), v(&doc, "l", prop), "{by} {prop}");
+        }
+        assert_eq!(v(&doc, "l", "x2"), 5.0, "{by}");
+    }
+}

@@ -7,6 +7,9 @@
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
 
+mod common;
+use common::{text, type_into};
+
 fn shown(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).unwrap())
 }
@@ -231,4 +234,56 @@ fn a_formula_written_in_an_input_takes_an_entry() {
     enter_math(&mut doc, "mi", "10");
     // As written, at the `9` written to `$a`.
     assert_eq!(shown(&doc, "p"), "9 + 1|9");
+}
+
+/// Arithmetic on tuples typed into an input bound to a point or a vector,
+/// or to an entry of a list of them, is written as the tuple it gives;
+/// tuples of different counts have no sum, and change nothing
+/// (INTERACTION-1.6, #4857).
+#[test]
+fn arithmetic_on_tuples_typed_is_written_as_the_tuple_it_gives() {
+    let point =
+        r#"<p name="p"><point name="P">(1,2)</point></p><mathInput name="i">$P</mathInput>"#;
+    let vector =
+        r#"<p name="p"><vector name="V">(1,2)</vector></p><mathInput name="i">$V</mathInput>"#;
+    let tags = r#"<p name="p"><list name="l"><vector>(1,2)</vector><vector>(3,4)</vector></list></p><mathInput list name="i">$l</mathInput>"#;
+    let points = r#"<p name="p"><list name="l"><point>(1,2)</point><point>(3,4)</point></list></p><mathInput list name="i">$l</mathInput>"#;
+    for (doc, typed, shows) in [
+        (point, "2(3,4)", "(6, 8)"),
+        (point, "x(1,2)", "(x, 2 x)"),
+        (point, "-(1,2)", "(-1, -2)"),
+        (point, "(1,2)+(1,2,3)", "(1, 2)"),
+        (vector, "(1,1)+(2,2)", "(3, 3)"),
+        (vector, "(3,4)-(1,0)", "(2, 4)"),
+        (tags, "(1,1)+(2,2),(3,4)", "(3, 3), (3, 4)"),
+        (tags, "2(1,1),(3,4)", "(2, 2), (3, 4)"),
+        (points, "(1,1)+(2,2),(3,4)", "(3, 3), (3, 4)"),
+    ] {
+        let mut d = load(doc).unwrap();
+        type_into(&mut d, "i", typed);
+        assert_eq!(text(&d, "p"), shows, "{typed} in {doc}");
+    }
+}
+
+/// So is a new value written to an entry of a list of vectors of its own,
+/// and one typed into an input bound to an entry of a list of points a
+/// new value may give a third coordinate (#4857).
+#[test]
+fn arithmetic_on_tuples_written_to_an_entry_is_the_tuple_it_gives() {
+    let mut d = load(
+        r#"<p name="p"><list name="vl" type="vector">(1,2) (3,4,5)</list></p>
+        <updateValue name="u" target="$vl[1]" newValue="(1,1)+(2,2)"/>"#,
+    )
+    .unwrap();
+    let u = d.resolve_path("u").unwrap();
+    let out = d.act(u, "updateValue", &[]);
+    assert_eq!(text(&d, "p"), "(3, 3), (3, 4, 5)");
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let mut d = load(
+        r#"<graph><list name="pl" type="point">(1,2) (3,4)</list></graph><p name="q">$pl</p>
+        <updateValue name="u" target="$pl" newValue="(1,1) (1,2,3)"/><mathInput name="i">$pl[2]</mathInput>"#,
+    )
+    .unwrap();
+    type_into(&mut d, "i", "2(1,1)");
+    assert_eq!(text(&d, "q"), "(1, 2), (2, 2)");
 }
