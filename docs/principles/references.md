@@ -6695,20 +6695,6 @@ expect: { showsOf: [{ name: p, shows: "3|1" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "5|4" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "5|4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4896"
-        reason: "a math from a conditional whose case holds a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$dd\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$dd\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$dd\"/>"'
 ```
 
 ```yaml case
@@ -7354,17 +7340,6 @@ expect: { showsOf: [{ name: p, shows: "(1, 2)" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(3, 4)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4896"
-        reason: "a point from a conditional whose case holds a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
-            - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<point extend=\"$cc\"/>"'
 ```
 
 ```yaml case
