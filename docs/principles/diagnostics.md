@@ -3592,15 +3592,6 @@ expect:
 steps:
     - { do: drag, name: Q, to: [3.3, 4.4], expect: { renders: { Q: { coords: [3.3, 4.4] } }, diagnostics: *e } }
     - { do: drag, name: R, to: [3.3, 4.4], expect: { renders: { R: { coords: [3, 4] } }, diagnostics: *e } }
-expectedFailures:
-    cells:
-        ref: "#5077"
-        reason: "an attractTo holding an unknown tag makes the whole point the error"
-        fails:
-            - 'after the load: renders R: it'
-            - 'after the load: unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'
-            - 'after step 1 (drag): unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'
-            - 'after step 2 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case

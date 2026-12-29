@@ -1052,8 +1052,11 @@ fn constrain_near(
     // A constraint with nothing it can use (no object, or one that is no
     // object) is an error at it, and the point is made without it
     // (DIAGNOSTICS-2.5, #4240).
+    // One whose object is in error of its own is made without it, the
+    // error reported once, at its cause (DIAGNOSTICS-2.5, #5077).
     let dropped = |ctx: &mut PlanCtx<'_, '_>, c: &Member, error: Error| match error {
         Error::Internal(_) => Err(error),
+        Error::BoxedReferent(_) => Ok(()),
         error => {
             ctx.error_at_member(c, &error);
             Ok(())

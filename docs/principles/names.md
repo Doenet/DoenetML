@@ -5166,14 +5166,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P"'
             - 'after the load: no error at "$Q"'
-    cells:
-        ref: "#5137"
-        reason: "another error, at the constrainTo and the attractTo, not at the reference in them"
-        fails:
-            - 'after the load: no error at "$l"'
-            - 'after the load: no error at "$g"'
-            - 'after the load: unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<attractTo>$g</attractTo>"'
 ```
 
 ```yaml case

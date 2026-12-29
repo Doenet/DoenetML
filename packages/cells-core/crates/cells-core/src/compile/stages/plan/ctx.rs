@@ -3141,14 +3141,22 @@ impl<'a> PlanCtx<'_, 'a> {
     /// point).
     pub(crate) fn reference_type(&mut self, p: RefId) -> Result<Option<ComponentType>> {
         match self.p.rd.plan_elem_target(&self.p.ar, self.t, p) {
-            Some(_) => self.p.rd.referent_type(
-                &self.p.ar,
-                self.p.boxes.visible(&self.p.tables),
-                &mut self.p.planned.reads,
-                self.t,
-                self.e,
-                p,
-            ),
+            // Recorded as read unless it names a box already: an element
+            // that passes that error on is boxed by it, and one that makes
+            // itself without what names it (a point's constraint) is not
+            // boxed for it after (DIAGNOSTICS-2.5, #5077).
+            Some(_) => {
+                let read = self.p.rd.read_referent(
+                    &self.p.ar,
+                    self.p.boxes.visible(&self.p.tables),
+                    self.t,
+                    p,
+                );
+                if !matches!(read, Err(Error::BoxedReferent(_))) {
+                    crate::compile::read::record_read(&mut self.p.planned.reads, self.t, self.e, p);
+                }
+                read
+            }
             None => Ok(self
                 .p
                 .rd
