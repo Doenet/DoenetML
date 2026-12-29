@@ -113,6 +113,7 @@ const REFS: Record<CoreName, [RegExp, string][]> = {
             /attribute '\w+' is not supported on <(mathInput|matrixInput|fractionInput)>/,
             "#2996",
         ],
+        [/allowedErrorInNumbers written with a reference/, "#5580"],
         [/attribute '\w+' is not supported on <slider>/, "#2997"],
         [/attribute '\w+' is not supported on <(image|video)>/, "#3002"],
         [/attribute '\w+' is not supported on <graph>/, "#3000"],

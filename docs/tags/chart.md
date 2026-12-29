@@ -18,11 +18,11 @@ What the principles and other specs state holds of a chart:
   hiding the chart hides no data (LISTS-1.5);
 - its `type` is a keyword, written as plain text (TYPES-2.5).
 
-A chart is drawn as a picture made from its data, its type and its settings. What the picture is
-made of (its marks, scale, margins, legend placement and colors) isn't stated here: a case reads
-neither it nor what `shows` gives for the chart itself (an open item). The cases show a chart's
-properties in a paragraph and read them there, and read its accessible name with `renders`, as
-the principle cases do.
+A chart is a picture, and the cases read what it draws with `renders` and `kind: chart`: its axes with
+their numbers and names, its bars, points, lines and slices, the values printed, the legend, the
+title, its colors, and what a screen reader says at each mark. They read a chart's properties in a
+paragraph. How much room is left around the picture, and where in that room the title, the names
+and the legend go, isn't stated, nor is what `shows` gives for the chart itself (open items).
 
 ## The data
 
@@ -33,9 +33,9 @@ what it is (a `<title>`, a `<shortDescription>`, a `<description>`, an `<xLabel>
 `<yLabel>`): numbers written as text, split at spaces (a fraction such as `1/2` is its value), a
 `<number>` or a `<math>` child, and references to numbers or to lists of numbers, each entry of a
 list one value. Several references written side by side are each one value, in the order
-written. In a bar chart a value that isn't a number draws no bar, with a warning at that value, or
-at the chart for text; from a value that can change, it is an info at the value, at load
-(DIAGNOSTICS-2.9).
+written. In a bar chart a value that isn't a number, or is infinite, draws no bar, with a warning at
+that value, or at the chart for text; from a value that can change, it is an info at the value, at
+load (DIAGNOSTICS-2.9).
 `$c.values` is the values in order, and `$c.values[2]` the second (PROPERTIES-1.5). The values
 follow what they are made from as it changes: a reference to a list whose entries change, or that
 grows, gives the chart the new values.
@@ -54,7 +54,12 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "3, 5, 2|5|apple, pear, plum|1" }]
     renders:
-        c: { shortDescription: "Fruit, 3 apples" }
+        c:
+            kind: chart
+            shortDescription: "Fruit, 3 apples"
+            xNames: [apple, pear, plum]
+            yLabel: count
+            bars: [{ y: [0, 3] }, { y: [0, 5] }, { y: [0, 2] }]
 ```
 
 ```yaml case
@@ -256,10 +261,14 @@ doenetML: |
         <series>4 9</series><series>6 1</series>
     </chart>
     <chart name="b" type="bar" hide><shortDescription>B</shortDescription><series>4 9</series><series hide>6 1</series></chart>
+    <chart name="h" type="bar"><series><label>first</label>4 9</series><series hide><label>second</label>6 1</series></chart>
     <p name="p">$c.numSeries|$c.values|$s2.values|$d.numSeries|$d.values</p>
     <p name="q">$b.values</p>
 expect:
     showsOf: [{ name: p, shows: "2|1, 2|4, 5|2|4, 9, 6, 1" }, { name: q, shows: "4, 9" }]
+    renders:
+        c: { kind: chart, bars: [{ y: [0, 1] }, { y: [0, 2] }] }
+        h: { kind: chart, bars: [{ y: [0, 4] }, { y: [0, 9] }], legend: { entries: [{ label: first }] }, spoken: ["1: 4", "2: 9"] }
 ```
 
 ```yaml case
@@ -281,6 +290,9 @@ spaces, or a reference to a list of texts, which it follows. `$c.categories` is 
 position, and `$c.categories[2]` the second's (PROPERTIES-1.5). A reference to one text is one
 category, whatever spaces the text holds. A chart with no `categories` has its positions numbered,
 so its `categories` are `1`, `2`, and so on, one per value of its longest series.
+Positions past the last name are numbered. A bar chart, and a scatter or a line chart whose series
+have no `x`, writes each name under its position, exactly as the author wrote it; a pie names its
+slices by them (chart.printed-values).
 
 ```yaml case
 name: categories written as words, by reference, or none
@@ -300,6 +312,19 @@ name: a reference to one text is one category, whatever spaces it holds
 doenetML: |
     <textInput name="ti" prefill="x y"/><chart type="bar" name="c" categories="$ti"><shortDescription>S</shortDescription>1 2</chart><p name="p">$c.categories</p>
 expect: { showsOf: [{ name: p, shows: "x y, 2" }] }
+```
+
+```yaml case
+name: each name is under its position as written, and a position with none is numbered
+doenetML: |
+    <chart name="a" type="bar" categories="A">1 2</chart>
+    <chart name="b" type="bar" categories="'a&amp;b' '&lt;i&gt;'"><shortDescription>Q &amp; A &lt;here&gt;</shortDescription>1 2</chart>
+    <chart name="d" type="bar">4 7</chart>
+expect:
+    renders:
+        a: { kind: chart, xNames: [A, "2"] }
+        b: { kind: chart, shortDescription: "Q & A <here>", xNames: ["'a&b'", "'<i>'"], spoken: ["'a&b': 1", "'<i>': 2"] }
+        d: { kind: chart, xNames: ["1", "2"], xNumbers: null }
 ```
 
 ## The type
@@ -326,6 +351,7 @@ doenetML: |
     <p name="p">$c.type|$d.type</p>
 expect:
     showsOf: [{ name: p, shows: "bar|line" }]
+    renders: { c: { kind: chart, bars: [{}], lines: [] }, d: { kind: chart, bars: [], lines: [{}] } }
 ```
 
 ```yaml case
@@ -355,6 +381,7 @@ doenetML: |
     <p name="p">$copy.type|$copy.values</p>
 expect:
     showsOf: [{ name: p, shows: "bar|4, 5" }]
+    renders: { copy: { kind: chart, bars: [{ y: [0, 4] }, { y: [0, 5] }] } }
 ```
 
 ```yaml case
@@ -364,6 +391,7 @@ doenetML: |
     <p name="p">[$c.type]|$c.values</p>
 expect:
     showsOf: [{ name: p, shows: "[＿]|4" }]
+    renders: { c: { kind: chart, drawn: false } }
     diagnostics:
         - { level: error, marks: 'type="donut"' }
 expectedFailures:
@@ -404,7 +432,10 @@ name: a type written empty is one warning, at type
 principle: DIAGNOSTICS-2.8
 doenetML: |
     <chart name="c" type=""><shortDescription>S</shortDescription>4 9</chart><p name="p">$c.type</p>
-expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: warning, marks: 'type=""' }] }
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    renders: { c: { kind: chart, drawn: false } }
+    diagnostics: [{ level: warning, marks: 'type=""' }]
 expectedFailures:
     js:
         ref: "#5250"
@@ -446,6 +477,785 @@ expectedFailures:
             - 'no error at "type=\"$t\""'
 ```
 
+## The drawing
+
+### chart.bars: a bar chart draws a bar for each value, standing on 0 over its position
+
+**Statement.** A bar chart draws each value as a bar over the value's position on the horizontal
+axis, the first over 1, the second over 2, and so on. The bar stands on 0 and is as tall as its
+value; a negative one hangs from 0. It is as wide as `barWidth`, a fraction of the distance from one
+position to the next, 0.8 unless written. The horizontal axis runs from 0 to one past the last
+position, so the gap before the first bar and the gap after the last are the same at any width. The
+position of a value with no bar (chart.values) stays, empty, with its name under it. A bar chart with
+no values has its axes and no bars.
+
+```yaml case
+name: a bar for each value over its position, a negative one hanging from 0, at the width written
+doenetML: |
+    <chart name="a" type="bar">41 63 18 78</chart>
+    <chart name="b" type="bar" barWidth="0.5">5 -3</chart>
+    <chart name="d" type="bar" barWidth="1"><number>1</number><math>7</math><number>3</number></chart>
+expect:
+    renders:
+        a:
+            kind: chart
+            xRange: [0, 5]
+            bars:
+                - { x: [0.6, 1.4], y: [0, 41] }
+                - { x: [1.6, 2.4], y: [0, 63] }
+                - { x: [2.6, 3.4], y: [0, 18] }
+                - { x: [3.6, 4.4], y: [0, 78] }
+        b: { kind: chart, xRange: [0, 3], bars: [{ x: [0.75, 1.25], y: [0, 5] }, { x: [1.75, 2.25], y: [-3, 0] }] }
+        d: { kind: chart, xRange: [0, 4], bars: [{ x: [0.5, 1.5], y: [0, 1] }, { x: [1.5, 2.5], y: [0, 7] }, { x: [2.5, 3.5], y: [0, 3] }] }
+```
+
+```yaml case
+name: a value that isn't a number leaves its position empty, under its name
+principle: [chart.values, chart.categories, DIAGNOSTICS-2.1]
+doenetML: |
+    <chart name="c" type="bar" categories="North South East">4 <math>x</math> 2</chart>
+    <chart name="d" type="bar">4 <math>1/0</math> 2</chart>
+expect:
+    renders:
+        c: { kind: chart, xRange: [0, 4], xNames: [North, South, East], bars: [{ x: [0.6, 1.4], y: [0, 4] }, { x: [2.6, 3.4], y: [0, 2] }] }
+        d: { kind: chart, xNames: ["1", "2", "3"], yRange: [0, 5], bars: [{ x: [0.6, 1.4], y: [0, 4] }, { x: [2.6, 3.4], y: [0, 2] }] }
+    diagnostics: [{ level: warning, marks: "<math>x</math>" }, { level: warning, marks: "<math>1/0</math>" }]
+expectedFailures:
+    js:
+        ref: "#5250"
+        reason: "the warnings are at the charts"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: no warning at "<math>1/0</math>"'
+            - 'after the load: unexpected warning doenet-w0144 at "<chart name=\"c\" type=\"bar\" categories=\"North South East\">4 <math>x</math> 2</chart>"'
+            - 'after the load: unexpected warning doenet-w0144 at "<chart name=\"d\" type=\"bar\">4 <math>1/0</math> 2</chart>"'
+    cells:
+        ref: "#5250"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: no warning at "<math>1/0</math>"'
+```
+
+```yaml case
+name: a bar chart with no values has its axes and no bars
+doenetML: <chart name="c" type="bar"/>
+expect: { renders: { c: { kind: chart, drawn: true, xRange: [0, 1], yRange: [0, 1], bars: [] } } }
+```
+
+```yaml case
+name: a value that changes changes its bar, and the axis it is measured on
+principle: chart.axes
+doenetML: |
+    <number name="n">4</number><updateValue name="b" target="$n" newValue="$n+20"/>
+    <chart name="c" type="bar">$n 9</chart>
+expect:
+    renders: { c: { kind: chart, yRange: [0, 10], bars: [{ y: [0, 4] }, { y: [0, 9] }] } }
+steps:
+    - { do: click, name: b, expect: { renders: { c: { kind: chart, yRange: [0, 25], bars: [{ y: [0, 24] }, { y: [0, 9] }] } } } }
+```
+
+### chart.layout: the bars of several series stand side by side, or stacked with `layout="stacked"`
+
+**Statement.** A bar chart of several series has a bar of each over each position. With `layout`
+`grouped`, the default, they stand side by side in the order of the series, sharing the width one
+bar would have. With `stacked`, each has the whole width: the positive values are stacked up from 0
+in the order of the series, and the negative ones down from it. A series with fewer values than
+another has none at the later positions. A chart of one series is drawn the same either way.
+
+```yaml case
+name: two series side by side, the shorter one with no bar at the last position
+doenetML: |
+    <chart name="c" type="bar"><series>4 9 2</series><series>6 5</series></chart>
+expect:
+    renders:
+        c:
+            kind: chart
+            xRange: [0, 4]
+            yRange: [0, 10]
+            bars:
+                - { x: [0.6, 1], y: [0, 4] }
+                - { x: [1.6, 2], y: [0, 9] }
+                - { x: [2.6, 3], y: [0, 2] }
+                - { x: [1, 1.4], y: [0, 6] }
+                - { x: [2, 2.4], y: [0, 5] }
+```
+
+```yaml case
+name: stacked, the positive values rise from 0 and the negative ones hang from it, and the axis holds the totals
+principle: chart.axes
+doenetML: |
+    <chart name="c" type="bar" layout="stacked"><series>4 9</series><series>-3 2</series><series>1 -2</series></chart>
+    <chart name="f" type="bar" layout="stacked"><series>0.1</series><series>0.2</series><series>0.3</series></chart>
+    <chart name="one" type="bar" layout="stacked">4 9</chart>
+expect:
+    renders:
+        c:
+            kind: chart
+            yRange: [-5, 15]
+            bars:
+                - { x: [0.6, 1.4], y: [0, 4] }
+                - { x: [1.6, 2.4], y: [0, 9] }
+                - { x: [0.6, 1.4], y: [-3, 0] }
+                - { x: [1.6, 2.4], y: [9, 11] }
+                - { x: [0.6, 1.4], y: [4, 5] }
+                - { x: [1.6, 2.4], y: [-2, 0] }
+        f: { kind: chart, bars: [{ y: [0, 0.1] }, { y: [0.1, 0.3] }, { y: [0.3, 0.6] }] }
+        one: { kind: chart, bars: [{ x: [0.6, 1.4], y: [0, 4] }, { x: [1.6, 2.4], y: [0, 9] }] }
+```
+
+### chart.points: a scatter and a line chart draw a point for each value, at its `x` or over its position
+
+**Statement.** A `scatter` chart draws each value as a point, and a `line` chart draws a line through
+the points of each series, in the order written, whatever their `x`. A line chart draws the points
+too, unless `markers` is false. Where a series has an `x`, a list of numbers, each value is drawn at
+the number beside it, and the horizontal axis is numbered; where none has, each is drawn over its
+position, under its name, as a bar is (chart.categories). One series with an `x` numbers the axis
+for all of them, and one with no `x` then has no points.
+
+A point needs both numbers: a value with no `x`, an `x` with no value, and a value that isn't a
+number draw nothing, with a warning at what isn't drawn: the value, the `x`, or, for a value written
+as text, the tag it is in (DIAGNOSTICS-2.1). An entry of `x` that isn't a number is an error at the `x`
+(DIAGNOSTICS-2.8), and the value beside it isn't drawn; the others are drawn at theirs.
+
+```yaml case
+name: a scatter chart's points are at their x, on a numbered axis, and a line goes through them in the order written
+doenetML: |
+    <chart name="s" type="scatter"><series x="1 2 3">4 9 2</series></chart>
+    <chart name="l" type="line"><series x="3 1 2">4 9 2</series></chart>
+expect:
+    renders:
+        s:
+            kind: chart
+            xRange: [0, 4]
+            xNumbers: [0, 1, 2, 3, 4]
+            xNames: null
+            points: [{ at: [1, 4] }, { at: [2, 9] }, { at: [3, 2] }]
+            lines: []
+        l:
+            kind: chart
+            points: [{ at: [3, 4] }, { at: [1, 9] }, { at: [2, 2] }]
+            lines: [{ through: [[3, 4], [1, 9], [2, 2]] }]
+```
+
+```yaml case
+name: with no x, the points are over their positions, under their names
+principle: [chart.categories, chart.spoken]
+doenetML: |
+    <chart name="s" type="scatter" categories="A B C">4 9 2</chart>
+    <chart name="l" type="line" categories="A B">4 9 2</chart>
+expect:
+    renders:
+        s: { kind: chart, xRange: [0, 4], xNumbers: null, xNames: [A, B, C], points: [{ at: [1, 4] }, { at: [2, 9] }, { at: [3, 2] }], spoken: ["A: 4", "B: 9", "C: 2"] }
+        l: { kind: chart, xRange: [0, 4], xNumbers: null, xNames: [A, B, "3"], lines: [{ through: [[1, 4], [2, 9], [3, 2]] }] }
+```
+
+```yaml case
+name: a line chart with markers false draws its line alone
+doenetML: |
+    <chart name="l" type="line" markers="false"><series x="1 2 3">4 9 2</series></chart>
+expect: { renders: { l: { kind: chart, points: [], lines: [{ through: [[1, 4], [2, 9], [3, 2]] }] } } }
+```
+
+```yaml case
+name: an x with no value, a value with no x, and one that isn't a number aren't drawn, each a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart name="a" type="scatter"><series x="1 2 3">4 9</series></chart>
+    <chart name="b" type="scatter"><series x="1 2"><number>4</number><number>9</number><number>7</number></series></chart>
+    <chart name="d" type="scatter"><series x="1 2 5">4 9 2</series></chart>
+    <chart name="e" type="scatter"><series x="3 4">4 9 2</series></chart>
+    <chart name="f" type="line"><series x="1 2 4">4 <math>q</math> 7</series></chart>
+expect:
+    renders:
+        a: { kind: chart, points: [{ at: [1, 4] }, { at: [2, 9] }] }
+        b: { kind: chart, points: [{ at: [1, 4] }, { at: [2, 9] }] }
+        d: { kind: chart, points: [{ at: [1, 4] }, { at: [2, 9] }, { at: [5, 2] }] }
+        e: { kind: chart, points: [{ at: [3, 4] }, { at: [4, 9] }] }
+        f: { kind: chart, points: [{ at: [1, 4] }, { at: [4, 7] }] }
+    diagnostics:
+        - { level: warning, marks: 'x="1 2 3"' }
+        - { level: warning, marks: "<number>7</number>" }
+        - { level: warning, marks: '<series x="3 4">4 9 2</series>' }
+        - { level: warning, marks: "<math>q</math>" }
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "one warning, at the chart"
+        fails:
+            - 'after the load: no warning at "x=\"1 2 3\""'
+            - 'after the load: no warning at "<number>7</number>"'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"a\" type=\"scatter\"><series x=\"1 2 3\">4 9</series></chart>"'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"b\" type=\"scatter\"><series x=\"1 2\"><number>4</number><number>9</number><number>7</number></series></chart>"'
+            - 'after the load: no warning at "<series x=\"3 4\">4 9 2</series>"'
+            - 'after the load: no warning at "<math>q</math>"'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"e\" type=\"scatter\"><series x=\"3 4\">4 9 2</series></chart>"'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"f\" type=\"line\"><series x=\"1 2 4\">4 <math>q</math> 7</series></chart>"'
+    cells:
+        ref: "#5581"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "x=\"1 2 3\""'
+            - 'after the load: no warning at "<number>7</number>"'
+            - 'after the load: no warning at "<series x=\"3 4\">4 9 2</series>"'
+            - 'after the load: no warning at "<math>q</math>"'
+```
+
+```yaml case
+name: an x with an entry that isn't a number is one error, at the x, and the points at its numbers are drawn
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart name="c" type="scatter"><series x="1 a 3">4 9 2</series></chart>
+expect:
+    renders: { c: { kind: chart, points: [{ at: [1, 4] }, { at: [3, 2] }] } }
+    diagnostics: [{ level: error, marks: 'x="1 a 3"' }]
+expectedFailures:
+    js:
+        ref: "#5582"
+        reason: "a warning at the chart"
+        fails:
+            - 'after the load: no error at "x=\"1 a 3\""'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"c\" type=\"scatter\"><series x=\"1 a 3\">4 9 2</series></chart>"'
+    cells:
+        ref: "#5582"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "x=\"1 a 3\""'
+```
+
+```yaml case
+name: beside a series with an x, a series with none has no points and no legend entry, with a warning at it
+principle: [chart.legend, DIAGNOSTICS-2.1]
+doenetML: |
+    <chart name="c" type="line"><series x="1 2 3"><label>measured</label>4 9 2</series><series><label>placed</label>5 6 7</series></chart>
+expect:
+    renders:
+        c:
+            kind: chart
+            xNumbers: [0, 1, 2, 3, 4]
+            xNames: null
+            points: [{ at: [1, 4] }, { at: [2, 9] }, { at: [3, 2] }]
+            lines: [{}]
+            legend: { entries: [{ swatch: line, label: measured }] }
+    diagnostics: [{ level: warning, marks: "<series><label>placed</label>5 6 7</series>" }]
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<series><label>placed</label>5 6 7</series>"'
+            - 'after the load: unexpected warning doenet-w0148 at "<chart name=\"c\" type=\"line\"><series x=\"1 2 3\"><label>measured</label>4 9 2</series><series><label>placed</label>5 6 7</series></chart>"'
+    cells:
+        ref: "#5581"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<series><label>placed</label>5 6 7</series>"'
+```
+
+```yaml case
+name: an x on a series of a bar chart or a pie does nothing, a warning at it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart name="b" type="bar"><series x="5 6">4 9</series></chart>
+    <chart name="p" type="pie"><series x="7 8">4 9</series></chart>
+expect:
+    renders:
+        b: { kind: chart, xNames: ["1", "2"], bars: [{ x: [0.6, 1.4], y: [0, 4] }, { x: [1.6, 2.4], y: [0, 9] }] }
+    diagnostics: [{ level: warning, marks: 'x="5 6"' }, { level: warning, marks: 'x="7 8"' }]
+expectedFailures:
+    js:
+        ref: "#5583"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "x=\"5 6\""'
+            - 'after the load: no warning at "x=\"7 8\""'
+    cells:
+        ref: "#5583"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "x=\"5 6\""'
+            - 'after the load: no warning at "x=\"7 8\""'
+```
+
+### chart.axes: an axis runs between round numbers around the data, or to the bounds written
+
+**Statement.** The vertical axis of a bar, a scatter and a line chart, and the horizontal one where
+it is numbered (chart.points), is numbered at the multiples of a round step, 1, 2 or 5 times a
+power of ten: the smallest that cuts the axis into at most five parts, and a whole one where all the
+data along the axis, and its bounds, are whole. A scatter's and a line's axis ends at the first
+round numbers past the data on both sides, multiples of such a step, so no point is on its edge, and
+values all the same are in the middle of it; it holds 0 only where the data brings it there. A bar
+chart's axis ends past its bars in the same way, but always holds 0: with no negative value it
+starts there, and with no positive one it ends one step above it.
+
+`yMin`, `yMax`, `xMin` and `xMax` written are where the axis starts and ends instead. Its numbers are
+still multiples of the step. What lies past a bound isn't drawn: a bar and a line are cut off there,
+though a bar is still measured from 0; a point past it is left out whole, and one inside it is drawn
+whole, however near the edge. A bound that isn't a number is an error at it, read as not written
+(DIAGNOSTICS-2.8).
+
+`$c.yMin`, `$c.yMax`, `$c.xMin` and `$c.xMax` are the numbers the axis runs between, written or not
+(PROPERTIES-2.1), and blanks for an axis with no numbers: the horizontal one of a chart whose
+positions have names, and both of a pie (VALUES-2.3).
+
+```yaml case
+name: a bar chart's axis holds 0, and ends at a round number past the tallest bar
+doenetML: |
+    <chart name="a" type="bar">41 63 18 78</chart>
+    <chart name="b" type="bar">80</chart>
+    <chart name="d" type="bar">5 -3</chart>
+    <chart name="e" type="bar">-5 -3</chart>
+    <chart name="f" type="bar">0.35 0.42 0.28</chart>
+    <chart name="g" type="bar">0.0001 0.0002</chart>
+    <chart name="h" type="bar">503 1064</chart>
+    <chart name="z" type="bar">0 0</chart>
+expect:
+    renders:
+        a: { kind: chart, yRange: [0, 80], yNumbers: [0, 20, 40, 60, 80] }
+        b: { kind: chart, yRange: [0, 100], yNumbers: [0, 20, 40, 60, 80, 100] }
+        d: { kind: chart, yRange: [-4, 6], yNumbers: [-4, -2, 0, 2, 4, 6] }
+        e: { kind: chart, yRange: [-6, 2], yNumbers: [-6, -4, -2, 0, 2] }
+        f: { kind: chart, yRange: [0, 0.5], yNumbers: [0, 0.1, 0.2, 0.3, 0.4, 0.5] }
+        g: { kind: chart, yRange: [0, 0.00025], yNumbers: [0, 0.00005, 0.0001, 0.00015, 0.0002, 0.00025] }
+        h: { kind: chart, yRange: [0, 1500], yNumbers: [0, 500, 1000, 1500] }
+        z: { kind: chart, yRange: [0, 1], bars: [{ y: [0, 0] }, { y: [0, 0] }] }
+```
+
+```yaml case
+name: a bound written is where the axis ends, its numbers still multiples of a round step
+doenetML: |
+    <chart name="a" type="bar" yMax="100">41 63</chart>
+    <chart name="b" type="bar" yMin="10" yMax="95">50</chart>
+    <chart name="d" type="bar" yMin="0" yMax="1000">1</chart>
+    <chart name="e" type="bar" yMin="0.1" yMax="0.9">1</chart>
+    <chart name="f" type="scatter" xMin="-5" xMax="15"><series x="1 2 3">4 9 2</series></chart>
+expect:
+    renders:
+        a: { kind: chart, yRange: [0, 100], yNumbers: [0, 20, 40, 60, 80, 100] }
+        b: { kind: chart, yRange: [10, 95], yNumbers: [20, 40, 60, 80] }
+        d: { kind: chart, yRange: [0, 1000], yNumbers: [0, 200, 400, 600, 800, 1000] }
+        e: { kind: chart, yRange: [0.1, 0.9], yNumbers: [0.2, 0.4, 0.6, 0.8] }
+        f: { kind: chart, xRange: [-5, 15], xNumbers: [-5, 0, 5, 10, 15], yRange: [0, 10] }
+```
+
+```yaml case
+name: bars are cut off at a bound, still measured from 0, and one that ends before it isn't seen
+doenetML: |
+    <chart name="c" type="bar" yMin="5" yMax="8">4 9 2 7</chart>
+    <chart name="d" type="bar" yMin="5">4 9 2</chart>
+expect:
+    renders:
+        c: { kind: chart, yRange: [5, 8], xNames: ["1", "2", "3", "4"], bars: [{ x: [1.6, 2.4], y: [5, 8] }, { x: [3.6, 4.4], y: [5, 7] }] }
+        d: { kind: chart, yRange: [5, 10], bars: [{ x: [1.6, 2.4], y: [5, 9] }] }
+```
+
+```yaml case
+name: a point past a bound isn't drawn, nor its value, nor said, and the line through it is drawn
+principle: [chart.points, chart.printed-values, chart.spoken]
+doenetML: |
+    <chart name="s" type="scatter" yMax="5" displayValues><series x="1 2 3">4 99 2</series></chart>
+    <chart name="l" type="line" yMax="5"><series x="1 2 3">4 99 2</series></chart>
+expect:
+    renders:
+        s: { kind: chart, yRange: [0, 5], points: [{ at: [1, 4] }, { at: [3, 2] }], printed: [{ text: "4", at: [1, 4] }, { text: "2", at: [3, 2] }], spoken: ["1, 4", "3, 2"] }
+        l: { kind: chart, points: [{ at: [1, 4] }, { at: [3, 2] }], lines: [{ through: [[1, 4], [2, 99], [3, 2]] }] }
+```
+
+```yaml case
+name: a scatter's axes needn't hold 0, and values all the same are in the middle of the axis
+doenetML: |
+    <chart name="a" type="scatter"><series x="100 101 102">50 52 51</series></chart>
+    <chart name="b" type="scatter"><series x="1 2">7 7</series></chart>
+    <chart name="d" type="scatter"><series x="-1 -2 -3">-4 -9 -2</series></chart>
+    <chart name="e" type="scatter"><series x="1e20 1e20">1e20 1e20</series></chart>
+expect:
+    renders:
+        a: { kind: chart, xRange: [99, 103], yRange: [49, 53], xNumbers: [99, 100, 101, 102, 103], yNumbers: [49, 50, 51, 52, 53] }
+        b: { kind: chart, xRange: [0, 3], yRange: [6, 8], yNumbers: [6, 7, 8] }
+        d: { kind: chart, xRange: [-4, 0], yRange: [-10, 0] }
+        e: { kind: chart, points: [{ at: [1e20, 1e20] }, { at: [1e20, 1e20] }] }
+```
+
+```yaml case
+name: a bar whose value is a rounding error past a number of the axis is still below its top
+doenetML: <chart name="c" type="bar"><number>0.1+0.2</number></chart>
+expect: { renders: { c: { kind: chart, yRange: [0, 0.4], bars: [{ y: [0, 0.3] }] } } }
+```
+
+```yaml case
+name: the largest numbers, and the smallest, are drawn
+doenetML: |
+    <chart name="a" type="bar">1e308</chart>
+    <chart name="s" type="bar" layout="stacked"><series>1e308</series><series>1e308</series><series>5</series></chart>
+    <chart name="u" type="bar" layout="stacked" displayValues><series>1e300</series><series>1.7976931348623157e308</series></chart>
+    <chart name="b" type="bar">5e-324</chart>
+    <chart name="r" type="bar" aspectRatio="5e-324">4</chart>
+    <chart name="t" type="scatter"><series x="1 2">1.7976931348623157e308 1.7976931348623157e308</series></chart>
+    <chart name="v" type="scatter" legendPosition="outsideBottom"><title>T</title><series x="1e308 1.7e308"><label>s</label>4 9</series></chart>
+expect:
+    renders:
+        a: { kind: chart, yRange: [0, 1.5e+308], bars: [{ y: [0, 1e+308] }] }
+        s: { kind: chart, bars: [{ y: [0, 1e+308] }, {}, {}] }
+        u: { kind: chart, bars: [{ y: [0, 1e+300] }, {}], printed: [{}, {}] }
+        b: { kind: chart, bars: [{}] }
+        r: { kind: chart, bars: [{ y: [0, 4] }] }
+        t: { kind: chart, points: [{}, {}] }
+        v: { kind: chart, title: T, points: [{ at: [1e+308, 4] }, { at: [1.7e+308, 9] }], legend: { position: outsidebottom, entries: [{ label: s }] } }
+```
+
+```yaml case
+name: a bound that isn't a number is an error at it, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart name="a" type="bar" yMin="x">4</chart>
+expect:
+    renders: { a: { kind: chart, yRange: [0, 5] } }
+    diagnostics: [{ level: error, marks: 'yMin="x"' }]
+expectedFailures:
+    js:
+        ref: "#5582"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "yMin=\"x\""'
+```
+
+```yaml case
+name: the bounds are properties, the numbers an axis runs between, blank for an axis with none
+principle: PROPERTIES-2.1
+doenetML: |
+    <chart name="b" type="bar" yMax="20">4 9 2</chart>
+    <chart name="s" type="scatter" xMax="10"><series x="1 2 3">4 9 2</series></chart>
+    <chart name="l" type="line" categories="A B">4 9</chart>
+    <chart name="p" type="pie">4 9</chart>
+    <p name="q">$b.xMin $b.xMax $b.yMin $b.yMax|$s.xMin $s.xMax $s.yMin $s.yMax|$l.xMin $l.xMax|$p.xMin $p.xMax $p.yMin $p.yMax</p>
+expect:
+    showsOf: [{ name: q, shows: "＿ ＿ 0 20|0 10 0 10|＿ ＿|＿ ＿ ＿ ＿" }]
+expectedFailures:
+    cells:
+        ref: "#5584"
+        reason: "a chart has none of the four properties"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: unexpected error doenet-e0106 at "$b.xMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.xMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.yMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.yMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.xMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.xMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.yMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.yMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$l.xMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$l.xMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$p.xMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$p.xMax"'
+            - 'after the load: unexpected error doenet-e0106 at "$p.yMin"'
+            - 'after the load: unexpected error doenet-e0106 at "$p.yMax"'
+```
+
+### chart.slices: a pie draws the values of its one series as shares of a circle, clockwise from the top
+
+**Statement.** A pie draws each value as a slice, the value's share of their total: the first starts
+at the top, and the rest follow clockwise, in the order written, around the whole circle. It is a
+circle whatever the chart's `aspectRatio`, and has no axes. A value of 0 has no slice.
+
+A pie draws its first series. Each other `<series>` is a warning at it (DIAGNOSTICS-2.1): its values
+are still among the chart's (chart.series). A negative value, or one that isn't a number or is
+infinite, is no share: it has no slice, isn't counted in the total, and is a warning at it, or at the
+tag it is in for text (DIAGNOSTICS-2.1). A pie whose values are all 0 draws no slices, with a warning at the
+chart; one with no values draws none, with no diagnostic.
+
+```yaml case
+name: the slices are the values' shares, clockwise from the top, a circle at any aspect ratio, with no axes
+doenetML: |
+    <chart name="a" type="pie" aspectRatio="4">41 63 18 78</chart>
+    <chart name="b" type="pie" aspectRatio="0.5">5</chart>
+    <chart name="d" type="pie">1e308 1e308 1e308</chart>
+expect:
+    renders:
+        a:
+            kind: chart
+            xRange: null
+            yRange: null
+            xNumbers: null
+            yNumbers: null
+            xNames: null
+            slices: [{ from: 0, to: 73.8 }, { from: 73.8, to: 187.2 }, { from: 187.2, to: 219.6 }, { from: 219.6, to: 360 }]
+        b: { kind: chart, slices: [{ from: 0, to: 360 }] }
+        d: { kind: chart, slices: [{ from: 0, to: 120 }, { from: 120, to: 240 }, { from: 240, to: 360 }] }
+```
+
+```yaml case
+name: a value of 0 has no slice, and is still a value of the chart
+principle: chart.values
+doenetML: |
+    <chart name="c" type="pie" categories="A B C">4 0 6</chart><p name="p">$c.values</p>
+expect:
+    renders:
+        c: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }], legend: { entries: [{ label: A }, { label: C }] } }
+    showsOf: [{ name: p, shows: "4, 0, 6" }]
+```
+
+```yaml case
+name: a negative value and one that isn't a number are no shares, each a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart name="a" type="pie"><number>4</number><number>-2</number><number>6</number></chart>
+    <chart name="b" type="pie">4 <math>x</math> 6</chart>
+    <chart name="d" type="pie"><number>-1</number></chart>
+    <chart name="t" type="pie">4 -2 6</chart>
+expect:
+    renders:
+        a: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }] }
+        b: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }] }
+        d: { kind: chart, slices: [] }
+        t: { kind: chart, slices: [{ from: 0, to: 144 }, { from: 144, to: 360 }] }
+    diagnostics:
+        - { level: warning, marks: "<number>-2</number>" }
+        - { level: warning, marks: "<math>x</math>" }
+        - { level: warning, marks: "<number>-1</number>" }
+        - { level: warning, marks: '<chart name="t" type="pie">4 -2 6</chart>' }
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "the warnings are at the chart"
+        fails:
+            - 'after the load: no warning at "<number>-2</number>"'
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: no warning at "<number>-1</number>"'
+            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"a\" type=\"pie\"><number>4</number><number>-2</number><number>6</number></chart>"'
+            - 'after the load: unexpected warning doenet-w0149 at "<chart name=\"b\" type=\"pie\">4 <math>x</math> 6</chart>"'
+            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"d\" type=\"pie\"><number>-1</number></chart>"'
+    cells:
+        ref: "#5581"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<number>-2</number>"'
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: no warning at "<number>-1</number>"'
+```
+
+```yaml case
+name: a pie of zeros draws nothing, with a warning at the chart, and one with no values has none
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart name="z" type="pie">0 0</chart><chart name="e" type="pie"/>
+expect:
+    renders:
+        z: { kind: chart, drawn: true, slices: [], legend: null }
+        e: { kind: chart, drawn: true, slices: [], legend: null }
+    diagnostics: [{ level: warning, marks: '<chart name="z" type="pie">0 0</chart>' }]
+```
+
+```yaml case
+name: a pie draws its first series, with a warning at each other
+principle: [chart.series, DIAGNOSTICS-2.1]
+doenetML: |
+    <chart name="c" type="pie"><series>1 1</series><series>3 5</series></chart>
+    <p name="p">$c.numSeries|$c.values</p>
+expect:
+    renders: { c: { kind: chart, slices: [{ from: 0, to: 180 }, { from: 180, to: 360 }] } }
+    showsOf: [{ name: p, shows: "2|1, 1, 3, 5" }]
+    diagnostics: [{ level: warning, marks: "<series>3 5</series>" }]
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<series>3 5</series>"'
+            - 'after the load: unexpected warning doenet-w0152 at "<chart name=\"c\" type=\"pie\"><series>1 1</series><series>3 5</series></chart>"'
+    cells:
+        ref: "#5581"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<series>3 5</series>"'
+            - 'after the load: unexpected warning doenet-w0152 at "<chart name=\"c\" type=\"pie\"><series>1 1</series><series>3 5</series></chart>"'
+```
+
+### chart.printed-values: `displayValues` prints each value beside what is drawn for it
+
+**Statement.** With `displayValues`, each value is printed beside its mark (one of a bar that lies
+past a bound aside: open items): above a bar, below a
+negative one, above a point, whether or not a line chart draws its points, and at the rim of a
+pie's slice, outside it. In a stacked chart each is at the end of its own part of the bar, over
+whatever is drawn there. Without it, a chart prints no values.
+
+A pie's slices are named by its `categories`, or by their numbers, in its legend; with no legend,
+the names are at the rim, each with its value after it in parentheses when `displayValues` is
+written. A name is on the side of the pie its slice is on.
+
+```yaml case
+name: a value is printed above its bar or point, and below a negative bar
+doenetML: |
+    <chart name="a" type="bar" displayValues>41 -5</chart>
+    <chart name="n" type="bar">41 -5</chart>
+    <chart name="g" type="bar" displayValues><series>4 -5</series><series>3 6</series></chart>
+    <chart name="l" type="line" displayValues markers="false"><series x="1 2 3">4 9 2</series></chart>
+    <chart name="s" type="bar" layout="stacked" displayValues><series>4</series><series>3</series><series>-2</series></chart>
+expect:
+    renders:
+        a: { kind: chart, printed: [{ text: "41", at: [1, 41], side: top }, { text: "-5", at: [2, -5], side: bottom }] }
+        n: { kind: chart, printed: [] }
+        g:
+            kind: chart
+            printed:
+                - { text: "4", at: [0.8, 4], side: top }
+                - { text: "-5", at: [1.8, -5], side: bottom }
+                - { text: "3", at: [1.2, 3], side: top }
+                - { text: "6", at: [2.2, 6], side: top }
+        l:
+            kind: chart
+            points: []
+            printed: [{ text: "4", at: [1, 4], side: top }, { text: "9", at: [2, 9], side: top }, { text: "2", at: [3, 2], side: top }]
+        s:
+            kind: chart
+            printed: [{ text: "4", at: [1, 4], side: top }, { text: "3", at: [1, 7], side: top }, { text: "-2", at: [1, -2], side: bottom }]
+```
+
+```yaml case
+name: a pie's names are in its legend, or at the rim with none, each on its slice's side, its value in parentheses
+principle: [chart.legend, chart.categories]
+doenetML: |
+    <chart name="g" type="pie" categories="A B C D">4 4 4 4</chart>
+    <chart name="r" type="pie" categories="A B C D" legend="false">4 4 4 4</chart>
+    <chart name="v" type="pie" categories="A B C D" displayValues>4 4 4 4</chart>
+    <chart name="w" type="pie" categories="A B" legend="false" displayValues>7 7</chart>
+    <chart name="o" type="pie" categories="A B C D E F G H" legend="false">1 1 1 1 1 1 1 1</chart>
+expect:
+    renders:
+        g: { kind: chart, legend: { entries: [{ label: A }, { label: B }, { label: C }, { label: D }] }, printed: [] }
+        r:
+            kind: chart
+            legend: null
+            printed: [{ text: A, side: upperright }, { text: B, side: lowerright }, { text: C, side: lowerleft }, { text: D, side: upperleft }]
+        v: { kind: chart, printed: [{ text: "4", side: upperright }, { text: "4", side: lowerright }, { text: "4", side: lowerleft }, { text: "4", side: upperleft }] }
+        w: { kind: chart, printed: [{ text: "A (7)", at: [1, 0], side: right }, { text: "B (7)", at: [-1, 0], side: left }] }
+        o:
+            kind: chart
+            printed:
+                - { text: A, side: top }
+                - { text: B, side: upperright }
+                - { text: C, side: right }
+                - { text: D, side: lowerright }
+                - { text: E, side: bottom }
+                - { text: F, side: lowerleft }
+                - { text: G, side: left }
+                - { text: H, side: upperleft }
+```
+
+### chart.spoken: a screen reader steps through a chart's marks, each by its name and its value
+
+**Statement.** A reader with a screen reader can step through what a chart draws: each bar, slice,
+and point over a position by the position's name and its value (`North: 41`), and each point at an
+`x` by its two numbers (`1, 4`); a bar that lies past a bound aside (open items). A chart of several series has them as a level of its own, each by
+its label, or by its place, as `series 2`, when it has none or one with no text in it
+(DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
+line, its series' label or place.
+
+```yaml case
+name: each mark is said by its name and its value, or by its two numbers
+doenetML: |
+    <chart name="b" type="bar" categories="North South">41 63</chart>
+    <chart name="p" type="pie">3 5</chart>
+    <chart name="s" type="scatter"><series x="1 2">4 9</series></chart>
+    <chart name="l" type="line" categories="A B">4 9</chart>
+expect:
+    renders:
+        b: { kind: chart, spoken: ["North: 41", "South: 63"] }
+        p: { kind: chart, spoken: ["1: 3", "2: 5"] }
+        s: { kind: chart, spoken: ["1, 4", "2, 9"] }
+        l: { kind: chart, spoken: ["A: 4", "B: 9"] }
+```
+
+```yaml case
+name: several series are a level of their own, each by its label or its place, and a line with no points is one stop
+doenetML: |
+    <chart name="b" type="bar"><series><label>2024</label>4 9</series><series>6</series></chart>
+    <chart name="l" type="line" markers="false"><series x="1 2"><label>a</label>4 9</series></chart>
+    <chart name="m" type="line" markers="false">4 9</chart>
+    <chart name="n" type="line" markers="false"><series><label>a</label>4 9</series><series>5 6</series></chart>
+expect:
+    renders:
+        b: { kind: chart, spoken: [{ series: "2024", marks: ["1: 4", "2: 9"] }, { series: series 2, marks: ["1: 6"] }] }
+        l: { kind: chart, spoken: [a] }
+        m: { kind: chart, spoken: [series 1] }
+        n: { kind: chart, spoken: [{ series: a, marks: [a] }, { series: series 2, marks: [series 2] }] }
+```
+
+```yaml case
+name: a series whose label is empty or only spaces is said by its place, and has no legend entry
+principle: chart.legend
+doenetML: |
+    <chart name="b" type="bar"><series><label>a</label>4</series><series><label> </label>5</series><series><label/>6</series></chart>
+    <chart name="l" type="line" markers="false"><series><label> </label>5 6</series></chart>
+expect:
+    renders:
+        b:
+            kind: chart
+            legend: { entries: [{ label: a }] }
+            spoken: [{ series: a, marks: ["1: 4"] }, { series: series 2, marks: ["1: 5"] }, { series: series 3, marks: ["1: 6"] }]
+        l: { kind: chart, legend: null, spoken: [series 1] }
+expectedFailures:
+    cells:
+        ref: "#5612"
+        reason: "a label of only spaces is said as a space"
+        fails:
+            - 'after the load: renders b: spoken'
+            - 'after the load: renders l: spoken'
+```
+
+### chart.size: a chart is as wide as a graph of its `size`, and one and a half times as wide as tall
+
+**Statement.** A chart's `size` and `width` give it the width they give a graph (graph.size), and its
+height is its width over its `aspectRatio`; what each is unless written is in chart.settings. An
+`aspectRatio` that isn't a positive number is an error at it, read as not written (DIAGNOSTICS-2.8).
+
+```yaml case
+name: a chart's width is its size's, and its shape its aspect ratio
+doenetML: |
+    <chart name="a" type="bar">4</chart>
+    <chart name="b" type="bar" size="tiny" aspectRatio="2">4</chart>
+    <chart name="d" type="pie" size="small" aspectRatio="1/2">4</chart>
+    <chart name="e" type="line" width="600px">4 9</chart>
+expect:
+    renders:
+        a: { kind: chart, width: 425px, aspectRatio: 1.5 }
+        b: { kind: chart, width: 70px, aspectRatio: 2, bars: [{ y: [0, 4] }] }
+        d: { kind: chart, width: 255px, aspectRatio: 0.5 }
+        e: { kind: chart, width: 595px }
+```
+
+```yaml case
+name: an aspectRatio that isn't a positive number is an error at it, and the chart has the default shape
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart name="a" type="bar" aspectRatio="0">4</chart>
+    <chart name="b" type="bar" aspectRatio="-2">4</chart>
+    <chart name="d" type="bar" aspectRatio="x">4</chart>
+expect:
+    renders:
+        a: { kind: chart, aspectRatio: 1.5 }
+        b: { kind: chart, aspectRatio: 1.5 }
+        d: { kind: chart, aspectRatio: 1.5 }
+    diagnostics:
+        - { level: error, marks: 'aspectRatio="0"' }
+        - { level: error, marks: 'aspectRatio="-2"' }
+        - { level: error, marks: 'aspectRatio="x"' }
+expectedFailures:
+    js:
+        ref: "#5582"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "aspectRatio=\"0\""'
+            - 'after the load: no error at "aspectRatio=\"-2\""'
+            - 'after the load: no error at "aspectRatio=\"x\""'
+    cells:
+        ref: "#5582"
+        reason: "no error for a number that isn't positive"
+        fails:
+            - 'after the load: no error at "aspectRatio=\"0\""'
+            - 'after the load: no error at "aspectRatio=\"-2\""'
+```
+
 ## Settings and the legend
 
 ### chart.settings: a setting written on a chart is its property, or the default where it isn't written
@@ -456,7 +1266,10 @@ properties of a chart with the attribute's value, or its default where it isn't 
 `markers` true and `legend` true. `legendPosition` is as documented, `outsideBottom` written so.
 `barWidth` is a fraction of a bar's slot, above 0 and at most 1, and another number is an error at the
 attribute (DIAGNOSTICS-2.8); from a value that can change, it is an info there, at load
-(DIAGNOSTICS-2.9). A chart has no `numValues`. What each does to the picture isn't stated here.
+(DIAGNOSTICS-2.9). A chart has no `numValues`. A setting the type doesn't draw with does nothing, a
+warning at it (DIAGNOSTICS-2.8): `barWidth` and `layout` are a bar chart's, `markers` a line chart's,
+a pie has no bounds, a horizontal axis with names has no `xMin` or `xMax`, and one with numbers no
+`categories`.
 
 ```yaml case
 name: settings written and left to their defaults
@@ -492,15 +1305,30 @@ expectedFailures:
 name: a barWidth outside (0, 1] is an error at it
 principle: DIAGNOSTICS-2.8
 doenetML: |
-    <chart type="bar" barWidth="5"><shortDescription>S</shortDescription>4 9</chart>
-expect: { diagnostics: [{ level: error, marks: 'barWidth="5"' }] }
+    <chart name="a" type="bar" barWidth="5"><shortDescription>S</shortDescription>4 9</chart>
+    <chart name="b" type="bar" barWidth="0"><shortDescription>S</shortDescription>4 9</chart>
+    <chart name="c" type="bar" barWidth="-0.5"><shortDescription>S</shortDescription>4 9</chart>
+expect:
+    renders:
+        a: { kind: chart, bars: [{ x: [0.6, 1.4] }, {}] }
+        b: { kind: chart, bars: [{ x: [0.6, 1.4] }, {}] }
+        c: { kind: chart, bars: [{ x: [0.6, 1.4] }, {}] }
+    references: [{ ref: $a.barWidth, value: 0.8 }]
+    diagnostics:
+        - { level: error, marks: 'barWidth="5"' }
+        - { level: error, marks: 'barWidth="0"' }
+        - { level: error, marks: 'barWidth="-0.5"' }
 expectedFailures:
     js:
         ref: "#5234"
         reason: "a warning at the chart"
         fails:
             - 'after the load: no error at "barWidth=\"5\""'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: no error at "barWidth=\"0\""'
+            - 'after the load: no error at "barWidth=\"-0.5\""'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"a\" type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"b\" type=\"bar\" barWidth=\"0\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"c\" type=\"bar\" barWidth=\"-0.5\"><shortDescription>S</shortDescription>4 9</chart>"'
 ```
 
 ```yaml case
@@ -527,12 +1355,62 @@ expectedFailures:
             - 'no info at "barWidth=\"$w\""'
 ```
 
+```yaml case
+name: a setting the chart doesn't draw with is a warning at it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart name="p" type="pie" layout="stacked">1 1</chart>
+    <chart name="b" type="bar" xMin="-9">1 1</chart>
+    <chart name="s" type="scatter" categories="A B"><series x="1 2">1 1</series></chart>
+    <chart name="m" type="bar" markers="false">1 1</chart>
+    <chart name="w" type="line" barWidth="0.5">1 1</chart>
+    <chart name="q" type="pie" yMax="5">1 1</chart>
+expect:
+    renders:
+        p: { kind: chart, slices: [{ from: 0, to: 180 }, { from: 180, to: 360 }] }
+        b: { kind: chart, xRange: [0, 3] }
+        s: { kind: chart, xNames: null, xNumbers: [0, 1, 2, 3] }
+        q: { kind: chart, yRange: null, slices: [{ from: 0, to: 180 }, { from: 180, to: 360 }] }
+    diagnostics:
+        - { level: warning, marks: 'layout="stacked"' }
+        - { level: warning, marks: 'xMin="-9"' }
+        - { level: warning, marks: 'categories="A B"' }
+        - { level: warning, marks: 'markers="false"' }
+        - { level: warning, marks: 'barWidth="0.5"' }
+        - { level: warning, marks: 'yMax="5"' }
+expectedFailures:
+    js:
+        ref: "#5583"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "layout=\"stacked\""'
+            - 'after the load: no warning at "xMin=\"-9\""'
+            - 'after the load: no warning at "categories=\"A B\""'
+    cells:
+        ref: "#5583, #5089"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "layout=\"stacked\""'
+            - 'after the load: no warning at "xMin=\"-9\""'
+            - 'after the load: no warning at "categories=\"A B\""'
+            - 'after the load: no warning at "markers=\"false\""'
+            - 'after the load: no warning at "barWidth=\"0.5\""'
+            - 'after the load: no warning at "yMax=\"5\""'
+```
+
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
 
 **Statement.** A chart draws a legend when at least one of its series, holding
-values, has a `<label>`, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
+values, has a `<label>` with text in it, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
 A series with no values draws none, so a chart whose only labeled
-series is empty has no legend.
+series is empty has no legend, and so has one whose only values aren't numbers. The legend has an
+entry for each labeled series something is drawn for (bars that all lie past a bound aside: open
+items), in order: its label beside a swatch in the
+color it is drawn in, a line for a line chart and a box for the others. A pie's names its slices, by
+their names, so it has one whenever a slice is drawn.
+
+`legendPosition` places it: `outsideRight`, the default, beside the chart, `outsideBottom` below
+it, or in a corner of the drawing, `upperRight`, `upperLeft`, `lowerRight` or `lowerLeft`.
 
 ```yaml case
 name: showLegend is true for a labeled series, false for unlabeled ones or legend false
@@ -552,12 +1430,90 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "false" }], diagnostics: [] }
 ```
 
+```yaml case
+name: the legend has an entry for each labeled series drawn, in its color, a line's by a line
+principle: chart.series-style
+doenetML: |
+    <chart name="b" type="bar"><series><label>one</label>4</series><series>9</series><series><label>rate <m>x^2</m></label>5</series></chart>
+    <chart name="l" type="line"><series x="1 2"><label>first</label>4 9</series></chart>
+    <chart name="s" type="scatter"><series x="1 2"><label>first</label>4 9</series></chart>
+    <chart name="p" type="pie" categories="A B">1 1</chart>
+    <chart name="e" type="pie">0 1</chart>
+    <chart name="u" type="bar">4 9</chart>
+    <chart name="off" type="bar" legend="false"><series><label>one</label>4</series></chart>
+expect:
+    renders:
+        b:
+            kind: chart
+            legend:
+                position: outsideright
+                entries: [{ swatch: rectangle, label: one, color: "#1F5DFF" }, { swatch: rectangle, label: 'rate \(x^2\)', color: "#A6510C" }]
+        l: { kind: chart, legend: { entries: [{ swatch: line, label: first, color: "#1F5DFF" }] } }
+        s: { kind: chart, legend: { entries: [{ swatch: rectangle, label: first }] } }
+        p: { kind: chart, legend: { entries: [{ swatch: rectangle, label: A, color: "#1F5DFF" }, { label: B, color: "#D4042D" }] } }
+        e: { kind: chart, legend: { entries: [{ label: "2" }] } }
+        u: { kind: chart, legend: null }
+        off: { kind: chart, legend: null }
+```
+
+```yaml case
+name: showLegend is true for a pie with a slice, and false for one with none or legend false, and for a labeled series whose values aren't numbers
+principle: [chart.values, chart.slices]
+doenetML: |
+    <chart name="c" type="bar"><series><label>a</label><math>x</math></series></chart>
+    <chart name="d" type="pie">1 1</chart><chart name="e" type="pie"/>
+    <chart name="f" type="pie" legend="false">1 1</chart><chart name="z" type="pie">0 0</chart>
+    <p name="p">$c.showLegend $d.showLegend $e.showLegend $f.showLegend $z.showLegend</p>
+expect:
+    renders: { c: { kind: chart, bars: [], legend: null }, d: { kind: chart, legend: {} }, e: { kind: chart, legend: null } }
+    showsOf: [{ name: p, shows: "false true false false false" }]
+    diagnostics: [{ level: warning, marks: "<math>x</math>" }, { level: warning, marks: '<chart name="z" type="pie">0 0</chart>' }]
+expectedFailures:
+    js:
+        ref: "#5250"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: unexpected warning doenet-w0144 at "<chart name=\"c\" type=\"bar\"><series><label>a</label><math>x</math></series></chart>"'
+    cells:
+        ref: "#5250, #5584"
+        reason: "no warning, and showLegend is false for a pie and true for a series with nothing drawn"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<math>x</math>"'
+```
+
+```yaml case
+name: legendPosition places the legend beside the chart, below it or in a corner
+doenetML: |
+    <chart name="b" type="bar" legendPosition="outsideBottom"><series><label>a</label>4</series></chart>
+    <chart name="ur" type="bar" legendPosition="upperRight"><series><label>a</label>4</series></chart>
+    <chart name="ul" type="bar" legendPosition="upperLeft"><series><label>a</label>4</series></chart>
+    <chart name="lr" type="bar" legendPosition="lowerRight"><series><label>a</label>4</series></chart>
+    <chart name="ll" type="pie" legendPosition="lowerLeft">4 9</chart>
+    <chart name="tiny" type="bar" size="tiny"><series><label>a label longer than the chart is wide</label>4</series></chart>
+    <chart name="long" type="bar"><series><label>a label much longer than a chart of the usual size is wide, which covers all of it</label>4</series></chart>
+expect:
+    renders:
+        b: { kind: chart, legend: { position: outsidebottom } }
+        ur: { kind: chart, legend: { position: upperright } }
+        ul: { kind: chart, legend: { position: upperleft } }
+        lr: { kind: chart, legend: { position: lowerright } }
+        ll: { kind: chart, legend: { position: lowerleft } }
+        tiny: { kind: chart, legend: { position: outsideright } }
+        long: { kind: chart, legend: { position: outsideright } }
+```
+
 ### chart.series-style: the series take consecutive style numbers from the chart's, unless one writes its own
 
 **Statement.** A chart's series are drawn in consecutive styles: the first series in the chart's
 `styleNumber` (1 unless written), the next in the one after it, and so on, by their place among
 the chart's children, so hiding one doesn't change the others'. A series with a `styleNumber` of
-its own keeps it. `$s.styleNumber` is the style a series is drawn in.
+its own keeps it. `$s.styleNumber` is the style a series is drawn in: its bars, its points, its line
+and its entry in the legend are in that style's color. A pie, which draws one series, takes a style
+for each slice: the first in the series' style, the next in the one after it. A value of 0, though
+it has no slice, takes a style, so the slices after it keep their colors when it changes; a value
+that is no share (chart.slices) takes none.
 
 ```yaml case
 name: the series are numbered on from the chart's style, and a written one is kept
@@ -573,6 +1529,53 @@ doenetML: |
     <p name="p">$s1.styleNumber $s2.styleNumber $s3.styleNumber|$t1.styleNumber $t2.styleNumber $t3.styleNumber</p>
 expect:
     showsOf: [{ name: p, shows: "2 3 6|1 2 3" }]
+```
+
+```yaml case
+name: each series is drawn in its style's color, a series a repeat makes too
+doenetML: |
+    <chart name="c" type="bar" styleNumber="2"><series>4</series><series hide>9</series><series styleNumber="1">1</series><series>1</series></chart>
+    <chart name="l" type="line"><series x="1 2">4 9</series><series x="1 2">5 5</series></chart>
+    <chart name="r" type="bar"><repeat for="1 2 3" valueName="v"><series>$v</series></repeat></chart>
+expect:
+    renders:
+        c: { kind: chart, bars: [{ y: [0, 4], color: "#D4042D" }, { y: [0, 1], color: "#1F5DFF" }, { y: [0, 1], color: black }] }
+        l: { kind: chart, points: [{ color: "#1F5DFF" }, {}, { color: "#D4042D" }, {}], lines: [{ color: "#1F5DFF" }, { color: "#D4042D" }] }
+        r: { kind: chart, bars: [{ color: "#1F5DFF" }, { color: "#D4042D" }, { color: "#A6510C" }] }
+```
+
+```yaml case
+name: a pie's slices take consecutive styles from its series', a 0 keeping its place and a value that is no share none
+principle: chart.slices
+doenetML: |
+    <chart name="a" type="pie">4 5 6</chart>
+    <chart name="b" type="pie" styleNumber="2">1 1</chart>
+    <chart name="d" type="pie"><series styleNumber="4">1 1</series></chart>
+    <chart name="z" type="pie">4 0 6</chart>
+    <chart name="n" type="pie"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>
+expect:
+    renders:
+        a: { kind: chart, slices: [{ color: "#1F5DFF" }, { color: "#D4042D" }, { color: "#A6510C" }] }
+        b: { kind: chart, slices: [{ color: "#D4042D" }, { color: "#A6510C" }] }
+        d: { kind: chart, slices: [{ color: "#644CD6" }, { color: black }] }
+        z: { kind: chart, slices: [{ color: "#1F5DFF" }, { color: "#A6510C" }] }
+        n: { kind: chart, slices: [{ from: 0, to: 144, color: "#1F5DFF" }, { from: 144, to: 360, color: "#D4042D" }] }
+    diagnostics: [{ level: warning, marks: "<number>-1</number>" }, { level: warning, marks: "<math>1/0</math>" }]
+expectedFailures:
+    js:
+        ref: "#5581"
+        reason: "the warnings are at the chart"
+        fails:
+            - 'after the load: no warning at "<number>-1</number>"'
+            - 'after the load: no warning at "<math>1/0</math>"'
+            - 'after the load: unexpected warning doenet-w0149 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
+            - 'after the load: unexpected warning doenet-w0150 at "<chart name=\"n\" type=\"pie\"><number>4</number><number>-1</number><math>1/0</math><number>6</number></chart>"'
+    cells:
+        ref: "#5581"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<number>-1</number>"'
+            - 'after the load: no warning at "<math>1/0</math>"'
 ```
 
 ### chart.axis-labels: an `<xLabel>` and a `<yLabel>` label the chart's axes, and aren't values
@@ -592,9 +1595,14 @@ doenetML: |
         1 2
     </chart>
     <chart name="d" type="line"><shortDescription>B</shortDescription>1 2</chart>
+    <chart name="e" type="bar"><shortDescription>C</shortDescription><yLabel>mass <m>m^2</m></yLabel>1 2</chart>
     <p name="p">$c.xLabel|$c.yLabel|$c.values|[$d.xLabel][$d.yLabel]</p>
 expect:
     showsOf: [{ name: p, shows: "trial|value|1, 2|[][]" }]
+    renders:
+        c: { kind: chart, xLabel: trial, yLabel: value }
+        d: { kind: chart, xLabel: "", yLabel: "" }
+        e: { kind: chart, xLabel: "", yLabel: 'mass \(m^2\)' }
 ```
 
 ```yaml case
@@ -657,8 +1665,9 @@ expectedFailures:
 
 ### chart.title: `title` is the text of the chart's `<title>`, empty with none; a hidden title is no title
 
-**Statement.** A `<title>` in a chart is drawn with it, and isn't one of its values. `$c.title` is
-its text, and the empty text where the chart has none. A hidden `<title>` isn't drawn, and the
+**Statement.** A `<title>` in a chart is drawn above it, and isn't one of its values. `$c.title` is
+its text, with math in it as text (`a x²`), and the empty text where the chart has none. The title
+drawn is that text. A hidden `<title>` isn't drawn, and the
 chart has no title; a chart's own `hide` leaves its title as it is, as it does its series
 (chart.series).
 
@@ -670,8 +1679,32 @@ doenetML: |
     <chart name="e" type="bar" hide><title>Still the title</title><shortDescription>C</shortDescription>4</chart>
     <chart name="f" type="bar"><shortDescription>D</shortDescription>4</chart>
     <p name="p">$c.title|$d.title|$e.title|$f.title|$c.values</p>
+    <chart name="g" type="pie"><title>Two halves</title>1 1</chart>
 expect:
     showsOf: [{ name: p, shows: "Counts by region||Still the title||4" }]
+    renders:
+        c: { kind: chart, title: Counts by region }
+        d: { kind: chart, title: "" }
+        f: { kind: chart, title: "" }
+        g: { kind: chart, title: Two halves }
+```
+
+```yaml case
+name: math in a title is drawn as text
+doenetML: <chart name="c" type="bar"><title>a <m>x^2</m></title>4</chart>
+expect: { renders: { c: { kind: chart, title: a x² } } }
+expectedFailures:
+    cells:
+        ref: "#5611"
+        reason: "the math is left out"
+        fails:
+            - 'after the load: renders c: title'
+```
+
+```yaml case
+name: the title property has the math in the title as text
+doenetML: <chart name="c" type="bar"><title>a <m>x^2</m></title>4</chart><p name="p">$c.title</p>
+expect: { showsOf: [{ name: p, shows: a x² }] }
 ```
 
 ## Saving
@@ -738,6 +1771,33 @@ expectedFailures:
 ```
 
 ```yaml case
+name: two numbers beside a series are two warnings, one at each
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart name="c" type="bar"><series>4 9</series><number>7</number><number>8</number></chart>
+expect:
+    renders: { c: { kind: chart, bars: [{ y: [0, 4] }, { y: [0, 9] }] } }
+    diagnostics:
+        - { level: warning, marks: "<number>7</number>" }
+        - { level: warning, marks: "<number>8</number>" }
+expectedFailures:
+    js:
+        ref: "#5250"
+        reason: "one warning, at the chart"
+        fails:
+            - 'after the load: no warning at "<number>7</number>"'
+            - 'after the load: no warning at "<number>8</number>"'
+            - 'after the load: unexpected warning doenet-w0147 at "<chart name=\"c\" type=\"bar\"><series>4 9</series><number>7</number><number>8</number></chart>"'
+    cells:
+        ref: "#5250"
+        reason: "one warning, at the chart"
+        fails:
+            - 'after the load: no warning at "<number>7</number>"'
+            - 'after the load: no warning at "<number>8</number>"'
+            - 'after the load: unexpected warning doenet-w0147 at "<chart name=\"c\" type=\"bar\"><series>4 9</series><number>7</number><number>8</number></chart>"'
+```
+
+```yaml case
 name: a chart in a p is drawn, with a warning at the chart
 principle: DIAGNOSTICS-2.1
 doenetML: |
@@ -763,6 +1823,20 @@ expectedFailures:
   children, so it shows nothing; the cells core sends its values as its children, and `shows`
   reads them (`12` for a bar chart of 1 and 2), though the prototype's chart renderer doesn't draw
   them.
-- **`yMin`, `yMax`, `xMin`, `xMax` and `barWidth`**: not stated. They are the axis and the bar width
-  the picture is drawn with, which follow the drawing's own scale; the cells core has none of the
-  four bounds yet (`cells-unknown-prop`).
+- **Bounds that leave no axis**: not stated (#5585). Reversed or equal bounds, an infinite one, and a
+  `yMin` above the automatic top are drawn as if no bound were written, on both cores, with nothing
+  said.
+- **An axis whose ends aren't among its numbers**: not stated. The ends of a bar chart of -4 and 4 are
+  -5 and 5, and its numbers are -4, -2, 0, 2 and 4, on both cores: the round step its ends are
+  multiples of is 5, and the one it is numbered with 2.
+- **The value printed for a bar that isn't seen**, one that ends before a bound: not stated (#5585).
+  Both cores still print it, below the axis, where a scatter leaves out the value of a point past a
+  bound. A screen reader says it, and the legend keeps the entry of a series with no bar seen, on
+  both.
+- **More `categories` than positions**: the names past the last position name nothing on both cores;
+  whether they are a warning is open (#5585).
+- **A pie's shares**: whether a slice prints or says its percentage is #1892.
+- **A label's math in what a screen reader says**: it is said as its LaTeX (#1899).
+- **Whether a drawing fits its picture**: the room left for the numbers, the names, the title and a
+  legend is measured in pixels, and no case reads it. A legend larger than its chart doesn't fit
+  (#1887), and an axis whose ends are further apart than the largest number can't be drawn (#1903).

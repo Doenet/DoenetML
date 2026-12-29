@@ -319,7 +319,8 @@ what its variable satisfies: an interval as an inequality, with `or` between two
 value is an error at the attribute, read as not written (DIAGNOSTICS-2.8). Its `points` and
 its `intervals` are the same either way, and so is a subset written from it in the same `variable`. A
 comparison reads the set, whatever the `displayMode` and the `variable`: with `$s` the set `(4,5)`,
-`4.5 elementof $s` is true, and `$s` equals `(4,5)`.
+`4.5 elementof $s` is true, and `$s` equals `(4,5)`. An inequality in the subset's variable is the set it
+holds for there too: `$s = (4 < x < 5)` is true.
 
 ```yaml case
 name: intervals as inequalities
@@ -379,6 +380,33 @@ expectedFailures:
     cells:
         ref: "#5542"
         reason: "a comparison reads the inequality"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: one shown as inequalities equals the inequality in its variable that holds for it, and no other
+doenetML: |
+    <setup><subsetOfReals name="s" displayMode="inequalities">(4,5)</subsetOfReals><subsetOfReals name="q" displayMode="inequalities" variable="q">(4,5)</subsetOfReals></setup>
+    <p><boolean>$s = (4 &lt; x &lt; 5)</boolean> <boolean>$s != (4 &lt; x &lt; 5)</boolean> <boolean>$s = (4 &lt; x &lt; 6)</boolean> <boolean>$s = (4 &lt;= x &lt; 5)</boolean> <boolean>$q = (4 &lt; q &lt; 5)</boolean></p>
+expect: { shows: "true false false false true" }
+```
+
+```yaml case
+name: the inequality in its variable is the set, however it is written, and whether it is shown as intervals or as inequalities
+doenetML: |
+    <setup><subsetOfReals name="s" displayMode="inequalities">(4,5)</subsetOfReals><subsetOfReals name="t">(4,5)</subsetOfReals></setup>
+    <p><boolean>$s = (5 &gt; x &gt; 4)</boolean> <boolean>$t = (4 &lt; x &lt; 5)</boolean> <boolean>$t = (4 &lt; x &lt; 6)</boolean></p>
+expect: { shows: "true true false" }
+expectedFailures:
+    js:
+        ref: "#5542"
+        reason: "the inequality is compared as it is written, not as the set"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5542"
+        reason: "the inequality is compared as it is written, not as the set"
         fails:
             - "after the load: shows"
 ```
@@ -483,11 +511,15 @@ expectedFailures:
 
 ### subsetOfReals.change: a subset typed for it goes to what it is written from
 
-**Statement.** An input bound to a subset, to its `value`, or to one that holds either alone or extends
-either changes what the first is written from (INTERACTION-1.2). One worked out from another, as
-`$a union {9}`, takes no change (INTERACTION-2.2). What is typed may be in any form a subset is
-written in, and becomes the subset it is: `x ≥ 3` typed is `[3,∞)` in every other input bound to it. An
-input cleared makes it a blank. It is kept through a reload (SAVING-2.1).
+**Statement.** An input bound to a subset, to its `value`, or to one that holds either alone or
+extends either changes what the first is written from (INTERACTION-1.2). One worked out from
+another, as `$a union {9}`, takes no change (INTERACTION-2.2). What is typed may be in any form a
+subset is written in, and becomes the subset it is: `x ≥ 3` typed is `[3,∞)` in every other input
+bound to it. An input cleared makes it a blank. What isn't a subset, as `x`, typed for one written
+in place, is refused: the subset stays, and the input shows it again, as for a point
+(INTERACTION-1.1). One written in place has no info at load for an input bound to it, though
+clearing the input makes it a blank, as a point written in place has none. A change is kept through
+a reload (SAVING-2.1).
 
 ```yaml case
 name: a subset written in place, or with a number in it, takes the subset typed or written by a button
@@ -517,6 +549,53 @@ expectedFailures:
             - 'after step 2 (typeMath): p shows'
             - 'after step 3 (click): p shows'
             - 'after step 4 (reload): p shows'
+```
+
+```yaml case
+name: one written in place, with an input bound to it, has no diagnostic
+doenetML: |
+    <p name="p"><subsetOfReals name="a">(0,1)</subsetOfReals></p><mathInput name="i" bindValueTo="$a"/>
+expect: { showsOf: [{ name: p, shows: "(0,1)" }], diagnostics: [] }
+steps:
+    - { do: typeMath, name: i, value: "(4,5)", expect: { showsOf: [{ name: p, shows: "(4,5)" }], diagnostics: [] } }
+expectedFailures:
+    cells:
+        ref: "#5493"
+        reason: "the change is refused"
+        fails:
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
+principle: INTERACTION-1.1
+name: what isn't a subset, typed for one written in place, is refused, and an input cleared makes it a blank
+doenetML: |
+    <p name="p"><subsetOfReals name="a">(0,1)</subsetOfReals></p><mathInput name="i" bindValueTo="$a"/><mathInput name="j" bindValueTo="$a.value"/>
+expect: { showsOf: [{ name: p, shows: "(0,1)" }], diagnostics: [] }
+steps:
+    - { do: typeMath, name: i, value: "x", expect: { showsOf: [{ name: p, shows: "(0,1)" }, { name: i, shows: "[(0,1)]" }] } }
+    - { do: typeMath, name: i, value: "(2,3)", expect: { showsOf: [{ name: p, shows: "(2,3)" }] } }
+    - { do: typeMath, name: j, value: "q+1", expect: { showsOf: [{ name: p, shows: "(2,3)" }, { name: j, shows: "[(2,3)]" }] } }
+    - { do: typeMath, name: i, value: "", expect: { showsOf: [{ name: p, shows: "＿" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "＿" }] } }
+expectedFailures:
+    js:
+        ref: "#5593"
+        reason: "what isn't a subset makes it a blank"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): i shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): j shows"
+    cells:
+        ref: "#5493"
+        reason: "the change is refused"
+        fails:
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): j shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 5 (reload): p shows"
 ```
 
 ```yaml case

@@ -5794,7 +5794,9 @@ INTERACTION-2.3.
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3, LISTS-2.9.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
-fraction in a math or a math input).
+fraction in a math or a math input), #5597 (the cells core: typing beside a LaTeX command, such as a
+`\frac`, in a tuple snaps back), #5607 (the JavaScript core: an entry of more coordinates than the
+tuple has is written). Open: whether a text that holds a list takes a change (#5598).
 
 **Cases.**
 
@@ -6659,6 +6661,43 @@ expectedFailures:
         fails:
             - 'no warning at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
             - 'no warning at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
+```
+
+```yaml case
+name: a coordinate written as a constant beside a reference takes what is typed or dragged, in text and in LaTeX
+doenetML: |
+    <number name="a">1</number><math name="m">($a, 1/2)</math><mathInput name="mi">$m</mathInput>
+    <number name="b">1</number><math name="k" format="latex">($b, \frac{1}{2})</math><mathInput name="ki">$k</mathInput>
+    <number name="c">1</number><graph><point name="P">($c, 1/2)</point></graph><p name="p">$a $m|$b $k|$c $P</p>
+expect: { showsOf: [{ name: p, shows: '1 (1, \frac{1}{2})|1 (1, \frac{1}{2})|1 (1, \frac{1}{2})' }] }
+steps:
+    - { do: typeMath, name: mi, value: "(5,7)", expect: { showsOf: [{ name: p, shows: '5 (5, 7)|1 (1, \frac{1}{2})|1 (1, \frac{1}{2})' }] } }
+    - { do: typeMath, name: ki, value: "(6,8)", expect: { showsOf: [{ name: p, shows: '5 (5, 7)|6 (6, 8)|1 (1, \frac{1}{2})' }] } }
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: '5 (5, 7)|6 (6, 8)|3 (3, 4)' }] } }
+expectedFailures:
+    cells:
+        ref: "#5597"
+        reason: "typing into the LaTeX one snaps back"
+        fails:
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (drag): p shows'
+```
+
+```yaml case
+name: a pair typed for two values read by reference writes each, and one value or three snap back
+doenetML: |
+    <number name="a">1</number><number name="b">2</number><math name="m">($a,$b)</math><mathInput name="mi">$m</mathInput>
+expect: { shows: "1 2 (1, 2) [(1, 2)]" }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { shows: "1 2 (1, 2) [(1, 2)]" } }
+    - { do: typeMath, name: mi, value: "(5,7,9)", expect: { shows: "1 2 (1, 2) [(1, 2)]" } }
+    - { do: typeMath, name: mi, value: "(4,3)", expect: { shows: "4 3 (4, 3) [(4,3)]" } }
+expectedFailures:
+    js:
+        ref: "#5607"
+        reason: "three write the first, and NaN for the second"
+        fails:
+            - "after step 2 (typeMath): shows"
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back

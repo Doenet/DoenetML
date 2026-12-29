@@ -5421,20 +5421,22 @@ options differ in type (`$sel[1]`) has no one type, so among these items it is a
 reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
 - **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
-  input, `$mi`) has its value's type. **Integer, number and math are one type**, the widest
-  present (a math, if any item is one); so they are wherever one type is asked for: a list, a
-  `<sort>`, a repeat's `for`, the branches of a choice (CHOICES-1.5), an `<updateValue>`'s target;
+  input, `$mi`) has its value's type. So does, as an item, any other tag whose value is one of
+  these, such as a `<sum>`, a `<latex>` or an `<and>`, unless it is an object or content, below.
+  **Integer, number and math are one type**, the widest present (a math, if any item is one); so
+  they are wherever one type is asked for: a list, a `<sort>`, a repeat's `for`, the branches of a
+  choice (CHOICES-1.5), an `<updateValue>`'s target;
 - **an object** (`<point>`, `<line>`, `<circle>`, `<function>`, `<interval>`, `<matrix>`,
-  `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it (a `<triangle>` is
-  a `<polygon>`). Items of one tag are of that tag, and items of a tag and of tags built on it are
-  of that tag: two `<rectangle>`s are a list of rectangles, and a `<rectangle>` beside a
-  `<polygon>` a list of polygons, whose entries have only a polygon's properties (LISTS-2.8).
+  `<subsetOfReals>`, `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it
+  (a `<triangle>` is a `<polygon>`). Items of one tag are of that tag, and items of a tag and of
+  tags built on it are of that tag: two `<rectangle>`s are a list of rectangles, and a
+  `<rectangle>` beside a `<polygon>` a list of polygons, whose entries have only a polygon's properties (LISTS-2.8).
   Items of tags that differ but are all built on one common tag are of the nearest such tag: a
   `<rectangle>` beside a `<triangle>` is a list of polygons, so `numVertices` is read from an
   entry and `width` is an error at load. Objects whose tags have no common tag an author can
   write, such as a `<point>` and a `<line>`, are two types, an error at the list;
 - **content** (`<p>`, `<div>`, sections, `<feedback>`, `<graph>`, `<image>`, `<table>`, `<m>`,
-  `<label>`, and a wrapper of several) is one type.
+  `<label>`, `<displayDoenetML>`, and a wrapper of several) is one type.
 
 Text beside components is read as their type. Values compare pair by pair, for ordering and
 equality alike: two that have a numerical value by value (a number and a math alike: `0.5` equals
@@ -5509,7 +5511,11 @@ list's type: a rectangle's `width` beside a `<polygon>` or a `<triangle>`), #471
 refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a reference to a
 `<matrixInput>` in a list or a sort is an error), #5151 (the cells core: a `<matrix>` beside a
 number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
-JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`).
+JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`), #5594
+(the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
+mix). Open: which tags are built on which (#3867), and whether a name that is a `<sum>` in one
+branch of a choice and a `<math>` in another has one type, as the two have as items, or two, as a
+part's type is its tag (REFERENCES-2.2; #5615).
 
 **Cases.**
 
@@ -5700,6 +5706,106 @@ doenetML: <p><median><number>1</number> <text>2</text> <number>9</number></media
 expect:
     shows: "2"
     diagnostics: []
+```
+
+```yaml case
+name: "each tag whose value is a math or a number is of one type with a math"
+doenetML: |
+    <setup><function name="f">x^2</function><math name="s">3x</math></setup>
+    <p><list name="l"><math>x</math> <number>8</number> <integer>3</integer> <coords>(1,2)</coords> <evaluate function="$f" input="3"/> <extractMath type="operand" operandNumber="1">$s</extractMath> <electronConfiguration>1s^2</electronConfiguration></list></p>
+    <p><list name="k"><math>x</math> <abs>-1</abs> <ceil>1.5</ceil> <floor>1.5</floor> <round>2.4</round> <sign>-2</sign> <setSmallToZero>10^(-20)</setSmallToZero> <mod>7 3</mod> <gcd>4 6</gcd> <lcm>4 6</lcm> <clampNumber>5</clampNumber> <wrapNumberPeriodic lowerValue="0" upperValue="5">7</wrapNumberPeriodic></list></p>
+    <p><list name="m"><math>x</math> <count>1 2</count> <sum>1 2</sum> <product>2 3</product> <mean>1 3</mean> <median>1 2 3</median> <min>1 2</min> <max>1 2</max> <argMin>1 3</argMin> <argMax>1 3</argMax> <variance>1 2 3</variance> <standardDeviation>1 2 3</standardDeviation></list></p>
+    <p name="p">$l.numItems $k.numItems $m.numItems</p>
+expect:
+    showsOf:
+        - { name: l, shows: "x, 8, 3, (1, 2), 9, 3, 1s^{2}" }
+        - { name: k, shows: "x, 1, 2, 1, 2, -1, 0, 1, 2, 12, 1, 2" }
+        - { name: m, shows: "x, 2, 3, 6, 2, 2, 1, 2, 1, 2, 1, 1" }
+        - { name: p, shows: "7 12 12" }
+```
+
+```yaml case
+name: "each tag whose value is a text is of one type with a text, in a list and in a sort"
+doenetML: |
+    <p><list name="l"><text>a</text> <latex>x^2</latex> <pluralize basedOnNumber="2">cat</pluralize> <intComma>123</intComma> <extractMathOperator><math>x+1</math></extractMathOperator></list></p>
+    <p name="p">$l.numItems</p><p name="q"><sort><latex>b</latex> <latex>a</latex> <text>c</text></sort></p>
+expect:
+    showsOf:
+        - { name: l, shows: "a, x^2, cats, 123, +" }
+        - { name: p, shows: "5" }
+        - { name: q, shows: "a, b, c" }
+expectedFailures:
+    cells:
+        ref: "#5594"
+        reason: "an error of several types at each"
+        fails:
+            - 'after the load: l shows'
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><text>a</text> <latex>'
+            - 'after the load: unexpected error doenet-e0076 at "<sort><latex>'
+```
+
+```yaml case
+name: "each tag whose value is a boolean is of one type with a boolean"
+doenetML: |
+    <setup><boolean name="t">true</boolean><boolean name="n">false</boolean></setup>
+    <p><list name="l"><boolean>true</boolean> <and>$t $n</and> <or>$t $n</or> <not>$t</not> <xor>$t $n</xor> <iff>$t $n</iff> <implies>$t $n</implies> <isBetween limits="0 2">1</isBetween> <isInteger>1.5</isInteger> <isNumber>1</isNumber> <isBlank><math/></isBlank> <matchesPattern pattern="x">x</matchesPattern> <hasSameFactoring><math>x</math><math>x</math></hasSameFactoring></list></p>
+    <p name="p">$l.numItems</p>
+expect:
+    showsOf:
+        - { name: l, shows: "true, false, true, false, true, false, false, true, false, true, true, true, true" }
+        - { name: p, shows: "13" }
+```
+
+```yaml case
+name: "content of different tags is one type"
+doenetML: |
+    <div><list name="l"><p>a</p><div>b</div><em>c</em><m>x</m><me>y</me><label>d</label><aside><p>e</p></aside><graph/></list></div>
+    <p name="p">$l.numItems</p>
+expect: { showsOf: [{ name: p, shows: "8" }] }
+```
+
+```yaml case
+principle: REFERENCES-1.2
+name: "a reference to an m or to a label, and a displayDoenetML, are content beside a paragraph"
+doenetML: |
+    <setup><m name="f">x</m><label name="lb">b</label></setup>
+    <div><list name="l"><p>a</p>$f $lb</list></div><div><list name="k"><p>a</p><displayDoenetML><p>b</p></displayDoenetML></list></div>
+    <p name="p">$l.numItems $k.numItems</p>
+expect: { showsOf: [{ name: p, shows: "3 2" }] }
+expectedFailures:
+    cells:
+        ref: "#5594"
+        reason: "an error of several types at each list"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\"><p>a</p>$f $lb</list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><p>a</p><displayDoenetML>'
+```
+
+```yaml case
+name: "a sequence of letters and a selection of letters are texts, and a sequence of numbers is of one type with a math"
+doenetML: |
+    <p><list name="l"><text>q</text> <sequence type="letters" length="3"/> <selectFromSequence type="letters" from="b" to="b"/></list></p>
+    <p><list name="k"><math>x</math> <sequence length="3"/></list></p><p name="p">$l[2] $l.numItems $k.numItems</p>
+expect:
+    showsOf:
+        - { name: l, shows: "q, a, b, c, b" }
+        - { name: k, shows: "x, 1, 2, 3" }
+        - { name: p, shows: "a 5 4" }
+```
+
+```yaml case
+name: "a reference to a sort of points is its points: beside a point they are of one type, and beside a text an error"
+doenetML: |
+    <setup><sort name="s" sortByProp="x"><point>(3,4)</point><point>(1,2)</point></sort></setup>
+    <p name="p"><list name="l" type="point">$s</list>|<list name="k">$s <point>(5,6)</point></list>|$l.numItems|$k[2].x</p><p name="q"><list>$s <text>a</text></list></p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 2), (3, 4)|(1, 2), (3, 4), (5, 6)|2|3" }
+        - { name: q, shows: "⟦e0076⟧" }
+    diagnostics: [{ level: error, marks: <list>$s <text>a</text></list>, code: doenet-e0076 }]
 ```
 
 ```yaml case
@@ -8762,7 +8868,8 @@ cells core: the `styleNumber` of an entry written as text is a blank), #4509 (th
 reads a list of texts among a list of booleans, or of booleans among one of maths, as one blank),
 #4719 (both cores read an entry's property from the tag written, not the list's type: a rectangle's
 `width` in a list of polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of
-objects).
+objects), #5595 (the cells core refuses `matrix` and some other objects as a type, and takes some
+inputs). Open: which tags are built on which (#3867).
 
 **Cases.**
 
@@ -9532,6 +9639,61 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: "a matrix, a periodic set, a subset of the reals, a spreadsheet and an orbital diagram are objects, so each names a list's type"
+doenetML: |
+    <list name="a" type="matrix"><matrix><row>1 2</row></matrix><matrix><row>3 4</row></matrix></list>
+    <list name="b" type="periodicSet"><periodicSet offsets="0" period="1"/><periodicSet offsets="1" period="2"/></list>
+    <list name="c" type="subsetOfReals"><subsetOfReals>(1,2)</subsetOfReals></list><list name="d" type="spreadsheet"><spreadsheet minNumRows="1" minNumColumns="1"/></list><list name="e" type="orbitalDiagram"><orbitalDiagram/></list>
+    <p name="p">$a.numItems $b.numItems $b[2].period $c.numItems $d.numItems $e.numItems</p>
+expect: { showsOf: [{ name: p, shows: "2 2 2 1 1 1" }] }
+expectedFailures:
+    cells:
+        ref: "#5595"
+        reason: "an error at each type"
+        fails:
+            - 'after the load: unexpected error doenet-e0099 at "type=\"matrix\""'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"periodicSet\""'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"subsetOfReals\""'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"spreadsheet\""'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"orbitalDiagram\""'
+```
+
+```yaml case
+name: "a slider, a code editor, another input or a curve's controlVectors as a type is an error at it, and the list's type is decided from what it holds"
+doenetML: |
+    <p name="p"><list type="slider">1 2</list>|<list type="codeEditor">1 2</list>|<list type="subsetOfRealsInput">1 2</list>|<list type="orbitalDiagramInput">1 2</list>|<list type="controlVectors">1 2</list></p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2 ⟦e0099⟧|1, 2 ⟦e0099⟧|1, 2 ⟦e0099⟧|1, 2 ⟦e0099⟧|1, 2 ⟦e0099⟧" }]
+    diagnostics:
+        - { level: error, marks: type="slider", code: doenet-e0099 }
+        - { level: error, marks: type="codeEditor", code: doenet-e0099 }
+        - { level: error, marks: type="subsetOfRealsInput", code: doenet-e0099 }
+        - { level: error, marks: type="orbitalDiagramInput", code: doenet-e0099 }
+        - { level: error, marks: type="controlVectors", code: doenet-e0099 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the attributes' errors show no box"
+        fails:
+            - 'after the load: p shows'
+    cells:
+        ref: "#5595"
+        reason: "each is taken as a type, so the list is an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "type=\"slider\""'
+            - 'after the load: no error at "type=\"codeEditor\""'
+            - 'after the load: no error at "type=\"subsetOfRealsInput\""'
+            - 'after the load: no error at "type=\"orbitalDiagramInput\""'
+            - 'after the load: no error at "type=\"controlVectors\""'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"slider\">1 2</list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"codeEditor\">1 2</list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"subsetOfRealsInput\">1 2</list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"orbitalDiagramInput\">1 2</list>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list type=\"controlVectors\">1 2</list>"'
 ```
 
 ```yaml case
@@ -13384,6 +13546,19 @@ expectedFailures:
         fails:
             - "after the load: cl shows"
             - "after the load: el shows"
+```
+
+```yaml case
+principle: [REFERENCES-2.5, COPIES-2.3]
+name: a list's padZeros reaches an entry writing its own displayDigits, and an extend or a copy writing displayDigits keeps the source's padZeros and not its displayDecimals
+doenetML: |
+    <setup><list name="l" type="number" displayDecimals="3" padZeros>1 2.7182818</list></setup>
+    <p name="a"><list type="number" displayDecimals="3" padZeros><number displayDigits="2">2</number> 1</list></p>
+    <p name="b">$l|<list extend="$l" displayDigits="5"/>|<list copy="$l" displayDigits="5"/></p>
+expect:
+    showsOf:
+        - { name: a, shows: "2.0, 1.000" }
+        - { name: b, shows: "1.000, 2.718|1.0000, 2.7183|1.0000, 2.7183" }
 ```
 
 ```yaml case
