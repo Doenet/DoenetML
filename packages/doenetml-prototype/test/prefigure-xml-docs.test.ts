@@ -127,6 +127,14 @@ async function prototypeXml(source: string): Promise<(string | null)[]> {
 
 const RANDOM = /<sample|<select|random/i;
 
+/**
+ * Examples whose charts differ by the spec: a chart with no type is an
+ * error box on the cells core (docs/tags/chart.md, #5235), where the
+ * JavaScript core draws an empty diagram. The cells core's diagrams are the
+ * JavaScript core's with those left out.
+ */
+const NO_TYPE_CHARTS = new Set(["reference/chart.mdx #11"]);
+
 describe("the docs' PreFigure examples (#2925)", () => {
     const all = PAGES.flatMap(examples);
 
@@ -136,13 +144,16 @@ describe("the docs' PreFigure examples (#2925)", () => {
 
     it.each(all)(
         "$name hands PreFigure DoenetViewer's diagram",
-        async ({ source }) => {
+        async ({ name, source }) => {
             const js = await javascriptXml(source);
             const prototype = await prototypeXml(source);
             if (RANDOM.test(source)) {
                 expect(prototype.map((xml) => xml !== null)).toEqual(
                     js.map((xml) => xml !== null),
                 );
+            } else if (NO_TYPE_CHARTS.has(name)) {
+                expect(js).toContain(null);
+                expect(prototype).toEqual(js.filter((xml) => xml !== null));
             } else {
                 expect(prototype).toEqual(js);
             }
