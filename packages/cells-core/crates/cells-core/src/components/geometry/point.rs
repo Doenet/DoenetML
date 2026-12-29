@@ -1335,6 +1335,21 @@ impl Program {
                     }
                     _ => super::attract_to::Attrs::of(&c.record).children,
                 };
+                // Objects a repeat makes as many of as a reader enters: an
+                // info at load, there for good, as the constraint holds
+                // nothing while there are none (DIAGNOSTICS-2.2, #3798).
+                if ctx.content_count_read(c.node) {
+                    let tag = c.component_type.tag();
+                    ctx.info_at_attribute_of(
+                        c.node,
+                        None,
+                        "cells-constraint-may-have-no-object",
+                        &format!(
+                            "What this `<{tag}>` constrains to is made as many times as a reader enters. While that makes none, it does nothing."
+                        ),
+                        &[("componentType", tag.into())],
+                    );
+                }
                 let Targets { fixed, cases } = targets(ctx, &children, c.component_type.tag())?;
                 let Some((shown, cases)) = cases else {
                     return self.objects(ctx, wiring, c, &fixed);

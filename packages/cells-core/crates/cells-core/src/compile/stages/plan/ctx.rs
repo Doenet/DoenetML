@@ -8093,6 +8093,39 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|a| rd.reads_an_input(self.t, scope, rd.dast.attr_children(a)))
     }
 
+    /// Whether a repeat written in the content of node `node` (a member's,
+    /// as a point's `<constrainTo>`), or in a group there, has a count
+    /// that what a reader enters decides (`to="$n"`), so it may make
+    /// nothing (DIAGNOSTICS-2.2, #3798).
+    pub(crate) fn content_count_read(&self, node: NodeId) -> bool {
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let mut todo: Vec<NodeId> = d.children(node).to_vec();
+        while let Some(n) = todo.pop() {
+            if d.kind(n) != crate::dast::NodeKind::Element || d.copy_kind(n).is_some() {
+                continue;
+            }
+            let counts: &[&str] = match d.str(n) {
+                "repeatForSequence" => &["from", "to", "length", "step"],
+                "repeat" => &["for"],
+                "group" => {
+                    todo.extend(d.children(n));
+                    continue;
+                }
+                _ => continue,
+            };
+            let read = counts.iter().any(|&name| {
+                d.attr(n, name)
+                    .is_some_and(|a| rd.reads_an_input(self.t, scope, d.attr_children(a)))
+            });
+            if read {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Whether the element's own content, as written, reads an input by
     /// any chain of references (`<mean><sequence length="$n"/></mean>`):
     /// what a reader enters decides it (DIAGNOSTICS-2.2, #4235).

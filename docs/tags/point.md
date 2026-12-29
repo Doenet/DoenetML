@@ -1627,11 +1627,6 @@ expectedFailures:
         fails:
             - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#4240, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
 ```
 
 ```yaml case

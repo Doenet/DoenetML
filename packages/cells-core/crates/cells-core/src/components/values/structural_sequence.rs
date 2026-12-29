@@ -344,14 +344,20 @@ fn invalid_infos(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     for (name, source, valid) in params {
         // A copy reports nothing: its source does, where it is written.
         let Some(source) = source else { continue };
-        if ctx.written_attr_nodes(name).is_none()
-            || ctx.input_may_leave_invalid(source, valid).is_none()
-        {
+        if ctx.written_attr_nodes(name).is_none() {
+            continue;
+        }
+        // Read through other values (`<sum>1 $mi</sum>`), any value is
+        // possible (#3798).
+        let direct = ctx.input_read_by(source).is_some();
+        let may = ctx.input_may_leave_invalid(source, valid).is_some()
+            || !direct && ctx.attr_reads_an_input(name);
+        if !may {
             continue;
         }
         // The number the input starts at, read by one reference to it.
         let starts_invalid = match source {
-            Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => ctx
+            Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) if direct => ctx
                 .input_start_text(*p)
                 .is_some_and(|start| !start.trim().parse::<f64>().is_ok_and(valid)),
             _ => false,

@@ -524,6 +524,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-clamp-empty-range": "clamp-number-range-empty",
     "cells-cobweb-point": "cobweb-polyline-point-invalid",
     "cells-collect-gathers-nothing": "collect-gathers-nothing",
+    "cells-constraint-may-have-no-object": "constraint-may-have-no-object",
     "cells-coprime-one": "select-from-sequence-coprime-ignored-for-one",
     "cells-dropped-coordinate": "coordinate-third-dropped",
     "cells-dynamic-index": "reference-index-form-unsupported",

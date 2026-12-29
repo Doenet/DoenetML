@@ -4187,6 +4187,12 @@ graph-bounds-may-cross =
 anchor-may-be-no-point =
     `anchor` is read from what a reader enters. While that is no point, the anchor keeps none.
 
+# What a <$componentType> constraint (a `<constrainTo>`) constrains to is
+# made by a repeat whose count a reader enters; while it makes none, the
+# constraint does nothing. An info at load (DIAGNOSTICS-2.2).
+constraint-may-have-no-object =
+    What this `<{ $componentType }>` constrains to is made as many times as a reader enters. While that makes none, it does nothing.
+
 # $attribute of a <$componentType> is read from an input, which can hold
 # anything; while it holds no value the attribute takes, the component has
 # no values (a sequence is empty, a sampler draws nothing).

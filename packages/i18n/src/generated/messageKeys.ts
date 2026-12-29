@@ -945,6 +945,7 @@ export type MessageKey =
     | "position-from-input"
     | "graph-bounds-may-cross"
     | "anchor-may-be-no-point"
+    | "constraint-may-have-no-object"
     | "parameter-empty-while-unusable"
     | "attribute-default-while-unusable"
     | "choice-input-preselect-names-none"
@@ -2002,6 +2003,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "position-from-input",
     "graph-bounds-may-cross",
     "anchor-may-be-no-point",
+    "constraint-may-have-no-object",
     "parameter-empty-while-unusable",
     "attribute-default-while-unusable",
     "choice-input-preselect-names-none",

@@ -156,7 +156,7 @@ spec! {
     case "a repeat in a constraint whose count follows a value" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
                   <mathInput name="n" prefill="0"/>"#;
-        diagnostics["cells-parameter-may-empty"]
+        diagnostics["cells-parameter-may-empty", "cells-constraint-may-have-no-object"]
         expect { "P.y" = 2.9 }
         request { "n.value" = 2 }
         expect { "P.y" = 2 }
