@@ -1495,3 +1495,33 @@ fn a_sequence_parameter_from_an_input_that_starts_invalid_is_an_info() {
         .is_empty()
     );
 }
+
+/// Content of a point or a vector from a math input, whose value can give
+/// one coordinate, is an info naming every coordinate attribute written,
+/// where `x` would override that one (VALUES-2.6, DIAGNOSTICS-2.2, #4608,
+/// #4853); with `z` written, a `y` the value doesn't give is 0.
+#[test]
+fn content_from_an_input_that_x_can_override_is_an_info_and_y_is_0() {
+    let doc = load(
+        r#"<mathInput name="m" prefill="5"/><graph><point name="P" x="3">$m</point><point name="Z" x="3" z="7">$m</point><vector name="V" x="3" z="7">$m</vector></graph><p name="p">[$P] [$Z] [$V]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "[3] [(3, 0, 7)] [(3, 0, 7)]"
+    );
+    let infos: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0202")
+        .map(|d| (d.kind, d.message.contains("`x` and `z`")))
+        .collect();
+    assert_eq!(
+        infos,
+        [
+            (DiagnosticKind::Info, false),
+            (DiagnosticKind::Info, true),
+            (DiagnosticKind::Info, true)
+        ]
+    );
+}
