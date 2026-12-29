@@ -999,6 +999,12 @@ impl<'a> PlanCtx<'_, 'a> {
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
             Some(TextKind::Separated(_)) => return Ok(None),
+            // One whose text is a prop of its own, with no value a reference
+            // to it shows (a `<ref>`'s `linkText`): that prop (#4870).
+            Some(TextKind::Text(pi)) if def.default_prop.is_none() => {
+                let name = ty.prop_defs()[pi].name;
+                return Ok(self.child_prop(k, name).map(Source::reference));
+            }
             None if def.default_prop.is_none() => {
                 // A `<group>` written with its content shows that content
                 // (PLACEMENT-1.1), so its text is its children's; one with
@@ -3395,14 +3401,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.arena.no_cells(id)
     }
 
-    /// Whether one of `nodes` is an input written there: drawn where it
-    /// is written, it stands for no value (a `<cell>` holding a
-    /// `<mathInput>`, REFERENCES-1.11).
-    pub(crate) fn holds_input(&self, nodes: &[NodeId]) -> bool {
+    /// Whether one of `nodes` is an element written there of a type `is`
+    /// says: an input, drawn where it is written, which stands for no value
+    /// (a `<cell>` holding a `<mathInput>`, REFERENCES-1.11).
+    pub(crate) fn holds_any_of(
+        &self,
+        nodes: &[NodeId],
+        is: impl Fn(ComponentType) -> bool,
+    ) -> bool {
         let d = self.p.rd.dast;
         nodes.iter().any(|&n| {
             d.kind(n) == crate::dast::NodeKind::Element
-                && ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+                && ComponentType::from_tag(d.str(n)).is_some_and(&is)
         })
     }
 

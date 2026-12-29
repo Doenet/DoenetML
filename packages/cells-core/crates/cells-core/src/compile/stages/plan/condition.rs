@@ -1189,15 +1189,21 @@ impl<'a> Planning<'a> {
                     .collect(),
             );
         }
-        let symbolic = els
-            .iter()
-            .find(|&&el| d.attr(el, "symbolicEquality").is_some())
-            .is_some_and(|&el| self.rd.attr_on(el, "symbolicEquality"));
-        if symbolic {
+        // Each attribute is judged by the `symbolicEquality` in force where
+        // it is written, there or outside: one on the answer acts in an
+        // award that keeps it on, though another award turns it off
+        // (#5220).
+        let symbolic = |from: usize| {
+            els[from..]
+                .iter()
+                .find(|&&el| d.attr(el, "symbolicEquality").is_some())
+                .is_some_and(|&el| self.rd.attr_on(el, "symbolicEquality"))
+        };
+        if symbolic(0) {
             return;
         }
-        for &el in els {
-            if !matches!(d.str(el), "answer" | "award" | "when") {
+        for (i, &el) in els.iter().enumerate() {
+            if !matches!(d.str(el), "answer" | "award" | "when") || symbolic(i) {
                 continue;
             }
             for name in ["simplifyOnCompare", "expandOnCompare"] {
