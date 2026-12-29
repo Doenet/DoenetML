@@ -76,12 +76,9 @@ doenetML: |
     <graph><regularPolygon name="a" numVertices="x"/></graph>
     <graph><regularPolygon name="b" numSides="-3"/></graph>
     <graph><regularPolygon name="c" numVertices=""/></graph>
+    <p>$a.numVertices $b.numVertices $c.numVertices</p>
 expect:
-    shows: "[graph: regularPolygon] ⟦⟧ [graph: regularPolygon] ⟦⟧ [graph: regularPolygon]"
-    references:
-        - { ref: $a.numVertices, value: 3 }
-        - { ref: $b.numVertices, value: 3 }
-        - { ref: $c.numVertices, value: 3 }
+    shows: "[graph: regularPolygon] ⟦⟧ [graph: regularPolygon] ⟦⟧ [graph: regularPolygon]\n3 3 3"
     diagnostics:
         - { level: error, marks: 'numVertices="x"' }
         - { level: error, marks: 'numSides="-3"' }
@@ -97,8 +94,6 @@ expectedFailures:
         reason: "a polygon with no vertices, and no diagnostic"
         fails:
             - "after the load: shows"
-            - "after the load: $a.numVertices is"
-            - "after the load: $b.numVertices is"
             - 'after the load: no error at "numVertices=\"x\""'
             - 'after the load: no error at "numSides=\"-3\""'
 ```
