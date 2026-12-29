@@ -66,7 +66,7 @@ pub struct LoadInput {
     /// A state to restore.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub saved_state: Option<SavedState>,
+    pub snapshot: Option<Snapshot>,
     /// The references `showReference` will be asked about, each with its
     /// place: compiled with the document and apart from it, so they change
     /// nothing it shows, saves or reports (Decision 5).
@@ -249,13 +249,13 @@ pub struct LocaleData {
     pub resources: BTreeMap<String, String>,
 }
 
-/// A saved state, one envelope for every core. `state` is opaque to all but
+/// A snapshot (A18), one envelope for every core. `state` is opaque to all but
 /// the core that wrote it; a document refuses a state of another core or
 /// release, and says why.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub struct SavedState {
+pub struct Snapshot {
     /// The envelope's version.
     #[serde(rename = "data_format_version")]
     pub data_format_version: String,
@@ -283,7 +283,7 @@ pub struct SavedState {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub struct PropertyChange {
+pub struct PropertyRequest {
     /// The component.
     pub component: ComponentIdx,
     /// The property.
@@ -301,7 +301,7 @@ pub struct PropertyChange {
 // --- Output -------------------------------------------------------------
 
 /// Everything a call produced, in one value (Decision 3). `changes` and
-/// `requests` are for a viewer; the rest is for the host only, and a remote
+/// `questions` are for a viewer; the rest is for the host only, and a remote
 /// wrapper forwards only the first part.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
@@ -319,11 +319,11 @@ pub struct CallResult {
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub changes: Option<TreeChanges>,
     /// What the host is asked to answer with a later call.
-    pub requests: Vec<HostRequest>,
+    pub questions: Vec<HostQuestion>,
 
     // Host-only.
-    /// The saved state (`saveState`) is now out of date.
-    pub saved_state_changed: bool,
+    /// The snapshot (`snapshot()`) is now out of date.
+    pub snapshot_changed: bool,
     /// When to call `setTime` next, in ms; absent, never.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
@@ -340,8 +340,8 @@ pub struct CallResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub diagnostics: Option<Vec<DiagnosticRecord>>,
-    /// The requested changes the document refused, with why.
-    pub refused_changes: Vec<RefusedChange>,
+    /// The requests the document refused, with why.
+    pub refused_requests: Vec<RefusedRequest>,
     /// A load's external references that the consumer must fetch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
@@ -362,7 +362,7 @@ pub struct CallResult {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(tag = "type", rename_all = "camelCase")]
-pub enum HostRequest {
+pub enum HostQuestion {
     /// May the student see this solution? Answered by `grantSolutionView`.
     SolutionView {
         /// The solution.
@@ -374,7 +374,7 @@ pub enum HostRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub struct RefusedChange {
+pub struct RefusedRequest {
     /// The component.
     pub component: ComponentIdx,
     /// The property.
@@ -392,8 +392,8 @@ pub struct RefusedChange {
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub enum RefusalReason {
-    /// The property is not in the element's `writable`.
-    NotWritable,
+    /// The property is not in the element's `editableProperties`.
+    NotEditable,
     /// The component is `fixed`.
     Fixed,
     /// The component's location is fixed (`fixLocation`).
@@ -550,10 +550,10 @@ impl ElementChange {
         }
     }
 
-    /// Its new `writable`, when it is sent in parts.
-    pub fn writable(&self) -> Option<&Vec<WritableProperty>> {
+    /// Its new `editableProperties`, when it is sent in parts.
+    pub fn editable_properties(&self) -> Option<&Vec<EditableProperty>> {
         match self {
-            ElementChange::Parts(p) => p.writable.as_ref(),
+            ElementChange::Parts(p) => p.editable_properties.as_ref(),
             ElementChange::Whole { .. } => None,
         }
     }
@@ -572,10 +572,10 @@ pub struct ElementParts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub children: Option<Vec<Child>>,
-    /// Its new `writable`, when it changed.
+    /// Its new `editableProperties`, when it changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub writable: Option<Vec<WritableProperty>>,
+    pub editable_properties: Option<Vec<EditableProperty>>,
 }
 
 /// The whole tree, as `getTree` returns it.
@@ -637,7 +637,7 @@ pub enum Element {
         #[cfg_attr(feature = "tsify", tsify(type = "Record<string, unknown>"))]
         properties: BTreeMap<String, Value>,
         /// The properties a consumer may request now.
-        writable: Vec<WritableProperty>,
+        editable_properties: Vec<EditableProperty>,
         /// Its children.
         children: Vec<Child>,
     },
@@ -709,7 +709,7 @@ impl Element {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub struct WritableProperty {
+pub struct EditableProperty {
     /// The property.
     pub property: String,
     /// The items that may be written alone, when not all may.
@@ -964,13 +964,13 @@ mod tests {
                     html_id: None,
                     node: None,
                     properties: BTreeMap::from([("value".into(), json!("x"))]),
-                    writable: vec![
-                        WritableProperty {
+                    editable_properties: vec![
+                        EditableProperty {
                             property: "vertices".into(),
                             items: Some(vec![1, 3]),
                             whole: Some(false),
                         },
-                        WritableProperty {
+                        EditableProperty {
                             property: "value".into(),
                             items: None,
                             whole: None,
@@ -990,13 +990,13 @@ mod tests {
         let result = CallResult {
             ok: true,
             changes: Some(TreeChanges { elements }),
-            requests: vec![HostRequest::SolutionView { component: 2 }],
-            saved_state_changed: true,
+            questions: vec![HostQuestion::SolutionView { component: 2 }],
+            snapshot_changed: true,
             next_wake_at: Some(1500.0),
             score: None,
             answers: None,
             diagnostics: None,
-            refused_changes: vec![RefusedChange {
+            refused_requests: vec![RefusedRequest {
                 component: 1,
                 property: "x".into(),
                 index: None,
@@ -1015,7 +1015,7 @@ mod tests {
                         "id": 1,
                         "type": "textInput",
                         "properties": { "value": "x" },
-                        "writable": [
+                        "editableProperties": [
                             { "property": "vertices", "items": [1, 3], "whole": false },
                             { "property": "value" },
                         ],
@@ -1024,10 +1024,10 @@ mod tests {
                     "2": { "properties": { "value": 3 } },
                 },
             },
-            "requests": [{ "type": "solutionView", "component": 2 }],
-            "savedStateChanged": true,
+            "questions": [{ "type": "solutionView", "component": 2 }],
+            "snapshotChanged": true,
             "nextWakeAt": 1500.0,
-            "refusedChanges": [
+            "refusedRequests": [
                 { "component": 1, "property": "x", "reason": "fixLocation" }
             ],
         });
@@ -1048,9 +1048,9 @@ mod tests {
         assert_eq!((input.seed, input.anchor_salt), (Some(7.0), Some(0.25)));
         let read = json!({
             "ok": true,
-            "requests": [],
-            "savedStateChanged": false,
-            "refusedChanges": [],
+            "questions": [],
+            "snapshotChanged": false,
+            "refusedRequests": [],
             "seed": 7.0,
             "anchorSalt": 0.25,
         });
@@ -1085,7 +1085,7 @@ mod tests {
             "flags": { "solutionDisplayMode": "buttonRequirePermission",
                        "graphRenderer": "prefigure" },
             "attempt": { "attemptNumber": 2, "maxNumAttempts": 3 },
-            "savedState": {
+            "snapshot": {
                 "data_format_version": "cells-1",
                 "coreKind": "cells",
                 "release": "r",
@@ -1106,7 +1106,7 @@ mod tests {
         let attempt = input.attempt.unwrap();
         assert_eq!(attempt.max_num_attempts, Some(3));
         assert_eq!(attempt.auto_submit, None);
-        assert_eq!(input.saved_state.unwrap().core_kind, "cells");
+        assert_eq!(input.snapshot.unwrap().core_kind, "cells");
     }
 
     #[test]

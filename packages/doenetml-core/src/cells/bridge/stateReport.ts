@@ -7,7 +7,7 @@
  * reverse.
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { savedStateMismatch } from "./savedState";
+import { snapshotMismatch } from "./savedState";
 
 /** One report of a document's state. */
 export type CellsStateReport = {
@@ -111,7 +111,7 @@ export type StateRefusal =
 export function readInitialState(
     initialState: unknown,
 ): { state: string; variantIndex?: number } | { refused: StateRefusal } {
-    const mismatch = savedStateMismatch(initialState, {
+    const mismatch = snapshotMismatch(initialState, {
         coreKind: "cells",
         release: Core.release_id(),
     });

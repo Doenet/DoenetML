@@ -1049,7 +1049,7 @@ describe("renderer actions", () => {
                 }),
             ).toMatchObject({
                 ok: true,
-                savedStateChanged: false,
+                snapshotChanged: false,
                 payload: {},
             });
             expect(warn).toHaveBeenCalledWith(
@@ -1072,7 +1072,7 @@ describe("renderer actions", () => {
         try {
             expect(bridge.dispatch(action)).toMatchObject({
                 ok: true,
-                savedStateChanged: false,
+                snapshotChanged: false,
                 payload: {},
             });
             expect(warn).toHaveBeenCalledWith(
@@ -1137,7 +1137,7 @@ describe("rebuilds", () => {
                 );
                 expect(bridge.core.last_rebuilt()).toBe(true);
                 bridge.doc._tick(bridge, changed);
-            }) ?? bridge.doc._result({ savedStateChanged: true });
+            }) ?? bridge.doc._result({ snapshotChanged: true });
         const { payload } = actionResponse(result);
 
         const children = payload[doc.data.id].newChildren!.filter(

@@ -11,7 +11,7 @@ import type {
     Element,
     ElementChange,
     Tree,
-    WritableProperty,
+    EditableProperty,
 } from "../../../doenetml-core/src/index";
 
 /** A child as the flat DAST has it: text, or a reference to an element. */
@@ -76,7 +76,7 @@ export function flatDastChild(child: Child): FlatDastChild {
         : { id: child, annotation: "original" };
 }
 
-function flatDastWritable(w: WritableProperty): FlatDastWritable {
+function flatDastWritable(w: EditableProperty): FlatDastWritable {
     return {
         prop: w.property,
         ...(w.items !== undefined ? { items: w.items } : {}),
@@ -96,7 +96,7 @@ export function flatDastNode(e: Element): FlatDastNode {
                 ...(e.htmlId !== undefined ? { htmlId: e.htmlId } : {}),
                 ...(e.node !== undefined ? { node: e.node } : {}),
                 props: e.properties,
-                writable: e.writable.map(flatDastWritable),
+                writable: e.editableProperties.map(flatDastWritable),
             },
         };
     }
@@ -137,8 +137,8 @@ export function flatDastUpdate(change: ElementChange): FlatDastUpdate {
         ...(change.properties !== undefined
             ? { changedState: change.properties }
             : {}),
-        ...(change.writable !== undefined
-            ? { writable: change.writable.map(flatDastWritable) }
+        ...(change.editableProperties !== undefined
+            ? { writable: change.editableProperties.map(flatDastWritable) }
             : {}),
     };
 }

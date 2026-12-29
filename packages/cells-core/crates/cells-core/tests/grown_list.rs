@@ -107,8 +107,8 @@ impl Page {
             for (name, v) in update.properties().into_iter().flatten() {
                 e["properties"][name] = v.clone();
             }
-            if let Some(writable) = update.writable() {
-                e["writable"] = serde_json::to_value(writable).unwrap();
+            if let Some(editable) = update.editable_properties() {
+                e["editableProperties"] = serde_json::to_value(editable).unwrap();
             }
             self.has.insert(id, e);
         }

@@ -198,7 +198,7 @@ impl View {
                 html_id: self.html_id_of.get(c.index()).cloned().flatten(),
                 node: dast_node_of(doc, c),
                 properties: props,
-                writable: Vec::new(),
+                editable_properties: Vec::new(),
                 children: children.clone(),
                 component_type: if wrapped {
                     "span"

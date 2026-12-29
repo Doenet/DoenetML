@@ -103,8 +103,7 @@ export async function createTestCoreCells({
                     source: doenetML,
                     variantIndex: requestedVariantIndex,
                 });
-                const restored =
-                    loaded.ok && reading.loadState(doc.saveState());
+                const restored = loaded.ok && reading.restore(doc.snapshot());
                 if (!restored || !restored.ok) {
                     throw new CellsCoreGap(`${name}: not restored to read`);
                 }

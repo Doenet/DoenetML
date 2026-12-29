@@ -40,8 +40,8 @@ import type {
     CallResult,
     DoenetDocument,
     Flags,
-    PropertyChange,
-    SavedState,
+    PropertyRequest,
+    Snapshot,
     Tree,
 } from "../../../doenetml-core/src/index";
 import { flatDastTree } from "./flatDast";
@@ -175,7 +175,7 @@ async function createCore(
     // has made no report, so its state says false, as the JavaScript
     // core's does.
     let onSubmission = false;
-    let saved: SavedState | undefined;
+    let saved: Snapshot | undefined;
     if (savedState && isCellsReport(savedState)) {
         // A cells viewer's report (the cells worker's `stateReport`), as a
         // host stores it: the core API's saved state, with the attempt's
@@ -186,13 +186,13 @@ async function createCore(
             release: savedState.release,
             variantIndex: savedState.variantIndex,
             state: savedState.state,
-        } as SavedState;
+        } as Snapshot;
         variantIndex = savedState.variantIndex;
     } else if (savedState) {
         if (typeof savedState.coreState !== "string") {
             throw Error("The saved state has no `coreState` string.");
         }
-        saved = JSON.parse(savedState.coreState) as SavedState;
+        saved = JSON.parse(savedState.coreState) as Snapshot;
         const info = readCoreInfo(savedState.coreInfo);
         if (typeof info.variantIndex === "number") {
             variantIndex = info.variantIndex;
@@ -241,7 +241,7 @@ async function createCore(
         const { maxNumAttempts: _, ...rest } = saved.attempt ?? {};
         saved.attempt = { ...rest, ...attempt };
         // A state is restored as the core saved it, or not at all.
-        const restored = doc.loadState(saved);
+        const restored = doc.restore(saved);
         if (!restored.ok) throw failed(restored);
         // A state saved by another clock (a viewer's) doesn't say what the
         // time was: go on from when its next animation step is due. That is
@@ -305,12 +305,12 @@ async function createCore(
                 ...drawn,
             });
             if (!loaded.ok) throw failed(loaded);
-            const state = doc.saveState();
+            const state = doc.snapshot();
             if (state.attempt?.maxNumAttempts != null) {
                 const { maxNumAttempts: _, ...rest } = state.attempt;
                 state.attempt = rest;
             }
-            const restored = copy.loadState(state);
+            const restored = copy.restore(state);
             if (!restored.ok) throw failed(restored);
             const submitted = copy.submit();
             if (!submitted.ok) throw failed(submitted);
@@ -390,13 +390,13 @@ async function createCore(
                 }
                 throw error;
             }
-            if (result?.savedStateChanged) {
+            if (result?.snapshotChanged) {
                 onSubmission = (result.answers ?? []).some(
                     (answer) => answer.submitted !== undefined,
                 );
             }
             return {
-                refusedChanges: (result?.refusedChanges ?? []).flatMap(
+                refusedChanges: (result?.refusedRequests ?? []).flatMap(
                     ({ component, property, reason }) =>
                         reason === "fixed" || reason === "fixLocation"
                             ? [
@@ -544,7 +544,7 @@ async function createCore(
 
         async serializeState() {
             live();
-            const state = doc.saveState();
+            const state = doc.snapshot();
             const coreInfo: CellsCoreInfo = {
                 variantIndex: state.variantIndex,
                 ...(clockUsed ? { time: now } : {}),
@@ -574,7 +574,7 @@ async function createCore(
             for (let steps = 0; ; steps++) {
                 const told = doc.setTime(now);
                 if (!told.ok) throw failed(told);
-                if (told.savedStateChanged) onSubmission = false;
+                if (told.snapshotChanged) onSubmission = false;
                 if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
                     break;
                 }
@@ -608,7 +608,7 @@ function runAction(
     { componentIdx: c, actionName, args = {} }: HeadlessAction,
     typedLatex: Map<number, TypedLatex>,
 ): CallResult | undefined {
-    const request = (...changes: Omit<PropertyChange, "component">[]) =>
+    const request = (...changes: Omit<PropertyRequest, "component">[]) =>
         doc.request(changes.map((change) => ({ component: c, ...change })));
     /** The edit typed into input `c` entered: a request for `value` of
      * its `immediateValue`, when they differ (an edit made stale by a
@@ -890,7 +890,7 @@ function runAction(
         case "solution.revealSolution":
         case "givenAnswer.revealSolution": {
             const asked = doc.revealSolution(c);
-            return asked.requests?.some((r) => r.type === "solutionView")
+            return asked.questions?.some((r) => r.type === "solutionView")
                 ? doc.grantSolutionView(c)
                 : asked;
         }

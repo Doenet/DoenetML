@@ -23,9 +23,9 @@ beforeAll(async () => {
     core = await loadCore({ wasm: fs.readFileSync(WASM) });
 });
 
-/** The props a `writable` names. */
-function names(writable: { property: string }[]): string[] {
-    return writable.map(({ property }) => property);
+/** The props an `editableProperties` names. */
+function names(editable: { property: string }[]): string[] {
+    return editable.map(({ property }) => property);
 }
 
 /** The elements a result's changes send whole, by type. */
@@ -60,7 +60,7 @@ describe("load", () => {
             Object.keys(result.changes!.elements).sort(),
         );
         expect(result.diagnostics).toEqual([]);
-        expect(result.savedStateChanged).toBe(false);
+        expect(result.snapshotChanged).toBe(false);
         doc.dispose();
     });
 
@@ -183,7 +183,7 @@ describe("state and the host's calls", () => {
     it("saves its state in the envelope, which a load restores", () => {
         const doc = core.createDocument();
         doc.load({ source, attempt: { attemptNumber: 2 } });
-        const saved = doc.saveState();
+        const saved = doc.snapshot();
         expect(saved).toMatchObject({
             coreKind: "cells",
             variantIndex: 1,
@@ -191,8 +191,8 @@ describe("state and the host's calls", () => {
         });
         expect(saved.data_format_version).toMatch(/^cells-/);
         const again = core.createDocument();
-        expect(again.load({ source, savedState: saved }).ok).toBe(true);
-        expect(again.saveState().state).toEqual(saved.state);
+        expect(again.load({ source, snapshot: saved }).ok).toBe(true);
+        expect(again.snapshot().state).toEqual(saved.state);
         doc.dispose();
         again.dispose();
     });
@@ -202,7 +202,7 @@ describe("state and the host's calls", () => {
         const result = doc.load({
             source,
             // The JavaScript core's state, which names no core.
-            savedState: {
+            snapshot: {
                 data_format_version: "0.8.0",
                 coreState: "{}",
             } as any,
@@ -212,8 +212,8 @@ describe("state and the host's calls", () => {
             type: "warning",
             message: expect.stringContaining("another core"),
         });
-        const refused = doc.loadState({
-            ...doc.saveState(),
+        const refused = doc.restore({
+            ...doc.snapshot(),
             release: "another",
         });
         expect(refused.ok).toBe(false);
@@ -308,7 +308,7 @@ describe("a panic", () => {
         const doc = core.createDocument();
         const source = `<p name="p">hi</p>`;
         doc.load({ source });
-        const saved = doc.saveState();
+        const saved = doc.snapshot();
         // The test build's deliberate panic, reached through the document's
         // core: no call of the API panics on purpose.
         const bridge = (doc as any)._bridge;
@@ -354,20 +354,20 @@ describe("property requests", () => {
         const [mi, ti, bi, m] = ["mi", "ti", "bi", "m"].map((p) =>
             idOf(doc, p),
         );
-        expect(names(element(doc, mi).writable)).toContain("value");
+        expect(names(element(doc, mi).editableProperties)).toContain("value");
         // A math's value is computed from what is written; only where it
         // is drawn in a graph does its anchor take a request. Here it is
         // in none: its anchor is a constant nothing draws or drags (ADR
         // 0019), as a text's out of a graph.
-        expect(names(element(doc, m).writable)).toEqual([]);
+        expect(names(element(doc, m).editableProperties)).toEqual([]);
         const result = doc.request([
             { component: mi, property: "value", value: "x+1" },
             { component: ti, property: "value", value: "hello" },
             { component: bi, property: "value", value: true },
         ]);
         expect(result.ok).toBe(true);
-        expect(result.savedStateChanged).toBe(true);
-        expect(result.refusedChanges).toEqual([]);
+        expect(result.snapshotChanged).toBe(true);
+        expect(result.refusedRequests).toEqual([]);
         expect(doc.readProperties(mi, ["value"])).toEqual({ value: "x + 1" });
         expect(doc.readProperties(ti, ["value"])).toEqual({ value: "hello" });
         expect(doc.readProperties(bi, ["value"])).toEqual({ value: true });
@@ -383,10 +383,10 @@ describe("property requests", () => {
         const doc = core.createDocument({ render: false });
         doc.load({ source });
         const [m, mi, p, q] = ["m", "mi", "p", "q"].map((n) => idOf(doc, n));
-        expect(names(element(shown, q).writable)).toEqual(
+        expect(names(element(shown, q).editableProperties)).toEqual(
             expect.arrayContaining(["x", "y"]),
         );
-        expect(names(element(shown, p).writable)).not.toContain("x");
+        expect(names(element(shown, p).editableProperties)).not.toContain("x");
         shown.dispose();
         const result = doc.request([
             { component: m, property: "value", value: "y" },
@@ -395,10 +395,10 @@ describe("property requests", () => {
             { component: p, property: "x", value: 5 },
         ]);
         expect(result.ok).toBe(true);
-        expect(result.savedStateChanged).toBe(false);
-        expect(result.refusedChanges).toEqual([
-            { component: m, property: "value", reason: "notWritable" },
-            { component: mi, property: "nonsense", reason: "notWritable" },
+        expect(result.snapshotChanged).toBe(false);
+        expect(result.refusedRequests).toEqual([
+            { component: m, property: "value", reason: "notEditable" },
+            { component: mi, property: "nonsense", reason: "notEditable" },
             { component: mi, property: "value", reason: "invalidValue" },
             { component: p, property: "x", reason: "fixed" },
         ]);
@@ -421,9 +421,9 @@ describe("property requests", () => {
         const source = `<number name="a">1</number><graph><point name="P">($a, <number fixed>0.5</number>)</point></graph>`;
         const shown = core.createDocument();
         shown.load({ source });
-        expect(names(element(shown, idOf(shown, "P")).writable)).toEqual(
-            expect.arrayContaining(["coords"]),
-        );
+        expect(
+            names(element(shown, idOf(shown, "P")).editableProperties),
+        ).toEqual(expect.arrayContaining(["coords"]));
         shown.dispose();
         const doc = core.createDocument({ render: false });
         doc.load({ source });
@@ -431,7 +431,7 @@ describe("property requests", () => {
         const result = doc.request([
             { component: P, property: "coords", value: [6, 3] },
         ]);
-        expect(result.refusedChanges).toEqual([]);
+        expect(result.refusedRequests).toEqual([]);
         expect(doc.readProperties(a, ["value"])).toEqual({ value: 6 });
         expect(doc.readProperties(P, ["x", "y"])).toEqual({ x: 6, y: 0.5 });
         doc.dispose();
@@ -444,10 +444,10 @@ describe("property requests", () => {
             flags: { readOnly: true },
         });
         const mi = idOf(doc, "mi");
-        expect(element(doc, mi).writable).toEqual([]);
+        expect(element(doc, mi).editableProperties).toEqual([]);
         expect(
             doc.request([{ component: mi, property: "value", value: "x" }])
-                .refusedChanges,
+                .refusedRequests,
         ).toEqual([{ component: mi, property: "value", reason: "readOnly" }]);
         expect(doc.submit().ok).toBe(false);
         doc.dispose();
@@ -484,14 +484,14 @@ describe("property requests", () => {
             source: `<booleanInput name="b"/><graph><point name="q" fixed="$b">(3,4)</point></graph>`,
         });
         const [b, q] = ["b", "q"].map((n) => idOf(doc, n));
-        expect(names(element(doc, q).writable)).toContain("x");
+        expect(names(element(doc, q).editableProperties)).toContain("x");
         const result = doc.request([
             { component: b, property: "value", value: true },
         ]);
         const update = result.changes?.elements[q]?.element;
-        expect(update?.kind === "component" && names(update.writable)).toEqual(
-            expect.not.arrayContaining(["x"]),
-        );
+        expect(
+            update?.kind === "component" && names(update.editableProperties),
+        ).toEqual(expect.not.arrayContaining(["x"]));
         doc.dispose();
     });
     it("takes an edit typed into a math input on a document that renders", () => {
@@ -501,8 +501,8 @@ describe("property requests", () => {
         const typed = doc.request([
             { component: mi, property: "immediateValue", value: "x+" },
         ]);
-        expect(typed.refusedChanges).toEqual([]);
-        expect(typed.savedStateChanged).toBe(true);
+        expect(typed.refusedRequests).toEqual([]);
+        expect(typed.snapshotChanged).toBe(true);
         doc.request([{ component: mi, property: "value", value: "x+1" }]);
         expect(doc.readProperties(mi, ["value"])).toEqual({ value: "x + 1" });
         doc.dispose();
@@ -515,15 +515,19 @@ describe("property requests", () => {
         const doc = core.createDocument({ render: false });
         doc.load({ source });
         const [ti, mi, t] = ["ti", "mi", "t"].map((p) => idOf(doc, p));
-        expect(names(element(shown, ti).writable)).toContain("immediateValue");
-        expect(names(element(shown, mi).writable)).toContain("immediateValue");
+        expect(names(element(shown, ti).editableProperties)).toContain(
+            "immediateValue",
+        );
+        expect(names(element(shown, mi).editableProperties)).toContain(
+            "immediateValue",
+        );
         shown.dispose();
         const typed = doc.request([
             { component: ti, property: "immediateValue", value: "hel" },
             { component: mi, property: "immediateValue", value: "x+" },
         ]);
-        expect(typed.refusedChanges).toEqual([]);
-        expect(typed.savedStateChanged).toBe(true);
+        expect(typed.refusedRequests).toEqual([]);
+        expect(typed.snapshotChanged).toBe(true);
         expect(doc.readProperties(ti, ["value", "immediateValue"])).toEqual({
             value: "",
             immediateValue: "hel",
@@ -540,7 +544,7 @@ describe("property requests", () => {
         expect(
             doc.request([
                 { component: ti, property: "immediateValue", value: 3 },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
             {
                 component: ti,
@@ -613,7 +617,7 @@ describe("property requests", () => {
                     property: "immediateValue",
                     value: { latex: "5" },
                 },
-            ]).savedStateChanged,
+            ]).snapshotChanged,
         ).toBe(true);
         expect(doc.readProperties(mn, ["value", "immediateValue"])).toEqual({
             value: 1,
@@ -659,7 +663,7 @@ describe("property requests", () => {
             const result = doc.request([
                 { component: mi, property: "value", value: { latex } },
             ]);
-            expect(result.refusedChanges).toEqual([]);
+            expect(result.refusedRequests).toEqual([]);
             expect(read(mi).value).toBe("＿");
         }
         // Text keeps its meaning: read as text.
@@ -673,8 +677,8 @@ describe("property requests", () => {
                 value: { latex: "5" },
             },
         ]);
-        expect(typed.refusedChanges).toEqual([]);
-        expect(typed.savedStateChanged).toBe(true);
+        expect(typed.refusedRequests).toEqual([]);
+        expect(typed.snapshotChanged).toBe(true);
         expect(doc.readProperties(idOf(doc, "n"), ["value"])).toEqual({
             value: 1,
         });
@@ -687,7 +691,7 @@ describe("property requests", () => {
         expect(
             doc.request([
                 { component: mn, property: "value", value: { latex: "x" } },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
             { component: mn, property: "value", reason: "invalidValue" },
         ]);
@@ -699,7 +703,7 @@ describe("property requests", () => {
                     property: "value",
                     value: { latex: "x", y: 1 },
                 },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
             { component: mi, property: "value", reason: "invalidValue" },
         ]);
@@ -761,13 +765,15 @@ describe("property requests", () => {
             </graph>`,
         });
         const [q, p, g, v] = ["q", "p", "g", "v"].map((n) => idOf(doc, n));
-        expect(element(doc, p).writable).toEqual([]);
+        expect(element(doc, p).editableProperties).toEqual([]);
         // A whole polygon may not move, one vertex may; `center` moves the
         // whole.
-        expect(element(doc, g).writable).toEqual([
+        expect(element(doc, g).editableProperties).toEqual([
             { property: "vertices", whole: false },
         ]);
-        expect(element(doc, v).writable).toEqual([{ property: "tail" }]);
+        expect(element(doc, v).editableProperties).toEqual([
+            { property: "tail" },
+        ]);
         const result = doc.request([
             { component: p, property: "coords", value: [5, 5] },
             {
@@ -782,16 +788,16 @@ describe("property requests", () => {
             { component: g, property: "center", value: [1, 1] },
             { component: g, property: "vertices", index: 2, value: [4, 0] },
         ]);
-        expect(result.refusedChanges).toEqual([
-            { component: p, property: "coords", reason: "notWritable" },
-            { component: g, property: "vertices", reason: "notWritable" },
-            { component: g, property: "center", reason: "notWritable" },
+        expect(result.refusedRequests).toEqual([
+            { component: p, property: "coords", reason: "notEditable" },
+            { component: g, property: "vertices", reason: "notEditable" },
+            { component: g, property: "center", reason: "notEditable" },
         ]);
         // One end of `v` alone, as its own flag allows.
         expect(
             doc.request([{ component: v, property: "head", value: [2, 2] }])
-                .refusedChanges,
-        ).toEqual([{ component: v, property: "head", reason: "notWritable" }]);
+                .refusedRequests,
+        ).toEqual([{ component: v, property: "head", reason: "notEditable" }]);
         doc.request([{ component: v, property: "tail", value: [-1, 0] }]);
         expect(doc.readProperties(g, ["vertices"])).toEqual({
             vertices: [0, 0, 4, 0, 0, 2],
@@ -819,12 +825,16 @@ describe("property requests", () => {
         const [g, h] = ["g", "h"].map((n) => idOf(doc, n));
         // The whole moves, no vertex alone.
         expect(
-            element(doc, g).writable.find((w) => w.property === "vertices"),
+            element(doc, g).editableProperties.find(
+                (w) => w.property === "vertices",
+            ),
         ).toEqual({ property: "vertices", items: [] });
         // A vertex written from a fixed point can't move: the others can,
         // alone, and the whole can't.
         expect(
-            element(doc, h).writable.find((w) => w.property === "vertices"),
+            element(doc, h).editableProperties.find(
+                (w) => w.property === "vertices",
+            ),
         ).toEqual({ property: "vertices", items: [2, 3], whole: false });
         doc.dispose();
     });
@@ -843,10 +853,10 @@ describe("property requests", () => {
             doc.request([
                 { component: v, property: "tail", value: [2, 2] },
                 { component: v, property: "head", value: [3, 3] },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
-            { component: v, property: "tail", reason: "notWritable" },
-            { component: v, property: "head", reason: "notWritable" },
+            { component: v, property: "tail", reason: "notEditable" },
+            { component: v, property: "head", reason: "notEditable" },
         ]);
         doc.request([{ component: v, property: "head", value: [3, 3] }]);
         // `w` moves whole, though its tail alone may not.
@@ -854,7 +864,7 @@ describe("property requests", () => {
             { component: w, property: "tail", value: [2, 2] },
             { component: w, property: "head", value: [3, 3] },
         ]);
-        expect(result.refusedChanges).toEqual([]);
+        expect(result.refusedRequests).toEqual([]);
         expect(doc.readProperties(v, ["tail", "head"])).toEqual({
             tail: [0, 0],
             head: [3, 3],
@@ -872,20 +882,20 @@ describe("property requests", () => {
             source: `<booleanInput name="b"/><graph><point name="q" draggable="$b">(3,4)</point></graph>`,
         });
         const [b, q] = ["b", "q"].map((n) => idOf(doc, n));
-        expect(element(doc, q).writable).toEqual([]);
+        expect(element(doc, q).editableProperties).toEqual([]);
         const result = doc.request([
             { component: b, property: "value", value: true },
         ]);
-        // Sent as the element's new `writable`, or with the element whole.
+        // Sent as the element's new `editableProperties`, or with the element whole.
         const update = result.changes?.elements[q];
         const whole = update?.element;
         const writable =
-            update?.writable ??
-            (whole?.kind === "component" ? whole.writable : []);
+            update?.editableProperties ??
+            (whole?.kind === "component" ? whole.editableProperties : []);
         expect(names(writable)).toEqual(expect.arrayContaining(["x", "y"]));
         expect(
             doc.request([{ component: q, property: "x", value: 5 }])
-                .refusedChanges,
+                .refusedRequests,
         ).toEqual([]);
         doc.dispose();
     });
@@ -901,7 +911,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     function writable(doc: DoenetDocument, id: number): string[] {
         const e = doc.getTree().elements[id];
         if (e?.kind !== "component") throw Error(`${id} is no element`);
-        return names(e.writable ?? []);
+        return names(e.editableProperties ?? []);
     }
 
     it("types into a text input, then enters it", () => {
@@ -914,8 +924,8 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         const typed = doc.request([
             { component: ti, property: "immediateValue", value: "hel" },
         ]);
-        expect(typed.refusedChanges).toEqual([]);
-        expect(typed.savedStateChanged).toBe(true);
+        expect(typed.refusedRequests).toEqual([]);
+        expect(typed.snapshotChanged).toBe(true);
         expect(doc.readProperties(ti, ["immediateValue", "value"])).toEqual({
             immediateValue: "hel",
             value: "",
@@ -944,7 +954,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
                     index: 1,
                     value: "a",
                 },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
             { component: f, property: "immediateValue", reason: "fixed" },
             {
@@ -956,7 +966,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
                 component: ti,
                 property: "immediateValue",
                 index: 1,
-                reason: "notWritable",
+                reason: "notEditable",
             },
         ]);
         doc.dispose();
@@ -985,7 +995,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         expect(
             doc.request([
                 { component: one, property: "selectedIndices", value: [0] },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
             {
                 component: one,
@@ -1086,9 +1096,9 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
             doc.request([
                 { component: out, property: "anchor", value: [1, 1] },
                 { component: t, property: "anchor", value: [1] },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
-            { component: out, property: "anchor", reason: "notWritable" },
+            { component: out, property: "anchor", reason: "notEditable" },
             { component: t, property: "anchor", reason: "invalidValue" },
         ]);
         doc.dispose();
@@ -1151,7 +1161,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
             doc.request([
                 { component: pa, property: "solutionOrder", value: [4] },
                 { component: pa, property: "solutionIndents", value: ["x"] },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
             {
                 component: pa,
@@ -1179,11 +1189,11 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         expect(writable(doc, pg)).toEqual(["currentPage"]);
         expect(
             doc.request([{ component: pg, property: "currentPage", value: 2 }])
-                .refusedChanges,
+                .refusedRequests,
         ).toEqual([]);
         expect(
             doc.request([{ component: ti, property: "value", value: "x" }])
-                .refusedChanges,
+                .refusedRequests,
         ).toEqual([{ component: ti, property: "value", reason: "readOnly" }]);
         doc.dispose();
     });
@@ -1205,20 +1215,20 @@ describe("points and items", () => {
         const result = doc.request([
             { component: t, property: "vertices", index: 3, value: [1, 3] },
         ]);
-        expect(result.refusedChanges).toEqual([]);
+        expect(result.refusedRequests).toEqual([]);
         expect(doc.readProperties(t, ["vertices"])).toEqual({
             vertices: [0, 0, 2, 0, 1, 3],
         });
         expect(
             doc.request([
                 { component: t, property: "vertices", index: 9, value: [1, 3] },
-            ]).refusedChanges,
+            ]).refusedRequests,
         ).toEqual([
             {
                 component: t,
                 property: "vertices",
                 index: 9,
-                reason: "notWritable",
+                reason: "notEditable",
             },
         ]);
         doc.dispose();
@@ -1233,7 +1243,7 @@ describe("points and items", () => {
         const result = doc.request([
             { component: c, property: "center", value: [2, 2] },
         ]);
-        expect(result.refusedChanges).toEqual([]);
+        expect(result.refusedRequests).toEqual([]);
         expect(doc.readProperties(c, ["center"])).toEqual({ center: [2, 2] });
         doc.dispose();
     });
@@ -1260,7 +1270,7 @@ describe("points and items", () => {
                 ],
             },
         ]);
-        expect(whole.refusedChanges).toEqual([]);
+        expect(whole.refusedRequests).toEqual([]);
         doc.request([
             { component: pg, property: "vertices", index: 3, value: [-1, 0] },
         ]);
@@ -1280,7 +1290,7 @@ describe("points and items", () => {
             { component: v, property: "tail", value: [2, 2] },
             { component: v, property: "head", value: [4, 4] },
         ]);
-        expect(result.refusedChanges.map((r) => r.property)).toEqual([
+        expect(result.refusedRequests.map((r) => r.property)).toEqual([
             "tail",
             "head",
         ]);
@@ -1319,7 +1329,7 @@ describe("points and items", () => {
                 actionName: "updateBoolean",
                 args: { boolean: true },
             });
-        expect(toggle(d).savedStateChanged).toBe(false);
+        expect(toggle(d).snapshotChanged).toBe(false);
         expect(doc.readProperties(d, ["value"])).toEqual({ value: false });
         toggle(e);
         expect(doc.readProperties(e, ["value"])).toEqual({ value: true });
@@ -1375,7 +1385,7 @@ describe("points and items", () => {
         const refused = doc.request([
             { component: mi, property: "value", value: { latex: "x" } },
         ]);
-        expect(refused.refusedChanges.map((r) => r.reason)).toEqual([
+        expect(refused.refusedRequests.map((r) => r.reason)).toEqual([
             "invalidValue",
         ]);
         expect(doc.readProperties(n, ["value"])).toEqual({ value: 0.25 });
@@ -1412,7 +1422,7 @@ describe("points and items", () => {
                 ],
             },
         ]);
-        expect(result.refusedChanges).toEqual([]);
+        expect(result.refusedRequests).toEqual([]);
         const { points, slope } = doc.readProperties(l, ["points", "slope"]);
         expect((points as number[]).slice(0, 2)).toEqual([2, 2]);
         expect(slope).toBe(2);
@@ -1429,7 +1439,7 @@ describe("points and items", () => {
             { component: p, property: "coords", value: [3, 4] },
             { component: mi, property: "value", value: "y" },
         ]);
-        expect(result.refusedChanges).toEqual([]);
+        expect(result.refusedRequests).toEqual([]);
         expect(doc.readProperties(p, ["x", "y"])).toEqual({ x: 3, y: 4 });
         expect(doc.readProperties(mi, ["value"])).toEqual({ value: "y" });
         doc.dispose();
@@ -1628,7 +1638,7 @@ describe("verbs and credit", () => {
         expect(typed.answers?.some((x) => x.submitted)).toBeFalsy();
         const result = doc.submit(a);
         expect(result.ok).toBe(true);
-        expect(result.savedStateChanged).toBe(true);
+        expect(result.snapshotChanged).toBe(true);
         expect(result.score).toBe(0.5);
         expect(result.answers).toEqual([
             {
@@ -1678,7 +1688,7 @@ describe("verbs and credit", () => {
             source: `<number name="n">1</number><updateValue name="u" target="$n" newValue="$n+1" type="number"/>`,
         });
         const [n, u] = ["n", "u"].map((p) => idOf(doc, p));
-        expect(doc.trigger(u).savedStateChanged).toBe(true);
+        expect(doc.trigger(u).snapshotChanged).toBe(true);
         expect(doc.readProperties(n, ["value"])).toEqual({ value: 2 });
         expect(doc.trigger(idOf(doc, "n")).ok).toBe(true);
         doc.dispose();
@@ -1689,17 +1699,17 @@ describe("verbs and credit", () => {
         const open = core.createDocument({ render: false });
         open.load({ source });
         const s = idOf(open, "s");
-        expect(open.revealSolution(s).savedStateChanged).toBe(true);
+        expect(open.revealSolution(s).snapshotChanged).toBe(true);
         expect(open.readProperties(s, ["open"])).toEqual({ open: true });
         // Closing is a request; opening is not.
         expect(
             open.request([{ component: s, property: "open", value: false }])
-                .refusedChanges,
+                .refusedRequests,
         ).toEqual([]);
         expect(
             open.request([{ component: s, property: "open", value: true }])
-                .refusedChanges,
-        ).toEqual([{ component: s, property: "open", reason: "notWritable" }]);
+                .refusedRequests,
+        ).toEqual([{ component: s, property: "open", reason: "notEditable" }]);
         open.dispose();
 
         const asks = core.createDocument({ render: false });
@@ -1708,10 +1718,10 @@ describe("verbs and credit", () => {
             flags: { solutionDisplayMode: "buttonRequirePermission" },
         });
         const result = asks.revealSolution(s);
-        expect(result.requests).toEqual([
+        expect(result.questions).toEqual([
             { type: "solutionView", component: s },
         ]);
-        expect(result.savedStateChanged).toBe(false);
+        expect(result.snapshotChanged).toBe(false);
         expect(asks.readProperties(s, ["open"])).toEqual({ open: false });
         asks.grantSolutionView(s);
         expect(asks.readProperties(s, ["open"])).toEqual({ open: true });
@@ -1734,16 +1744,16 @@ describe("time", () => {
         expect(doc.load({ source: animated }).nextWakeAt).toBe(0);
         const learned = doc.setTime(1000);
         expect(learned.ok).toBe(true);
-        expect(learned.savedStateChanged).toBe(true);
+        expect(learned.snapshotChanged).toBe(true);
         expect(learned.nextWakeAt).toBe(1250);
         expect(valueOf(doc, "n")).toBe(1);
         // Not yet due: nothing changes.
         const early = doc.setTime(1200);
-        expect(early.savedStateChanged).toBe(false);
+        expect(early.snapshotChanged).toBe(false);
         expect(early.nextWakeAt).toBe(1250);
         // Two intervals passed: two steps, counted from when each was due.
         const late = doc.setTime(1600);
-        expect(late.savedStateChanged).toBe(true);
+        expect(late.snapshotChanged).toBe(true);
         expect(late.changes).toBeDefined();
         expect(valueOf(doc, "n")).toBe(3);
         expect(late.nextWakeAt).toBe(1750);
@@ -1759,7 +1769,7 @@ describe("time", () => {
         expect(result.nextWakeAt).toBeUndefined();
         const told = doc.setTime(5000);
         expect(told.ok).toBe(true);
-        expect(told.savedStateChanged).toBe(false);
+        expect(told.snapshotChanged).toBe(false);
         expect(told.nextWakeAt).toBeUndefined();
         expect(valueOf(doc, "n")).toBe(1);
         doc.dispose();
@@ -1778,10 +1788,10 @@ describe("time", () => {
         doc.load({ source: animated });
         doc.setTime(0);
         doc.setTime(600);
-        const saved = doc.saveState();
+        const saved = doc.snapshot();
         const again = core.createDocument({ render: false });
         again.load({ source: animated });
-        const restored = again.loadState(saved);
+        const restored = again.restore(saved);
         expect(valueOf(again, "n")).toBe(3);
         expect(restored.nextWakeAt).toBe(750);
         doc.dispose();
@@ -1795,7 +1805,7 @@ describe("time", () => {
             flags: { readOnly: true },
         });
         expect(result.nextWakeAt).toBeUndefined();
-        expect(doc.setTime(250).savedStateChanged).toBe(false);
+        expect(doc.setTime(250).snapshotChanged).toBe(false);
         expect(valueOf(doc, "n")).toBe(1);
         doc.dispose();
     });
@@ -1859,8 +1869,8 @@ describe("showReference", () => {
             // Each load has a seed of its own for what samples without
             // `variantDeterminesSeed` (#3011), saved with the state; this
             // document samples nothing, so the rest is the same.
-            expect(withoutSampleSeed(declared.saveState())).toEqual(
-                withoutSampleSeed(plain.saveState()),
+            expect(withoutSampleSeed(declared.snapshot())).toEqual(
+                withoutSampleSeed(plain.snapshot()),
             );
             expect(declared.getTree()).toEqual(plain.getTree());
             plain.dispose();
@@ -1963,7 +1973,7 @@ describe("a load replayed", () => {
             ]),
         );
         results.push(doc.submit(idOf(doc, "a")));
-        results.push(doc.saveState(), doc.getTree());
+        results.push(doc.snapshot(), doc.getTree());
         doc.dispose();
         return { loaded, results };
     }

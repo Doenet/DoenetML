@@ -439,7 +439,7 @@ export class CellsSession {
      * later load: every essential cell that differs from its default. */
     saveState(): string | undefined {
         if (!this.doc) return undefined;
-        return this._loaded("save").saveState().state;
+        return this._loaded("save").snapshot().state;
     }
 
     /**

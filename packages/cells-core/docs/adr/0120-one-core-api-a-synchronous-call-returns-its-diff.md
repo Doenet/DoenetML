@@ -1167,10 +1167,10 @@ None remain open.
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
 decisions on its questions (A6–A15, A17, A18; A16 is proposed). Migration
-step 1 (A1–A4) is implemented, with A14's request names not yet
-(`PropertyChange`, `RefusedChange`, `refusedChanges`), and so is A11
-(`LoadInput` and `CallResult` carry `seed` and `anchorSalt`); the rest is
-not yet. It changes the
+step 1 (A1–A4) is implemented, and so are A11 (`LoadInput` and
+`CallResult` carry `seed` and `anchorSalt`), A14's names (with
+`editableProperties` still a list, until A8) and A18's; the rest is not
+yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.

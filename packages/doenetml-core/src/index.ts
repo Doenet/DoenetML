@@ -33,13 +33,13 @@ import type {
     LocaleData,
     PathResolution,
     Position,
-    PropertyChange,
+    PropertyRequest,
     ReferenceShown,
-    SavedState,
+    Snapshot,
     SourceNodeIdx,
     Tree,
     Variant,
-    WritableProperty,
+    EditableProperty,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 export type {
@@ -62,20 +62,20 @@ export type {
     FlatPathPart,
     Flags,
     GraphRenderer,
-    HostRequest,
+    HostQuestion,
     LoadInput,
     LocaleData,
     PathResolution,
     Point,
     Position,
-    PropertyChange,
+    PropertyRequest,
     ReferenceDiagnostic,
     ReferenceShown,
     ReferenceSite,
     ReferenceValue,
     RefusalReason,
-    RefusedChange,
-    SavedState,
+    RefusedRequest,
+    Snapshot,
     Severity,
     SolutionDisplayMode,
     SourceNodeIdx,
@@ -83,7 +83,7 @@ export type {
     Tree,
     TreeChanges,
     Variant,
-    WritableProperty,
+    EditableProperty,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** The seed and anchor salt a load used (ADR 0120, A11): its result
@@ -124,13 +124,13 @@ export interface DoenetDocument {
     load(input: LoadInput): CallResult & LoadRandomnessUsed;
     /**
      * Ask for new values of public properties, in one tick. A property
-     * not in its element's `writable` is refused, and so is a whole write
+     * not in its element's `editableProperties` is refused, and so is a whole write
      * its entry marks `whole: false`, or a write of one item its `items`
      * leave out. A math may be given as `{ latex }`, the LaTeX a math
      * input's editor holds, read as the input reads it (#3597): on a
      * `<mathInput>`'s `value` it is typed and entered, as Enter enters it.
      */
-    request(changes: PropertyChange[]): CallResult;
+    request(changes: PropertyRequest[]): CallResult;
     /**
      * Submit one answer, or every answer not just submitted, of the
      * document or of a container with section-wide check work, as its
@@ -160,8 +160,8 @@ export interface DoenetDocument {
     setStyleOverrides?(overrides: unknown | null): CallResult;
     /** Load again at another variant, from 1. */
     setVariant(variantIndex: number): CallResult;
-    /** Replace the document's state with a saved one. */
-    loadState(savedState: SavedState): CallResult;
+    /** Replace the document's state with a snapshot's (A18). */
+    restore(snapshot: Snapshot): CallResult;
     /** Tell the document the time, in ms; call again at `nextWakeAt`. */
     setTime(now: number): CallResult;
 
@@ -203,8 +203,9 @@ export interface DoenetDocument {
     showReference(ref: string, at?: string): ReferenceShown;
     /** The variants and component counts a host records. */
     getDocumentStructure(): DocumentStructure;
-    /** The state to save, in the envelope every core writes. */
-    saveState(): SavedState;
+    /** A snapshot to store, so a student can resume, in the envelope every
+     * core writes (A18). */
+    snapshot(): Snapshot;
     /** Free the document; it cannot be used again. */
     dispose(): void;
 }

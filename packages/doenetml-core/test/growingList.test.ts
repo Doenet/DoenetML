@@ -46,7 +46,8 @@ class Page {
             const e = this.elements[id];
             if (u.children) e.children = u.children;
             if (u.properties) Object.assign(e.properties, u.properties);
-            if (u.writable) e.writable = u.writable;
+            if (u.editableProperties)
+                e.editableProperties = u.editableProperties;
         }
     }
     /** The elements the root reaches, by id. */
@@ -105,7 +106,7 @@ describe("a list grown past what its document was compiled to read", () => {
         for (const n of [40, 3, 100, 101, 2, 100]) {
             const r = set("n", "value", String(n));
             expect(r.ok).toBe(true);
-            expect((r as any).refusedChanges, `${n}`).toEqual([]);
+            expect((r as any).refusedRequests, `${n}`).toEqual([]);
             expect(names.map(id)).toEqual(ids);
             // What the change does not touch is not sent anew: its renderer,
             // with the reader's focus in it, stays.
@@ -132,7 +133,7 @@ describe("a list grown past what its document was compiled to read", () => {
                 { component: id("n"), property: "value", value: "90" },
             ]),
         );
-        expect((r as any).refusedChanges).toEqual([]);
+        expect((r as any).refusedRequests).toEqual([]);
         expect(Object.keys((r.changes as any).elements).length).toBeGreaterThan(
             80,
         );

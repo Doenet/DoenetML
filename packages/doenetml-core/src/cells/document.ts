@@ -13,7 +13,7 @@
 import type { LoadRandomnessUsed } from "../index";
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
-import { savedStateMismatch } from "./bridge/savedState";
+import { snapshotMismatch } from "./bridge/savedState";
 import { CellsBridge, type ForceFlags } from "./bridge/bridge";
 import { parseView } from "./bridge/viewJson";
 import {
@@ -66,18 +66,18 @@ import type {
     Element,
     ElementChange,
     TreeChanges,
-    WritableProperty,
+    EditableProperty,
     Tree,
     FlatPath,
     Flags,
     LoadInput,
     LocaleData,
     PathResolution,
-    PropertyChange,
+    PropertyRequest,
     ReferenceShown,
     RefusalReason,
-    RefusedChange,
-    SavedState,
+    RefusedRequest,
+    Snapshot,
     Variant,
 } from "../index";
 import type { CellsCoreHandle } from "./handle";
@@ -215,9 +215,9 @@ function refusedByHold(
 function refused(message: string): CallResult {
     return {
         ok: false,
-        requests: [],
-        savedStateChanged: false,
-        refusedChanges: [],
+        questions: [],
+        snapshotChanged: false,
+        refusedRequests: [],
         diagnostics: [{ type: "error", message }],
     };
 }
@@ -360,7 +360,7 @@ export class CellsDocument implements DoenetDocument {
 
     /** A load, of `parsed` when given, and restoring `rawState`, the
      * core's own state (`save_state`) that the caller checked, when given
-     * in place of `input.savedState`. */
+     * in place of `input.snapshot`. */
     _loadFrom(
         input: LoadInput,
         parsed?: DastRoot,
@@ -394,15 +394,15 @@ export class CellsDocument implements DoenetDocument {
         this._dast = dast;
         let state: string | undefined = rawState;
         let stateDiagnostic: DiagnosticRecord | undefined;
-        if (input.savedState !== undefined) {
-            const why = this._stateMismatch(input.savedState);
+        if (input.snapshot !== undefined) {
+            const why = this._stateMismatch(input.snapshot);
             if (why) {
                 stateDiagnostic = {
                     type: "warning",
                     message: `The saved state was not restored: ${why}.`,
                 };
             } else {
-                state = input.savedState.state;
+                state = input.snapshot.state;
             }
         }
         // Each element is new to the viewer.
@@ -493,9 +493,9 @@ export class CellsDocument implements DoenetDocument {
         if (!this._bridge) {
             return {
                 ok: true,
-                requests: [],
-                savedStateChanged: false,
-                refusedChanges: [],
+                questions: [],
+                snapshotChanged: false,
+                refusedRequests: [],
                 diagnostics: [],
             };
         }
@@ -513,22 +513,22 @@ export class CellsDocument implements DoenetDocument {
         return this._reload(undefined);
     }
 
-    loadState(savedState: SavedState): CallResult {
+    restore(snapshot: Snapshot): CallResult {
         if (this._fatal) return this._fatal;
         this._loaded();
-        const why = this._stateMismatch(savedState);
+        const why = this._stateMismatch(snapshot);
         if (why) return refused(`The saved state was not restored: ${why}.`);
-        this._variantIndex = savedState.variantIndex;
-        if (savedState.attempt) this._attempt = { ...savedState.attempt };
-        return this._reload(savedState.state, { refuseUnrestorable: true });
+        this._variantIndex = snapshot.variantIndex;
+        if (snapshot.attempt) this._attempt = { ...snapshot.attempt };
+        return this._reload(snapshot.state, { refuseUnrestorable: true });
     }
 
-    request(asked: PropertyChange[]): CallResult {
+    request(asked: PropertyRequest[]): CallResult {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         bridge.table.sync();
         const changes = dragRules(bridge, asked);
-        const refusedChanges: RefusedChange[] = [];
+        const refusedRequests: RefusedRequest[] = [];
         // The changes on points (a point's coordinates, a list of points or
         // one of them) are one point group, so a constrained point carries
         // the others with it (ADR 0006); the others are plain requests. All
@@ -591,7 +591,7 @@ export class CellsDocument implements DoenetDocument {
             }
             if ("act" in write) {
                 if (write.refused) {
-                    refusedChanges.push({
+                    refusedRequests.push({
                         component: change.component,
                         property: change.property,
                         reason: write.refused,
@@ -602,7 +602,7 @@ export class CellsDocument implements DoenetDocument {
             }
             if ("actions" in write) {
                 if (write.refused) {
-                    refusedChanges.push({
+                    refusedRequests.push({
                         component: change.component,
                         property: change.property,
                         reason: write.refused,
@@ -624,7 +624,7 @@ export class CellsDocument implements DoenetDocument {
                 continue;
             }
             if ("reason" in write) {
-                refusedChanges.push({
+                refusedRequests.push({
                     component: change.component,
                     property: change.property,
                     ...(change.index !== undefined
@@ -721,9 +721,9 @@ export class CellsDocument implements DoenetDocument {
             if (failedAct) return failedAct;
         }
         const result = this._result({
-            savedStateChanged: any || acts.length > 0,
+            snapshotChanged: any || acts.length > 0,
         });
-        result.refusedChanges = refusedChanges;
+        result.refusedRequests = refusedRequests;
         return result;
     }
 
@@ -809,7 +809,7 @@ export class CellsDocument implements DoenetDocument {
                 { navigation: true },
             );
             if (result.ok) {
-                result.requests = [
+                result.questions = [
                     { type: "solutionView", component: componentIdx },
                 ];
             }
@@ -868,7 +868,7 @@ export class CellsDocument implements DoenetDocument {
             }
         });
         if (failed) return failed;
-        return this._result({ savedStateChanged: stepped });
+        return this._result({ snapshotChanged: stepped });
     }
 
     /**
@@ -982,7 +982,7 @@ export class CellsDocument implements DoenetDocument {
         });
         if (failed) return failed;
         const tickedAt = performance.now();
-        const result = this._result({ savedStateChanged: ticked });
+        const result = this._result({ snapshotChanged: ticked });
         if (ticked) {
             this._lastTickTiming = {
                 core: tickedAt - start,
@@ -1229,7 +1229,7 @@ export class CellsDocument implements DoenetDocument {
         return { allPossibleVariants, baseComponentCounts };
     }
 
-    saveState(): SavedState {
+    snapshot(): Snapshot {
         const bridge = this._loaded();
         const state = bridge.core.save_state();
         // The cells worker's report, for its version and release, in the
@@ -1294,7 +1294,7 @@ export class CellsDocument implements DoenetDocument {
         });
         if (failed) return failed;
         if (typeof outcome === "string") return refused(outcome);
-        return this._result({ savedStateChanged: outcome });
+        return this._result({ snapshotChanged: outcome });
     }
 
     /** The component of solution `id`, or an error saying it is none. */
@@ -1312,7 +1312,7 @@ export class CellsDocument implements DoenetDocument {
      * change of its request that moves a part of its component (#3369). */
     _write(
         bridge: CellsBridge,
-        { component, property: prop, index, value }: PropertyChange,
+        { component, property: prop, index, value }: PropertyRequest,
         alone: boolean,
     ):
         | { pairs: [number, number][]; points: boolean }
@@ -1329,7 +1329,7 @@ export class CellsDocument implements DoenetDocument {
         | { reason: RefusalReason } {
         const c = bridge._componentById.get(component);
         if (c === undefined || c === NONE) {
-            return { reason: this._readOnly() ? "readOnly" : "notWritable" };
+            return { reason: this._readOnly() ? "readOnly" : "notEditable" };
         }
         const type = bridge.table.componentType(c);
         if (this._readOnly() && !this._navigation(type, prop)) {
@@ -1337,7 +1337,7 @@ export class CellsDocument implements DoenetDocument {
         }
         const widget = widgetOf(type, prop);
         if (widget !== undefined) {
-            if (index !== undefined) return { reason: "notWritable" };
+            if (index !== undefined) return { reason: "notEditable" };
             const refusal = this._widgetRefusal(bridge, c, widget);
             if (refusal) return { reason: refusal };
             const write: WidgetWrite = widget.write(bridge, c, value);
@@ -1356,7 +1356,7 @@ export class CellsDocument implements DoenetDocument {
             }
         }
         const property = propertiesOf(type).get(prop);
-        if (property === undefined) return { reason: "notWritable" };
+        if (property === undefined) return { reason: "notEditable" };
         const core = bridge.core;
         // A shape over a repeat's points (ADR 0075) holds no vertices of
         // its own: they are the points', and a write of them, or of one,
@@ -1373,7 +1373,7 @@ export class CellsDocument implements DoenetDocument {
         const item =
             index === undefined ? undefined : core.item_prop(c, prop, index);
         if (index !== undefined && item === undefined) {
-            return { reason: "notWritable" };
+            return { reason: "notEditable" };
         }
         const target = item ?? targetProp(bridge, c, prop, property);
         // What its drag flags forbid a reader to move (`draggable`, or a
@@ -1389,7 +1389,7 @@ export class CellsDocument implements DoenetDocument {
             (core.comp_disabled(c) && !navigation) ||
             core.is_drag_refused(c, prop, item !== undefined, alone)
         ) {
-            return { reason: "notWritable" };
+            return { reason: "notEditable" };
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
         // An edit typed into an input is held until it is entered, whatever
@@ -1468,7 +1468,7 @@ export class CellsDocument implements DoenetDocument {
         }
         // Opening a solution asks the host first (`revealSolution`).
         if (SOLUTIONS.has(type) && prop === "open" && value !== false) {
-            return { reason: "notWritable" };
+            return { reason: "notEditable" };
         }
         // An array of points, `[[x, y], …]`, is its coordinates in order.
         const flat = Array.isArray(value) ? value.flat() : undefined;
@@ -1525,7 +1525,7 @@ export class CellsDocument implements DoenetDocument {
             core.comp_disabled(c) ||
             core.is_drag_refused(c, "vertices", index !== undefined, alone)
         ) {
-            return { reason: "notWritable" };
+            return { reason: "notEditable" };
         }
         const cells = moved.flat();
         if (cells.some((k) => core.is_held(k))) {
@@ -1554,17 +1554,17 @@ export class CellsDocument implements DoenetDocument {
         c: number,
         { guard, inGraph }: { guard?: string; inGraph?: boolean },
     ): RefusalReason | undefined {
-        if (inGraph && !inAGraph(bridge, c)) return "notWritable";
+        if (inGraph && !inAGraph(bridge, c)) return "notEditable";
         if (guard === undefined) return undefined;
         const core = bridge.core;
-        if (!core.is_writable_prop(c, guard)) return "notWritable";
+        if (!core.is_writable_prop(c, guard)) return "notEditable";
         // A value's drag by its anchor, which its `draggable` may forbid
         // (INHERITANCE-1.3), as any property's (`_write`).
         if (
             guard === "anchorX" &&
             core.is_drag_refused(c, "anchor", false, true)
         ) {
-            return "notWritable";
+            return "notEditable";
         }
         const cells = Array.from(core.prop_cells(c, guard) as Uint32Array);
         if (cells.some((k) => core.is_held(k))) {
@@ -1628,7 +1628,7 @@ export class CellsDocument implements DoenetDocument {
         return candidates;
     }
 
-    _writable(bridge: CellsBridge, c: number): WritableProperty[] {
+    _writable(bridge: CellsBridge, c: number): EditableProperty[] {
         if (this._readOnly()) {
             // Only a reader's navigation (CORE-REQUESTS row 78).
             const type = bridge.table.componentType(c);
@@ -1652,7 +1652,7 @@ export class CellsDocument implements DoenetDocument {
                 prop,
                 Array.from(core.prop_cells(c, prop) as Uint32Array),
             );
-        const out: WritableProperty[] = [];
+        const out: EditableProperty[] = [];
         for (const name of candidates) {
             const target = targetProp(bridge, c, name, properties.get(name)!);
             const whole =
@@ -1745,7 +1745,7 @@ export class CellsDocument implements DoenetDocument {
         if (e.kind === "component") {
             const c = bridge._componentById.get(e.id);
             if (c !== undefined && c !== NONE) {
-                e.writable = this._writable(bridge, c);
+                e.editableProperties = this._writable(bridge, c);
             }
         }
         return e;
@@ -1961,7 +1961,7 @@ export class CellsDocument implements DoenetDocument {
             if (this._render && this._bridge) this._holdSent(this._bridge);
             this._loadDocument(state, options);
         });
-        return failed ?? this._result({ savedStateChanged: true });
+        return failed ?? this._result({ snapshotChanged: true });
     }
 
     /** Keep the elements as the viewer holds them, whole, in `_sent`, for
@@ -2021,8 +2021,8 @@ export class CellsDocument implements DoenetDocument {
         };
     }
 
-    _stateMismatch(savedState: SavedState): string | undefined {
-        const mismatch = savedStateMismatch(savedState, {
+    _stateMismatch(snapshot: Snapshot): string | undefined {
+        const mismatch = snapshotMismatch(snapshot, {
             coreKind: "cells",
             release: Core.release_id(),
         });
@@ -2068,23 +2068,23 @@ export class CellsDocument implements DoenetDocument {
     /** What a call produced: the diff since the last result, and the
      * diagnostics when they changed. */
     _result({
-        savedStateChanged = false,
+        snapshotChanged = false,
         alwaysDiagnostics = false,
     }: {
-        savedStateChanged?: boolean;
+        snapshotChanged?: boolean;
         alwaysDiagnostics?: boolean;
     } = {}): CallResult {
         const bridge = this._loaded();
         const result: CallResult = {
             ok: true,
-            requests: [],
-            savedStateChanged,
-            refusedChanges: [],
+            questions: [],
+            snapshotChanged,
+            refusedRequests: [],
         };
         // What the call produced is read from the core too, so a failure
         // reading it fails the call, as one in the call itself does.
         const failed = this._run(() => {
-            if (savedStateChanged) this._reportCredit(bridge, result);
+            if (snapshotChanged) this._reportCredit(bridge, result);
             if (this._render) result.changes = this._diff(bridge);
             // When the host next calls `setTime`: at once (the last time it
             // said, which has passed) while an animation waits to learn it.
@@ -2130,7 +2130,10 @@ export class CellsDocument implements DoenetDocument {
             if (!e) continue;
             this._withWritable(bridge, e);
             if (e.kind === "component") {
-                this._sentWritable.set(e.id, JSON.stringify(e.writable));
+                this._sentWritable.set(
+                    e.id,
+                    JSON.stringify(e.editableProperties),
+                );
             }
         }
         // What a request may change follows what holds it (`fixed="$b"`),
@@ -2154,7 +2157,7 @@ export class CellsDocument implements DoenetDocument {
             if (now === before) continue;
             this._sentWritable.set(id, now);
             const change = (diff.elements[id] ??= {});
-            if (!("element" in change)) change.writable = writable;
+            if (!("element" in change)) change.editableProperties = writable;
         }
         return diff;
     }
@@ -2232,7 +2235,10 @@ export class CellsDocument implements DoenetDocument {
         for (const element of Object.values(tree.elements)) {
             const e = this._withWritable(bridge, element);
             if (e.kind === "component") {
-                this._sentWritable.set(e.id, JSON.stringify(e.writable));
+                this._sentWritable.set(
+                    e.id,
+                    JSON.stringify(e.editableProperties),
+                );
             }
             if (this._sent.get(e.id) !== JSON.stringify(e)) {
                 diff.elements[e.id] = { element: e };
@@ -2468,17 +2474,17 @@ function drawnAs(
  * first point) replaced by what the core says they write. */
 function dragRules(
     bridge: CellsBridge,
-    changes: PropertyChange[],
-): PropertyChange[] {
+    changes: PropertyRequest[],
+): PropertyRequest[] {
     const core = bridge.core;
-    const ruled = new Map<number, PropertyChange[]>();
+    const ruled = new Map<number, PropertyRequest[]>();
     for (const change of changes) {
         const c = bridge._componentById.get(change.component);
         if (c === undefined || c === NONE || !core.has_drag_rule(c)) continue;
         ruled.set(c, [...(ruled.get(c) ?? []), change]);
     }
     if (ruled.size === 0) return changes;
-    const out: PropertyChange[] = changes.filter(
+    const out: PropertyRequest[] = changes.filter(
         (change) => !ruled.has(bridge._componentById.get(change.component)!),
     );
     for (const [c, own] of ruled) {

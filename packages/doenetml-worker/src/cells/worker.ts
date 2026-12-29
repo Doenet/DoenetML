@@ -46,9 +46,9 @@ import {
 import type {
     CallResult,
     Flags,
-    HostRequest,
+    HostQuestion,
     LocaleData,
-    PropertyChange,
+    PropertyRequest,
     Tree,
     TreeChanges,
 } from "../../../doenetml-core/src/index";
@@ -118,14 +118,14 @@ export function attemptsCap(flag: unknown): number | undefined {
 export type ViewerReply = {
     ok: boolean;
     changes?: TreeChanges;
-    requests: HostRequest[];
+    questions: HostQuestion[];
 };
 
 function viewerReply(result: CallResult): ViewerReply {
     return {
         ok: result.ok,
         ...(result.changes ? { changes: result.changes } : {}),
-        requests: result.requests,
+        questions: result.questions,
     };
 }
 
@@ -900,7 +900,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * (the same component, property and item each) supersedes it: a drag
      * sends one per pointer event. A superseded request changes nothing.
      */
-    request(changes: PropertyChange[]): Promise<ViewerReply> {
+    request(changes: PropertyRequest[]): Promise<ViewerReply> {
         const key = JSON.stringify(
             changes
                 .map((c) => [c.component, c.property, c.index ?? null])
@@ -910,7 +910,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         this._latestRequest.set(key, ticket);
         return this._run(() => {
             if (this._latestRequest.get(key) !== ticket) {
-                return { ok: true, requests: [], changes: { elements: {} } };
+                return { ok: true, questions: [], changes: { elements: {} } };
             }
             this._latestRequest.delete(key);
             return this._call("request", (doc) => doc.request(changes));
@@ -943,11 +943,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const reply = this._call("reveal a solution", (doc) =>
                 doc.revealSolution(componentIdx),
             );
-            for (const request of reply.requests) {
+            for (const request of reply.questions) {
                 if (request.type !== "solutionView") continue;
                 void this._permission(request.component);
             }
-            return { ...reply, requests: [] };
+            return { ...reply, questions: [] };
         });
     }
 
@@ -1028,7 +1028,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     _afterCall(result: CallResult) {
         const submitted = this._recordSubmissions(result);
-        if (result.savedStateChanged) this._afterTick(submitted);
+        if (result.snapshotChanged) this._afterTick(submitted);
         this._schedule(result.nextWakeAt);
     }
 
