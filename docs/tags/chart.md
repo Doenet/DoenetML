@@ -715,8 +715,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>T</shortDescription>$tt <math>4</math> <math>x</math></chart>"'
             - 'after the load: unexpected warning doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>U</shortDescription>$yl 1 1</chart>"'
     cells:
-        ref: "#5250"
-        reason: "no warning"
+        ref: "#5250, #5325"
+        reason: "no warning, the label in the pie being counted as a value"
         fails:
             - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: no warning at "$yl"'

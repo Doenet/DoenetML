@@ -67,7 +67,8 @@ SAVING-2.1, INHERITANCE-1.7.
 
 **Status.** Known violations: #2580 (an `<award copy>` whose source isn't known at load, or written
 in an `<answer copy>`, still gets the input an answer adds), #3885 (a copy made as its source's case
-changes, written before the source, is made from the case shown before the change).
+changes, written before the source, is made from the case shown before the change), #5324 (the
+JavaScript core: a copy of an entry of a math is lost at a reload once the math has no such entry).
 
 **Cases.**
 

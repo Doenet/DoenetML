@@ -1050,7 +1050,7 @@ expect:
         - { level: info, marks: '<collect componentType="math" from="$s.S"/>' }
 expectedFailures:
     js:
-        ref: "#1499"
+        ref: "#3949"
         reason: "the info is there only in the variant that doesn't pick that option"
         fails:
             - 'after the load (variant 2): no info at "<collect componentType=\"math\" from=\"$s.S\"/>"'

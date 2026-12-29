@@ -5014,7 +5014,7 @@ expect:
         - { level: error, marks: $g.x }
 expectedFailures:
     js:
-        ref: "#2674, #3886, #3210"
+        ref: "#2674, #3886, #3210, #4064"
         reason: "a warning, or on a tag one at the tag, with no box; a number with none is NaN, and a line's point is (0, 0)"
         fails:
             - 'after the load: p shows'

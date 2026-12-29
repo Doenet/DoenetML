@@ -3889,7 +3889,7 @@ steps:
     - { do: click, name: d, expect: { showsOf: [{ name: q, shows: "＿, 2" }] } }
 expectedFailures:
     js:
-        ref: "#2674, #3949"
+        ref: "#2674, #1499, #3949"
         reason: "no diagnostic at load, only an info at the action once it is clicked"
         fails:
             - 'no error at "$l[1][5]"'
