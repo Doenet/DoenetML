@@ -281,6 +281,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     ];
     let identical = matches!(a.identicalAxisScales, Some(Some(true)));
     let ratio = Wire::attr(attr::aspectRatio, a.aspectRatio.clone());
+    // Bounds written equal, or one equal to the other's default, leave no
+    // range to draw: an error at the graph, a box in its place
+    // (graph.crossed-bounds, DIAGNOSTICS-2.1, #4079). A graph in a graph
+    // draws its parent's ranges, so it is checked below.
+    let equal = |lo: &Option<Source>, hi: &Option<Source>, (d0, d1): (f64, f64)| {
+        let of = |b: &Option<Source>, d| match b {
+            None => Some(d),
+            Some(s) => s.literal(),
+        };
+        of(lo, d0).zip(of(hi, d1)).is_some_and(|(lo, hi)| lo == hi)
+    };
+    let equal_bounds = match (
+        equal(&a.xmin, &a.xmax, (-10.0, 10.0)),
+        equal(&a.ymin, &a.ymax, (-10.0, 10.0)),
+    ) {
+        (true, true) => Some("both"),
+        (true, false) => Some("x"),
+        (false, true) => Some("y"),
+        (false, false) => None,
+    };
     // A graph inside a graph is drawn in it: its ranges are its parent's,
     // and a request on one is a request on the parent's (`graphParentXmin`).
     let mut parent = |name| {
@@ -321,6 +341,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             yGridSpacing: Wire::absent(),
         });
         return Ok(wiring);
+    }
+    if let Some(axes) = equal_bounds {
+        return Err(crate::Error::GraphBoundsEqual(axes));
     }
     let Some(ratio) = ratio.filter(|_| identical) else {
         let [xmin, xmax, ymin, ymax] = prelim;

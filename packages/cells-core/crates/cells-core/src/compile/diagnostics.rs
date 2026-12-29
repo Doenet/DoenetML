@@ -734,6 +734,7 @@ impl Error {
                 Vec::from([("reason", kind.to_string()), ("text", text)])
             }
             Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
+            Error::GraphBoundsEqual(axes) => Vec::from([("axes", axes.to_string())]),
             // Its reason stays out of the entry, which says what is missing.
             Error::MissingAttribute { tag, attr, .. } => {
                 Vec::from([("componentType", tag.clone()), ("attribute", attr.clone())])
@@ -1335,6 +1336,7 @@ impl Error {
             TooFewOptions { .. } => "doenet-e0035",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",
+            GraphBoundsEqual(_) => "cells-graph-bounds-cross",
             Unchecked(_) => "cells-unchecked",
             Internal(_) | AwaitsClones { .. } => "cells-internal",
         }

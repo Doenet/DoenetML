@@ -660,7 +660,7 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         }
         let crossed: Vec<&str> = [("xMin` and `xMax", x), ("yMin` and `yMax", y)]
             .into_iter()
-            .filter(|(_, range)| range.is_some_and(|(lo, hi)| lo >= hi))
+            .filter(|(_, range)| range.is_some_and(|(lo, hi)| lo > hi))
             .map(|(names, _)| names)
             .collect();
         if !crossed.is_empty() {
@@ -669,13 +669,16 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 [names] if names.starts_with('x') => "x",
                 _ => "y",
             };
+            // Reversed bounds are kept, the axis drawn reversed: an info
+            // (graph.crossed-bounds, #4079). Equal ones box the graph as it
+            // is planned (`Error::GraphBoundsEqual`).
             out.push(Diagnostic {
                 args: texts(vec![("axes", axes.to_string())]),
-                ..Diagnostic::warning(
+                ..Diagnostic::info(
                     "cells-graph-bounds-cross",
                     Some(n),
                     format!(
-                        "this `<graph>`'s `{}` cross: its minimum isn't less than its maximum",
+                        "this `<graph>`'s `{}` are reversed: its minimum is greater than its maximum, so the axis is drawn reversed",
                         crossed.join("`, `")
                     ),
                 )
