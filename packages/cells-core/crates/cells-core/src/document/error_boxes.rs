@@ -403,27 +403,6 @@ pub(crate) fn error_chains(
         .iter()
         .enumerate()
         .filter(|(_, d)| d.kind == Kind::Error)
-        // An answer's `type` that disagrees with its input is ignored, and
-        // the answer built as its input decides (ANSWERS-1.3): no box.
-        .filter(|(_, d)| {
-            !(d.attribute.as_deref() == Some("type")
-                && d.node
-                    .is_some_and(|n| dast.kind(n) == NodeKind::Element && dast.str(n) == "answer"))
-        })
-        // A styleNumber of 0 on a graphical object is read as not written,
-        // and the object is drawn in style 1; a style definition of style 0
-        // or below changes no style (INHERITANCE-1.5): no box.
-        .filter(|(_, d)| !matches!(d.code, "doenet-e0108" | "doenet-e0107"))
-        // A size of an input that can't be read is read as not written,
-        // and the input drawn at its default (#2995): no box. A graph's is
-        // boxed (DIAGNOSTICS-2.8).
-        .filter(|(_, d)| {
-            !(d.code == "cells-bad-size"
-                && d.node.is_some_and(|n| {
-                    dast.kind(n) == NodeKind::Element
-                        && matches!(dast.str(n), "mathInput" | "textInput")
-                }))
-        })
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];

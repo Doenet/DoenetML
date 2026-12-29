@@ -903,9 +903,10 @@ fn a_button_draws_in_style_1_and_a_style_0_on_it_is_read_as_not_written() {
 }
 
 /// A size that can't be read is an error at the attribute, read as not
-/// written: the input is drawn at its default, with no error box (#2995).
+/// written: the input is drawn at its default (#2995), and the error is
+/// boxed after it, as every error is (DIAGNOSTICS-1.2, #2825).
 #[test]
-fn a_size_that_cant_be_read_is_an_error_with_no_box() {
+fn a_size_that_cant_be_read_is_an_error_with_a_box() {
     let doc = load(
         r#"<p><mathInput minWidth="abc"><label>a</label></mathInput><textInput width="-20px"><label>t</label></textInput></p>"#,
     )
@@ -916,7 +917,7 @@ fn a_size_that_cant_be_read_is_an_error_with_no_box() {
         .filter(|d| d.code == "cells-bad-size")
         .count();
     assert_eq!(sizes, 2);
-    assert!(doc.error_boxes().is_empty());
+    assert_eq!(doc.error_boxes().len(), 2);
 }
 
 /// The error boxes a view of `doc` draws.

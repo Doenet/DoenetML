@@ -1060,11 +1060,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1221,12 +1216,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -1245,11 +1234,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "type=\"Math\""'
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

@@ -2267,11 +2267,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2327,11 +2322,6 @@ expect:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#2825"
         reason: "no error box after a tag with an attribute in error"
         fails:

@@ -779,11 +779,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
