@@ -1502,6 +1502,13 @@ impl<'c> Stamp<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut c = c;
         while prop.is_none() && self.component_type(c).stands_for_its_one() {
+            // A conditional is the case it shows, whichever that is: a
+            // stand-in following it, as the build has it (CHOICES-1.8,
+            // #3822), never one case read as though always shown.
+            if let Some(w) = self.case_stand_in(c) {
+                c = w;
+                continue;
+            }
             match self.shown_children(c)[..] {
                 [one] if !self.holds_text_beside(c) => c = one,
                 _ => break,
@@ -1550,6 +1557,8 @@ impl<'c> Stamp<'c> {
                     if ty.default_prop().is_some()
                         || !self.holds_text_beside(c)
                             && (self.shown_children(c).iter().all(|&k| {
+                                // A conditional, as the case it shows.
+                                let k = self.case_stand_in(k).unwrap_or(k);
                                 let kt = self.component_type(k);
                                 kt.math_list_ports().is_some()
                                     || kt.value_typed_by_element()
@@ -1566,8 +1575,10 @@ impl<'c> Stamp<'c> {
                         None => None,
                     };
                     // A repeat whose iterations each show a conditional
-                    // (`<sum><repeat …><conditionalContent>…` ): no value of
-                    // an iteration follows the case shown yet (#3822).
+                    // (`<sum><repeat …><conditionalContent>…` ) that is not
+                    // one value whichever case it shows: one with no else,
+                    // whose cases show values of different types, or text
+                    // read by a reference, not by a math (#3822).
                     let error = error.or_else(|| {
                         let repeat = matches!(c, Comp::Elem(t, e)
                             if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }));
@@ -1578,7 +1589,7 @@ impl<'c> Stamp<'c> {
                             }))
                         .then(|| {
                             Error::Unsupported(
-                                "a repeat whose iterations hold a <conditionalContent>, read as a list of values: write each iteration's conditional in a <number> or a <math>".into(),
+                                "a repeat whose iterations hold a <conditionalContent>, read as a list of values, that may show no case or whose cases are not each one value of one type: give it an <else>, and write each case's value in a <number>, or each in a <math>".into(),
                             )
                         })
                     });

@@ -247,6 +247,8 @@ impl<'c> Builder<'c> {
                     .flat_map(|s| [s, s])
                     .collect();
                 for item in self.shown_child_comps(c) {
+                    // A conditional, as the case it shows (#3822).
+                    let item = self.case_stand_in(item).unwrap_or(item);
                     // A collect's copy reads its original's slots; an
                     // iteration's extend its own, which alias them, as the
                     // template graph has it.

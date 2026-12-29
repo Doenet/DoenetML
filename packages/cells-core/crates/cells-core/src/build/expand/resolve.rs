@@ -468,6 +468,12 @@ impl<'c> Builder<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut comp = comp;
         while prop.is_none() && self.components.component_type[comp.index()].stands_for_its_one() {
+            // A conditional is the case it shows, whichever that is
+            // (CHOICES-1.8, #3822), as the template graph has it.
+            if let Some(w) = self.case_stand_in(comp) {
+                comp = w;
+                continue;
+            }
             match self.shown_child_comps(comp)[..] {
                 [one] => comp = one,
                 _ => break,
@@ -531,7 +537,9 @@ impl<'c> Builder<'c> {
                 // A collection whose items each hold a math or a number.
                 Some(sel)
                     if component_type.default_prop().is_some()
-                        || self.shown_child_comps(comp).iter().all(|&k| {
+                        || self.shown_child_comps(comp).into_iter().all(|k| {
+                            // A conditional, as the case it shows.
+                            let k = self.case_stand_in(k).unwrap_or(k);
                             let k = match self.components.referent[k.index()] {
                                 r if r != CompIdx::NONE => r,
                                 _ => k,

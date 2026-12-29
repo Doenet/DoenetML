@@ -1834,6 +1834,33 @@ impl<'a> Outlining<'a> {
     /// The children `nodes` of an element, outlined. With `keep_blank`
     /// (an element whose type keeps them, [`blank_text`]), whitespace-only
     /// text stays as written, as the current core keeps it (ADR 0096).
+    /// The node of the element a choice in template `t` is written in:
+    /// its owner's, or, for one written directly in a repeat's iteration,
+    /// that of the element the repeat is written in, which reads each
+    /// iteration's (#3822).
+    fn choice_holder(&self, t: TemplateId, owner: Option<ElemId>) -> Option<NodeId> {
+        let d = self.dast;
+        let node = match owner {
+            Some(o) => self.outlined(t).elems[o.index()].node,
+            None => {
+                let (pt, pe) = self.outlined(t).parent?;
+                let row = &self.outlined(pt).elems[pe.index()];
+                let r = row.node;
+                if r == NodeId::NONE
+                    || !matches!(
+                        row.component_type.structure_kind(),
+                        Some(crate::components::StructureKind::Repeat { .. })
+                    )
+                {
+                    return None;
+                }
+                NodeId::below(d.len())
+                    .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&r))?
+            }
+        };
+        (node != NodeId::NONE).then_some(node)
+    }
+
     pub(super) fn add_children(
         &mut self,
         t: TemplateId,
@@ -1890,11 +1917,9 @@ impl<'a> Outlining<'a> {
                         mark_read(d, n);
                         continue;
                     }
-                    if let Some(o) = owner
-                        && ComponentType::from_tag(tag)
-                            .is_some_and(|ty| ty.def().machinery == Some(Machinery::Choice))
-                        && let o_node = self.outlined(t).elems[o.index()].node
-                        && o_node != NodeId::NONE
+                    if ComponentType::from_tag(tag)
+                        .is_some_and(|ty| ty.def().machinery == Some(Machinery::Choice))
+                        && let Some(o_node) = self.choice_holder(t, owner)
                         && ComponentType::from_tag(d.str(o_node)).is_some_and(|ty| {
                             matches!(ty.def().settle, Some(Settle::FromMathText(_)))
                                 // An input of math holding it reads it as a
@@ -1909,6 +1934,20 @@ impl<'a> Outlining<'a> {
                                             crate::components::TextKind::Math(..)
                                                 | crate::components::TextKind::Number(_)
                                         )
+                                    )
+                                // So does an operator over maths, the case
+                                // shown one of its operands (#3822): one
+                                // with an else, which shows one always.
+                                || ty.def().children.kind == crate::components::ChildrenKind::List
+                                    && d.children(n).iter().any(|&k| {
+                                        d.kind(k) == NodeKind::Element
+                                            && (d.str(k) == "else"
+                                                || d.str(k) == "case"
+                                                    && d.attr_peek(k, "condition").is_none())
+                                    })
+                                    && matches!(
+                                        ty.text_kind(),
+                                        Some(crate::components::TextKind::Math(..))
                                     )
                         })
                     {

@@ -683,6 +683,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         extend_stand_ins: HashMap::default(),
         stand_ins_done: false,
         picks: FxMap::default(),
+        case_stand_ins: FxMap::default(),
         chosen_exprs: FxMap::default(),
         cases: FxMap::default(),
         ref_children: FxMap::default(),
@@ -769,6 +770,10 @@ pub(super) struct Stamp<'c> {
     pub(super) stand_ins_done: bool,
     /// Each whole pick's stand-in, by select.
     pub(super) picks: FxMap<ChoiceId, u32>,
+    /// Each conditional content's stand-in for the case it shows, where
+    /// each case shows one component of one type, by choice
+    /// ([`Self::case_stand_in`]).
+    pub(super) case_stand_ins: FxMap<ChoiceId, Option<u32>>,
     /// By the choose of what a cell indexes, a value of several symbolic
     /// maths (`$r[$k].m`), the choose of their expressions.
     pub(super) chosen_exprs: FxMap<GraphNode, GraphNode>,
@@ -1537,6 +1542,50 @@ impl<'c> Stamp<'c> {
             self.copy_shape(Comp::Made(w), first);
         }
         w
+    }
+
+    /// What conditional content `c` shows, read as a value: a stand-in
+    /// choosing, by its choice, among the one component each case shows,
+    /// all of one type (CHOICES-1.8, #3822). None for anything else, or
+    /// where a case shows none or several, or types differ.
+    pub(super) fn case_stand_in(&mut self, c: Comp) -> Option<Comp> {
+        let Comp::Elem(t, e) = c else { return None };
+        let Body::Choice(cid) = self.c.plans.templates[t.index()].row(e).body else {
+            return None;
+        };
+        let def = &self.c.plans.choices[cid.index()];
+        // One with no else shows nothing at times, which no value stands
+        // for.
+        if !def.reactive || !def.conditions.contains(&None) {
+            return None;
+        }
+        if let Some(&w) = self.case_stand_ins.get(&cid) {
+            return w.map(Comp::Made);
+        }
+        let members: Option<Vec<Comp>> = (def.branches.iter())
+            .map(|&b| self.c.plans.shown_in_branch(b).map(|x| Comp::Elem(b, x)))
+            .collect();
+        let w = members.and_then(|members| {
+            let ty = self.component_type(*members.first()?);
+            // A case showing a choice: none (as the build has it).
+            let choice_in = |m: Comp| {
+                matches!(m, Comp::Elem(b, x)
+                if matches!(self.c.plans.templates[b.index()].row(x).body, Body::Choice(_)))
+            };
+            if members
+                .iter()
+                .any(|&m| self.component_type(m) != ty || choice_in(m))
+            {
+                return None;
+            }
+            let choice = self.component_type(c).choice_prop()?;
+            let choice = self.g.port(t, e, choice);
+            let w = self.stand_in(ty, t, members, Some(c));
+            self.stand_in_sources(w, Some(choice));
+            Some(w)
+        });
+        self.case_stand_ins.insert(cid, w);
+        w.map(Comp::Made)
     }
 
     /// The sources of stand-in `w`: each port chooses among its members'
