@@ -332,6 +332,21 @@ impl<'a> Planning<'a> {
                 self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node]);
                 return Ok(());
             }
+            // A list of points copied from a property that is a list of
+            // them (`<list copy="$poly.vertices"/>`, #4439): its points, as
+            // an extend makes them, each holding its value when the copy is
+            // made (COPIES-1.5).
+            if scalar.is_none()
+                && matches!(component_type.def().extend_value, Some(ExtendValue::List))
+                && component_type.lists_points()
+                && self.ar.refs[p.index()].prop.is_some()
+                && matches!(self.rd.array_items_of_plan(&self.ar, t, p), Ok(Some(_)))
+                && !self.adds_or_cuts_entries(t, e)
+            {
+                self.plan_extend_prop_as_children(t, e, p)?;
+                self.hold_what_reads(t, e, &[self.ar.refs[p.index()].node]);
+                return Ok(());
+            }
             // A math of a math (`<math copy="$m.value"/>`, `$l[2]` of a list
             // of maths) holds the expression it is when the copy is made
             // (COPIES-1.5, #3477): what an extend would show, its value.
@@ -1043,11 +1058,13 @@ impl<'a> Planning<'a> {
         // as a math of it (a math list's).
         let (arena, refs) = (&self.ar.arena, &self.ar.refs);
         for s in &mut self.tables[t.index()].plans[e.index()].props {
-            let q = match s {
-                Source::Flow(Flow::Alias(Arg::Ref(q, Sel::Whole))) => Some(*q),
+            let (q, sel) = match s {
+                Source::Flow(Flow::Alias(Arg::Ref(q, Sel::Whole))) => (Some(*q), Sel::Whole),
+                // A coordinate of a point (a list of points' entry).
+                Source::Flow(Flow::Alias(Arg::Ref(q, sel @ Sel::Item(..)))) => (Some(*q), *sel),
                 Source::Flow(Flow::SymExpr(id, _)) => match arena.get(*id) {
-                    Expr::Cell(q) => Some(*q),
-                    _ => None,
+                    Expr::Cell(q) => (Some(*q), Sel::Whole),
+                    _ => (None, Sel::Whole),
                 },
                 // A number as math (a coordinate in a math list).
                 Source::Flow(Flow::Op(spec, args))
@@ -1057,14 +1074,14 @@ impl<'a> Planning<'a> {
                     ) =>
                 {
                     match args[..] {
-                        [Arg::Ref(q, Sel::Whole)] => Some(q),
-                        _ => None,
+                        [Arg::Ref(q, Sel::Whole)] => (Some(q), Sel::Whole),
+                        _ => (None, Sel::Whole),
                     }
                 }
-                _ => None,
+                _ => (None, Sel::Whole),
             };
             if let Some(q) = q.filter(|q| nodes.contains(&refs[q.index()].node)) {
-                *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))));
+                *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, sel))));
             }
         }
     }
@@ -2669,8 +2686,13 @@ impl<'a> Planning<'a> {
                 if copy.unlinked() || copied {
                     // The copy's own values, its source's left alone; what
                     // follows such a copy, an extend, can't share them.
-                    if copied && copy != CopyKind::Copy || row.component_type.lists_points() {
+                    if copied && copy != CopyKind::Copy {
                         return Err(self.copies_no_value(q, ty));
+                    }
+                    // Points, each coordinate held, as many as the
+                    // DoenetML fixes (#4439).
+                    if row.component_type.lists_points() {
+                        self.count_known(rt, q)?;
                     }
                     out.held.push(self.ar.refs[q.index()].node);
                 } else if row.component_type.lists_points() {

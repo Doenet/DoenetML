@@ -196,10 +196,15 @@ spec! {
         expect { "t.value" = "(1, 5); 1, 5; 9, 2; 1, 2, 7" }
     }
 
-    // It would write to its source through them.
-    case "a copy of a list made from a shape's points is refused" {
+    // COPIES-1.5: each point held as it is when the copy is made, so a
+    // change to the shape doesn't reach it (#4439).
+    case "a copy of a list made from a shape's points holds them" {
         doenet r#"<graph><polygon name="g" vertices="(1,2) (3,4)"/></graph>
-                  <list name="e" extend="$g.vertices"/><list name="c" copy="$e"/>"#;
-        diagnostics["cells-unsupported"]
+                  <list name="e" extend="$g.vertices"/><list name="c" copy="$e"/>
+                  <mathInput name="j" bindValueTo="$g.vertices[1].x"/>
+                  <text name="t">$e; $c</text>"#;
+        expect { "t.value" = "(1, 2), (3, 4); (1, 2), (3, 4)" }
+        request { "j.value" = 5 }
+        expect { "t.value" = "(5, 2), (3, 4); (1, 2), (3, 4)" }
     }
 }

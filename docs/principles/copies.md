@@ -1451,29 +1451,14 @@ steps:
     - { do: reload, expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
 expectedFailures:
     cells:
-        ref: "#4439, #2989, #4467"
-        reason: "a copyWithState of an extend of a list starts an entry written as text from what was written, not from what was typed into it; a point has no xs property; and one of an extend of a polygon's vertices is refused with an error"
+        ref: "#4439"
+        reason: "a copyWithState of an extend of a list of maths shows an entry written as text as a number (\"7\" for \"s\"), not what was typed into it"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 3 (drag): shows'
-            - 'after step 3 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 4 (drag): shows'
-            - 'after step 4 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 6 (typeMath): shows'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 7 (drag): shows'
-            - 'after step 7 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 8 (drag): shows'
-            - 'after step 8 (drag): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
-            - 'after step 9 (reload): shows'
-            - 'after step 9 (reload): unexpected error cells-unsupported at "<list copyWithState=\"$ev\"/>"'
+            - 'after step 5 (setBoolean): shows "[a]\na, q, s\n[q][s]\na, q, s\na, q, s\n[graph: point, polygon]\n5, 6\n( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n[true]\n\n  a, q, 7 | a, q, 7 | a, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [true] a, q, s | a, q, s | a, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
+            - 'after step 6 (typeMath): shows "[b]\nb, q, s\n[q][s]\nb, q, s\nb, q, s\n[graph: point, polygon]\n5, 6\n( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n[true]\n\n  b, q, 7 | b, q, 7 | b, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
+            - 'after step 7 (drag): shows "[b]\nb, q, s\n[q][s]\nb, q, s\nb, q, s\n[graph: point, polygon]\n7, 8\n( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n[true]\n\n  b, q, 7 | b, q, 7 | b, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
+            - 'after step 8 (drag): shows "[b]\nb, q, s\n[q][s]\nb, q, s\nb, q, s\n[graph: point, polygon]\n7, 8\n( 1, 1 ), ( 2, 2 ), ( 0, 4 )\n[true]\n\n  b, q, 7 | b, q, 7 | b, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
+            - 'after step 9 (reload): shows "[b]\nb, q, s\n[q][s]\nb, q, s\nb, q, s\n[graph: point, polygon]\n7, 8\n( 1, 1 ), ( 2, 2 ), ( 0, 4 )\n[true]\n\n  b, q, 7 | b, q, 7 | b, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
 ```
 
 ```yaml case

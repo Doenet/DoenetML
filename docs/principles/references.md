@@ -5691,12 +5691,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after step 1 (reload): q shows"
-    cells:
-        ref: "#4444, #4731"
-        reason: "a math copied with state from a list entry, and a list copied from the vertices of a polygon, are refused (cells-unsupported)"
-        fails:
-            - 'after step 4 (load): p4 shows'
-            - 'after step 4 (load): unexpected error cells-unsupported at "<list copy=\"$poly.vertices\"/>"'
 ```
 
 ```yaml case
