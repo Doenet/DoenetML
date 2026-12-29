@@ -358,52 +358,53 @@ expectedFailures:
             - 'no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
 ```
 
-### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, there is nothing to sample, with a warning
+### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, the sampler is an error
 
-**Statement.** `numInCategories` is a list, empty when it isn't written, and its length decides how
-many numbers there are. Without it there are no categories, so the sampler makes no numbers and
-shows nothing: `$s.numItems` and `$s.numCategories` are 0, and `$s.means` and `$s.variances` are
-empty lists. Since the DoenetML leaves the population out, this is a warning at the tag
-(DIAGNOSTICS-2.1), whether or not `numDraws` is written; with no `numDraws` either, that is also
-`sampleMultivariateRandomNumber.unusable-parameters`' error at the tag, so the tag has both.
+**Statement.** A hypergeometric sample needs its categories: with no `numInCategories` written, the
+sampler is an error at the tag, with an error box in its place, whatever `numDraws` is, and a
+reference to it is a blank (DIAGNOSTICS-2.1). One written empty (`numInCategories=""`) is a list of
+no categories: the sampler makes no numbers and shows nothing, `$s.numItems` and `$s.numCategories`
+are 0, and `$s.means` and `$s.variances` are empty lists, with a warning at the tag.
 
 ```yaml case
-name: no categories make no numbers and empty moments, with a warning
+name: no numInCategories is an error at the tag, an error box in its place, with numDraws or without
 doenetML: |
-    <p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>b</p>
+    <p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>b</p><p>c<sampleMultivariateRandomNumber type="hypergeometric"/>d</p><p>|$s.numItems|</p>
+expect:
+    shows: "a ⟦⟧ b c ⟦⟧ d |＿|"
+    diagnostics:
+        - { level: error, marks: '<sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>' }
+        - { level: error, marks: '<sampleMultivariateRandomNumber type="hypergeometric"/>' }
+expectedFailures:
+    js:
+        ref: "#5284"
+        reason: "a warning, not an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
+            - 'after the load: no error at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
+    cells:
+        ref: "#5284"
+        reason: "a warning, not an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
+            - 'after the load: no error at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numDraws=\"0\"/>"'
+            - 'after the load: unexpected warning doenet-w0135 at "<sampleMultivariateRandomNumber type=\"hypergeometric\"/>"'
+```
+
+```yaml case
+name: an empty numInCategories makes no numbers and empty moments, with a warning
+doenetML: |
+    <p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="" numDraws="0"/>b</p>
     <p>|$s.numItems|$s.numCategories|$s.means|$s.variances|</p>
 expect:
     shows: "a b |0|0|||"
     diagnostics:
-        - level: warning
-          marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric" numDraws="0"/>
-          code: doenet-w0135
-```
-
-```yaml case
-name: no categories and no numDraws make no numbers either, with a warning, and the missing numDraws is an error
-doenetML: <p>a<sampleMultivariateRandomNumber name="s" type="hypergeometric"/>b</p><p>|$s.numItems|</p>
-expect:
-    shows: "a ⟦⟧ b |0|"
-    diagnostics:
-        - level: warning
-          marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric"/>
-          code: doenet-w0135
-        - level: error
-          marks: <sampleMultivariateRandomNumber name="s" type="hypergeometric"/>
-expectedFailures:
-    js:
-        ref: "#3938"
-        reason: "no error for the missing numDraws"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
-    cells:
-        ref: "#3914"
-        reason: "no error for the missing numDraws, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sampleMultivariateRandomNumber name=\"s\"'
+        - { level: warning, marks: '<sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="" numDraws="0"/>' }
 ```
 
 ## Drawing again

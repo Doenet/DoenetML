@@ -264,6 +264,8 @@ If only the `slope` attribute is specified, the $y$-intercept defaults to $(0,0)
 expect:
     renders:
         line1: { points: [[null, null], [null, null]] }
+    diagnostics:
+        - { level: info, marks: 'equation="$userEq"' }
 steps:
     - do: typeMath
       name: userEq
@@ -298,6 +300,8 @@ The `equation` attribute takes any linear expression in $x$ and $y$, unless the 
 expect:
     renders:
         line1: { points: [[null, null], [null, null]] }
+    diagnostics:
+        - { level: info, marks: 'equation="$userEq"' }
 steps:
     - do: typeMath
       name: userEq

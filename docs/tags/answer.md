@@ -4781,9 +4781,10 @@ steps:
 **Statement.** An award's `credit` may be a formula of the responses (`credit="$$f($x)"`), computed
 when the answer is submitted, from the responses then (ANSWERS-1.1). A credit below 0 counts as 0,
 one above 1 as 1, and one that is blank or isn't a number as 0. A credit written as what is never a
-number (`credit="y"`) is an error at the attribute (DIAGNOSTICS-2.8), and one a reference fixes as
-such (a blank written on purpose, `()`) a warning there; one that isn't a number because of a value
-that can change, such as a formula of a response, is an info there, at load (DIAGNOSTICS-2.2,
+number (`credit="y"`), or as a number below 0 or above 1 (`credit="2"`), is an error at the
+attribute, though it still counts so, as an exception to DIAGNOSTICS-2.8, and one a reference fixes
+as such (a blank written on purpose, `()`) a warning there; one that isn't a number because of a
+value that can change, such as a formula of a response, is an info there, at load (DIAGNOSTICS-2.2,
 DIAGNOSTICS-2.9).
 
 ```yaml case
@@ -4856,41 +4857,45 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a credit that isn't a number counts as 0, with an error where it is written so
+name: a credit that isn't a number, or is out of range, counts as 0 or 1, with an error where it is written so
 doenetML: |
     <answer name="a"><award credit="y"><when>true</when></award></answer>
     <answer name="b"><award credit="2"><when>true</when></award></answer>
     <answer name="c"><award credit="-1"><when>true</when></award></answer>
     <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
 expect:
-    shows: "[answer] ⟦⟧ [answer] [answer] 0 0 0"
+    shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0"
     diagnostics:
         - { level: error, marks: 'credit="y"' }
+        - { level: error, marks: 'credit="2"' }
+        - { level: error, marks: 'credit="-1"' }
 steps:
-    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: 'credit="y"' }] } }
-    - { do: submit, name: b, expect: { diagnostics: [{ level: error, marks: 'credit="y"' }] } }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
     - do: submit
       name: c
       expect:
-          shows: "[answer] ⟦⟧ [answer] [answer] 0 1 0"
-          diagnostics:
-              - { level: error, marks: 'credit="y"' }
+          shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 1 0"
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning, with no error box"
+        ref: "#5234, #5284"
+        reason: "a warning at the credit that is no number, none at those out of range, and no error box"
         fails:
             - "after the load: shows"
             - "after step 3 (submit): shows"
             - 'no error at "credit=\"y\""'
+            - 'no error at "credit=\"2\""'
+            - 'no error at "credit=\"-1\""'
             - 'unexpected warning doenet-w0271 at "credit=\"y\""'
     cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
+        ref: "#5234, #5284"
+        reason: "a warning at the credit that is no number, none at those out of range, and no error box"
         fails:
             - "after the load: shows"
             - "after step 3 (submit): shows"
             - 'no error at "credit=\"y\""'
+            - 'no error at "credit=\"2\""'
+            - 'no error at "credit=\"-1\""'
             - 'unexpected warning doenet-w0271 at "credit=\"y\""'
 ```
 
@@ -6458,23 +6463,31 @@ doenetML: |
     </choiceInput>
     <p>$aw1.credit, $aw2.credit, $aw3.credit, $aw4.credit, $aw5.credit, $c1.credit, $c2.credit, $c3.credit, $c4.credit</p>
 expect:
-    shows: "[answer] [answer] ⟦⟧ [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
+    shows: "[answer] ⟦⟧ ⟦⟧ [answer] ⟦⟧ [] ⟦⟧ ⟦⟧ 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
     diagnostics:
         - { level: error, marks: 'credit="abc"' }
+        - { level: error, marks: 'credit="2"' }
+        - { level: error, marks: 'credit="-1"' }
+        - { level: error, marks: 'credit="2"' }
+        - { level: error, marks: 'credit="-1"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning, with no error box"
+        ref: "#5234, #5284"
+        reason: "a warning at the credit that is no number, none at those out of range, and no error box"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "credit=\"abc\""'
+            - 'after the load: no error at "credit=\"2\""'
+            - 'after the load: no error at "credit=\"-1\""'
             - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
     cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
+        ref: "#5234, #5284"
+        reason: "a warning at the credit that is no number, none at those out of range, and no error box"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "credit=\"abc\""'
+            - 'after the load: no error at "credit=\"2\""'
+            - 'after the load: no error at "credit=\"-1\""'
             - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
@@ -6894,7 +6907,7 @@ steps:
 ```
 
 ```yaml case
-name: a choice's credit above 1 counts as 1, and below 0 as 0
+name: a choice's credit above 1 counts as 1, and below 0 as 0, with an error at it
 doenetML: |
     <answer name="a">
       <choiceInput name="ci"><choice credit="2">cat</choice><choice credit="-1">dog</choice><choice>monkey</choice></choiceInput>
@@ -6903,18 +6916,43 @@ doenetML: |
       <choiceInput name="cm" selectMultiple><choice credit="2">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput>
     </answer>
     <p>$a.creditAchieved $m.creditAchieved</p>
-expect: { shows: "[answer] [answer] 0 0" }
+expect: { shows: "[answer] ⟦⟧ ⟦⟧ [answer] ⟦⟧ 0 0", diagnostics: [{ level: error, marks: 'credit="2"' }, { level: error, marks: 'credit="-1"' }, { level: error, marks: 'credit="2"' }] }
 steps:
     - { do: choose, name: ci, text: cat, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] [answer] 1 0" } }
+    - { do: submit, name: a, expect: { shows: "[answer] ⟦⟧ ⟦⟧ [answer] ⟦⟧ 1 0" } }
     - { do: choose, name: ci, text: dog, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] [answer] 0 0" } }
+    - { do: submit, name: a, expect: { shows: "[answer] ⟦⟧ ⟦⟧ [answer] ⟦⟧ 0 0" } }
     - { do: choose, name: cm, text: [dog], expect: {} }
-    - { do: submit, name: m, expect: { shows: "[answer] [answer] 0 0" } }
+    - { do: submit, name: m, expect: { shows: "[answer] ⟦⟧ ⟦⟧ [answer] ⟦⟧ 0 0" } }
     - { do: choose, name: cm, text: [cat, dog], expect: {} }
-    - { do: submit, name: m, expect: { shows: "[answer] [answer] 0 1" } }
+    - { do: submit, name: m, expect: { shows: "[answer] ⟦⟧ ⟦⟧ [answer] ⟦⟧ 0 1" } }
     - { do: choose, name: cm, text: [cat, dog, monkey], expect: {} }
-    - { do: submit, name: m, expect: { shows: "[answer] [answer] 0 0" } }
+    - { do: submit, name: m, expect: { shows: "[answer] ⟦⟧ ⟦⟧ [answer] ⟦⟧ 0 0" } }
+expectedFailures:
+    js:
+        ref: "#5284"
+        reason: "no error at a credit out of range"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+            - "after step 6 (submit): shows"
+            - "after step 8 (submit): shows"
+            - "after step 10 (submit): shows"
+            - 'no error at "credit=\"2\""'
+            - 'no error at "credit=\"-1\""'
+    cells:
+        ref: "#5284"
+        reason: "no error at a credit out of range"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+            - "after step 6 (submit): shows"
+            - "after step 8 (submit): shows"
+            - "after step 10 (submit): shows"
+            - 'no error at "credit=\"2\""'
+            - 'no error at "credit=\"-1\""'
 ```
 
 ```yaml case
@@ -7432,7 +7470,7 @@ doenetML: |
       <mathInput name="mj2"/>
       <award credit="2" matchPartial><when>$mj1 = x and $mj2 = y</when></award>
     </answer>
-expect: {}
+expect: { diagnostics: [{ level: error, marks: 'credit="2"' }, { level: error, marks: 'credit="2"' }] }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - do: submit
@@ -7455,6 +7493,17 @@ steps:
               b: { checkWork: { state: partial, percent: 50 } }
               mj1: { correctness: partial }
               mj2: { correctness: partial }
+expectedFailures:
+    js:
+        ref: "#5284"
+        reason: "no error at a credit out of range"
+        fails:
+            - 'no error at "credit=\"2\""'
+    cells:
+        ref: "#5284"
+        reason: "no error at a credit out of range"
+        fails:
+            - 'no error at "credit=\"2\""'
 ```
 
 ```yaml case

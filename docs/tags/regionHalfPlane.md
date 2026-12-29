@@ -86,7 +86,8 @@ plane may be referenced in the constraint or written inside it, as point.constra
 every object; the case with one written inside adds a half plane to that statement's cases. The
 constraint follows what the half plane is written from: a `boundaryValue` from an input moves the
 line, and the point with it when it would be outside; it has an info at it, at load, since a reader
-can clear it (DIAGNOSTICS-2.9).
+can clear it (DIAGNOSTICS-2.9). While `boundaryValue` is a blank, the half plane holds no point: one
+constrained to it stays where it was put.
 
 ```yaml case
 name: a point outside goes to the line, and a drag inside or outside ends in the half plane
@@ -142,7 +143,7 @@ expect:
 ```
 
 ```yaml case
-name: a boundaryValue from an input moves the line, and the point held on it
+name: a boundaryValue from an input moves the line, and the point held on it, and holds none while it is blank
 doenetML: |
     <mathInput name="mi" prefill="1"/>
     <regionHalfPlane name="r" boundaryValue="$mi"/>
@@ -159,6 +160,24 @@ steps:
       expect:
           renders:
               P: { coords: [3, 1] }
+    - do: typeMath
+      name: mi
+      value: ""
+      expect:
+          renders:
+              P: { coords: [-3, 1] }
+    - do: drag
+      name: P
+      to: [-5, -6]
+      expect:
+          renders:
+              P: { coords: [-5, -6] }
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect:
+          renders:
+              P: { coords: [2, -6] }
 expectedFailures:
     js:
         ref: "#3949"

@@ -5225,27 +5225,34 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an award that reads an input written in an answer in a case is copied into that answer, shown or not, with no diagnostic
+name: an award that reads an input written in an answer in a case is copied into that answer, shown or not, with an info at the award's reference
 doenetML: |
     <booleanInput name="b"/>
     <award name="aw"><when>$mi = x</when></award>
     <conditionalContent><case condition="$b"><answer name="ans"><mathInput name="mi"/><award copy="$aw"/></answer><p name="p">$ans.creditAchieved</p></case></conditionalContent>
-expect: { shows: "[false]" }
+expect: { shows: "[false]", diagnostics: [{ level: info, marks: '$mi' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "0" }] } }
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "1" }] } }
 expectedFailures:
-    cells:
-        ref: "#5078"
-        reason: "an award reading an input written in a case is refused, and the answer copying it"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: shows'
+            - 'no info at "$mi"'
+    cells:
+        ref: "#5078, #5180"
+        reason: "an award reading an input written in a case is refused, and the answer copying it; no info at load where a reader could cause it"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$mi"'
+            - 'after step 1 (setBoolean): no info at "$mi"'
             - 'after the load: unexpected error cells-unsupported at "<when>$mi = x</when>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
-            - 'after step 1 (setBoolean): p shows'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<when>$mi = x</when>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<answer name=\"ans\"><mathInput name=\"mi\"/><award copy=\"$aw\"/></answer>"'
+            - "after step 1 (setBoolean): p shows"
             - 'after step 2 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 

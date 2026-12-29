@@ -6,5 +6,10 @@
             "after the load: renders circleA: label",
             "after the load: renders circleB: label"
         ]
+    },
+    "reference/circle.mdx#4d57aef238": {
+        "ref": "#3949",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"radius=\\\"$r\\\"\""]
     }
 }

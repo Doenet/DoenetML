@@ -5682,6 +5682,8 @@ expect:
     shows: "[1] [2] [graph]"
     renders:
         P: { coords: [1, 2] }
+    diagnostics:
+        - { level: info, marks: '<point name="P">($x,$y)</point>' }
 steps:
     - do: typeMath
       name: x
@@ -5697,6 +5699,17 @@ steps:
           shows: "[5] [-6] [graph]"
           renders:
               P: { coords: [5, -6] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($x,$y)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($x,$y)</point>"'
 ```
 
 ```yaml case
@@ -6128,9 +6141,24 @@ steps:
 ```yaml case
 name: a point coordinate that is a formula of what an input holds follows an entry
 doenetML: <mathInput name="a" prefill="2"/><graph><point name="P" x="$a^2" y="1"/><point name="Q" x="$a" y="$a*3"/></graph>
-expect: { renders: { P: { coords: [4, 1] }, Q: { coords: [2, 6] } } }
+expect: { renders: { P: { coords: [4, 1] }, Q: { coords: [2, 6] } }, diagnostics: [{ level: info, marks: 'x="$a^2"' }, { level: info, marks: 'x="$a"' }, { level: info, marks: 'y="$a*3"' }] }
 steps:
     - { do: typeMath, name: a, value: "-1.5", expect: { renders: { P: { coords: [2.25, 1] }, Q: { coords: [-1.5, -4.5] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "x=\"$a^2\""'
+            - 'no info at "x=\"$a\""'
+            - 'no info at "y=\"$a*3\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"$a^2\""'
+            - 'no info at "x=\"$a\""'
+            - 'no info at "y=\"$a*3\""'
 ```
 
 ### INTERACTION-1.3: a formula runs backward in the common cases
@@ -6580,6 +6608,8 @@ expect:
     renders:
         original: { tail: [0, 0], head: [1, 3] }
         multiplied: { tail: [0, 0], head: [2, 6] }
+    diagnostics:
+        - { level: info, marks: 'head="($aFixed $original.head.x, $aFixed $original.head.y)"' }
 steps:
     - do: drag
       name: multiplied
@@ -6609,6 +6639,17 @@ steps:
           renders:
               original: { head: [-5, 1] }
               multiplied: { head: [5, -1] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
 ```
 
 ```yaml case
@@ -6657,19 +6698,27 @@ steps:
 name: a drag back through a product writes a decimal in the input, not a fraction
 doenetML: |
     <mathInput name="a" prefill="-3"/><mathInput name="b" prefill="2"/><mathInput name="c" prefill="1"/><graph><point name="P">($a<math extend="$b" fixed/>, -7)</point><point name="Q" x="2$c" y="1"/></graph><p name="p">$a|$b|$c</p>
-expect: { showsOf: [{ name: p, shows: "-3|2|1" }], renders: { P: { coords: [-6, -7] }, Q: { coords: [2, 1] } } }
+expect: { showsOf: [{ name: p, shows: "-3|2|1" }], renders: { P: { coords: [-6, -7] }, Q: { coords: [2, 1] } }, diagnostics: [{ level: info, marks: 'x="2$c"' }, { level: info, marks: '<point name="P">($a<math extend="$b" fixed/>, -7)</point>' }] }
 steps:
     - { do: drag, name: P, to: [5, 6], expect: { showsOf: [{ name: a, shows: "[2.5]" }, { name: p, shows: "2.5|2|1" }], renders: { P: { coords: [5, 6] } } } }
     - { do: drag, name: Q, to: [7, 1], expect: { showsOf: [{ name: c, shows: "[3.5]" }, { name: p, shows: "2.5|2|3.5" }], renders: { Q: { coords: [7, 1] } } } }
 expectedFailures:
     js:
-        ref: "#4351"
-        reason: "a fraction is written: 5/2"
+        ref: "#4351, #3949"
+        reason: "a fraction is written: 5/2; no info: a reader could leave something missing, and nothing says so at load"
         fails:
+            - 'no info at "x=\"2$c\""'
+            - 'no info at "<point name=\"P\">($a<math extend=\"$b\" fixed/>, -7)</point>"'
             - "after step 1 (drag): a shows"
             - "after step 1 (drag): p shows"
-            - "after step 2 (drag): c shows"
             - "after step 2 (drag): p shows"
+            - "after step 2 (drag): c shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"2$c\""'
+            - 'no info at "<point name=\"P\">($a<math extend=\"$b\" fixed/>, -7)</point>"'
 ```
 
 ```yaml case
@@ -6705,7 +6754,7 @@ steps:
 ```yaml case
 name: a point's coordinate written as a product, typed, keeps the kind of number typed, and dragged, writes a decimal
 doenetML: <mathInput name="f" prefill="1"/><graph><point name="P" x="2$f" y="1"/></graph><mathInput name="i" bindValueTo="$P.x"/><p name="p">$f</p>
-expect: { showsOf: [{ name: p, shows: "1" }], renders: { P: { coords: [2, 1] } } }
+expect: { showsOf: [{ name: p, shows: "1" }], renders: { P: { coords: [2, 1] } }, diagnostics: [{ level: info, marks: 'x="2$f"' }] }
 steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}" }], renders: { P: { coords: [5, 1] } } } }
     - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}" }] } }
@@ -6713,10 +6762,16 @@ steps:
     - { do: drag, name: P, to: [5, 1], expect: { showsOf: [{ name: p, shows: "2.5" }], renders: { P: { coords: [5, 1] } } } }
 expectedFailures:
     js:
-        ref: "#4351"
-        reason: "a drag writes a fraction"
+        ref: "#4351, #3949"
+        reason: "a drag writes a fraction; no info: a reader could leave something missing, and nothing says so at load"
         fails:
+            - 'no info at "x=\"2$f\""'
             - "after step 4 (drag): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"2$f\""'
 ```
 
 ```yaml case
@@ -7286,6 +7341,9 @@ expect:
     renders:
         P: { coords: [9, 2] }
         Q: { coords: [-6, -7] }
+    diagnostics:
+        - { level: info, marks: '<point name="P">($x^2,$y)</point>' }
+        - { level: info, marks: '<point name="Q">($a$b, -7)</point>' }
 steps:
     - do: drag
       name: P
@@ -7301,6 +7359,19 @@ steps:
           shows: "[3] [6] [-3] [2] [graph]"
           renders:
               Q: { coords: [-6, 6] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
+            - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
+            - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
 ```
 
 ```yaml case
@@ -7493,12 +7564,14 @@ follows.
 |---|---|
 | `<number name="a">1</number><graph><point name="P">($a,$a)</point></graph>` | drag `P` to (3, 5): `3 [graph]` |
 | `<number name="a">1</number><math name="m">($a,$a)</math><mathInput name="mi">$m</mathInput>` | type `(3,5)` in `mi`: `3 (3,3) [(3,3)]` |
+| `<graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>` | drag the corner at (3, 3) to (5, 4): a square from (0, 0), of side 5 or 4 (rectangle.drag) |
 
 **Exceptions.** A whole object whose points' writes disagree: INTERACTION-1.4.
 
 **Related.** INTERACTION-1.3, INTERACTION-1.4.
 
-**Status.** Holds.
+**Status.** Known violation: #5285 (both cores: a square dragged by a corner moves the opposite
+corner).
 
 **Cases.**
 
@@ -9083,6 +9156,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\frac{1}{3} 0 0 0" }
+    diagnostics:
+        - { level: info, marks: 'vertices="($x,1) (2$x,3) (5,5)"' }
+        - { level: info, marks: 'vertices="($x,1) (2$x,3) (5,5)"' }
 steps:
     - do: drag
       name: pg
@@ -9102,6 +9178,17 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "2 1 1 1" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "vertices=\"($x,1) (2$x,3) (5,5)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "vertices=\"($x,1) (2$x,3) (5,5)\""'
 ```
 
 ```yaml case
@@ -9711,10 +9798,23 @@ expectedFailures:
 name: a vector whose head and displacement read one value doesn't move when dragged whole, and its head is dragged alone
 doenetML: |
     <mathInput name="mi" prefill="(3,4)"/><graph><vector name="v" head="$mi" displacement="$mi"/></graph>
-expect: { renders: { v: { tail: [0, 0], head: [3, 4] } } }
+expect: { renders: { v: { tail: [0, 0], head: [3, 4] } }, diagnostics: [{ level: info, marks: 'head="$mi"' }, { level: info, marks: 'displacement="$mi"' }] }
 steps:
     - { do: drag, name: v, part: whole, to: [[1, 1], [4, 5]], expect: { renders: { v: { tail: [0, 0], head: [3, 4] } } } }
     - { do: drag, name: v, part: head, to: [5, 6], expect: { renders: { v: { tail: [0, 0], head: [5, 6] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "head=\"$mi\""'
+            - 'no info at "displacement=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "head=\"$mi\""'
+            - 'no info at "displacement=\"$mi\""'
 ```
 
 ```yaml case
@@ -10021,8 +10121,8 @@ child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the ac
   of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2); a
   move that would leave a value that isn't a number, or that a `rigid` shape's attributes and
   constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is written from its
-  own displacement, which is always the origin; a line written as an equation no constant of which can
-  take the drag (line.drag). Otherwise the object moves. Where it lands may be
+  own displacement, which is always the origin; a line written as an equation whose constant can't take
+  the drag, as when it is fixed (line.drag). Otherwise the object moves. Where it lands may be
   left unspecified, as for a vector written from its own displacement (vector.drag).
 
 **Examples.**
