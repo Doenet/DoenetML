@@ -150,6 +150,9 @@ spec! {
                   <number name="n4">$mi[3]</number>
                   <number name="n5" extend="$n0"/>
                   <mathInput name="w" bindValueTo="$n5"><label>w</label></mathInput>"#;
+        // What a reader types in `mi` may have no entry there: an info at
+        // load (DIAGNOSTICS-2.9, #5180).
+        diagnostics["doenet-i0054", "doenet-i0054"]
         expect { "n1.value" = 2, "n2.value" = 6, "n3.value" = 8, "n4.value" = 3 }
         request { "mi.expr" = "(1, x, 9)" }
         expect { "n1.value" = f64::NAN, "n4.value" = 9 }
