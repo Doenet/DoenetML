@@ -125,6 +125,8 @@ steps:
       value: "1"
       expect:
           showsOf: [{ name: p, shows: "1, ＿" }]
+          renders:
+              a: { vertex: [0, 0], arc: [0, 57.29577951308232] }
     - do: typeMath
       name: i
       value: "2"
@@ -188,7 +190,8 @@ expectedFailures:
 
 **Statement.** `through` lists the three points an angle is made by, separated by spaces or by
 commas: its vertex is the second, and its sides go toward the first and the third. A point may be a
-reference to a point, and the angle follows it as it moves. The measure is worked out from the
+reference to a point, and the angle follows it as it moves, and one reference may give several, as one to a
+repeat's points does. The measure is worked out from the
 points.
 
 ```yaml case
@@ -222,6 +225,23 @@ steps:
 ```
 
 ```yaml case
+name: one reference gives all three points, a list's or a repeat's
+doenetML: |
+    <setup><list name="l" type="point">(1,0) (0,0) (0,1)</list></setup>
+    <graph>
+      <repeatForSequence name="r" length="3" valueName="i"><point>($i, 2)</point></repeatForSequence>
+      <angle name="a" through="$l"/><angle name="b" through="$r"/>
+    </graph>
+expect:
+    renders:
+        a: { vertex: [0, 0], arc: [0, 90] }
+        b: { vertex: [2, 2] }
+    references:
+        - { ref: $a.degrees, value: 90 }
+        - { ref: $b.degrees, value: 180 }
+```
+
+```yaml case
 name: an angle whose sides go the same way measures 0
 doenetML: <graph><angle name="a" through="(1,1) (0,0) (3,3)"/></graph>
 expect:
@@ -241,7 +261,7 @@ measure may be anything up to a full turn. The angle drawn is the one measured. 
 is a keyword, in any case (ATTRIBUTES-1.1), and may come from a reference, which the angle follows
 (ATTRIBUTES-1.2). A measure written, in `radians`, `degrees` or content, is kept as it is, and
 `chooseReflexAngle` changes nothing: `radians="3pi/2"` is three quarters of a turn, and a negative
-measure turns clockwise from the first side.
+measure stays negative. How the arc of a negative measure is drawn isn't stated.
 
 ```yaml case
 name: the angle that is at most half a turn by default, the reflex one with always, and the one counterclockwise with allowed
@@ -333,20 +353,22 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a measure written is kept, more than half a turn or negative
+name: a measure written is kept, more than half a turn or negative, whatever chooseReflexAngle is
 doenetML: |
     <graph>
       <angle name="a" radians="3pi/2"/>
       <angle name="b" degrees="-90"/>
       <angle name="c" degrees="450"/>
+      <angle name="d" degrees="60" chooseReflexAngle="always"/>
     </graph>
 expect:
     renders:
         a: { arc: [0, 270] }
-        b: { arc: [0, 270] }
         c: { arc: [0, 90] }
+        d: { arc: [0, 60] }
     references:
         - { ref: $a.degrees, value: 270 }
+        - { ref: $d.degrees, value: 60 }
         - { ref: $b.radians, value: -pi/2 }
         - { ref: $c.degrees, value: 450 }
 ```
@@ -359,7 +381,7 @@ goes from its first point to its second, so writing its points in the other orde
 angle the lines make. Which way a line written as an equation goes isn't stated (#392), so the cases
 check only lines written through points. Lines that never meet make no angle, and neither does a line
 with no value, such as one through one point twice: the angle is blank and isn't drawn (VALUES-1.2),
-until they do.
+until they do. What two lines that are the same line give isn't stated.
 
 ```yaml case
 name: the angle where two lines meet follows them
@@ -852,8 +874,6 @@ doenetML: |
     <setup><math name="m">1</math><angle name="a" radians="$m"/><math name="n">60</math><angle name="b" degrees="$n"/></setup>
     <mathInput name="ar">$a.radians</mathInput><mathInput name="ad">$a.degrees</mathInput>
     <mathInput name="br">$b.radians</mathInput><mathInput name="bd">$b.degrees</mathInput>
-    <graph><angle name="t" through="(1,0) (0,0) (0,1)"/></graph>
-    <mathInput name="td" disabled>$t.degrees</mathInput>
 expect:
     references: [{ ref: $m, value: 1 }, { ref: $n, value: 60 }]
     diagnostics:
@@ -884,7 +904,23 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a measure and a radius typed for an angle written as values are kept, through a reload
+name: a measure typed for an angle its points or its lines measure is refused, and one typed for an angle written with its measure is taken
+doenetML: |
+    <graph>
+      <line name="l1" through="(0,0) (1,0)"/><line name="l2" through="(0,0) (0,1)"/>
+      <angle name="t" through="(1,0) (0,0) (0,1)"/><angle name="u" betweenLines="$l1 $l2"/><angle name="w" radians="1"/>
+    </graph>
+    <mathInput name="td">$t.degrees</mathInput><mathInput name="ur">$u.radians</mathInput><mathInput name="wr">$w.radians</mathInput>
+expect:
+    references: [{ ref: $t.degrees, value: 90 }, { ref: $u.degrees, value: 90 }]
+steps:
+    - { do: typeMath, name: td, value: "45", expect: { showsOf: [{ name: td, shows: "[90]" }], renders: { t: { arc: [0, 90] } }, references: [{ ref: $t.degrees, value: 90 }] } }
+    - { do: typeMath, name: ur, value: "1", expect: { renders: { u: { arc: [0, 90] } }, references: [{ ref: $u.degrees, value: 90 }] } }
+    - { do: typeMath, name: wr, value: "2", expect: { references: [{ ref: $w.radians, value: 2 }] } }
+```
+
+```yaml case
+name: a measure typed for an angle written as a value is kept, through a reload
 doenetML: |
     <graph><angle name="a" radians="pi/3" radius="2"/><angle name="b" degrees="60"/></graph>
     <mathInput name="ar">$a.radians</mathInput><mathInput name="ad">$a.degrees</mathInput>
@@ -1043,13 +1079,13 @@ expectedFailures:
 and an input bound to it changes it.
 
 ```yaml case
-name: a right angle's square, off as written, from an input, and through an input bound to it
+name: a right angle's square, which no other angle has, off as written, from an input, and through an input bound to it
 doenetML: |
     <graph>
       <angle name="a" through="(1,0) (0,0) (0,1)"/>
       <angle name="b" through="(0,1) (0,0) (-1,0)" emphasizeRightAngle="false"/>
       <angle name="c" degrees="90" emphasizeRightAngle="$bc"/>
-      <angle name="d" degrees="89"/>
+      <angle name="d" degrees="60"/>
     </graph>
     <booleanInput name="ba">$a.emphasizeRightAngle</booleanInput><booleanInput name="bb" bindValueTo="$b.emphasizeRightAngle"/><booleanInput name="bc"/>
 expect:
@@ -1058,6 +1094,7 @@ expect:
         a: { square: true }
         b: { square: false }
         c: { square: false }
+        d: { square: false }
 steps:
     - { do: setBoolean, name: ba, value: false, expect: { renders: { a: { square: false } }, references: [{ ref: $a.emphasizeRightAngle, value: false }] } }
     - { do: setBoolean, name: bb, value: true, expect: { renders: { b: { square: true } } } }

@@ -745,9 +745,11 @@ steps:
     - { do: drag, name: a, to: [[1, 1], [3, 1], [3, 3], [1, 3]], expect: { renders: { a: { vertices: [[0, 0], [2, 0], [2, 2], [0, 2]] } } } }
     - { do: drag, name: a, part: 1, to: [1, -1], expect: { renders: { a: { vertices: [[1, -1], [3, 1], [1, 3], [-1, 1]] } } } }
     - { do: setBoolean, name: d, value: true, expect: { renders: { a: { movable: true } } } }
+    - { do: drag, name: a, part: 1, to: [0, 0], expect: { renders: { a: { vertices: [[0, 0], [2, 0], [2, 2], [0, 2]] } } } }
+    - { do: drag, name: a, to: [[1, 1], [3, 1], [3, 3], [1, 3]], expect: { renders: { a: { vertices: [[1, 1], [3, 1], [3, 3], [1, 3]] } } } }
     - { do: setBoolean, name: v, value: false, expect: { references: [{ ref: $a.verticesDraggable, value: false }] } }
-    - { do: drag, name: a, part: 1, to: [0, 0], expect: { renders: { a: { vertices: [[1, -1], [3, 1], [1, 3], [-1, 1]] } } } }
-    - { do: drag, name: a, to: [[2, 0], [4, 2], [2, 4], [0, 2]], expect: { renders: { a: { vertices: [[2, 0], [4, 2], [2, 4], [0, 2]] } } } }
+    - { do: drag, name: a, part: 1, to: [0, 0], expect: { renders: { a: { vertices: [[1, 1], [3, 1], [3, 3], [1, 3]] } } } }
+    - { do: drag, name: a, to: [[2, 0], [4, 0], [4, 2], [2, 2]], expect: { renders: { a: { vertices: [[2, 0], [4, 0], [4, 2], [2, 2]] } } } }
 ```
 
 ## Drawing

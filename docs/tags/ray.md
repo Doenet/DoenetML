@@ -71,11 +71,12 @@ expect:
 name: a ray whose point is an entry not there now comes once it is
 doenetML: |
     <setup><list name="pl" type="point">(1,2) (3,4)</list></setup><mathInput name="i" prefill="3"/>
-    <graph><ray name="r" endpoint="(1,1)" through="$pl[$i]"/><ray name="s" endpoint="$pl[$i]" direction="(1,0)"/></graph>
-    <p name="p">$r.through.x|$r.direction.x|$s.endpoint.x|$s.through.x</p>
+    <graph><ray name="r" endpoint="(1,1)" through="$pl[$i]"/><ray name="s" endpoint="$pl[$i]" direction="(1,0)"/><ray name="t" direction="$pl[$i]"/></graph>
+    <p name="p">$r.through.x|$r.direction.x|$s.endpoint.x|$s.through.x|$t.direction.x|$t.through.x</p>
 expect:
-    showsOf: [{ name: p, shows: "＿|＿|＿|＿" }]
+    showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿|＿" }]
     diagnostics:
+        - { level: info, marks: "$pl[$i]" }
         - { level: info, marks: "$pl[$i]" }
         - { level: info, marks: "$pl[$i]" }
 steps:
@@ -83,10 +84,11 @@ steps:
       name: i
       value: "2"
       expect:
-          showsOf: [{ name: p, shows: "3|2|3|4" }]
+          showsOf: [{ name: p, shows: "3|2|3|4|3|3" }]
           renders:
               r: { endpoint: [1, 1], through: [3, 4] }
               s: { endpoint: [3, 4], through: [4, 4] }
+              t: { endpoint: [0, 0], through: [3, 4] }
 expectedFailures:
     js:
         ref: "#3949, #5442"
@@ -483,6 +485,7 @@ steps:
     - { do: typeMath, name: vt, value: "(9,-9,7)", expect: { references: [{ ref: $v.through, value: "(-7,8)" }] } }
     - { do: typeMath, name: wt, value: "(0,1,2,3)", expect: { references: [{ ref: $v.through, value: "(-7,8)" }] } }
     - { do: typeMath, name: we, value: '\langle 2,4,6,8\rangle', expect: { references: [{ ref: $v.endpoint, value: "(-3,7)" }] } }
+    - { do: typeMath, name: wd, value: '\langle -8,-6,=4,-2\rangle', expect: { references: [{ ref: $v.direction, value: "(-4,1)" }] } }
     - { do: typeMath, name: wd, value: "(1,1)", expect: { references: [{ ref: $v.direction, value: "(1,1)" }, { ref: $v.through, value: "(-2,8)" }] } }
 ```
 

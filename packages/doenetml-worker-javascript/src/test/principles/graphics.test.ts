@@ -553,6 +553,22 @@ describe("describeAngle", () => {
         );
     });
 
+    it("draws the square within a degree of a right angle, as JSXGraph does", () => {
+        const square = (degrees: number) =>
+            describeAngle({
+                numericalFirstPoint: [1, 0],
+                numericalVertex: [0, 0],
+                radians: (degrees * Math.PI) / 180,
+                radius: 1,
+            }).square;
+        expect([88.9, 89, 91, 91.1].map(square)).toEqual([
+            false,
+            true,
+            true,
+            false,
+        ]);
+    });
+
     it("has no arc when a side has no direction: a coordinate or a measure that isn't a number, a side at the vertex", () => {
         const blank = describeAngle({
             ...js,
