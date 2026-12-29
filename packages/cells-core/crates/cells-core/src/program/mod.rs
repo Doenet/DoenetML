@@ -3041,14 +3041,20 @@ fn run_text(
                 None => f64::NAN,
             };
         }
-        SymKind::OdeLatex { n, kinds } => {
-            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            let latex = crate::sym::ode::Inputs {
+        SymKind::OdeLatex { n, kinds, tagged } => {
+            let mut vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let number = if tagged { vals.pop() } else { None };
+            let mut latex = crate::sym::ode::Inputs {
                 n: n as usize,
                 kinds,
                 vals: &vals,
             }
             .latex(engine);
+            // Numbered, its first line is tagged with its number.
+            if let Some(number) = number.filter(|v| v.is_finite()) {
+                let tag = format!("\\tag{{{}}}", crate::program::texts::js_number_text(number));
+                latex = latex.replacen("\\notag", &tag, 1);
+            }
             out[0] = match texts {
                 Some(t) => t.intern(&latex),
                 None => f64::NAN,

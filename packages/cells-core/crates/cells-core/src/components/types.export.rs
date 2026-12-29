@@ -178,6 +178,7 @@ pub(crate) const ONE_TAGS_ATTRS: &[(&[ComponentType], &[&str])] = &[
             "unordered",
             "format",
             "splitSymbols",
+            "functionSymbols",
             "parseScientificNotation",
         ],
     ),

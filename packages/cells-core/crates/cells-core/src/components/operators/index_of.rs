@@ -78,6 +78,7 @@ component! {
         // `<argMin>`'s or an `<argMax>`'s.
         format: Choice(&["text", "latex"]),
         splitSymbols: Bool(true),
+        functionSymbols: Text,
         parseScientificNotation: Bool(false),
     }
     children: List,
@@ -199,6 +200,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             (
                 "splitSymbols",
                 ctx.written_attr_text("splitSymbols").is_some(),
+            ),
+            (
+                "functionSymbols",
+                ctx.written_attr_text("functionSymbols").is_some(),
             ),
             (
                 "parseScientificNotation",
@@ -416,7 +421,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
 }
 
 /// How an `<argMin>`'s or an `<argMax>`'s operands' text is read as
-/// maths: its `format`, `splitSymbols` and `parseScientificNotation`. One
+/// maths: its `format`, `splitSymbols`, `functionSymbols` and
+/// `parseScientificNotation`. One
 /// whose `type` is another than math doesn't take them, an error at each,
 /// as a `<list>` of that type doesn't (LISTS-2.8).
 fn reading(ctx: &mut PlanCtx<'_, '_>, ty: Option<&str>) -> Option<crate::sym::ParseOpts> {
@@ -434,12 +440,19 @@ fn reading(ctx: &mut PlanCtx<'_, '_>, ty: Option<&str>) -> Option<crate::sym::Pa
             });
             return None;
         }
-        Some(text.trim().to_ascii_lowercase())
+        Some(text.trim().to_string())
     };
     let opts = crate::sym::ParseOpts {
-        latex: read("format").is_some_and(|t| t == "latex"),
-        no_split: read("splitSymbols").is_some_and(|t| t == "false"),
-        scientific: read("parseScientificNotation").is_some_and(|t| t != "false"),
+        latex: read("format").is_some_and(|t| t.eq_ignore_ascii_case("latex")),
+        no_split: read("splitSymbols").is_some_and(|t| t.eq_ignore_ascii_case("false")),
+        function_symbols: read("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .map(str::to_string)
+                .collect()
+        }),
+        scientific: read("parseScientificNotation")
+            .is_some_and(|t| !t.eq_ignore_ascii_case("false")),
         ..Default::default()
     };
     (!opts.is_default()).then_some(opts)

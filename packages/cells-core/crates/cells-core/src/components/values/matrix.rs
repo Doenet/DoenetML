@@ -78,6 +78,10 @@ component! {
         createIntervals: On,
         // What a full simplify assumes (ADR 0102).
         assumptions: Math,
+        // Read only by a math's own text, which a matrix has none of, and
+        // not by its rows', as the current core's: accepted and read back
+        // (#2866).
+        format: Text,
         // How the text of its entries is read, a row's and a column's
         // too (`PlanCtx::list_read_opts`), as a math list's items'.
         splitSymbols: Bool(true),
