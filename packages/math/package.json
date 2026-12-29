@@ -84,7 +84,7 @@
         }
     },
     "dependencies": {
-        "math-expressions": "^3.0.0-alpha.1",
+        "math-expressions": "^3.0.0-alpha.2",
         "mathjs": "^15.2.0"
     }
 }
