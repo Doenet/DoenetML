@@ -9,7 +9,7 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 `<ion>{:dn}` is a [Subject-specific](../concepts/essentialConcepts#component-types)
 component that represents a charged ion. It renders the element symbol with its
-charge as a superscript, and exposes the same chemical properties as
+charge as a superscript, and has some of the properties of an
 [`<atom>{:dn}`](atom) along with `charge` and the appropriate ion `name`.
 
 
@@ -143,9 +143,9 @@ protons.
 
 
 The `charge` attribute is an integer (positive for cations, negative for
-anions). When the underlying element supports multiple oxidation states (e.g.
-transition metals), the `name` property includes a Roman-numeral oxidation
-state suffix.
+anions). For a cation of a transition metal, and of some other metals such as
+aluminum, tin and lead, the `name` property has the charge after it as a Roman
+numeral, even where the metal has one common charge: Iron (III), Zinc (II).
 
 
 
@@ -177,19 +177,19 @@ where applicable.
 
 
 ```doenet-editor-horiz
-<ion name="phosphate" symbol="P" charge="-3"/>
+<ion name="phosphide" symbol="P" charge="-3"/>
 
-<p>The ion is $phosphate.</p>
-<p><c>math</c> = $phosphate.math</p>
-<p><c>latex</c> = $phosphate.latex</p>
-<p><c>text</c> = $phosphate.text</p>
+<p>The ion is $phosphide.</p>
+<p><c>math</c> = $phosphide.math</p>
+<p><c>latex</c> = $phosphide.latex</p>
+<p><c>text</c> = $phosphide.text</p>
 ```
 
 
 
-`math` is a math expression that can be used in computations,
-`latex` is a LaTeX string suitable for rendering, and `text` is a plain-text
-fallback.
+`math` is a math expression that can be compared with an answer; it has no
+numeric value. `latex` is a LaTeX string suitable for rendering, and `text` is a
+plain-text fallback.
 
 
 

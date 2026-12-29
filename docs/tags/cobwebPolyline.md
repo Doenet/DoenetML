@@ -158,12 +158,12 @@ expectedFailures:
 
 **Statement.** A cobweb has `numPoints` vertices, 1 unless written. It is a whole number: one that
 isn't whole is rounded, with no diagnostic (ATTRIBUTES-1.1). One written below 0, or that is no
-number, is an error at `numPoints`, read as not written (DIAGNOSTICS-2.8). The
-first is `initialPoint`, the origin unless written. Each after it starts at `defaultPoint`, or, with
-none written, at the center of the graph, until a reader places it. `vertices` is their list,
-`numVertices` and `numPoints` how many there are, and `initialPoint` the first. `numPoints` may
-change: more vertices appear at the end, fewer go from the end, and one that comes back is where the
-reader had left it.
+number, is an error at `numPoints`, read as not written (DIAGNOSTICS-2.8), and a blank one, as an
+empty input gives, is read as not written too. The first is `initialPoint`, the origin unless
+written. Each after it starts at `defaultPoint`, or, with none written, at the center of the graph,
+until a reader places it. `vertices` is their list, `numVertices` and `numPoints` how many there
+are, and `initialPoint` the first. `numPoints` may change: more vertices appear at the end, fewer go
+from the end, and one that comes back is where the reader had left it.
 
 ```yaml case
 name: where the vertices start
@@ -261,6 +261,33 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a numPoints from an empty input is read as not written
+doenetML: |
+    <setup><function name="f">x/2</function></setup><mathInput name="n"/>
+    <graph><cobwebPolyline name="a" function="$f" numPoints="$n" initialPoint="(4,0)" lockToSolution/></graph>
+    <p name="p">$a.vertices | $a.numPoints</p>
+expect:
+    showsOf: [{ name: p, shows: "(4,0) | 1" }]
+    diagnostics: [{ level: info, marks: 'numPoints="$n"' }]
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(4,0), (4,2) | 2" }] } }
+    - { do: typeMath, name: n, value: "", expect: { showsOf: [{ name: p, shows: "(4,0) | 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numPoints=\"$n\""'
+    cells:
+        ref: "#5589, #5180"
+        reason: "a blank count gives 17 blank vertices more; no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "numPoints=\"$n\""'
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
 principle: SAVING-2.1
 name: a vertex added, placed, taken away and brought back is where it was left, after a reload too
 doenetML: |
@@ -291,10 +318,11 @@ expect:
 
 ### cobwebPolyline.drag: a reader drags the last vertex
 
-**Statement.** A reader drags a cobweb by its last vertex alone, wherever they like; the others stay.
-A drag of the first vertex, while it is the only one, goes to what `initialPoint` is written from: a
-point, constrained or attracted as it is, or an input (INTERACTION-1.2). `draggable="false"`,
-`fixed`, `fixLocation` and `verticesDraggable="false"` each stop the drag. A reload keeps where each vertex is.
+**Statement.** A reader drags a cobweb by its last vertex alone, wherever they like; the others
+stay. A drag of the first vertex, while it is the only one, goes to what `initialPoint` is written
+from: a point, constrained or attracted as it is, or an input (INTERACTION-1.2).
+`draggable="false"`, `fixed`, `fixLocation` and `verticesDraggable="false"` each stop the drag. A
+reload keeps where each vertex is.
 
 ```yaml case
 principle: INTERACTION-1.2
@@ -488,9 +516,10 @@ steps:
 
 **Statement.** With `lockToSolution` each vertex after the first is where it belongs, wherever a
 reader drags it, and follows the initial point. `lockToSolution` may be read from a boolean input,
-and follows it (ATTRIBUTES-1.2). `initialPoint` may be a number, the `x` of a point on the
-horizontal axis, as an input that holds `0.9` gives: it is `(0.9, 0)`. While it is a blank, every
-vertex is blank but for a `y` of 0 on the first (VALUES-2.3).
+and follows it (ATTRIBUTES-1.2); it is a property, `false` unless written (PROPERTIES-2.1).
+`initialPoint` may be a number, the `x` of a point on the horizontal axis, as an input that holds
+`0.9` gives: it is `(0.9, 0)`. While it is a blank, every vertex is blank but for a `y` of 0 on the
+first (VALUES-2.3).
 
 ```yaml case
 principle: [VALUES-2.3, DIAGNOSTICS-2.9]
@@ -577,14 +606,33 @@ expectedFailures:
             - "after step 1 (setBoolean): p shows"
 ```
 
+```yaml case
+principle: PROPERTIES-2.1
+name: lockToSolution is a property
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <graph><cobwebPolyline name="a" function="$f"/><cobwebPolyline name="b" function="$f" lockToSolution/></graph>
+    <p name="p">$a.lockToSolution $b.lockToSolution</p>
+expect: { showsOf: [{ name: p, shows: "false true" }] }
+expectedFailures:
+    js:
+        ref: "#5591"
+        reason: "it is no property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$a.lockToSolution"'
+            - 'after the load: unexpected error doenet-e0106 at "$b.lockToSolution"'
+```
+
 ## Grading
 
 ### cobwebPolyline.correct: `correctVertices` says which vertices are where they belong
 
 **Statement.** Every vertex after the first is graded: `correctVertices` has a boolean for each,
 `numGradedVertices` counts them, `numCorrectVertices` those that are where they belong, and
-`fractionCorrectVertices` is the fraction of them that are, 0 with none graded. A vertex is right when it is where the
-vertex before it, right or wrong, puts it. One with a coordinate that isn't a number is never right.
+`fractionCorrectVertices` is the fraction of them that are, 0 with none graded. A vertex is right
+when it is where the vertex before it, right or wrong, puts it. One with a coordinate that isn't a
+number is never right.
 
 ```yaml case
 name: two vertices graded, one right, then a wrong one before a right one
