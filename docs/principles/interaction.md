@@ -5190,8 +5190,8 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
     cells:
-        ref: "#4120, #4854"
-        reason: "no error at load at the actions; the constraint to the list is refused"
+        ref: "#4120"
+        reason: "no error at load at the actions"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
@@ -5323,8 +5323,8 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
     cells:
-        ref: "#4120, #4854, #4856"
-        reason: "no error at load at the actions; the constraint to the list is refused; the drag does nothing"
+        ref: "#4120, #4856"
+        reason: "no error at load at the actions; the drag does nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
@@ -5658,6 +5658,35 @@ expectedFailures:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 3 (drag): p shows"
+```
+
+```yaml case
+name: a point whose coordinates are a circle's center, set to three coordinates, is an error at load, whatever the circle's center comes from, and it stays
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="mc" prefill="(1,2)"/><graph><circle name="c" center="(1,2)"/><circle name="d" center="$mc"/><point name="Q" coords="$c.center"/><point name="R" coords="$d.center"/></graph>
+    <updateValue name="u" target="$Q" newValue="(4,5,6)"/><updateValue name="uR" target="$R" newValue="(4,5,6)"/><updateValue name="free" target="$Q" newValue="(4,5)"/>
+    <p name="p">$Q|$c.center|$R</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2)|(1, 2)|(1, 2)" }]
+    diagnostics: &d
+        - { level: error, marks: '<updateValue name="u" target="$Q" newValue="(4,5,6)"/>' }
+        - { level: error, marks: '<updateValue name="uR" target="$R" newValue="(4,5,6)"/>' }
+steps:
+    - { do: click, name: free, expect: { showsOf: [{ name: p, shows: "(4, 5)|(4, 5)|(1, 2)" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        fails:
+            - 'no error at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+    cells:
+        ref: "#4120"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        fails:
+            - 'no error at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set

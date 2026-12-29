@@ -3432,6 +3432,43 @@ expect:
     showsOf: [{ name: p, shows: "300" }]
 ```
 
+```yaml case
+name: a repeat in a case whose for is empty is the one error, though the case beside it has a repeat of the name
+principle: CHOICES-1.5
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="" valueName="v">$v</repeat></case><else><repeat name="r" for="1 2" valueName="v">$v</repeat></else></conditionalContent>
+    <p name="p">$cc.r</p>
+expect: { showsOf: [{ name: p, shows: "1, 2" }], diagnostics: [{ level: error, marks: 'for=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'no error at "for=\"\""'
+            - 'unexpected error doenet-e0072 at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
+    cells:
+        ref: "#5234, #3840"
+        reason: "the error is at the whole repeat; a repeat named in a case is refused"
+        fails:
+            - "after the load: p shows"
+            - 'no error at "for=\"\""'
+            - 'unexpected error cells-unsupported at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
+            - 'unexpected error cells-unsupported at "$cc.r"'
+```
+
+```yaml case
+name: a reference that names nothing in an attribute the tag doesn't have adds nothing to the attribute's error
+principle: DIAGNOSTICS-2.8
+doenetML: <p><math foo="$nothere">x</math></p>
+expect: { shows: "x⟦⟧", diagnostics: [{ level: error, marks: 'foo="$nothere"' }] }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show

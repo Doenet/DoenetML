@@ -142,7 +142,7 @@ expectedFailures:
 
 **Statement.** A `target` of several values, or a reference to a collection, gives one position
 for each of its values, in their order, so `target="$wanted"` gives a position for each entry of
-`wanted`; a `target` of one value gives one number (LISTS-1.3).
+`wanted`, and `target="2 $wanted"` one for `2` before them; a `target` of one value gives one number (LISTS-1.3).
 
 ```yaml case
 name: one position for each target
@@ -166,6 +166,32 @@ expect: { shows: "ab" }
 name: an empty target is an empty list of targets, and gives nothing, with no diagnostic
 doenetML: <p>a<indexOf target="">1 2</indexOf>b</p>
 expect: { shows: "ab" }
+```
+
+```yaml case
+name: a target that is one reference to a list of any type, a sequence, an indexOf, an extend or a list cut by maxNumber gives one position for each of its values
+doenetML: |
+    <setup><sequence name="s" from="1" to="3"/><list name="n" type="number">2 3 1</list><list name="t" type="text">b c</list><list name="m" type="math">x 2</list><list name="b" type="boolean">true false</list><sequence name="le" type="letters" from="b" to="d"/><list name="e" extend="$n"/><list name="c" type="number" maxNumber="2">3 1 2</list></setup>
+    <p name="p"><indexOf name="i" target="$s">$n</indexOf>|<indexOf target="$i">1 2 3</indexOf>|<indexOf type="text" target="$t">a b c</indexOf>|<indexOf target="$t">a b c</indexOf>|<indexOf type="math" target="$m">2 x</indexOf>|<indexOf type="boolean" target="$b">false true</indexOf>|<indexOf type="text" target="$le">a b c d</indexOf>|<indexOf target="$e">3</indexOf>|<indexOf target="$c">1 2 3</indexOf></p>
+    <p name="q"><searchSorted target="$n">1 2 3</searchSorted>|<indexOf target="2 $n">1 2 3</indexOf>|<indexOf target="$n $c">1 2 3</indexOf>|<indexOf target="$n[2]">1 2 3</indexOf></p>
+expect: { showsOf: [{ name: p, shows: "3, 1, 2|3, 1, 2|2, 3|2, 3|2, 1|2, 1|2, 3, 4|0, 1, 0|3, 1" }, { name: q, shows: "2, 3, 1|2, 2, 3, 1|2, 3, 1, 3, 1|3" }] }
+expectedFailures:
+    cells:
+        ref: "#5359"
+        reason: "a list beside another value is refused"
+        fails:
+            - "after the load: q shows"
+            - 'unexpected error cells-bad-math at "<indexOf target=\"2 $n\">1 2 3</indexOf>"'
+            - 'unexpected error cells-bad-math at "<indexOf target=\"$n $c\">1 2 3</indexOf>"'
+```
+
+```yaml case
+name: a target that is a repeat of numbers gives one position for each iteration, and one that names nothing is an error at the reference
+principle: LISTS-2.2
+doenetML: |
+    <setup><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></setup>
+    <p name="p"><indexOf target="$r">3 2 1</indexOf></p><p name="q"><indexOf target="$nothing">1 2 3</indexOf></p>
+expect: { showsOf: [{ name: p, shows: "3, 2" }, { name: q, shows: "0⟦⟧" }], diagnostics: [{ level: error, marks: "$nothing" }] }
 ```
 
 ## As the document runs
@@ -203,6 +229,76 @@ steps:
       name: mi
       value: "7"
       expect: { shows: "[7] 2" }
+```
+
+```yaml case
+name: targets from a list follow its entries, a list in a case while it is shown, a blank while it isn't, and a list in an iteration
+principle: [VALUES-1.2]
+doenetML: |
+    <mathInput name="mi" prefill="3"/><booleanInput name="bi"/><setup><list name="d" type="number">1 $mi</list></setup>
+    <conditionalContent name="cc" condition="$bi"><list name="l" type="number">4 5</list></conditionalContent><setup><repeat name="r" for="1 2" valueName="v"><list name="q" type="number">$v 7</list><indexOf name="i" target="$q">7 1 2</indexOf></repeat></setup>
+    <p name="p"><indexOf target="$d">1 2 3 4 5</indexOf>|<indexOf target="$cc.l">4 5</indexOf>|<indexOf target="$r[2].q">7 2</indexOf>|$r[1].i|$r[2].i</p>
+expect: { showsOf: [{ name: p, shows: "1, 3|0|2, 1|2, 1|3, 1" }], diagnostics: &d [{ level: info, marks: $cc.l }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "1, 5|0|2, 1|2, 1|3, 1" }], diagnostics: *d } }
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "1, 5|1, 2|2, 1|2, 1|3, 1" }], diagnostics: *d } }
+    - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: "1, 5|0|2, 1|2, 1|3, 1" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.l"'
+    cells:
+        ref: "#5359, #5180"
+        reason: "a list in a case or an iteration is read as one value, a blank, with a warning; no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "$cc.l"'
+            - 'unexpected warning doenet-w0203 at "$cc.l"'
+            - 'unexpected warning doenet-w0203 at "$r[2].q"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 3 (setBoolean): p shows"
+```
+
+```yaml case
+name: a position read from an iteration, in a number or an extend, is a blank while the iteration is gone, and is there again when it is back
+principle: [VALUES-1.2, REPEATS-1.2]
+doenetML: |
+    <mathInput name="mi" prefill="2"/><setup><repeatForSequence name="r" from="1" to="$mi" valueName="v"><list name="q" type="number">$v 9</list><indexOf name="i" target="$q">9 1 2</indexOf></repeatForSequence></setup>
+    <p name="p"><number>$r[2].i[1]</number>|<number extend="$r[2].i[1]"/>|$r[1].i</p>
+expect: { showsOf: [{ name: p, shows: "3|3|2, 1" }], diagnostics: &d [{ level: info, marks: "$r[2].i[1]" }, { level: info, marks: '<number extend="$r[2].i[1]"/>' }, { level: info, marks: "$r[1].i" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "＿|＿|2, 1" }], diagnostics: *d } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "3|3|2, 1" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949, #3210"
+        reason: "an info comes and goes with the value, instead of being there from the load; a number of a blank is NaN"
+        fails:
+            - 'no info at "$r[2].i[1]"'
+            - 'no info at "<number extend=\"$r[2].i[1]\"/>"'
+            - 'no info at "$r[1].i"'
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
+name: an extend of an indexOf, a copy, and a copy pasted in a repeat that has a list of the name, search for the list the first names
+principle: COPIES-1.6
+doenetML: |
+    <setup><list name="l" type="number">3 1</list><indexOf name="i" target="$l">1 2 3</indexOf><repeat name="r" for="1 2" valueName="v"><list name="l" type="number">$v 5</list><indexOf name="c" copy="$i"/></repeat></setup>
+    <p name="p"><indexOf extend="$i"/>|<indexOf copy="$i"/>|$r[1].c|$r[2].c</p>
+expect: { showsOf: [{ name: p, shows: "3, 1|3, 1|3, 1|3, 1" }] }
+expectedFailures:
+    cells:
+        ref: "#5358"
+        reason: "each is an error, as a list made into one thing"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0064 at "<indexOf name=\"c\" copy=\"$i\"/>"'
+            - 'unexpected error doenet-e0064 at "<indexOf extend=\"$i\"/>"'
+            - 'unexpected error doenet-e0064 at "<indexOf copy=\"$i\"/>"'
 ```
 
 ## Diagnostics

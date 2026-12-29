@@ -209,7 +209,10 @@ variables instead, as on a function (function.variables), invalid values include
 `$d.numInputs` is how many there are, and `$d.derivVariables` the symbols it is with respect to.
 Where `variables` leaves out a variable of its function, the derivative is a function of the ones
 written alone, the others constants, with a warning at the derivative that names those left out
-(DIAGNOSTICS-2.1); renaming or reordering them is no warning.
+(DIAGNOSTICS-2.1), or an info at load where a value a reader can change names the variables
+(DIAGNOSTICS-2.9); renaming, reordering or adding to them is no warning. An extend or a copy that
+writes its own `variables` has the warning at its tag, and one that doesn't has none
+(DIAGNOSTICS-2.4).
 
 ```yaml case
 name: derivVariables in order, twice, a symbol the formula doesn't hold, and a subscript
@@ -336,6 +339,47 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "variables=\"\""'
+```
+
+```yaml case
+name: the variables of a derivative of a formula, one written with another variable, one with one more and derivVariable alone give no warning, and variables from an input an info
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.2]
+doenetML: |
+    <setup><function name="f" variables="x y">x^2 y</function><function name="g">sin(x)</function></setup><mathInput name="mi" prefill="x"/>
+    <p name="p"><derivative variables="t">x cos(t)</derivative>|<derivative variables="q">$g</derivative>|<derivative variables="x y z">$f</derivative>|<derivative derivVariable="y">$f</derivative>|<derivative name="d" variables="$mi">$f</derivative></p>
+expect:
+    showsOf: [{ name: p, shows: "-x\\sin(t)|0|2xy|x^{2}|2xy" }]
+    diagnostics: [{ level: info, marks: '<derivative name="d" variables="$mi">$f</derivative>', code: doenet-w0251 }]
+expectedFailures:
+    cells:
+        ref: "#4859"
+        reason: "no info"
+        fails:
+            - 'no info at "<derivative name=\"d\" variables=\"$mi\">$f</derivative>"'
+```
+
+```yaml case
+name: a copy or an extend of a derivative that leaves out a variable has no warning of its own, and one that writes its variables, in any letter case, has one at its tag
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.4]
+doenetML: |
+    <setup><function name="f" variables="a b">a^2 b</function></setup>
+    <p name="p"><derivative name="d" variable="a">$f</derivative>|<derivative copy="$d"/>|<derivative extend="$d"/>|$d</p>
+    <p name="q"><derivative name="k">$f</derivative>|<derivative copy="$k" variable="b"/>|<derivative extend="$k" VARIABLES="b"/></p>
+expect:
+    showsOf: [{ name: p, shows: "2ab|2ab|2ab|2ab" }, { name: q, shows: "2ab|a^{2}|a^{2}" }]
+    diagnostics:
+        - { level: warning, marks: '<derivative name="d" variable="a">$f</derivative>', code: doenet-w0251 }
+        - { level: warning, marks: '<derivative copy="$k" variable="b"/>', code: doenet-w0251 }
+        - { level: warning, marks: '<derivative extend="$k" VARIABLES="b"/>', code: doenet-w0251 }
+        - { level: warning, marks: 'VARIABLES="b"', code: doenet-w0197 }
+expectedFailures:
+    cells:
+        ref: "#4859"
+        reason: "no warning"
+        fails:
+            - 'no warning at "<derivative name=\"d\" variable=\"a\">$f</derivative>"'
+            - 'no warning at "<derivative copy=\"$k\" variable=\"b\"/>"'
+            - 'no warning at "<derivative extend=\"$k\" VARIABLES=\"b\"/>"'
 ```
 
 ## Tuples and interpolated functions

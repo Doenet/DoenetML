@@ -4178,6 +4178,16 @@ steps:
     - { do: click, name: s3.rem, expect: { showsOf: [{ name: s1.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s2.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s3.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s4.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s5.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }] } }
 ```
 
+```yaml case
+name: an extend and a copy of a polygon whose vertices are a list of points, and a copy pasted in a repeat with a list of the name, keep the list
+principle: LISTS-2.2
+doenetML: |
+    <graph><list name="l" type="point">(1,2) (3,4) (0,5)</list><polygon name="pg" vertices="$l"/><polygon name="e" extend="$pg"/><polygon name="c" copy="$pg"/></graph>
+    <repeat name="r" for="1 2" valueName="v"><graph><list name="l" type="point">($v,0) (0,$v) (0,0)</list><polygon name="k" copy="$pg"/></graph></repeat>
+    <p name="p">$e.vertices|$c.vertices|$r[1].k.vertices|$r[2].k.vertices</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)" }] }
+```
+
 ### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
 
 **Rule.** A copy pastes a definition, and references in it stay live (COPIES-1.6), so a copy is
