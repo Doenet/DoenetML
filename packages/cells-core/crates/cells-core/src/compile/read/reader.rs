@@ -167,6 +167,11 @@ pub(in crate::compile) struct Arenas {
     /// of it or a bare reference as content (ADR 0140). Elsewhere a select
     /// of several needs an index.
     pub(in crate::compile) whole_select: bool,
+    /// Whether the list whose children are read takes references side by
+    /// side as one entry, their product (`$a$b`, #4885): a list of numbers
+    /// or maths. In a list of other values, and in an operator, each is
+    /// its own.
+    pub(in crate::compile) refs_join: bool,
     /// Whether a reference read whole through a conditional's interface
     /// to a container is copied case by case: an extend or copy of it, or
     /// a bare reference as content, which outlining expands (#3840).

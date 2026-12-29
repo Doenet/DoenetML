@@ -1376,14 +1376,21 @@ impl Reader<'_> {
             let value = self.parse_attr(ar, t, scope, node, decl)?;
             record.values.push(value);
         }
-        record.children = self.parse_children(
+        let joins = matches!(
+            component_type.list_entry(),
+            Some(crate::components::EntryKind::Number | crate::components::EntryKind::Math)
+        );
+        let was = std::mem::replace(&mut ar.refs_join, joins);
+        let children = self.parse_children(
             ar,
             t,
             scope,
             self.dast.children(node),
             &def.children,
             self.dast.str(node),
-        )?;
+        );
+        ar.refs_join = was;
+        record.children = children?;
         Ok(record)
     }
 
@@ -1531,8 +1538,11 @@ impl Reader<'_> {
                 ar.whole_select = was;
                 Content::Value(children?)
             }
+            // The blank text between two references is kept too: it
+            // separates them (`$a $b` is two entries, `$a$b` one, #4885).
             ChildrenKind::List => {
-                Content::List(self.parse_list_children(ar, t, scope, tag, &content)?)
+                let spaced = self.with_inner_blanks(kids, &content);
+                Content::List(self.parse_list_children(ar, t, scope, tag, &spaced)?)
             }
         };
         Ok(children)
@@ -2794,6 +2804,10 @@ impl SourceReader<'_> {
         // an empty one in the middle (LISTS-1.6); `filled` is whether an
         // element child was the entry since the last comma.
         let mut filled = false;
+        // A list's references side by side are one entry; an operator's
+        // are operands of their own.
+        let joins = ar.refs_join
+            && ComponentType::from_tag(owner).is_some_and(crate::components::values::list::is_list);
         fn end(
             frags: &mut Vec<PieceFrag>,
             piece: &mut String,
@@ -2849,10 +2863,12 @@ impl SourceReader<'_> {
                 }
                 // Split by spaces, a reference with no space beside it is
                 // part of the entry the text there is (`2$a` is one
-                // entry, `2 $a` two; LISTS-1.6), and right after another
-                // reference an entry of its own (`$a$b` is two).
+                // entry, `2 $a` two; LISTS-1.6), and so is one right after
+                // another in a list (`$a$b` is their product, #4885). In an
+                // operator each is an operand of its own (`<sum>$a$b</sum>`
+                // adds two).
                 NodeKind::Macro if depth <= 0 && !commas => {
-                    if piece.is_empty() && !frags.is_empty() {
+                    if piece.is_empty() && !frags.is_empty() && !joins {
                         end(&mut frags, &mut piece, &mut pieces, false);
                     }
                     if !piece.is_empty() {
