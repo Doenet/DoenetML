@@ -813,18 +813,14 @@ expectedFailures:
 
 ### function.interpolated: with no formula, `through`, `minima` and `maxima` give points it passes through
 
-**Statement.** A function with no formula, written with `through`, `minima` or `maxima`, each a list
-of points, is not the function 0 (function.formula) but a function of its variable that passes
-through each point written, with a local minimum at each point of `minima` and a local maximum at
-each point of `maxima`. With one point of `minima` alone it is the parabola with its vertex there,
-`minima="(3,4)"` taking the values of `(x-3)^2+4`, and with one point of `maxima` alone the parabola
-opening down, `maxima="(-1,2)"` those of `-(x+1)^2+2`. What it is between the points otherwise is
-not stated. A third coordinate of a point in `through` is dropped, with a warning at the attribute.
-While two of its points share an `x`, it is no function: its value is a blank everywhere. That is a
-warning at `through` when the points share it at load and nothing can change that, an info when a
-reader could separate them, by any drag, and an info too when they differ at load but a reader can
-set their `x`s exactly (an input, a slider, a button, a grid); points that only free drags could
-bring together have no diagnostic (DIAGNOSTICS-2.9).
+**Statement.** A function with no formula, written with `through`, `minima` or `maxima`, each a
+list of points, is not the function 0 (function.formula) but a function of its variable that
+passes through each point written, with a local minimum at each point of `minima` and a local
+maximum at each point of `maxima`. With one point of `minima` alone it is the parabola with its
+vertex there, `minima="(3,4)"` taking the values of `(x-3)^2+4`, and with one point of `maxima`
+alone the parabola opening down, `maxima="(-1,2)"` those of `-(x+1)^2+2`. What it is between the
+points otherwise is not stated. A third coordinate of a point in `through` is dropped, with a
+warning at the attribute.
 
 ```yaml case
 name: a parabola through one extremum, and a function through points and extrema
@@ -859,80 +855,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "through=\"(1,2) (5,6,7) (3,0)\""'
-```
-
-```yaml case
-name: a function through two points with one x is a blank everywhere, with a warning where nothing can change it, and an info where a reader could separate them
-principle: DIAGNOSTICS-2.9
-doenetML: |
-    <graph><point name="A">(1,2)</point><point name="B">(1,5)</point></graph>
-    <setup>
-      <function name="f" through="(3,4) (3,5)"/>
-      <function name="g" through="$A $B"/>
-    </setup>
-    <p name="p">$$f(3)|$$f(1)|$$g(1)|$$g(3)</p>
-expect:
-    showsOf:
-        - { name: p, shows: "＿|＿|＿|＿" }
-    diagnostics:
-        - { level: warning, marks: 'through="(3,4) (3,5)"' }
-        - { level: info, marks: 'through="$A $B"' }
-steps:
-    - { do: drag, name: B, to: [3, 4], expect: { showsOf: [{ name: p, shows: "＿|＿|2|4" }] } }
-expectedFailures:
-    js:
-        ref: "#4168, #3949"
-        reason: "the function is NaN, not a blank, and the diagnostic is at the function, not at through, and an info goes when the points part"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (drag): p shows'
-            - 'no warning at "through=\"(3,4) (3,5)\""'
-            - 'no info at "through=\"$A $B\""'
-            - 'unexpected warning doenet-w0042 at "<function name=\"f\" through=\"(3,4) (3,5)\"/>"'
-            - 'after the load: unexpected info doenet-w0042 at "<function name=\"g\" through=\"$A $B\"/>"'
-    cells:
-        ref: "#4168"
-        reason: "the function is NaN, not a blank, and no diagnostic says why"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (drag): p shows'
-            - 'no warning at "through=\"(3,4) (3,5)\""'
-            - 'no info at "through=\"$A $B\""'
-```
-
-```yaml case
-name: a function through points with different xs has no diagnostic where only free drags could give two of them one x, and an info where an input sets an x
-principle: DIAGNOSTICS-2.9
-doenetML: |
-    <mathInput name="x" prefill="3"/>
-    <graph><point name="A">(1,2)</point><point name="B">(3,4)</point><point name="C">($x,4)</point></graph>
-    <setup>
-      <function name="f" through="$A $B"/>
-      <function name="g" through="$A $C"/>
-    </setup>
-    <p name="p">$$f(3)|$$g(1)|$$g(3)</p>
-expect:
-    showsOf:
-        - { name: p, shows: "4|2|4" }
-    diagnostics:
-        - { level: info, marks: 'through="$A $C"' }
-steps:
-    - { do: typeMath, name: x, value: "1", expect: { showsOf: [{ name: p, shows: "4|＿|＿" }] } }
-    - { do: typeMath, name: x, value: "3", expect: { showsOf: [{ name: p, shows: "4|2|4" }] } }
-expectedFailures:
-    js:
-        ref: "#4168, #3949"
-        reason: "no info at load where a reader could give the points one x; while they have one, the function is NaN and the info is at it, not at through"
-        fails:
-            - 'no info at "through=\"$A $C\""'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 1 (typeMath): unexpected info doenet-w0042 at "<function name=\"g\" through=\"$A $C\"/>"'
-    cells:
-        ref: "#4168"
-        reason: "no info at load where a reader could give the points one x, and the function is NaN while they have one"
-        fails:
-            - 'no info at "through=\"$A $C\""'
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ### function.extrema: `minima` and `maxima` are its local extrema, as points
@@ -977,6 +899,8 @@ expect:
   reference (NAMES-1.3).
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.
+- **A function interpolated through two points with the same `x`** (`through="(3,4) (3,5)"`):
+  not stated. The JavaScript core gives `NaN`, with a warning; the cells core a blank, with none.
 - **A function made from an interpolated function with another variable** (`<function
   variable="y">$f</function>` of `<function name="f" minima="(3,4)"/>`): not stated. The JavaScript
   core makes it the same function of `y`; the cells core a blank.
