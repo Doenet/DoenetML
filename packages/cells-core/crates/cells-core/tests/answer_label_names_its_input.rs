@@ -5,7 +5,10 @@ use cells_core::testing::test_utils::load;
 
 /// The `doenet-a0003` infos of a document.
 fn unlabeled(doc: &cells_core::Document) -> usize {
-    doc.diagnostics().iter().filter(|d| d.code == "doenet-a0003").count()
+    doc.diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-a0003")
+        .count()
 }
 
 #[test]

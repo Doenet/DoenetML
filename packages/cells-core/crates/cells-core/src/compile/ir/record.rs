@@ -2437,6 +2437,18 @@ impl Reader<'_> {
                     {
                         AttrValue::Absent
                     }
+                    // A choice's `credit` written as a condition the math
+                    // reader can't read (`$d <= 0.25`): its answer plans it
+                    // as a condition, so nothing is said here (#5223).
+                    Err(Error::BadMath { .. })
+                        if decl.name == "credit"
+                            && d.attr_children(a).iter().any(|&n| {
+                                d.kind(n) == NodeKind::Text
+                                    && crate::compile::stages::plan::reads_as_condition(d.str(n))
+                            }) =>
+                    {
+                        AttrValue::Absent
+                    }
                     // An action's target is what it writes, no number.
                     r if decl.name == "target" => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                     r => {

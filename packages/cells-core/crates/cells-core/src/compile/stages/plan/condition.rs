@@ -1268,15 +1268,20 @@ impl<'a> Planning<'a> {
     /// award's say, then its answer's.
     pub(super) fn compare_attrs(&mut self, els: &[NodeId]) -> Result<Compare> {
         self.warn_needs_symbolic(els);
-        // The nearest written decides; each further out is read too, as it
-        // passes down to the awards that don't write it again: an answer's
-        // that every award writes again is no attribute nothing reads
-        // (answer.compare-settings, #5219).
+        // Each setting further out than the nearest written is read too: it
+        // passes down to the awards that don't write it again, so an
+        // answer's that every award writes again is no attribute nothing
+        // reads (answer.compare-settings, #5219).
+        for &el in els {
+            for name in COMPARE_SETTINGS {
+                let _ = self.rd.dast.attr(el, name);
+            }
+        }
+        // The nearest written decides.
         let on = |name: &str| {
-            let written: Vec<_> = (els.iter().copied())
-                .filter(|&el| self.rd.dast.attr(el, name).is_some())
-                .collect();
-            written.first().is_some_and(|&el| self.rd.attr_on(el, name))
+            els.iter()
+                .find(|&&el| self.rd.dast.attr(el, name).is_some())
+                .is_some_and(|&el| self.rd.attr_on(el, name))
         };
         let syntactic = on("symbolicEquality");
         // Read either way: it does nothing but where the comparison is
@@ -3071,3 +3076,22 @@ fn mix_in(cp: &mut Planning, nodes: &[NodeId], node: Option<NodeId>, message: &s
     cp.ar.report(w);
     Source::constant(crate::program::MISSING)
 }
+
+/// The comparison settings an answer, an award or a when writes, each
+/// passed down to what is inside unless written again nearer
+/// (answer.compare-settings).
+const COMPARE_SETTINGS: [&str; 13] = [
+    "allowedErrorInNumbers",
+    "allowedErrorIsAbsolute",
+    "caseInsensitiveMatch",
+    "expandOnCompare",
+    "includeErrorInNumberExponents",
+    "matchBlanks",
+    "matchByExactPositions",
+    "matchPartial",
+    "numPeriodicSetMatchesRequired",
+    "numSignErrorsMatched",
+    "simplifyOnCompare",
+    "symbolicEquality",
+    "unorderedCompare",
+];

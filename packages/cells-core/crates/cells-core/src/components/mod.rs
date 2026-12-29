@@ -3777,6 +3777,8 @@ mod tests {
         // decides is an info at its reference (#5180).
         // `added_part`: what an `_addedChildren` is, a target's or one gate
         // of its iteration, with its log's base (#5416).
+        // `written_list_text`: a copy of a list of its own text is that text
+        // written again (#5551, a2c9ee8b).
         // `piece_written`: a chart's value beside its series, or one that
         // isn't a number, is a warning at it (#5250).
         // `attr_emptied`: a chart's `type` written empty is the one

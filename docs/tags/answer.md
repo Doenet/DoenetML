@@ -3216,14 +3216,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: "0 1 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#5219"
-        reason: "the setting on the answer is an error, as one the core does not read"
-        fails:
-            - 'unexpected error cells-unsupported-attribute at "matchPartial"'
-            - 'unexpected error cells-unsupported-attribute at "symbolicEquality"'
-            - 'unexpected error cells-unsupported-attribute at "allowedErrorInNumbers=\"0.5\""'
 ```
 
 ```yaml case
