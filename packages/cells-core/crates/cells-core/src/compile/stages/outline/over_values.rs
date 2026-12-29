@@ -8,7 +8,6 @@
 
 use super::Outlining;
 use crate::compile::*;
-use crate::order::InOrder as _;
 
 /// The type a list of type `ty` written as a whole has: a list of texts or
 /// booleans holds what is written, a text (#4107), any other a math value.
