@@ -943,12 +943,15 @@ impl Outlining<'_> {
     }
 
     /// The list each of `lists` extends, of them: its `extend` names that
-    /// list itself (not a `copy`, a list of its own).
+    /// list itself; with `copies`, its `copy` or `copyWithState` too,
+    /// which takes what isn't written on it from that list (COPIES-1.9).
     fn lists_extended(
         &self,
         lists: &[(TemplateId, ElemId, super::ListSettle)],
         refs: &[Vec<RefId>],
+        copies: bool,
     ) -> Vec<Option<usize>> {
+        use crate::dast::CopyKind;
         let d = self.dast;
         let rd = self.rd();
         let node = |&(t, e, _): &(TemplateId, ElemId, super::ListSettle)| {
@@ -958,11 +961,14 @@ impl Outlining<'_> {
             .iter()
             .enumerate()
             .map(|(k, l)| {
-                if d.copy_kind(node(l)) != Some(crate::dast::CopyKind::Extend) {
-                    return None;
-                }
+                let attr = match d.copy_kind(node(l))? {
+                    CopyKind::Extend => "extend",
+                    CopyKind::Copy if copies => "copy",
+                    CopyKind::CopyWithState if copies => "copyWithState",
+                    _ => return None,
+                };
                 let m = d
-                    .attr_peek(node(l), "extend")
+                    .attr_peek(node(l), attr)
                     .and_then(|a| rd.single_macro(a))?;
                 let &p = refs[k]
                     .iter()
@@ -995,7 +1001,7 @@ impl Outlining<'_> {
         if !written.contains(&Some(true)) {
             return vec![false; lists.len()];
         }
-        let source = self.lists_extended(lists, refs);
+        let source = self.lists_extended(lists, refs, false);
         (0..lists.len())
             .map(|k| {
                 let mut at = Some(k);
@@ -1045,7 +1051,8 @@ impl Outlining<'_> {
             .iter()
             .map(|l| d.attr_peek(node(l), "type").is_some())
             .collect();
-        let source = self.lists_extended(lists, refs);
+        // A copy's too: as written on its source (COPIES-1.9, #4964).
+        let source = self.lists_extended(lists, refs, true);
         for _ in 0..lists.len() {
             let mut changed = false;
             for k in 0..lists.len() {

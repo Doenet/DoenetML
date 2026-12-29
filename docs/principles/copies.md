@@ -4387,14 +4387,6 @@ doenetML: |
     <p><list copy="$m"><point>(3,4)</point></list>|<list copy="$n"><math>3/4</math></list>|<list copy="$t"><number>3</number></list></p>
 expect: { shows: "1, ( 3, 4 )|1, 0.75|a, 3" }
 expectedFailures:
-    cells:
-        ref: "#4964"
-        reason: "the type written on the source is not the copy's, so an entry of another type is a mix, an error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list copy=\"$m\"><point>(3,4)</point></list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list copy=\"$n\"><math>3/4</math></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list copy=\"$t\"><number>3</number></list>"'
     js:
         ref: "#4964"
         reason: "the type written on the source is not the copy's, so an entry of another type is a mix, an error, and a math among numbers stays a math"
