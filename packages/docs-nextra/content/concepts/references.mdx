@@ -949,11 +949,12 @@ Some problems DoenetML reports come from a value: `bins` of a
 [`<binCounts>{:dn}`](../reference/binCounts) that aren't in increasing order, a
 `<circle>{:dn}` through a point whose coordinates aren't numbers, an index that
 names nothing. Such a problem is a **warning** when the DoenetML decides it: the
-value is written in the document, or comes from a reference to something that
-can't change, so `bins="$edges"` of
-`<list name="edges" type="number">0 5 2</list>{:dn}` gives the same warning as
-`bins="0 5 2"`. It is an **info** when the value can change as the document is
-used. An index that names nothing is such a warning when it comes from a value
+value is written as content, or comes from a reference to something that can't
+change, such as `bins="$edges"` of
+`<list name="edges" type="number">0 5 2</list>{:dn}`. (A value written in the
+attribute itself that the attribute can't use is an error.) It is an **info**
+when the value can change as the document is used. An index that names nothing is
+such a warning when it comes from a value
 that can't change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`; one
 the DoenetML proves can never name anything, a literal index below 1 or past an
 end the DoenetML fixes, such as `$l[0]`, or an index into a value with no

@@ -1399,8 +1399,8 @@ expectedFailures:
 
 - **Which properties take a change at all is the tag's.** A curve's `parMin` and `parMax` and a
   line's `slope` take none in the JavaScript core, whatever their attribute is written as
-  (`parMin="-2"`, `parMin="$a"`, `parMin="$a-4"`), and dragging a line written as
-  `equation="y=2x+$b"` doesn't change `b`. That is the property's limit, not the expression's.
+  (`parMin="-2"`, `parMin="$a"`, `parMin="$a-4"`). That is the property's limit, not the
+  expression's.
 - **Which attributes are held as expressions,** and which keep a component of their own, is the
   JavaScript core's choice (`EXPRESSION_ATTRIBUTES` in
   `packages/doenetml-worker-javascript/src/utils/dast/expressionAttributes.ts`, chosen by measuring

@@ -1293,7 +1293,18 @@ doenetML: |
     <math name="n">35203423.02352343201</math>
     <mathInput name="d" prefill="x"/>
     <p><math extend="$n" displayDecimals="-3"/>|<math extend="$n" displayDigits="$d" displayDecimals="-3"/>|<math extend="$n" displayDigits="$d" displayDecimals="1"/></p>
-expect: { shows: "35203423.02 [x] 35203000|35203000|35203423" }
+expect: { shows: "35203423.02 [x] 35203000|35203000|35203423", diagnostics: [{ level: info, marks: 'displayDigits="$d"' }, { level: info, marks: 'displayDigits="$d"' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
