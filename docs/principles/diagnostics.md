@@ -1358,12 +1358,6 @@ name: a Parsons problem with no label and no short description is reported
 doenetML: |
     <parsons><block>o</block><block>q</block></parsons><parsons><label>a</label><block>o</block><block>q</block></parsons>
 expect: { accessibility: [{ level: 1, marks: "<parsons" }] }
-expectedFailures:
-    cells:
-        ref: "#5244"
-        reason: "no accessibility diagnostic"
-        fails:
-            - 'after the load: no accessibility level 1 at "<parsons"'
 ```
 
 ---

@@ -356,12 +356,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "maxIndent=\"-1\""'
-    cells:
-        ref: "#5244, #5234"
-        reason: "a maxIndent of 0 or 2.5 is 1, and there is no error at a negative one"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "maxIndent=\"-1\""'
 ```
 
 ```yaml case
@@ -487,12 +481,6 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "indent=\"2\""'
             - 'after the load: unexpected warning doenet-w0257 at "<parsons name=\"p\" maxIndent=\"1\"><shortDescription>f</shortDescription><block>o</block><block name=\"b\" indent=\"2\">q</block></parsons>"'
-    cells:
-        ref: "#5234, #4928"
-        reason: "no diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "indent=\"2\""'
 ```
 
 ## Open items
