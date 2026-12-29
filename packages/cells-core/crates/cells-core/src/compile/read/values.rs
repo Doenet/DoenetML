@@ -1225,6 +1225,28 @@ impl<'a> SourceReader<'a> {
             }
             return Ok([Source::coord(p, 0), Source::coord(p, 1)]);
         }
+        // A `<text>` written there alone: the math it writes, as a
+        // reference to it reads (COPIES-1.10, #4969).
+        let elems: Vec<NodeId> = nodes
+            .iter()
+            .copied()
+            .filter(|&n| d.kind(n) == NodeKind::Element)
+            .collect();
+        if let (&[n], true, true) = (&elems[..], macros.is_empty(), text_blank)
+            && let Some(x) = self.value_elem(t, n)
+        {
+            let p = self.plan_value_elem(ar, x, n);
+            if ar.refs[p.index()].prop.is_none()
+                && self.ref_value_kind(ar, t, p) == Some(ValueKind::Text)
+                && let Ok(Some(ty)) = self.ref_target_type(ar, t, p)
+                && let Some(math) = RefProp::named(ty, "math")
+            {
+                let mut plan = ar.refs[p.index()].clone();
+                plan.prop = Some(math);
+                let p = ar.push_ref(plan);
+                return Ok([Source::coord(p, 0), Source::coord(p, 1)]);
+            }
+        }
         let (toks, src) = self.math_tokens(ar, t, scope, nodes)?;
         let Some(entries) = expr::tuple_entries(&toks) else {
             // Arithmetic over pairs and points (ADR 0083).

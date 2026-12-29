@@ -344,6 +344,15 @@ pub(super) fn plan_as(
             {
                 Some((p, 0))
             }
+            // A number, written there or named whole: one coordinate, the
+            // number, as on the tag written alone (COPIES-1.10, #4969).
+            Some(p)
+                if any_dims
+                    && ctx.ref_kind(p) == Some(ValueKind::Number)
+                    && ctx.ref_prop_name(p).is_none() =>
+            {
+                Some((p, 0))
+            }
             _ => None,
         };
         let coords: Vec<Source> = if let Some((p, 0)) = other {
