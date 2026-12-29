@@ -3379,20 +3379,6 @@ expect: { showsOf: [{ name: p, shows: "hello|hello|hello" }, { name: q, shows: "
 steps:
     - { do: typeText, name: g.ti, value: "one", expect: { showsOf: [{ name: p, shows: "one|one|one" }, { name: q, shows: "hello|hello|hello" }] } }
     - { do: typeText, name: c.ti, value: "two", expect: { showsOf: [{ name: p, shows: "one|one|one" }, { name: q, shows: "two|two|two" }] } }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat over one text input is refused, and in a copy of a group that holds it the document stops at load"
-        fails:
-            - "after the load: p shows \"＿|＿|＿\", expected \"hello|hello|hello\""
-            - "after the load: q shows \"＿|＿|＿\", expected \"hello|hello|hello\""
-            - "after the load: unexpected error cells-unsupported at \"<repeat name=\\\"a\\\" for=\\\"$ti\\\" valueName=\\\"x\\\""
-            - "after the load: unexpected error cells-unsupported at \"<group name=\\\"c\\\" copy=\\\"$g\\\"/>\""
-            - "after step 1 (typeText): p shows \"＿|＿|＿\", expected \"one|one|one\""
-            - "after step 1 (typeText): q shows \"＿|＿|＿\", expected \"hello|hello|hello\""
-            - "after step 1 (typeText): unexpected error cells-unsupported at \"<repeat name=\\\"a\\\" for=\\\"$ti\\\" valueName=\\\"x\\\""
-            - "after step 1 (typeText): unexpected error cells-unsupported at \"<group name=\\\"c\\\" copy=\\\"$g\\\"/>\""
-            - "after step 2 (typeText): Error: \"c.ti\" does not resolve: notFound"
 ```
 
 ### COPIES-1.6: references to outside the copied part keep their referents

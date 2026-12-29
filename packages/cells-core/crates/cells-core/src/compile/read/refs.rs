@@ -3507,7 +3507,21 @@ impl<'a> SourceReader<'a> {
             .ok()
             .filter(|p| ar.refs[p.index()].prop.is_none() && ar.refs[p.index()].entries.is_empty())
             .and_then(|p| self.static_target(ar, t, p))
-            .is_some_and(|(rt, x)| self.elem(rt, x).component_type.tag() == "conditionalContent");
+            .is_some_and(|(rt, x)| {
+                let row = self.elem(rt, x);
+                let ty = row.component_type;
+                ty.tag() == "conditionalContent"
+                    // One object with no entries (`for="$ti"` of a text
+                    // input, `for="$A"` of a point): one item, as among
+                    // several references (REPEATS-2.1, #3825).
+                    || (matches!(row.body, Body::Plain)
+                        && ty.def().list.is_none()
+                        && ty.handle_sel().is_none()
+                        && ty.structure_kind().is_none()
+                        && ty
+                            .typing()
+                            .is_some_and(|k| k.kind == crate::components::types::TypeKind::Object))
+            });
         ar.truncate_refs(n);
         conditional.then_some(macros)
     }
