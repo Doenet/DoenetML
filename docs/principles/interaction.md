@@ -6645,18 +6645,6 @@ expectedFailures:
         fails:
             - 'no warning at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
             - 'no warning at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
-    cells:
-        ref: "#5164"
-        reason: "an input bound to a sequence value plus another under fixed=\"false\" has a warning the case doesn't list: the values match"
-        fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
-            - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i1\" bindValueTo=\"$r1[2]\"/>"'
-            - 'after step 3 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i2\" bindValueTo=\"$r2[2]\"/>"'
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back

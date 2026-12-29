@@ -25,9 +25,7 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| cargo lib `order::tests::the_core_uses_no_other_sort`: a plain `sort_unstable_by_key` at `compile/stages/outline/over_values.rs:138` | 81305ad7c (#5178) | its session (019Xq7C3zpM) | routed | 2026-12-29 20:15, 636596a45 |
-| doenetml-worker `worker.test.ts` "lists the answers' credits in document order…": the extend's entry `['last', 3, 1]` is gone from the score report | d72f6442e (#4824, #5154) | its session (019Xq7C4vMj) | routed | 2026-12-29 20:15, 636596a45 |
-| `runCase.test.ts` "a drag step with a path" (moves now carry `drag: {id}`), `cargo fmt` `tests/drag_pin.rs:41`, clippy `document/request.rs:56`/`:76` | d6c68ce1e | P2 | routed (the orchestrator says 2b20199b06 fixed the clippy ones) | 2026-12-29 19:45, 9a9d83371 |
+| docs examples `reference/choiceInput.mdx:458` and `:495`: an unexpected info `doenet-i0054` at `$question1.selectedIndices[2]`, after the load and the choose step | 14fd38cc5 (#5180) | its session (019Xq7C1AWR) | routed | 2026-12-29 23:15, d33ccf6b6 |
 | `screening.test.ts`, 2 records cite cases the checkpoint merge 1d918ebc4 dropped from `copies.md`: "a copy of a group holding an input starts from the prefill…" (main's 62c861d08, #5352) and "an extend and a copy of a polygon whose vertices are a list of points…" (main's 9d5c7042f, #5368) | 1d918ebc4 | its session (019Xq7C1Mg) | routed | 2026-12-29 17:30, 103fae127 |
 | nightly fuzz on main (d31de6158, 12-29, the 10th red night): `load_and_tick` panics at `compile/read/reader.rs:343`; `load_json` and `load_binary` time out (32 s and 42 s, limit 30 s); `math_text` passes. On 12-28 the panics were at `plan/condition.rs` and `ir/math.rs`; C4 says 6eb1fa03, on the tip but not in main, fixed the condition.rs one. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-29 10:00, d31de6158 (main) |
 
@@ -137,6 +135,27 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 45 (6a7cd5c4c; markers on d33ccf6b6)
+
+- Cargo, run in batches by pass.sh now: 3879/0. fmt and clippy are clean. The sort guard (e3ca9ae7,
+  19b12615) and P2's fmt, clippy and `runCase.test.ts` (2b20199b06) are confirmed fixed.
+- doenetml-core 292/292. events.test.ts and worker.test.ts 233/233: P2's b22a2c0b4d fixed the score
+  report.
+  - A first run failed on a missing `pkg`, because the release wasm was rebuilt mid-run. These counts are
+    from the rerun.
+- Docs examples 4950/4952: the 2 choiceInput failures from 14fd38cc5 are routed (row above).
+- Principles 26325/26325. On cells: 1 unexpected pass and 3 drifts.
+  - The unexpected pass: interaction.md "a math that adds a repeat's value…", whose YAML-quoted name the
+    marker script missed in Pass 44. Lifted.
+  - diagnostics.md: stale, cleared.
+  - angle.md and curve.md: the refusal is now a located `cells-unsupported` (7c4b440cf, #4852), not an
+    arity error. Re-recorded. Its hint, "write it alone, as `vertices="$r"`", is shown even where the
+    repeat is alone (`through="$r"`); I told its author.
+- Markers on d33ccf6b6: 888 of 7,998 (866 to do, 22 accepted), from 683 of 7,576 at Pass 44, after main
+  through #5610 added 422 cases (the baseline after #5194 is 740). The JavaScript core: 2,544.
+- Checkpoints: 1933a2ab4 finished all green (31 succeeded, 1 skipped). On 94268bae1, Principle cases
+  (both cores) failed and e2e-group3 was still running. Its size: 9,418.4 / 2,563.6 kB (95.6%).
 
 ## Pass 44 (9a9d83371; markers and rechecks on 636596a45)
 

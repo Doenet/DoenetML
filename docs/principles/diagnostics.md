@@ -2358,10 +2358,7 @@ expectedFailures:
         ref: "#5250, #5180"
         reason: "no warning, and no info at load where a reader could cause it"
         fails:
-            - 'after the load: no warning at "<math>x</math>"'
-            - 'after the load: no warning at "<math displayDigits=\"$n\">y</math>"'
             - 'after the load: no warning at "<math>z</math>"'
-            - 'after the load: no info at "styleNumber=\"$n\""'
 ```
 
 ```yaml case

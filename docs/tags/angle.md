@@ -277,8 +277,10 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "through=\"$pts\""'
-            - 'unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
             - "after step 2 (typeMath): p shows"
+            - 'after the load: unexpected error cells-unsupported at "<angle name=\"a\" through=\"$pts\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<angle name=\"a\" through=\"$pts\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<angle name=\"a\" through=\"$pts\"/>"'
 ```
 
 ```yaml case
