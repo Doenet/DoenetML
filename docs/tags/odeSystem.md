@@ -262,6 +262,24 @@ expect:
 ```
 
 ```yaml case
+principle: VALUES-1.2
+name: an initial condition from an empty input shows a blank
+doenetML: |
+    <mathInput name="ic"/>
+    <odeSystem name="ode" initialConditions="$ic"><rightHandSide>x</rightHandSide></odeSystem>
+expect:
+    showsOf: [{ name: ode, shows: "\\frac{dx}{dt} &= x\\notag\\\\x(0) &= ＿\\notag" }]
+steps:
+    - { do: typeMath, name: ic, value: "2", expect: { showsOf: [{ name: ode, shows: "\\frac{dx}{dt} &= x\\notag\\\\x(0) &= 2\\notag" }] } }
+expectedFailures:
+    cells:
+        ref: "#5560"
+        reason: "nothing is shown after the equals sign"
+        fails:
+            - "after the load: ode shows"
+```
+
+```yaml case
 name: a start that isn't 0 moves the solution with it
 doenetML: |
     <mathInput name="t0" prefill="0"/>

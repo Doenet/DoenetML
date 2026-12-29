@@ -125,8 +125,8 @@ expectedFailures:
 ### cobwebPolyline.vertices: `numPoints` vertices, the first at `initialPoint`
 
 **Statement.** A cobweb has `numPoints` vertices, 1 unless written. It is a whole number: one that
-isn't whole is rounded, with no diagnostic (ATTRIBUTES-1.1). One written below 0 is an error at
-`numPoints`, read as not written (DIAGNOSTICS-2.8). The
+isn't whole is rounded, with no diagnostic (ATTRIBUTES-1.1). One written below 0, or that is no
+number, is an error at `numPoints`, read as not written (DIAGNOSTICS-2.8). The
 first is `initialPoint`, the origin unless written. Each after it starts at `defaultPoint`, or, with
 none written, at the center of the graph, until a reader places it. `vertices` is their list,
 `numVertices` and `numPoints` how many there are, and `initialPoint` the first. `numPoints` may
@@ -199,6 +199,33 @@ expectedFailures:
         fails:
             - "after the load: renders a: vertices"
             - 'after the load: no error at "numPoints=\"-1\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a numPoints that is no number is an error, read as not written
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <graph><cobwebPolyline name="a" function="$f" numPoints="x"/></graph>
+expect:
+    renders:
+        a: { vertices: [[0, 0]] }
+    references: [{ ref: $a.numPoints, value: 1 }]
+    diagnostics:
+        - { level: error, marks: numPoints="x" }
+expectedFailures:
+    js:
+        ref: "#5534"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "numPoints=\"x\""'
+    cells:
+        ref: "#5534"
+        reason: "it has no vertices, a number of NaN, and no error"
+        fails:
+            - "after the load: renders a: vertices"
+            - "after the load: $a.numPoints is"
+            - 'after the load: no error at "numPoints=\"x\""'
 ```
 
 ```yaml case
@@ -317,12 +344,24 @@ expect:
     renders:
         a: { lastVertexMovable: false }
         b: { lastVertexMovable: false }
+        c: { lastVertexMovable: false }
         free: { lastVertexMovable: true }
 steps:
     - { do: drag, name: a, part: 2, to: [3, 7], expect: { renders: { a: { vertices: [[0, 0], [0, 0]] } } } }
     - { do: drag, name: b, part: 2, to: [3, 7], expect: { renders: { b: { vertices: [[0, 0], [0, 0]] } } } }
     - { do: drag, name: c, part: 2, to: [3, 7], expect: { renders: { c: { vertices: [[0, 0], [0, 0]] } } } }
     - { do: drag, name: free, part: 2, to: [3, 7], expect: { renders: { free: { vertices: [[0, 0], [3, 7]] } } } }
+expectedFailures:
+    js:
+        ref: "#5559"
+        reason: "the vertex verticesDraggable holds has a handle that looks draggable"
+        fails:
+            - "after the load: renders c: lastVertexMovable"
+    cells:
+        ref: "#5559"
+        reason: "the vertex verticesDraggable holds has a handle that looks draggable"
+        fails:
+            - "after the load: renders c: lastVertexMovable"
 ```
 
 ### cobwebPolyline.attraction: a vertex near where it belongs goes there

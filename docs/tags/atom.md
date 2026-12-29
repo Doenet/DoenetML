@@ -79,6 +79,28 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.8
+name: an empty symbol is read as not written, with a warning
+doenetML: <p name="p"><atom symbol="" atomicNumber="2"/></p>
+expect:
+    showsOf: [{ name: p, shows: "\\text{He}" }]
+    diagnostics: [{ level: warning, marks: 'symbol=""' }]
+expectedFailures:
+    js:
+        ref: "#5521"
+        reason: "the atom is of no element, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "symbol=\"\""'
+    cells:
+        ref: "#5521"
+        reason: "the atom is of no element, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "symbol=\"\""'
+```
+
+```yaml case
 principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.9, SAVING-2.1]
 name: an atom named by a text input follows it, and is kept by a reload
 doenetML: |
