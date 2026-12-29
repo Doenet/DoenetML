@@ -56,6 +56,14 @@ expect:
 ```
 
 ```yaml case
+name: a right-hand side with no simplify stays as written
+doenetML: <odeSystem name="ode" hideInitialCondition><rightHandSide>2x+3x</rightHandSide></odeSystem>
+expect:
+    showsOf:
+        - { name: ode, shows: "\\frac{dx}{dt} &= 2x+3x\\notag" }
+```
+
+```yaml case
 name: hideInitialCondition, written and from an input
 doenetML: |
     <booleanInput name="b" prefill="true"/>
@@ -101,6 +109,17 @@ expect:
         - { name: a, shows: "\\frac{dj}{dt} &= q\\notag\\\\\\frac{dk}{dt} &= r\\notag\\\\\\frac{dl}{dt} &= s\\notag\\\\\\frac{dm}{dt} &= u\\notag" }
         - { name: b, shows: "\\frac{dj}{dt} &= q\\notag\\\\\\frac{dk}{dt} &= r\\notag\\\\\\frac{dx_{3}}{dt} &= s\\notag\\\\\\frac{dx_{4}}{dt} &= u\\notag" }
         - { name: c, shows: "\\frac{dy}{dx} &= x^{2}\\notag\\\\y(0) &= 0\\notag" }
+```
+
+```yaml case
+name: a variable past the last right-hand side names nothing
+doenetML: |
+    <odeSystem name="ode" initialConditions="1" variables="y z"><rightHandSide>y</rightHandSide></odeSystem>
+    <p name="p">$ode.variables</p>
+expect:
+    showsOf:
+        - { name: ode, shows: "\\frac{dy}{dt} &= y\\notag\\\\y(0) &= 1\\notag" }
+        - { name: p, shows: "y" }
 ```
 
 ```yaml case

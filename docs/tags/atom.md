@@ -3,9 +3,9 @@
 What an `<atom>` does: how it names an element, what it shows, the properties it reads from the
 periodic table, and what it is when nothing names an element. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, `atom.element`, and under it the
-cases that check it, run on the JavaScript core and the cells core. What a list, a sort or a
-function does with atoms is stated by the principles (LISTS-1.7, LISTS-1.8, LISTS-2.5), and an atom
-with a charge is an [`<ion>`](ion.md). The words of its `name` in another language are not checked
+cases that check it, run on the JavaScript core and the cells core. What a list or a sort does
+with atoms is stated by the principles (LISTS-1.8, LISTS-2.5), and an atom with a charge is an
+[`<ion>`](ion.md). The words of its `name` in another language are not checked
 here.
 
 A result reads as the principle cases do: `shows` is what the document shows, an atom its symbol as
@@ -206,12 +206,12 @@ name: while what an input holds names no element, the atom says so, and its prop
 doenetML: |
     <mathInput name="n" prefill="200"/>
     <setup><atom name="a" atomicNumber="$n"/></setup>
-    <p name="p">$a | $a.text</p>
+    <p name="p">$a | $a.text | $a.latex</p>
     <p name="q">$a.name $a.symbol $a.atomicNumber $a.atomicMass $a.groupName $a.electronConfiguration $a.math</p>
     <p name="r"><math>$a+1</math> <text>$a</text></p>
 expect:
     showsOf:
-        - { name: p, shows: "[\\text{Invalid Chemical Symbol}] | [Invalid Chemical Symbol]" }
+        - { name: p, shows: "[\\text{Invalid Chemical Symbol}] | [Invalid Chemical Symbol] | [\\text{Invalid Chemical Symbol}]" }
         - { name: q, shows: "＿ ＿ ＿ ＿ ＿ ＿ ＿" }
         - { name: r, shows: "＿+1 ＿" }
     diagnostics:
@@ -222,14 +222,14 @@ steps:
       value: "2"
       expect:
           showsOf:
-              - { name: p, shows: "\\text{He} | He" }
+              - { name: p, shows: "\\text{He} | He | \\text{He}" }
               - { name: r, shows: "\\operatorname{He}+1 Helium" }
     - do: typeMath
       name: n
       value: ""
       expect:
           showsOf:
-              - { name: p, shows: "[\\text{Invalid Chemical Symbol}] | [Invalid Chemical Symbol]" }
+              - { name: p, shows: "[\\text{Invalid Chemical Symbol}] | [Invalid Chemical Symbol] | [\\text{Invalid Chemical Symbol}]" }
               - { name: q, shows: "＿ ＿ ＿ ＿ ＿ ＿ ＿" }
 expectedFailures:
     js:
@@ -411,6 +411,16 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an element that is a liquid, and one that is synthetic
+doenetML: |
+    <setup><atom name="a" symbol="Br"/><atom name="b" symbol="Tc"/></setup>
+    <p name="p">$a.phaseAtSTP, $b.phaseAtSTP</p>
+expect:
+    showsOf:
+        - { name: p, shows: "Liquid, Synthetic" }
+```
+
+```yaml case
 principle: VALUES-2.3
 name: a property the table has nothing for is a blank
 doenetML: |
@@ -500,13 +510,13 @@ write its own.
 
 ```yaml case
 principle: INHERITANCE-1.8
-name: an atom's displayDigits, and a number made from its mass with its own
+name: an atom's displayDigits or displayDecimals, and a number made from its mass with its own
 doenetML: |
-    <setup><atom name="a" symbol="Mg"/><atom name="b" symbol="Mg" displayDigits="2"/></setup>
-    <p name="p">$a.atomicMass $b.atomicMass $b.density <number extend="$b.atomicMass" displayDigits="5"/></p>
+    <setup><atom name="a" symbol="Mg"/><atom name="b" symbol="Mg" displayDigits="2"/><atom name="c" symbol="Mg" displayDecimals="1"/></setup>
+    <p name="p">$a.atomicMass $b.atomicMass $b.density $c.atomicMass <number extend="$b.atomicMass" displayDigits="5"/></p>
 expect:
     showsOf:
-        - { name: p, shows: "24.31 24 1.7 24.305" }
+        - { name: p, shows: "24.31 24 1.7 24.3 24.305" }
 ```
 
 ### atom.sort: atoms are sorted by a property

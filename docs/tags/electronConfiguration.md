@@ -39,6 +39,14 @@ expect:
 ```
 
 ```yaml case
+name: a sublevel written twice, and out of order, stays as written
+doenetML: <electronConfiguration name="c">2p^2 1s^2 1s^2</electronConfiguration>
+expect:
+    showsOf:
+        - { name: c, shows: "2p^{2}~1s^{2}~1s^{2}" }
+```
+
+```yaml case
 principle: VALUES-1.2
 name: with nothing written it is a blank
 doenetML: <p name="p">[<electronConfiguration/>]</p>

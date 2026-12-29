@@ -19,19 +19,21 @@ written: two lithium and one oxygen, one magnesium and one sulfur, not two of ea
 changes changes it.
 
 ```yaml case
-name: from atoms, from ions, and from one of each
+name: from atoms, from ions, from one of each, and from ions by reference
 doenetML: |
-    <setup><atom name="Li" symbol="Li"/><atom name="O" symbol="O"/><atom name="Ca" symbol="Ca"/><atom name="P" symbol="P"/><atom name="Mg" symbol="Mg"/><atom name="S" symbol="S"/><atom name="Na" symbol="Na"/><atom name="Cl" symbol="Cl"/></setup>
+    <setup><atom name="Li" symbol="Li"/><atom name="O" symbol="O"/><atom name="Ca" symbol="Ca"/><atom name="P" symbol="P"/><atom name="Mg" symbol="Mg"/><atom name="S" symbol="S"/><atom name="Na" symbol="Na"/><atom name="Cl" symbol="Cl"/><ion name="i" symbol="Fe" charge="3"/><ion name="j" symbol="O"/></setup>
     <p name="p"><ionicCompound>$Li$O</ionicCompound></p>
     <p name="q"><ionicCompound>$Ca<ion>$P</ion></ionicCompound></p>
     <p name="r"><ionicCompound><ion>$Mg</ion><ion>$S</ion></ionicCompound></p>
     <p name="s"><ionicCompound><ion>$Na</ion>$Cl</ionicCompound></p>
+    <p name="t"><ionicCompound>$i$j</ionicCompound></p>
 expect:
     showsOf:
         - { name: p, shows: "\\text{Li}_{2} \\text{O}" }
         - { name: q, shows: "\\text{Ca}_{3} \\text{P}_{2}" }
         - { name: r, shows: "\\text{Mg} \\text{S}" }
         - { name: s, shows: "\\text{Na} \\text{Cl}" }
+        - { name: t, shows: "\\text{Fe}_{2} \\text{O}_{3}" }
 ```
 
 ```yaml case
@@ -126,11 +128,11 @@ charge and one of negative, is no compound: it shows `[Invalid Ionic Compound]`,
 name: three ions, one, or none
 doenetML: |
     <p name="p"><ionicCompound name="a"><ion symbol="Li"/><ion symbol="O"/><ion symbol="Ca"/></ionicCompound> <ionicCompound name="b"><ion symbol="Li"/></ionicCompound> <ionicCompound name="c"/></p>
-    <p name="q">$a.text [$a.math]</p>
+    <p name="q">$a.text $a.latex [$a.math]</p>
 expect:
     showsOf:
         - { name: p, shows: "[\\text{Invalid Ionic Compound}] [\\text{Invalid Ionic Compound}] [\\text{Invalid Ionic Compound}]" }
-        - { name: q, shows: "[Invalid Ionic Compound] [＿]" }
+        - { name: q, shows: "[Invalid Ionic Compound] [\\text{Invalid Ionic Compound}] [＿]" }
     diagnostics:
         - { level: warning, marks: '<ionicCompound name="a"><ion symbol="Li"/><ion symbol="O"/><ion symbol="Ca"/></ionicCompound>' }
         - { level: warning, marks: '<ionicCompound name="b"><ion symbol="Li"/></ionicCompound>' }
@@ -142,11 +144,11 @@ name: two cations, or an ion with no charge
 doenetML: |
     <setup><atom name="Li" symbol="Li"/><atom name="Ca" symbol="Ca"/></setup>
     <p name="p"><ionicCompound name="a">$Li$Ca</ionicCompound> <ionicCompound name="b">$Li<ion symbol="He"/></ionicCompound></p>
-    <p name="q">$a.text [$a.math]</p>
+    <p name="q">$a.text $a.latex [$a.math]</p>
 expect:
     showsOf:
         - { name: p, shows: "[\\text{Invalid Ionic Compound}] [\\text{Invalid Ionic Compound}]" }
-        - { name: q, shows: "[Invalid Ionic Compound] [＿]" }
+        - { name: q, shows: "[Invalid Ionic Compound] [\\text{Invalid Ionic Compound}] [＿]" }
     diagnostics:
         - { level: warning, marks: '<ionicCompound name="a">$Li$Ca</ionicCompound>' }
         - { level: warning, marks: '<ionicCompound name="b">$Li<ion symbol="He"/></ionicCompound>' }

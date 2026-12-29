@@ -160,6 +160,35 @@ expect:
         b: { orbitals: [{ label: 1s, boxes: [UD] }] }
 ```
 
+```yaml case
+name: it follows the atom it is made from
+doenetML: |
+    <textInput name="ti" prefill="H"/><setup><atom name="n" symbol="$ti"/></setup>
+    <orbitalDiagram name="a" extend="$n.orbitalDiagram"/>
+expect:
+    renders:
+        a: { orbitals: [{ label: 1s, boxes: [U] }] }
+    diagnostics: [{ level: info, marks: 'symbol="$ti"' }]
+steps:
+    - do: typeText
+      name: ti
+      value: Li
+      expect:
+          renders:
+              a: { orbitals: [{ label: 1s, boxes: [UD] }, { label: 2s, boxes: [U] }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "symbol=\"$ti\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "symbol=\"$ti\""'
+```
+
 ### orbitalDiagram.compare: two diagrams are equal when their rows, labels and boxes are
 
 **Statement.** `=` compares two diagrams whole: they are equal when they have the same rows in the

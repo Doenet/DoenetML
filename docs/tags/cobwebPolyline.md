@@ -43,6 +43,16 @@ expect:
 ```
 
 ```yaml case
+principle: DIAGNOSTICS-2.1
+name: outside a graph it draws nothing
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <cobwebPolyline name="a" function="$f" numPoints="2" initialPoint="(4,0)" lockToSolution/><p name="p">$a.vertices</p>
+expect:
+    shows: "(4,0), (4,2)"
+```
+
+```yaml case
 principle: INHERITANCE-1.9
 name: a cobweb's label
 doenetML: |

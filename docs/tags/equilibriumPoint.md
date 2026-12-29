@@ -145,6 +145,19 @@ steps:
 ```
 
 ```yaml case
+principle: REFERENCES-1.4
+name: a point and an extend of it alone, each switched by a click on the other, and its coordinates in a math
+doenetML: |
+    <graph><equilibriumPoint name="A" switchable coords="(1,2)"/><equilibriumPoint name="B" extend="$A"/></graph>
+    <p name="p">$A.stable $B.stable <math>$A</math></p>
+expect:
+    showsOf: [{ name: p, shows: "true true (1,2)" }]
+steps:
+    - { do: click, name: B, expect: { showsOf: [{ name: p, shows: "false false (1,2)" }] } }
+    - { do: click, name: A, expect: { showsOf: [{ name: p, shows: "true true (1,2)" }] } }
+```
+
+```yaml case
 principle: [INHERITANCE-1.1, INTERACTION-2.2]
 name: a click on a fixed point, or on one whose stable is a comparison, changes nothing
 doenetML: |

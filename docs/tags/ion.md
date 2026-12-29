@@ -107,14 +107,15 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: an atom comes before the symbol, and the symbol before the atomic number, each with a warning
-doenetML: <p name="p"><ion symbol="Na"><atom symbol="Cl"/></ion> <ion symbol="Na" atomicNumber="17"/></p>
+name: an atom comes before the symbol or the atomic number, and the symbol before the atomic number, each with a warning
+doenetML: <p name="p"><ion symbol="Na"><atom symbol="Cl"/></ion> <ion symbol="Na" atomicNumber="17"/> <ion atomicNumber="11"><atom symbol="Cl"/></ion></p>
 expect:
     showsOf:
-        - { name: p, shows: "\\text{Cl}^- \\text{Na}^+" }
+        - { name: p, shows: "\\text{Cl}^- \\text{Na}^+ \\text{Cl}^-" }
     diagnostics:
         - { level: warning, marks: symbol="Na" }
         - { level: warning, marks: atomicNumber="17" }
+        - { level: warning, marks: atomicNumber="11" }
 expectedFailures:
     js:
         ref: "#5521"
@@ -122,12 +123,14 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "symbol=\"Na\""'
             - 'after the load: no warning at "atomicNumber=\"17\""'
+            - 'after the load: no warning at "atomicNumber=\"11\""'
     cells:
         ref: "#5521"
         reason: "no warning at the attribute it ignores"
         fails:
             - 'after the load: no warning at "symbol=\"Na\""'
             - 'after the load: no warning at "atomicNumber=\"17\""'
+            - 'after the load: no warning at "atomicNumber=\"11\""'
 ```
 
 ```yaml case
@@ -342,12 +345,14 @@ doenetML: |
     <p name="q">$a.text, $b.text, $c.text, $d.text, $e.text</p>
     <p name="r">$a.math, $b.math, $c.math, $d.math, $e.math</p>
     <p name="s">$a.latex, $c.latex, $e.latex</p>
+    <p name="t"><number>$a.math</number></p>
 expect:
     showsOf:
         - { name: p, shows: "\\text{H}^+ \\text{H}^- \\text{H}^{10+} \\text{P}^{3-} \\text{Fe}" }
         - { name: q, shows: "H^+, H^-, H^(10+), P^(3-), Fe" }
         - { name: r, shows: "H^{+}, H^{-}, H^{\\operatorname{10+}}, P^{\\operatorname{3-}}, \\operatorname{Fe}" }
         - { name: s, shows: "\\text{H}^+, \\text{H}^{10+}, \\text{Fe}" }
+        - { name: t, shows: "NaN" }
 ```
 
 ```yaml case
@@ -362,7 +367,7 @@ expect:
         - { name: q, shows: "Iron (II) | Iron (II)" }
 ```
 
-### ion.name: a metal of several charges is named with a Roman numeral, an anion with -ide
+### ion.name: many metals are named with a Roman numeral, an anion with -ide
 
 **Statement.** An ion's `name` is its element's name, but for:
 
@@ -370,10 +375,12 @@ expect:
   nitrogen, oxygen, fluorine, phosphorus, sulfur, chlorine, bromine, iodine, astatine and
   tennessine give Carbide, Nitride, Oxide, Fluoride, Phosphide, Sulfide, Chloride, Bromide, Iodide,
   Astatide and Tennesside;
-- a cation, of charge 1 to 8, of a metal that has ions of several charges (iron, tin, cerium), which
-  has its charge after it as a Roman numeral, Iron (II).
+- a cation, of charge 1 to 8, of a metal in groups 3 to 12, of a lanthanide or an actinide, or of
+  aluminum, gallium, indium, tin, thallium, lead, bismuth or polonium, which has its charge after it
+  as a Roman numeral, Iron (II). It has one even where the metal has one common charge, Zinc (II).
 
-Sodium, calcium and silicon have no numeral, nor does an anion of a metal (Iron, of charge -1).
+Sodium, calcium and silicon have no numeral, nor does a cation of charge 9 or more, nor an anion of a
+metal (Iron, of charge -1).
 
 ```yaml case
 name: anions
@@ -388,15 +395,15 @@ expect:
 ```
 
 ```yaml case
-name: cations of one element, from no charge to 8
+name: cations of one element, from no charge to 9
 doenetML: |
-    <setup><atom name="a" symbol="Fe"/><ion name="i0">$a</ion><ion name="i1" charge="1">$a</ion><ion name="i2" charge="2">$a</ion><ion name="i3" charge="3">$a</ion><ion name="i4" charge="4">$a</ion><ion name="i5" charge="5">$a</ion><ion name="i6" charge="6">$a</ion><ion name="i7" charge="7">$a</ion><ion name="i8" charge="8">$a</ion></setup>
+    <setup><atom name="a" symbol="Fe"/><ion name="i0">$a</ion><ion name="i1" charge="1">$a</ion><ion name="i2" charge="2">$a</ion><ion name="i3" charge="3">$a</ion><ion name="i4" charge="4">$a</ion><ion name="i5" charge="5">$a</ion><ion name="i6" charge="6">$a</ion><ion name="i7" charge="7">$a</ion><ion name="i8" charge="8">$a</ion><ion name="i9" charge="9">$a</ion></setup>
     <p name="p">$i0.name, $i1.name, $i2.name, $i3.name, $i4.name</p>
-    <p name="q">$i5.name, $i6.name, $i7.name, $i8.name</p>
+    <p name="q">$i5.name, $i6.name, $i7.name, $i8.name, $i9.name</p>
 expect:
     showsOf:
         - { name: p, shows: "Iron, Iron (I), Iron (II), Iron (III), Iron (IV)" }
-        - { name: q, shows: "Iron (V), Iron (VI), Iron (VII), Iron (VIII)" }
+        - { name: q, shows: "Iron (V), Iron (VI), Iron (VII), Iron (VIII), Iron" }
 ```
 
 ```yaml case
