@@ -7,7 +7,7 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 <ComponentDisplay name='odeSystem'/>
 
-`<odeSystem>{:dn}` computes a numerical solution to a system of ordinary differential equations. The following are required attributes: `variables` and `initialConditions`. The opening `<odeSystem>{:dn}` tag defines a block in which to enter one or more `<rightHandSide>{:dn}` children, representing the successive RHS's of the equations defining the system.
+`<odeSystem>{:dn}` computes a numerical solution to a system of ordinary differential equations. The opening `<odeSystem>{:dn}` tag defines a block in which to enter one or more `<rightHandSide>{:dn}` children, representing the successive RHS's of the equations defining the system.
 
 <AttrPropDisplay name='odeSystem'/>
 
@@ -37,7 +37,7 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 
 
 
-The required attributes as well as the `<rightHandSide>{:dn}` child of the `<odeSystem>{:dn}` component for a single differential equation are retrieved from user input. A `<function>{:dn}` is then defined by accessing the `numericalSolution` property of the named `<odeSystem>{:dn}` component. The solution can be graphed and evaluated in this manner using typical function evaluation techniques (i.e. by using either the `$$functionName(input)` evaluation reference or the `<evaluate>{:dn}` component.) 
+The attributes and the `<rightHandSide>{:dn}` child of the `<odeSystem>{:dn}` component for a single differential equation are retrieved from user input. A `<function>{:dn}` is then defined by accessing the `numericalSolution` property of the named `<odeSystem>{:dn}` component. The solution can be graphed and evaluated in this manner using typical function evaluation techniques (i.e. by using either the `$$functionName(input)` evaluation reference or the `<evaluate>{:dn}` component.) 
 
 
 
@@ -59,8 +59,17 @@ The required attributes as well as the `<rightHandSide>{:dn}` child of the `<ode
   <rightHandSide>v</rightHandSide>
   <rightHandSide>-$kOverM x</rightHandSide>
 </odeSystem>
-<p><answer><label><m>x($t) = </m></label>$$springMass.numericalSolutions[1]($t)</answer></p>
+<p><answer name="position" allowedErrorInNumbers="0.001"><label><m>x($t) = </m></label>$$springMass.numericalSolutions[1]($t)</answer></p>
 <solution>$$springMass.numericalSolutions[1]($t) <m>\text{ft}</m></solution>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: position, value: "-0.25", expect: {} }
+    - { do: submit, name: position, expect: { references: [{ ref: $position.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: position, value: "-0.3", expect: {} }
+    - { do: submit, name: position, expect: { references: [{ ref: $position.creditAchieved, value: 0 }] } }
 ```
 
 
@@ -68,7 +77,8 @@ The required attributes as well as the `<rightHandSide>{:dn}` child of the `<ode
 A linear spring-mass system is modeled as a `<odeSystem>{:dn}` with two `<rightHandSide>{:dn}` children. 
 The problem is customizable via math inputs embedded in the problem statement. Note that, given the numerical 
 nature of the solution process for the `<odeSystem>{:dn}` component, an error allowance must be provided 
-in the `<answer>{:dn}` component using the `allowedErrorInNumbers` attribute.
+in the `<answer>{:dn}` component using the `allowedErrorInNumbers` attribute. Without it, an exact answer may 
+not match the computed one.
 
 
 
@@ -84,8 +94,8 @@ in the `<answer>{:dn}` component using the `allowedErrorInNumbers` attribute.
   <rightHandSide>-20 sin(theta)</rightHandSide> 
 </odeSystem></p>
 
-  <function extend="$pendulum.numericalSolution1" name="thetaFn" />
-  <function extend="$pendulum.numericalSolution2" name="omegaFn" />
+  <function extend="$pendulum.numericalSolutions[1]" name="thetaFn" />
+  <function extend="$pendulum.numericalSolutions[2]" name="omegaFn" />
 
 <p>Explore the state of the pendulum</p>
 <slider name="t" from="0" to="10" step="0.1"><label>t</label></slider>
@@ -118,7 +128,7 @@ Making the substitution $\frac{d^2 \theta}{d t^2} = \frac{d \omega}{d t}$ result
 
 
 The right-hand side of these two equations are entered into the `<odeSystem>{:dn}` component as `<rightHandSide>{:dn}` children. 
-The order of the children should match the order of the independent variables listed in the `variables` attribute 
+The order of the children should match the order of the dependent variables listed in the `variables` attribute 
 of the `<odeSystem>{:dn}` component definition. In this example, we have `variables="theta omega"`, so the right-hand 
 side equation for $\frac{d \theta}{d t}$ is listed as the first child, and the right-hand side for $\frac{d \omega}{d t}$ is 
 listed as the second child.
@@ -137,8 +147,8 @@ listed as the second child.
 </odeSystem>
 
 <setup>
-  <function extend="$pendulum.numericalSolution1" name="thetaFn" />
-  <function extend="$pendulum.numericalSolution2" name="omegaFn" />
+  <function extend="$pendulum.numericalSolutions[1]" name="thetaFn" />
+  <function extend="$pendulum.numericalSolutions[2]" name="omegaFn" />
 </setup>
 
 <p>State of the pendulum</p>
@@ -184,8 +194,8 @@ Refer to the previous example for the setup of the `<odeSystem>{:dn}` component 
 </odeSystem>
 
 <setup>
-  <function extend="$pendulum.numericalSolution1" name="thetaFn" />
-  <function extend="$pendulum.numericalSolution2" name="omegaFn" />
+  <function extend="$pendulum.numericalSolutions[1]" name="thetaFn" />
+  <function extend="$pendulum.numericalSolutions[2]" name="omegaFn" />
 </setup>
 
 <p>State of the pendulum</p>
@@ -223,7 +233,7 @@ Refer to the previous example for the setup of the `<odeSystem>{:dn}` component 
 
 
 
-Refer to the example titled "A simple pendulum ODE system" for the setup of the `<odeSystem>{:dn}` component for this problem. In this example, the time parameter defined by the `<number>{:dn}` `t` is animated with the `<animateFromSequence/>{:dn}` component, which in turn animates $\theta(t)$ and $\omega(t)$. The nullcline of the phase plane is then graphed as a parametric `<curve>{:dn}` with the horizontal coordinate given by the numerical solution for $\theta(t)$ and the vertical coordinate given by the numerical solution for $\omega(t)$.
+Refer to the example titled "A simple pendulum ODE system" for the setup of the `<odeSystem>{:dn}` component for this problem. In this example, the time parameter defined by the `<number>{:dn}` `t` is animated with the `<animateFromSequence/>{:dn}` component, which in turn animates $\theta(t)$ and $\omega(t)$. The trajectory in the phase plane is then graphed as a parametric `<curve>{:dn}` with the horizontal coordinate given by the numerical solution for $\theta(t)$ and the vertical coordinate given by the numerical solution for $\omega(t)$.
 
 
 
@@ -346,9 +356,8 @@ The default initial value for the independent variable is $0$. To employ a diffe
 <p><mathInput name="maxIter" prefill="1000"><label>maxIterations</label></mathInput>
   <em>(default = <m>1000</m>)</em>
 </p>
-<p><slider name="chunkSize" initialValue="10" from="1" to="100"><label>chunkSize</label></slider> 
-  <em>(default = <m>10</m>)</em>
-</p>
+<slider name="chunkSize" initialValue="10" from="1" to="100"><label>chunkSize</label></slider>
+<p><em>(default <c>chunkSize</c> = <m>10</m>)</em></p>
 <odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
   <rightHandSide>x</rightHandSide>
 </odeSystem>
@@ -377,7 +386,7 @@ The solution to an ODE is calculated numerically in batches of the size given by
 
 
 ```doenet-editor-horiz
-<p>To successfully integrate to <m>t=20</m>, you must decrease the tolerance below 0.000001 (alternatively, decrease <attr>chunkSize</attr> or increase <attr>maxIterations</attr>).</p>
+<p>To successfully integrate to <m>t=20</m>, you must increase the tolerance above 0.000001 (alternatively, decrease <attr>chunkSize</attr> or increase <attr>maxIterations</attr>).</p>
 <p><mathInput name="t" prefill="10"><label>t</label></mathInput></p>
 <p>
   <mathInput name="tol" parseScientificNotation prefill="1E-6"><label>tolerance</label></mathInput>
@@ -478,7 +487,7 @@ The `maxIterations` attribute is the maximum number of iterations the solution a
 
 
 
-Use the `hideInitialCondition` attribute to suppress rendering of the required initial condition specification below the differential equations.
+Use the `hideInitialCondition` attribute to suppress rendering of the initial conditions below the differential equations.
 
 
 
@@ -502,7 +511,7 @@ Use the `hideInitialCondition` attribute to suppress rendering of the required i
 
 
 
-The `initialConditions` attribute is required for the `<odeSystem>{:dn}` component. Initial conditions for each dependent variable should be listed in the attribute in the same order that the associated equations appear as `<rightHandSide>{:dn}` children in the `<odeSystem>{:dn}` block.
+The `initialConditions` attribute gives the initial value of each dependent variable, $0$ where none is written. Initial conditions should be listed in the attribute in the same order that the associated equations appear as `<rightHandSide>{:dn}` children in the `<odeSystem>{:dn}` block.
 
 
 
@@ -524,7 +533,7 @@ The `initialConditions` attribute is required for the `<odeSystem>{:dn}` compone
 
 
 
-The `variables` attribute is required for the `<odeSystem>{:dn}` component. Each dependent variable should be listed in the `variables` attribute in the same order that the associated equations appear as `<rightHandSide>{:dn}` children in the `<odeSystem>{:dn}` block.
+The `variables` attribute names the dependent variables. Without it they are $x$, $y$ and $z$ for up to three equations, and $x_1$, $x_2$ and so on for more. Each dependent variable should be listed in the `variables` attribute in the same order that the associated equations appear as `<rightHandSide>{:dn}` children in the `<odeSystem>{:dn}` block.
 
 
 

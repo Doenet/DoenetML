@@ -19,8 +19,8 @@ solution's curve passes through.
 
 **Statement.** An `<odeSystem>` shows a row `dx/dt = …` for each `<rightHandSide>` in it, in order,
 then a row `x(0) = …` for each initial condition. Its `latex` is that, and a reference to it shows
-it. A right-hand side follows what it reads, and is simplified only as its own `simplify` says. With `hideInitialCondition` the
-initial conditions aren't shown.
+it. A right-hand side follows what it reads, and is simplified only as its own `simplify` says. With
+`hideInitialCondition` the initial conditions aren't shown.
 
 ```yaml case
 principle: VALUES-1.1
@@ -76,6 +76,35 @@ expect:
 steps:
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: n, shows: "\\frac{dx}{dt} &= x\\notag" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: n, shows: "\\frac{dx}{dt} &= x\\notag\\\\x(0) &= 1\\notag" }] } }
+```
+
+### odeSystem.no-equation: with no `<rightHandSide>` it shows nothing, with a warning
+
+**Statement.** An `<odeSystem>` with no `<rightHandSide>` has no equation to show or to solve: it shows
+nothing, with a warning at the tag (DIAGNOSTICS-2.1).
+
+```yaml case
+principle: DIAGNOSTICS-2.1
+name: one with nothing in it, and one with its attributes alone
+doenetML: a<odeSystem/>b<odeSystem variables="x" initialConditions="1"/>c
+expect:
+    shows: abc
+    diagnostics:
+        - { level: warning, marks: <odeSystem/> }
+        - { level: warning, marks: '<odeSystem variables="x" initialConditions="1"/>' }
+expectedFailures:
+    js:
+        ref: "#5592"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<odeSystem/>"'
+            - 'after the load: no warning at "<odeSystem variables=\"x\" initialConditions=\"1\"/>"'
+    cells:
+        ref: "#5592"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<odeSystem/>"'
+            - 'after the load: no warning at "<odeSystem variables=\"x\" initialConditions=\"1\"/>"'
 ```
 
 ### odeSystem.variables: `variables` and `independentVariable` name its variables
@@ -157,10 +186,10 @@ expectedFailures:
 **Statement.** An entry of `variables`, or an `independentVariable`, that isn't a symbol is an error
 at the attribute, which is read as not written (DIAGNOSTICS-2.8), as a function's is
 (function.variables). Two variables with one name, or one with the independent variable's, make the
-equations ambiguous: as written, a warning at `variables` (DIAGNOSTICS-2.4). Where the names can change, there is an info
-at the attribute at load (DIAGNOSTICS-2.9). While a name isn't a symbol, or is used twice, the system
-shows the names as they are, and its solution is known at the start alone, where it is the initial
-condition.
+equations ambiguous: as written, a warning at `variables` (DIAGNOSTICS-2.4). Where the names can
+change, there is an info at the attribute at load (DIAGNOSTICS-2.9). While a name isn't a symbol, or
+is used twice, the system shows the names as they are, and its solution is known at the start alone,
+where it is the initial condition.
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
@@ -533,9 +562,12 @@ expectedFailures:
 **Statement.** A solution is computed from the start on, in stretches of the independent variable
 `chunkSize` long, 10 unless written, each to within `tolerance`, a relative error, 0.000001 unless
 written, in at most `maxIterations` steps, 1000 unless written. Where a stretch would take more
-steps the solution ends: past there it is `NaN`, as it is before the start. More iterations, shorter
-stretches or a larger tolerance take it further. One of the three that isn't a number is an error at
-it, read as not written (DIAGNOSTICS-2.8).
+steps the solution ends: past there it is `NaN`, as it is before the start. Where it can't be
+computed because something it is computed from is blank (a right-hand side, an initial condition, a
+variable, the start, `maxIterations` or `chunkSize`), it is a blank past the start, not `NaN`
+(VALUES-2.3), and with a blank start everywhere. A blank `tolerance` is read as not written
+(DIAGNOSTICS-2.8). More iterations, shorter stretches or a larger tolerance take it further. One of
+the three that isn't a number is an error at it, read as not written (DIAGNOSTICS-2.8).
 
 ```yaml case
 principle: VALUES-2.3
@@ -675,6 +707,142 @@ expectedFailures:
         reason: "no error"
         fails:
             - 'after the load: no error at "tolerance=\"x\""'
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a blank parameter or initial condition gives a blank, and a symbol NaN
+doenetML: |
+    <mathInput name="a"/><mathInput name="ic" prefill="1"/>
+    <odeSystem name="ode" initialConditions="$ic"><rightHandSide>$a x</rightHandSide></odeSystem>
+    <p name="p">$$(ode.numericalSolution)(0) $$(ode.numericalSolution)(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "1 ＿" }]
+steps:
+    - { do: typeMath, name: a, value: "1", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
+    - { do: typeMath, name: a, value: "q", expect: { showsOf: [{ name: p, shows: "1 NaN" }] } }
+    - { do: typeMath, name: a, value: "1", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
+    - { do: typeMath, name: ic, value: "", expect: { showsOf: [{ name: p, shows: "＿ ＿" }] } }
+    - { do: typeMath, name: ic, value: "1", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
+expectedFailures:
+    js:
+        ref: "#5590"
+        reason: "it is NaN while what it is computed from is blank"
+        fails:
+            - "after the load: p shows"
+            - "after step 4 (typeMath): p shows"
+    cells:
+        ref: "#5590"
+        reason: "it is NaN while what it is computed from is blank"
+        fails:
+            - "after the load: p shows"
+            - "after step 4 (typeMath): p shows"
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a blank variable gives a blank, and one that can't be a variable NaN
+doenetML: |
+    <mathInput name="v" prefill="x"/><mathInput name="iv" prefill="t"/>
+    <odeSystem name="ode" initialConditions="1" variables="$v" independentVariable="$iv"><rightHandSide>$v</rightHandSide></odeSystem>
+    <p name="p">$$(ode.numericalSolution)(0) $$(ode.numericalSolution)(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "1 2.72" }]
+    diagnostics: [{ level: info, marks: 'variables="$v"' }, { level: info, marks: 'independentVariable="$iv"' }]
+steps:
+    - { do: typeMath, name: v, value: "", expect: { showsOf: [{ name: p, shows: "1 ＿" }] } }
+    - { do: typeMath, name: v, value: "1", expect: { showsOf: [{ name: p, shows: "1 NaN" }] } }
+    - { do: typeMath, name: v, value: "x", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
+    - { do: typeMath, name: iv, value: "", expect: { showsOf: [{ name: p, shows: "1 ＿" }] } }
+    - { do: typeMath, name: iv, value: "1", expect: { showsOf: [{ name: p, shows: "1 NaN" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5590"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        fails:
+            - 'after the load: no info at "variables=\"$v\""'
+            - 'after the load: no info at "independentVariable=\"$iv\""'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): no info at "independentVariable=\"$iv\""'
+            - 'after step 2 (typeMath): no info at "independentVariable=\"$iv\""'
+            - 'after step 3 (typeMath): no info at "variables=\"$v\""'
+            - 'after step 3 (typeMath): no info at "independentVariable=\"$iv\""'
+            - "after step 4 (typeMath): p shows"
+            - 'after step 4 (typeMath): no info at "variables=\"$v\""'
+            - 'after step 5 (typeMath): no info at "variables=\"$v\""'
+    cells:
+        ref: "#5180, #5590"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        fails:
+            - 'no info at "variables=\"$v\""'
+            - 'no info at "independentVariable=\"$iv\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 4 (typeMath): p shows"
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a blank start or maxIterations gives a blank, and a blank tolerance is read as not written
+doenetML: |
+    <mathInput name="t0" prefill="0"/><mathInput name="mi" prefill="1000"/><mathInput name="tol" prefill="0.000001"/>
+    <odeSystem name="ode" initialConditions="1" initialIndependentVariableValue="$t0" maxIterations="$mi" tolerance="$tol"><rightHandSide>x</rightHandSide></odeSystem>
+    <p name="p">$$(ode.numericalSolution)(0) $$(ode.numericalSolution)(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "1 2.72" }]
+    diagnostics: [{ level: info, marks: 'initialIndependentVariableValue="$t0"' }, { level: info, marks: 'maxIterations="$mi"' }, { level: info, marks: 'tolerance="$tol"' }]
+steps:
+    - { do: typeMath, name: t0, value: "", expect: { showsOf: [{ name: p, shows: "＿ ＿" }] } }
+    - { do: typeMath, name: t0, value: "0", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
+    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "1 ＿" }] } }
+    - { do: typeMath, name: mi, value: "1000", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
+    - { do: typeMath, name: tol, value: "", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5590"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        fails:
+            - 'no info at "initialIndependentVariableValue=\"$t0\""'
+            - 'no info at "maxIterations=\"$mi\""'
+            - 'no info at "tolerance=\"$tol\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+    cells:
+        ref: "#5180, #5590"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        fails:
+            - 'no info at "initialIndependentVariableValue=\"$t0\""'
+            - 'no info at "maxIterations=\"$mi\""'
+            - 'no info at "tolerance=\"$tol\""'
+            - "after step 1 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a blank chunkSize gives a blank
+doenetML: |
+    <mathInput name="cs" prefill="10"/>
+    <odeSystem name="ode" initialConditions="1" chunkSize="$cs"><rightHandSide>x</rightHandSide></odeSystem>
+    <p name="p">$$(ode.numericalSolution)(0) $$(ode.numericalSolution)(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "1 2.72" }]
+    diagnostics: [{ level: info, marks: 'chunkSize="$cs"' }]
+steps:
+    - { do: typeMath, name: cs, value: "", expect: { showsOf: [{ name: p, shows: "1 ＿" }] } }
+    - { do: typeMath, name: cs, value: "5", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5571"
+        reason: "no info at load where a reader could cause it; the core refuses the change"
+        fails:
+            - 'after the load: no info at "chunkSize=\"$cs\""'
+            - 'after step 1 (typeMath): Error: The core refused the action "updateValue": workspace.calculatedNumericSolutions[chunk] is not a function'
+    cells:
+        ref: "#5180, #5590"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
+        fails:
+            - 'no info at "chunkSize=\"$cs\""'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ## Properties

@@ -15,12 +15,12 @@ upright text, `\text{Cl}`; a reference check is a reference's exact `value`.
 
 ### atom.element: `symbol` or `atomicNumber` names the element
 
-**Statement.** An `<atom>` is the element whose chemical symbol is `symbol`, written in any case, or
-whose atomic number is `atomicNumber`. The attribute follows what it reads: an atom whose `symbol`
-is a text input's value, or whose `atomicNumber` is a math input's, is another element when the
-reader enters another. An `atomicNumber` that isn't whole is rounded, as every attribute that takes
-an integer is (ATTRIBUTES-1.1). With both written, `symbol` names the element, and `atomicNumber` is
-ignored, with a warning at it (DIAGNOSTICS-2.8).
+**Statement.** An `<atom>` is the element whose chemical symbol is `symbol`, written in any case,
+with any spaces around it ignored, or whose atomic number is `atomicNumber`. The attribute follows
+what it reads: an atom whose `symbol` is a text input's value, or whose `atomicNumber` is a math
+input's, is another element when the reader enters another. An `atomicNumber` that isn't whole is
+rounded, as every attribute that takes an integer is (ATTRIBUTES-1.1). With both written, `symbol`
+names the element, and `atomicNumber` is ignored, with a warning at it (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: by symbol, in any case, and by atomic number
@@ -39,6 +39,31 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "Hydrogen H | Oganesson 118" }
+```
+
+```yaml case
+name: spaces around a symbol, written or typed, are ignored
+doenetML: |
+    <textInput name="ti" prefill="Au "/>
+    <p name="p"><atom symbol=" Cl "/> <atom name="a" symbol="$ti"/> $a.symbol</p>
+expect:
+    showsOf: [{ name: p, shows: "\\text{Cl} \\text{Au} Au" }]
+    diagnostics: [{ level: info, marks: 'symbol="$ti"' }]
+steps:
+    - { do: typeText, name: ti, value: " he", expect: { showsOf: [{ name: p, shows: "\\text{Cl} \\text{He} He" }] } }
+expectedFailures:
+    js:
+        ref: "#5586, #3949"
+        reason: "a symbol with spaces around it names no element; no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "symbol=\"$ti\""'
+            - "after step 1 (typeText): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "symbol=\"$ti\""'
 ```
 
 ```yaml case
@@ -141,10 +166,10 @@ expectedFailures:
 **Statement.** An `<atom>` with neither `symbol` nor `atomicNumber` is an error at the tag, as every
 tag without an attribute it can't work without is (DIAGNOSTICS-2.1), and one whose `symbol` or
 `atomicNumber`, as written, names no element (`symbol="Xx"`, `atomicNumber="0"`) is an error at the
-attribute (DIAGNOSTICS-2.8). Where the value can change, there is an info at the attribute at load
-(DIAGNOSTICS-2.9); while it names no element the atom shows `[Invalid Chemical Symbol]`, its `text`
-and `latex` say the same, and its other properties are blanks (VALUES-1.2), as is a math or a text
-made from it.
+attribute (DIAGNOSTICS-2.8). With no element named, its error box is all that is shown for it. Where
+the value can change, there is an info at the attribute at load (DIAGNOSTICS-2.9); while it names no
+element the atom shows `[Invalid Chemical Symbol]`, its `text` and `latex` say the same, and its
+other properties are blanks (VALUES-1.2), as is a math or a text made from it.
 
 ```yaml case
 name: an atom with no attribute is an error at the tag, and its name is a blank
@@ -198,6 +223,30 @@ expectedFailures:
             - 'after the load: no error at "atomicNumber=\"0\""'
             - 'after the load: no error at "atomicNumber=\"119\""'
             - 'after the load: no error at "atomicNumber=\"x\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-1.2
+name: one in error shows its error box alone
+doenetML: <p name="p">a <atom/> b <atom symbol="Xx"/> c</p>
+expect:
+    showsOf: [{ name: p, shows: "a ⟦⟧ b ⟦⟧ c" }]
+    diagnostics: [{ level: error, marks: <atom/> }, { level: error, marks: 'symbol="Xx"' }]
+expectedFailures:
+    js:
+        ref: "#5521"
+        reason: "it has no error, and says it is invalid"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<atom/>"'
+            - 'after the load: no error at "symbol=\"Xx\""'
+    cells:
+        ref: "#5521"
+        reason: "it has no error, and says it is invalid"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<atom/>"'
+            - 'after the load: no error at "symbol=\"Xx\""'
 ```
 
 ```yaml case
