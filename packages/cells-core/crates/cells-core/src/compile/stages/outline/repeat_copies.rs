@@ -721,25 +721,7 @@ impl Outlining<'_> {
                 "valueName",
                 "indexName",
             ];
-            if let Some(attribute) = d
-                .attrs(own)
-                .map(|a| d.attr_name(a))
-                .find(|n| DECIDING.iter().any(|k| k.eq_ignore_ascii_case(n)))
-            {
-                return Err(Error::ExtendAttributeChangesContent {
-                    attribute: attribute.to_string(),
-                    referent,
-                    tag,
-                    source_is_list: None,
-                });
-            }
-            if d.children(own).iter().any(|&k| match d.kind(k) {
-                NodeKind::Text => !d.str(k).trim().is_empty(),
-                NodeKind::Other => false,
-                _ => true,
-            }) {
-                return Err(Error::ExtendChildrenChangeContent { referent, tag });
-            }
+            extend_changes_content(d, own, DECIDING, referent, tag)?;
         }
         let source = self.source_node(rt, re);
         // A copy inside what it copies would rebuild itself without end.
@@ -1026,4 +1008,90 @@ impl Outlining<'_> {
         }));
         self.link_body(&at, sub, ob, "(the repeat's iteration)", seed);
     }
+}
+
+/// The errors of an extend `own` written as the tag of what it names
+/// (REFERENCES-1.9): each attribute of `deciding` written on it, and
+/// content of its own, an error of its own, the element boxed once
+/// (DIAGNOSTICS-2.3, #4987); and a reference in that content to a name a
+/// written `valueName` or `indexName` would give, which names nothing
+/// (DIAGNOSTICS-2.7).
+pub(super) fn extend_changes_content(
+    d: &crate::dast::Dast,
+    own: NodeId,
+    deciding: &[&str],
+    referent: String,
+    tag: String,
+) -> Result<()> {
+    let mut errors: Vec<Error> = d
+        .attrs(own)
+        .map(|a| d.attr_name(a))
+        .filter(|n| deciding.iter().any(|k| k.eq_ignore_ascii_case(n)))
+        .map(|attribute| Error::ExtendAttributeChangesContent {
+            attribute: attribute.to_string(),
+            referent: referent.clone(),
+            tag: tag.clone(),
+            source_is_list: None,
+        })
+        .collect();
+    let content = d.children(own).iter().any(|&k| match d.kind(k) {
+        NodeKind::Text => !d.str(k).trim().is_empty(),
+        NodeKind::Other => false,
+        _ => true,
+    });
+    if content {
+        // The names a written valueName or indexName would give: no
+        // other element has them.
+        let given: Vec<String> = ["valueName", "indexName"]
+            .iter()
+            .filter_map(|k| d.attr_peek(own, k))
+            .flat_map(|a| d.attr_children(a).to_vec())
+            .filter(|&k| d.kind(k) == NodeKind::Text)
+            .map(|k| d.str(k).trim().to_string())
+            .filter(|n| !n.is_empty() && !names_an_element(d, n))
+            .collect();
+        let mut marks = Vec::new();
+        let mut stack: Vec<NodeId> = d.children(own).to_vec();
+        while let Some(k) = stack.pop() {
+            match d.kind(k) {
+                NodeKind::Macro => {
+                    if let Some(&first) = d.macro_path(k).first()
+                        && given.iter().any(|g| g == d.strings.get(first))
+                    {
+                        marks.push(k);
+                    }
+                }
+                NodeKind::Element => {
+                    stack.extend(d.children(k).iter().copied());
+                    for a in d.attrs(k) {
+                        stack.extend(d.attr_children(a).iter().copied());
+                    }
+                }
+                _ => {}
+            }
+        }
+        marks.order();
+        errors.extend(marks.into_iter().map(|m| Error::AtNode {
+            mark: m,
+            error: Box::new(Error::UnknownName(d.macro_display(m))),
+        }));
+        errors.push(Error::ExtendChildrenChangeContent { referent, tag });
+    }
+    match errors.len() {
+        0 => Ok(()),
+        1 => Err(errors.pop().expect("one")),
+        _ => Err(Error::Several(errors)),
+    }
+}
+
+/// Whether some element is named `name`.
+fn names_an_element(d: &crate::dast::Dast, name: &str) -> bool {
+    (0..d.len() as u32).map(NodeId::new).any(|n| {
+        d.kind(n) == NodeKind::Element
+            && d.attr_peek(n, "name").is_some_and(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .any(|&k| d.kind(k) == NodeKind::Text && d.str(k).trim() == name)
+            })
+    })
 }

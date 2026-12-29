@@ -2012,26 +2012,7 @@ impl Outlining<'_> {
         };
         let referent = format!("${}", self.ar.ref_display(d, p));
         let tag = d.str(own).to_string();
-        if let Some(attribute) = d
-            .attrs(own)
-            .map(|a| d.attr_name(a))
-            .find(|n| deciding.iter().any(|k| k.eq_ignore_ascii_case(n)))
-        {
-            return Err(Error::ExtendAttributeChangesContent {
-                attribute: attribute.to_string(),
-                referent,
-                tag,
-                source_is_list: None,
-            });
-        }
-        if d.children(own).iter().any(|&k| match d.kind(k) {
-            NodeKind::Text => !d.str(k).trim().is_empty(),
-            NodeKind::Other => false,
-            _ => true,
-        }) {
-            return Err(Error::ExtendChildrenChangeContent { referent, tag });
-        }
-        Ok(())
+        super::repeat_copies::extend_changes_content(d, own, deciding, referent, tag)
     }
 
     /// The branches of choice `own`, rebuilt from choice `src`, which

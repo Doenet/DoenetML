@@ -1144,7 +1144,12 @@ fn plan_and_check<T>(
                 && node.is_some()
             {
                 for e in list {
-                    errors.push(Diagnostic::error(node, e));
+                    match e {
+                        Error::AtNode { mark, error } => {
+                            errors.push(Diagnostic::error(Some(*mark), error));
+                        }
+                        e => errors.push(Diagnostic::error(node, e)),
+                    }
                 }
                 continue;
             }

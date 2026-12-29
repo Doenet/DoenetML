@@ -4454,13 +4454,6 @@ expect:
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>b</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
         - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [numSamples, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<sampleRandomNumbers extend="$s" numSamples="3" mean="5"/>', quotes: [mean, "$s"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4987, #4985"
-        reason: "only the repeat's first problem is reported, and the sampler takes its attributes"
-        fails:
-            - 'after the load: no error at "<repeat extend=\"$r\" for=\"3\" valueName=\"w\"><text>b</text></repeat>"'
-            - 'after the load: no error at "<sampleRandomNumbers extend=\"$s\" numSamples=\"3\" mean=\"5\"/>"'
 ```
 
 ```yaml case
@@ -4475,13 +4468,6 @@ expect:
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [for, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: [valueName, "$r"], code: doenet-e0056 }
         - { level: error, marks: '<repeat extend="$r" for="3" valueName="w"><text>$w</text></repeat>', quotes: ["$r"], code: doenet-e0057 }
-expectedFailures:
-    cells:
-        ref: "#4987"
-        reason: "only the first problem is reported"
-        fails:
-            - 'after the load: no error at "$w"'
-            - 'after the load: no error at "<repeat extend=\"$r\" for=\"3\" valueName=\"w\"><text>$w</text></repeat>"'
 ```
 
 ```yaml case
@@ -4551,12 +4537,6 @@ expect:
         - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [withReplacement, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<select extend="$s" withReplacement="$b" numToSelect="$n"/>', quotes: [numToSelect, "$s"], code: doenet-e0056 }
         - { level: error, marks: '<conditionalContent extend="$c" condition="$b"/>', quotes: [condition, "$c"], code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#4987"
-        reason: "only the first attribute is reported"
-        fails:
-            - 'after the load: no error at "<select extend=\"$s\" withReplacement=\"$b\" numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case

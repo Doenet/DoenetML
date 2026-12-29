@@ -1610,6 +1610,9 @@ impl<'a> Planning<'a> {
         // As the tag declares it: one that follows a value may be of a
         // type that reads it otherwise (a repeat).
         let of_tag = ComponentType::from_tag(d.str(row.node));
+        // Each is an error of its own, the element boxed once
+        // (DIAGNOSTICS-2.3, #4987).
+        let mut errors = Vec::new();
         for a in d.attrs(row.node) {
             let n = d.attr_name(a);
             let declares = |ty: ComponentType| {
@@ -1621,7 +1624,7 @@ impl<'a> Planning<'a> {
             let read_as_written = crate::components::read_as_written(d.str(row.node), n);
             if (declares(ty) || of_tag.is_some_and(declares) || read_as_written) && !among(LOOKS, n)
             {
-                return Err(Error::ExtendAttributeChangesContent {
+                errors.push(Error::ExtendAttributeChangesContent {
                     attribute: n.to_string(),
                     referent: format!("${}", d.macro_written(m)),
                     tag: d.str(row.node).to_string(),
@@ -1629,7 +1632,11 @@ impl<'a> Planning<'a> {
                 });
             }
         }
-        Ok(())
+        match errors.len() {
+            0 => Ok(()),
+            1 => Err(errors.pop().expect("one")),
+            _ => Err(Error::Several(errors)),
+        }
     }
 
     /// An `extend` written in the source, of a type whose value is made

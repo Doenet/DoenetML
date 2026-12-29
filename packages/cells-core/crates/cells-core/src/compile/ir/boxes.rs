@@ -124,7 +124,7 @@ impl<'a> Boxes<'a> {
                 self.marked.insert(*mark);
             }
             // Several, each where it is written (DIAGNOSTICS-2.3).
-            Error::Several(list) if list.iter().any(|e| matches!(e, Error::AtNode { .. })) => {
+            Error::Several(list) => {
                 for e in list {
                     match e {
                         Error::AtNode { mark, error } => {
