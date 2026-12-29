@@ -292,9 +292,10 @@ piece that holds a number no piece before it holds: its formula in the function'
 `if` and those numbers: an inequality, `x = 2` for a single number, several joined by `or`. Pieces
 with one formula share a line, where the first of them is, their numbers joined where they meet. The
 last line is `otherwise` when it is a piece that holds every number, and the pieces with its formula
-share that line. When no piece before that one holds a number, its formula is shown alone. A piece
+share that line. A piece
 whose domain has a letter for an end has a line too (`if s < x < t`), though it holds no number
-(piecewiseFunction.pieces), unless a piece before it holds every number. The piecewiseFunction's own
+(piecewiseFunction.pieces), unless a piece before it holds every number. When no piece before the one that
+holds every number has a line, its formula is shown alone. The piecewiseFunction's own
 `domain` changes none of this. Its display settings are those its formulas and numbers are shown
 with (function.text), whatever its pieces write. A piece with no formula is
 function.piecewise-piece's.
@@ -392,6 +393,19 @@ expect:
         - { name: p, shows: '\begin{cases} x & \text{if } {s} < x < t\\ x^{2} & \text{if } 0 < x < 1\\ 5 & \text{otherwise} \end{cases}' }
         - { name: q, shows: "0.25 5" }
         - { name: r, shows: '\begin{cases} 5 & \text{if } 0 < x < 1\\ 6 & \text{otherwise} \end{cases}' }
+expectedFailures:
+    cells:
+        ref: "#5272"
+        reason: "the piece is left out"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a piece with letters before one that holds every number has its line, and the other is otherwise
+doenetML: <p name="p"><piecewiseFunction><function domain="(s,t)">x^2</function><function>x</function></piecewiseFunction></p>
+expect:
+    showsOf: [{ name: p, shows: '\begin{cases} x^{2} & \text{if } {s} < x < t\\ x & \text{otherwise} \end{cases}' }]
 expectedFailures:
     cells:
         ref: "#5272"
@@ -547,9 +561,9 @@ expectedFailures:
   the gap up to it too; with no other piece the first holds every number, the second none.
 - **`$f.formula`**: not stated. The JavaScript core gives a blank; the cells core its cases.
 - **How a piece whose domain has a letter for an end shares a line with others of its formula**: not
-  stated. The JavaScript core joins their numbers, unless a piece of another formula between them
-  could, with some value of a letter, hold a number of the later one; the cells core leaves out a
-  piece with a letter.
+  stated. The JavaScript core joins a piece with a letter only to the line just before it, and joins no
+  piece to a line that comes before a line with a letter; the cells core leaves out a piece with a
+  letter.
 - **Whether the piecewiseFunction's own `domain` should be written among its cases**: neither core
   writes it (piecewiseFunction.shown); #368 asks for it.
 - **The line of a piece that is a piecewiseFunction itself**: not stated. The JavaScript core shows

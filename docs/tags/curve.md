@@ -904,8 +904,8 @@ expectedFailures:
 **Statement.** With `extrapolateForward` a curve through points goes on past its last point, and
 with `extrapolateBackward` before its first, as far as the edge of its graph. It leaves the end
 point in the direction the curve has there (one whose control vector is (0,0) has none, as every
-point of a curve with `splineTension="0"`: see the open items): along a line where the curve doesn't
-bend there, else along a parabola that opens up or down, or to a side. `$c.extrapolateForwardMode`
+point of a curve with `splineTension="0"`: see the open items): along a line where the curve doesn't bend there, or where its
+direction there is level or upright, else along a parabola that opens up or down, or to a side. `$c.extrapolateForwardMode`
 and `$c.extrapolateBackwardMode` say which: `line`, `parabolaVertical` or `parabolaHorizontal`, and
 nothing where the curve isn't extrapolated.
 
@@ -993,13 +993,24 @@ expectedFailures:
             - "after a save and reload:"
 ```
 
+```yaml case
+name: an end that bends but is level or upright there goes on along a line
+doenetML: |
+    <graph><curve name="a" through="(-6,3) (-3,3) (0,0) (3,3)" extrapolateBackward/><curve name="b" through="(0,0) (0,3) (2,5)" extrapolateBackward/></graph>
+    <p name="p">$a.extrapolateBackwardMode $b.extrapolateBackwardMode</p>
+expect:
+    renders: { a: { passesThrough: [[-9, 3]] }, b: { passesThrough: [[0, -9]] } }
+    showsOf: [{ name: p, shows: "line line" }]
+```
+
 ### curve.drag-point: a reader drags a curve by its points, and what each is written with moves
 
 **Statement.** A curve through points has a handle on each, which a reader drags alone. The point goes
 where what it is written with lets it: coordinates written as numbers change, a point it references
 moves, held by that point's constraints, and one computed from another point moves that one
 (INTERACTION-1.2). An extend of the curve is the same curve, so dragging either moves both. The other
-points stay. With `draggable="false"`, `fixed` or `fixLocation` no point of it is dragged.
+points stay, but those that read what moved. With `draggable="false"`,
+`fixed` or `fixLocation` it has no handles: no point of it is dragged, and no control.
 
 ```yaml case
 principle: [INTERACTION-1.2, REFERENCES-1.5]
@@ -1444,9 +1455,9 @@ expectedFailures:
 **Statement.** `direction` on a `<controlVectors>` is `symmetric`, when not written: its one vector,
 and the opposite on the other side. With `both` it holds two vectors, the one toward the previous
 point, then the one toward the next. With `previous` or `next` its one vector is for that side
-alone, and with `none` it gives none. A side not given is the curve's own, toward the neighbor on
-that side; what it is at an end of the curve, with no neighbor there, isn't stated. A vector it
-isn't given is (1,1), a reader's to drag: the second of `both` with one, and each of a
+alone, and the other side's is toward the neighbor on that side; what it is at an end of the curve,
+with no neighbor there, isn't stated. With `none` it gives none, and the point keeps the curve's own
+(curve.spline). A vector it isn't given is (1,1), a reader's to drag: the second of `both` with one, and each of a
 `<controlVectors>` with none.
 
 ```yaml case
@@ -1576,10 +1587,12 @@ expect:
 ### curve.drag-control: a reader bends a curve by its controls' handles
 
 **Statement.** Dragging a control's handle changes that control vector and no point of the curve.
-The other control of a `symmetric` one stays its opposite, and the other of `both` stays as it is.
+The other control of a `symmetric` one stays its opposite, and the other of `both` stays as it is, unless it is computed from the one
+dragged.
 The change goes to what the vector is written with (INTERACTION-1.2), and one a `<controlVectors>`
-leaves unwritten is kept with the curve (curve.control-directions). A point dragged keeps its
-control vectors, so its control points move with it. An extend of the curve is the same curve.
+leaves unwritten is kept with the curve (curve.control-directions). A point dragged keeps the
+control vectors given for it, so those control points move with it; the curve's own are computed
+again (curve.spline). An extend of the curve is the same curve.
 
 ```yaml case
 principle: [INTERACTION-1.2, REFERENCES-1.5]
@@ -1924,13 +1937,27 @@ expectedFailures:
             - "after step 1 (drag): Error: a <_error> has no part"
 ```
 
+```yaml case
+principle: INTERACTION-2.2
+name: a point dragged changes the controls that are the curve's own, and a point placed at one of those doesn't move it
+doenetML: |
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)"/><point name="A" extend="$c.controlPoints[2][1]"/></graph>
+    <p name="p">$c.controlVectors[1][1] $c.controlVectors[2][1]</p>
+expect:
+    showsOf: [{ name: p, shows: "(-0.533, -0.533) (0.163, -0.59)" }]
+steps:
+    - { do: drag, name: A, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(-0.533, -0.533) (0.163, -0.59)" }] } }
+    - { do: drag, name: c, part: 2, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(0.267, 0.533) (0.577, 0.067)" }] } }
+```
+
 ### curve.control-points: a control point is reached by two indices, its through point's and its side's
 
 **Statement.** Each point a spline goes through has two control points, one on each side of it, so
 `$c.controlPoints[2][1]` is one of the second point's. One index alone names no point:
 `$c.controlPoints[2]` is an error at the reference (DIAGNOSTICS-2.7). Either index may be a value a
-reader sets, a blank where it names nothing. A point placed at a control point and dragged moves it,
-and so changes its control vector and not the point of the curve.
+reader sets, a blank where it names nothing. A point placed at a control point that is given
+(curve.controls) and dragged moves it, and so changes its control vector and not the point of the
+curve; at one that isn't given, the drag does nothing (INTERACTION-2.2).
 
 ```yaml case
 name: one index into controlPoints is an error, and two name a point
