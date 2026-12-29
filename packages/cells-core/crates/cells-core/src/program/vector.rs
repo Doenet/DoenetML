@@ -181,6 +181,16 @@ pub enum PairBy {
     /// and center): a request on one end alone keeps the other, the
     /// midpoint following (#3369).
     CornerMirror,
+    /// [`PairBy::Corner`] of a square, over a corner and its side twice
+    /// (`[px, py, s, s]`), where one size reads the other
+    /// (`height="$R.width"`, or both read `$l`): the width's write wins,
+    /// and the corner opposite the one asked stays (rectangle.drag,
+    /// #5285).
+    Square,
+    /// [`PairBy::Center`] of a square, over its center and its side
+    /// twice: as [`PairBy::Square`], the width's write wins and the
+    /// corner opposite the one asked stays (#5285).
+    SquareCenter,
 }
 
 /// Which of the two angles at a vertex a [`VecOp::AngleAt`] gives, as
@@ -2744,7 +2754,8 @@ impl VecOp {
                         | PairBy::Mirror
                         | PairBy::Points
                         | PairBy::Corner
-                        | PairBy::CornerMirror,
+                        | PairBy::CornerMirror
+                        | PairBy::Square,
                         false,
                     ) => p,
                     (PairBy::Back, true) => p,
@@ -3004,6 +3015,7 @@ impl VecOp {
                         | PairBy::Corner
                         | PairBy::Mirror
                         | PairBy::CornerMirror
+                        | PairBy::Square
                         | PairBy::Points,
                         false,
                     )
@@ -3765,6 +3777,38 @@ impl VecOp {
                 );
                 true
             }
+            VecOp::Pair {
+                by: by @ (PairBy::Square | PairBy::SquareCenter),
+                dim: 2,
+            } => {
+                // The width as the x axis asks it, the corner not asked
+                // kept; the y axis keeps its end not asked, the side
+                // following the width (#5285). Over the corner
+                // (`Square`) or the center (`SquareCenter`).
+                let asked =
+                    |k: usize| desired[k].is_some_and(|v| super::symbolic_handle(v).is_none());
+                let end = |k: usize| if asked(k) { want(k) } else { cur[k] };
+                let side = end(2) - end(0);
+                // The y axis's low end.
+                let low = match (asked(1), asked(3)) {
+                    (true, false) => cur[3] - side,
+                    (true, true) => want(1),
+                    (false, _) => cur[1],
+                };
+                let (x, y) = match by {
+                    PairBy::Square => (end(0), low),
+                    _ => ((end(0) + end(2)) / 2.0, low + side / 2.0),
+                };
+                if ![x, y, side].iter().all(|v| v.is_finite()) {
+                    return false;
+                }
+                for (i, v) in [(0, x), (1, y), (2, side)] {
+                    if v != inp[i] {
+                        out.write(inputs[i], v);
+                    }
+                }
+                true
+            }
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
                 let mut next = [0.0; 6];
@@ -3782,10 +3826,10 @@ impl VecOp {
                         PairBy::Offset => (a, if asked_b { b - a } else { q }),
                         PairBy::Back => (b, if asked_a { b - a } else { q }),
                         PairBy::Mirror => (a, if asked_b { (a + b) / 2.0 } else { q }),
-                        PairBy::Center => ((a + b) / 2.0, b - a),
+                        PairBy::Center | PairBy::SquareCenter => ((a + b) / 2.0, b - a),
                         PairBy::Points => (a, b),
                         // `want` of an end not asked is where it is.
-                        PairBy::Corner => (a, b - a),
+                        PairBy::Corner | PairBy::Square => (a, b - a),
                         PairBy::CornerMirror => (a, (a + b) / 2.0),
                     };
                     next[j] = np;
@@ -3994,7 +4038,7 @@ pub(crate) fn pair_math(
     let neg = |e: Expr| Expr::Neg(Box::new(e));
     let half = |e: Expr| Expr::Div(Box::new(e), Box::new(crate::sym::engine::number(2.0)));
     match by {
-        PairBy::Offset | PairBy::Corner => (p.clone(), Expr::Add(vec![p, q])),
+        PairBy::Offset | PairBy::Corner | PairBy::Square => (p.clone(), Expr::Add(vec![p, q])),
         PairBy::Back => (Expr::Add(vec![p.clone(), neg(q)]), p),
         PairBy::Mirror | PairBy::CornerMirror => (
             p.clone(),
@@ -4003,7 +4047,7 @@ pub(crate) fn pair_math(
                 neg(p),
             ]),
         ),
-        PairBy::Center => (
+        PairBy::Center | PairBy::SquareCenter => (
             Expr::Add(vec![p.clone(), neg(half(q.clone()))]),
             Expr::Add(vec![p, half(q)]),
         ),
@@ -4013,10 +4057,10 @@ pub(crate) fn pair_math(
 
 fn pair(by: PairBy, p: f64, q: f64) -> (f64, f64) {
     match by {
-        PairBy::Offset | PairBy::Corner => (p, p + q),
+        PairBy::Offset | PairBy::Corner | PairBy::Square => (p, p + q),
         PairBy::Back => (p - q, p),
         PairBy::Mirror | PairBy::CornerMirror => (p, 2.0 * q - p),
-        PairBy::Center => (p - q / 2.0, p + q / 2.0),
+        PairBy::Center | PairBy::SquareCenter => (p - q / 2.0, p + q / 2.0),
         PairBy::Points => (p, q),
     }
 }

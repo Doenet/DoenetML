@@ -2218,16 +2218,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0042 at "<function name=\"b\" through=\"(3,4) (3,4)\"/>"'
             - 'after the load: unexpected warning doenet-w0042 at "<function name=\"c\" minima=\"(1,2) (1,3)\"/>"'
             - 'after the load: unexpected warning doenet-w0042 at "$a"'
-    cells:
-        ref: "#5193, #5198"
-        reason: "NaN, or nothing for a global extremum, not a blank, with no warning"
-        fails:
-            - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: no warning at "through=\"(0,2) (3,4) (3,5)\""'
-            - 'after the load: no warning at "through=\"(3,4) (3,4)\""'
-            - 'after the load: no warning at "minima=\"(1,2) (1,3)\""'
-            - 'after the load: no warning at "<function name=\"d\" through=\"(3,4)\" maxima=\"(3,5)\"/>"'
 ```
 
 ```yaml case
@@ -2253,13 +2243,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no info at "through=\"$P $Q\""'
             - 'after the load: unexpected info doenet-w0042 at "<function name=\"f\" through=\"$P $Q\"/>"'
-            - 'after step 1 (drag): no info at "through=\"$P $Q\""'
-    cells:
-        ref: "#5193"
-        reason: "NaN, not a blank, with no info"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "through=\"$P $Q\""'
             - 'after step 1 (drag): no info at "through=\"$P $Q\""'
 ```
 
@@ -2303,18 +2286,6 @@ expectedFailures:
             - 'after step 2 (click): no info at "through=\"(3,4) ($n,5)\""'
             - 'after step 2 (click): unexpected info doenet-w0042 at "<function name=\"f\" through=\"(3,4) ($s,5)\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0042 at "<function name=\"h\" through=\"(3,4) ($n,5)\"/>"'
-    cells:
-        ref: "#5193"
-        reason: "NaN, not a blank, with no info"
-        fails:
-            - 'after the load: no info at "through=\"(3,4) ($s,5)\""'
-            - 'after the load: no info at "through=\"(3,4) ($n,5)\""'
-            - "after step 1 (slide): p shows"
-            - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
-            - 'after step 1 (slide): no info at "through=\"(3,4) ($n,5)\""'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): no info at "through=\"(3,4) ($s,5)\""'
-            - 'after step 2 (click): no info at "through=\"(3,4) ($n,5)\""'
 ```
 
 ```yaml case
@@ -2353,15 +2324,6 @@ expectedFailures:
             - 'after step 2 (drag): no info at "through=\"(3,2) $R\""'
             - 'after step 2 (drag): unexpected info doenet-w0042 at "<function name=\"f\" through=\"$P $Q\"/>"'
             - 'after step 2 (drag): unexpected info doenet-w0042 at "<function name=\"g\" through=\"(3,2) $R\"/>"'
-    cells:
-        ref: "#5193"
-        reason: "NaN, not a blank, with no info"
-        fails:
-            - 'after the load: no info at "through=\"(3,2) $R\""'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): no info at "through=\"(3,2) $R\""'
-            - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): no info at "through=\"(3,2) $R\""'
 ```
 
 ### function.extrema: `minima` and `maxima` are its local extrema, as points

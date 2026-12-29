@@ -1127,6 +1127,23 @@ already did this; its 18 markers wanted the info at load where either setting re
 **Status:** done (cells side). #5247 has 5 markers cleared and 1 narrowed to #5234. #3494 has
 17 cleared; its one combined marker in lists.md stays for its other issues.
 
+## 28. Functions and geometry: points at one x, the domain info, a square dragged by a corner (#5193, #5334, #5285)
+
+**Owner:** C5.
+
+- #5193: a function given two points at one x is a blank everywhere, with no extrema; its
+  derivative is a blank too. Written so for good, there is a warning at the attribute that holds
+  both, or at the `<function>` when they are in two attributes. There is an info, by
+  DIAGNOSTICS-2.9's table, where a reader can bring them together: a slider that can reach, a
+  number a button writes, a point held to a grid, or points at one x at load that a drag can part.
+- #5334: no cells work. The core gives the info. The cases need it added, which is a spec
+  edit.
+- #5285, decided on #3250 (item 10): for a square whose sizes read one value, the width's write
+  wins and the opposite corner stays (`PairBy::Square`).
+
+**Status:** #5193 and #5285 done: 5 and 6 markers cleared. #5334's 5 markers wait for the
+cases to add the info.
+
 ## 29. Geometry: missing points, held coordinates, degenerate shapes, cycle marks (C12)
 
 **Owner:** C12 (taken 2026-12-29), in this order:

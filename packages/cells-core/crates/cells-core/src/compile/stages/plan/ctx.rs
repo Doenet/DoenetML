@@ -4015,6 +4015,14 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The text attribute `name` holds as the element writes it, when it
     /// is text alone.
+    /// Attribute `name` as written, references and all (`$R.width`), in
+    /// [`Dast::source`](crate::dast::Dast::source)'s spelling.
+    pub(crate) fn written_attr_source(&self, name: &str) -> Option<String> {
+        let d = self.p.rd.dast;
+        let nodes = self.written_attr_nodes(name)?;
+        Some(d.source(&nodes))
+    }
+
     pub(crate) fn written_attr_text(&self, name: &str) -> Option<String> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -8015,6 +8023,23 @@ impl<'a> PlanCtx<'_, 'a> {
         self.info_at_attribute_of(node, attr, code, message, args);
     }
 
+    /// A warning about node `node`, at its attribute `attr` or the whole
+    /// of it with none: a member the element plans, as a curve plans its
+    /// functions (#5193).
+    pub(crate) fn warn_at_attribute_of(
+        &mut self,
+        node: NodeId,
+        attr: Option<&str>,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.attribute = attr.map(str::to_string);
+        self.p.ar.report(d);
+    }
+
     /// [`Self::info_at_attribute`] about node `node`'s attribute: a member
     /// the element plans, as a point plans its constraints (ADR 0080).
     pub(crate) fn info_at_attribute_of(
@@ -8228,6 +8253,80 @@ impl<'a> PlanCtx<'_, 'a> {
         match crate::components::inputs::slider::values_taken(ty, written) {
             Some(values) if values.iter().all(|&v| valid(v)) => None,
             _ => Some(input),
+        }
+    }
+
+    /// How a reader can set the `x` that reference `p` gives, a point named
+    /// whole (`whole`) or a coordinate (DIAGNOSTICS-2.9, #5193): exactly,
+    /// where it is typed, a slider's that can take a value `avoid` refuses,
+    /// a value a button writes, or a point held to a grid; by free drags
+    /// alone, a point written with coordinates, at its `x` at load; else
+    /// not at all, or not known.
+    pub(crate) fn reader_sets_x(
+        &mut self,
+        p: RefId,
+        whole: bool,
+        avoid: impl Fn(f64) -> bool,
+    ) -> crate::components::XSet {
+        use crate::components::XSet;
+        let Some(ty) = self.reference_type(p).ok().flatten() else {
+            return XSet::Unknown;
+        };
+        let rd = &self.p.rd;
+        let Some((t, e)) = rd.static_target(&self.p.ar, self.t, p) else {
+            return XSet::Unknown;
+        };
+        let node = rd.referent_row(t, e).node;
+        if node == NodeId::NONE {
+            return XSet::Unknown;
+        }
+        let d = rd.dast;
+        if whole {
+            if self.ref_kind(p) != Some(ValueKind::Point) {
+                return XSet::Unknown;
+            }
+            let held = d.children(node).iter().any(|&c| {
+                d.kind(c) == crate::dast::NodeKind::Element
+                    && matches!(d.str(c), "constrainToGrid" | "attractToGrid")
+            });
+            if held {
+                return XSet::Exact;
+            }
+            let kids = d.children(node).to_vec();
+            let text = self.literal_text(&kids).unwrap_or_default();
+            let x = text
+                .trim()
+                .strip_prefix('(')
+                .and_then(|t| t.split(',').next())
+                .and_then(|x| x.trim().parse::<f64>().ok());
+            return x.map_or(XSet::Unknown, XSet::Drag);
+        }
+        if ty.is_input() {
+            let source = Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)));
+            return match self.input_may_leave_invalid(&source, avoid) {
+                Some(_) => XSet::Exact,
+                None => XSet::Never,
+            };
+        }
+        // A value an action writes (`<updateValue target="$n">`): exactly,
+        // unless what it writes is a number `avoid` takes.
+        let shown = self.ref_shown(p);
+        let d = self.p.rd.dast;
+        let written = crate::dast::NodeId::below(d.len()).find_map(|n| {
+            (d.kind(n) == crate::dast::NodeKind::Element
+                && d.str(n) == "updateValue"
+                && d.attr_peek(n, "target")
+                    .is_some_and(|a| d.source(d.attr_children(a)).trim() == shown))
+            .then(|| {
+                d.attr_peek(n, "newValue")
+                    .and_then(|a| self.p.rd.attr_text(a))
+                    .and_then(|v| v.trim().parse::<f64>().ok())
+            })
+        });
+        match written {
+            Some(Some(v)) if avoid(v) => XSet::Never,
+            Some(_) => XSet::Exact,
+            None => XSet::Never,
         }
     }
 

@@ -186,12 +186,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             (Some(v), None) => {
                 let [px, py] = wiring.hidden_point_of(v, attr::vertices, 0);
                 let [w, h] = size(&mut wiring);
-                ([px, py, w, h], PairBy::Corner)
+                ([px, py, w, h], square(ctx))
             }
             (None, Some(c)) => {
                 let [cx, cy] = wiring.hidden_point_of(c, attr::center, 0);
                 let [w, h] = size(&mut wiring);
-                ([cx, cy, w, h], PairBy::Center)
+                let by = match square(ctx) {
+                    PairBy::Square => PairBy::SquareCenter,
+                    _ => PairBy::Center,
+                };
+                ([cx, cy, w, h], by)
             }
             (None, None) => {
                 let [px, py] = Wire::point_or_default(
@@ -202,10 +206,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 )
                 .map(|w| wiring.hidden_wire(w));
                 let [w, h] = size(&mut wiring);
-                ([px, py, w, h], PairBy::Corner)
+                ([px, py, w, h], square(ctx))
             }
         };
-        if by == PairBy::CornerMirror {
+        if matches!(by, PairBy::Square | PairBy::SquareCenter) {
+            // One side, the one the other size reads (#5285).
+            let [px, py, w, h] = p;
+            let side = if reads_size(ctx, "width", "height") {
+                h
+            } else {
+                w
+            };
+            let ports = wiring.hidden_vector(VecOp::Pair { by, dim: 2 }, vec![px, py, side, side]);
+            [ports[0], ports[1], ports[2], ports[3]]
+        } else if by == PairBy::CornerMirror {
             let ports = wiring.hidden_vector(VecOp::Pair { by, dim: 2 }, p.to_vec());
             [ports[0], ports[1], ports[2], ports[3]]
         } else {
@@ -283,6 +297,39 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect(),
     );
     Ok(wiring)
+}
+
+/// Whether size `attr` reads the rectangle's own `other`, as written
+/// (`height="$R.width"`).
+fn reads_size(ctx: &PlanCtx<'_, '_>, attr: &str, other: &str) -> bool {
+    let name = ctx.written_attr_text("name");
+    let text = ctx.written_attr_source(attr);
+    matches!((name, text), (Some(n), Some(t)) if t.trim() == format!("${}.{other}", n.trim()))
+}
+
+/// How a corner and a size pair: as a square's where one size reads the
+/// other, or both read one reference (`width="$l" height="$l"`), so that
+/// a corner drag's two writes to one side don't fight (rectangle.drag,
+/// #5285); else as any rectangle's.
+fn square(ctx: &PlanCtx<'_, '_>) -> PairBy {
+    let one_ref = match (
+        ctx.written_attr_source("width"),
+        ctx.written_attr_source("height"),
+    ) {
+        (Some(w), Some(h)) => {
+            let w = w.trim();
+            w == h.trim()
+                && w.strip_prefix('$').is_some_and(|r| {
+                    !r.is_empty() && r.chars().all(|c| c.is_alphanumeric() || "_.".contains(c))
+                })
+        }
+        _ => false,
+    };
+    if one_ref || reads_size(ctx, "width", "height") || reads_size(ctx, "height", "width") {
+        PairBy::Square
+    } else {
+        PairBy::Corner
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

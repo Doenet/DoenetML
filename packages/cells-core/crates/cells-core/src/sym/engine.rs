@@ -4636,6 +4636,9 @@ fn spelling(e: &Expr) -> u64 {
 fn derivative_of(e: &Expr, var: &str) -> Expr {
     use me::expr::SeqKind;
     match e {
+        // A blank function's derivative is a blank, not 0 (a function
+        // through two points at one x, #5193).
+        Expr::Blank => Expr::Blank,
         Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), entries) => {
             Expr::Seq(
                 *kind,

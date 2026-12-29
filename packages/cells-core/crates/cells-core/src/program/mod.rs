@@ -1492,6 +1492,26 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     of = Pieces::Spline;
                 }
             }
+            // A blank function (through two points at one x, #5193) has
+            // no local extrema, and its global ones are blanks.
+            let blank = vals.len() > one
+                && vals[one..].chunks(PIECE_CELLS).all(|p| {
+                    handle(p[0])
+                        .is_none_or(|h| matches!(engine.expr(h), math_expressions::Expr::Blank))
+                });
+            if blank {
+                use math_expressions::{Expr, expr::SeqKind};
+                let e = Expr::Seq(
+                    SeqKind::Tuple,
+                    vec![
+                        Expr::Seq(SeqKind::List, Vec::new()),
+                        Expr::Blank,
+                        Expr::Blank,
+                    ],
+                );
+                out[0] = engine.store(e).to_value();
+                return;
+            }
             let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
             out[0] = engine.extrema_value(&found).to_value();
         }

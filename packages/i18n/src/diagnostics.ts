@@ -530,6 +530,8 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-dynamic-index": "reference-index-form-unsupported",
     "cells-entry-name": "reference-entry-by-made-name",
     "cells-evaluates-nothing": "reference-evaluates-nothing",
+    "cells-function-points-may-meet": "function-points-may-share-x",
+    "cells-function-points-one-x": "function-points-share-x",
     "cells-graph-bounds-cross": "graph-bounds-cross",
     "cells-graph-bounds-may-cross": "graph-bounds-may-cross",
     "cells-is-response-outside-award": "is-response-outside-award",

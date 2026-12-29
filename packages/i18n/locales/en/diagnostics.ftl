@@ -4462,3 +4462,7 @@ parabola-given-too-many-points =
 
 region-between-curves-function-ignored =
     A `<regionBetweenCurves>` is between its first two functions, so this one is ignored.
+
+function-points-share-x = Two points this `<function>` is given have the same x, so no function passes through them: it is a blank.
+
+function-points-may-share-x = A reader can bring two points this `<function>` is given to the same x: while they are there, no function passes through them, and it is a blank.

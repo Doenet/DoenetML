@@ -36,6 +36,20 @@ pub use decl::*;
 pub use shape::{ListShape, Live};
 pub(crate) use shape::{SameCell, entry_item_type, entry_row_type};
 
+/// How a reader can set the `x` of a point a function goes through
+/// (`PlanCtx::reader_sets_x`, DIAGNOSTICS-2.9, #5193).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum XSet {
+    /// By typing, a slider, a button or a grid: exactly.
+    Exact,
+    /// By free drags alone, from its `x` at load.
+    Drag(f64),
+    /// Not at all, to a value that matters.
+    Never,
+    /// Not known at compile.
+    Unknown,
+}
+
 /// What a made row's prop is ([`ComponentType::made_row_prop`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum MadeRowProp {
@@ -3737,7 +3751,12 @@ mod tests {
         // reader counts makes is an info at load (#3798).
         // `entry_element`: a sort of a list of vectors by tail reads the
         // vector written for each entry (#5315).
-        const PLAN_CTX_METHODS: usize = 345;
+        // `reader_sets_x`: how a reader can set the x of a point a function
+        // goes through (#5193).
+        // `written_attr_source`: an attribute's references as written,
+        // for a square's sizes (#5285).
+        // `warn_at_attribute_of`: a warning at a member's attribute (#5193).
+        const PLAN_CTX_METHODS: usize = 348;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

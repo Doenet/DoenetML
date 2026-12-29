@@ -236,14 +236,6 @@ expectedFailures:
             - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
             - 'after step 1 (slide): unexpected warning doenet-w0042 at "<function through=\"(3,4) (3,5)\"/>"'
             - 'after step 1 (slide): unexpected info doenet-w0042 at "<function through=\"(3,4) ($s,5)\"/>"'
-    cells:
-        ref: "#5193"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no warning at "through=\"(3,4) (3,5)\""'
-            - 'after the load: no info at "through=\"(3,4) ($s,5)\""'
-            - 'after step 1 (slide): no warning at "through=\"(3,4) (3,5)\""'
-            - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
 ```
 
 ## A parametrized curve

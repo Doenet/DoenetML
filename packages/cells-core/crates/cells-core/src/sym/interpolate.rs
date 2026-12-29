@@ -703,9 +703,15 @@ impl Engine {
             1.0
         };
         // A point that is missing makes the function a blank everywhere
-        // (VALUES-2.3): one piece, the blank.
+        // (VALUES-2.3): one piece, the blank. So do two points at one x,
+        // which no function passes through (function.interpolated, #5193).
         let missing = |v: Option<f64>| v.is_some_and(crate::program::is_blank_number);
-        if given.iter().any(|g| missing(g.x) || missing(g.y)) {
+        let pts = if given.iter().any(|g| missing(g.x) || missing(g.y)) {
+            None
+        } else {
+            interpolation_points(given, xscale, yscale)
+        };
+        let Some(pts) = pts else {
             let ends = [f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
             let mut piece = vec![Expr::Blank];
             piece.extend(ends.map(number));
@@ -716,12 +722,6 @@ impl Engine {
             if let Some(cells) = out.as_chunks_mut::<PIECE_OUT>().0.first_mut() {
                 cells[0] = self.blank().to_value();
                 cells[1..].copy_from_slice(&ends);
-            }
-            return;
-        }
-        let Some(pts) = interpolation_points(given, xscale, yscale) else {
-            for cell in whole.iter_mut() {
-                *cell = self.store(Expr::Seq(SeqKind::List, Vec::new())).to_value();
             }
             return;
         };

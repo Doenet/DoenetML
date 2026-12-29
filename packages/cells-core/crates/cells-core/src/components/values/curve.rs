@@ -1061,6 +1061,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<E
     // A point it goes through read from what a reader enters
     // (DIAGNOSTICS-2.9, #5180).
     crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
+    // Points at one x make no function (function.same-x, #5193).
+    diagnose_one_x(ctx, None, &attrs)?;
     // A derivative's attributes are no `<function>`'s: made without them,
     // as ones nothing reads (`types::ONE_TAGS_ATTRS`, which keeps them
     // out of its export).
@@ -1572,6 +1574,147 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         domainsExpr: Wire::absent(),
     });
     Ok(wiring)
+}
+
+/// How the `x` of a point a function is given is set.
+#[derive(Clone, Copy)]
+enum GivenX {
+    /// Written, for good.
+    Fixed(f64),
+    /// A coordinate read from reference `p`.
+    Coord(RefId),
+    /// A point named whole, as a reader can set its `x`.
+    Point(crate::components::XSet),
+    /// Not known at compile.
+    Unknown,
+}
+
+/// The `x` of each point attribute nodes `nodes` give, as written.
+fn given_xs(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Result<Vec<GivenX>> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < toks.len() {
+        match &toks[i] {
+            Token::Cell(p) => {
+                let p = *p;
+                out.push(GivenX::Point(ctx.reader_sets_x(p, true, |_| true)));
+                i += 1;
+            }
+            Token::LParen => {
+                // Its first coordinate, up to the comma at its own depth.
+                let mut depth = 0;
+                let mut first = Vec::new();
+                let mut in_first = true;
+                while i < toks.len() {
+                    match &toks[i] {
+                        Token::LParen => depth += 1,
+                        Token::RParen => depth -= 1,
+                        Token::Comma if depth == 1 => in_first = false,
+                        t if in_first && depth == 1 => first.push(t.clone()),
+                        _ => {}
+                    }
+                    i += 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                out.push(match first[..] {
+                    [Token::Num(v)] => GivenX::Fixed(v),
+                    [Token::Op('-'), Token::Num(v)] => GivenX::Fixed(-v),
+                    [Token::Cell(p)] => GivenX::Coord(p),
+                    _ => GivenX::Unknown,
+                });
+            }
+            _ => i += 1,
+        }
+    }
+    Ok(out)
+}
+
+/// Points a function is given at one `x` make no function: it is a blank
+/// everywhere (function.interpolated). Written so, for good, a warning, at
+/// the attribute that holds both, else at the function; where a reader
+/// can bring them to one `x`, by typing, a slider, a button or a grid, or
+/// they are at one `x` at load and a drag can part them, an info at load
+/// (function.same-x, DIAGNOSTICS-2.9, #5193). Points only free drags could
+/// bring together have none.
+pub(crate) fn diagnose_one_x(
+    ctx: &mut PlanCtx<'_, '_>,
+    member: Option<crate::dast::NodeId>,
+    attrs: &Attrs,
+) -> Result<()> {
+    use crate::components::XSet;
+    let mut points: Vec<(&'static str, GivenX)> = Vec::new();
+    for (nodes, kind) in given_kinds(attrs) {
+        let Some(nodes) = nodes else { continue };
+        let name = match kind {
+            Kind::Maximum => "maxima",
+            Kind::Minimum => "minima",
+            Kind::Extremum => "extrema",
+            Kind::Point => "through",
+        };
+        for x in given_xs(ctx, nodes)? {
+            points.push((name, x));
+        }
+    }
+    // Where each pair is decided: a warning, an info, or none.
+    let mut warned: Option<Option<&str>> = None;
+    let mut told: Option<Option<&str>> = None;
+    let place = |a: &'static str, b: &'static str| (a == b).then_some(a);
+    for i in 0..points.len() {
+        for j in i + 1..points.len() {
+            let ((a, x), (b, y)) = (points[i], points[j]);
+            let at = place(a, b);
+            let load = |x: GivenX| match x {
+                GivenX::Fixed(v) | GivenX::Point(XSet::Drag(v)) => Some(v),
+                _ => None,
+            };
+            let exact = |ctx: &mut PlanCtx<'_, '_>, x: GivenX, other: Option<f64>| match x {
+                GivenX::Point(XSet::Exact) => true,
+                GivenX::Coord(p) => {
+                    let set = ctx.reader_sets_x(p, false, |v| Some(v) != other);
+                    set == XSet::Exact
+                }
+                _ => false,
+            };
+            match (x, y) {
+                (GivenX::Fixed(u), GivenX::Fixed(v)) if u == v => {
+                    warned.get_or_insert(at);
+                }
+                _ if load(x).is_some() && load(x) == load(y) => {
+                    told.get_or_insert(at);
+                }
+                _ if exact(ctx, x, load(y)) || exact(ctx, y, load(x)) => {
+                    told.get_or_insert(at);
+                }
+                _ => {}
+            }
+        }
+    }
+    if let Some(at) = warned {
+        const CODE: &str = "cells-function-points-one-x";
+        let message = "Two points this `<function>` is given have the same x, so no function passes through them: it is a blank.";
+        match (member, at) {
+            (Some(node), _) => {
+                ctx.warn_at_attribute_of(node, at, CODE, message, &[]);
+            }
+            (None, Some(name)) => {
+                ctx.warn_at_attribute(name, CODE, message, &[]);
+            }
+            (None, None) => {
+                ctx.warn(CODE, message);
+            }
+        }
+    } else if let Some(at) = told {
+        let message = "A reader can bring two points this `<function>` is given to the same x: while they are there, no function passes through them, and it is a blank.";
+        let code = "cells-function-points-may-meet";
+        match member {
+            Some(node) => ctx.info_at_attribute_of(node, at, code, message, &[]),
+            None => ctx.info_at_attribute(at, code, message, &[]),
+        }
+    }
+    Ok(())
 }
 
 /// The kinds of point an interpolated function is given, each by the
