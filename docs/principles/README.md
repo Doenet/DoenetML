@@ -471,9 +471,9 @@ runner refuses an expected failure with no `fails`, or one that isn't a list of 
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `slide` | `name`, `to` | moves the handle of the slider `name` to `to`, a number (or the text, in a slider of texts), and lets go; the slider goes to the nearest value it takes, and takes no text it doesn't hold |
 | `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
-| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name` |
+| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point, polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`), line segment, polyline, line or circle `name`; or an `<equilibriumPoint>`, an `<equilibriumLine>` or an `<equilibriumCurve>`, which it switches between stable and not while it is `switchable`, the core refusing the switch otherwise (a click on a curve sets nothing else off: the step sends the switch alone) |
 | `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
-| `drag` | `name`, `to`, `part` (optional), `path` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`, and with `path`, `[[x1, y1], [x2, y2], …]`, in one drag that passes through those places on the way, from press to release (the moves each core's renderer sends while the pointer moves, transient on the JavaScript core; the step fails for a `path` on anything but a point; without `path`, each drag step is a drag of its own, sending only its end); a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole ray until its endpoint and the point it goes through are `to`, the same way (no renderer drags either alone); a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, ray, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); a curve through points, which has no drag of the whole, by a `part`: a number, from 1, a point it goes through, to `to`, `[x, y]`, or a pair, `[2, 1]`, a control of that point, on the side of the previous point (1) or of the next (2), as `$c.controlVectors[2][1]`, until its control vector, from its point to its handle, is `to`, `[x, y]` (the step fails for a curve that isn't through points, a point past the last one, or a control drawn with no handle, unless a check has failed before it: see `handles` below); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
+| `drag` | `name`, `to`, `part` (optional), `path` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`, and with `path`, `[[x1, y1], [x2, y2], …]`, in one drag that passes through those places on the way, from press to release (the moves each core's renderer sends while the pointer moves, transient on the JavaScript core; the step fails for a `path` on anything but a point; without `path`, each drag step is a drag of its own, sending only its end); a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`, `[x, y]` (the points it passes through move with it, the whole circle as its center); a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole ray until its endpoint and the point it goes through are `to`, the same way (no renderer drags either alone); a whole polygon (a `<triangle>`, a `<rectangle>`, a `<regularPolygon>`) or `<polyline>` until its vertices are `to`, every one (a whole line, segment, ray, polygon or polyline moves rigidly too: `to` must move each point drawn as it moves the first, or the step fails, unless a check has failed before it); with `part` a number, from 1, one vertex of a polygon or a polyline, or one endpoint of a segment, alone, to `to`, `[x, y]` (`part: 2`, the second; the step fails for a vertex past the last one drawn, unless a check has failed before it); a curve through points, which has no drag of the whole, by a `part`: a number, from 1, a point it goes through, to `to`, `[x, y]`, or a pair, `[2, 1]`, a control of that point, on the side of the previous point (1) or of the next (2), as `$c.controlVectors[2][1]`, until its control vector, from its point to its handle, is `to`, `[x, y]` (the step fails for a curve that isn't through points, a point past the last one, or a control drawn with no handle, unless a check has failed before it: see `handles` below); a cobweb by its last vertex, the one drawn with a handle, `part` its number, to `to`, `[x, y]` (the step fails for another vertex, unless a check has failed before it); an `<equilibriumPoint>` as a point and an `<equilibriumLine>` as a line (an `<equilibriumCurve>` isn't dragged by a step yet: the cells core's headless adapter passes no drag of one); what a graph places at an anchor (a text, a math, an `<m>` or another display math, a number, a label, an input, a button, an image) by its anchor to `to` |
 | `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
@@ -799,9 +799,18 @@ An `expect` has any of:
     vector no length, or `markLength` is 0 or not a number), compared to within 1e-9 (1e-9 of its
     size, for a number larger than 1). A point that isn't on the lattice fails the check. Which marks are in view, and which are
     left out past `maxMarks`, aren't described.
+  - A `<cobwebPolyline>`'s, `kind: cobwebPolyline`: `vertices`, as a polyline's; `label` and
+    `labelHasLatex`; `lastVertexMovable`, whether a reader can drag its last vertex, the one drawn
+    with a handle; `lastVertexLabel`, what that handle is labeled with, as LaTeX
+    (`"(x_{0}, x_{1})"`), `""` when it isn't drawn; `passesThrough`, as a curve's, for the curve of
+    its function; and `style`, the path's `lineColor`, `lineWidth` and `lineStyle`. The diagonal
+    every cobweb draws isn't described.
 
-  Every other kind (a `cobwebPolyline`) has no description yet:
-  `renders` can check only its `kind`.
+  An `<equilibriumPoint>`, an `<equilibriumLine>` and an `<equilibriumCurve>` have the fields of a
+  point, a line and a curve, whose renderers draw them: an unstable point's `style.filled` is
+  `false`, and an unstable line's or curve's `style.lineStyle` is `dashed`, whatever its style.
+
+  Every other kind has no description yet: `renders` can check only its `kind`.
 
   Outside a graph, `renders` describes how a submission's correctness is shown, how an input is
   presented, and what a division, a solution and a hint draw, as the renderers draw it from what
@@ -871,6 +880,11 @@ An `expect` has any of:
       box too); `collapsible`; and `open` (a division that isn't collapsible is always open). A
       `<solution>`'s and a `<hint>`'s, `kind: solution` or `kind: hint`: `heading` (a solution's
       "Solution", a hint's title, else "Hint") and `open`.
+
+  Outside a graph, `renders` also describes the rows an `<orbitalDiagram>` draws
+  (`orbitalDiagrams.ts`, beside `graphics.ts`), `kind: orbitalDiagram`: `orbitals`, its rows whole,
+  from the bottom up, each `{ label, boxes }`: the label at its left, and what each box holds, its
+  arrows from left to right as `U` and `D` (`UD`), `""` for an empty one.
 
   Outside a graph, `renders` also describes what a `<tabular>` and a `<table>` draw, as their
   renderers draw it from what each core sends (`tables.ts`, beside `graphics.ts`):
@@ -1045,12 +1059,12 @@ The rendered document as one line of text, in document order:
   part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript
   core sends as one element lists its items. A kind is the name of the element a core draws,
   but for what the point's renderer draws: a `<point>`, an `<endpoint>` and an
-  `<equilibriumPoint>` are each a `point` on both cores. A `<curve>` and a `<function>` are each
+  `<equilibriumPoint>` are each a `point` on both cores, and an `<equilibriumLine>` a `line` and an
+  `<equilibriumCurve>` a `curve`, for the same reason. A `<curve>` and a `<function>` are each
   a `curve`: the JavaScript core sends a `curve`, and the cells core a `polyline` of points along
   it with no `draggable`, which its renderer draws as a curve (a `<polyline>` it sends with
-  `draggable`). A `<triangle>`, a `<rectangle>` and a `<regularPolygon>` keep their own kinds. An
-  `<equilibriumLine>` is an `equilibriumLine` on the JavaScript core and a `line` on the cells
-  core, so a case lists only kinds both cores agree on. **`[graph]` written in a case
+  `draggable`). A `<triangle>`, a `<rectangle>` and a `<regularPolygon>` keep their own kinds. A case lists
+  only kinds both cores agree on. **`[graph]` written in a case
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
 - A button (`<updateValue>`, `<callAction>`, `<triggerSet>`) shows its label, as either core sends
