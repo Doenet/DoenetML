@@ -2928,6 +2928,30 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// Whether the single-cell prop `p` names is planned so that a 0 can't
+    /// be written to it: a style number of what draws in a style's colors,
+    /// where a 0 gives way to the style around it (`ZeroTo`, INHERITANCE-1.5,
+    /// ADR 0126). False where its element is not planned yet.
+    pub(crate) fn prop_refuses_zero(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        let Some(RefProp {
+            sel: PropSel::At(PropAt::Position(pi)),
+            ..
+        }) = plan.prop
+        else {
+            return false;
+        };
+        if plan.hops != 0 || !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let source =
+            (self.p.tables[rt.index()].plans.get(re.index())).and_then(|plan| plan.props.get(pi));
+        matches!(source, Some(Source::Flow(Flow::Op(op, _))) if **op == OpSpec::ZeroTo)
+    }
+
     /// The prop of this very element that `p` names whole
     /// (`$(v.head)` on `v`).
     pub(crate) fn own_prop_named(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
@@ -5197,6 +5221,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `condition`, or that of each of its `<case>`s, is `false` written
     /// literally, and it has no `<else>`.
     pub(crate) fn ref_never_shown(&self, p: RefId) -> bool {
+        if let Some(never) = self.named_in_cases_never_shown(p) {
+            return never;
+        }
         let Some(row) = self.ref_written_row(p) else {
             return false;
         };
@@ -5222,6 +5249,69 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         cases > 0
+    }
+
+    /// Whether `p`, a name a `<conditionalContent>` writes in its cases
+    /// (`$n` of `<case condition="false"><number name="n"/></case>`), is
+    /// written only in cases whose condition is `false` as written, so
+    /// never shown (#4120, ACTIONS-1.6). None where `p` is no such name.
+    fn named_in_cases_never_shown(&self, p: RefId) -> Option<bool> {
+        let plan = &self.p.ar.refs[p.index()];
+        let [Step::Elem(_), Step::Iface(..)] = &plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        let [name] = d.macro_path(plan.node) else {
+            return None;
+        };
+        let name = d.strings.get(*name).trim().to_string();
+        let mut conditional = plan.clone();
+        conditional.steps.truncate(1);
+        let row = {
+            let r = &conditional;
+            let Some(&Step::Elem(x)) = r.steps.last() else {
+                return None;
+            };
+            let t = self.p.rd.template_up(self.t, r.hops);
+            self.p.rd.referent_row(t, x)
+        };
+        let node = row.node;
+        if node == NodeId::NONE || d.str(node) != "conditionalContent" {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let literal_false = |n: NodeId| {
+            d.attr_peek(n, "condition")
+                .and_then(|a| rd.attr_text(a))
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+        };
+        fn names(d: &crate::dast::Dast, n: NodeId, name: &str, depth: u8) -> bool {
+            depth < 32
+                && d.children(n).iter().any(|&k| {
+                    d.kind(k) == NodeKind::Element
+                        && (d.attr_peek(k, "name").is_some_and(|a| {
+                            (d.attr_children(a).iter())
+                                .map(|&c| d.str(c))
+                                .collect::<String>()
+                                .trim()
+                                == name
+                        }) || names(d, k, name, depth + 1))
+                })
+        }
+        let mut found = false;
+        for &k in d.children(node) {
+            if d.kind(k) != NodeKind::Element || !names(d, k, &name, 0) {
+                continue;
+            }
+            if !(d.str(k) == "case" && literal_false(k)) && !literal_false(node) {
+                return Some(false);
+            }
+            found = true;
+        }
+        Some(found)
     }
 
     /// The texts of the `<choice>` children of the `<choiceInput>` that

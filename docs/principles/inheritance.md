@@ -3124,12 +3124,6 @@ expectedFailures:
             - 'no info at "<updateValue name=\"v\" target=\"$P.styleNumber\" newValue=\"$mi\"/>"'
             - 'after step 4 (click): p shows'
             - 'after step 4 (click): unexpected warning doenet-i0048 at "styleNumber=\"2\""'
-    cells:
-        ref: "#4120, #5179"
-        reason: "no error at the button that writes 0, and no info at load at the one a reader can make write it"
-        fails:
-            - 'no error at "<updateValue name=\"u\" target=\"$P.styleNumber\" newValue=\"0\"/>"'
-            - 'no info at "<updateValue name=\"v\" target=\"$P.styleNumber\" newValue=\"$mi\"/>"'
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's

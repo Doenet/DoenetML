@@ -3727,7 +3727,11 @@ mod tests {
         // reader enters is an info at load (DIAGNOSTICS-2.9, #5180).
         // `with_sequence`: a point constrained to a curve through points
         // reads its control vectors, which no reference names (#5258).
-        const PLAN_CTX_METHODS: usize = 341;
+        // `copied_live_count`: a copy of a sampler counted by a case follows
+        // its referent's count (#3011).
+        // `prop_refuses_zero`: a 0 written to a style number that a 0 gives
+        // way on is an error at load (ACTIONS-1.2, #4120).
+        const PLAN_CTX_METHODS: usize = 342;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
