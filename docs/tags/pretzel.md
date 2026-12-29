@@ -58,7 +58,7 @@ expectedFailures:
 
 ### pretzel.problems: a problem without a statement or an answer is a warning, and one made with `copy` or `extend` is ignored
 
-**Statement.** A problem written with no `<statement>`, or no `<answer>`, is a warning at it; it is
+**Statement.** A problem written with no `<statement>`, or no `<answer>`, or neither, is a warning at it; it is
 drawn with the part it has. A pretzel's problems are written out in it: a `<problem>` made with
 `copy` or `extend` is ignored, with a warning at it, so it isn't counted in `numProblems`, nor are its
 random choices among the variants.
@@ -69,16 +69,18 @@ principle: DIAGNOSTICS-2.4
 doenetML: |
     <pretzel name="p"><problem><statement>S1</statement><answer>1</answer></problem><problem><statement>S2</statement></problem></pretzel>
     <pretzel name="q" mode="circuit"><problem><statement>T1</statement><answer>1</answer></problem><problem><answer>2</answer></problem></pretzel>
-    <p name="n">$p.numProblems $q.numProblems|$p.creditAchieved</p>
+    <pretzel name="r" mode="circuit"><problem><statement>U1</statement><answer>3</answer></problem><problem/></pretzel>
+    <p name="n">$p.numProblems $q.numProblems $r.numProblems|$p.creditAchieved</p>
 expect:
-    showsOf: [{ name: q, shows: "2 [1] T1 1 []" }, { name: n, shows: "2 2|0" }]
+    showsOf: [{ name: q, shows: "2 [1] T1 1 []" }, { name: r, shows: "[1] U1 3 []" }, { name: n, shows: "2 2 2|0" }]
     diagnostics: &missing
         - { level: warning, marks: "<problem><statement>S2</statement></problem>", code: doenet-w0076 }
         - { level: warning, marks: "<problem><answer>2</answer></problem>", code: doenet-w0076 }
+        - { level: warning, marks: "<problem/>", code: doenet-w0076 }
 steps:
-    - { do: typeText, name: p, beside: S1, value: "1", expect: { showsOf: [{ name: n, shows: "2 2|0" }] } }
-    - { do: typeText, name: p, beside: S2, value: "2", expect: { showsOf: [{ name: n, shows: "2 2|0" }] } }
-    - { do: submit, name: p, expect: { showsOf: [{ name: n, shows: "2 2|1" }] } }
+    - { do: typeText, name: p, beside: S1, value: "1", expect: { showsOf: [{ name: n, shows: "2 2 2|0" }] } }
+    - { do: typeText, name: p, beside: S2, value: "2", expect: { showsOf: [{ name: n, shows: "2 2 2|0" }] } }
+    - { do: submit, name: p, expect: { showsOf: [{ name: n, shows: "2 2 2|1" }] } }
 expectedFailures:
     js:
         ref: "#5497"
@@ -86,16 +88,20 @@ expectedFailures:
         fails:
             - 'no warning at "<problem><statement>S2</statement></problem>"'
             - 'no warning at "<problem><answer>2</answer></problem>"'
+            - 'no warning at "<problem/>"'
             - 'unexpected warning doenet-w0076 at "<pretzel name=\"p\"><problem><statement>S1</statement><answer>1</answer></problem><problem><statement>S2</statement></problem></pretzel>"'
             - 'unexpected warning doenet-w0076 at "<pretzel name=\"q\" mode=\"circuit\"><problem><statement>T1</statement><answer>1</answer></problem><problem><answer>2</answer></problem></pretzel>"'
+            - 'unexpected warning doenet-w0076 at "<pretzel name=\"r\" mode=\"circuit\"><problem><statement>U1</statement><answer>3</answer></problem><problem/></pretzel>"'
     cells:
         ref: "#5497"
         reason: "one warning for each pretzel, at the whole pretzel"
         fails:
             - 'no warning at "<problem><statement>S2</statement></problem>"'
             - 'no warning at "<problem><answer>2</answer></problem>"'
+            - 'no warning at "<problem/>"'
             - 'unexpected warning doenet-w0076 at "<pretzel name=\"p\"><problem><statement>S1</statement><answer>1</answer></problem><problem><statement>S2</statement></problem></pretzel>"'
             - 'unexpected warning doenet-w0076 at "<pretzel name=\"q\" mode=\"circuit\"><problem><statement>T1</statement><answer>1</answer></problem><problem><answer>2</answer></problem></pretzel>"'
+            - 'unexpected warning doenet-w0076 at "<pretzel name=\"r\" mode=\"circuit\"><problem><statement>U1</statement><answer>3</answer></problem><problem/></pretzel>"'
 ```
 
 ```yaml case
@@ -366,37 +372,49 @@ name: a reference to a pretzel, an extend of it and one of the section holding i
 principle: [REFERENCES-1.2, REFERENCES-2.3]
 variants: [1, 2]
 doenetML: |
-    <section name="s"><title>S</title><pretzel name="p"><problem><statement>P1 <selectFromSequence to="1000"/></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>P3</statement><answer>A3</answer></problem></pretzel></section>
-    <div name="b">$s.p</div><pretzel name="e" extend="$s.p" showCorrectness="false"/><pretzel name="f" extend="$e"/><section name="t" extend="$s"/>
-    <p name="c">$s.p.creditAchieved $e.creditAchieved $f.creditAchieved $t.p.creditAchieved</p>
+    <section name="s"><title>S</title><pretzel name="p"><problem><statement>P1</statement><answer>A1 <selectFromSequence to="1000"/></answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>P3</statement><answer>A3</answer></problem></pretzel><pretzel name="e" extend="$p" showCorrectness="false"/></section>
+    <div name="b">$s.p</div><pretzel name="f" extend="$s.e"/><section name="t" extend="$s"/>
+    <p name="c">$s.p.creditAchieved $s.e.creditAchieved $f.creditAchieved $t.p.creditAchieved $t.e.creditAchieved</p>
 expect:
     showsOf:
         - { name: s.p, shows: "«p»" }
         - { name: b, shows: "«p»" }
-        - { name: e, shows: "«p»" }
+        - { name: s.e, shows: "«p»" }
         - { name: f, shows: "«p»" }
         - { name: t.p, shows: "«p»" }
+        - { name: t.e, shows: "«p»" }
+        - { name: c, shows: 0 0 0 0 0 }
 steps:
+    - { do: typeText, name: s.e, beside: P1, value: "1", expect: {} }
+    - { do: typeText, name: s.e, beside: P2, value: "2", expect: {} }
     - do: typeText
-      name: e
-      beside: P2
-      value: "2"
-      expect: { showsOf: [{ name: s.p, shows: "«q»" }, { name: s.p, shows: "«≠p»" }, { name: b, shows: "«q»" }, { name: e, shows: "«q»" }, { name: t.p, shows: "«q»" }] }
-    - { do: typeText, name: e, beside: P3, value: "3", expect: {} }
-    - { do: reload, expect: { showsOf: [{ name: s.p, shows: "«r»" }, { name: e, shows: "«r»" }, { name: f, shows: "«r»" }] } }
+      name: s.e
+      beside: P3
+      value: "3"
+      expect: { showsOf: [{ name: s.p, shows: "«≠p»" }, { name: s.p, shows: "«q»" }, { name: b, shows: "«q»" }, { name: s.e, shows: "«q»" }, { name: f, shows: "«q»" }, { name: t.p, shows: "«q»" }, { name: t.e, shows: "«q»" }, { name: c, shows: 0 0 0 0 0 }] }
+    - { do: submit, name: s.e, expect: { showsOf: [{ name: c, shows: 1 1 1 1 1 }] } }
+    - { do: reload, expect: { showsOf: [{ name: s.p, shows: "«q»" }, { name: s.e, shows: "«q»" }, { name: f, shows: "«q»" }, { name: c, shows: 1 1 1 1 1 }] } }
 expectedFailures:
     cells:
         ref: "#5500"
         reason: "the extends' problems are in another order"
         fails:
-            - 'after the load (variant 1): e shows'
-            - 'after step 1 (typeText) (variant 1): e shows'
-            - 'after step 3 (reload) (variant 1): e shows'
-            - 'after the load (variant 2): e shows'
+            - 'after the load (variant 1): s.e shows'
+            - 'after the load (variant 1): f shows'
+            - 'after the load (variant 1): t.e shows'
+            - 'after step 3 (typeText) (variant 1): s.e shows'
+            - 'after step 3 (typeText) (variant 1): f shows'
+            - 'after step 3 (typeText) (variant 1): t.e shows'
+            - 'after step 5 (reload) (variant 1): s.e shows'
+            - 'after step 5 (reload) (variant 1): f shows'
+            - 'after the load (variant 2): s.e shows'
             - 'after the load (variant 2): f shows'
-            - 'after step 1 (typeText) (variant 2): e shows'
-            - 'after step 3 (reload) (variant 2): e shows'
-            - 'after step 3 (reload) (variant 2): f shows'
+            - 'after the load (variant 2): t.e shows'
+            - 'after step 3 (typeText) (variant 2): s.e shows'
+            - 'after step 3 (typeText) (variant 2): f shows'
+            - 'after step 3 (typeText) (variant 2): t.e shows'
+            - 'after step 5 (reload) (variant 2): s.e shows'
+            - 'after step 5 (reload) (variant 2): f shows'
 ```
 
 ```yaml case
@@ -466,6 +484,31 @@ steps:
 ```
 
 ```yaml case
+name: a problem made with copy written in a copy of a pretzel is ignored there too, with a warning at it
+principle: COPIES-1.10
+doenetML: |
+    <setup><problem name="q3"><statement>P3</statement><answer>A3</answer></problem></setup>
+    <pretzel name="p" mode="circuit"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>
+    <pretzel name="q" copy="$p"><problem copy="$q3"/></pretzel><p name="n">$q.numProblems</p>
+expect:
+    showsOf: [{ name: q, shows: "A2 [1] P1 A1 [] P2" }, { name: n, shows: "2" }]
+    diagnostics: [{ level: warning, marks: '<problem copy="$q3"/>', code: doenet-w0176 }]
+expectedFailures:
+    js:
+        ref: "#5497"
+        reason: "the warning is at the whole pretzel copied"
+        fails:
+            - 'no warning at "<problem copy=\"$q3\"/>"'
+            - 'unexpected warning doenet-w0176 at "<pretzel name=\"p\" mode=\"circuit\">'
+    cells:
+        ref: "#5498"
+        reason: "an error at it"
+        fails:
+            - 'no warning at "<problem copy=\"$q3\"/>"'
+            - 'unexpected error doenet-e0063 at "<problem copy=\"$q3\"/>"'
+```
+
+```yaml case
 name: a copy of a pretzel with a mode is arranged in that mode, a circuit from a pretzel and a pretzel from a circuit
 principle: COPIES-1.12
 variants: [1, 2]
@@ -495,7 +538,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copy of a pretzel draws its own random values, for the problems added too, and keeps them through a reload
+name: a copy of a pretzel draws its own random values, for the problems added too, and keeps them and what is typed in it through a reload
 principle: [COPIES-1.1, SAVING-2.1]
 variants: [1, 2]
 doenetML: |
@@ -504,36 +547,48 @@ doenetML: |
     <p name="a">$p.n</p><p name="b">$q.n</p><p name="c">$q.m</p>
 expect: { showsOf: [{ name: a, shows: "«a»" }, { name: b, shows: "«≠a»" }, { name: b, shows: "«b»" }, { name: c, shows: "«≠a»" }, { name: c, shows: "«≠b»" }, { name: c, shows: "«c»" }, { name: q, shows: "«q»" }] }
 steps:
-    - { do: reload, expect: { showsOf: [{ name: a, shows: "«a»" }, { name: b, shows: "«b»" }, { name: c, shows: "«c»" }, { name: q, shows: "«q»" }] } }
+    - { do: typeText, name: q, beside: P2, value: "2", expect: { showsOf: [{ name: q, shows: "«≠q»" }, { name: q, shows: "«r»" }] } }
+    - { do: reload, expect: { showsOf: [{ name: a, shows: "«a»" }, { name: b, shows: "«b»" }, { name: c, shows: "«c»" }, { name: q, shows: "«r»" }] } }
 ```
 
 ```yaml case
-name: a copyWithState of a pretzel, and one of that, show its problems in the same order beside a copy with more problems, and keep their own responses through a reload
+name: a copyWithState of a pretzel, one of that and one of an extend show its problems in the same order beside a copy with more problems, and keep their own responses through a reload, and their own credit
 principle: [COPIES-1.3, COPIES-1.2]
 variants: [1, 2, 3]
 doenetML: |
     <pretzel name="p"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>P3</statement><answer>A3</answer></problem></pretzel>
-    <pretzel name="q" copy="$p"><problem><statement>P4</statement><answer>A4</answer></problem></pretzel><pretzel name="r" copy="$p" mode="circuit"/>
-    <pretzel name="w" copyWithState="$p"/><pretzel name="v" copyWithState="$w"/>
-expect: { showsOf: [{ name: p, shows: "«p»" }, { name: w, shows: "«p»" }, { name: v, shows: "«p»" }] }
+    <pretzel name="q" copy="$p"><problem><statement>P4</statement><answer>A4</answer></problem></pretzel><pretzel name="r" copy="$p" mode="circuit"/><pretzel name="e" extend="$p"/>
+    <pretzel name="w" copyWithState="$p"/><pretzel name="v" copyWithState="$w"/><pretzel name="x" copyWithState="$e"/><pretzel name="y" extend="$w"/>
+    <p name="c">$p.creditAchieved $w.creditAchieved $v.creditAchieved $x.creditAchieved $y.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "«p»" }, { name: w, shows: "«p»" }, { name: v, shows: "«p»" }, { name: x, shows: "«p»" }, { name: y, shows: "«p»" }] }
 steps:
-    - { do: typeText, name: w, beside: P2, value: "2", expect: { showsOf: [{ name: p, shows: "«p»" }, { name: w, shows: "«≠p»" }, { name: w, shows: "«w»" }, { name: v, shows: "«p»" }] } }
-    - { do: reload, expect: { showsOf: [{ name: p, shows: "«p»" }, { name: w, shows: "«w»" }, { name: v, shows: "«p»" }] } }
+    - { do: typeText, name: w, beside: P1, value: "1", expect: {} }
+    - { do: typeText, name: w, beside: P2, value: "2", expect: {} }
+    - { do: typeText, name: w, beside: P3, value: "3", expect: { showsOf: [{ name: p, shows: "«p»" }, { name: w, shows: "«≠p»" }, { name: w, shows: "«w»" }, { name: v, shows: "«p»" }, { name: x, shows: "«p»" }, { name: y, shows: "«w»" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "«p»" }, { name: w, shows: "«w»" }, { name: v, shows: "«p»" }, { name: x, shows: "«p»" }] } }
+    - { do: submit, name: w, expect: { showsOf: [{ name: c, shows: 0 1 0 0 1 }] } }
 expectedFailures:
     cells:
         ref: "#5035"
         reason: "a copyWithState with nothing added is refused as adding options"
         fails:
-            - 'after the load (variant 1): w shows'
-            - 'after the load (variant 1): v shows'
             - 'unexpected error doenet-e0069 at "<pretzel name=\"w\" copyWithState=\"$p\"/>"'
             - 'unexpected error doenet-e0069 at "<pretzel name=\"v\" copyWithState=\"$w\"/>"'
-            - 'after step 1 (typeText) (variant 1): Error'
+            - 'unexpected error doenet-e0069 at "<pretzel name=\"x\" copyWithState=\"$e\"/>"'
+            - 'after the load (variant 1): w shows'
+            - 'after the load (variant 1): v shows'
+            - 'after the load (variant 1): x shows'
+            - 'after the load (variant 1): y shows'
             - 'after the load (variant 2): w shows'
             - 'after the load (variant 2): v shows'
-            - 'after step 1 (typeText) (variant 2): Error'
+            - 'after the load (variant 2): x shows'
+            - 'after the load (variant 2): y shows'
             - 'after the load (variant 3): w shows'
             - 'after the load (variant 3): v shows'
+            - 'after the load (variant 3): x shows'
+            - 'after the load (variant 3): y shows'
+            - 'after step 1 (typeText) (variant 1): Error'
+            - 'after step 1 (typeText) (variant 2): Error'
             - 'after step 1 (typeText) (variant 3): Error'
 ```
 

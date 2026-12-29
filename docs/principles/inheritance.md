@@ -5650,8 +5650,11 @@ principle: [INHERITANCE-1.7]
 doenetML: |
     <graph fixed><point name="P">(1,2)</point></graph>
     <graph fixed="false"><point extend="$P" name="Q"/><point copy="$P" name="R"/></graph>
-    <p name="p">$Q.fixed $R.fixed</p>
-expect: { showsOf: [{ name: p, shows: "true false" }] }
+    <p name="p">$Q.fixed $R.fixed|$P $R</p>
+expect: { showsOf: [{ name: p, shows: "true false|(1,2) (1,2)" }] }
+steps:
+    - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "true false|(1,2) (1,2)" }] } }
+    - { do: drag, name: R, to: [5, 6], expect: { showsOf: [{ name: p, shows: "true false|(1,2) (5,6)" }] } }
 ```
 
 ```yaml case
@@ -5837,6 +5840,21 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
+```
+
+```yaml case
+name: an input disabled as the document runs disables its extend, not one written disabled="false"
+principle: INHERITANCE-1.4
+doenetML: |
+    <textInput name="t" prefill="a"/><textInput name="e" extend="$t"/><textInput name="f" extend="$t" disabled="false"/><booleanInput name="b" bindValueTo="$t.disabled"/>
+    <p name="p">$t.disabled $e.disabled $f.disabled|$t</p>
+expect: { showsOf: [{ name: p, shows: "false false false|a" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "true true false|a" }] } }
+    - { do: typeText, name: e, value: x, expect: { showsOf: [{ name: p, shows: "true true false|a" }] } }
+    - { do: typeText, name: f, value: k, expect: { showsOf: [{ name: p, shows: "true true false|k" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false false false|k" }] } }
+    - { do: typeText, name: e, value: y, expect: { showsOf: [{ name: p, shows: "false false false|y" }] } }
 ```
 
 ```yaml case

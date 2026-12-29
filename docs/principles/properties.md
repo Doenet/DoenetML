@@ -1501,14 +1501,17 @@ doenetML: |
           Did you know
           <math>1 + 1</math>
         </p>
+        <p name="q"
+        />
     </section>
-expect: { references: [{ ref: $p.doenetML, value: "<p name=\"p\">\n  Did you know\n  <math>1 + 1</math>\n</p>" }] }
+expect: { references: [{ ref: $p.doenetML, value: "<p name=\"p\">\n  Did you know\n  <math>1 + 1</math>\n</p>" }, { ref: $q.doenetML, value: "<p name=\"q\"\n/>" }] }
 expectedFailures:
     cells:
         ref: "#2982"
         reason: "no component has a doenetML"
         fails:
             - 'after the load: $p.doenetML is'
+            - 'after the load: $q.doenetML is'
 ```
 
 ```yaml case

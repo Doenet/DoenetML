@@ -14,7 +14,7 @@ drawn, so that a repeat by chance is negligible.
 
 **Statement.** A `<lorem>` writes that many words or sentences where it is written, or that many paragraphs. The number may come
 from an input, or from a section's number (PROPERTIES-1.4) before or after the section, and the lorem
-writes as many as it is now, none for 0. While the numbers it reads stay as they are, so do its words.
+writes as many as it is now, none for 0 or for a text that isn't a number. While the numbers it reads stay as they are, so do its words.
 An index after it picks a word, a sentence or a paragraph. With none of the three it writes nothing.
 
 ```yaml case
@@ -56,15 +56,16 @@ doenetML: |
     <setup><text name="a"><lorem generateWords="$s.ownNumber"/></text></setup>
     <section><title>A</title></section><section name="s"><title>B</title></section>
     <setup><text name="b"><lorem generateWords="$s.sectionNumber"/></text><number name="k">$s.sectionNumber</number><text name="c"><lorem generateSentences="$k" minWordsPerSentence="3" maxWordsPerSentence="3"/></text></setup>
-    <p name="n">$a.numWords $b.numWords $c.numWords</p>
-expect: { showsOf: [{ name: n, shows: 2 2 6 }] }
+    <p name="n">$a.numWords $b.numWords $c.numWords</p><p name="z">[<lorem generateWords="$s.title"/>]</p>
+expect: { showsOf: [{ name: n, shows: 2 2 6 }, { name: z, shows: "[]" }] }
 ```
 
 ```yaml case
 name: the words stay when a value they don't read changes, or the same number is entered again, through a reload, and an index picks one of them
 doenetML: |
     <mathInput name="n" prefill="6"/><mathInput name="k" prefill="1"/><p name="w"><lorem name="l" generateWords="$n"/></p><p name="i"><lorem name="m" generateWords="1"/>|$m[1]</p>
-expect: { showsOf: [{ name: w, shows: "«a»" }, { name: i, shows: "«i»|«i»" }] }
+    <p name="j"><lorem name="o" generateSentences="2"/></p><p name="j2">$o[1] $o[2]</p><div name="d"><lorem name="q" generateParagraphs="2"/></div><div name="d2">$q[1]$q[2]</div>
+expect: { showsOf: [{ name: w, shows: "«a»" }, { name: i, shows: "«i»|«i»" }, { name: j, shows: "«j»" }, { name: j2, shows: "«j»" }, { name: d, shows: "«d»" }, { name: d2, shows: "«d»" }] }
 steps:
     - { do: typeMath, name: n, value: "6", expect: { showsOf: [{ name: w, shows: "«a»" }] } }
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: w, shows: "«a»" }] } }

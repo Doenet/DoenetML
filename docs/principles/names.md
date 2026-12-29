@@ -6092,12 +6092,13 @@ expect:
 ```
 
 ```yaml case
-name: a reference to a container in the label of a point the container holds is an error at the reference, in a paragraph, a graph or a caption and in a text in the label, and through its text it is no cycle
+name: a reference to a container in the label of a point the container holds is an error at the reference, in a paragraph, a graph or a caption and in a text or a math in the label, and through its text it is no cycle
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <p name="p"><point>(1,2)<label>$p</label></point></p><graph name="g"><point>(1,2)<label>$g</label></point></graph>
     <figure><caption name="c"><point>(1,2)<label>$c</label></point></caption></figure>
     <p name="t"><point>(1,2)<label><text>$t</text></label></point></p><p name="u"><point>(1,2)<label>$u.text</label></point></p>
+    <p name="v"><point>(1,2)<label><math>$v</math></label></point></p>
     <p name="end">end</p>
 expect:
     showsOf: [{ name: end, shows: end }]
@@ -6106,12 +6107,15 @@ expect:
         - { level: error, marks: $g }
         - { level: error, marks: $c }
         - { level: error, marks: $t }
+        - { level: error, marks: $v }
 expectedFailures:
     cells:
         ref: "#5134"
-        reason: "in a text in the label, a type warning, not a cycle"
+        reason: "in a text or a math in the label, a type warning, not a cycle"
         fails:
             - 'no error at "$t"'
+            - 'no error at "$v"'
+            - 'unexpected warning doenet-w0203 at "$v"'
             - 'unexpected warning doenet-w0203 at "$t"'
 ```
 
@@ -6245,6 +6249,45 @@ expectedFailures:
             - 'no error at "$w1"'
             - 'unexpected error doenet-e0005 at "<collect name=\"c\" from=\"$w\" componentType=\"div\"/>"'
             - 'unexpected error doenet-e0005 at "<collect from=\"$w2\" componentType=\"p\"/>"'
+```
+
+```yaml case
+name: a collect from an iteration, or from a name a case declares, of what shows the container of a point, in the point's label, is an error at each reference
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <div name="q1">Q<point>(1,2)<label>$c1</label></point></div><repeat name="r" for="1 2"><div>$q1</div></repeat><collect name="c1" from="$r[1]" componentType="div"/>
+    <div name="q2">Q<point>(1,2)<label>$c2</label></point></div><conditionalContent><case condition="true"><section name="w"><div>$q2</div></section></case></conditionalContent><collect name="c2" from="$w" componentType="div"/>
+    <p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics:
+        - { level: error, marks: $c1 }
+        - { level: error, marks: "$r[1]" }
+        - { level: error, marks: $q1 }
+        - { level: error, marks: $c2 }
+        - { level: error, marks: $w }
+        - { level: error, marks: $q2 }
+expectedFailures:
+    js:
+        ref: "#4815"
+        reason: "marked at the whole collect"
+        fails:
+            - 'no error at "$r[1]"'
+            - 'no error at "$w"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c1\" from=\"$r[1]\" componentType=\"div\"/>"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c2\" from=\"$w\" componentType=\"div\"/>"'
+    cells:
+        ref: "#5130"
+        reason: "one error for each cycle, at a collect"
+        fails:
+            - 'no error at "$c1"'
+            - 'no error at "$r[1]"'
+            - 'no error at "$q1"'
+            - 'no error at "$c2"'
+            - 'no error at "$w"'
+            - 'no error at "$q2"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c1\" from=\"$r[1]\" componentType=\"div\"/>"'
+            - 'unexpected error doenet-e0005 at "<collect name=\"c2\" from=\"$w\" componentType=\"div\"/>"'
 ```
 
 ```yaml case
@@ -6410,10 +6453,11 @@ principle: [VALUES-1.1, text.markup]
 doenetML: |
     <em name="e">E<point name="a">(1,2)<label>$t</label></point></em><em name="f">F<point extend="$b"/></em><graph><point name="b">(3,4)<label>$u</label></point></graph>
     <p name="p"><text name="t">$e</text>|<text name="u">$f</text></p>
+    <em name="h">H<point copy="$d"/></em><em name="i">I $k</em><graph><point name="d">(5,6)<label>$w</label></point><point name="k">(7,8)<label>$y</label></point></graph><p name="q"><text name="w">$h</text>|<text name="y">$i</text></p>
     <em name="g"><text>$v</text></em><text name="v">$g</text><p name="end">end</p>
 expect:
-    showsOf: [{ name: p, shows: "E(1, 2)|F(3, 4)" }, { name: end, shows: end }]
-    renders: { b: { label: "F(3, 4)" } }
+    showsOf: [{ name: p, shows: "E(1, 2)|F(3, 4)" }, { name: q, shows: "H(5, 6)|I (7, 8)" }, { name: end, shows: end }]
+    renders: { b: { label: "F(3, 4)" }, d: { label: "H(5, 6)" }, k: { label: "I (7, 8)" } }
     diagnostics: [{ level: error, marks: $v }, { level: error, marks: $g }]
 expectedFailures:
     cells:
@@ -6422,6 +6466,11 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: renders b: label'
+            - 'after the load: q shows'
+            - 'after the load: renders d: label'
+            - 'after the load: renders k: label'
+            - 'unexpected warning doenet-w0203 at "$h"'
+            - 'unexpected warning doenet-w0203 at "$i"'
             - 'no error at "$v"'
             - 'no error at "$g"'
             - 'unexpected warning doenet-w0203 at "$e"'
@@ -6430,27 +6479,30 @@ expectedFailures:
 ```
 
 ```yaml case
-name: in the label of a point, a reference to a sort or a module's extend that is in error reports nothing more, though it holds the container of the point
+name: in the label of a point, a reference to a sort or a module's extend that is in error, or to a collect from such a sort, reports nothing more, though it holds the container of the point
 principle: [DIAGNOSTICS-2.4, LISTS-2.5, PLACEMENT-1.3]
 doenetML: |
     <div name="q">Q<point>(1,2)<label>$n</label></point></div><module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><div>$q $t</div></module><module name="n" extend="$m" t="y"/>
     <div name="r">R<point>(1,2)<label>$s</label></point></div><sort name="s"><div>$r</div><div>b</div></sort>
+    <div name="u">U<point>(1,2)<label>$c</label></point></div><sort name="w"><div>$u</div><div>b</div></sort><collect name="c" from="$w" componentType="div"/>
     <p name="end">end</p>
 expect:
     showsOf: [{ name: end, shows: end }]
     diagnostics:
         - { level: error, marks: '<module name="n" extend="$m" t="y"/>' }
         - { level: error, marks: '<sort name="s"><div>$r</div><div>b</div></sort>' }
+        - { level: error, marks: '<sort name="w"><div>$u</div><div>b</div></sort>' }
 expectedFailures:
     cells:
-        ref: "#5517"
-        reason: "a cycle beside each tag's own error"
+        ref: "#5517, #5512"
+        reason: "a cycle beside the error of the module's extend and of the sort, and a type warning at the collect"
         fails:
             - 'unexpected error doenet-e0005 at "$n"'
             - 'unexpected error doenet-e0005 at "$q"'
             - 'unexpected error doenet-e0060 at "<module name=\"n\" extend=\"$m\" t=\"y\"/>"'
             - 'unexpected error doenet-e0005 at "$s"'
             - 'unexpected error doenet-e0005 at "$r"'
+            - 'unexpected warning doenet-w0203 at "$c"'
 ```
 
 ## Tier 3

@@ -3530,13 +3530,14 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a boolean compared with a number is a type mix
-doenetML: <boolean name="b">true</boolean><number name="n">1</number><p><boolean>$b = 1</boolean>|<boolean>$n = true</boolean>|<boolean>$b = true</boolean>|<boolean>$n = 1</boolean></p>
+name: a boolean compared with a number or a math is a type mix
+doenetML: <boolean name="b">true</boolean><number name="n">1</number><math name="m">x</math><p><boolean>$b = 1</boolean>|<boolean>$n = true</boolean>|<boolean>$m + 1 = true</boolean>|<boolean>$b = true</boolean>|<boolean>$n = 1</boolean></p>
 expect:
-    shows: "true 1 false|false|true|true"
+    shows: "true 1 x false|false|false|true|true"
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
         - { level: warning, marks: $n, code: doenet-w0203 }
+        - { level: warning, marks: $m, code: doenet-w0203 }
 expectedFailures:
     js:
         ref: "#3210"
@@ -3546,6 +3547,8 @@ expectedFailures:
             - 'after the load: no warning at "$n"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n = true</boolean>"'
+            - 'after the load: no warning at "$m"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$m + 1 = true</boolean>"'
 ```
 
 ```yaml case

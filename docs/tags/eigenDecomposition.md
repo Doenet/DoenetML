@@ -50,7 +50,8 @@ doenetML: |
     <math name="B" format="latex">\begin{pmatrix}0 & -1 & 0\\1 & 0 & 0\\0 & 0 & 5\end{pmatrix}</math><eigenDecomposition name="b">$B</eigenDecomposition></setup>
     <p name="s"><math simplify>$a.eigenvalues[1]+$a.eigenvalues[2]</math>|<math simplify>$a.eigenvalues[1]*$a.eigenvalues[2]</math>|<math simplify>$b.eigenvalues[1]+$b.eigenvalues[2]+$b.eigenvalues[3]</math>|<math simplify>$b.eigenvalues[1]*$b.eigenvalues[2]*$b.eigenvalues[3]</math>|$a.numEigenvectors $b.numEigenvectors</p>
     <p name="q"><math simplify>($a.eigenvalues[1]-1)^2</math>|<math simplify expand>2*$a.eigenvectors[1].y - ($a.eigenvalues[1]-1)*$a.eigenvectors[1].x</math>|<math simplify expand>2*$a.eigenvectors[2].y - ($a.eigenvalues[2]-1)*$a.eigenvectors[2].x</math></p>
-expect: { showsOf: [{ name: s, shows: "2|5|5|5|2 3" }, { name: q, shows: "-4|0|0" }] }
+    <p name="t"><repeatForSequence to="3" valueName="i"><math simplify expand>$b.eigenvectors[$i].y + $b.eigenvalues[$i]*$b.eigenvectors[$i].x</math></repeatForSequence>|<repeatForSequence to="3" valueName="i"><math simplify expand>($b.eigenvalues[$i]-5)*$b.eigenvectors[$i].z</math></repeatForSequence></p>
+expect: { showsOf: [{ name: s, shows: "2|5|5|5|2 3" }, { name: q, shows: "-4|0|0" }, { name: t, shows: "0, 0, 0|0, 0, 0" }] }
 ```
 
 ```yaml case
