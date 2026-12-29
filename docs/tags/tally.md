@@ -169,8 +169,8 @@ steps:
 
 **Statement.** With `categories`, the tally gives, for each category in the order written, how many
 items are equal to it, `0` for one no item equals. A category named twice is counted in each of its
-places, the same, and is a warning at the tally, or, where a value that can change could name one
-twice, an info there, at load (DIAGNOSTICS-2.9). An item equal to no category isn't counted, and
+places, the same, and is a warning at the tally, or, where a value a reader enters or chooses could
+name one twice, an info there, at load (DIAGNOSTICS-2.9). An item equal to no category isn't counted, and
 is an info at the tally (DIAGNOSTICS-2.2): `NaN` is equal to no category, a category `NaN` included
 (LISTS-2.5). `categories=""`, an empty list, could only give an
 empty tally, so it is an invalid value: an error at the attribute, and the tally counts as if

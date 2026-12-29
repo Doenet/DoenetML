@@ -947,8 +947,8 @@ case whose `condition` is written `false`. A `maxNumber` written as `0`
 is a value it can't use: an error at the attribute, read as not written (DIAGNOSTICS-2.8). Where
 what it gathers depends on values, as when a repeat inside the source makes its iterations from an
 input, nothing is said, also while it gathers nothing. A `from` naming what only some cases or
-options hold is an info at the collect, at load, in every variant (DIAGNOSTICS-2.7's exception,
-DIAGNOSTICS-1.1).
+options hold, where one of them may be shown or picked, is an info at the collect, at load, in every
+variant (DIAGNOSTICS-2.7's exception, DIAGNOSTICS-1.1).
 
 ```yaml case
 name: a maxNumber written as 0 is an error at it, read as not written
