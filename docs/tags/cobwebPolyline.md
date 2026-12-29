@@ -124,9 +124,9 @@ expectedFailures:
 
 ### cobwebPolyline.vertices: `numPoints` vertices, the first at `initialPoint`
 
-**Statement.** A cobweb has `numPoints` vertices, 1 unless written: a whole number, one that isn't
-whole rounded (ATTRIBUTES-1.1), and one written below 0 an error at `numPoints`, with none
-(DIAGNOSTICS-2.8), as a `<functionIterates>`'s (functionIterates.num-iterates). The
+**Statement.** A cobweb has `numPoints` vertices, 1 unless written. It is a whole number: one that
+isn't whole is rounded, with no diagnostic (ATTRIBUTES-1.1). One written below 0 is an error at
+`numPoints`, read as not written (DIAGNOSTICS-2.8). The
 first is `initialPoint`, the origin unless written. Each after it starts at `defaultPoint`, or, with
 none written, at the center of the graph, until a reader places it. `vertices` is their list,
 `numVertices` and `numPoints` how many there are, and `initialPoint` the first. `numPoints` may
@@ -177,25 +177,27 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: a numPoints below 0 is an error, with no vertices
+name: a numPoints below 0 is an error, read as not written
 doenetML: |
     <setup><function name="f">x/2</function></setup>
     <graph><cobwebPolyline name="a" function="$f" numPoints="-1"/></graph>
 expect:
     renders:
-        a: { vertices: [] }
+        a: { vertices: [[0, 0]] }
     diagnostics:
         - { level: error, marks: numPoints="-1" }
 expectedFailures:
     js:
         ref: "#5534"
-        reason: "no error at a number of vertices below 0"
+        reason: "it has no vertices, and no error"
         fails:
+            - "after the load: renders a: vertices"
             - 'after the load: no error at "numPoints=\"-1\""'
     cells:
         ref: "#5534"
-        reason: "no error at a number of vertices below 0"
+        reason: "it has no vertices, and no error"
         fails:
+            - "after the load: renders a: vertices"
             - 'after the load: no error at "numPoints=\"-1\""'
 ```
 
