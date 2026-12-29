@@ -14204,9 +14204,7 @@ steps:
   a `<group asList>` sorted, shuffled or indexed as a list to a `<list>`. Until then each acts as a
   `<list>` of its type, with these differences: it keeps `numComponents` (and `numPoints`,
   `numVectors`, `numValues`, `numIntervals`) beside `numItems`, names that go with the tags
-  (LISTS-2.3); it reads a `<group>`'s components as
-  its items, where a `<list>` takes a group of several as one item (PLACEMENT's Tier 3); a
-  `<tupleList>` checks that each piece is in brackets. A typed list's own entry brackets
+  (LISTS-2.3); a `<tupleList>` checks that each piece is in brackets. A typed list's own entry brackets
   (`excludeCombinations`, a tuple or interval list) take only `( [ {`. Their tests that pin these
   (`listcomponentvaluelists.test.ts`, `listcomponentpointlists.test.ts`) keep their values once
   rewritten with `<list>`.

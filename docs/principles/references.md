@@ -6759,7 +6759,7 @@ doenetML: |
     </setup>
     <p name="q"><math extend="$r[1]"/>|<math extend="$r2[1]"/>|<math extend="$r3[1]"/>|<math extend="$h"/>|<math extend="$h[1]"/>|<math extend="$r2[1][2]"/>|<math extend="$cc3"/>|<math extend="$cc3[1]"/>|<math extend="$g"/>|<math extend="$r6[1]"/>|<math extend="$g1"/>|<math extend="$cc2"/>|<math extend="$s"/>|<math extend="$s[1]"/>|<list name="e" extend="$rr"/>|$e.numItems|<conditionalContent><case condition="$b"><repeat name="r4" for="1" valueName="v">$x</repeat><math extend="$r4[1]"/></case></conditionalContent>|after</p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|1|2|⟦⟧|1|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿⟦⟧|1, 2, 3, 1, 2, 3|6||after" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|1|2|⟦⟧|1|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿⟦⟧|1, 2, 3, 1, 2, 3|6|⟦⟧|after" }]
     diagnostics: &d7
         - { level: error, marks: '<math extend="$r[1]"/>', quotes: ['$r[1]', <math>] }
         - { level: error, marks: '<math extend="$r2[1]"/>', quotes: ['$r2[1]', <math>] }
@@ -6798,11 +6798,6 @@ expectedFailures:
             - 'after step 2 (reload): q shows'
             - 'after step 2 (reload): no error at "$s[1]" quoting ["$s[1]","<math>"]'
             - 'after step 2 (reload): unexpected error doenet-e0095 at "<math extend=\"$s[1]\"/>"'
-    cells:
-        ref: "#4795"
-        reason: "the error at the extend of $r4[1] in a case not shown is drawn as its box, as DIAGNOSTICS-1.2 has it, where the case expects nothing"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
