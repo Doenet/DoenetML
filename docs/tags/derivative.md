@@ -444,13 +444,6 @@ expectedFailures:
   not stated.
 - **The domain of a derivative with more variables than its function**: what `$d.domain` gives is
   not stated (#4757).
-- **`numInputs` written as an attribute on a derivative or a function operator**: not stated; a
-  function of several inputs is not stated by the function spec yet. (`$d.numInputs` as a property
-  is stated, derivative.variables.)
-- **The derivative of an interpolated "function" through two points with the same `x`**: not
-  stated.
-- **A function made from an interpolated function with another variable** (`<function name="m"
-  variable="y">$f</function>` of `<function name="f" minima="(3,4)"/>`), and its derivative: not
-  stated. The JavaScript core makes it the same function of `y` (`$$m(1)` is 8, its derivative
-  -4); the cells core a blank, its derivative 0.
+- **`numInputs` written as an attribute on a derivative or a function operator**: not stated.
+  (`$d.numInputs` as a property is stated, derivative.variables.)
 - **The form a derivative's formula is shown in**: not stated (see the intro).

@@ -67,7 +67,7 @@ expect:
 expectedFailures:
     js:
         ref: "#4778"
-        reason: "the curve isn't kept to the function's domain"
+        reason: "the range it is sent is the one written, though it has no height past the function's domain"
         fails:
             - "after the load: renders c: extent"
             - "after the load: renders c: passesThrough"
@@ -77,6 +77,59 @@ expectedFailures:
 name: parMin and parMax read as written past the function's domain
 doenetML: <graph><curve name="c" parMin="-10" parMax="10"><function domain="(-1,1)">x^2</function></curve></graph><p name="p">$c.parMin $c.parMax</p>
 expect: { showsOf: [{ name: p, shows: "-10 10" }] }
+```
+
+### curve.function-same-x: a function with two points at one `x` gives a curve nothing to draw
+
+**Statement.** A curve holding a function through two points with one `x` isn't drawn while they
+share it, and is drawn once they don't (function.same-x). The diagnostic is the function's, a
+warning, an info or none by whether a reader can bring the points together or part them, at the
+function's attribute, and the curve adds none of its own.
+
+```yaml case
+principle: [function.same-x, DIAGNOSTICS-2.9]
+name: with points fixed at one x, points a slider can bring together, and points that stay apart
+doenetML: |
+    <slider name="s" from="1" to="6" step="1" initialValue="5"/>
+    <graph>
+      <curve name="a"><function through="(3,4) (3,5)"/></curve>
+      <curve name="b"><function through="(3,4) ($s,5)"/></curve>
+      <curve name="c"><function through="(3,4) (4,5)"/></curve>
+    </graph>
+expect:
+    renders:
+        a: { passesThrough: [[1, null], [3, null]] }
+        b: { passesThrough: [[3, 4], [5, 5]] }
+        c: { passesThrough: [[3, 4], [4, 5]] }
+    diagnostics:
+        - { level: warning, marks: 'through="(3,4) (3,5)"' }
+        - { level: info, marks: 'through="(3,4) ($s,5)"' }
+steps:
+    - do: slide
+      name: s
+      to: 3
+      expect:
+          renders: { b: { passesThrough: [[3, null], [5, null]] }, c: { passesThrough: [[3, 4]] } }
+expectedFailures:
+    js:
+        ref: "#5193, #3949"
+        reason: "the diagnostics are at the function, and the info only while the points share an x"
+        fails:
+            - 'after the load: no warning at "through=\"(3,4) (3,5)\""'
+            - 'after the load: no info at "through=\"(3,4) ($s,5)\""'
+            - 'after the load: unexpected warning doenet-w0042 at "<function through=\"(3,4) (3,5)\"/>"'
+            - 'after step 1 (slide): no warning at "through=\"(3,4) (3,5)\""'
+            - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
+            - 'after step 1 (slide): unexpected warning doenet-w0042 at "<function through=\"(3,4) (3,5)\"/>"'
+            - 'after step 1 (slide): unexpected info doenet-w0042 at "<function through=\"(3,4) ($s,5)\"/>"'
+    cells:
+        ref: "#5193"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "through=\"(3,4) (3,5)\""'
+            - 'after the load: no info at "through=\"(3,4) ($s,5)\""'
+            - 'after step 1 (slide): no warning at "through=\"(3,4) (3,5)\""'
+            - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
 ```
 
 ## Control points
