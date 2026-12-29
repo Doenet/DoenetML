@@ -24,7 +24,7 @@ spec! {
                   <number name="second">$s[2]</number>"#;
         // An index into a sequence whose length is read from an input can
         // name nothing: a permanent info (#3949).
-        diagnostics["doenet-i0054"]
+        diagnostics["cells-parameter-may-empty", "doenet-i0054"]
         expect { "s.numComponents" = 2, "second.value" = 3 }
         request { "n.value" = 5 }
         expect { "s.numComponents" = 4, "second.value" = 3 }
@@ -39,7 +39,7 @@ spec! {
                   <number name="third">$s[3]</number>"#;
         // An index into a sequence whose length is read from an input can
         // name nothing: a permanent info (#3949).
-        diagnostics["doenet-i0054"]
+        diagnostics["cells-parameter-may-empty", "cells-parameter-may-empty", "cells-parameter-may-empty", "doenet-i0054"]
         expect { "s.numComponents" = 3, "third.value" = 5 }
         request { "st.value" = 3 }
         expect { "third.value" = 7 }
@@ -53,7 +53,7 @@ spec! {
                   <number name="first">$s[1]</number>"#;
         // An index into a sequence whose length is read from an input can
         // name nothing: a permanent info (#3949).
-        diagnostics["doenet-i0054"]
+        diagnostics["cells-parameter-may-empty", "doenet-i0054"]
         expect { "s.numComponents" = 2, "first.value" = 1 }
         // Its step is `(to - from) / 0`, which no second value reads
         // (#3868).
@@ -84,7 +84,7 @@ spec! {
     case "with all four given, length is ignored, with a warning" {
         doenet r#"<numberInput name="n" value="5"/>
                   <sequence name="s" from="1" to="$n" step="2" length="4"/>"#;
-        diagnostics["cells-attribute-ignored"]
+        diagnostics["cells-attribute-ignored", "cells-parameter-may-empty"]
         expect { "s.numComponents" = 3, "s[3].value" = 5 }
     }
 

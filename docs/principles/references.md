@@ -643,11 +643,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -666,11 +661,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1067,11 +1057,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -3145,13 +3130,6 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "to=\"$to\""'
             - 'no info at "length=\"$count\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "to=\"$to\""'
-            - 'no info at "length=\"$count\""'
 ```
 
 ```yaml case
@@ -3182,13 +3160,6 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "to=\"$to\""'
             - 'no info at "length=\"$count\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "to=\"$to\""'
-            - 'no info at "length=\"$count\""'
 ```
 
 ```yaml case
@@ -3215,11 +3186,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$count\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$count\""'
 ```
@@ -3295,13 +3261,6 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "to=\"$to\""'
             - 'no info at "length=\"$count\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "to=\"$to\""'
-            - 'no info at "length=\"$count\""'
 ```
 
 ```yaml case
@@ -3323,11 +3282,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$to\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$to\""'
 ```
@@ -4431,11 +4385,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -4587,11 +4536,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -4616,11 +4560,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```
@@ -5985,11 +5924,6 @@ expectedFailures:
             - 'unexpected warning doenet-e0064 at "<math extend=\"$r7[1]\"/>"'
             - 'unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
             - 'unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -7803,11 +7737,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -7853,11 +7782,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```

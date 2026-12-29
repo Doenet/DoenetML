@@ -166,11 +166,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

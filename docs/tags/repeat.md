@@ -124,12 +124,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "length=\"$m\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
-            - 'no info at "length=\"$m\""'
 ```
 
 ```yaml case
@@ -148,11 +142,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -284,11 +273,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0181 at "$m2[2]"'
             - 'unexpected warning doenet-w0181 at "$m2[2].pt"'
             - 'unexpected warning doenet-w0181 at "$m1[2].pt"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ### repeat.type: `type` says how to read literal text in `for`, and types every item when written
@@ -445,11 +429,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1426,11 +1405,6 @@ expectedFailures:
         fails:
             - 'after step 1 (drag): Error: "Ps[3].P" does not resolve'
             - 'after the load: no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1504,11 +1478,6 @@ expectedFailures:
         fails:
             - 'after step 1 (drag): Error: "r[3].P" does not resolve'
             - 'after the load: no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1585,11 +1554,6 @@ expectedFailures:
         fails:
             - 'no info at "$r[2]"'
             - 'no info at "from=\"$from\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
 ```
 
 ```yaml case
@@ -1613,11 +1577,6 @@ expectedFailures:
         fails:
             - 'no info at "$r[1]"'
             - 'no info at "$r[2]"'
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "to=\"$n\""'
 ```
 
@@ -1670,11 +1629,6 @@ expectedFailures:
         fails:
             - 'no info at "$r[3]"'
             - 'no info at "$r2[3]"'
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "to=\"$n\""'
 ```
 

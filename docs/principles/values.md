@@ -893,11 +893,6 @@ expectedFailures:
         fails:
             - 'no info at "$l[$i]"'
             - 'no info at "length=\"$m\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$m\""'
 ```
 
 ```yaml case

@@ -7299,8 +7299,9 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The input a value `source` reads directly, by a reference written
-    /// in the attribute (`xMin="$n"` of a `<mathInput name="n">`), as the
-    /// reference shows it: what a reader enters reaches it as entered.
+    /// in the attribute (`xMin="$n"` of a `<mathInput name="n">`, or in an
+    /// expression there, `to="$n+3"`), as the reference shows it: what a
+    /// reader enters reaches it as entered.
     pub(crate) fn input_read_by(&mut self, source: &Source) -> Option<String> {
         let refs: Vec<RefId> = match source {
             Source::Flow(Flow::Alias(Arg::Ref(p, _))) => vec![*p],
@@ -7311,6 +7312,11 @@ impl<'a> PlanCtx<'_, 'a> {
                     _ => None,
                 })
                 .collect(),
+            Source::Flow(Flow::Math(id)) => {
+                let mut refs = Vec::new();
+                self.p.ar.arena.cell_leaves(*id, &mut refs);
+                refs
+            }
             _ => Vec::new(),
         };
         refs.into_iter().find_map(|p| {

@@ -314,11 +314,6 @@ expectedFailures:
             - 'after step 1 (typeMath): shows'
             - 'after step 2 (reload): shows'
             - 'after the load: no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
 ```
 
 ### sampleMultivariateRandomNumber.no-categories: without `numInCategories`, there is nothing to sample, with a warning

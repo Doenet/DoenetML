@@ -4135,6 +4135,12 @@ graph-bounds-cross =
        *[both] This `<graph>`'s `xMin` isn't less than its `xMax`, and its `yMin` isn't less than its `yMax`.
     }
 
+# $attribute of a <$componentType> is read from an input, which can hold
+# anything; while it holds no value the attribute takes, the component has
+# no values (a sequence is empty, a sampler draws nothing).
+parameter-empty-while-unusable =
+    `{ $attribute }` is read from what a reader enters. While that is no value it takes, this `<{ $componentType }>` has no values.
+
 # $attribute is read from an input, which can hold anything. $default is the
 # value used when $hasDefault is `true`; otherwise a style gives it.
 attribute-default-while-unusable =

@@ -118,6 +118,7 @@ spec! {
                     <row><cell>h</cell></row>
                     <repeat for="$q" valueName="v"><row><cell>$v</cell></row></repeat>
                   </spreadsheet>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "s.numRows" = 3, "s.numColumns" = 2 }
         request { "n.value" = 5 }
         expect { "s.numRows" = 6 }

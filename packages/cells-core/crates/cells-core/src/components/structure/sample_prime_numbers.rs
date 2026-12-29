@@ -4,6 +4,7 @@ use super::select_prime_numbers::plan_primes;
 use super::select_random_numbers::{MAX_SAMPLES, draw_count, picks};
 use crate::compile::api::*;
 use crate::components::define::*;
+use crate::components::values::structural_sequence::may_empty;
 use crate::error::Result;
 use crate::program::Order;
 
@@ -67,6 +68,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A count read from a value is a capped list's live length (ADR 0129).
     let n = std::mem::replace(&mut attrs.numSamples, Ok(1.0));
     let (n, live) = picks(ctx, "numSamples", n, true, MAX_SAMPLES)?;
+    // A parameter read from what a reader enters may leave nothing to
+    // draw: an info at it, at the load and kept (DIAGNOSTICS-2.9, #5180).
+    for (name, source) in [
+        ("from", attrs.from.as_ref()),
+        ("to", attrs.to.as_ref()),
+        ("numSamples", live.as_ref()),
+    ] {
+        if let Some(source) = source
+            && ctx.written_attr_nodes(name).is_some()
+            && ctx.input_read_by(source).is_some()
+        {
+            may_empty(ctx, name, "samplePrimeNumbers");
+        }
+    }
     let range = (attrs.from, attrs.to, attrs.exclude);
     let on = DrawOn {
         attrs: &[attr::from, attr::to, attr::exclude, attr::numSamples],

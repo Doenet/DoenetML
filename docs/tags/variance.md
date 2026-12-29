@@ -69,7 +69,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<variance><sequence length=\"$n\"/></variance>"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

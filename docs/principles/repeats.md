@@ -374,11 +374,6 @@ expectedFailures:
             - 'no info at "<group extend=\"$r[2]\"/>"'
             - 'no info at "<group extend=\"$r[2].m\"/>"'
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -592,11 +587,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -655,11 +645,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -726,11 +711,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -768,11 +748,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -814,11 +789,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -855,12 +825,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n1\""'
             - 'no info at "length=\"$n2\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n1\""'
-            - 'no info at "length=\"$n2\""'
 ```
 
 ```yaml case
@@ -883,11 +847,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```
@@ -914,11 +873,6 @@ expectedFailures:
             - 'no info at "to=\"$n\""'
             - 'no info at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
             - 'no info at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -940,11 +894,6 @@ expectedFailures:
         fails:
             - 'no info at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
             - 'no info at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "to=\"$n\""'
 ```
 
@@ -1013,11 +962,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$b\""'
-    cells:
-        ref: "#4847, #3798"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change; no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$b\""'
 ```

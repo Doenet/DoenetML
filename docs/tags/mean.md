@@ -82,7 +82,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<mean><sequence length=\"$n\"/></mean>"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

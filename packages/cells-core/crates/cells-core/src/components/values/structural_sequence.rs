@@ -311,61 +311,73 @@ pub(crate) const MAX_LETTERS: u64 = 702;
 /// shows lower case, as the current core's `lowercase` reads it: unless its
 /// `from`, else its `to`, is all upper case. None when that parameter is a
 /// reference, read in the tick (`SymKind::LettersLowercase`).
-/// The infos of a number sequence's parameters that one reference to an
-/// input gives, where the input's starting value (its prefill, else
-/// empty) makes the parameter invalid, the sequence then empty: said at
-/// the load and kept, as the compile decides them (DIAGNOSTICS-2.2,
-/// ADR 0013, #3798), in the current core's words.
+/// The infos of a number sequence's parameters read from what a reader
+/// enters, which may leave the sequence empty: there at the load and kept,
+/// whatever the input holds then, as the compile decides them
+/// (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9, ADR 0013, #3798). Where the input's
+/// starting value (its prefill, else empty) makes the parameter invalid,
+/// in the current core's words.
 fn invalid_infos(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
-    // The number the input starts at, None when it starts invalid.
-    // A copy reports nothing: its source does, where it is written.
-    let starts_invalid =
-        |ctx: &mut PlanCtx<'_, '_>, name: &str, source: &Option<Source>, valid: fn(f64) -> bool| {
-            if ctx.written_attr_nodes(name).is_none() {
-                return false;
-            }
-            let Some(Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))) =
-                source
-            else {
-                return false;
-            };
-            if ctx
-                .input_read_by(source.as_ref().expect("a source"))
-                .is_none()
-            {
-                return false;
-            }
-            ctx.input_start_text(*p)
-                .is_some_and(|start| !start.trim().parse::<f64>().is_ok_and(valid))
+    let length_valid: fn(f64) -> bool = |v| v.is_finite() && v.round() >= 0.0;
+    let number_valid: fn(f64) -> bool = f64::is_finite;
+    let params = [
+        ("from", &attrs.from, number_valid),
+        ("to", &attrs.to, number_valid),
+        ("step", &attrs.step, number_valid),
+        ("length", &attrs.length, length_valid),
+    ];
+    for (name, source, valid) in params {
+        // A copy reports nothing: its source does, where it is written.
+        let Some(source) = source else { continue };
+        if ctx.written_attr_nodes(name).is_none() || ctx.input_read_by(source).is_none() {
+            continue;
+        }
+        // The number the input starts at, read by one reference to it.
+        let starts_invalid = match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => ctx
+                .input_start_text(*p)
+                .is_some_and(|start| !start.trim().parse::<f64>().is_ok_and(valid)),
+            _ => false,
         };
-    if starts_invalid(ctx, "length", &attrs.length, |v| {
-        v.is_finite() && v.round() >= 0.0
-    }) {
-        ctx.info_at_attribute(
-            Some("length"),
-            "doenet-i0012",
-            "Invalid length of sequence.  Must be a non-negative integer.",
-            &[],
-        );
-    }
-    if starts_invalid(ctx, "step", &attrs.step, f64::is_finite) {
-        ctx.info_at_attribute(
-            Some("step"),
-            "doenet-i0013",
-            "Invalid step of sequence.  Must be a number for sequence of type number.",
-            &[("type", "number".into())],
-        );
-    }
-    for (name, source) in [("from", &attrs.from), ("to", &attrs.to)] {
-        if starts_invalid(ctx, name, source, f64::is_finite) {
-            ctx.info_at_attribute(
+        match name {
+            _ if !starts_invalid => {
+                let tag = ctx.component_type().tag();
+                may_empty(ctx, name, tag)
+            }
+            "length" => ctx.info_at_attribute(
+                Some("length"),
+                "doenet-i0012",
+                "Invalid length of sequence.  Must be a non-negative integer.",
+                &[],
+            ),
+            "step" => ctx.info_at_attribute(
+                Some("step"),
+                "doenet-i0013",
+                "Invalid step of sequence.  Must be a number for sequence of type number.",
+                &[("type", "number".into())],
+            ),
+            _ => ctx.info_at_attribute(
                 Some(name),
                 "doenet-i0014",
                 &format!("Invalid \"{name}\" of number sequence.  Must be a number."),
                 &[("attribute", name.into())],
-            );
+            ),
         }
     }
+}
+
+/// The info at parameter `name` of a `<tag>` that is read from what a
+/// reader enters and leaves it with no values while that is no value it
+/// takes (`cells-parameter-may-empty`, DIAGNOSTICS-2.9).
+pub(crate) fn may_empty(ctx: &mut PlanCtx<'_, '_>, name: &str, tag: &str) {
+    ctx.info_at_attribute(
+        Some(name),
+        "cells-parameter-may-empty",
+        &format!(
+            "`{name}` is read from what a reader enters. While that is no value it takes, this `<{tag}>` has no values."
+        ),
+        &[("attribute", name.into()), ("componentType", tag.into())],
+    );
 }
 
 fn letters_case(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Option<bool> {

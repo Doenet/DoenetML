@@ -313,7 +313,6 @@ expectedFailures:
         ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "length=\"$n\""'
             - 'no info at "$sec1.r[1].ans.creditAchieved"'
             - 'no info at "$sec2.r[1].ans.creditAchieved"'
             - 'no info at "$sec3.r[1].ans.creditAchieved"'
@@ -369,11 +368,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -419,7 +413,6 @@ expectedFailures:
         ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "length=\"$n\""'
             - 'no info at "$sec1.r[1].ans.creditAchieved"'
             - 'no info at "$sec2.r[1].ans.creditAchieved"'
             - 'no info at "$sec3.r[1].ans.creditAchieved"'
@@ -1336,7 +1329,6 @@ expectedFailures:
             - 'after step 2 (typeMath): $outer[1].r2[1].P is'
             - 'after step 2 (typeMath): $outer[1].r2[2].P is'
             - 'after step 2 (typeMath): $outer[1].r2[1].Q is'
-            - 'no info at "length=\"$n\""'
             - 'unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\" name=\"r2\"><point name=\"Q\">(5,5)</point></repeatForSequence>"'
 ```
 
@@ -1368,11 +1360,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -4054,7 +4041,6 @@ expectedFailures:
         ref: "#3949, #3798"
         reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing; and none at a from a reader can make invalid"
         fails:
-            - 'no info at "from=\"$from\""'
             - 'unexpected info doenet-i0054 at "<number copy=\"$s[1]\"/>"'
 ```
 
@@ -5045,11 +5031,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "from=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "from=\"$n\""'
 ```

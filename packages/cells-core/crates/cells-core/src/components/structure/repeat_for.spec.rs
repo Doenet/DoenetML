@@ -69,6 +69,7 @@ spec! {
                   <repeat name="pl" for="$l" valueName="v" indexName="i"><number name="k">$v + $i</number></repeat>
                   <repeat name="pst" for="$st" valueName="v"><number name="k">2$v</number></repeat>
                   <repeat name="psn" for="$sn" valueName="v"><number name="k">$v + 1</number></repeat>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect {
             "pl.count" = 3, "pl[1].k.value" = 4, "pl[2].k.value" = 4, "pl[3].k.value" = 10,
             "pst.count" = 3, "pst[1].k.value" = 10, "pst[3].k.value" = 14,
@@ -103,6 +104,7 @@ spec! {
     case "over a sequence whose count follows an input, its numbers" {
         doenet r#"<mathInput name="n" prefill="3"/><sequence name="s" from="2" to="$n"/>
                   <repeat name="r" for="$s" valueName="i"><number name="k">$i</number></repeat>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 2, "r[1].k.value" = 2, "r[2].k.value" = 3 }
     }
 

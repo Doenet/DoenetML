@@ -106,7 +106,6 @@ expectedFailures:
         ref: "#5180, #4079"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "xMax=\"2-$n\""'
             - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
 ```
 

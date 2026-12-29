@@ -751,11 +751,6 @@ expectedFailures:
             - 'after step 3 (typeMath): p shows'
             - 'no info at "length=\"$n\""'
             - 'unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
@@ -855,7 +850,6 @@ expectedFailures:
         ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "length=\"$n\""'
             - 'no info at "<mathInput name=\"e\" extend=\"$col[1]\"/>"'
 ```
 
@@ -884,11 +878,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -922,11 +911,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1257,7 +1241,6 @@ expectedFailures:
         fails:
             - 'no info at "$which[2]"'
             - 'no info at "$which"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1279,11 +1262,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1312,11 +1290,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -1408,11 +1381,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -2055,11 +2023,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -2659,7 +2622,6 @@ expectedFailures:
             - 'no info at "$s[2].text"'
             - 'no info at "$s[$i].text"'
             - 'no info at "$c[1].fixed"'
-            - 'no info at "length=\"$n\""'
             - 'no info at "displayDigits=\"$dd\""'
             - 'unexpected error cells-path-too-deep at "$c[2].displayDigits"'
             - 'unexpected error cells-path-too-deep at "$c[2].fixed"'
@@ -3435,11 +3397,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0188 at "$h[4]"'
             - 'unexpected warning doenet-w0188 at "$h[5]"'
             - 'unexpected warning doenet-w0188 at "$h[6]"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -4648,11 +4605,6 @@ expectedFailures:
             - 'no error at "$g[3]"'
             - 'no info at "length=\"$n\""'
             - 'unexpected warning doenet-w0188 at "$g[3]"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -10038,7 +9990,6 @@ expectedFailures:
         fails:
             - 'no info at "<math>[$l, 7)</math>"'
             - 'no info at "$l"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -10093,7 +10044,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
-            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -10271,7 +10221,6 @@ expectedFailures:
         ref: "#5180, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "length=\"$n\""'
             - 'no info at "<sequence length=\"$n\"/>"'
 ```
 
@@ -10314,7 +10263,6 @@ expectedFailures:
         ref: "#4315, #5180, #3798"
         reason: "a point of four coordinates is blank, with an info at the sequence; no info for the empty list"
         fails:
-            - 'no info at "length=\"$n\""'
             - 'no info at "$e"'
             - 'unexpected info cells-unsupported at "$l"'
             - 'unexpected info cells-unsupported at "<sequence length=\"$n\"/>"'
@@ -10410,7 +10358,6 @@ expectedFailures:
         fails:
             - 'no info at "$l"'
             - 'no info at "$c"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
@@ -12041,11 +11988,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```

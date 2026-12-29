@@ -884,7 +884,6 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): p shows'
             - 'after step 9 (typeMath): p shows'
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -927,7 +926,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$r[1][2]"'
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -2469,11 +2467,6 @@ expectedFailures:
             - 'no info at "$r[3].dd.h"'
             - 'no info at "$s[3].d.h"'
             - 'no info at "$s[3].dd.h"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -4417,11 +4410,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```

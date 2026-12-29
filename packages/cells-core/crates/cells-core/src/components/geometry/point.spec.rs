@@ -156,6 +156,7 @@ spec! {
     case "a repeat in a constraint whose count follows a value" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
                   <mathInput name="n" prefill="0"/>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "P.y" = 2.9 }
         request { "n.value" = 2 }
         expect { "P.y" = 2 }
@@ -700,7 +701,7 @@ spec! {
                   <vector name="v">$m</vector>
                   <point name="E" xs="$l"/><point name="F" xs="$l 7"/><point name="G" xs="$m"/><vector name="H" xs="$l"/><point name="I" xs="$F.xs"/>
                   <math name="t">($A, $B, $C, $D, $v)</math>"#;
-        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        diagnostics["cells-parameter-may-empty", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
         expect { "t.expr" = "(＿, ＿, ＿, ＿, ＿)", "A.numDimensions" = 1, "B.numDimensions" = 1, "v.numDimensions" = 1,
                  "E.coords" = (4, 5), "F.coords" = (4, 5, 7), "G.z" = 3, "H.displacement" = (4, 5), "I.coords" = (4, 5, 7) }
         request { "E.x" = 9 }
@@ -726,6 +727,6 @@ spec! {
 
     case "refused: a list in xs whose count follows a value" {
         doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><sequence name="s" to="$n"/><point name="P" xs="$s"/>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["cells-parameter-may-empty", "cells-unsupported"]
     }
 }

@@ -547,6 +547,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",
     "cells-request-lands-nowhere": "change-can-never-land",
     "cells-request-reaches-its-source-twice": "change-reaches-source-twice",
+    "cells-parameter-may-empty": "parameter-empty-while-unusable",
     "cells-setting-default": "attribute-default-while-unusable",
     "cells-side-by-side-not-a-block": "side-by-side-child-not-a-block",
     "cells-slider-empty-range": "slider-range-empty",

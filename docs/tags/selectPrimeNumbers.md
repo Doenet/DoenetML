@@ -336,9 +336,6 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "numSamples=\"$n\""'
-            - 'no info at "from=\"$m\""'
-            - 'no info at "to=\"$m+3\""'
             - 'no info at "$s[1]"'
             - 'no info at "$s[2]"'
 ```
@@ -451,12 +448,6 @@ expectedFailures:
         fails:
             - 'no info at "from=\"$m\""'
             - 'no info at "to=\"$m+9000\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$m\""'
-            - 'no info at "to=\"$m+9000\""'
 ```
 
 ```yaml case
@@ -508,7 +499,6 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "numSamples=\"$n\""'
             - 'no info at "$s[1]"'
             - 'no info at "$s[2]"'
             - 'no info at "$s[3]"'

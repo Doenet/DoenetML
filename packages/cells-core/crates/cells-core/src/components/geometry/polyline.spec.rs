@@ -34,6 +34,7 @@ spec! {
                     <repeat name="r" for="$s" valueName="v"><point x="$v" y="0"/></repeat>
                     <polyline name="p" vertices="$r"/>
                   </graph>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "p.numVertices" = 3, "p[2].x" = 2, "p[3].y" = 0 }
         // A vertex's request writes the point it is.
         request { "p[2].y" = 5 }
@@ -51,6 +52,7 @@ spec! {
                   </graph>
                   <graph name="g2"><polyline name="p" extend="$g1.p"/></graph>
                   <graph name="g3" extend="$g2"/>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "g2.p.numVertices" = 2, "g3.p.numVertices" = 2, "g3.p[2].x" = 2, "r.hide" = 1 }
         request { "g3.p[1].y" = 7 }
         expect { "g1.p[1].y" = 7, "g2.p[1].y" = 7 }
