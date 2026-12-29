@@ -100,6 +100,9 @@ pub(in crate::compile) struct Attempt {
     pub(in crate::compile) plans: Plans,
     pub(in crate::compile) errors: Vec<Diagnostic>,
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// The elements whose parameters their planner found unusable
+    /// (`Arenas::draws_nothing`).
+    pub(in crate::compile) draws_nothing: HashSet<NodeId>,
 }
 
 /// The driver: it runs the stages in order, each a function of the tables
@@ -743,6 +746,9 @@ fn plan_and_check<T>(
     // nothing in the compiles after, and its tag is made with the blank,
     // the box after it (DIAGNOSTICS-2.7, #4594).
     let mut naming_nothing: HashSet<NodeId> = HashSet::default();
+    // The selections found to draw nothing as they were planned, which
+    // the variants are found again without (#5061).
+    let mut draws_nothing: HashSet<NodeId> = HashSet::default();
     // The lists that get a live length: those of different lengths a name
     // in every branch of a choice stands for (ADR 0143).
     let mut live_lists: HashSet<NodeId> = HashSet::default();
@@ -866,6 +872,7 @@ fn plan_and_check<T>(
                 dast,
                 &boxed,
                 &naming_nothing,
+                &draws_nothing,
                 &live_lists,
                 share,
                 host.clone(),
@@ -897,6 +904,7 @@ fn plan_and_check<T>(
             mut plans,
             errors: boxed_here,
             mut warnings,
+            draws_nothing: drew_nothing,
         } = planned;
         // A selection boxed as it was planned adds no variants, as one
         // boxed before does (CHOICES-2.10, #5060, #5061): the variants,
@@ -925,6 +933,26 @@ fn plan_and_check<T>(
                     .cloned(),
             );
             boxed.extend(selections);
+            continue;
+        }
+        // So does a selection whose parameters it found unusable, which
+        // draws nothing, its error not boxing it (#5061).
+        let undrawn: Vec<NodeId> = drew_nothing
+            .into_iter()
+            .filter(|&n| {
+                !draws_nothing.contains(&n)
+                    && dast.kind(n) == NodeKind::Element
+                    && matches!(
+                        ComponentType::from_tag(dast.str(n))
+                            .and_then(ComponentType::creates_variants),
+                        Some(
+                            VariantDecl::Sequence | VariantDecl::Primes | VariantDecl::Uncounted(_)
+                        )
+                    )
+            })
+            .collect();
+        if !undrawn.is_empty() {
+            draws_nothing.extend(undrawn);
             continue;
         }
         let refused: HashSet<NodeId> = boxed_here.iter().filter_map(|d| d.node).collect();
@@ -1007,6 +1035,7 @@ impl Compiler {
         dast: &'a Dast,
         boxed: &'a HashSet<NodeId>,
         naming_nothing: &'a HashSet<NodeId>,
+        draws_nothing: &'a HashSet<NodeId>,
         live_lists: &'a HashSet<NodeId>,
         share: bool,
         host: HostSettings,
@@ -1023,7 +1052,7 @@ impl Compiler {
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
-        let mut variants = variants::analyze(dast, &settled);
+        let mut variants = variants::analyze(dast, &settled, draws_nothing);
         // A select's `selectForVariants` that does not fit its section's
         // variants fails at the select, as the current core's does.
         let failures = variants.select_for_variants_failures(dast, &settled);
@@ -1115,6 +1144,7 @@ impl Compiler {
             entry_words,
             extra_strings,
             warnings,
+            draws_nothing,
             list_answers,
             unscored,
             for_answers,
@@ -1202,6 +1232,7 @@ impl Compiler {
             plans,
             errors,
             warnings,
+            draws_nothing,
         })
     }
 }

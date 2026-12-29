@@ -2258,6 +2258,10 @@ impl<'a> PlanCtx<'_, 'a> {
             message: message.into(),
             args: args.to_vec(),
         });
+        let node = self.node();
+        if node != NodeId::NONE {
+            self.p.ar.draws_nothing.insert(node);
+        }
         Warned::raised()
     }
 

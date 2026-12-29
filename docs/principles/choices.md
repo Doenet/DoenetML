@@ -7451,12 +7451,6 @@ steps:
     # the premises and the responses are each shuffled
     - { do: load, doenetML: '<matching><label>M</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match><match><premise>c</premise><response>3</response></match></matching>', expect: { numVariants: 36 } }
     - { do: load, doenetML: '<cardSort><label>M</label><pile><card>a</card><card>b</card></pile><card>c</card></cardSort>', expect: { numVariants: 6 } }
-expectedFailures:
-    cells:
-        ref: "#5068"
-        reason: "the order of a shuffle of items written as text isn't counted"
-        fails:
-            - "after step 2 (load): the document has 100 variants, expected 6"
 ```
 
 ```yaml case
@@ -7912,11 +7906,6 @@ expectedFailures:
             - "after step 1 (load): the document has 100 variants"
             - 'after step 1 (load): no error at "standardDeviation=\"-1\""'
             - 'after step 1 (load): unexpected error doenet-w0126 at "<selectRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"'
-    cells:
-        ref: "#5061"
-        reason: "a selectRandomNumbers in error isn't known to be at compile, so there are 100 variants, not 3"
-        fails:
-            - "after step 1 (load): the document has 100 variants"
 ```
 
 ```yaml case
