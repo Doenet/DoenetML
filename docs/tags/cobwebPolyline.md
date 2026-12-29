@@ -422,9 +422,9 @@ expectedFailures:
 
 **Statement.** Where a vertex after the first belongs is worked out from the one before it, where
 that one is: the second, the fourth and so on belong at the function's value above or below it,
-`(x, f(x))`, and the third, the fifth and so on on the diagonal beside it, `(y, y)`. A vertex nearer
-than `attractThreshold`, 0.5 unless written, to where it belongs is there; any other stays where
-the reader placed it. When where it belongs changes, how near it is goes by where the reader placed
+`(x, f(x))`, and the third, the fifth and so on on the diagonal beside it, `(y, y)`. A vertex at most
+`attractThreshold`, 0.5 unless written, from where it belongs is there (INTERACTION-2.5); any other
+stays where the reader placed it. When where it belongs changes, how near it is goes by where the reader placed
 it, not by where it was drawn.
 
 ```yaml case
