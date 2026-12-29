@@ -190,8 +190,8 @@ expectedFailures:
 **Statement.** A field with nothing in it draws no marks, with a warning at the tag, since it lacks
 content it needs (DIAGNOSTICS-2.1). One whose function has more than one output draws none either, with
 a warning at the tag that names `<vectorField>` where that is the tag for it, also when the function is
-a reference that nothing can change (DIAGNOSTICS-2.2). With two functions the first is used, with a
-warning at the second. Anything else in it, a `<label>` included, does nothing, with a warning at it.
+a reference that nothing can change (DIAGNOSTICS-2.2). With two functions the last is used, with an
+info at the first (REFERENCES-1.7). Anything else in it, a `<label>` included, does nothing, with a warning at it.
 
 ```yaml case
 name: nothing in it, or only spaces, draws no marks, with a warning at it
@@ -272,24 +272,25 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a second function is ignored, with a warning at it
-principle: DIAGNOSTICS-2.1
+name: of two functions the last is used, with an info at the first
+principle: REFERENCES-1.7
 doenetML: <graph><slopeField name="a"><function>x</function><function>2x</function></slopeField></graph>
 expect:
-    renders: { a: { marks: [[3, 5, 3]] } }
-    diagnostics: [{ level: warning, marks: "<function>2x</function>" }]
+    renders: { a: { marks: [[3, 5, 6]] } }
+    diagnostics: [{ level: info, marks: "<function>x</function>" }]
 expectedFailures:
     js:
         ref: "#5466"
-        reason: "ignored with no diagnostic"
+        reason: "the first is used, with no diagnostic"
         fails:
-            - 'after the load: no warning at "<function>2x</function>"'
+            - "after the load: renders a: marks: at (3, 5) it draws 3, expected 6"
+            - 'after the load: no info at "<function>x</function>"'
     cells:
         ref: "#5466"
         reason: "an error, and no field"
         fails:
             - "after the load: renders a: it is not drawn"
-            - 'after the load: no warning at "<function>2x</function>"'
+            - 'after the load: no info at "<function>x</function>"'
             - 'after the load: unexpected error cells-unsupported at "<slopeField name=\"a\"><function>x</function><function>2x</function></slopeField>"'
 ```
 
