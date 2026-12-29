@@ -2141,6 +2141,27 @@ impl<'a> Planning<'a> {
             record = record.without(ty, starts);
         }
         let mut holds = None;
+        // A copy with content of its own of a list's entry (`<point
+        // copy="$pl[1]">(7,8)</point>`), which is no element: its content
+        // is its value, the list's own unchanged (#3844).
+        let entry_copy = extend.is_some_and(|p| {
+            let plan = &self.ar.refs[p.index()];
+            copy.unlinked()
+                && has_children
+                && plan.prop.is_none()
+                && match plan.steps.last() {
+                    Some(Step::Elem(_)) => !plan.entries.is_empty(),
+                    Some(Step::Item(c, _)) => {
+                        plan.entries.is_empty() && matches!(c, Collection::ListPoints)
+                    }
+                    _ => false,
+                }
+        });
+        let extend = extend.filter(|&p| {
+            !entry_copy
+                || self.copied_referent(t, copy, p).is_some()
+                || self.clone_referent(t, p).is_some()
+        });
         let (record, referent, inherited) = match extend {
             Some(p) => {
                 // An extend with children or attributes of its own of a

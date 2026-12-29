@@ -4571,13 +4571,6 @@ principle: COPIES-1.5
 name: coordinates written in a copy of a list's entry replace the entry's, and the list keeps its own
 doenetML: <setup><list type="point" name="pl">(1,2) (3,4)</list></setup><p name="p"><point name="P" copy="$pl[1]">(7,8)</point>|$P.x|$pl</p>
 expect: { showsOf: [{ name: p, shows: "(7, 8)|7|(1, 2), (3, 4)" }] }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "content on a copy of a list entry is unsupported"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" copy=\"$pl[1]\">(7,8)</point>"'
 ```
 
 ```yaml case

@@ -61,3 +61,19 @@ fn an_extend_of_a_select_from_sequence_as_another_type_is_refused_not_misread() 
         assert!(codes(src).is_empty(), "{src}: {:?}", codes(src));
     }
 }
+
+/// Coordinates written in a copy of a list's entry are the copy's own; the
+/// list keeps its entry (#3844).
+#[test]
+fn coordinates_written_in_a_copy_of_a_list_s_entry_replace_it() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<setup><list type="point" name="pl">(1,2) (3,4)</list></setup><p name="p"><point name="P" copy="$pl[1]">(7,8)</point>|$P.x|$pl</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == cells_core::DiagnosticKind::Error)
+    );
+    assert_eq!(text(&doc, "p"), "(7, 8)|7|(1, 2), (3, 4)");
+}
