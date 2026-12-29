@@ -711,7 +711,7 @@ An `expect` has any of:
   a case about such a shape checks its values, not what it `renders`.
 
   Each point in a shape's fields (a line's `points`, a segment's `endpoints`, a ray's `endpoint` and
-  `through`, a polygon's or a polyline's `vertices`) is a list of numbers, as a point's `coords`:
+  `through`, a polygon's or a polyline's `vertices`, an angle's `vertex`) is a list of numbers, as a point's `coords`:
   a coordinate that is blank or isn't a number is `null`, and the others are kept, so a vertex
   `($mi,7)` with `mi` empty is `[null, 7]`.
 

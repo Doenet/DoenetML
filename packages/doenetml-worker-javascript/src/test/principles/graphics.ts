@@ -985,7 +985,11 @@ const ORTHO_SENSITIVITY = 1 + 1e-6;
  * JavaScript core sends three points, the sides' and the vertex between
  * them, and whether its renderer (`angle.tsx`) swaps the sides
  * (`swapPointOrder`); the cells core the first side's point, the vertex and
- * the measure its renderer (`graph-angle.tsx`) turns the first side by. */
+ * the measure its renderer (`graph-angle.tsx`) turns the first side by.
+ *
+ * With its first side's point at the vertex, neither renderer draws an arc.
+ * With its second side's there, JSXGraph draws one, to direction 0
+ * (`Math.atan2(0, 0)`), so the JavaScript core's is described so. */
 export function describeAngle(props: Record<string, any>): AngleDescription {
     const { label, labelHasLatex } = labelOf(props);
     let vertex: (number | null)[];
@@ -996,7 +1000,15 @@ export function describeAngle(props: Record<string, any>): AngleDescription {
         vertex = points[1] ?? [];
         from = directionTo(vertex, points[0] ?? []);
         to = directionTo(vertex, points[2] ?? []);
-        if (props.swapPointOrder === true) [from, to] = [to, from];
+        let second = points[2] ?? [];
+        if (props.swapPointOrder === true) {
+            [from, to] = [to, from];
+            second = points[0] ?? [];
+        }
+        const atVertex =
+            second.length === 2 &&
+            second.every((c, i) => c !== null && c === vertex[i]);
+        if (from !== null && atVertex) to = 0;
     } else {
         vertex = endpoint(props.numericalVertex);
         from = directionTo(vertex, endpoint(props.numericalFirstPoint));

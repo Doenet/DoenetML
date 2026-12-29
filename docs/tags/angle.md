@@ -688,12 +688,13 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a third line is ignored, with a warning
+name: a third line is ignored, with a warning, and an extend of the angle reports nothing more
 doenetML: |
     <graph>
       <line name="l1" through="(0,0) (1,0)"/><line name="l2" through="(0,0) (0,1)"/><line name="l3" through="(-1,2) (-3,4)"/>
       <angle name="a" betweenLines="$l1 $l2 $l3"/>
     </graph>
+    <setup><math extend="$a"/></setup>
 expect:
     renders: { a: { vertex: [0, 0], arc: [0, 90] } }
     diagnostics:
@@ -855,32 +856,39 @@ doenetML: |
     <graph>
       <angle name="a" through="(1,1) (1,1) (2,2)"/>
       <angle name="b" through="(1,1) (0,0) (0,0)"/>
+      <angle name="c" through="(1,-1) (0,0) (0,0)"/>
     </graph>
-    <p name="p">$a.degrees, $b.radians</p>
+    <p name="p">$a.degrees, $b.radians, $c.degrees</p>
 expect:
-    showsOf: [{ name: p, shows: "＿, ＿" }]
+    showsOf: [{ name: p, shows: "＿, ＿, ＿" }]
     renders:
         a: { arc: null }
         b: { arc: null }
+        c: { arc: null }
     diagnostics:
         - { level: warning, marks: 'through="(1,1) (1,1) (2,2)"' }
         - { level: warning, marks: 'through="(1,1) (0,0) (0,0)"' }
+        - { level: warning, marks: 'through="(1,-1) (0,0) (0,0)"' }
 expectedFailures:
     js:
-        ref: "#5455"
-        reason: "a measure, and no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
-            - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
-    cells:
         ref: "#5455"
         reason: "a measure, one of them drawn, and no diagnostic"
         fails:
             - "after the load: p shows"
-            - "after the load: renders b: arc"
+            - "after the load: renders c: arc"
             - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
             - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
+            - 'after the load: no warning at "through=\"(1,-1) (0,0) (0,0)\""'
+    cells:
+        ref: "#5455"
+        reason: "a measure, two of them drawn, and no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders b: arc"
+            - "after the load: renders c: arc"
+            - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
+            - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
+            - 'after the load: no warning at "through=\"(1,-1) (0,0) (0,0)\""'
 ```
 
 ```yaml case

@@ -30,8 +30,9 @@ through="(2,3)"/>` starts at the origin, and `<ray endpoint="(3,4)"/>` goes thro
 three, the through point is ignored, with a warning at `through` (DIAGNOSTICS-2.8). A part may be a
 reference to a point or a vector, which it then is (ATTRIBUTES-1.2); a part read from a value blank
 for now is blank, and so is what is worked out from it, and the ray isn't drawn until the value is
-there (VALUES-1.2). One part may be written from another of the ray's own (`through="$r.direction"`): it
-is that part, and follows it. An extend of a ray that writes a part takes the rest from its source, as
+there (VALUES-1.2). A part read from what a reader enters has an info at its attribute, at load
+(DIAGNOSTICS-2.9), as a vector's does (vector.head-tail). One part may be written from another of the
+ray's own (`through="$r.direction"`): it is that part, and follows it. An extend of a ray that writes a part takes the rest from its source, as
 if all were written on one ray (REFERENCES-1.5).
 
 ```yaml case
@@ -96,6 +97,31 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'no info at "$pl[$i]"'
+```
+
+```yaml case
+name: a direction from an input has an info at load, and the ray follows it
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="d" prefill="(3,4)"/>
+    <graph><ray name="r" endpoint="(1,2)" direction="$d"/></graph>
+expect:
+    renders: { r: { endpoint: [1, 2], through: [4, 6] } }
+    diagnostics:
+        - { level: info, marks: 'direction="$d"' }
+steps:
+    - { do: typeMath, name: d, value: "(1,1)", expect: { renders: { r: { endpoint: [1, 2], through: [2, 3] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "direction=\"$d\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "direction=\"$d\""'
 ```
 
 ```yaml case
@@ -585,6 +611,8 @@ expect:
     renders:
         m: { endpoint: [0, 0], through: [2, 6] }
         c: { coords: [-2, 2] }
+    diagnostics:
+        - { level: info, marks: 'through="($af$o.through.x, $af$o.through.y)"' }
 steps:
     - { do: drag, name: om, to: [-5, 1], expect: { renders: { m: { through: [-10, 2] } } } }
     - { do: drag, name: mm, to: [6, -8], expect: { renders: { o: { through: [3, -4] }, m: { through: [6, -8] } } } }
@@ -592,6 +620,17 @@ steps:
     - { do: drag, name: mm, to: [-6, -3], expect: { renders: { o: { through: [2, 1] }, m: { through: [-6, -3] } } } }
     - { do: drag, name: c, to: [-6, 0], expect: { renders: { v: { endpoint: [1, 0], through: [-6, 3] } } } }
     - { do: drag, name: v, to: [[3, -1], [-4, 2]], expect: { renders: { c: { coords: [-4, -1] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"($af$o.through.x, $af$o.through.y)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"($af$o.through.x, $af$o.through.y)\""'
 ```
 
 ## Dragging

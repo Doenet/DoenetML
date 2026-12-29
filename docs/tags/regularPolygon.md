@@ -608,7 +608,7 @@ steps:
 ```
 
 ```yaml case
-name: a point extending the center moves the whole polygon
+name: a point extending the center moves the whole polygon, again and again, keeping its size
 doenetML: |
     <graph><regularPolygon name="a" numVertices="4"/><regularPolygon name="v" numVertices="4" vertices="(0,0) (2,0)"/></graph>
     <graph><point name="A" extend="$a.center"/><point name="V" extend="$v.center"/></graph>
@@ -617,6 +617,7 @@ expect:
 steps:
     - { do: drag, name: A, to: [3, 2], expect: { renders: { a: { vertices: [[4, 2], [3, 3], [2, 2], [3, 1]] } } } }
     - { do: drag, name: V, to: [5, 5], expect: { renders: { v: { vertices: [[4, 4], [6, 4], [6, 6], [4, 6]] } } } }
+    - { do: drag, name: V, to: [4, 5], expect: { renders: { v: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] } }, references: [{ ref: $v.center, value: "(4,5)" }, { ref: $v.sideLength, value: 2 }] } }
 ```
 
 ```yaml case

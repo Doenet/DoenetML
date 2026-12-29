@@ -569,7 +569,7 @@ describe("describeAngle", () => {
         ]);
     });
 
-    it("has no arc when a side has no direction: a coordinate or a measure that isn't a number, a side at the vertex", () => {
+    it("has no arc when a side has no direction: a coordinate or a measure that isn't a number, or its first side's point at the vertex", () => {
         const blank = describeAngle({
             ...js,
             numericalPoints: [
@@ -595,12 +595,42 @@ describe("describeAngle", () => {
         ).toBe(null);
         expect(
             describeAngle({
+                numericalFirstPoint: [0, 0],
+                numericalVertex: [0, 0],
+                radians: 1,
+                radius: 1,
+            }).arc,
+        ).toBe(null);
+        expect(
+            describeAngle({
                 numericalFirstPoint: [1, 0],
                 numericalVertex: [0, 0],
                 radians: NaN,
                 radius: NaN,
             }),
         ).toMatchObject({ vertex: [0, 0], arc: null, radius: null });
+    });
+
+    it("has an arc to direction 0 from the JavaScript core when the side it is drawn to has its point at the vertex, as JSXGraph draws it", () => {
+        const down = [0, -1];
+        const vertex = [0, 0];
+        expect(
+            describeAngle({ ...js, numericalPoints: [down, vertex, vertex] })
+                .arc,
+        ).toEqual([270, 0]);
+        const swapped = { ...js, swapPointOrder: true };
+        expect(
+            describeAngle({
+                ...swapped,
+                numericalPoints: [vertex, vertex, down],
+            }).arc,
+        ).toEqual([270, 0]);
+        expect(
+            describeAngle({
+                ...swapped,
+                numericalPoints: [down, vertex, vertex],
+            }).arc,
+        ).toBe(null);
     });
 
     it("has the style its renderer reads: the line's color, the fill, the label's color", () => {
