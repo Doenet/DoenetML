@@ -75,3 +75,15 @@ fn a_dragged_index_leaves_the_value_at_its_place() {
         "1, 2, 3; (7, 2)"
     );
 }
+
+/// An extend of a repeatForSequence's value is fixed, as an extend of a
+/// sequence's entry is; a copy of it isn't (INHERITANCE-2.3, #4999).
+#[test]
+fn an_extend_of_a_repeat_for_sequences_value_is_fixed() {
+    let doc = load(
+        r#"<p><repeatForSequence name="r" length="1" valueName="i"><number extend="$i" name="ei"/> <number copy="$i" name="ci"/></repeatForSequence></p>
+<p name="t">$r[1].ei.fixed $r[1].ci.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "true false");
+}

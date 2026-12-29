@@ -1067,6 +1067,19 @@ impl<'a> Planning<'a> {
             if (entry || item.is_some()) && self.generated_entries(rt, re, k) {
                 return Ok(Some(Source::constant(1.0)));
             }
+            // So is the value of an iteration of a repeat over a sequence it
+            // makes (`<repeatForSequence valueName="i">`): an extend of
+            // `$i` is fixed, unless `fixed` is written on the repeat or
+            // around it (INHERITANCE-2.3, #4999).
+            if k == 0
+                && self.rd.own_row(rt, re).is_iteration_value()
+                && let Some((ot, oe)) = self.rd.outlined_parent(rt)
+                && (self.rd.own_row(ot, oe).component_type.def().tags)
+                    .contains(&"repeatForSequence")
+                && self.rd.nearest_attr(ot, oe, HOLD_PROPS[0], true).is_none()
+            {
+                return Ok(Some(Source::constant(1.0)));
+            }
             if let Some(v) = self.static_flag(rt, re, k, 0) {
                 return Ok(Some(Source::constant(v)));
             }
