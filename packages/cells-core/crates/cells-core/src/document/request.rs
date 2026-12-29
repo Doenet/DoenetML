@@ -53,7 +53,7 @@ impl Document {
             let Some(&pin) = cells.get(pi) else {
                 continue;
             };
-            if self.is_const(pin) || self.cells[pin.index()] == want {
+            if self.is_const(pin) || self.cells.get(pin.index()) == Some(&want) {
                 continue;
             }
             if on {
@@ -71,10 +71,9 @@ impl Document {
                     .into_iter()
                     .zip(slots("componentOrder"))
                 {
-                    requests.push(Request {
-                        cell: held,
-                        value: self.cells[shown.index()],
-                    });
+                    if let Some(&value) = self.cells.get(shown.index()) {
+                        requests.push(Request { cell: held, value });
+                    }
                 }
             }
             requests.push(Request {

@@ -41,4 +41,3 @@ fn a_shuffle_has_no_pin_to_set() {
     let mut doc = load(r#"<shuffle name="s">1 2 3</shuffle>"#).unwrap();
     assert!(doc.pin_sorts(true).changed.is_empty());
 }
-
