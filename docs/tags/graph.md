@@ -1310,7 +1310,7 @@ expect:
         - { ref: $g3.displayYAxis, value: false }
 expectedFailures:
     cells:
-        ref: "#355"
+        ref: "#5630"
         reason: "`displayXAxis` and `displayYAxis` take only true and false"
         fails:
             - 'xAxisPortion is not sent'
@@ -1332,7 +1332,7 @@ expect:
         w: { xAxis: false }
 expectedFailures:
     cells:
-        ref: "#355"
+        ref: "#5630"
         reason: "`displayXAxis` and `displayYAxis` take only true and false"
         fails:
             - 'xAxisPortion is not sent'
@@ -1379,7 +1379,7 @@ steps:
               g: { xAxis: true, xAxisPortion: positiveOnly, yAxis: true, yAxisPortion: positiveOnly }
 expectedFailures:
     cells:
-        ref: "#355"
+        ref: "#5630"
         reason: "`displayXAxis` and `displayYAxis` take only true and false"
         fails:
             - 'renders g: xAxis is'
@@ -1419,7 +1419,7 @@ steps:
               g: { yAxis: false }
 expectedFailures:
     cells:
-        ref: "#355"
+        ref: "#5630"
         reason: "`displayXAxis` and `displayYAxis` take only true and false"
         fails:
             - 'renders g: yAxis is'
@@ -1460,7 +1460,7 @@ steps:
               g: { xAxis: true, xAxisPortion: full }
 expectedFailures:
     cells:
-        ref: "#355"
+        ref: "#5630"
         reason: "`displayXAxis` and `displayYAxis` take only true and false"
         fails:
             - 'xAxisPortion is not sent'
