@@ -780,6 +780,44 @@ expectedFailures:
             - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
+```yaml case
+name: a text input bound to a math's format, which never takes a change, is a warning at the input, and an entry snaps back; one bound to a text takes it
+doenetML: |
+    <math name="m">sin(x)</math> <text name="t">a</text>
+    <p name="p"><textInput name="ti">$m.format</textInput> <textInput name="tb" bindValueTo="$m.format"/> <textInput name="tc">$t</textInput></p>
+expect:
+    showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }]
+    diagnostics:
+        - { level: warning, marks: '<textInput name="ti">$m.format</textInput>', quotes: ["$m.format"] }
+        - { level: warning, marks: '<textInput name="tb" bindValueTo="$m.format"/>', quotes: ["$m.format"] }
+steps:
+    - { do: typeText, name: ti, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }] } }
+    - { do: typeText, name: tb, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }] } }
+    - { do: typeText, name: tc, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [latex]" }] } }
+expectedFailures:
+    js:
+        ref: "#5337"
+        reason: "no warning at the input, and an entry stays, which reads the math again as LaTeX"
+        fails:
+            - 'no warning at "<textInput name=\"ti\">$m.format</textInput>"'
+            - 'no warning at "<textInput name=\"tb\" bindValueTo=\"$m.format\"/>"'
+            - 'after step 1 (typeText): m shows'
+            - 'after step 2 (typeText): m shows'
+            - 'after step 3 (typeText): m shows'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+    cells:
+        ref: "#5337"
+        reason: "no warning at the input, and an entry stays"
+        fails:
+            - 'no warning at "<textInput name=\"ti\">$m.format</textInput>"'
+            - 'no warning at "<textInput name=\"tb\" bindValueTo=\"$m.format\"/>"'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+```
+
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
 
 **Rule.** An input the reader types into, a `<textInput>` or a `<mathInput>`, has two values. Its

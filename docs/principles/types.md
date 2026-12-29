@@ -1235,6 +1235,25 @@ expectedFailures:
             - 'after the load: no error at "type=\"$o\""'
 ```
 
+```yaml case
+name: a sort's type, and a sortByProp on an extend or a copy of a sort, written with a reference are an error at the attribute, and the rest loads
+doenetML: |
+    <text name="t">x</text><text name="n">number</text><p name="p"><sort type="$n">3 1 2</sort></p><setup><sort name="s"><point>(3,1)</point> <point>(1,2)</point></sort></setup><p name="q"><sort extend="$s" sortByProp="$t"/> <sort copy="$s" sortByProp="$t"/></p><p name="r">after</p>
+expect:
+    showsOf: [{ name: r, shows: "after" }]
+    diagnostics:
+        - { level: error, marks: 'type="$n"' }
+        - { level: error, marks: 'sortByProp="$t"' }
+        - { level: error, marks: 'sortByProp="$t"' }
+expectedFailures:
+    cells:
+        ref: "#5344"
+        reason: "the error on the extend is that an extend can't write it, at the tag"
+        fails:
+            - 'after the load: no error at "sortByProp=\"$t\""'
+            - 'after the load: unexpected error doenet-e0056 at "<sort extend=\"$s\" sortByProp=\"$t\"/>"'
+```
+
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load
 
 **Rule.** Plain text written as a list's items is cut into pieces and typed when the document

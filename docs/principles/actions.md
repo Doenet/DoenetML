@@ -3916,6 +3916,74 @@ expectedFailures:
             - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"d\" target=\"$k[1][5]\" newValue=\"7\"/>"'
 ```
 
+```yaml case
+name: a target whose property is in another case is an error at the reference, and a click changes nothing
+principle: NAMES-1.1
+doenetML: |
+    <p name="p"><number name="n">1</number></p><updateValue name="u" target="$n.Value" newValue="5"/><updateValue name="v" target="$n.value" newValue="6"/><animateFromSequence target="$n.Value" from="1" to="3"/>
+expect:
+    showsOf: [{ name: p, shows: "1" }]
+    diagnostics:
+        - { level: error, marks: '$n.Value' }
+        - { level: error, marks: '$n.Value' }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "6" }] } }
+expectedFailures:
+    js:
+        ref: "#2674, #3949"
+        reason: "no error at load, only a warning at the updateValue once it is clicked"
+        fails:
+            - 'no error at "$n.Value"'
+            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
+```
+
+```yaml case
+name: a target with an index into what has no entries, a missing property with indices, in an updateValue, an extend of one and an animation, is an error at each reference written, and a click changes nothing
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph><p name="p">$P</p><number name="n">2</number>
+    <updateValue name="u" target="$P.styleDescription[1]" newValue="x"/> <updateValue name="u2" extend="$u"/> <updateValue name="v" target="$P.foo[$n][3]" newValue="x"/> <animateFromSequence target="$P.styleDescription[2]" from="1" to="3" animationOn/>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2)" }]
+    diagnostics:
+        - { level: error, marks: '$P.styleDescription[1]' }
+        - { level: error, marks: '$P.foo[$n][3]', quotes: ["foo"] }
+        - { level: error, marks: '$P.styleDescription[2]' }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+expectedFailures:
+    js:
+        ref: "#2674, #3949"
+        reason: "no error at load, only warnings at the animation, and at each updateValue once it is clicked"
+        fails:
+            - 'no error at "$P.styleDescription[1]"'
+            - 'no error at "$P.foo[$n][3]"'
+            - 'no error at "$P.styleDescription[2]"'
+            - 'unexpected warning doenet-w0100 at "<animateFromSequence target=\"$P.styleDescription[2]\" from=\"1\" to=\"3\" animationOn/>"'
+            - 'unexpected warning doenet-w0044 at "<animateFromSequence target=\"$P.styleDescription[2]\" from=\"1\" to=\"3\" animationOn/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "an info at the extend once it is clicked"
+        fails:
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+```
+
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before
 
 **Rule.** The actions of a `<triggerSet>` run in the order written, and actions chained to an

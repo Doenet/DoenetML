@@ -1039,6 +1039,32 @@ expectedFailures:
             - 'after the load: no warning at "$m.x4"'
 ```
 
+```yaml case
+name: an entry's own name in another case is an error that suggests the property with an index
+doenetML: |
+    <graph><point name="P">(1,2)</point><polygon name="poly" vertices="(1,2) (3,4) (5,6)"/></graph><p name="p">$P.X1, $poly.Vertex2, $poly.VertexX2_1, $poly.VERTEX100000</p><p name="q">$P.xs[1], $poly.vertices[2], $poly.vertices[2][1]</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧, ⟦⟧, ⟦⟧, ⟦⟧" }, { name: q, shows: "1, (3, 4), 3" }]
+    diagnostics:
+        - { level: error, marks: $P.X1, quotes: ["`$P.xs[1]`"] }
+        - { level: error, marks: $poly.Vertex2, quotes: ["`$poly.vertices[2]`"] }
+        - { level: error, marks: $poly.VertexX2_1, quotes: ["`$poly.vertices[2][1]`"] }
+        - { level: error, marks: $poly.VERTEX100000, quotes: ["`$poly.vertices[100000]`"] }
+expectedFailures:
+    cells:
+        ref: "#5343"
+        reason: "the errors suggest no name"
+        fails:
+            - 'after the load: no error at "$P.X1"'
+            - 'after the load: no error at "$poly.Vertex2"'
+            - 'after the load: no error at "$poly.VertexX2_1"'
+            - 'after the load: no error at "$poly.VERTEX100000"'
+            - 'after the load: unexpected error doenet-e0106 at "$P.X1"'
+            - 'after the load: unexpected error doenet-e0106 at "$poly.Vertex2"'
+            - 'after the load: unexpected error doenet-e0106 at "$poly.VertexX2_1"'
+            - 'after the load: unexpected error doenet-e0106 at "$poly.VERTEX100000"'
+```
+
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
 
 **Rule.** Where a tag has a property with the same name as one of its attributes, the property
