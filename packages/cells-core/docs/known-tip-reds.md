@@ -25,12 +25,9 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| cargo `tests/pruned_view.rs` "a_reader_sees_every_case_and_example_as_its_unpruned_load": now `docs/tags/parabola.md:65` ("too many points…", marked #5247): pruning changes `.elements.10.properties.latex` from "NaN" (unpruned) to null. The piecewiseFunction.md:111 failure before it was fixed by C12 in 017ff0622/91e1e3217 | the case is new from main's #5267 (36b2f574b), merged as 2840005a2; not a regression in the core | C12 | routed | 2026-12-29 06:15, 2840005a2 |
-| 21 cargo tests, in answer, collect_points, copies_of_sequences, function_through_a_list, inputs_in_repeats, list_in_math, list_of_repeats, principles, view (6), shrunk_list and template_graph: each now gets the new `cells-parameter-may-empty` info where it expects none. No value changed | dd5d42b18 (bisected natively: all pass on 617d70c93) | C10 | routed; if the spec wants the info, C10 updates the tests' expected diagnostics | 2026-12-29 06:15, 2840005a2 |
-| `cargo fmt` on `tests/choice.rs:904` | a09cf8515 | its session (019Xq7C3Nej) | routed | 2026-12-29 06:15, 2840005a2 |
-| clippy `unused_mut` on `tests/text_input_point.rs:30` | 9cd557462 | its session (019Xq7C4vMj) | routed | 2026-12-29 06:15, 2840005a2 |
-| principle cases, cells, 3 unmarked failures: names.md "a text holding a text that extends it…" (no error at the extends' references), types.md "the type of a chart, a sampler or an extractMath written with a reference…" (no error at `type="$t"`), codeEditor.md "a code editor's width and height aren't properties" (shows `[300px] [200px]`). There are also 44 drifts: about 13 from the #5179 family (expected until P2's first #5179 commit), most of the rest in cases main's #5267 changed | main's #5267 and #5275, merged as 2840005a2 | the orchestrator | routed | 2026-12-29 06:15, 2840005a2 |
-| nightly fuzz on main (352701a5e5, 12-28), the same lines on the tip: `load_and_tick` (#3775) and `load_binary` (#5127) panic at `plan/condition.rs` `let m = refs[k]` ("index out of bounds", the tip's :384, in the text condition's placeholders); `load_json` (#3776) at `ir/math.rs` "a plan per reference" (the tip's :163). The inputs are only in the run's artifacts, which a cloud session can't download (the proxy refuses the artifact host). The `math_text` timeout (#4213) doesn't reproduce natively on the tip (the whole regression replay, that input included, takes 1.5 s) | found 12-28; not bisected (no input) | C4 | owned: C4 says 6eb1fa038a (on the tip since 12-26, not in main) fixed the condition.rs panic; rechecking | 2026-12-29 06:15, 2840005a2 |
+| docs example `reference/circle.mdx:200` (#4d57aef238): an unexpected info `cells-setting-default` at `radius="$r"`, after the load and after step 1 | 6730af674 (#5180) | its session (019Xq7C2ben) | routed | 2026-12-29 10:00, 2c864cb79 |
+| docs example `reference/updateValue.mdx:140` (#366c5148eb): an unexpected info `doenet-w0043` at the `<updateValue name="inc" target="$scores[1]" …>`, after the load and each step | 976e1d87e (#5179) | P2 | routed | 2026-12-29 10:00, 2c864cb79 |
+| nightly fuzz on main (d31de6158, 12-29, the 10th red night): `load_and_tick` panics at `compile/read/reader.rs:343`; `load_json` and `load_binary` time out (32 s and 42 s, limit 30 s); `math_text` passes. On 12-28 the panics were at `plan/condition.rs` and `ir/math.rs`; C4 says 6eb1fa03, on the tip but not in main, fixed the condition.rs one. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-29 10:00, d31de6158 (main) |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
@@ -138,6 +135,24 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 40 (2c864cb79), with the exit re-check
+
+On a fresh release wasm; cargo was rebuilt from clean.
+- cargo 3712/0: pruned_view (C12) and C10's 21 tests are fixed, and so is list.rs `an_extend_of_an_entry_of_any_dimension_is_that_entry`.
+- fmt and clippy are clean (choice.rs fixed in 983a0717, text_input_point.rs in fb3fec7f1b, view.rs by C10).
+- Principles: 24665 passed and 0 failed. values.md "JavaScript literals" and isBetween.md "with a letter" (both from 41fdb7adb) pass again.
+- Cells: 1 unexpected pass and 5 drifts. The unexpected pass (selectPrimeNumbers.md) and the stale entries in lists.md and names.md were already cleared on 0474190a1. Left to their owners: interaction.md ×2 and matrixInput.md (#5179, P2).
+- Docs examples: 4949 passed and 2 failed, both new load-time infos (the rows above).
+- doenetml-core 291/291; events.test.ts 146/146.
+
+Markers on 2c864cb79: 670 of 7,045 (646 to do, 24 accepted), down from 825 at Pass 39 (baseline 740 after #5194); the JavaScript core 2,065.
+
+Parity lock on 054b65176: 47 identical, 0 new differences. The legend's 0.126% (119035201) went back to 0.092% with d85f311e. The answers.md:465 records (dom:text, dom:number) are gone locally.
+
+Checkpoint d62a4af3f is all green (31 succeeded, 1 skipped).
+- Size: 9,241.9 kB raw (96.4%) and 2,515.6 brotli (96.3%), +107.1 and +28.6 kB on cf202c790.
+- Eager JavaScript: 4,820.2 kB raw (98.1%) and 1,116.4 brotli (98.0%).
 
 ## Pass 39 (2840005a2)
 
