@@ -1329,16 +1329,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"a\" type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
             - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"b\" type=\"bar\" barWidth=\"0\"><shortDescription>S</shortDescription>4 9</chart>"'
             - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"c\" type=\"bar\" barWidth=\"-0.5\"><shortDescription>S</shortDescription>4 9</chart>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the chart"
-        fails:
-            - 'after the load: no error at "barWidth=\"5\""'
-            - 'after the load: no error at "barWidth=\"0\""'
-            - 'after the load: no error at "barWidth=\"-0.5\""'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"a\" type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"b\" type=\"bar\" barWidth=\"0\"><shortDescription>S</shortDescription>4 9</chart>"'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart name=\"c\" type=\"bar\" barWidth=\"-0.5\"><shortDescription>S</shortDescription>4 9</chart>"'
 ```
 
 ```yaml case

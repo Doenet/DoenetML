@@ -589,11 +589,6 @@ expectedFailures:
             - 'no info at "length=\"$n\""'
             - 'no info at "$r[3].g.m"'
             - 'no info at "$r[1].g.q.text"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load at the length a reader enters"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
