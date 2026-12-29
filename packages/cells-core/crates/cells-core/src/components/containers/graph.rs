@@ -162,18 +162,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         a.aspectRatio = None;
     }
     prefigure_warnings(ctx);
-    // One written not above 0 is an error there, whatever draws the
-    // graph, and read as not written (DIAGNOSTICS-2.8, #5234).
-    if let Some(text) = ctx.written_attr_text("aspectRatio")
-        && text.trim().parse::<f64>().is_ok_and(|v| v <= 0.0)
-    {
-        ctx.error_not_boxing(&crate::error::Error::BadParameter {
-            attr: "aspectRatio".into(),
-            text: text.trim().to_string(),
-            wanted: crate::error::Wanted::Positive,
-        });
-        a.aspectRatio = None;
-    }
     // A size, a width or a ratio read from what a reader enters can be
     // none it reads: an info at it, at load, the graph drawn as if it
     // weren't written meanwhile (graph.size, DIAGNOSTICS-2.9, #5180).
@@ -392,22 +380,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let Some(ratio) = ratio.filter(|_| identical) else {
         let [xmin, xmax, ymin, ymax] = prelim;
-        let ratio = match a.aspectRatio.clone() {
-            _ if identical => Wire::computed(OpSpec::Div, vec![at.xScale, at.yScale]),
-            None => Wire::constant(1.0),
-            Some(given @ Source::Leaf(_)) => {
-                Wire::attr(attr::aspectRatio, Some(given)).unwrap_or_else(|| Wire::constant(1.0))
-            }
-            // One read from elsewhere is read as not written while it is
-            // no number above 0 (DIAGNOSTICS-2.8, #5234).
-            Some(read) => {
-                let v = wiring.hidden(read);
-                let above =
-                    wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(v)]));
-                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, above, 1.0));
-                let default = wiring.hidden(Source::constant(1.0));
-                Wire::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, default, v])
-            }
+        let ratio = if identical {
+            Wire::computed(OpSpec::Div, vec![at.xScale, at.yScale])
+        } else {
+            Wire::attr(attr::aspectRatio, a.aspectRatio.clone())
+                .unwrap_or_else(|| Wire::constant(1.0))
         };
         wiring.set_planned(Planned {
             xmin,
@@ -630,9 +607,8 @@ const PREFIGURE_UNDRAWN: &[&str] = &[
 /// What PreFigure would warn of in a graph written `renderer="prefigure"`,
 /// decided at compile from what is written (CORE-REQUESTS row 187, ADR
 /// 0013): an axis label placed where PreFigure can't (`doenet-w0060`,
-/// `doenet-w0061`), a width that is no positive number (`doenet-w0063`),
-/// each at its attribute (a ratio that is none is an error whatever
-/// draws the graph, `plan`); each
+/// `doenet-w0061`), a width or ratio that is no positive number
+/// (`doenet-w0063`, `doenet-w0064`), each at its attribute; each
 /// descendant it doesn't draw (`doenet-w0084`), a curve's label it omits
 /// (`doenet-w0086`), and a region it can't draw, flipped (`doenet-w0088`)
 /// or between functions given by points (`doenet-w0089`), at it (a
@@ -684,6 +660,17 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
             "width",
             "doenet-w0063",
             "`<graph>`: invalid width for prefigure conversion; using default diagram width 425.",
+            &[],
+        );
+    }
+    if let Some(r) = written(ctx, "aspectRatio")
+        && let Ok(v) = r.parse::<f64>()
+        && v <= 0.0
+    {
+        ctx.warn_at_attribute(
+            "aspectRatio",
+            "doenet-w0064",
+            "`<graph>`: invalid aspectRatio for prefigure conversion; using default aspect ratio 1.",
             &[],
         );
     }

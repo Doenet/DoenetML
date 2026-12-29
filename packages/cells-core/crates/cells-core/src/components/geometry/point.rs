@@ -196,7 +196,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .constraints
             .iter()
             .any(|c| c.component_type == ComponentType::ConstrainTo);
-        for attr in reading.into_iter().filter(|_| !placed) {
+        // Where `x` and `y` are written they place it: `coords` or the
+        // content gives no coordinate it is drawn by (values.md).
+        let xy_written = attrs.x.is_some() && attrs.y.is_some();
+        let overridden = |attr: Option<&str>| xy_written && matches!(attr, Some("coords") | None);
+        for attr in reading.into_iter().filter(|&a| !placed && !overridden(a)) {
             // A coordinate read whole from a slider that gives only
             // numbers is always one.
             let source = match attr {

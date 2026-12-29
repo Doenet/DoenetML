@@ -2606,11 +2606,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after the load: r shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: unexpected info cells-position-from-input at "coords=\"$l[1]\""'
 ```
 
 ```yaml case
