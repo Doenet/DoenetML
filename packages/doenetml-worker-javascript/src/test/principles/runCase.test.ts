@@ -1190,6 +1190,112 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a cobweb's last vertex dragged, and no other", async () => {
+                const dragged = (part: number, claim: unknown) =>
+                    failures(
+                        {
+                            doenetML: `<setup><function name="f">x/2</function></setup>
+<graph><cobwebPolyline name="s" function="$f" numPoints="2" initialPoint="(4,0)"/></graph>`,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    part,
+                                    to: [7, 7],
+                                    expect: {
+                                        renders: { s: { vertices: claim } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const moved = [
+                    [4, 0],
+                    [7, 7],
+                ];
+                expect(await dragged(2, moved)).eq("");
+                expect(await dragged(2, [[4, 0]])).toMatch(
+                    /^after step 1 \(drag\): renders s: vertices is [^\n]*$/,
+                );
+                expect(await dragged(1, moved)).toMatch(
+                    /^after step 1 \(drag\): Error: a <cobwebPolyline> drawn with 2 vertices has a handle on the last alone, not on vertex 1$/,
+                );
+                expect(await dragged(3, moved)).toMatch(
+                    /has no vertex 3 to drag$/,
+                );
+            });
+
+            it("an equilibrium object clicked, which switches one that is switchable alone, and an equilibrium point and line dragged", async () => {
+                const steps = (
+                    doenetML: string,
+                    taken: Partial<Step>[],
+                    stable: boolean,
+                ) =>
+                    failures(
+                        {
+                            doenetML: `<graph>${doenetML}</graph>`,
+                            expect: {},
+                            steps: taken.map((step) => ({
+                                name: "s",
+                                ...step,
+                                expect: {
+                                    ...(step.expect ?? {}),
+                                    references: [
+                                        { ref: "$s.stable", value: stable },
+                                    ],
+                                },
+                            })) as Step[],
+                        },
+                        core,
+                    );
+                const clicked: Partial<Step>[] = [{ do: "click" }];
+                for (const [tag, content] of [
+                    ["equilibriumPoint", 'coords="(1,2)"'],
+                    ["equilibriumLine", 'through="(0,0) (1,2)"'],
+                    ["equilibriumCurve", 'through="(0,0) (1,2)"'],
+                ]) {
+                    const switchable = `<${tag} name="s" switchable ${content}/>`;
+                    const not = `<${tag} name="s" ${content}/>`;
+                    expect(await steps(switchable, clicked, false)).eq("");
+                    expect(await steps(not, clicked, true)).eq("");
+                    expect(await steps(not, clicked, false)).toMatch(
+                        /^after step 1 \(click\): \$s\.stable is [^\n]*$/,
+                    );
+                }
+                expect(
+                    await steps(
+                        '<equilibriumPoint name="s">(1,2)</equilibriumPoint>',
+                        [
+                            {
+                                do: "drag",
+                                to: [3, 4],
+                                expect: { renders: { s: { coords: [3, 4] } } },
+                            } as Partial<Step>,
+                        ],
+                        true,
+                    ),
+                ).eq("");
+                const to = [
+                    [1, 0],
+                    [2, 2],
+                ];
+                expect(
+                    await steps(
+                        '<equilibriumLine name="s" through="(0,0) (1,2)"/>',
+                        [
+                            {
+                                do: "drag",
+                                to,
+                                expect: { renders: { s: { points: to } } },
+                            } as Partial<Step>,
+                        ],
+                        true,
+                    ),
+                ).eq("");
+            });
+
             it("one vertex of a polygon or a polyline, or one end of a segment, dragged", async () => {
                 const run = (
                     doenetML: string,
@@ -2606,6 +2712,34 @@ describe("a drag step with a path", () => {
     });
 });
 
+describe("a drag step on a cobweb", () => {
+    const drag = (part: number | undefined, to: number[] | number[][]) =>
+        stepActions(
+            "js",
+            { do: "drag", name: "c", to, part, expect: {} },
+            3,
+            "cobwebPolyline",
+        );
+    it("sends one vertex, by its index from 0", () => {
+        expect(drag(2, [4, 5])).toEqual([
+            {
+                componentIdx: 3,
+                actionName: "movePolyline",
+                args: {
+                    pointCoords: { 1: [4, 5] },
+                    sourceDetails: { vertex: 1 },
+                },
+            },
+        ]);
+    });
+    it("refuses a drag of the whole, or to what isn't a point", () => {
+        expect(() => drag(undefined, [[4, 5]])).toThrow(
+            /is dragged by a vertex/,
+        );
+        expect(() => drag(2, [[4, 5]])).toThrow(/is dragged to a point/);
+    });
+});
+
 describe("a navigate step", () => {
     const step = {
         do: "navigate",
@@ -2657,6 +2791,25 @@ describe("a click step's action", () => {
                 ),
             ).toEqual([{ componentIdx: 7, actionName, args }]);
         }
+    });
+
+    it("sends an equilibrium object's switch, then a point's or a line's click", () => {
+        const clicked = (componentType: string) =>
+            stepActions(
+                "js",
+                { do: "click", name: "x", expect: {} },
+                7,
+                componentType,
+            ).map((action) => action.actionName);
+        expect(clicked("equilibriumPoint")).toEqual([
+            "switchPoint",
+            "pointClicked",
+        ]);
+        expect(clicked("equilibriumLine")).toEqual([
+            "switchLine",
+            "lineClicked",
+        ]);
+        expect(clicked("equilibriumCurve")).toEqual(["switchCurve"]);
     });
 
     it("refuses an object it has no click for", () => {
@@ -3139,6 +3292,28 @@ const STYLE_COLOR: Record<number, string> = {
     3: "#a6510c",
 };
 for (const core of ["js", "cells"] as CoreName[]) {
+    describe(`renders an <odeSystem>'s solution (${core})`, () => {
+        it("compares the points its curve is drawn through", async () => {
+            const drawn = async (at: number) =>
+                (
+                    await runCase(
+                        {
+                            doenetML: `<odeSystem name="o" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>
+<graph xMin="-1" xMax="3"><function name="f" extend="$o.numericalSolution"/></graph>`,
+                            expect: {
+                                renders: { f: { passesThrough: [[1, at]] } },
+                            },
+                        },
+                        core,
+                    )
+                ).join("\n");
+            expect(await drawn(Math.E)).toBe("");
+            expect(await drawn(3)).toMatch(
+                /^after the load: renders f: passesThrough: /,
+            );
+        });
+    });
+
     describe(`finds a function's curve by its own link (${core})`, () => {
         const drawn = (style: number) => ({
             kind: "curve",

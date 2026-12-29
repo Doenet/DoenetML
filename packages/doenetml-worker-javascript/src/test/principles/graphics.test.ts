@@ -10,6 +10,7 @@ import {
     describe as describeDrawn,
     describeAngle,
     describeCircle,
+    describeCobweb,
     describeCurve,
     describeGraph,
     describeLegend,
@@ -932,6 +933,156 @@ describe("describePolyline", () => {
     });
 });
 
+describe("describeCobweb", () => {
+    const selectedStyle = {
+        lineColor: "#D4042D",
+        lineColorDarkMode: "#FF7A7A",
+        lineWidth: 3,
+        lineStyle: "solid",
+        lineOpacity: 0.7,
+    };
+
+    it("describes a cobweb from the JavaScript core's props: its function's definition, and its last vertex's label from the variable", () => {
+        const cobweb = describeCobweb({
+            labelForGraph: "w",
+            labelHasLatex: false,
+            draggable: true,
+            fixed: false,
+            variable: { math_object: "z" },
+            numericalVertices: [
+                [4, 0],
+                [4, 2],
+                [NaN, 2],
+            ],
+            fDefinition: {
+                functionType: "formula",
+                formula: ["/", "z", 2],
+                variables: ["z"],
+                numInputs: 1,
+                numOutputs: 1,
+                domain: null,
+                component: 0,
+            },
+            selectedStyle,
+            labelTextStyle: { textColor: "black", textColorDarkMode: "white" },
+        });
+        expect(cobweb).toMatchObject({
+            kind: "cobwebPolyline",
+            vertices: [
+                [4, 0],
+                [4, 2],
+                [null, 2],
+            ],
+            label: "w",
+            lastVertexMovable: true,
+            lastVertexLabel: "(z_{1}, z_{1})",
+            style: { lineColor: "#D4042D", lineStyle: "solid" },
+        });
+        expect(rendersDifferences({ passesThrough: [[4, 2]] }, cobweb)).toEqual(
+            [],
+        );
+        expect(
+            rendersDifferences({ passesThrough: [[4, 3]] }, cobweb),
+        ).toHaveLength(1);
+    });
+
+    it("describes a cobweb from the cells core's props: points along its function's curve, and the labels it sends", () => {
+        const cobweb = describeCobweb({
+            draggable: true,
+            numericalVertices: [
+                [4, 0],
+                [4, 2],
+            ],
+            vertexLabels: ["(z_0,0)", "(z_{0}, z_{1})"],
+            numericalCurve: [
+                [-10, -5],
+                [10, 5],
+            ],
+            selectedStyle,
+        });
+        expect(cobweb).toMatchObject({
+            lastVertexMovable: true,
+            lastVertexLabel: "(z_{0}, z_{1})",
+            label: "",
+        });
+        expect(rendersDifferences({ passesThrough: [[4, 2]] }, cobweb)).toEqual(
+            [],
+        );
+    });
+
+    it("labels each vertex as the renderer does", () => {
+        const label = (count: number) =>
+            describeCobweb({
+                variable: { math_object: "x" },
+                numericalVertices: Array.from({ length: count }, () => [0, 0]),
+            }).lastVertexLabel;
+        expect([0, 1, 2, 3, 4].map(label)).toEqual([
+            "",
+            "(x_0,0)",
+            "(x_{0}, x_{1})",
+            "(x_{1}, x_{1})",
+            "(x_{1}, x_{2})",
+        ]);
+    });
+
+    it("writes a variable sent as its tree as the renderer does", () => {
+        const label = (variable: unknown) =>
+            describeCobweb({ variable, numericalVertices: [[0, 0]] })
+                .lastVertexLabel;
+        expect(label("x")).toBe("(x_0,0)");
+        expect(label("theta")).toBe("(θ_0,0)");
+        expect(label(["_", "x", 1])).toBe("(x_1_0,0)");
+        expect(label(undefined)).toBe("(_0,0)");
+    });
+
+    it("has a last vertex no reader can drag with no vertex, or while it isn't draggable, when neither the handle nor its label is drawn, or is held", () => {
+        const at = (props: Record<string, unknown>) => {
+            const { lastVertexMovable, lastVertexLabel } = describeCobweb({
+                variable: { math_object: "x" },
+                numericalVertices: [[0, 0]],
+                draggable: true,
+                ...props,
+            });
+            return [lastVertexMovable, lastVertexLabel];
+        };
+        expect(at({})).toEqual([true, "(x_0,0)"]);
+        expect(at({ numericalVertices: [] })).toEqual([false, ""]);
+        expect(at({ draggable: false })).toEqual([false, ""]);
+        expect(at({ fixed: true })).toEqual([false, "(x_0,0)"]);
+    });
+
+    it("is drawn nowhere through its function when none is sent", () => {
+        const cobweb = describeCobweb({ numericalVertices: [[0, 0]] });
+        expect(
+            rendersDifferences({ passesThrough: [[1, 1]] }, cobweb),
+        ).toHaveLength(1);
+    });
+
+    it("has no field a polyline has and a cobweb doesn't", () => {
+        expect(
+            rendersDifferences(
+                { movable: true },
+                describeCobweb({ numericalVertices: [] }),
+            ),
+        ).toEqual(["it is drawn as a cobwebPolyline, which has no movable"]);
+    });
+
+    it("has no line opacity or label color in its style, which its renderer doesn't read", () => {
+        const cobweb = describeCobweb({
+            labelForGraph: "w",
+            numericalVertices: [[0, 0]],
+            selectedStyle: { ...selectedStyle, lineOpacity: 0.2 },
+        });
+        for (const field of ["lineOpacity", "labelColor"]) {
+            expect(
+                rendersDifferences({ style: { [field]: 0.2 } }, cobweb),
+            ).toEqual([
+                `it is drawn as a cobwebPolyline, whose style has no ${field}`,
+            ]);
+        }
+    });
+});
+
 describe("what is placed at an anchor", () => {
     const drawn = (name: string, props: Record<string, any>) =>
         describeDrawn(
@@ -1032,6 +1183,31 @@ describe("kindOf", () => {
         });
     });
 
+    it("is a line for an equilibrium line and a curve for an equilibrium curve, dashed while unstable whatever the style", () => {
+        const drawn = (name: string, dashed: boolean, lineStyle: string) => {
+            const el = element(name);
+            el.data.props = {
+                dashed,
+                selectedStyle: { lineColor: "#1f5dff", lineStyle },
+            };
+            return describeDrawn(el);
+        };
+        for (const [name, kind] of [
+            ["equilibriumLine", "line"],
+            ["equilibriumCurve", "curve"],
+        ]) {
+            expect(kindOf(element(name))).toBe(kind);
+            expect(drawn(name, true, "dotted")).toMatchObject({
+                kind,
+                style: { lineStyle: "dashed" },
+            });
+            expect(drawn(name, false, "solid")).toMatchObject({
+                kind,
+                style: { lineStyle: "solid" },
+            });
+        }
+    });
+
     it("is a curve for the cells core's polyline sent without draggable, which its renderer draws as a curve", () => {
         const sampled: HeadlessFlatDastElement = {
             type: "element",
@@ -1073,9 +1249,7 @@ describe("kindOf", () => {
             kind: "curve",
             extent: undefined,
         });
-        expect(describeDrawn(element("cobwebPolyline"))).toEqual({
-            kind: "cobwebPolyline",
-        });
+        expect(describeDrawn(element("chart"))).toEqual({ kind: "chart" });
     });
 
     it("describes each kind drawn by the polygon's renderer as a polygon, keeping its kind", () => {
