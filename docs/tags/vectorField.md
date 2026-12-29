@@ -40,6 +40,45 @@ expect:
         - { ref: $b.normalize, value: true }
 ```
 
+### vectorField.lattice: `dx`, `dy`, `xOffset` and `yOffset` place the arrows as a slope field's marks
+
+**Statement.** The settings of its lattice are a slope field's (slopeField.lattice). A `dx` or a `dy` that
+a reader could make 0, not a number, or clear has an info at it, at load, and is read as not written while
+it is, so its arrows are 1 apart (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+
+```yaml case
+name: a dx and a dy a reader clears are read as not written, with an info at each, at load
+principle: [DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <graph><vectorField name="a" dx="$n" dy="$n">(x,y)</vectorField></graph>
+expect:
+    renders: { a: { dx: 2, dy: 2 } }
+    diagnostics:
+        - { level: info, marks: 'dx="$n"' }
+        - { level: info, marks: 'dy="$n"' }
+steps:
+    - { do: typeMath, name: n, value: "", expect: { renders: { a: { dx: 1, dy: 1 } } } }
+    - { do: typeMath, name: n, value: "4", expect: { renders: { a: { dx: 4, dy: 4 } } } }
+expectedFailures:
+    js:
+        ref: "#3949, #5234"
+        reason: "no info, and nothing is used as entered"
+        fails:
+            - 'no info at "dx=\"$n\""'
+            - 'no info at "dy=\"$n\""'
+            - "after step 1 (typeMath): renders a: dx"
+            - "after step 1 (typeMath): renders a: dy"
+    cells:
+        ref: "#5180, #5234"
+        reason: "no info, and nothing is used as entered"
+        fails:
+            - 'no info at "dx=\"$n\""'
+            - 'no info at "dy=\"$n\""'
+            - "after step 1 (typeMath): renders a: dx"
+            - "after step 1 (typeMath): renders a: dy"
+```
+
 ### vectorField.not-its-function: it needs one function, with two outputs
 
 **Statement.** With one output it draws no arrows, with a warning at the tag that names

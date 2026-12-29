@@ -2524,7 +2524,8 @@ steps:
 **Rule.** A point takes each coordinate from `x`, `y` and `z` first, then from `coords` (or `xs`),
 then from its content, coordinate by coordinate. Content those override entirely isn't used, with a
 warning, or an info when a value decides it; nor is a `coords` or an `xs` that `x`, `y` and `z`
-override entirely, with the warning at it (point.attribute-order). Content whose size a value
+override entirely, with the warning at it (point.attribute-order), nor an `xs` beside `coords`, with a
+warning at `xs`. Content whose size a value
 decides gives as many coordinates as its value has; a number never fills `y`. The point is a blank
 only when a coordinate it uses is one. A vector takes the same order, with `displacement` in place
 of `coords`; `x`, `y` or `z` written alone give it at least two coordinates, the rest `0`.
@@ -2547,7 +2548,7 @@ DIAGNOSTICS-2.2 says when it is an info.
 **Status.** Known violations: #3210 (a point whose content is a blank list entry, beside `x`, is
 one-dimensional in the JavaScript core), #4569 (the JavaScript core: a vector's attributes are lost
 beside an invalid tag in its content), #4071 (both cores: no warning at a point's `xs` that `coords`
-overrides), #5234 (both cores: a warning, or nothing, where the
+overrides, or at a vector's that `displacement` does), #5234 (both cores: a warning, or nothing, where the
 diagnostic is an error at the attribute).
 
 **Cases.**
@@ -2675,21 +2676,23 @@ name: a vector whose attributes give every component uses no blank content; its 
 doenetML: |
     <mathInput name="mi"/><setup><list name="l">$mi 2</list></setup><graph name="g"><vector name="A" x="3" y="4">$l[1]</vector><vector name="B" x="3">$l[1]</vector><vector name="C" x="3" z="5">$l[1]</vector><vector name="D" x="3" y="4" z="5">$l[1]</vector><vector name="E" displacement="$l[1]" x="3" y="4"/><vector name="F" displacement="(3,4)">$l[1]</vector><vector name="G" xs="3 4">$l[1]</vector><vector name="H" head="(1,2)" tail="(3,4)">$l[1]</vector></graph>
     <p name="p">$A|$E|$F|$G</p><p name="q">$B|$H</p><p name="r">$C|$D</p>
-expect: { diagnostics: [{ level: warning, marks: '<vector name="F" displacement="(3,4)">$l[1]</vector>' }, { level: warning, marks: '<vector name="G" xs="3 4">$l[1]</vector>' }, { level: info, marks: '<vector name="A" x="3" y="4">$l[1]</vector>' }, { level: info, marks: '<vector name="D" x="3" y="4" z="5">$l[1]</vector>' }, { level: warning, marks: 'head="(1,2)"' }, { level: info, marks: '<vector name="B" x="3">$l[1]</vector>' }, { level: info, marks: '<vector name="C" x="3" z="5">$l[1]</vector>' }, { level: info, marks: '<vector name="H" head="(1,2)" tail="(3,4)">$l[1]</vector>' }], showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)" }, { name: q, shows: "＿|＿" }, { name: r, shows: "＿|(3,4,5)" }] }
+expect: { diagnostics: [{ level: warning, marks: '<vector name="F" displacement="(3,4)">$l[1]</vector>' }, { level: warning, marks: '<vector name="G" xs="3 4">$l[1]</vector>' }, { level: info, marks: '<vector name="A" x="3" y="4">$l[1]</vector>' }, { level: info, marks: '<vector name="D" x="3" y="4" z="5">$l[1]</vector>' }, { level: info, marks: 'displacement="$l[1]"' }, { level: warning, marks: 'head="(1,2)"' }, { level: info, marks: '<vector name="B" x="3">$l[1]</vector>' }, { level: info, marks: '<vector name="C" x="3" z="5">$l[1]</vector>' }, { level: info, marks: '<vector name="H" head="(1,2)" tail="(3,4)">$l[1]</vector>' }], showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)" }, { name: q, shows: "＿|＿" }, { name: r, shows: "＿|(3,4,5)" }] }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a vector beside a blank it uses has only the components written"
+        ref: "#3210, #4071"
+        reason: "a vector beside a blank it uses has only the components written, and no info at a displacement that x and y override"
         fails:
+            - 'no info at "displacement=\"$l[1]\""'
             - "after the load: q shows"
             - "after the load: r shows"
     cells:
-        ref: "#5180"
+        ref: "#5180, #4071"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<vector name=\"B\" x=\"3\">$l[1]</vector>"'
             - 'no info at "<vector name=\"C\" x=\"3\" z=\"5\">$l[1]</vector>"'
             - 'no info at "<vector name=\"H\" head=\"(1,2)\" tail=\"(3,4)\">$l[1]</vector>"'
+            - 'no info at "displacement=\"$l[1]\""'
 ```
 
 ```yaml case
@@ -2740,15 +2743,16 @@ expect:
         - { level: warning, marks: '<vector name="l" x="3" y="4">(5,6)</vector>' }
         - { level: warning, marks: '<vector name="n" x="1" y="2">⟨5,6⟩</vector>' }
         - { level: warning, marks: '<vector name="o" displacement="(1,2)" xs="3 4">(5,6)</vector>' }
+        - { level: warning, marks: 'xs="3 4"' }
 expectedFailures:
     js:
         ref: "#4071"
-        reason: "no warning at the xs a point's coords overrides"
+        reason: "no warning at the xs that a point's coords or a vector's displacement overrides"
         fails:
             - 'after the load: no warning at "xs=\"3 4\""'
     cells:
         ref: "#4071"
-        reason: "no warning at the xs a point's coords overrides"
+        reason: "no warning at the xs that a point's coords or a vector's displacement overrides"
         fails:
             - 'after the load: no warning at "xs=\"3 4\""'
 ```
@@ -2824,6 +2828,8 @@ expect:
     diagnostics: &warnings
         - { level: warning, marks: '<vector name="a" displacement="(9,10)"><point>(-4,2)</point></vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="b" xs="9 10"><vector>(-4,2)</vector></vector>', code: doenet-w0202 }
+        - { level: warning, marks: 'xs="-4 2"' }
+        - { level: warning, marks: 'xs="-4 2"' }
         - { level: warning, marks: '<vector name="d" x="9" y="10">(-4,2)</vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="a2" displacement="(9,10)"><vector>(-4,2)</vector></vector>', code: doenet-w0202 }
         - { level: warning, marks: '<vector name="b2" xs="9 10"><point>(-4,2)</point></vector>', code: doenet-w0202 }
@@ -2899,6 +2905,17 @@ steps:
           references:
               - { ref: $h.displacement, value: "(10,-11)" }
           diagnostics: *warnings
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "no warning at the xs that displacement, or x and y, override"
+        fails:
+            - 'no warning at "xs=\"-4 2\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning at the xs that displacement, or x and y, override"
+        fails:
+            - 'no warning at "xs=\"-4 2\""'
 ```
 
 ```yaml case
