@@ -668,7 +668,6 @@ expectedFailures:
             - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
             - "after step 1 (click): p shows"
             - 'after step 1 (click): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"v\" target=\"$b.numColumns\" newValue=\"2\"/>"'
             - "after step 2 (reload): p shows"
             - 'after step 2 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
@@ -1085,7 +1084,6 @@ expectedFailures:
         fails:
             - "after step 1 (click): p shows"
             - "after step 2 (reload): p shows"
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u\\\" target=\\\"$mi\\\" newValue=\\\"$N\\\"/>\""
 ```
 
 ```yaml case

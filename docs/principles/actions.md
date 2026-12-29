@@ -1063,6 +1063,9 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
+            - 'after step 2 (setBoolean): no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
+            - 'after step 3 (click): no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -1582,6 +1585,9 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
+            - 'after step 2 (typeText): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
+            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -2081,6 +2087,9 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
+            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
 ```
 
 ```yaml case
@@ -2325,6 +2334,8 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
 ```
 
 ```yaml case

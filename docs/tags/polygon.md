@@ -1268,4 +1268,9 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
             - 'no info at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
+            - 'after step 1 (click): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 2 (click): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 3 (setBoolean): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 4 (click): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 5 (click): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
 ```

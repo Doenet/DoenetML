@@ -4112,11 +4112,8 @@ expectedFailures:
         reason: "a math's expand takes no change"
         fails:
             - 'after step 1 (click): q shows'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
             - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
             - 'after step 3 (click): p shows'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
 ```
 
 ```yaml case

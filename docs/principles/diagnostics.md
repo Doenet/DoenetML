@@ -2147,6 +2147,12 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
             - 'no info at "<updateValue name=\"third\" target=\"$two[3]\" newValue=\"7\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
+            - 'after step 3 (click): no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
+            - 'after step 4 (click): no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
+            - 'after step 5 (click): no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
+            - 'after step 6 (click): no info at "<updateValue name=\"first\" target=\"$scores[1]\" newValue=\"$scores[1] + 1\"/>"'
 ```
 
 ```yaml case
@@ -2274,6 +2280,17 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"5 6\"/>"'
             - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"5 6\"/>"'
             - 'no info at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"(5, 6) (7, 8)\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 3 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 5 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 6 (setBoolean): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 7 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 8 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 9 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 10 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
+            - 'after step 11 (click): no info at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"5 6\"/>"'
 ```
 
 ```yaml case

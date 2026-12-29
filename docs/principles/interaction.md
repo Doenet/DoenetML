@@ -2199,6 +2199,8 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
 ```
 
 ```yaml case
