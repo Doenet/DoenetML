@@ -3007,7 +3007,10 @@ fn mix_in(cp: &mut Planning, nodes: &[NodeId], node: Option<NodeId>, message: &s
     let Some((n, a)) = written else {
         return cp.ar.type_mix(first, message);
     };
+    // At an attribute: an error at it, read as not written where its
+    // planner can (DIAGNOSTICS-2.8, #5234).
     let mut w = crate::Diagnostic::warning("doenet-w0203", Some(n), message.to_string());
+    w.kind = crate::diagnostics::Kind::Error;
     w.attribute = Some(d.attr_name(a).to_string());
     cp.ar.report(w);
     Source::constant(crate::program::MISSING)

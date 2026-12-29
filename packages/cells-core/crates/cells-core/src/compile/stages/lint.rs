@@ -67,7 +67,6 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(rejected_values(dast, &shown));
-    list.extend(numbers_as_booleans(dast, &shown));
     list.extend(modules_own_names(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
@@ -368,6 +367,18 @@ pub(in crate::compile) fn rejected_value(
             e.attribute = Some(attr);
             return e;
         }
+        Rejected::Mixed => {
+            let mut e = Diagnostic::warning(
+                "doenet-w0203",
+                Some(n),
+                format!(
+                    "the `{attr}` attribute mixes a number with true and false: write `true` or `false`, or a comparison"
+                ),
+            );
+            e.kind = crate::DiagnosticKind::Error;
+            e.attribute = Some(attr);
+            return e;
+        }
         Rejected::Overspecified => {
             let mut w = Diagnostic::warning(
                 crate::diagnostics::IGNORED,
@@ -392,25 +403,6 @@ fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnost
         .iter()
         .filter(|(n, ..)| !shown.contains(n))
         .map(|&(n, a, why)| rejected_value(d, n, a, why))
-        .collect()
-}
-
-/// A warning at each boolean attribute written with a number where true or
-/// false is wanted, or the other way (`hide="not 1"`): a type mix, as
-/// loading read it ([`Dast::mixed`], VALUES-1.4, #4485).
-fn numbers_as_booleans(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
-    d.mixed()
-        .iter()
-        .filter(|(n, _)| !shown.contains(n))
-        .map(|&(n, a)| {
-            let name = d.attr_name(a).to_string();
-            let message = format!(
-                "the `{name}` attribute mixes a number with true and false: write `true` or `false`, or a comparison"
-            );
-            let mut w = Diagnostic::warning("doenet-w0203", Some(n), message);
-            w.attribute = Some(name);
-            w
-        })
         .collect()
 }
 

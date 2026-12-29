@@ -509,9 +509,24 @@ impl Planning<'_> {
                 {
                     let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
                     let mut wiring = ElemWiring::resume(component_type, ports);
+                    let before = self.ar.warnings.len();
                     let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
-                    Source::own(held?)
+                    let held = held?;
+                    // A type mix in it is an error at it, which is read as
+                    // not written (DIAGNOSTICS-2.8, #5234).
+                    let node = self.rd.own_row(t, e).node;
+                    let mixed = self.ar.warnings[before..].iter().any(|w| {
+                        w.code == "doenet-w0203"
+                            && w.kind == crate::diagnostics::Kind::Error
+                            && w.node == Some(node)
+                            && w.attribute.as_deref() == Some(def.name)
+                    });
+                    if mixed {
+                        Source::absent()
+                    } else {
+                        Source::own(held)
+                    }
                 }
                 _ => {
                     let v = self.rd.plan_value(

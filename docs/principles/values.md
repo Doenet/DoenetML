@@ -3716,17 +3716,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
             - 'unexpected warning doenet-w0203 at "hide=\"1\""'
             - 'unexpected warning doenet-w0203 at "condition=\"1\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at hide and condition, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'no error at "hide=\"not 1\""'
-            - 'no error at "hide=\"1\""'
-            - 'no error at "condition=\"1\""'
-            - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
-            - 'unexpected warning doenet-w0203 at "hide=\"1\""'
-            - 'unexpected warning doenet-w0203 at "condition=\"1\""'
 ```
 
 ```yaml case
