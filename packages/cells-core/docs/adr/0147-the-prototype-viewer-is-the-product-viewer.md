@@ -1,10 +1,11 @@
 # The prototype viewer is the product viewer
 
-Status: **proposal**, drafted 2026-12-29 for the maintainer to accept
-(#2916, part of #2868). Nothing in it is new work: it writes down the
-decision of 2026-12-10, to replace `DoenetViewer` with the prototype
-viewer, and points at where each consequence is already decided or
-tracked. On acceptance it amends ADR 0020 (see
+Status: **accepted** 2026-12-29 by the maintainer (#2916, part of
+#2868). It writes down the decision of 2026-12-10 to replace
+`DoenetViewer` with the prototype viewer, and points at where each
+consequence is already decided or tracked. The questions left open in the
+draft were decided on acceptance (see
+[Decided on acceptance](#decided-on-acceptance)). It amends ADR 0020 (see
 [Amendment to ADR 0020](#amendment-to-adr-0020)).
 
 ## Context
@@ -43,10 +44,10 @@ tracked. On acceptance it amends ADR 0020 (see
    core.** `@doenet/doenetml` exports it under the names, props and
    callbacks it exports today (`DoenetViewer`, `DoenetEditor` and the
    rest, per switch-plan §2). Until the switch, nothing user-facing changes.
-2. **The JavaScript core keeps serving 0.7 through the current
-   `DoenetViewer`**, unchanged, until it is retired (ADR 0120,
-   Decision 8). No 0.8 consumer reaches it from the prototype, and none is
-   added.
+2. **The JavaScript core serves 0.7 only**, through the current
+   `DoenetViewer`, unchanged, until it is retired (ADR 0120, Decision 8).
+   0.8 drops `DoenetViewer` on the JavaScript core, with no opt-in: no 0.8
+   consumer reaches the JavaScript core, and none is added.
 3. **The core↔renderer contract is the flat DAST as ADR 0120 (amended)
    and ADR 0146 define it:** elements by stable id; element updates as a
    call's diff; named actions and verbs, with what is writable said in the
@@ -54,9 +55,10 @@ tracked. On acceptance it amends ADR 0020 (see
    that contract alone, not on the core's internals. This ADR adds no
    rule to it.
 4. **The contract is written down as a versioned spec** before the
-   switch: one page, `packages/cells-core/docs/renderer-protocol.md`,
-   generated or checked against the core's exported types
-   (`cells_wasm.d.ts`, from the Rust view). It is versioned by the
+   switch: one page, `packages/cells-core/docs/renderer-protocol.md`, a
+   hybrid: its tables (element types, props by vocabulary type, actions)
+   generated from the Rust view and the core's exported types
+   (`cells_wasm.d.ts`), with prose written around them. It is versioned by the
    document format's `dataFormatVersion` (`cells-<release id>`,
    `doenetml-worker/src/cells/headless.ts`), and a change a renderer must
    follow bumps it. It has these sections:
@@ -96,17 +98,17 @@ tracked. On acceptance it amends ADR 0020 (see
 
 ## Amendment to ADR 0020
 
-To add under ADR 0020's "Revised", on acceptance:
+Added under ADR 0020's "Revised" (2026-12-29): ADR 0147 supersedes it in
+part. The `dist-cells/` split holds only until the switch, from which
+`@doenet/doenetml` ships the cells core.
 
-> Superseded in part by ADR 0147 (accepted <date>): the prototype viewer
-> on the cells core is the product viewer in 0.8, and `@doenet/doenetml`
-> ships the cells core from the switch. The `dist-cells/` split described
-> above holds only until then. ADR 0146 already superseded this ADR's
-> rule on a component's props.
+## Decided on acceptance
 
-## Open for the maintainer
+The draft left these for the maintainer, who decided them on 2026-12-29:
 
-- The date of the switch, and whether 0.8 drops `DoenetViewer` on the
-  JavaScript core or keeps it behind an opt-in for a release.
-- Whether the spec (Decision 4) is hand-written or generated from the
-  Rust view with prose around it.
+- **The switch is as soon as possible**: when switch-plan §6 is done,
+  not on a calendar date.
+- **0.8 drops `DoenetViewer` on the JavaScript core**, with no opt-in for
+  a release (Decision 2).
+- **The spec is a hybrid**: its tables generated from the Rust view, the
+  prose around them written by hand (Decision 4).

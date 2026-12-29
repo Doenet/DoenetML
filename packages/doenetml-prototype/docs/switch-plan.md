@@ -1,8 +1,13 @@
 # Switching `@doenet/doenetml` to the prototype viewer
 
 The decision: the prototype viewer (this package, on the cells core)
-replaces the current viewer under the same name, `@doenet/doenetml`. It
-has not happened yet. This page lists what is ready, the exact edits that
+replaces the current viewer under the same name, `@doenet/doenetml`
+([ADR 0147](../../cells-core/docs/adr/0147-the-prototype-viewer-is-the-product-viewer.md),
+accepted 2026-12-29). The switch is as soon as possible: when the items
+of §6's last table are done, not on a calendar date. 0.8 drops
+`DoenetViewer` on the JavaScript core with no opt-in: the classic viewer
+serves the 0.7 line only, and no 0.8 package offers it. It has not
+happened yet. This page lists what is ready, the exact edits that
 flip each consumer, what the package would export, and what to check
 after. Until the switch nothing user-facing changes: every opt-in below
 defaults to the current viewer, and no published package's exports, API
@@ -269,8 +274,11 @@ The switch commit, in this order. Each step is a few lines; the opt-ins of
 
 1. **Packages.** Rename as in §3: `packages/doenetml/package.json` `name`
    → `@doenet/doenetml-classic`; `packages/doenetml-prototype/package.json`
-   `name` → `@doenet/doenetml`, `version` → the 0.8 line, add the
-   `publish` script. Update every workspace `dependencies` entry and every
+   `name` → `@doenet/doenetml`, `version` → the 0.8 line, drop
+   `"private": true`, add the `publish` script. `@doenet/doenetml-classic`
+   is not published in 0.8 (no opt-in, ADR 0147): it stays private, a
+   build input of the new package until its CSS and renderers are moved,
+   and the 0.7 line keeps publishing from its release branch. Update every workspace `dependencies` entry and every
    wireit `../doenetml:build` / `../doenetml-prototype:build` reference
    (`grep -rn '"\.\./doenetml\(-prototype\)\?:build' packages/*/package.json`).
 2. **The prototype's build.** `vite.config.ts`: bundle
@@ -404,3 +412,4 @@ built with `VITE_DOENET_VIEWER=prototype`; `test-cypress` built with it.
 | **The iframe wrapper's test server** serving the cells worker (§4, step 4).                                                                                                                                                                                                                                                                           | R (done)                                                                                                                                                                                                              |
 | **The standalone editor**: `renderDoenetEditorToContainer` draws `EditorViewer`, not `DoenetEditor` (§2).                                                                                                                                                                                                                                             | C2 (done, e6402ac2)                                                                                                                                                                                                   |
 | **Headless grading of a cells state**: `@doenet/doenetml-headless`'s `gradeState` (`src/gradeState.ts`) takes only the JavaScript core's state (`coreState` and `coreInfo` strings) and rejects a state the cells core reported (its state is under `state`), so a host that grades saved work server-side would fail after the switch (found by C2). | A (done, be2ab48ab7; exit criterion 3)                                                                                                                                                                                |
+| **Publishing the cells worker** (#2953): the published packages ship no `cells-worker.js` today. At the switch, the new `@doenet/doenetml`'s `dist/doenetml-worker/` carries `cells-worker.js`, its map and `cells_wasm_bg.wasm` (its `vite.config.ts` already copies them from `@doenet/doenetml-worker/dist-cells/`; check that `files` publishes them), and `@doenet/standalone` copies them beside `index.js` (§4, step 3). The prototype's standalone bundle already carries them (`vite.standalone.config.ts`), and `DoenetViewer.prototypeBundle` loads a document from it. Check: `npm pack --dry-run` of both lists the three files. | the switch commit |
