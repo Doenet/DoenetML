@@ -40,16 +40,16 @@ spec! {
         expect { "c.values" = [4, 9, 2], "d.values" = 4, "d.numValues" = 1, "t.value" = "[＿][＿]" }
     }
 
-    // The type follows a reference to a text, in any letter case, and is
-    // a blank while the text names no chart (chart.type).
-    case "the type follows a reference" {
+    // The type is written literally: one written with a reference is an
+    // error at the attribute, read as not written, and the type is a blank
+    // whatever the text holds (chart.type, TYPES-2.5).
+    case "a type written with a reference is an error" {
         doenet r#"<textInput name="ti" prefill="bar"/>
                   <chart name="c" type="$ti" decorative>4 9</chart>
                   <text name="t">[$c.type]</text>"#;
-        expect { "t.value" = "[bar]" }
+        diagnostics ["doenet-e0090"]
+        expect { "t.value" = "[＿]" }
         request { "ti.value" = " Line" }
-        expect { "t.value" = "[line]" }
-        request { "ti.value" = "donut" }
         expect { "t.value" = "[＿]" }
     }
 

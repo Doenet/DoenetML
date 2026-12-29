@@ -368,14 +368,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (setBoolean): p shows"
             - 'no error at "type=\"$t\""'
-    cells:
-        ref: "#4980"
-        reason: "a chart whose type is in error has no values"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after the load: no error at "type=\"$t\""'
-            - 'after step 1 (setBoolean): no error at "type=\"$t\""'
 ```
 
 ## Settings and the legend

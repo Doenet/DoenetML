@@ -295,7 +295,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         series
     };
     // The type written as a keyword; one that names no chart is an error at
-    // the attribute, and none (DIAGNOSTICS-2.8). A reference is the run's.
+    // the attribute, and none (DIAGNOSTICS-2.8); so is one written with a
+    // reference (TYPES-2.5).
     let (written, type_ref) = match attrs.r#type {
         Some(OrRef::Literal(t)) => (Some(t.to_string()), None),
         Some(OrRef::Ref(p)) => (None, Some(p)),
@@ -341,7 +342,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 wiring.hidden(Source::constant(1.0)),
             )
         }
-        (None, Some(p)) => type_of_reference(ctx, &mut wiring, p)?,
+        // Written with a reference: an error at the attribute, read as not
+        // written, the one diagnostic, and the chart draws nothing (TYPES-2.5,
+        // chart.type). Its data are what they would be with a type.
+        (None, Some(_)) => {
+            ctx.error_not_boxing(&Error::AttributeWrittenAsReference {
+                attr: "type".into(),
+            });
+            (
+                Wire::from(Source::Leaf(Leaf::missing_text())),
+                wiring.hidden(Source::constant(0.0)),
+            )
+        }
         (None, None) => {
             ctx.warn(
                 NO_TYPE,
@@ -463,49 +475,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         yLabel: crate::components::containers::graph::axis_label(ctx, "yLabel"),
     });
     Ok(wiring)
-}
-
-/// Its type read from the text `p` names (ATTRIBUTES-1.2): trimmed and
-/// lower-cased, one of [`TYPES`], else a blank, as the run decides; and
-/// a port that is 1 while it is one, else 0.
-fn type_of_reference(
-    ctx: &mut PlanCtx<'_, '_>,
-    wiring: &mut ElemWiring,
-    p: RefId,
-) -> Result<(Wire, Port)> {
-    if ctx.ref_kind(p) != Some(ValueKind::Text) {
-        return Err(Error::Unsupported(
-            "a <chart> type written with a reference to other than a text".into(),
-        ));
-    }
-    let written = wiring.hidden(Source::reference(p));
-    let none = wiring.hidden(Source::Leaf(Leaf::missing_text()));
-    let mut names = vec![written, none];
-    let keys: Vec<Port> = TYPES
-        .iter()
-        .map(|t| {
-            let id = ctx.intern(t);
-            wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
-        })
-        .collect();
-    for &key in &keys {
-        names.extend([key, key]);
-    }
-    let choice = OpSpec::Sym(SymKind::TextChoice {
-        n: TYPES.len() as u8,
-    });
-    let r#type = wiring.hidden(Source::computed(choice, names));
-    let equals = OpSpec::Sym(SymKind::TextEquals {
-        case_insensitive: false,
-        matching: crate::program::TextMatch::Whole,
-        blanks: true,
-    });
-    let mut has = wiring.hidden(Source::constant(0.0));
-    for &key in &keys {
-        let is = wiring.hidden(Source::computed(equals, vec![r#type, key]));
-        has = wiring.hidden(Source::computed(OpSpec::Add, vec![has, is]));
-    }
-    Ok((Wire::own(r#type), has))
 }
 
 /// Whether it draws a legend (chart.legend): it has a type (`has_type`),
