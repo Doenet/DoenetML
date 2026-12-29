@@ -27,6 +27,7 @@
  * A reader's style overrides are the host's: each core is created with
  * those the case gives, or the last a `setStyleOverrides` step set
  * (`styleOverrides`), and that step is the core's `setStyleOverrides`.
+ * The host's language is the case's `locale`, with its translations.
  *
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step
@@ -102,7 +103,13 @@ import { catalogsFor } from "../utils/test-core";
  * example. */
 export type RunnableCase = Pick<
     Case,
-    "doenetML" | "expect" | "steps" | "variants" | "flags" | "styleOverrides"
+    | "doenetML"
+    | "expect"
+    | "steps"
+    | "variants"
+    | "flags"
+    | "styleOverrides"
+    | "locale"
 >;
 
 /** A step that acts on one component, which it names. */
@@ -975,6 +982,19 @@ export function stepActions(
                     componentIdx,
                     actionName: "changeValue",
                     args: { value: step.to },
+                },
+            ];
+        case "turnPage":
+            // What the two buttons of a `<paginatorControls>` send its
+            // paginator: the page they lead to.
+            if (componentType !== "paginator") {
+                throw Error(`a <${componentType}> has no pages to turn`);
+            }
+            return [
+                {
+                    componentIdx,
+                    actionName: "setPage",
+                    args: { number: step.to },
                 },
             ];
         case "submit":
@@ -1861,19 +1881,22 @@ export function loadSeed(variant: number | undefined, load: number): number {
 /** A new core of `coreName`, made by `made` with `options`, drawn with the
  * reader's style overrides `styleOverrides`, the host's, when there are
  * any. A core that doesn't draw them (`capabilities.styleOverrides`) is
- * let go, and this throws: a case with them can't run on it. */
+ * let go, and this throws: a case with them can't run on it. It has the
+ * host's language `locale`, English when there is none, and the
+ * translations for it and for each `lang` the document writes. */
 export async function createCore(
     made: HeadlessCoreFactory,
     coreName: CoreName,
     options: HeadlessCoreOptions,
     styleOverrides: CaseStyleOverrides | null | undefined,
+    locale?: string,
 ): Promise<HeadlessCore> {
-    const resources = catalogsFor(undefined, options.doenetML);
+    const resources = catalogsFor(locale, options.doenetML);
     const core = await made.create({
         ...options,
         ...(styleOverrides ? { styleOverrides } : {}),
-        ...(Object.keys(resources).length > 0
-            ? { localeData: { locale: "en", resources } }
+        ...(locale !== undefined || Object.keys(resources).length > 0
+            ? { localeData: { locale: locale ?? "en", resources } }
             : {}),
     });
     if (styleOverrides && !core.capabilities.styleOverrides) {
@@ -2007,6 +2030,7 @@ export async function runCase(
                     seed: loadSeed(variant, loads),
                 },
                 overrides,
+                c.locale,
             );
         } catch (e) {
             failures.push(`does not load${v}: ${e}`);
@@ -2064,6 +2088,7 @@ export async function runCase(
                                 seed: loadSeed(current, loads),
                             },
                             overrides,
+                            c.locale,
                         );
                     } else if (step.do === "load") {
                         await core.terminate();
@@ -2081,6 +2106,7 @@ export async function runCase(
                                 seed: loadSeed(current, ++loads),
                             },
                             overrides,
+                            c.locale,
                         );
                     } else if (step.do === "wait") {
                         await wait(core, coreName, step.ms);
@@ -2145,6 +2171,7 @@ export async function runCase(
                             seed: loadSeed(current, loads),
                         },
                         overrides,
+                        c.locale,
                     );
                     failures.push(
                         ...entered.map((e) => `${when}: ${e}`),

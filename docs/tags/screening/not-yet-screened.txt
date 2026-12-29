@@ -4,16 +4,7 @@
 # tests. A PR that writes a file's record removes its line. The rule, and the
 # files that need no record, are in docs/tags/README.md ("Every test is
 # screened").
-baseComponent/arrayFreshness.test.ts
-baseComponent/blockerLedger.test.ts
-baseComponent/lazyStateVariables.test.ts
-chemistry/chemistryWordsLocale.test.ts
 copying/external_references.test.ts
-math/appliedFunctionSymbols.test.ts
-math/mathExpressionsEquality.test.ts
-math/normalizeLatexString.test.ts
-math/periodicSetEquality.test.ts
-math/stripAlignmentMarkers.test.ts
 prefigure/formula-utils.test.ts
 prefigure/graph-prefigure-core.test.ts
 prefigure/graph-prefigure-field.test.ts
@@ -22,5 +13,3 @@ prefigure/graph-prefigure-live-validation.test.ts
 prefigure/graph-prefigure-text.test.ts
 prefigure/grid.test.ts
 prefigure/style.test.ts
-tagSpecific/containerWordsLocale.test.ts
-tagSpecific/contentWordsLocale.test.ts

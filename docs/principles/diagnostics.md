@@ -1524,6 +1524,9 @@ drawn either, with a warning that suggests an input in the math answered with `f
   level it has no diagnostic, and in a `<p>` or other container that holds text it is a warning
   (`w0107`). A `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on
   #3250).
+- A paragraph beside the problems of a `<problems>` isn't drawn, though it means something on its own,
+  with a warning at it (`section.as-list`): a `<problems>` shows its problems as a list, with its
+  `<introduction>` and its `<conclusion>` (decided on #3250).
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
@@ -1538,7 +1541,8 @@ and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose
 the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
 attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
 `<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351 (the
-cells core: a tag a `<point>` doesn't take makes the point the error).
+cells core: a tag a `<point>` doesn't take makes the point the error), #5558 (both cores: no warning at
+a paragraph beside the problems of a `<problems>`).
 
 **Cases.**
 

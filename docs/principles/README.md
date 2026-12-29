@@ -400,6 +400,11 @@ expectedFailures:
   and `load` step, as they are then (a `setStyleOverrides` step changes them). A core that doesn't
   take them fails the case at the load (`does not load: Error: the cells core takes no reader's
   style overrides`). A docs expectation has none: an example is shown as an author sees it.
+- `locale` (optional): the host's language, a language tag, as a page gives it to the viewer:
+  `locale: es`. Each core is created with it at the load and at every `reload` and `load` step, with
+  the translations the viewer loads for it. Without it the host's language is English. A `lang` the
+  document writes comes before it, and its translations are loaded without a `locale`. A docs
+  expectation has none.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
@@ -477,6 +482,7 @@ runner refuses an expected failure with no `fails`, or one that isn't a list of 
 | `typeCell` | `name`, `cell`, `value` (text) | types `value` into the cell at `cell`, an address (`B3`, column letters then a row from 1), of the spreadsheet `name`, and leaves the cell: a cell a `<cell>` is written at or a place none fills; `value: ""` clears it. It edits one cell, as a reader typing does (not a paste over a range). The step fails, unless a check has failed before it, on what isn't a spreadsheet's grid drawn now, and on a cell outside the grid or in a hidden row or column, which no reader can reach. An edit the core refuses (a fixed cell or spreadsheet) leaves the cell as it was; the step itself doesn't fail, so the case checks what is drawn after it |
 | `navigate` | `name`, `to` | pans or zooms the graph `name` until its bounds are `to`, `[xMin, xMax, yMin, yMax]`, four finite numbers |
 | `open`, `close` | `name` | clicks the heading of the solution, hint or collapsible division `name` to open it, or to close it |
+| `turnPage` | `name`, `to` (a page's number, from 1) | presses the button that leads to page `to`, among the controls of the `<paginator>` `name`. The step doesn't check that the controls have such a button: they lead one page back or forward |
 | `wait` | `ms` (a number above 0) | waits `ms` milliseconds: each running animation (`<animateFromSequence>`) takes the steps due in that time, in the order they are due; steps due at the same time run in an order that differs between the cores. The time is the core's own clock, not the test's: it passes only in a `wait`, so between waits an animation stands still however long the case takes |
 | `setStyleOverrides` | `styleOverrides` (as the case's, or `null`) | the host gives the document a reader's new style overrides, or clears them with `null`, as a reader who picks other colors; they stay the host's from then on, at a later `reload` or `load` too |
 | `reload` | | the document is saved, and loaded again from what was saved |
@@ -526,7 +532,7 @@ cell; for `navigate`, the graph's `changeAxisLimits` (the cells core's
 `changeBoundingBox`) with `xMin`, `xMax`, `yMin` and `yMax`, as a renderer sends when a pan or a
 zoom changes the bounds; for `open` and `close`, `revealSolution`/`closeSolution` on a solution,
 `revealSection`/`closeSection` on a division, and on a hint `revealHint`/`closeHint` (the cells
-core's `toggle` with `open`). A drag or a navigation the core refuses (a fixed point, a graph with
+core's `toggle` with `open`); for `turnPage`, `setPage` with `number` on the paginator, on both. A drag or a navigation the core refuses (a fixed point, a graph with
 `fixAxes` or `fixed`) leaves what it moves where it was; the step itself doesn't fail, so the case
 checks what is drawn after it. On the cells core, the core API's `HeadlessCore` turns each action into the
 request or the call it means. `wait` is no action: it is `advanceTime`, which each core's
@@ -537,8 +543,8 @@ core what was left of it, so a case that waits again reloads just after a step.
 `setStyleOverrides`, which the JavaScript core's runs as the document-level action the viewer sends
 when its host's overrides change, and the cells core's as its document's.
 `reload` is `serializeState`, then a new core created with that as its `savedState`; `load` is a
-new core created with no `savedState`. Each core is created with the case's `flags`, and with the
-reader's style overrides the host gives then.
+new core created with no `savedState`. Each core is created with the case's `flags` and `locale`,
+and with the reader's style overrides the host gives then.
 
 ### Checks
 

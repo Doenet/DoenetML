@@ -50,7 +50,8 @@ steps:
 ### paginator.set-page: the `setPage` action turns to a page by its number
 
 **Statement.** `setPage`, which a `<callAction>` runs with a `number` and the controls run, turns to the page of that
-number, held to the pages there are; a number that isn't whole, or no number, changes nothing.
+number, held to the pages there are; a number that isn't whole, or no number, changes nothing. It
+turns the page in a read-only document too (INHERITANCE-1.4).
 
 ```yaml case
 name: setPage goes to the page numbered, to the last or the first past an end, and nowhere for what is no whole number
@@ -81,7 +82,6 @@ the one shown. No case checks it: the case format has no step that exports a doc
 
 ## Open items
 
-- **Whether a reader can turn the pages of a read-only document**: #5504.
 - **What is a page among text, or in a `<repeat>`** written in a paginator: not stated yet. The
   JavaScript core counts text written between the pages as pages, and the items of a repeat; the cells
   core shows such text on every page, and refuses a repeat.

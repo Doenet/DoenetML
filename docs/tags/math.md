@@ -453,7 +453,8 @@ functions in a math: `sum`, `prod`, `mean`, `median`, `variance`, `std`, `count`
 `mod`, `round`, `floor`, `ceil`, `abs`, `sign`, `sqrt`, `cbrt`, `nthroot`, `exp`, `ln`, `log`
 (natural), `log10`, `binom`, `nCr`, `nPr`, and the trigonometric functions `sin`, `cos`, `tan`,
 `sec`, `csc` and `cot` and their inverses, each with two names (`arcsin` or `asin`, `arccos` or
-`acos`, and so on to `arccot` or `acot`). `n!` is the factorial, `|x|` is `abs(x)`, and in LaTeX
+`acos`, and so on to `arccot` or `acot`), the hyperbolic ones and their inverses (`sinh`, and `arcsinh` or `asinh`, and so on), `atan2`,
+`erf`, `re`, `im`, `arg`, and `det` and `trace`, of a matrix, or of a number, which is its own. `n!` is the factorial, `|x|` is `abs(x)`, and in LaTeX
 (math.format) `\lfloor x \rfloor` and `\lceil x \rceil` are `floor(x)` and `ceil(x)`. A word that
 isn't a function is the product of its letters (math.split-symbols): `product`, `var`, `stdev` and
 `factorial` aren't functions.
@@ -643,6 +644,226 @@ expect:
         - { ref: $mod1s.isNumber, value: true }
         - { ref: $mod2.isNumber, value: false }
         - { ref: $mod2s.isNumber, value: true }
+```
+
+```yaml case
+name: each function a formula may use has its value at a number, in a function and in a number
+principle: function.evaluate
+doenetML: |
+    <setup>
+      <function name="f0">abs(x)</function><number name="n0">$$f0(-2)</number><number name="d0">abs(-2)</number>
+      <function name="f1">exp(x)</function><number name="n1">$$f1(0)</number><number name="d1">exp(0)</number>
+      <function name="f2">log(x)</function><number name="n2">$$f2(1)</number><number name="d2">log(1)</number>
+      <function name="f3">ln(x)</function><number name="n3">$$f3(1)</number><number name="d3">ln(1)</number>
+      <function name="f4">log10(x)</function><number name="n4">$$f4(100)</number><number name="d4">log10(100)</number>
+      <function name="f5">sign(x)</function><number name="n5">$$f5(-2)</number><number name="d5">sign(-2)</number>
+      <function name="f6">sqrt(x)</function><number name="n6">$$f6(9)</number><number name="d6">sqrt(9)</number>
+      <function name="f7">cbrt(x)</function><number name="n7">$$f7(8)</number><number name="d7">cbrt(8)</number>
+      <function name="f8">nthroot(x,3)</function><number name="n8">$$f8(8)</number><number name="d8">nthroot(8,3)</number>
+      <function name="f9">erf(x)</function><number name="n9">$$f9(0.5)</number><number name="d9">erf(0.5)</number>
+      <function name="f10">cos(x)</function><number name="n10">$$f10(0)</number><number name="d10">cos(0)</number>
+      <function name="f11">cosh(x)</function><number name="n11">$$f11(0)</number><number name="d11">cosh(0)</number>
+      <function name="f12">acos(x)</function><number name="n12">$$f12(1)</number><number name="d12">acos(1)</number>
+      <function name="f13">acosh(x)</function><number name="n13">$$f13(1)</number><number name="d13">acosh(1)</number>
+      <function name="f14">arccos(x)</function><number name="n14">$$f14(1)</number><number name="d14">arccos(1)</number>
+      <function name="f15">arccosh(x)</function><number name="n15">$$f15(1)</number><number name="d15">arccosh(1)</number>
+      <function name="f16">cot(x)</function><number name="n16">$$f16(pi/4)</number><number name="d16">cot(pi/4)</number>
+      <function name="f17">coth(x)</function><number name="n17">$$f17(1)</number><number name="d17">coth(1)</number>
+      <function name="f18">acot(x)</function><number name="n18">$$f18(1)</number><number name="d18">acot(1)</number>
+      <function name="f19">acoth(x)</function><number name="n19">$$f19(2)</number><number name="d19">acoth(2)</number>
+      <function name="f20">arccot(x)</function><number name="n20">$$f20(1)</number><number name="d20">arccot(1)</number>
+      <function name="f21">arccoth(x)</function><number name="n21">$$f21(2)</number><number name="d21">arccoth(2)</number>
+      <function name="f22">csc(x)</function><number name="n22">$$f22(pi/2)</number><number name="d22">csc(pi/2)</number>
+      <function name="f23">csch(x)</function><number name="n23">$$f23(1)</number><number name="d23">csch(1)</number>
+      <function name="f24">acsc(x)</function><number name="n24">$$f24(1)</number><number name="d24">acsc(1)</number>
+      <function name="f25">acsch(x)</function><number name="n25">$$f25(1)</number><number name="d25">acsch(1)</number>
+      <function name="f26">arccsc(x)</function><number name="n26">$$f26(1)</number><number name="d26">arccsc(1)</number>
+      <function name="f27">arccsch(x)</function><number name="n27">$$f27(1)</number><number name="d27">arccsch(1)</number>
+      <function name="f28">sec(x)</function><number name="n28">$$f28(0)</number><number name="d28">sec(0)</number>
+      <function name="f29">sech(x)</function><number name="n29">$$f29(0)</number><number name="d29">sech(0)</number>
+      <function name="f30">asec(x)</function><number name="n30">$$f30(1)</number><number name="d30">asec(1)</number>
+      <function name="f31">asech(x)</function><number name="n31">$$f31(1)</number><number name="d31">asech(1)</number>
+      <function name="f32">arcsec(x)</function><number name="n32">$$f32(1)</number><number name="d32">arcsec(1)</number>
+      <function name="f33">arcsech(x)</function><number name="n33">$$f33(1)</number><number name="d33">arcsech(1)</number>
+      <function name="f34">sin(x)</function><number name="n34">$$f34(0)</number><number name="d34">sin(0)</number>
+      <function name="f35">sinh(x)</function><number name="n35">$$f35(0)</number><number name="d35">sinh(0)</number>
+      <function name="f36">asin(x)</function><number name="n36">$$f36(0)</number><number name="d36">asin(0)</number>
+      <function name="f37">asinh(x)</function><number name="n37">$$f37(0)</number><number name="d37">asinh(0)</number>
+      <function name="f38">arcsin(x)</function><number name="n38">$$f38(0)</number><number name="d38">arcsin(0)</number>
+      <function name="f39">arcsinh(x)</function><number name="n39">$$f39(0)</number><number name="d39">arcsinh(0)</number>
+      <function name="f40">tan(x)</function><number name="n40">$$f40(0)</number><number name="d40">tan(0)</number>
+      <function name="f41">tanh(x)</function><number name="n41">$$f41(0)</number><number name="d41">tanh(0)</number>
+      <function name="f42">atan(x)</function><number name="n42">$$f42(1)</number><number name="d42">atan(1)</number>
+      <function name="f43">atan2(x,1)</function><number name="n43">$$f43(1)</number><number name="d43">atan2(1,1)</number>
+      <function name="f44">atanh(x)</function><number name="n44">$$f44(0)</number><number name="d44">atanh(0)</number>
+      <function name="f45">arctan(x)</function><number name="n45">$$f45(1)</number><number name="d45">arctan(1)</number>
+      <function name="f46">arctanh(x)</function><number name="n46">$$f46(0)</number><number name="d46">arctanh(0)</number>
+      <function name="f47">arg(x)</function><number name="n47">$$f47(2)</number><number name="d47">arg(2)</number>
+      <function name="f48">min(x,3)</function><number name="n48">$$f48(1)</number><number name="d48">min(1,3)</number>
+      <function name="f49">max(x,3)</function><number name="n49">$$f49(1)</number><number name="d49">max(1,3)</number>
+      <function name="f50">mean(x,3)</function><number name="n50">$$f50(1)</number><number name="d50">mean(1,3)</number>
+      <function name="f51">median(x,3,7)</function><number name="n51">$$f51(1)</number><number name="d51">median(1,3,7)</number>
+      <function name="f52">floor(x)</function><number name="n52">$$f52(2.5)</number><number name="d52">floor(2.5)</number>
+      <function name="f53">ceil(x)</function><number name="n53">$$f53(2.5)</number><number name="d53">ceil(2.5)</number>
+      <function name="f54">round(x)</function><number name="n54">$$f54(2.4)</number><number name="d54">round(2.4)</number>
+      <function name="f55">sum(x,3)</function><number name="n55">$$f55(1)</number><number name="d55">sum(1,3)</number>
+      <function name="f56">prod(x,3)</function><number name="n56">$$f56(2)</number><number name="d56">prod(2,3)</number>
+      <function name="f57">variance(x,3,8)</function><number name="n57">$$f57(1)</number><number name="d57">variance(1,3,8)</number>
+      <function name="f58">std(x,3,8)</function><number name="n58">$$f58(1)</number><number name="d58">std(1,3,8)</number>
+      <function name="f59">count(x,3)</function><number name="n59">$$f59(1)</number><number name="d59">count(1,3)</number>
+      <function name="f60">mod(x,3)</function><number name="n60">$$f60(7)</number><number name="d60">mod(7,3)</number>
+      <function name="f61">re(x)</function><number name="n61">$$f61(-2)</number><number name="d61">re(-2)</number>
+      <function name="f63">im(x)</function><number name="n63">$$f63(-2)</number><number name="d63">im(-2)</number>
+      <function name="f65">det(x)</function><number name="n65">$$f65(3)</number><number name="d65">det(3)</number>
+      <function name="f66">trace(x)</function><number name="n66">$$f66(3)</number><number name="d66">trace(3)</number>
+      <function name="f67">nPr(x,3)</function><number name="n67">$$f67(5)</number><number name="d67">nPr(5,3)</number>
+      <function name="f68">nCr(x,3)</function><number name="n68">$$f68(5)</number><number name="d68">nCr(5,3)</number>
+    </setup>
+expect:
+    references:
+        - { ref: $n0, value: 2 }
+        - { ref: $d0, value: 2 }
+        - { ref: $n1, value: 1 }
+        - { ref: $d1, value: 1 }
+        - { ref: $n2, value: 0 }
+        - { ref: $d2, value: 0 }
+        - { ref: $n3, value: 0 }
+        - { ref: $d3, value: 0 }
+        - { ref: $n4, value: 2 }
+        - { ref: $d4, value: 2 }
+        - { ref: $n5, value: -1 }
+        - { ref: $d5, value: -1 }
+        - { ref: $n6, value: 3 }
+        - { ref: $d6, value: 3 }
+        - { ref: $n7, value: 2 }
+        - { ref: $d7, value: 2 }
+        - { ref: $n8, value: 2 }
+        - { ref: $d8, value: 2 }
+        - { ref: $n9, value: 0.5204998778130465 }
+        - { ref: $d9, value: 0.5204998778130465 }
+        - { ref: $n10, value: 1 }
+        - { ref: $d10, value: 1 }
+        - { ref: $n11, value: 1 }
+        - { ref: $d11, value: 1 }
+        - { ref: $n12, value: 0 }
+        - { ref: $d12, value: 0 }
+        - { ref: $n13, value: 0 }
+        - { ref: $d13, value: 0 }
+        - { ref: $n14, value: 0 }
+        - { ref: $d14, value: 0 }
+        - { ref: $n15, value: 0 }
+        - { ref: $d15, value: 0 }
+        - { ref: $n16, value: 1 }
+        - { ref: $d16, value: 1 }
+        - { ref: $n17, value: 1.3130352854993315 }
+        - { ref: $d17, value: 1.3130352854993315 }
+        - { ref: $n18, value: 0.7853981633974483 }
+        - { ref: $d18, value: 0.7853981633974483 }
+        - { ref: $n19, value: 0.5493061443340548 }
+        - { ref: $d19, value: 0.5493061443340548 }
+        - { ref: $n20, value: 0.7853981633974483 }
+        - { ref: $d20, value: 0.7853981633974483 }
+        - { ref: $n21, value: 0.5493061443340548 }
+        - { ref: $d21, value: 0.5493061443340548 }
+        - { ref: $n22, value: 1 }
+        - { ref: $d22, value: 1 }
+        - { ref: $n23, value: 0.8509181282393216 }
+        - { ref: $d23, value: 0.8509181282393216 }
+        - { ref: $n24, value: 1.5707963267948966 }
+        - { ref: $d24, value: 1.5707963267948966 }
+        - { ref: $n25, value: 0.881373587019543 }
+        - { ref: $d25, value: 0.881373587019543 }
+        - { ref: $n26, value: 1.5707963267948966 }
+        - { ref: $d26, value: 1.5707963267948966 }
+        - { ref: $n27, value: 0.881373587019543 }
+        - { ref: $d27, value: 0.881373587019543 }
+        - { ref: $n28, value: 1 }
+        - { ref: $d28, value: 1 }
+        - { ref: $n29, value: 1 }
+        - { ref: $d29, value: 1 }
+        - { ref: $n30, value: 0 }
+        - { ref: $d30, value: 0 }
+        - { ref: $n31, value: 0 }
+        - { ref: $d31, value: 0 }
+        - { ref: $n32, value: 0 }
+        - { ref: $d32, value: 0 }
+        - { ref: $n33, value: 0 }
+        - { ref: $d33, value: 0 }
+        - { ref: $n34, value: 0 }
+        - { ref: $d34, value: 0 }
+        - { ref: $n35, value: 0 }
+        - { ref: $d35, value: 0 }
+        - { ref: $n36, value: 0 }
+        - { ref: $d36, value: 0 }
+        - { ref: $n37, value: 0 }
+        - { ref: $d37, value: 0 }
+        - { ref: $n38, value: 0 }
+        - { ref: $d38, value: 0 }
+        - { ref: $n39, value: 0 }
+        - { ref: $d39, value: 0 }
+        - { ref: $n40, value: 0 }
+        - { ref: $d40, value: 0 }
+        - { ref: $n41, value: 0 }
+        - { ref: $d41, value: 0 }
+        - { ref: $n42, value: 0.7853981633974483 }
+        - { ref: $d42, value: 0.7853981633974483 }
+        - { ref: $n43, value: 0.7853981633974483 }
+        - { ref: $d43, value: 0.7853981633974483 }
+        - { ref: $n44, value: 0 }
+        - { ref: $d44, value: 0 }
+        - { ref: $n45, value: 0.7853981633974483 }
+        - { ref: $d45, value: 0.7853981633974483 }
+        - { ref: $n46, value: 0 }
+        - { ref: $d46, value: 0 }
+        - { ref: $n47, value: 0 }
+        - { ref: $d47, value: 0 }
+        - { ref: $n48, value: 1 }
+        - { ref: $d48, value: 1 }
+        - { ref: $n49, value: 3 }
+        - { ref: $d49, value: 3 }
+        - { ref: $n50, value: 2 }
+        - { ref: $d50, value: 2 }
+        - { ref: $n51, value: 3 }
+        - { ref: $d51, value: 3 }
+        - { ref: $n52, value: 2 }
+        - { ref: $d52, value: 2 }
+        - { ref: $n53, value: 3 }
+        - { ref: $d53, value: 3 }
+        - { ref: $n54, value: 2 }
+        - { ref: $d54, value: 2 }
+        - { ref: $n55, value: 4 }
+        - { ref: $d55, value: 4 }
+        - { ref: $n56, value: 6 }
+        - { ref: $d56, value: 6 }
+        - { ref: $n57, value: 13 }
+        - { ref: $d57, value: 13 }
+        - { ref: $n58, value: 3.605551275463989 }
+        - { ref: $d58, value: 3.605551275463989 }
+        - { ref: $n59, value: 2 }
+        - { ref: $d59, value: 2 }
+        - { ref: $n60, value: 1 }
+        - { ref: $d60, value: 1 }
+        - { ref: $n61, value: -2 }
+        - { ref: $d61, value: -2 }
+        - { ref: $n63, value: 0 }
+        - { ref: $d63, value: 0 }
+        - { ref: $n65, value: 3 }
+        - { ref: $d65, value: 3 }
+        - { ref: $n66, value: 3 }
+        - { ref: $d66, value: 3 }
+        - { ref: $n67, value: 60 }
+        - { ref: $d67, value: 60 }
+        - { ref: $n68, value: 10 }
+        - { ref: $d68, value: 10 }
+```
+
+```yaml case
+name: the determinant and the trace of a matrix are numbers, equal to their value
+doenetML: |
+    <p name="p"><number><math format="latex">\det\begin{pmatrix}1&2\\3&4\end{pmatrix}</math></number>|<number><math format="latex">\operatorname{trace}\begin{pmatrix}1&2\\3&4\end{pmatrix}</math></number>|<boolean><math format="latex">\det\begin{pmatrix}5&2\\3&4\end{pmatrix}</math> = 14</boolean>|<boolean><math format="latex">\operatorname{trace}\begin{pmatrix}1&2\\3&4\end{pmatrix}</math> = 5</boolean>|<boolean><math format="latex">\det\begin{pmatrix}5&2\\3&4\end{pmatrix}</math> = 15</boolean>|<number>det(3)</number>|<number>trace(3)</number></p>
+    <function name="f"><math format="latex">\det\begin{pmatrix}x&2\\3&4\end{pmatrix}</math></function><function name="g"><math format="latex">\operatorname{trace}\begin{pmatrix}x&2\\3&4\end{pmatrix}</math></function>
+    <p name="q">$$f(1) $$f(5) $$g(1)</p><p name="r"><boolean><math format="latex">\operatorname{trace}\begin{pmatrix}1&2\\3&4\end{pmatrix}</math> = 6</boolean></p>
+expect: { showsOf: [{ name: p, shows: "-2|5|true|true|false|3|3" }, { name: q, shows: "-2 14 5" }, { name: r, shows: "false" }] }
 ```
 
 ```yaml case

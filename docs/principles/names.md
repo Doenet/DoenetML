@@ -3457,7 +3457,11 @@ a cycle or as another error is not specified. A child a tag doesn't take is no p
 math written in an `<evaluate>` that reads the `<evaluate>` is only the warning about the misplaced
 child (DIAGNOSTICS-2.1). A reference to a container written inside it is an error, a `<setup>`'s too,
 and so is one there to what shows the container again: a group, an iteration, an extend or a collect
-that holds it. That holds in the label of an object the container holds too.
+that holds it. That holds in the label of an object the container holds too. Only what the author writes in the
+container counts, so a copy, in the label, of a text or a math that reads the container is no cycle: it
+shows what a reference to that text or math shows there. For a container with no value a text can read,
+such as a `<p>` or a `<div>`, that is a blank (VALUES-1.4), with the one warning at the text's own
+reference.
 A reference inside one branch reads only that branch's names.
 
 **Examples.**
@@ -3516,8 +3520,8 @@ label, through a group of the point alone, and a sort or a module's extend that 
 (the JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512, #5515
 and #5518 (the cells core: a collect in a label and an `<em>` in a text are type mixes, and a `<p>`
 named in an option of a select is refused), #5546 (the JavaScript core: nothing at a group, an extend
-or an inner collect that a cycle through a collect passes). Whether a copy, in a point's label, of a text that reads its
-container is a cycle is open (#5511).
+or an inner collect that a cycle through a collect passes), #5511 (the JavaScript core: a copy, in
+a label, of a text that reads the container is a cycle).
 
 **Cases.**
 
@@ -6507,6 +6511,32 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<text name=\"u\">$r</text>"'
             - 'unexpected warning doenet-w0107 at "<text>$v</text>"'
             - 'unexpected warning doenet-w0107 at "<text name=\"y\">$p</text>"'
+```
+
+```yaml case
+name: a copy, in the label of a point, of a text or a math that reads the container of the point is a blank, as a reference to it is, with one warning at the text's reference
+principle: VALUES-1.4
+doenetML: |
+    <div name="q">Q<graph><point name="A">(1,2)<label>a <text copy="$t"/></label></point><point name="B">(3,4)<label>b $t</label></point></graph></div><setup><text name="t">$q</text></setup>
+    <div name="r">R<graph><point name="C">(1,2)<label>c <math copy="$m"/></label></point></graph></div><setup><math name="m">$r</math></setup>
+    <p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    renders: { A: { label: "a ＿" }, B: { label: "b ＿" }, C: { label: "c \\(＿\\)" } }
+    diagnostics: [{ level: warning, marks: $q }, { level: warning, marks: $r }]
+expectedFailures:
+    js:
+        ref: "#5511"
+        reason: "the copy is a cycle"
+        fails:
+            - 'renders A: label'
+            - 'renders C: label'
+            - 'no warning at "$q"'
+            - 'no warning at "$r"'
+            - 'unexpected error doenet-e0005 at "<text copy=\"$t\"/>"'
+            - 'unexpected error doenet-e0005 at "$q"'
+            - 'unexpected error doenet-e0005 at "<math copy=\"$m\"/>"'
+            - 'unexpected error doenet-e0005 at "$r"'
 ```
 
 ```yaml case
