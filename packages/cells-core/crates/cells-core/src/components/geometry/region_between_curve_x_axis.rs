@@ -14,6 +14,8 @@ component! {
     /// points between the graph of `f` and the x-axis over `[a, b]` (`[0,
     /// 1]` by default).
     tags: ["regionBetweenCurveXAxis"],
+    // A reference to it, in another graph, is a region there (#4960).
+    flags: [copyable],
     renders: InGraph,
     props {
         boundaryValue1: by_planner { rendered },

@@ -25,6 +25,8 @@ component! {
     /// functions over `[a, b]` (`[0, 1]` by default), drawn `x = f(y)`
     /// with `flipFunctions`.
     tags: ["regionBetweenCurves"],
+    // A reference to it, in another graph, is a region there (#4960).
+    flags: [copyable],
     renders: InGraph,
     props {
         boundaryValue1: by_planner { rendered },

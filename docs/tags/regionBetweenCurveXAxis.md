@@ -58,13 +58,6 @@ doenetML: |
     <graph>$r</graph>
 expect:
     shows: "[graph: curve, regionBetweenCurveXAxis] [graph: regionBetweenCurveXAxis]"
-expectedFailures:
-    cells:
-        ref: "#4960"
-        reason: "a bare reference to the region is an error, with an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case
