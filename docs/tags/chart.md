@@ -82,6 +82,7 @@ expect:
     showsOf: [{ name: p, shows: "4, 9" }]
     renders:
         c: { shortDescription: "Two bars, the first 4" }
+    diagnostics: [{ level: info, marks: "$mi" }]
 steps:
     - do: typeMath
       name: mi
@@ -90,6 +91,17 @@ steps:
           showsOf: [{ name: p, shows: "7, 9" }]
           renders:
               c: { shortDescription: "Two bars, the first 7" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$mi"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$mi"'
 ```
 
 ```yaml case

@@ -3714,11 +3714,24 @@ expect:
         - { name: p2, shows: "1" }
         - { name: p3, shows: "1" }
         - { name: p4, shows: "2" }
+    diagnostics:
+        - { level: info, marks: '<updateValue name="uv4" target="$cc" newValue="5"/>' }
 steps:
     - { do: click, name: uv1, expect: { showsOf: [ { name: p1, shows: "[7]" } ] } }
     - { do: click, name: uv2, expect: { showsOf: [ { name: p2, shows: "9" } ] } }
     - { do: click, name: uv3, expect: { showsOf: [ { name: p3, shows: "6" } ] } }
     - { do: click, name: uv4, expect: { showsOf: [ { name: p4, shows: "5" } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"uv4\" target=\"$cc\" newValue=\"5\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"uv4\" target=\"$cc\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
