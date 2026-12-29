@@ -1843,6 +1843,132 @@ The envelope (`dataFormatVersion`, `coreKind`, `release`, `attempt`,
 `variantIndex`, around a `state` only its core reads) is unchanged; its
 inner `state` is the core's own field. A mechanical rename.
 
+#### A19 (proposed). A document is compiled once; a session runs it
+
+Proposed 2026-12-29 for the maintainer's decision. Only the name
+`Session` is decided (the maintainer, 2026-12-29). It builds on step D
+(diagnostics only from a compile) and on A17 and A18.
+
+**Context.** The core already works in two stages. `Document::load`
+(`cells-core/src/document/load.rs`) first runs `compile(dast, options)
+→ Arc<Compiled>`, which makes the diagnostics (ADR 0015) and reads the
+DAST, the reference sites, `prune`, the locale's words, three display
+flags and `maxNumAttempts`. It does not read the variant, the seed or a
+snapshot. Then `settle_load` builds that compile for one variant, seed
+and state. The API hides the split. `createDocument({ render })` makes a
+document that has no document yet. `load` compiles and starts a
+student's attempt in one call, and is called again for an externals
+round. `setVariant`, `restore`, `setFlags` and `setLocale` each quietly
+redo the whole load. Diagnostics come out of the call that also starts
+an attempt. A host that grades many students compiles the same source
+once per student, and cannot keep a compiled document to start later.
+The load input also carries knobs a consumer has no reason to know
+about:
+
+- `anchorSalt` beside `seed`;
+- `attempt.activityId`, `docId` and `attemptNumber`, which the core
+  only copies into the snapshot and back (`document.ts`, `_attempt`);
+- four force flags beside the flags (`forceDisable`,
+  `forceShowCorrectness`, `forceShowSolution`,
+  `forceUnsuppressCheckWork`, `bridge.ts` `ForceFlags`).
+
+**Proposal.**
+
+1. **Compile time and run time are two objects.** `core.compile(source,
+   options) → Document` is what the source determines: its
+   `diagnostics`, `unresolvedExternals` and `variants`. A `Document`
+   starts sessions: `document.start(options) → Session`. A session is
+   one reader in one variant from one point: requests, verbs, `setTime`,
+   `setFlags`, `setLocale`, and the reads. Every call returns an
+   `Update` (A17).
+2. **One call for the common case.** `core.start(source, options)` is
+   exactly `core.compile(source, options).start(options)`. The viewer,
+   PreTeXt export, the docs site and tests use it and never meet the
+   split. A host that caches (headless grading keeping one `Document`
+   and starting a session per student, or compiling ahead and starting
+   later) uses the two calls.
+3. **Diagnostics live on the `Document`, and only there.** They are
+   `document.diagnostics`, and from a session `session.document.diagnostics`.
+   An `Update` never carries them, not even a session's first. This
+   carries step D's rule ("the diagnostics type exists only in compile")
+   into the API's types: `Session` and `Update` have no field that can
+   hold one. It replaces step D's `diagnostics` on a load's result.
+4. **Starting again replaces the reloading calls.** `setVariant` and
+   `restore` are removed: another variant, or resuming from a snapshot,
+   is a new session from the same document. A snapshot that does not fit
+   (`snapshotMismatch`) is a refusal from `start`. `setFlags` and
+   `setLocale` stay on the session, return an `Update`, and change no
+   diagnostics. The core may still rebuild under them.
+5. **What each step takes.**
+
+   | Step | Options |
+   | --- | --- |
+   | `loadCore` (the only asynchronous step) | `wasm` |
+   | `compile` | `externals` (the sources of external references; with any unresolved, compile again with them), `references` (what `showReference`, or A16's `preview`, will be asked about: the core needs them before compiling; only the editor sets it) |
+   | `start` | `variant`, `snapshot`, `flags`, `locale`, `render` (default `true`), `seed`, `autoSubmit`, `maxNumAttempts` |
+
+   The core keeps compiles keyed by the start options a compile reads
+   today (the locale's words, the three display flags,
+   `maxNumAttempts`, `prune` from `render`), so a consumer never learns
+   which options those are.
+6. **Knobs the consumer loses.**
+   - `anchorSalt` is derived from `seed`. One number, reported back as
+     `session.seed`, reproduces a session.
+   - `attempt.activityId`, `docId` and `attemptNumber` are removed. The
+     host stores a snapshot under its own ids. The nested `attempt`
+     option goes, and its two fields that change behavior become start
+     options.
+   - The force flags fold into `flags`. Each says "override what the
+     document or another flag withholds", which can be a flag's value.
+   - `createDocument` is removed. `variantIndex` is `variant`.
+7. **Caching across processes is left room, not added.** A `Document`
+   is a value a host may keep in memory. Saving one to bytes and opening
+   it elsewhere (`document.save()`, `core.openDocument(bytes)`, opaque and
+   tied to one release, like a snapshot) can be added later without
+   changing the rest.
+
+```ts
+const core = await loadCore();
+
+// most consumers
+const session = core.start(source, { variant, snapshot, flags, locale });
+
+// caching
+const document = core.compile(source, { externals });
+// document.diagnostics, document.unresolvedExternals, document.variants
+const later = document.start({ variant, snapshot, flags, locale });
+```
+
+What a consumer learns is five nouns: **core, document, session,
+update, snapshot**.
+
+**Renames:**
+
+| Was | Is |
+| --- | --- |
+| `DoenetCore.createDocument(...)` then `doc.load(input)` | `core.start(source, options)`, or `core.compile` then `document.start` |
+| `DoenetDocument` (the running object) | `Session`; `Document` is now the compiled one |
+| `LoadInput` | `CompileOptions` and `StartOptions` |
+| `setVariant`, `restore` | `document.start({ variant })`, `document.start({ snapshot })` |
+| `Update.diagnostics` (step D) | `Document.diagnostics` |
+| `variantIndex`, `attempt`, `anchorSalt`, the force flags | `variant`; `autoSubmit` and `maxNumAttempts`; derived from `seed`; `flags` |
+
+**Checks before acceptance.**
+- Diagnostics do not depend on the start options a compile reads (the
+  locale's words, the display flags, `maxNumAttempts`, `prune`). If one
+  does, it moves out of the compile, or the diagnostic is made without
+  it.
+- The compiles after a load add no diagnostics. These are the compiles
+  when a collection grows beyond what was compiled for (#3847, in
+  `settle_load`) and those of a rebuild during a call (ADR 0004). Either
+  the first compile is shown to cover them, or what they would report
+  becomes a refusal or a failure of the call, as step D treats a failed
+  rebuild.
+- The four force flags can be flag values without changing what a host
+  can express.
+- No host needs `attemptNumber` back from the core.
+- The language server's `analyze` and `compile` agree on diagnostics.
+
 ### Migration
 
 1. **Rename (mechanical). Change the types in
