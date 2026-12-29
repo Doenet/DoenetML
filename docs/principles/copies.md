@@ -3167,19 +3167,6 @@ expect:
         - { name: n, shows: "2 3" }
 steps:
     - { do: reload, expect: { showsOf: *conditional } }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "a copyWithState of a sampler whose numSamples comes from what a <conditionalContent> shows is refused, though its source draws, so aw and bw show an error"
-        fails:
-            - "after the load: aw shows"
-            - "after the load: bw shows"
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
-            - 'after the load: unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$t\"/>"'
-            - "after step 1 (reload): aw shows"
-            - "after step 1 (reload): bw shows"
-            - 'after step 1 (reload): unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$s\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<sampleRandomNumbers copyWithState=\"$t\"/>"'
 ```
 
 ```yaml case

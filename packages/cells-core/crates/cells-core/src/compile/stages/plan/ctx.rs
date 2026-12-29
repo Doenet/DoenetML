@@ -3482,6 +3482,29 @@ impl<'a> PlanCtx<'_, 'a> {
         depth == 0 && comma
     }
 
+    /// The live count (`numItems`) of the element of its own type that
+    /// this one, writing no `attr` of its own, extends or copies: a count
+    /// its referent reads from a value, which this one's record holds as
+    /// the error reading it met (a `copyWithState` of a sampler whose
+    /// count a conditional gives, #3011).
+    pub(crate) fn copied_live_count(&self, attr: &str) -> Option<Source> {
+        if self.written_attr_nodes(attr).is_some() {
+            return None;
+        }
+        let x = self.elem().extend?;
+        let plan = &self.p.ar.refs[x.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let ty = self.elem().component_type;
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, x)?;
+        if self.p.rd.referent_row(rt, re).component_type != ty {
+            return None;
+        }
+        Some(Source::port_of(x, ty.prop_index("numItems")?))
+    }
+
+    /// The nodes of attribute `name` as written on the element itself.
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
