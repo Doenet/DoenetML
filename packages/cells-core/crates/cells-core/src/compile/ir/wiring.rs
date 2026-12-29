@@ -227,8 +227,10 @@ impl Wire {
     pub(crate) fn scalar(source: Source, id: GivenId) -> Self {
         match source {
             // A coordinate written as a symbol too, `(2x, 2)`, which holds
-            // what is written to it.
-            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Symbol(_)) => Wire {
+            // what is written to it; and one a copy seeds with a value as
+            // made, which a reader moves on its own (#5310).
+            Source::Leaf(Leaf::Given(..) | Leaf::Scope(ScopeConst::SeedOf(_)))
+            | Source::Flow(Flow::Symbol(_)) => Wire {
                 source,
                 given: Some(id),
             },

@@ -538,7 +538,10 @@ impl<'c> Stamp<'c> {
                         done.push(pi);
                     }
                 }
-                // Held as the list is (#5308).
+            }
+            // A vector of a list of vectors is held as the list is (#5308),
+            // drawn or not, as the build makes it.
+            if list_ty.prop_index("rowTails").is_some() {
                 for f in 0..2 {
                     if let (Some(pi), Some(of)) = (row.hold_prop(f), list_ty.hold_prop(f)) {
                         let s = self.slot(Comp::Made(m), pi);

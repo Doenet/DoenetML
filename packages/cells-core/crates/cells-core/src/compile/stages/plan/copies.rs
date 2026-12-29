@@ -7,6 +7,7 @@
 
 use super::remap::Remap;
 use super::{PlanCtx, Planner, Planning};
+use crate::compile::api::ListPiece;
 use crate::compile::read::WrittenAt;
 use crate::compile::*;
 use crate::components::{AggOp, AttrKind, ChildrenKind, Collection, HOLD_PROPS};
@@ -520,6 +521,35 @@ impl<'a> Planning<'a> {
                 }
                 self.tables[t.index()].plans[e.index()].props = props;
                 return Ok(());
+            }
+            // A vector of an entry of a list of vectors written as text: its
+            // displacement and its tail, each held as it is when the copy is
+            // made, so it moves on its own (COPIES-1.5, #5310).
+            if let Some(ExtendValue::Attr("displacement")) = component_type.def().extend_value
+                && let Some(CopiedEntry::Text) = self.copied_entry(t, p)
+                && let decls = component_type.def().attributes
+                && let Some(di) = decls.iter().position(|d| d.name == "displacement")
+                && let Some(ti) = decls.iter().position(|d| d.name == "tail")
+                && let Some(tail_prop) = RefProp::named(component_type, "tail")
+            {
+                let mut tail = self.ar.refs[p.index()].clone();
+                tail.prop = Some(tail_prop);
+                let tail = self.ar.push_ref(tail);
+                let seed = |q, j| {
+                    Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Coord(j)))))
+                };
+                let point = |q| {
+                    record::AttrValue::Point(record::PointAttr::Point(GivenPoint::Tuple([
+                        seed(q, 0),
+                        seed(q, 1),
+                    ])))
+                };
+                let record = self
+                    .parsed
+                    .record(t, e)?
+                    .given_attr(di, point(p))
+                    .given_attr(ti, point(tail));
+                return self.plan_record(t, e, component_type, record, None);
             }
             // A vector of a point (`<vector copy="$P"/>`): its displacement
             // the point's coordinates, each held as it is when the copy is
@@ -1947,6 +1977,54 @@ impl<'a> Planning<'a> {
     fn copied_referent(&mut self, t: TemplateId, copy: CopyKind, p: RefId) -> Option<Referent> {
         self.extend_referent(t, p)
             .or_else(|| copy.unlinked().then(|| self.clone_referent(t, p)).flatten())
+            .or_else(
+                || match copy.unlinked().then(|| self.copied_entry(t, p)).flatten() {
+                    Some(CopiedEntry::Element(x)) => Some(Referent::Here(x)),
+                    _ => None,
+                },
+            )
+    }
+
+    /// What entry `p` (`$pl[2]`, a literal index) of a list of points or
+    /// vectors written in template `t` is, where each piece of the list
+    /// before it is text or an element child, so its place is known: an
+    /// element written there, or text. A copy of it is a copy of that
+    /// element, or holds the value as made, and moves on its own
+    /// (COPIES-1.5, #5310).
+    fn copied_entry(&mut self, t: TemplateId, p: RefId) -> Option<CopiedEntry> {
+        let plan = &self.ar.refs[p.index()];
+        let (Some(Step::Item(Collection::ListPoints, ix)), None, true) = (
+            plan.steps.last(),
+            plan.prop.as_ref(),
+            plan.entries.is_empty() && plan.then.is_none(),
+        ) else {
+            return None;
+        };
+        let k = usize::try_from(ix.constant_value()?).ok()?.checked_sub(1)?;
+        let mut list = plan.clone();
+        list.steps.pop();
+        let list = self.ar.push_ref(list);
+        let (lt, le) = self.rd.static_target(&self.ar, t, list)?;
+        let ty = self.rd.own_row(lt, le).component_type;
+        let two = ty.entry_row().is_some_and(|r| r.entry_ports().len() == 2);
+        if lt != t || !two || ty.live_len().is_some() {
+            return None;
+        }
+        let pieces = self.parsed.record_ref(lt, le)?.list_pieces().to_vec();
+        let mut at = 0;
+        for piece in pieces {
+            let here = at == k;
+            match piece {
+                ListPiece::Text(_) if here => return Some(CopiedEntry::Text),
+                ListPiece::Element(q) if here => {
+                    let x = self.rd.plan_elem_target(&self.ar, lt, q)?;
+                    return Some(CopiedEntry::Element(x));
+                }
+                ListPiece::Text(_) | ListPiece::Element(_) => at += 1,
+                _ => return None,
+            }
+        }
+        None
     }
 
     /// The clone in a copied container that reference `p` of template `t`
@@ -2080,7 +2158,18 @@ impl<'a> Planning<'a> {
         if !row.copy.unlinked() || row.cloned || row.node == NodeId::NONE {
             return None;
         }
-        let (p, node, ty) = (row.extend?, row.node, row.component_type);
+        let (p, ty) = (row.extend?, row.component_type);
+        // An entry of a list of points or vectors written as text: the
+        // value as made (#5310).
+        if matches!(
+            ty.def().extend_value,
+            Some(ExtendValue::Point(_) | ExtendValue::Attr("displacement"))
+        ) && let Some(CopiedEntry::Text) = self.copied_entry(t, p)
+        {
+            return Some(p);
+        }
+        let row = self.rd.own_row(t, e);
+        let node = row.node;
         let d = self.rd.dast;
         let shown_or_held = |name: &str| {
             name == "name"
@@ -3639,4 +3728,12 @@ mod tests {
         request(&mut doc, "v.value", 0.0);
         assert_eq!((hide(&doc, "r"), hide(&doc, "rCopy")), (0.0, 0.0));
     }
+}
+
+/// What an entry of a list a copy names is ([`Planning::copied_entry`]).
+enum CopiedEntry {
+    /// An element written in the list.
+    Element(ElemId),
+    /// Text.
+    Text,
 }

@@ -89,3 +89,33 @@ fn an_entry_written_as_text_is_held_as_the_list_is() {
     assert!(!t.dropped.is_empty());
     assert_eq!(common::text(&doc, "p"), "(1, 2), (3, 4)");
 }
+
+/// A copy of an entry of a list of points or vectors holds its value as
+/// made and moves on its own (COPIES-1.5, #5310): of an element written in
+/// the list, that element's copy; of an entry written as text, its value,
+/// a vector's tail too.
+#[test]
+fn a_copy_of_an_entry_moves_on_its_own() {
+    let src = r#"<graph><list name="pl" type="point"><point name="P1">(1,2)</point> (3,4)</list></graph>
+    <list name="vl" type="vector"><vector tail="(1,1)" headDraggable="false">(2,3)</vector> (3,4)</list>
+    <graph><point name="A" copy="$pl[1]"/><point name="C" copy="$pl[2]"/><vector name="U" copy="$vl[1]"/><vector name="W" copy="$vl[2]"/></graph>
+    <p name="p">$pl | $vl</p><p name="q">$A $C | $U.tail $U.head | $W.tail $W.head</p>
+    <p name="d">$U.headDraggable $U.tailDraggable $W.headDraggable $W.tailDraggable</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(common::text(&doc, "d"), "false true true true");
+    for (name, at) in [("A", [-1.0, -2.0]), ("C", [7.0, 7.0])] {
+        let t = doc.request_points(&[PointRequest {
+            cells: [doc.cell(name, "x").unwrap(), doc.cell(name, "y").unwrap()],
+            values: at,
+        }]);
+        assert!(t.dropped.is_empty(), "{name}: dropped {:?}", t.dropped);
+    }
+    drag(&mut doc, "W", Some([1.0, 0.0]), Some([4.0, 4.0]));
+    let want = [
+        "(1, 2), (3, 4) | (2, 3), (3, 4)",
+        "(-1, -2) (7, 7) | (1, 1) (3, 4) | (1, 0) (4, 4)",
+    ];
+    for shown in shown_through_reload(src, &doc, &["p", "q"]) {
+        assert_eq!(shown, want);
+    }
+}

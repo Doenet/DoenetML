@@ -12530,22 +12530,6 @@ steps:
     - { do: drag, name: W, part: whole, to: [[1, 0], [4, 4]], expect: { showsOf: [{ name: p, shows: "(1, 2), (5, 6), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
     - { do: drag, name: P2, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(1, 2), (7, 7), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
     - { do: reload, expect: { renders: { A: { coords: [-1, -2], labelHasLatex: true }, W: { tail: [1, 0], head: [4, 4] } }, showsOf: [{ name: p, shows: "(1, 2), (7, 7), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5310, #5308"
-        reason: "a copy stays linked to the list, and an entry written as text has another entry's draggable"
-        fails:
-            - "after the load: renders W: headMovable"
-            - "after the load: renders W: tailMovable"
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 2 (drag): q shows"
-            - "after step 3 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 4 (reload): p shows"
-            - "after step 4 (reload): q shows"
-            - "after step 4 (reload): renders W: tail"
-            - "after step 4 (reload): renders W: head"
 ```
 
 ```yaml case
