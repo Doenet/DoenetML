@@ -1191,12 +1191,8 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
         cy.get("#a2").should("contain.text", "12");
     });
 
-    knownFailure(
-        "#3347",
-        "a math input placed in a graph",
-        "mathInput in a graph moves via moveInput and respects draggable=false",
-        () => {
-            postDoenetMLWithMathJaxPrimed(`
+    it("mathInput in a graph moves via moveInput and respects draggable=false", () => {
+        postDoenetMLWithMathJaxPrimed(`
     <graph name="g">
         <mathInput name="mi" anchor="(3,4)" />
         <mathInput name="miFixed" anchor="(1,2)" draggable="false" />
@@ -1205,57 +1201,44 @@ describe("Prototype mathInput UI Tests", { tags: ["@group1"] }, function () {
     <coords extend="$miFixed.anchor" name="miFixedA" />
     `);
 
-            cy.get("#mia").should("have.text", "(3,4)");
-            cy.get("#miFixedA").should("have.text", "(1,2)");
+        cy.get("#mia").should("have.text", "(3,4)");
+        cy.get("#miFixedA").should("have.text", "(1,2)");
 
-            // A draggable (unlabeled) input shows a drag grip; a non-draggable one
-            // shows none. Only `mi` qualifies, so exactly one grip is in the graph.
-            cy.get("#g").find(".mathInputGraphGrip").should("have.length", 1);
+        // A draggable (unlabeled) input shows a drag grip; a non-draggable one
+        // shows none. Only `mi` qualifies, so exactly one grip is in the graph.
+        cy.get("#g").find(".mathInputGraphGrip").should("have.length", 1);
 
-            // The original moved both with `callAction1`; here the grip is
-            // dragged with the pointer, and the fixed input, which has no grip,
-            // is dragged by its field.
-            cy.get("#g .mathInputGraphGrip").then(($grip) => {
-                const grip = $grip[0].getBoundingClientRect();
-                cy.get("#g").then(($board) => {
-                    const board = $board[0].getBoundingClientRect();
-                    const perUnit = board.width / 20;
-                    const x0 = grip.left + grip.width / 2;
-                    const y0 = grip.top + grip.height / 2;
-                    const pointer = {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        isPrimary: true,
-                        button: 0,
-                        force: true,
-                    };
-                    cy.wrap($grip).trigger("pointerdown", {
-                        ...pointer,
-                        buttons: 1,
-                        clientX: x0,
-                        clientY: y0,
-                    });
-                    cy.document().trigger("pointermove", {
-                        ...pointer,
-                        buttons: 1,
-                        clientX: x0 - 8 * perUnit,
-                        clientY: y0 + 2 * perUnit,
-                    });
-                    cy.document().trigger("pointerup", {
-                        ...pointer,
-                        buttons: 0,
-                        clientX: x0 - 8 * perUnit,
-                        clientY: y0 + 2 * perUnit,
-                    });
-                });
+        // The original moved both with `callAction1`; here the grip is
+        // dragged with the pointer, and the fixed input, which has no grip,
+        // is dragged by its field.
+        cy.get("#g .mathInputGraphGrip").then(($grip) => {
+            const grip = $grip[0].getBoundingClientRect();
+            cy.get("#g").then(($board) => {
+                const board = $board[0];
+                const rect = board.getBoundingClientRect();
+                // The grip's center in the graph's units (-10..10).
+                const x =
+                    ((grip.left +
+                        grip.width / 2 -
+                        rect.left -
+                        board.clientLeft) /
+                        board.clientWidth) *
+                        20 -
+                    10;
+                const y =
+                    10 -
+                    ((grip.top + grip.height / 2 - rect.top - board.clientTop) /
+                        board.clientHeight) *
+                        20;
+                dragInGraph("#g", [x, y], [x - 8, y - 2]);
             });
-            cy.get("#mia").should("have.text", "(−5,2)");
+        });
+        cy.get("#mia").should("have.text", "(−5,2)");
 
-            cy.log("A draggable=false input does not move");
-            dragInGraph("#g", [1.2, 2], [7, 8]);
-            cy.get("#miFixedA").should("have.text", "(1,2)");
-        },
-    );
+        cy.log("A draggable=false input does not move");
+        dragInGraph("#g", [1.2, 2], [7, 8]);
+        cy.get("#miFixedA").should("have.text", "(1,2)");
+    });
 
     it("mathInput in a graph renders visible (theme-aware) text in dark mode", () => {
         cy.window().then((win) => {
