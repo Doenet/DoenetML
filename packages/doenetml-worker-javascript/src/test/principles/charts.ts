@@ -291,13 +291,21 @@ function addLine(
     const near = (a: number, b: number) =>
         Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(bottom), Math.abs(top));
     const length = toX - fromX;
+    if (fromX === toX && box.uncapped !== null) {
+        throw Error("a whisker has no line across its end");
+    }
     if (fromX === toX && toY > fromY && near(fromY, top)) {
         box.whiskers[1] = box.uncapped = toY;
     } else if (fromX === toX && toY < fromY && near(fromY, bottom)) {
         box.whiskers[0] = box.uncapped = toY;
     } else if (fromY === toY && Math.abs(length - box.width) < 1e-9) {
         box.median = fromY;
-    } else if (fromY === toY && fromY === box.uncapped && length < box.width) {
+    } else if (
+        fromY === toY &&
+        fromY === box.uncapped &&
+        length > 0 &&
+        length < box.width
+    ) {
         box.uncapped = null;
     } else {
         throw Error("a line of a box is no median, whisker or whisker's end");

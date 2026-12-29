@@ -215,6 +215,8 @@ describe("what a diagram draws", () => {
             [line("(0.75,4)", "(1.25,4)") + body, /middle of a box/],
             [body + line("(1.75,4)", "(2.25,4)"), /middle of a box/],
             [body + whisker, /no line across its end/],
+            [body + whisker + line("(1,5)", "(1,6)"), /no line across its end/],
+            [body + whisker + line("(1,1)", "(1,1)"), /across its end|median/],
             [body + line("(1,5)", "(1,1)"), /no median, whisker/],
             [body + line("(0.75,4)", "(1.25,3)"), /no median, whisker/],
             [body + line("(0.875,1)", "(1.125,1)"), /no median, whisker/],

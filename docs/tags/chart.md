@@ -291,7 +291,8 @@ position, and `$c.categories[2]` the second's (PROPERTIES-1.5). A reference to o
 category, whatever spaces the text holds. A chart with no `categories` has its positions numbered,
 so its `categories` are `1`, `2`, and so on, one per value of its longest series; a box plot and a
 histogram have none (chart.boxes, chart.bins).
-Positions past the last name are numbered. A bar chart, and a scatter or a line chart whose series
+Positions past the last name are numbered, and more names than positions are a warning at
+`categories`, as the last ones name nothing (DIAGNOSTICS-2.1). A bar chart, and a scatter or a line chart whose series
 have no `x`, writes each name under its position, exactly as the author wrote it; a pie names its
 slices by them (chart.printed-values).
 
@@ -326,6 +327,32 @@ expect:
         a: { kind: chart, xNames: [A, "2"] }
         b: { kind: chart, shortDescription: "Q & A <here>", xNames: ["'a&b'", "'<i>'"], spoken: ["'a&b': 1", "'<i>': 2"] }
         d: { kind: chart, xNames: ["1", "2"], xNumbers: null }
+```
+
+```yaml case
+name: more names than positions are a warning at categories
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart name="a" type="bar" categories="A B C D">1 2</chart>
+    <chart name="b" type="pie" categories="E F G">1 1</chart>
+expect:
+    renders:
+        a: { kind: chart, xNames: [A, B] }
+        b: { kind: chart, legend: { entries: [{ label: E }, { label: F }] } }
+    diagnostics: [{ level: warning, marks: 'categories="A B C D"' }, { level: warning, marks: 'categories="E F G"' }]
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "categories=\"A B C D\""'
+            - 'after the load: no warning at "categories=\"E F G\""'
+    cells:
+        ref: "#5585"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "categories=\"A B C D\""'
+            - 'after the load: no warning at "categories=\"E F G\""'
 ```
 
 ## The type
@@ -805,10 +832,16 @@ chart's axis ends past its bars in the same way, but always holds 0: with no neg
 starts there, and with no positive one it ends one step above it.
 
 `yMin`, `yMax`, `xMin` and `xMax` written are where the axis starts and ends instead. Its numbers are
-still multiples of the step. What lies past a bound isn't drawn: a bar and a line are cut off there,
+still multiples of the step. One bound written past the end the axis would have is kept, and the other
+end follows it, as for values that are all at that bound: `yMin="6"` over a bar of 4 gives an axis from
+6 to 7. What lies past a bound isn't drawn: a bar and a line are cut off there,
 though a bar is still measured from 0; a point past it is left out whole, and one inside it is drawn
-whole, however near the edge. A bound that isn't a number is an error at it, read as not written
-(DIAGNOSTICS-2.8).
+whole, however near the edge.
+
+A bound that isn't a number, or is infinite, is an error at it, read as not written (DIAGNOSTICS-2.8).
+Two bounds that are reversed or equal are an error at the chart, as neither alone is wrong, and the
+chart is drawn as if neither were written. A graph differs: it draws reversed bounds as a reversed
+axis (graph.crossed-bounds), which a chart can't.
 
 `$c.yMin`, `$c.yMax`, `$c.xMin` and `$c.xMax` are the numbers the axis runs between, written or not
 (PROPERTIES-2.1), and blanks for an axis with no numbers: the horizontal one of a chart whose
@@ -1001,6 +1034,136 @@ expect: { renders: { a: { kind: chart, points: [{}, {}, {}] }, b: { kind: chart,
 expectedFailures:
     js: { ref: "#5623", reason: "both ends of the axis are the same number", fails: ['after the load: renders a', 'after the load: renders b'] }
     cells: { ref: "#5623", reason: "both ends of the axis are the same number", fails: ['after the load: renders a', 'after the load: renders b'] }
+```
+
+```yaml case
+name: a lone bound past the data is kept, and the other end of the axis follows it
+doenetML: |
+    <chart name="a" type="bar" yMin="6">4</chart>
+    <chart name="b" type="bar" yMax="-3">4</chart>
+    <chart name="d" type="scatter" xMin="9"><series x="1 2 3">4 9 2</series></chart>
+    <chart name="e" type="scatter" xMax="-9"><series x="1 2 3">4 9 2</series></chart>
+expect:
+    renders:
+        a: { kind: chart, yRange: [6, 7], bars: [] }
+        b: { kind: chart, yRange: [-4, -3], bars: [] }
+        d: { kind: chart, xRange: [9, 10], points: [] }
+        e: { kind: chart, xRange: [-10, -9], points: [] }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "the bound is ignored"
+        fails:
+            - 'after the load: renders a: yRange is [0,5], expected [6,7]'
+            - 'after the load: renders a: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: renders b: yRange is [0,5], expected [-4,-3]'
+            - 'after the load: renders b: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: renders d: xRange is [0,4], expected [9,10]'
+            - 'after the load: renders d: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: renders e: xRange is [0,4], expected [-10,-9]'
+            - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
+    cells:
+        ref: "#5585"
+        reason: "the bound is ignored"
+        fails:
+            - 'after the load: renders a: yRange is [0,5], expected [6,7]'
+            - 'after the load: renders a: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: renders b: yRange is [0,5], expected [-4,-3]'
+            - 'after the load: renders b: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: renders d: xRange is [0,4], expected [9,10]'
+            - 'after the load: renders d: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: renders e: xRange is [0,4], expected [-10,-9]'
+            - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
+```
+
+```yaml case
+name: reversed or equal bounds are an error at the chart, drawn as if neither were written
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart name="a" type="bar" yMin="10" yMax="5">4</chart>
+    <chart name="b" type="bar" yMin="5" yMax="5">4</chart>
+    <chart name="d" type="scatter" xMin="15" xMax="-5"><series x="1 2 3">4 9 2</series></chart>
+expect:
+    renders:
+        a: { kind: chart, yRange: [0, 5], bars: [{ y: [0, 4] }] }
+        b: { kind: chart, yRange: [0, 5], bars: [{ y: [0, 4] }] }
+        d: { kind: chart, xRange: [0, 4], points: [{}, {}, {}] }
+    diagnostics:
+        - { level: error, marks: '<chart name="a" type="bar" yMin="10" yMax="5">4</chart>' }
+        - { level: error, marks: '<chart name="b" type="bar" yMin="5" yMax="5">4</chart>' }
+        - { level: error, marks: '<chart name="d" type="scatter" xMin="15" xMax="-5"><series x="1 2 3">4 9 2</series></chart>' }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "<chart name=\"a\" type=\"bar\" yMin=\"10\" yMax=\"5\">4</chart>"'
+            - 'after the load: no error at "<chart name=\"b\" type=\"bar\" yMin=\"5\" yMax=\"5\">4</chart>"'
+            - 'after the load: no error at "<chart name=\"d\" type=\"scatter\" xMin=\"15\" xMax=\"-5\"><series x=\"1 2 3\">4 9 2</series></chart>"'
+    cells:
+        ref: "#5585"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "<chart name=\"a\" type=\"bar\" yMin=\"10\" yMax=\"5\">4</chart>"'
+            - 'after the load: no error at "<chart name=\"b\" type=\"bar\" yMin=\"5\" yMax=\"5\">4</chart>"'
+            - 'after the load: no error at "<chart name=\"d\" type=\"scatter\" xMin=\"15\" xMax=\"-5\"><series x=\"1 2 3\">4 9 2</series></chart>"'
+```
+
+```yaml case
+name: an infinite bound is an error at it, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart name="a" type="bar" yMax="Infinity">4</chart>
+    <chart name="b" type="bar" yMin="-Infinity" yMax="8">4</chart>
+expect:
+    renders:
+        a: { kind: chart, yRange: [0, 5] }
+        b: { kind: chart, yRange: [0, 8] }
+    diagnostics: [{ level: error, marks: 'yMax="Infinity"' }, { level: error, marks: 'yMin="-Infinity"' }]
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no error, and the bound beside it is ignored too"
+        fails:
+            - 'after the load: renders b: yRange is [0,5], expected [0,8]'
+            - 'after the load: no error at "yMax=\"Infinity\""'
+            - 'after the load: no error at "yMin=\"-Infinity\""'
+    cells:
+        ref: "#5585"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "yMax=\"Infinity\""'
+            - 'after the load: no error at "yMin=\"-Infinity\""'
+```
+
+```yaml case
+name: a bar wholly past a bound has no value printed, isn't said, and gives its series no legend entry
+principle: [chart.printed-values, chart.spoken, chart.legend]
+doenetML: |
+    <chart name="c" type="bar" yMin="5" displayValues categories="A B"><series><label>a</label>4 9</series><series><label>b</label>2 1</series></chart>
+expect:
+    renders:
+        c:
+            kind: chart
+            bars: [{ x: [1.6, 2], y: [5, 9] }]
+            printed: [{ text: "9", at: [1.8, 9], side: top }]
+            legend: { entries: [{ label: a }] }
+            spoken: [{ series: a, marks: ["B: 9"] }, { series: b, marks: [] }]
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "its value is printed and said, and its series has a legend entry"
+        fails:
+            - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
+            - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
+            - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
+    cells:
+        ref: "#5585"
+        reason: "its value is printed and said, and its series has a legend entry"
+        fails:
+            - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
+            - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
+            - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
 ```
 
 ### chart.slices: a pie draws the values of its one series as shares of a circle, clockwise from the top
@@ -1419,18 +1582,18 @@ bin with no values has a bar of no height.
 
 `bins` says what the bins are. Two numbers or more are the cut points the bins run between, none
 smaller than the one before it. One, a whole number from 1 to 1000, is how many bins of the same width to
-cut the range of the values into, or, when they are all the same, a range between round numbers that
+cut the range of the values into (one alone for values too close together to cut), or, when they are all the same, a range between round numbers that
 holds the value. With no `bins`, the chart picks round numbers to cut at. Unless `bins` says the cut
 points, every value is in a bin, however close the values are to each other. A value on a cut point
 is in the bin that starts there, and with `closed="right"` in the one that ends there; the first and
 the last cut point are in the first and the last bin either way.
 
-The vertical axis starts at 0, unless `yMin` is written, and counts in whole numbers. The horizontal
+The vertical axis starts at 0, unless `yMin` is written, and counts in whole numbers, unless a bound written isn't whole (chart.axes). The horizontal
 one runs from the first cut point to the last, or around them when they are all the same, unless
 `xMin` or `xMax` is written. When the bins all have the same width, it is numbered at cut points,
 every one of them or, with many, every second, third, and so on, and past the bins at the same step.
-When they don't, or when that would be too many numbers for a bound far past the bins, it is
-numbered at a round step (chart.axes).
+When they don't, or when a bound leaves too many such numbers, or fewer than two, it is numbered at a
+round step (chart.axes).
 
 `$c.binEdges` is the list of the cut points and `$c.binCounts` that of the counts, both empty in a
 chart of another type.
@@ -1438,7 +1601,9 @@ chart of another type.
 A histogram draws its first series: each other is a warning at it. A value that isn't a number, or is
 infinite, isn't counted, a warning at it, or at the tag it is in for text (DIAGNOSTICS-2.1). `bins` that can't be used (a number of
 bins that isn't a whole number from 1 to 1000, cut points that decrease or that aren't numbers) is
-an error at it, read as not written (DIAGNOSTICS-2.8). `categories` and `barWidth` do nothing, a
+an error at it, read as not written (DIAGNOSTICS-2.8). A value outside the cut points written is in no
+bin, an info at it, or at the tag it is in for text: an author may mean to show only the main part of
+the data, and a warning is for what can never be right. `categories` and `barWidth` do nothing, a
 warning at each, and `$c.categories` is empty.
 
 ```yaml case
@@ -1523,10 +1688,12 @@ name: every value is in a bin, however close the values are
 doenetML: |
     <chart name="a" type="histogram">111365559.74588975 111365559.70256011 111365559.78202449 111365559.80143051 111365559.6999208</chart>
     <chart name="b" type="histogram"><number>1</number><number>1.0000000000000002</number></chart>
+    <chart name="e" type="histogram" bins="4"><number>1</number><number>1.0000000000000002</number></chart>
 expect:
     renders:
         a: { kind: chart, bars: [{ y: [0, 3] }, { y: [0, 1] }, { y: [0, 1] }] }
         b: { kind: chart, bars: [{ y: [0, 2] }] }
+        e: { kind: chart, bars: [{ y: [0, 2] }] }
 ```
 
 ```yaml case
@@ -1764,10 +1931,50 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0161 at "<chart name=\"c\" type=\"histogram\" categories=\"North South\" barWidth=\"0.5\">1 2 3</chart>"'
 ```
 
+```yaml case
+name: a value outside the cut points written is in no bin, an info at it, or at the chart for text
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart name="a" type="histogram" bins="0 5 10">1 2 <number>25</number></chart>
+    <chart name="b" type="histogram" bins="0 5 10">1 2 25</chart>
+expect:
+    renders:
+        a: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 0] }] }
+        b: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 0] }] }
+    diagnostics:
+        - { level: info, marks: "<number>25</number>" }
+        - { level: info, marks: '<chart name="b" type="histogram" bins="0 5 10">1 2 25</chart>' }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "the info for a value in a tag is at the chart"
+        fails:
+            - 'after the load: no info at "<number>25</number>"'
+            - 'after the load: unexpected info doenet-i0052 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\">1 2 <number>25</number></chart>"'
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<number>25</number>"'
+            - 'after the load: no info at "<chart name=\"b\" type=\"histogram\" bins=\"0 5 10\">1 2 25</chart>"'
+```
+
+```yaml case
+name: a bound that isn't whole numbers the counts in fractions, and one that leaves fewer than two cut points in view numbers the axis at a round step
+principle: chart.axes
+doenetML: |
+    <chart name="a" type="histogram" bins="0 5 10" yMax="2.5">1 2</chart>
+    <chart name="b" type="histogram" bins="0 10 20" xMin="5" xMax="15">1 12</chart>
+expect:
+    renders:
+        a: { kind: chart, yNumbers: [0, 0.5, 1, 1.5, 2, 2.5] }
+        b: { kind: chart, xNumbers: [6, 8, 10, 12, 14] }
+```
+
 ### chart.printed-values: `displayValues` prints each value beside what is drawn for it
 
-**Statement.** With `displayValues`, each value is printed beside its mark (one of a bar that lies
-past a bound aside: open items): above a bar, below a
+**Statement.** With `displayValues`, each value is printed beside its mark, unless the mark lies
+past a bound (chart.axes): above a bar, below a
 negative one, above a point, whether or not a line chart draws its points, and at the rim of a
 pie's slice, outside it. A histogram prints the count of each bin above its bar, 0 for
 a bin with no values, and a box plot prints nothing (chart.boxes). In a stacked chart each is at the end of its own part of the bar, over
@@ -1840,7 +2047,7 @@ expect:
 
 **Statement.** A reader with a screen reader can step through what a chart draws: each bar, slice,
 and point over a position by the position's name and its value (`North: 41`), and each point at an
-`x` by its two numbers (`1, 4`); a bar that lies past a bound aside (open items). A chart that draws several series has them as a level of its own, each by
+`x` by its two numbers (`1, 4`). A bar or a point past a bound isn't said. A chart that draws several series has them as a level of its own, each by
 its label, or by its place, as `series 2`, when it has none or one with no text in it
 (DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
 line, its series' label or place. A box is said by its label, or its number with none, and its five-number
@@ -2132,8 +2339,8 @@ expectedFailures:
 values, has a `<label>` with text in it, unless `legend` is false; a box plot has none (chart.boxes). `$c.showLegend` says whether a legend is drawn.
 A series with no values draws none, so a chart whose only labeled
 series is empty has no legend, and so has one whose only values aren't numbers. The legend has an
-entry for each labeled series something is drawn for (bars that all lie past a bound aside: open
-items), in order: its label beside a swatch in the
+entry for each labeled series something is drawn for, so none for one whose bars all lie past a
+bound, in order: its label beside a swatch in the
 color it is drawn in, a line for a line chart and a box for the others. A pie's names its slices, by
 their names, so it has one whenever a slice is drawn.
 
@@ -2230,6 +2437,28 @@ expect:
         ll: { kind: chart, legend: { position: lowerleft } }
         tiny: { kind: chart, legend: { position: outsideright } }
         long: { kind: chart, legend: { position: outsideright } }
+```
+
+```yaml case
+name: a histogram whose labeled series has no values has its bins and no legend
+principle: chart.bins
+doenetML: |
+    <chart name="c" type="histogram" bins="0 5 10"><series><label>a</label></series></chart><p name="p">$c.showLegend</p>
+expect:
+    renders: { c: { kind: chart, bars: [{ y: [0, 0] }, { y: [0, 0] }], legend: null } }
+    showsOf: [{ name: p, shows: "false" }]
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "a legend for a series with no values"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: renders c: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
+    cells:
+        ref: "#5585"
+        reason: "a legend for a series with no values"
+        fails:
+            - 'after the load: renders c: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
 ```
 
 ### chart.series-style: the series take consecutive style numbers from the chart's, unless one writes its own
@@ -2551,20 +2780,13 @@ expectedFailures:
   children, so it shows nothing; the cells core sends its values as its children, and `shows`
   reads them (`12` for a bar chart of 1 and 2), though the prototype's chart renderer doesn't draw
   them.
-- **Bounds that leave no axis**: not stated (#5585). Reversed or equal bounds, an infinite one, and a
-  `yMin` above the automatic top are drawn as if no bound were written, on both cores, with nothing
-  said.
 - **An axis whose ends aren't among its numbers**: not stated. The ends of a bar chart of -4 and 4 are
   -5 and 5, and its numbers are -4, -2, 0, 2 and 4, on both cores: the round step its ends are
   multiples of is 5, and the one it is numbered with 2.
-- **The value printed for a bar that isn't seen**, one that ends before a bound: not stated (#5585).
-  Both cores still print it, below the axis, where a scatter leaves out the value of a point past a
-  bound. A screen reader says it, and the legend keeps the entry of a series with no bar seen, on
-  both.
-- **More `categories` than positions**: the names past the last position name nothing on both cores;
-  whether they are a warning is open (#5585).
-- **A value outside a histogram's cut points**: it is in no bar, and what to say about it is open
-  (#5585). The JavaScript core has an info at the chart, and the cells core nothing.
+- **A box past a bound**: a screen reader still says a box plot's box that lies wholly past a bound, on
+  both cores, where it doesn't say an outlier there.
+- **The value printed for a bar cut off at a bound**: both cores print it at the end the bar would have,
+  past the edge.
 - **A pie's shares**: whether a slice prints or says its percentage is #1892.
 - **A label's math in what a screen reader says**: it is said as its LaTeX (#1899).
 - **Whether a drawing fits its picture**: the room left for the numbers, the names, the title and a
