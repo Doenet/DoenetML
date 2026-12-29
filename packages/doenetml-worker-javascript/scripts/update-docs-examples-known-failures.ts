@@ -103,17 +103,7 @@ const REFS: Record<CoreName, [RegExp, string][]> = {
         // Attributes the cells core doesn't read yet.
         [/attribute '\w+' is not supported on <(spreadsheet|cell)>/, "#2970"],
         [/attribute 'feedback(Text|Codes)'/, "#2993"],
-        [
-            /attribute '(applyStyleToLabel|maskLabel|showCoordsWhenDragging|addControls|controlOrder|hideOffGraphIndicator)'/,
-            "#2985",
-        ],
         [/attribute '(hide|disabled|isResponse)'/, "#2982"],
-        // Placing an input in a graph, which the inputs' own issue (#2995)
-        // doesn't cover.
-        [
-            /attribute '(draggable|anchor|positionFromAnchor)' is not supported on <(textInput|choiceInput|booleanInput)>/,
-            "#2985",
-        ],
         [/attribute '\w+' is not supported on <(answer|award)>/, "#2991"],
         [
             /attribute '\w+' is not supported on <(textInput|choiceInput|booleanInput|choice)>/,
