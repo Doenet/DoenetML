@@ -540,6 +540,8 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-number-of-blank": "number-holds-blank",
     "cells-padded-coordinate": "coordinate-third-zero",
     "cells-parabola-above": "parabola-through-points-above-one-another",
+    "cells-parabola-may-be-above":
+        "parabola-through-points-may-stand-above-one-another",
     "cells-path-too-deep": "reference-goes-too-far",
     "cells-preselect-no-choice": "choice-input-preselect-names-none",
     "cells-quotes-compared": "text-compared-with-quotes",

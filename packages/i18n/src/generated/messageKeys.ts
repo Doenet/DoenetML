@@ -899,6 +899,7 @@ export type MessageKey =
     | "circle-through-points-in-a-line"
     | "line-through-one-point-twice"
     | "parabola-through-points-above-one-another"
+    | "parabola-through-points-may-stand-above-one-another"
     | "cobweb-polyline-point-invalid"
     | "label-labels-nothing"
     | "ref-no-text"
@@ -1941,6 +1942,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "circle-through-points-in-a-line",
     "line-through-one-point-twice",
     "parabola-through-points-above-one-another",
+    "parabola-through-points-may-stand-above-one-another",
     "cobweb-polyline-point-invalid",
     "label-labels-nothing",
     "ref-no-text",

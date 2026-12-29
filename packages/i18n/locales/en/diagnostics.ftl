@@ -3895,6 +3895,9 @@ line-through-one-point-twice =
 parabola-through-points-above-one-another =
     Two points this `<parabola>` is given stand one above the other, so no parabola goes through them.
 
+parabola-through-points-may-stand-above-one-another =
+    A reader can set where this `<parabola>`'s points are: while two of them stand one above the other, no parabola goes through them, and it is blank.
+
 cobweb-polyline-point-invalid =
     The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
 

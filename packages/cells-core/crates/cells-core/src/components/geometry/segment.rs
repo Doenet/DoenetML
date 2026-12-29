@@ -211,6 +211,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         wiring.hidden(Source::computed_k(OpSpec::Mul, shifted, 0.5))
     };
     let placed = placed && ends.len() < 2;
+    // An offset read from what a reader enters can be no number, which
+    // leaves the segment blank, and with one endpoint -1, which leaves its
+    // second blank: an info at it, at load (DIAGNOSTICS-2.9, #5180).
+    if placed
+        && midpoint.is_some()
+        && let Some(source) = attrs.midpointOffset.as_ref()
+    {
+        let one_end = ends.len() == 1;
+        let valid = move |v: f64| v.is_finite() && !(one_end && v <= -1.0);
+        if ctx.input_may_leave_invalid(source, valid).is_some() {
+            ctx.info_at_attribute(
+                Some("midpointOffset"),
+                "cells-setting-default",
+                "`midpointOffset` is read from what a reader enters: while that is no number, the segment is blank",
+                &crate::diagnostics::meanwhile_args(
+                    "midpointOffset",
+                    crate::diagnostics::Meanwhile::Blank,
+                ),
+            );
+        }
+    }
     let [x1, y1, x2, y2] = match (ends.as_slice(), &midpoint) {
         (ends, _) if !placed => {
             let first = ([param::ESS1X, param::ESS1Y], DEFAULT_FIRST_POINT);

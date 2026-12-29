@@ -59,3 +59,32 @@ fn an_attribute_from_an_input_is_an_info_at_load() {
     // Written, or from what no reader changes: none.
     assert!(infos_at(r#"<math name="n">1</math><p><round numDecimals="$n">3.14159</round><round numDecimals="2">3.14159</round></p>"#).is_empty());
 }
+
+/// A segment's `midpointOffset` a reader can make no number, and a
+/// parabola's points a reader can stand above one another, are infos at
+/// load; points only free drags move, and a slider of numbers, give none
+/// (lineSegment.md, parabola.no-parabola, DIAGNOSTICS-2.9, #5180).
+#[test]
+fn a_shape_a_reader_can_leave_blank_is_an_info_at_load() {
+    let cases: [(&str, &[&str]); 4] = [
+        (
+            r#"<graph><point name="P">(0,0)</point><lineSegment midpoint="$P" slope="0" length="4" midpointOffset="$o"/></graph><mathInput name="o" prefill="0"/>"#,
+            &["midpointOffset"],
+        ),
+        (
+            r#"<graph><point name="P">(0,0)</point><lineSegment midpoint="$P" slope="0" length="4" midpointOffset="$o"/></graph><slider name="o" from="-1" to="1" step="0.5"/>"#,
+            &[],
+        ),
+        (
+            r#"<mathInput name="mi"/><graph><point name="V" x="$mi" y="1"/><parabola vertex="$V"/><parabola through="$V (3,4)"/></graph>"#,
+            &["through"],
+        ),
+        (
+            r#"<graph><point name="A">(1,2)</point><point name="B">(1,3)</point><parabola through="$A $B"/></graph>"#,
+            &[],
+        ),
+    ];
+    for (src, want) in cases {
+        assert_eq!(infos_at(src), want, "{src}");
+    }
+}

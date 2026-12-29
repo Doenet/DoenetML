@@ -172,11 +172,6 @@ expectedFailures:
         fails:
             - 'after the load: o shows'
             - 'no info at "through=\"$V (3,4)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$V (3,4)\""'
 ```
 
 ### parabola.no-parabola: points no parabola passes through give none, with a warning or an info

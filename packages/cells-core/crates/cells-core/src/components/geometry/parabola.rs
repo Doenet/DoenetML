@@ -138,8 +138,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // Written points above one another, or a point above the vertex, lie
     // on no parabola: a warning at `through`, and the values are blank
-    // (VALUES-1.2, DIAGNOSTICS-2.1, #5121). Points that can change are
-    // blank at run time, with no diagnostic (ADR 0013).
+    // (VALUES-1.2, DIAGNOSTICS-2.1, #5121). Points whose coordinates a
+    // reader enters can come to be so: an info at `through`, at load
+    // (parabola.no-parabola, DIAGNOSTICS-2.9, #5180). Points only free
+    // drags move have no diagnostic.
+    if unsupported.is_none()
+        && vertex.iter().count() + through.len() > 1
+        && (ctx.attr_reads_an_input("through") || ctx.attr_reads_an_input("vertex"))
+    {
+        ctx.info_at_attribute(
+            Some("through"),
+            "cells-parabola-may-be-above",
+            "A reader can set where this `<parabola>`'s points are: while two of them stand one above the other, no parabola goes through them, and it is blank.",
+            &[],
+        );
+    }
     if unsupported.is_none() {
         let written: Option<Vec<[f64; 2]>> = vertex
             .iter()
