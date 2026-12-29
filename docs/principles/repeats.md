@@ -576,6 +576,36 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0181 at "$g2[4]": `$g2[4]`: the `<repeat>` made only 3 iterations.'
 ```
 
+```yaml case
+name: a name in an iteration, a property after it and a collect follow the repeat as its length changes, through a reload
+principle: REPEATS-1.3
+doenetML: |
+    <mathInput name="n" prefill="3"/><repeatForSequence length="$n" name="r" valueName="v"><group name="g"><p name="q">$v</p><math name="m">$v^2</math></group></repeatForSequence>
+    <setup><collect name="c" componentType="math" from="$r"/></setup><p name="p">$r[3].g.m|$r[1].g.q.text|$c.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "3^{2}|1|3" }]
+    diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: "$r[3].g.m" }, { level: info, marks: "$r[1].g.q.text" }]
+steps:
+    - { do: typeMath, name: n, value: "4", expect: { showsOf: [{ name: p, shows: "3^{2}|1|4" }] } }
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "＿|1|2" }] } }
+    - { do: typeMath, name: n, value: "0", expect: { showsOf: [{ name: p, shows: "＿|＿|0" }] } }
+    - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "3^{2}|1|3" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "3^{2}|1|3" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$r[3].g.m"'
+            - 'no info at "$r[1].g.q.text"'
+    cells:
+        ref: "#3798"
+        reason: "no info at load at the length a reader enters"
+        fails:
+            - 'no info at "length=\"$n\""'
+```
+
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
 
 **Rule.** When a repeat has fewer items, its extra iterations are withheld, not destroyed. When it
@@ -1100,6 +1130,18 @@ steps:
     - { do: click, name: to0, expect: { showsOf: [{ name: c, shows: "0" }, { name: s, shows: "" }] } }
     - { do: reload, expect: { showsOf: [{ name: c, shows: "0" }, { name: s, shows: "" }] } }
     - { do: click, name: to1, expect: { showsOf: [{ name: c, shows: "1" }, { name: s, shows: "1 + 1 = [answer]" }], references: *done } }
+```
+
+```yaml case
+name: a point dragged in a graph changes how many iterations a repeat has, in the graph and below it, through a reload
+doenetML: |
+    <graph><point name="P">(3,0)</point><repeat name="r" for="$s" valueName="v"><point name="Q">($v, 1)</point></repeat></graph>
+    <setup><sequence name="s" from="1" to="$P.x"/></setup><p><repeat for="$s" valueName="v"><number>$v</number></repeat></p>
+expect: { shows: "[graph: point, point, point, point] 1, 2, 3" }
+steps:
+    - { do: drag, name: P, to: [2, 0], expect: { shows: "[graph: point, point, point] 1, 2" } }
+    - { do: drag, name: P, to: [5, 0], expect: { shows: "[graph: point, point, point, point, point, point] 1, 2, 3, 4, 5" } }
+    - { do: reload, expect: { shows: "[graph: point, point, point, point, point, point] 1, 2, 3, 4, 5" } }
 ```
 
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
