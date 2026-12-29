@@ -899,14 +899,6 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - 'unexpected error doenet-e0044 at "<selectFromSequence from=\"1\"'
             - 'unexpected error doenet-e0051 at "<selectPrimeNumbers numToSelect=\"2\"'
-    cells:
-        ref: "#4636"
-        reason: "over 70% of the combinations left out is an error at load (doenet-e0044, doenet-e0051), though one remains"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'unexpected error doenet-e0044 at "<selectFromSequence from=\"1\"'
-            - 'unexpected error doenet-e0051 at "<selectPrimeNumbers numToSelect=\"2\"'
 ```
 
 ```yaml case

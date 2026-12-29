@@ -263,8 +263,8 @@ const MAX_LISTED: f64 = 100_000.0;
 /// less `exclude`, avoids (ADR 0079): the combinations `combos`, else,
 /// with `coprime` and more than one value, a common factor, else nothing.
 /// What the current core refuses before it draws is refused here when the
-/// parameters are literals: combinations excluding over 70% of the draws
-/// (`doenet-e0044`), and a `coprime` selection from values that are no
+/// parameters are literals: combinations that leave no draw, or exclude
+/// over 70% of more draws than are searched (`doenet-e0044`), and a `coprime` selection from values that are no
 /// positive whole numbers (`doenet-e0041`), whose `from` and `step` share
 /// a factor (`doenet-e0042`), of a single value but 1 (`doenet-e0043`), or
 /// of values that all share one (`doenet-e0045`).
@@ -308,8 +308,7 @@ fn avoid_numbers(
             &left,
         ) {
             let listed = count - ex.len() as f64;
-            let merged = combinations::merged(lits);
-            if combinations::too_many(&merged, listed, left.len() as f64, replace, n) {
+            if combinations::none_left(lits, listed, left, replace, n) {
                 return Err(domain(
                     "doenet-e0044",
                     "Excluded over 70% of combinations in selectFromSequence",
@@ -493,7 +492,7 @@ fn plan_typed(
             let order = order(attrs.sort)?;
             let letters = |t: &str| letters_to_number(t);
             let numbers = run.numbers()?;
-            avoid_typed(&combos, letters, numbers.len(), replace, n)?;
+            avoid_typed(&combos, letters, &numbers, replace, n)?;
             let combos = combinations::sources(&combos, letters)?;
             let combos = all_reading(&mut wiring, combos, &combo_reads);
             let picks = draws(&mut wiring, n, replace, order, combos, |w| {
@@ -524,7 +523,8 @@ fn plan_typed(
                 let k = probes.iter().position(|p| p == t)?;
                 Some(places[k].map_or(0.0, |i| (i + 1) as f64))
             };
-            avoid_typed(&combos, place, trees.len(), replace, n)?;
+            let places: Vec<f64> = (1..=trees.len()).map(|k| k as f64).collect();
+            avoid_typed(&combos, place, &places, replace, n)?;
             let combos = combinations::sources(&combos, place)?;
             let combos = all_reading(&mut wiring, combos, &combo_reads);
             let values: Vec<Port> = trees
@@ -615,12 +615,13 @@ fn exclude_read(wiring: &mut ElemWiring, params: &mut Vec<Port>, refs: &[RefId])
 
 /// What the current core refuses before it draws letters or math avoiding
 /// `combos` (each entry the number `number` reads it as, ADR 0079):
-/// combinations excluding over 70% of the draws of `n` of `left` values.
+/// combinations that leave no draw of `n` of the values `left`, or
+/// exclude over 70% of more draws than are searched.
 /// A combination naming a value only a build knows is not supported here.
 fn avoid_typed(
     combos: &[Vec<ComboEntry>],
     number: impl Fn(&str) -> Option<f64>,
-    left: usize,
+    left: &[f64],
     replace: bool,
     n: usize,
 ) -> Result<()> {
@@ -634,14 +635,13 @@ fn avoid_typed(
                 .into(),
         ));
     }
-    if let Some(lits) = combinations::literal(combos, number) {
-        let merged = combinations::merged(lits);
-        if combinations::too_many(&merged, left as f64, left as f64, replace, n) {
-            return Err(combinations::refused(
-                "doenet-e0044",
-                "Excluded over 70% of combinations in selectFromSequence",
-            ));
-        }
+    if let Some(lits) = combinations::literal(combos, number)
+        && combinations::none_left(lits, left.len() as f64, left, replace, n)
+    {
+        return Err(combinations::refused(
+            "doenet-e0044",
+            "Excluded over 70% of combinations in selectFromSequence",
+        ));
     }
     Ok(())
 }

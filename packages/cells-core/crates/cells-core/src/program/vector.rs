@@ -2277,7 +2277,19 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
                         .collect(),
                 )
             };
-            avoiding(valid, draw, avoid, combos, pick, order, out);
+            // The values left to draw, where few enough to search.
+            let left = || {
+                let avail = (count as u64).checked_sub(excluded.len() as u64)?;
+                (super::dists::draws_of(avail as usize, n, replace) <= super::dists::MAX_SEARCHED)
+                    .then(|| {
+                        let values = (0..count as u64)
+                            .filter(|k| excluded.binary_search(k).is_err())
+                            .map(|k| sequence_value_at(from, step, to, count, k))
+                            .collect();
+                        (values, replace)
+                    })
+            };
+            avoiding(valid, draw, avoid, combos, pick, left, order, out);
         }
         Dist::Primes {
             replace,
@@ -2307,7 +2319,14 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
                         .collect(),
                 )
             };
-            avoiding(valid, draw, avoid, combos, pick, order, out);
+            let left = || {
+                let values: Vec<f64> = (0..primes.len() as u64)
+                    .filter(|k| excluded.binary_search(k).is_err())
+                    .map(|k| primes[k as usize] as f64)
+                    .collect();
+                Some((values, replace))
+            };
+            avoiding(valid, draw, avoid, combos, pick, left, order, out);
         }
     }
 }
@@ -2322,12 +2341,14 @@ const AVOID_TRIES: usize = 200;
 /// distribution is no distribution (`valid` false), `pick` finds too few
 /// values, or no draw avoids it. Without anything to avoid the first draw
 /// is the values, as it always was.
+#[allow(clippy::too_many_arguments)]
 fn avoiding(
     valid: bool,
     draw: f64,
     avoid: Avoid,
     combos: &[f64],
     pick: impl Fn(f64) -> Option<Vec<f64>>,
+    left: impl FnOnce() -> Option<(Vec<f64>, bool)>,
     order: Order,
     out: &mut [f64],
 ) {
@@ -2361,6 +2382,19 @@ fn avoiding(
             sort_values(out, order);
             return;
         }
+    }
+    // None of the tries avoids the combinations: one of the draws that
+    // do, picked from the draw, where they are few enough to search, so a
+    // selection never fails by chance (CHOICES-2.4, #4636).
+    if let Avoid::Combinations { .. } = avoid
+        && let Some((values, replace)) = left()
+        && let Some((_, Some(found))) =
+            super::dists::draw_avoiding(&values, out.len(), replace, combos, |count| {
+                (draw_stream(draw, AVOID_STREAM + tries) * count as f64) as u64
+            })
+    {
+        out.copy_from_slice(&found);
+        sort_values(out, order);
     }
 }
 
