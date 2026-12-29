@@ -6167,6 +6167,38 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(q, "hide")
     }
 
+    /// The element written for entry `p` of a list (`$vl.vectors[2]`),
+    /// when the list it names by a path of names alone holds only elements
+    /// of type `ty`, one an entry, and the index is a literal: a vector's
+    /// own `tail`, which the list's entry, a displacement, doesn't keep
+    /// (#5315). None for anything else.
+    pub(crate) fn entry_element(&mut self, p: RefId, ty: ComponentType) -> Option<RefId> {
+        let r = &self.p.ar.refs[p.index()];
+        let [entry] = &r.entries[..] else {
+            return None;
+        };
+        if r.hops != 0 || !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let k = entry.index.constant_value()?;
+        let mut plan = r.clone();
+        plan.prop = None;
+        plan.entries = Vec::new();
+        let list = self.p.ar.push_ref(plan);
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, list)?;
+        let rd = &self.p.rd;
+        let mut kids = Vec::new();
+        for c in &rd.own_row(rt, re).children {
+            match c {
+                Child::Elem(x) if rd.own_row(rt, *x).component_type == ty => kids.push(*x),
+                Child::Text(t) if rd.dast.strings.get(*t).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        let kid = *kids.get(usize::try_from(k).ok()?.checked_sub(1)?)?;
+        Some(self.child_of(list, kid))
+    }
+
     /// References to the hide of each of the `n` entries of the capped
     /// list that `p` names as a whole, when one can hide but with the list
     /// (a sort's entry while its operand is hidden, #2982): what leaves an
