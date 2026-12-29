@@ -2593,6 +2593,34 @@ impl<'a> PlanCtx<'_, 'a> {
         live
     }
 
+    /// Whether reference `p` names an entry of a list of maths written as
+    /// text, by an index a value gives (`$ml[$i]`), where an entry may be
+    /// one coordinate (`5` of `5 (4,5)`): what a reader enters decides
+    /// (#4608).
+    pub(crate) fn entry_may_be_one_coordinate(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        let ([entry], Some(&Step::Elem(last))) = (&r.entries[..], r.steps.last()) else {
+            return false;
+        };
+        if !entry.index.is_dynamic() || !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let t = self.p.rd.template_up(self.t, r.hops);
+        let (t, last) = self.written_at(t, last);
+        let row = self.p.rd.referent_row(t, last);
+        if !row
+            .component_type
+            .plays(crate::components::Role::MathValues)
+        {
+            return false;
+        }
+        self.written_content_of(row).is_some_and(|(text, _)| {
+            crate::components::values::list::split_pieces(&text)
+                .iter()
+                .any(|piece| !piece.contains(','))
+        })
+    }
+
     /// Whether reference `p` names a `<math>` written as a tuple with a
     /// list among its entries (`($l, 7)`), whose count the list gives.
     pub(crate) fn names_a_listed_tuple(&self, p: RefId) -> bool {

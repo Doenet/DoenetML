@@ -2267,12 +2267,15 @@ fn written_coordinates<T>(overrides: &[Option<T>]) -> Vec<&'static str> {
 }
 
 /// Whether `p` names a math input whose starting value, as written, is one
-/// coordinate: not blank, and no tuple or vector (`5`, not `(4,5)`).
+/// coordinate: not blank, and no tuple or vector (`5`, not `(4,5)`); or an
+/// entry an input picks of a list of maths, one of which is one.
 pub(super) fn input_starts_one_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
     matches!(ctx.reference_type(p), Ok(Some(ComponentType::MathInput)))
         && ctx
             .input_start_text(p)
             .is_some_and(|t| !t.trim().is_empty() && !t.contains(','))
+        // An entry of a list an input picks, which may be one (#4608).
+        || ctx.entry_may_be_one_coordinate(p)
 }
 
 /// An info at each of a grid's settings a reader can clear, at the

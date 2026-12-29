@@ -3791,7 +3791,9 @@ mod tests {
         // a list of vectors takes it as a vector's (#5313).
         // `writes_other_than`: a `<matrixInput>` holding what it doesn't
         // take is refused, not left out (#4937).
-        const PLAN_CTX_METHODS: usize = 360;
+        // `entry_may_be_one_coordinate`: a point's content an input picks
+        // from a list, beside `x`, is an info at load (#4608).
+        const PLAN_CTX_METHODS: usize = 361;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
