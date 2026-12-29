@@ -8,6 +8,10 @@
     "reference/substitute.mdx#c83762f701": {
         "first": "<m>"
     },
+    "reference/substitute.mdx#fb333eb474": {
+        "first": "<text>",
+        "cause": "principles/values.md VALUES-2.10 (#21): a text's runs of spaces are one space, at its ends too, so the newline and indent before the word are one space; the JS core trims them (cells is right)"
+    },
     "reference/substitute.mdx#fcde7efb64": {
         "first": "<m>"
     }
