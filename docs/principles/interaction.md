@@ -9313,13 +9313,6 @@ steps:
     - { do: drag, name: s, to: [[4, 5], [6, 5]], expect: { renders: { s: { endpoints: [[1, 5], [3, 5]] } } } }
     - { do: drag, name: s, part: 2, to: [6, 7], expect: { renders: { s: { endpoints: [[1, 7], [6, 7]] } } } }
     - { do: drag, name: t, to: [[2, 1], [4, 2]], expect: { renders: { t: { endpoints: [[1, 1], [3, 2]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4886"
-        reason: "an object with a coordinate held by a fixed number isn't moved"
-        fails:
-            - "after step 1 (drag): renders s: endpoints"
-            - "after step 3 (drag): renders t: endpoints"
 ```
 
 ```yaml case
@@ -9332,14 +9325,6 @@ steps:
     - { do: drag, name: p, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { p: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
     - { do: drag, name: p, part: 1, to: [2, 1], expect: { renders: { p: { vertices: [[1, 1], [3, 3], [3, 5]] } } } }
     - { do: drag, name: p, part: 2, to: [5, 4], expect: { renders: { p: { vertices: [[1, 1], [5, 4], [3, 5]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4886"
-        reason: "an object with a coordinate held by a fixed number isn't moved"
-        fails:
-            - "after step 1 (drag): renders p: vertices"
-            - "after step 2 (drag): renders p: vertices"
-            - "after step 3 (drag): renders p: vertices"
 ```
 
 ```yaml case
@@ -9353,15 +9338,6 @@ steps:
     - { do: drag, name: p, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { p: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
     - { do: drag, name: c, to: [4, 5], expect: { renders: { c: { center: [1, 5], radius: 1 } } } }
     - { do: drag, name: t, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { t: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4886"
-        reason: "an object with a coordinate held by a fixed number isn't moved"
-        fails:
-            - "after step 1 (drag): renders l: points"
-            - "after step 2 (drag): renders p: vertices"
-            - "after step 3 (drag): renders c: center"
-            - "after step 4 (drag): renders t: vertices"
 ```
 
 ```yaml case

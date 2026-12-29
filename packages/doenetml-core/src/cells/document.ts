@@ -194,21 +194,34 @@ const NAVIGATED_DIVISIONS = new Set([
     "givenAnswer",
 ]);
 
-/** Whether a hold refuses a write of `cells`, prop `prop` of `c`: any
- * cell held, or, for one point's coordinates, every one (a shape's
- * points, written whole, are refused by any one held). A coordinate held
- * alone (`<number fixed>`) stays where it is while the drag moves the
- * others, as the current core's movePoint (#3812). */
+/** Whether a hold refuses a write of `cells`, prop `prop` of `c`. One
+ * point's coordinates: every one held. A shape's points: any one point
+ * whose coordinates are all held, as a vertex from a fixed point keeps the
+ * shape from moving whole. Any other prop: any one cell held. A coordinate
+ * held alone (`<number fixed>`) stays where it is while the drag moves the
+ * others, as the current core's movePoint (#3812, #4886). */
 function refusedByHold(
     core: Core,
     c: number,
     prop: string,
     cells: number[],
 ): boolean {
-    const held = cells.filter((k) => core.is_held(k)).length;
-    return core.is_coords_prop(c, prop)
-        ? held > 0 && held === cells.length
-        : held > 0;
+    const allHeld = (ks: number[]) =>
+        ks.length > 0 && ks.every((k) => core.is_held(k));
+    if (core.is_coords_prop(c, prop)) return allHeld(cells);
+    if (core.is_point_prop(c, prop)) {
+        let items = false;
+        for (let k = 1; ; k++) {
+            const item = core.item_prop(c, prop, k);
+            if (item === undefined) break;
+            items = true;
+            const own = Array.from(core.prop_cells(c, item) as Uint32Array);
+            if (allHeld(own)) return true;
+        }
+        if (items) return false;
+        return allHeld(cells);
+    }
+    return cells.some((k) => core.is_held(k));
 }
 
 /** A failed call's update (`ok: false`, step D): its `failure` says why,
