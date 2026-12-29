@@ -2665,23 +2665,6 @@ expect:
         - { name: zt, shows: "«y1», «y2»|«y1», «y2»|«y1», «y2»|«g1», «g2»|«h1», «h2»|«g1», «g2»|«h1», «h2»" }
 steps:
     - { do: reload, expect: { showsOf: *iterations } }
-expectedFailures:
-    cells:
-        ref: "#5033"
-        reason: "in the copy of the div, a copyWithState with a child of its own, in a repeat, of a paragraph of the div, is refused, so zs and zt show nothing for it"
-        fails:
-            - "after the load (variant 1): zs shows"
-            - "after the load (variant 1): zt shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 1): zs shows"
-            - "after step 1 (reload) (variant 1): zt shows"
-            - 'after step 1 (reload) (variant 1): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after the load (variant 2): zs shows"
-            - "after the load (variant 2): zt shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 2): zs shows"
-            - "after step 1 (reload) (variant 2): zt shows"
-            - 'after step 1 (reload) (variant 2): unexpected error cells-unsupported at "<p name=\"g\" copyWithState=\"$a\">'
 ```
 
 ```yaml case
@@ -2698,19 +2681,6 @@ expect:
         - { name: s2, shows: "«a» «a»;«z»|«q»|«u»" }
 steps:
     - { do: reload, expect: { showsOf: *shown } }
-expectedFailures:
-    cells:
-        ref: "#5033"
-        reason: "in the copy of the div, a copyWithState with a child of its own, in a <case>, of a paragraph of the div, is refused, so s2 shows an error there"
-        fails:
-            - "after the load (variant 1): s2 shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 1): s2 shows"
-            - 'after step 1 (reload) (variant 1): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after the load (variant 2): s2 shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
-            - "after step 1 (reload) (variant 2): s2 shows"
-            - 'after step 1 (reload) (variant 2): unexpected error cells-unsupported at "<p copyWithState=\"$a\">'
 ```
 
 ```yaml case

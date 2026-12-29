@@ -1634,11 +1634,26 @@ impl<'a> Planning<'a> {
     }
 
     /// The clone in a copied container that reference `p` of template `t`
-    /// names, where it was cloned from an element the author wrote.
+    /// names, where it was cloned from an element the author wrote: in `t`,
+    /// or along a path to another template (a `<case>` or an iteration in
+    /// the copied container, #5033).
     fn clone_referent(&self, t: TemplateId, p: RefId) -> Option<Referent> {
-        let r = self.rd.plan_elem_target(&self.ar, t, p)?;
-        let ((wt, w), _) = self.clones.origin(t, r)?;
-        (self.rd.own_row(wt, w).node != NodeId::NONE).then_some(Referent::Here(r))
+        let written = |rt: TemplateId, r: ElemId| {
+            self.clones
+                .origin(rt, r)
+                .is_some_and(|((wt, w), _)| self.rd.own_row(wt, w).node != NodeId::NONE)
+        };
+        if let Some(r) = self.rd.plan_elem_target(&self.ar, t, p) {
+            return written(t, r).then_some(Referent::Here(r));
+        }
+        let plan = &self.ar.refs[p.index()];
+        if !matches!(plan.steps.last(), Some(Step::Elem(_))) || plan.prop.is_some() {
+            return None;
+        }
+        let (Some(_), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p).ok()? else {
+            return None;
+        };
+        written(rt, re).then_some(Referent::Path(p, rt, re))
     }
 
     /// What copy `e` copies, where that is a clone in this template
