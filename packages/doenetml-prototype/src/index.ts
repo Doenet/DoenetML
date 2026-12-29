@@ -5,12 +5,14 @@ import "./styles/index.css";
 import "@doenet/ui-components/style.css";
 
 export { DoenetML } from "./DoenetML";
-export { EditorViewer } from "./editor/editor-viewer";
+// The editors load when first drawn (`./editors-lazy`), so a viewer-only
+// page doesn't parse their stack.
 export {
+    EditorViewer,
     DoenetEditor,
     type DoenetEditorProps,
     type DoenetEditorHandle,
-} from "./doenet-editor";
+} from "./editors-lazy";
 export { setCellsWorkerUrl, hostProvidedCellsWorkerUrl } from "./global-config";
 
 // The rest of what `@doenet/doenetml` exports (`packages/doenetml/src/index.ts`),
