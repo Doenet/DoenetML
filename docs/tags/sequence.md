@@ -301,11 +301,6 @@ expectedFailures:
             - 'after step 2 (typeMath): shows'
             - 'no error at "length=\"4\""'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a length from a value that no whole step can honor gives no info: diagnostics are of the compile stage only"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

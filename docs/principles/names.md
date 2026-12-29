@@ -3464,7 +3464,6 @@ expectedFailures:
         fails:
             - 'no info at "$s[4]"'
             - 'no info at "$t[4]"'
-            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -3504,7 +3503,6 @@ expectedFailures:
         fails:
             - 'no info at "$l[4]"'
             - 'no info at "$t[4]"'
-            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case

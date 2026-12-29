@@ -94,11 +94,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ### repeatForSequence.follows: its iterations follow the values as what its attributes read changes
@@ -192,11 +187,6 @@ expectedFailures:
             - 'no info at "from=\"$tIn\""'
             - 'unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\" length=\"3\" valueName=\"v\"><text>$v</text></repeatForSequence>"'
             - 'unexpected info doenet-i0015 at "<repeatForSequence type=\"letters\" from=\"$tIn\" length=\"3\" valueName=\"v\"><text>$v</text><text>!</text></repeatForSequence>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$tIn\""'
 ```
 
 ```yaml case
@@ -221,11 +211,6 @@ expectedFailures:
             - 'no info at "$r[2].v"'
             - 'no info at "$r2[1].v"'
             - 'no info at "$r2[2].v"'
-            - 'no info at "from=\"$start\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "from=\"$start\""'
 ```
 

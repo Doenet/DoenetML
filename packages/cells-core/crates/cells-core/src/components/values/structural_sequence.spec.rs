@@ -120,6 +120,7 @@ spec! {
                   <sequence name="p" type="letters" from="b" length="$n"/>
                   <sequence name="q" type="letters" from="$f" length="$n"/>
                   <sequence name="r" type="letters" from="zy" length="$n"/>"#;
+        diagnostics["cells-parameter-may-empty", "cells-parameter-may-empty", "cells-parameter-may-empty", "cells-parameter-may-empty"]
         expect {
             "p.numComponents" = 3, "p[3].value" = "d", "q[1].value" = "X", "q[3].value" = "Z",
             "r[2].value" = "zz", "r[3].value" = "＿",

@@ -124,7 +124,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // A parameter follows a value (ADR 0104): letters counted as
         // numbers in the tick, the letters of every number to
         // `MAX_LETTERS` interned now, so an entry makes no string, and an
-        // entry past them missing.
+        // entry past them missing. A parameter read from what a reader
+        // enters may be no letters: an info at it (DIAGNOSTICS-2.9, #3798).
+        for (name, source) in [
+            ("from", &attrs.from),
+            ("to", &attrs.to),
+            ("step", &attrs.step),
+            ("length", &attrs.length),
+        ] {
+            if let Some(source) = source
+                && ctx.written_attr_nodes(name).is_some()
+                && ctx.input_read_by(source).is_some()
+            {
+                let tag = ctx.component_type().tag();
+                may_empty(ctx, name, tag);
+            }
+        }
         let case = letters_case(ctx, &attrs);
         let cases: &[bool] = match case {
             Some(lower) => &[lower][..],

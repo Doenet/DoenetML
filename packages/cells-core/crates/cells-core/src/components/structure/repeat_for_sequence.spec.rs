@@ -153,6 +153,7 @@ spec! {
     // #3793.
     case "a sequence of letters whose parameter follows a value is followed" {
         doenet r#"<textInput name="f" prefill="c"/><repeatForSequence type="letters" from="$f" to="e" exclude="d" valueName="l" name="r"><text name="t">$l!</text></repeatForSequence>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 2, "r[1].t.value" = "c!", "r[2].t.value" = "e!" }
         request { "f.value" = "e" }
         expect { "r.count" = 1, "r[1].t.value" = "e!" }
@@ -168,6 +169,7 @@ spec! {
     case "a copy that writes another parameter goes over the values it makes" {
         doenet r#"<textInput name="f" prefill="b"/><repeatForSequence type="letters" from="a" length="2" valueName="v" name="r"><text name="t">$v</text></repeatForSequence>
                   <repeatForSequence copy="$r" name="q" from="$f"/>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.count" = 2, "q.count" = 2, "q[2].t.value" = "c" }
     }
 
