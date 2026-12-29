@@ -1810,8 +1810,8 @@ expectedFailures:
         fails:
             - 'no info at "to=\"$mi\""'
     cells:
-        ref: "#5357"
-        reason: "$pl.vertices names nothing"
+        ref: "#5357, #5180"
+        reason: "$pl.vertices names nothing; no info at load where a reader could cause it"
         fails:
             - "after the load: p shows"
             - 'no info at "to=\"$mi\""'
@@ -8013,12 +8013,59 @@ expectedFailures:
         fails:
             - 'no info at "variables=\"$vi\""'
     cells:
-        ref: "#5354"
-        reason: "no diagnostic"
+        ref: "#5354, #5180"
+        reason: "no diagnostic for the count; no info at load where a reader could cause it"
         fails:
             - 'no info at "variables=\"$vi\""'
             - 'no warning at "$$f(2, 3)"'
             - 'no info at "$$g(2, 3)"'
+```
+
+```yaml case
+name: a point whose coords is a list is made as if coords weren't written, with a warning at the reference
+principle: LISTS-1.3
+doenetML: |
+    <setup><list name="l" type="math">1 2</list><point name="P" coords="$l"/><point name="Q"/></setup><p name="p">$P|$Q</p>
+expect: { showsOf: [{ name: p, shows: "(0, 0)|(0, 0)" }], diagnostics: [{ level: warning, marks: $l }] }
+expectedFailures:
+    js:
+        ref: "#5382"
+        reason: "the point is a blank"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5382"
+        reason: "the point is a blank"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a count of arguments is an info where an input gives the function's numInputs
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="n" prefill="2"/><setup><function name="f" numInputs="$n">x+y</function></setup><p name="p">$$f(1,2)|$$f(1)</p>
+expect: { showsOf: [{ name: p, shows: "3|＿" }], diagnostics: [{ level: info, marks: 'numInputs="$n"' }, { level: info, marks: "$$f(1,2)" }, { level: info, marks: "$$f(1)" }] }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "＿|y + 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'no info at "$$f(1,2)"'
+            - 'no info at "$$f(1)"'
+    cells:
+        ref: "#5383, #5180"
+        reason: "the function is refused; no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "numInputs=\"$n\""'
+            - 'no info at "$$f(1,2)"'
+            - 'no info at "$$f(1)"'
+            - 'unexpected error cells-banned at "<function name=\"f\" numInputs=\"$n\">x+y</function>"'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load

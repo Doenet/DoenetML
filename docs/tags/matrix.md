@@ -21,7 +21,9 @@ columns, as are written, and as many entries in each as the longest has: a short
 with `defaultEntry`, `0` unless written. With no row and no column, its content is a math: one whose
 value is a matrix is that matrix, and any other is its one entry, `<matrix>2x</matrix>`. A `<math>`
 beside rows or columns is ignored, with a warning at it (DIAGNOSTICS-2.1). A matrix with nothing in it and no
-size has no rows and no columns.
+size has no rows and no columns. Rows or columns in a `<group>`, or that a selection or a conditional
+shows, are the matrix's as if written in its place (PLACEMENT-1.1), and one in a `<setup>` isn't
+(PLACEMENT-1.4).
 
 ```yaml case
 name: by rows, by columns, one entry, and nothing
@@ -59,6 +61,65 @@ expectedFailures:
 ```
 
 ```yaml case
+name: rows and columns a group holds are the matrix's, and a math beside rows there is ignored
+principle: PLACEMENT-1.1
+doenetML: |
+    <p><matrix><group><row>1 2</row><row>3 4</row></group></matrix>|<matrix><group><column>1 2</column></group></matrix>|<matrix><group><row>1 2</row><math>5</math></group></matrix></p>
+expect: { shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}|\\begin{bmatrix} 1 \\ 2 \\end{bmatrix}|\\begin{bmatrix} 1 & 2 \\end{bmatrix}", diagnostics: [{ level: warning, marks: "<math>5</math>" }] }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the matrix"
+        fails:
+            - 'no warning at "<math>5</math>"'
+            - 'unexpected warning doenet-w0194 at "<matrix><group><row>1 2</row><math>5</math></group></matrix>"'
+    cells:
+        ref: "#5381, #5232"
+        reason: "a group of rows or columns is refused"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "<math>5</math>"'
+            - 'unexpected error cells-no-default-prop at "<matrix><group><row>1 2</row><row>3 4</row></group></matrix>"'
+            - 'unexpected error cells-no-default-prop at "<matrix><group><column>1 2</column></group></matrix>"'
+            - 'unexpected error cells-no-default-prop at "<matrix><group><row>1 2</row><math>5</math></group></matrix>"'
+```
+
+```yaml case
+name: a row a select picks or a case shows is the matrix's, and one in a setup isn't
+principle: [PLACEMENT-1.1, PLACEMENT-1.2, PLACEMENT-1.4]
+doenetML: |
+    <booleanInput name="b"/><p name="p"><matrix><select><option><row>1 2</row></option></select><row>3 4</row></matrix>|<matrix><setup><row>9 9</row></setup>x</matrix></p>
+    <p name="q"><matrix><row>1 2</row><conditionalContent condition="$b"><row>3 4</row></conditionalContent></matrix></p>
+expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}|\\begin{bmatrix} x \\end{bmatrix}" }, { name: q, shows: "\\begin{bmatrix} 1 & 2 \\end{bmatrix}" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}" }] } }
+expectedFailures:
+    cells:
+        ref: "#5381"
+        reason: "the select's row and the case's are left out"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): q shows"
+```
+
+```yaml case
+name: a math given by text around maths is one, and rows or a math written in a copy of a matrix given by a math replace it
+principle: COPIES-1.10
+doenetML: |
+    <setup><matrix name="M"><math>x</math></matrix></setup>
+    <p><matrix>1+<math>2</math>+<math>3</math></matrix>|<matrix copy="$M"><row>5 6</row></matrix>|<matrix copy="$M"><math>y</math></matrix></p>
+expect: { shows: "\\begin{bmatrix} 1 + 2 + 3 \\end{bmatrix}|\\begin{bmatrix} 5 & 6 \\end{bmatrix}|\\begin{bmatrix} y \\end{bmatrix}" }
+expectedFailures:
+    cells:
+        ref: "#5384, #5365"
+        reason: "the text and the maths aren't joined; a math written in the copy is added to the source's"
+        fails:
+            - "after the load: shows"
+            - 'unexpected warning doenet-w0194 at "<matrix>1+<math>2</math>+<math>3</math></matrix>"'
+            - 'unexpected warning doenet-w0194 at "<matrix copy=\"$M\"><row>5 6</row></matrix>"'
+```
+
+```yaml case
 name: rows or a math written in a copy replace the source's rows
 principle: COPIES-1.10
 doenetML: |
@@ -88,7 +149,10 @@ expect: { shows: "\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|\\begin{bmatrix
 **Statement.** With `numRows` or `numColumns` written, the matrix has that many rows or columns: those
 its content gives, from the first, and the rest filled with `defaultEntry`; so is a matrix whose content
 is a matrix. In a matrix with no
-content, the one not written is 1, so `<matrix numRows="2"/>` is a column of two zeros.
+content, the one not written is 1, so `<matrix numRows="2"/>` is a column of two zeros. A size written
+as text that isn't a number, or as a negative number, is an error at the attribute, read as not
+written (DIAGNOSTICS-2.8). There is an info at a size or a `defaultEntry` a reader can clear
+(DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a size with no entries is filled with 0, or the defaultEntry
@@ -102,6 +166,22 @@ name: rows and columns past the size are cut off, and those the content doesn't 
 doenetML: |
     <p><matrix numRows="3" numColumns="2"><row>a b c</row><row>d e f</row></matrix>|<matrix numRows="3" numColumns="2"><column>a d</column><column>b e</column><column>c f</column></matrix>|<matrix numRows="1"><row>a b</row><row>c d</row></matrix></p>
 expect: { shows: "\\begin{bmatrix} a & b \\ d & e \\ 0 & 0 \\end{bmatrix}|\\begin{bmatrix} a & b \\ d & e \\ 0 & 0 \\end{bmatrix}|\\begin{bmatrix} a & b \\end{bmatrix}" }
+```
+
+```yaml case
+name: a size that is no number, or negative, is an error at the attribute, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <p><matrix numRows="abc"><row>1 2</row></matrix>|<matrix numColumns="-1"><row>1 2</row></matrix></p>
+expect: { shows: "\\begin{bmatrix} 1 & 2 \\end{bmatrix}⟦⟧|\\begin{bmatrix} 1 & 2 \\end{bmatrix}⟦⟧", diagnostics: [{ level: error, marks: 'numRows="abc"' }, { level: error, marks: 'numColumns="-1"' }] }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "no error, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'no error at "numRows=\"abc\""'
+            - 'no error at "numColumns=\"-1\""'
 ```
 
 ```yaml case
@@ -158,15 +238,21 @@ principle: ATTRIBUTES-1.2
 doenetML: |
     <mathInput name="e" prefill="q"/>
     <p name="p"><matrix numRows="2" numColumns="2" defaultEntry="$e"><row>a</row></matrix></p>
-expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & q \\ q & q \\end{bmatrix}" }] }
+expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & q \\ q & q \\end{bmatrix}" }], diagnostics: [{ level: info, marks: 'defaultEntry="$e"' }] }
 steps:
     - { do: typeMath, name: e, value: "k", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & k \\ k & k \\end{bmatrix}" }] } }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "defaultEntry=\"$e\""'
     cells:
         ref: "#5362"
         reason: "defaultEntry can't be written with a reference"
         fails:
             - "after the load: p shows"
+            - 'no info at "defaultEntry=\"$e\""'
             - 'unexpected error doenet-e0090 at "defaultEntry=\"$e\""'
             - "after step 1 (typeMath): p shows"
 ```
@@ -264,7 +350,9 @@ expectedFailures:
 
 **Statement.** `$A.numRows` and `$A.numColumns` are its numbers of rows and of columns, and
 `$A.matrixSize` is a list of the two. `$A.value` and `$A.matrix` are the matrix; `$A.text` is its
-rows in brackets, `[[a, b], [c, d]]`, and `$A.latex` its LaTeX. With `displayBlanks="false"` a blank in
+rows in brackets, `[[a, b], [c, d]]`, and `$A.latex` its LaTeX. `$A.rows` is a list of its rows and
+`$A.columns` one of its columns, each a vector, as decided on #3250: `$A.rows[2]` is the second row, as
+`$A[2]` is, `$A.columns[2]` the second column, and a second index gives an entry. With `displayBlanks="false"` a blank in
 an entry is shown as nothing, in its text too, as in a `<math>`.
 
 ```yaml case
@@ -276,11 +364,37 @@ expect: { shows: "2|3|2, 3|\\begin{bmatrix} a & b & c \\ d & e & f \\end{bmatrix
 ```
 
 ```yaml case
+name: rows and columns are lists of vectors, whose index gives an entry
+principle: [math.entries, LISTS-1.3]
+doenetML: |
+    <setup><matrix name="A"><row>1 2 3</row><row>4 5 6</row></matrix></setup>
+    <p name="p">$A.rows.numItems|$A.columns.numItems</p><p name="q"><boolean>$A.rows[2] = ⟨4,5,6⟩</boolean>|<boolean>$A.columns[2] = ⟨2,5⟩</boolean></p><p name="r">$A.rows[2][3]|$A.columns[2][1]</p>
+expect: { showsOf: [{ name: p, shows: "2|3" }, { name: q, shows: "true|true" }, { name: r, shows: "6|2" }] }
+expectedFailures:
+    js:
+        ref: "#3495"
+        reason: "$A.rows and $A.columns are errors, and an entry of one is a matrix"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error  at "$A.rows.numItems": Cannot read properties of undefined (reading ''defaultValue'')'
+            - 'after the load: unexpected error  at "$A.columns.numItems": Cannot read properties of undefined (reading ''defaultValue'')'
+    cells:
+        ref: "#3495"
+        reason: "an entry of one is a matrix, not a vector"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'unexpected error cells-path-too-deep at "$A.rows.numItems"'
+            - 'unexpected error cells-path-too-deep at "$A.columns.numItems"'
+```
+
+```yaml case
 name: displayBlanks false shows a blank in an entry as nothing, in the text too
 doenetML: |
-    <setup><matrix name="A"><row>x_ y_</row><row>a_ b_</row></matrix><matrix name="B" displayBlanks="false"><row>x_ y_</row><row>a_ b_</row></matrix></setup>
+    <setup><matrix name="A"><row>2+() 3+()</row></matrix><matrix name="B" displayBlanks="false"><row>2+() 3+()</row></matrix></setup>
     <p name="p">$A.text|$B.text</p><p name="q">$A|$B</p>
-expect: { showsOf: [{ name: p, shows: "[[x_＿, y_＿], [a_＿, b_＿]]|[[x_, y_], [a_, b_]]" }, { name: q, shows: "\\begin{bmatrix} x_{＿} & y_{＿} \\ a_{＿} & b_{＿} \\end{bmatrix}|\\begin{bmatrix} x_{} & y_{} \\ a_{} & b_{} \\end{bmatrix}" }] }
+expect: { showsOf: [{ name: p, shows: "[[2 + ＿, 3 + ＿]]|[[2 + , 3 + ]]" }, { name: q, shows: "\\begin{bmatrix} 2 + ＿ & 3 + ＿ \\end{bmatrix}|\\begin{bmatrix} 2 + & 3 + \\end{bmatrix}" }] }
 expectedFailures:
     js:
         ref: "#5375"
@@ -362,10 +476,7 @@ expectedFailures:
 
 - **Whether the entries filled in follow `defaultEntry` after another entry is changed**: not stated,
   #5367.
-- **`$A.rows` and `$A.columns`**: decided in #3495, a list of the rows and one of the columns, each a
-  vector; to be stated here with cases.
-- **A size that is no number, negative or `0`**: not stated. With `numRows="0"` the JavaScript core makes
-  one row, with no diagnostic, and the cells core gives an error at the attribute.
+- **A size of `0`, or one that isn't whole**: not stated. With `numRows="0"` and a column count the
+  JavaScript core makes one row, with no diagnostic, and the cells core gives an error at the attribute.
 - **`<column>`s beside `<row>`s**: not stated. Both cores ignore the columns, with no diagnostic.
-- **A `<row>` in a `<setup>` in a matrix, and rows from a `<select>`, a `<conditionalContent>` or a
-  `<group>`**: not stated here; a `<repeat>` of rows is PLACEMENT-1.1's.
+- **`$A.vector`**: the vector of a matrix with one row or one column. Not stated.

@@ -184,7 +184,8 @@ is `x^2` wherever it is evaluated. `variables` names several, one per input, and
 takes that many arguments, in that order. A variable that isn't a symbol (`variables="2"`) is an
 error at `variables`, and the function is made as if it weren't written, its variable `x`
 (DIAGNOSTICS-2.8). So is an empty `variables=""`: a function has a variable, so an empty list isn't
-a value `variables` can have.
+a value `variables` can have. A variable a reference gives that isn't a symbol is a warning there, or an
+info at load where a reader can change it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the variable named by variables, and a symbol that isn't it is a constant

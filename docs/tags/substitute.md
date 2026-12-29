@@ -127,14 +127,14 @@ expect: { shows: "A new NEW New new New.|A new NEW NEW nEW NEW.|A new NEW NeW ne
 
 **Statement.** A substitute whose content, `match`, `replacement` or another attribute comes from a
 value follows it (VALUES-1.1). A `match` that isn't in the content replaces nothing, with no
-diagnostic.
+diagnostic. There is an info at a `match` or a `replacement` a reader can clear (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a math follows its content, match, replacement and simplify
 doenetML: |
     <mathInput name="o" prefill="y+x^2"/><mathInput name="m" prefill="x"/><mathInput name="r" prefill="b"/><textInput name="t" prefill="none"/>
     <p name="p"><substitute match="$m" replacement="$r">$o</substitute></p><p name="q"><substitute match="x" replacement="y" simplify="$t">x+y</substitute></p>
-expect: { showsOf: [{ name: p, shows: "y + b^{2}" }, { name: q, shows: "y + y" }], diagnostics: [{ level: info, marks: 'match="$m"' }, { level: info, marks: 'simplify="$t"' }] }
+expect: { showsOf: [{ name: p, shows: "y + b^{2}" }, { name: q, shows: "y + y" }], diagnostics: [{ level: info, marks: 'match="$m"' }, { level: info, marks: 'replacement="$r"' }, { level: info, marks: 'simplify="$t"' }] }
 steps:
     - { do: typeMath, name: o, value: "q/x", expect: { showsOf: [{ name: p, shows: "\\frac{q}{b}" }] } }
     - { do: typeMath, name: m, value: "c", expect: { showsOf: [{ name: p, shows: "\\frac{q}{x}" }] } }
@@ -148,6 +148,7 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "match=\"$m\""'
+            - 'no info at "replacement=\"$r\""'
             - 'no info at "simplify=\"$t\""'
             - 'unexpected info doenet-i0048 at "<substitute match=\"x\" replacement=\"y\" simplify=\"$t\">x+y</substitute>"'
     cells:
@@ -156,6 +157,7 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'no info at "match=\"$m\""'
+            - 'no info at "replacement=\"$r\""'
             - 'no info at "simplify=\"$t\""'
             - 'unexpected error doenet-e0090 at "simplify=\"$t\""'
             - "after step 5 (typeText): q shows"
@@ -167,7 +169,7 @@ name: a text follows its content, match and replacement
 doenetML: |
     <textInput name="o" prefill="Big banana BerAtes brown bErry."/><textInput name="m" prefill="Be"/><textInput name="r" prefill="cHe"/>
     <p name="p"><substitute type="text" match="$m" replacement="$r"><text>$o</text></substitute></p>
-expect: { showsOf: [{ name: p, shows: "Big banana cHerAtes brown cHerry." }], diagnostics: [{ level: info, marks: 'match="$m"' }] }
+expect: { showsOf: [{ name: p, shows: "Big banana cHerAtes brown cHerry." }], diagnostics: [{ level: info, marks: 'match="$m"' }, { level: info, marks: 'replacement="$r"' }] }
 steps:
     - { do: typeText, name: o, value: "The bicycle belongs to me.", expect: { showsOf: [{ name: p, shows: "The bicycle cHelongs to me." }] } }
     - { do: typeText, name: m, value: "bike", expect: { showsOf: [{ name: p, shows: "The bicycle belongs to me." }] } }
@@ -180,11 +182,13 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$m\""'
+            - 'no info at "replacement=\"$r\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$m\""'
+            - 'no info at "replacement=\"$r\""'
 ```
 
 ### substitute.display: a math is simplified as `simplify` says, and rounded as its content is unless it says otherwise
@@ -244,7 +248,7 @@ doenetML: |
     <mathInput name="o" prefill="x^2+2x+3y"/><setup><math name="o2">$o</math></setup><mathInput name="m" prefill="x"/><mathInput name="r" prefill="b"/>
     <setup><substitute name="s" match="$m" replacement="$r">$o2</substitute></setup><mathInput name="i" bindValueTo="$s"/>
     <p name="p">$o2|$s</p>
-expect: { showsOf: [{ name: p, shows: "x^{2} + 2 x + 3 y|b^{2} + 2 b + 3 y" }], diagnostics: [{ level: info, marks: 'match="$m"' }] }
+expect: { showsOf: [{ name: p, shows: "x^{2} + 2 x + 3 y|b^{2} + 2 b + 3 y" }], diagnostics: [{ level: info, marks: 'match="$m"' }, { level: info, marks: 'replacement="$r"' }] }
 steps:
     - { do: typeMath, name: i, value: "b^2+2b+3v/b", expect: { showsOf: [{ name: p, shows: "x^{2} + 2 x + \\frac{3 v}{x}|b^{2} + 2 b + \\frac{3 v}{b}" }] } }
     - { do: typeMath, name: r, value: "v", expect: { showsOf: [{ name: p, shows: "x^{2} + 2 x + \\frac{3 v}{x}|v^{2} + 2 v + \\frac{3 v}{v}" }] } }
@@ -264,11 +268,13 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$m\""'
+            - 'no info at "replacement=\"$r\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$m\""'
+            - 'no info at "replacement=\"$r\""'
 ```
 
 ```yaml case
@@ -306,7 +312,7 @@ doenetML: |
     <textInput name="o" prefill="hello thereHello"/><setup><text name="o2">$o</text></setup><textInput name="m" prefill="hello"/><textInput name="r" prefill="bye"/>
     <setup><substitute type="text" name="s" match="$m" replacement="$r">$o2</substitute></setup><textInput name="i" bindValueTo="$s"/>
     <p name="p">$o2|$s</p>
-expect: { showsOf: [{ name: p, shows: "hello thereHello|bye therebye" }], diagnostics: [{ level: info, marks: 'match="$m"' }] }
+expect: { showsOf: [{ name: p, shows: "hello thereHello|bye therebye" }], diagnostics: [{ level: info, marks: 'match="$m"' }, { level: info, marks: 'replacement="$r"' }] }
 steps:
     - { do: typeText, name: i, value: "bye therebyeBye", expect: { showsOf: [{ name: p, shows: "hello therehellohello|bye therebyebye" }] } }
     - { do: typeText, name: r, value: "There", expect: { showsOf: [{ name: p, shows: "hello therehellohello|There thereThereThere" }] } }
@@ -320,11 +326,13 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$m\""'
+            - 'no info at "replacement=\"$r\""'
     cells:
         ref: "#5360, #5180"
         reason: "a change to a text substitute isn't made; no info at load where a reader could cause it"
         fails:
             - 'no info at "match=\"$m\""'
+            - 'no info at "replacement=\"$r\""'
             - "after step 1 (typeText): p shows"
             - "after step 2 (typeText): p shows"
             - "after step 3 (typeText): p shows"

@@ -3469,6 +3469,20 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a variable a reference gives that isn't a symbol is the one warning, with none about the count of arguments
+principle: function.variables
+doenetML: |
+    <setup><text name="v">x y</text><function name="f" variables="$v">x+y</function></setup><p name="p">$$f(1, 2)</p>
+expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: warning, marks: 'variables="$v"' }] }
+expectedFailures:
+    cells:
+        ref: "#5354"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "variables=\"$v\""'
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
