@@ -1,10 +1,85 @@
 # `<curve>`
 
-What a `<curve>` does, so far only what is decided: the range of a curve made from a function, and how
-a spline's control points are reached. This is a tag spec ([README](README.md)): each statement has an id from
+What a `<curve>` does: a function's curve, a parametrized one, and one through points, with the
+controls that bend it, and a point held on any of them. This is a tag spec ([README](README.md)): each statement has an id from
 what it says, and under it the cases that check it, run on the JavaScript core and the cells core.
 
 ## A curve of a function
+
+### curve.function: a curve holding a function, or its formula, is the function's graph
+
+**Statement.** A `<curve>` holding a `<function>`, a reference to one, or a formula written in it is drawn as the function's
+graph, `y` the function's value at `x`, and follows the values in it. A formula written in the curve
+is in `x`, or in the variable `variable` names; a `<function>` written in it has its own `variables`.
+With `flipFunction` the two axes change places: the curve is drawn with `x` the function's value at `y`.
+
+```yaml case
+name: a function, a formula with references, and another variable, flipped or not
+doenetML: |
+    <setup><number name="a">3</number><math name="b">3</math></setup>
+    <mathInput name="k" prefill="1"/>
+    <graph>
+      <function name="f">x^3-x</function>
+      <curve name="c1"><function>x^3-x</function></curve><curve name="c2">x^3-x</curve><curve name="c3">x^$a-x</curve>
+      <curve name="c4" variable="r">r^$b-r</curve><curve name="c5"><function variables="a">a^3-a</function></curve>
+      <curve name="c6">$f</curve><curve name="c7">$$f(x)+1</curve><curve name="c8"><function>x^3-$k x</function></curve>
+      <curve name="d1" flipFunction>x^3-x</curve><curve name="d2" flipFunction><function variables="a">a^3-a</function></curve>
+    </graph>
+    <p name="p">$c1.flipFunction $d1.flipFunction</p>
+expect:
+    renders:
+        c1: { kind: curve, passesThrough: [[-1, 0], [0.5, -0.375], [2, 6]] }
+        c2: { passesThrough: [[-1, 0], [0.5, -0.375], [2, 6]] }
+        c3: { passesThrough: [[-1, 0], [0.5, -0.375], [2, 6]] }
+        c4: { passesThrough: [[-1, 0], [0.5, -0.375], [2, 6]] }
+        c5: { passesThrough: [[-1, 0], [0.5, -0.375], [2, 6]] }
+        c6: { passesThrough: [[-1, 0], [0.5, -0.375], [2, 6]] }
+        c7: { passesThrough: [[-1, 1], [0.5, 0.625], [2, 7]] }
+        c8: { passesThrough: [[-1, 0], [0.5, -0.375], [2, 6]] }
+        d1: { passesThrough: [[0, -1], [-0.375, 0.5], [6, 2], [0, 1]] }
+        d2: { passesThrough: [[0, -1], [-0.375, 0.5], [6, 2], [0, 1]] }
+    showsOf: [{ name: p, shows: "false true" }]
+steps:
+    - do: typeMath
+      name: k
+      value: "-2"
+      expect:
+          renders: { c8: { passesThrough: [[-1, -3], [0.5, 1.125], [2, 12]] } }
+```
+
+### curve.functions: `$c.f` is the function a curve is made from, and `$c.fs` a parametrized curve's two
+
+**Statement.** `$$c.f(3)` is the value at 3 of the function of the curve `c`, and the function can be
+drawn or evaluated wherever a function is. `$c.fs[1]` and `$c.fs[2]` are a parametrized curve's, for the
+horizontal and the vertical coordinate.
+
+```yaml case
+name: a curve's functions evaluated, and drawn in another graph
+doenetML: |
+    <graph><curve name="c"><function>x^2</function></curve><curve name="d" variable="t">(t+1,t^2)</curve></graph>
+    <graph><function name="g" extend="$c.f"/><function name="h" extend="$d.fs[2]"/></graph>
+    <curve name="e" parMin="-2" parMax="5"><function>x^2</function></curve>
+    <p name="p">$$c.f(3), $$d.fs[1](3), $$d.fs[2](3), <evaluate function="$e.f" input="3"/></p>
+expect:
+    renders:
+        g: { kind: curve, passesThrough: [[-1, 1], [2, 4]] }
+        h: { kind: curve, passesThrough: [[-1, 1], [2, 4]] }
+    showsOf: [{ name: p, shows: "9, 4, 9, 9" }]
+expectedFailures:
+    cells:
+        ref: "#2999"
+        reason: "a curve has no `f` or `fs`"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders g: passesThrough"
+            - "after the load: renders h: passesThrough"
+            - 'after the load: unexpected error doenet-e0106 at "$c.f"'
+            - 'after the load: unexpected error doenet-e0106 at "$d.fs[2]"'
+            - 'after the load: unexpected error doenet-e0106 at "$$c.f(3)"'
+            - 'after the load: unexpected error doenet-e0106 at "$$d.fs[1](3)"'
+            - 'after the load: unexpected error doenet-e0106 at "$$d.fs[2](3)"'
+            - 'after the load: unexpected error doenet-e0106 at "$e.f"'
+```
 
 ### curve.function-range: `parMin` and `parMax` of a function's curve are the range it covers in its graph
 
@@ -147,13 +222,1492 @@ expectedFailures:
             - 'after step 1 (slide): no info at "through=\"(3,4) ($s,5)\""'
 ```
 
-## Control points
+## A parametrized curve
+
+### curve.parametrized: two functions of one variable, or a function giving a pair, trace a curve
+
+**Statement.** A `<curve>` holding a pair of formulas, `(t^2,t^3)`, two `<function>`s, or one function
+whose value is a pair is the curve of the points whose first coordinate is the first's value and second the second's,
+for one value of the variable after another. A pair written in the curve is in `x`, or in the
+variable `variable` names; a `<function>`'s variable is its own. The curve follows the values in it.
+
+```yaml case
+name: a pair, two functions and a function giving a pair, in one variable or another
+doenetML: |
+    <setup><number name="a">3</number><math name="b">5</math><math name="v">t</math></setup>
+    <graph>
+      <curve name="c1">(5x^3,3x^5)</curve><curve name="c2">($b x^$a,$a x^$b)</curve><curve name="c3" variable="t">(5t^3,3t^5)</curve><curve name="c4" variable="$v">(5$v^3,3$v^5)</curve>
+      <curve name="c5"><function variables="q">5q^3</function><function variables="u">3u^5</function></curve><curve name="c6"><function variables="q">(5q^3,3q^5)</function></curve>
+    </graph>
+expect:
+    renders:
+        c1: { kind: curve, passesThrough: [[5, 3], [-5, -3], [0.625, 0.09375]] }
+        c2: { passesThrough: [[5, 3], [-5, -3], [0.625, 0.09375]] }
+        c3: { passesThrough: [[5, 3], [-5, -3], [0.625, 0.09375]] }
+        c4: { passesThrough: [[5, 3], [-5, -3], [0.625, 0.09375]] }
+        c5: { passesThrough: [[5, 3], [-5, -3], [0.625, 0.09375]] }
+        c6: { passesThrough: [[5, 3], [-5, -3], [0.625, 0.09375]] }
+```
+
+```yaml case
+principle: function.graph
+name: a function giving a pair is drawn in a graph as a parametrized curve, and a curve of a reference to it too
+doenetML: <graph><function name="f" variables="t">(t^2,t)</function><curve name="c">$f</curve></graph>
+expect:
+    shows: "[graph: curve, curve]"
+    renders:
+        f: { passesThrough: [[4, 2], [4, -2], [-1, null]] }
+        c: { passesThrough: [[4, 2], [4, -2], [-1, null]] }
+expectedFailures:
+    cells:
+        ref: "#5257"
+        reason: "drawn nowhere"
+        fails:
+            - "after the load: renders f: passesThrough"
+            - "after the load: renders c: passesThrough"
+```
+
+```yaml case
+name: a parametrized curve follows a value a reader enters
+doenetML: |
+    <mathInput name="mi" prefill="2"/>
+    <graph><curve name="c"><function variables="t">t$mi+1</function><function variables="t">t^3-$mi</function></curve></graph>
+expect:
+    renders: { c: { passesThrough: [[1, -2], [3, -1], [5, 6]] } }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-3"
+      expect:
+          renders: { c: { passesThrough: [[1, 3], [-2, 4], [4, 2]] } }
+```
+
+### curve.parametrized-range: `parMin` and `parMax` are the values a parametrized curve's variable runs between
+
+**Statement.** The variable runs from `parMin` to `parMax`, -10 and 10 when not written, whatever the
+bounds of the graph. Both are properties. An extend or a copy that writes either has it, and its source keeps its own.
+
+```yaml case
+principle: REFERENCES-1.5
+name: the range not written, written, and written over on an extend
+doenetML: |
+    <graph>
+      <curve name="a" variable="t">(t,t^2)</curve>
+      <curve name="b" parMin="-1" parMax="0.5"><function variables="t">5t^3</function><function variables="t">3t^5</function></curve>
+      <curve name="c" extend="$b" parMin="-2" parMax="0"/>
+    </graph>
+    <graph xMin="-100" xMax="100" yMin="-100" yMax="100"><curve name="d" variable="t">(t,t^2)</curve></graph>
+    <p name="p">$a.parMin $a.parMax; $b.parMin $b.parMax; $c.parMin $c.parMax; $d.parMin $d.parMax</p>
+expect:
+    renders:
+        b: { passesThrough: [[-5, -3], [0.625, 0.09375], [0.8, null], [-5.2, null]] }
+        c: { passesThrough: [[-5, -3], [-40, -96], [0, 0], [0.1, null]] }
+        d: { passesThrough: [[-10, 100], [9, 81], [11, null], [-11, null]] }
+    showsOf: [{ name: p, shows: "-10 10; -1 0.5; -2 0; -10 10" }]
+```
+
+## A point on a curve
+
+### curve.constraint-target: a point constrained to a curve is held on it
+
+**Statement.** A point constrained to a curve through points, or to a parametrized one, is at the curve's nearest point to where it is
+put, an end of it when that is the nearest. One constrained to a function's curve keeps its `x`, or with `flipFunction` its `y`, and
+takes the function's value there (function.constraint); past the function's domain it is at the
+curve's nearer end. With `nearestPointAsCurve`, on the curve or on the function in it, it is at the nearest point of the
+function's curve instead. `relativeToGraphScales` measures how near in the graph's scales, each axis by its
+width.
+
+```yaml case
+name: a function's curve holds the point at its x, or its y when flipped
+doenetML: |
+    <graph><curve name="c"><function variables="u">u^4-5u^2</function></curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>
+    <graph><curve name="d" flipFunction><function variables="u">u^4-5u^2</function></curve><point name="Q" x="5" y="3"><constrainTo>$d</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y) ($Q.x,$Q.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(3,36) (36,3)" }]
+steps:
+    - { do: drag, name: P, to: [1.5, -1.5], expect: { showsOf: [{ name: p, shows: "(1.5,-6.19) (36,3)" }] } }
+    - { do: drag, name: Q, to: [-1.5, 1.5], expect: { showsOf: [{ name: p, shows: "(1.5,-6.19) (-6.19,1.5)" }] } }
+    - { do: drag, name: Q, to: [-10, -0.1], expect: { showsOf: [{ name: p, shows: "(1.5,-6.19) (-0.0499,-0.1)" }] } }
+```
+
+```yaml case
+name: nearestPointAsCurve on the curve, or on its function, holds the point at the nearest point
+doenetML: |
+    <graph><curve name="c" nearestPointAsCurve><function variables="u">u^4-5u^2</function></curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>
+    <graph><curve name="d"><function variables="u" nearestPointAsCurve>u^4-5u^2</function></curve><point name="Q" x="3" y="5"><constrainTo>$d</constrainTo></point></graph>
+    <graph><curve name="e" flipFunction nearestPointAsCurve><function variables="u">u^4-5u^2</function></curve><point name="R" x="5" y="3"><constrainTo>$e</constrainTo></point></graph>
+    <graph><function name="f" variables="u" nearestPointAsCurve>u^4-5u^2</function><point name="S" x="3" y="5"><constrainTo>$f</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y) ($Q.x,$Q.y) ($R.x,$R.y) ($S.x,$S.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(2.42,5.02) (2.42,5.02) (5.02,2.42) (2.42,5.02)" }]
+steps:
+    - { do: drag, name: P, to: [1.5, -1.5], expect: { showsOf: [{ name: p, shows: "(2.16,-1.54) (2.42,5.02) (5.02,2.42) (2.42,5.02)" }] } }
+    - { do: drag, name: P, to: [-0.1, -10], expect: { showsOf: [{ name: p, shows: "(-1.56,-6.25) (2.42,5.02) (5.02,2.42) (2.42,5.02)" }] } }
+    - { do: drag, name: R, to: [-10, 0.1], expect: { showsOf: [{ name: p, shows: "(-1.56,-6.25) (2.42,5.02) (-6.25,1.56) (2.42,5.02)" }] } }
+    - { do: drag, name: R, to: [-3, 5], expect: { showsOf: [{ name: p, shows: "(-1.56,-6.25) (2.42,5.02) (-2.81,2.09) (2.42,5.02)" }] } }
+```
+
+```yaml case
+name: in the graph's scales, a function's curve still keeps the x, or the y, and stops at the ends of the domain
+doenetML: |
+    <graph yMin="-45" yMax="120" xMin="-1" xMax="5.5"><curve name="c"><function domain="[0,5]">4x</function></curve><point name="P" x="1.5" y="2"><constrainTo relativeToGraphScales>$c</constrainTo></point></graph>
+    <graph yMin="-45" yMax="120" xMin="-1" xMax="5.5"><curve name="d" flipFunction><function domain="[-20,100]">x/50+2</function></curve><point name="Q" x="2" y="10"><constrainTo relativeToGraphScales>$d</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y) ($Q.x,$Q.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(1.5,6) (2.2,10)" }]
+steps:
+    - { do: drag, name: P, to: [5.4, -30], expect: { showsOf: [{ name: p, shows: "(5,20) (2.2,10)" }] } }
+    - { do: drag, name: P, to: [-0.5, 90], expect: { showsOf: [{ name: p, shows: "(0,0) (2.2,10)" }] } }
+    - { do: drag, name: Q, to: [5, 90], expect: { showsOf: [{ name: p, shows: "(0,0) (3.8,90)" }] } }
+    - { do: drag, name: Q, to: [0, 115], expect: { showsOf: [{ name: p, shows: "(0,0) (4,100)" }] } }
+    - { do: drag, name: Q, to: [5, -40], expect: { showsOf: [{ name: p, shows: "(0,0) (1.6,-20)" }] } }
+```
+
+```yaml case
+name: the nearest point of a parametrized curve, and its end when the range a reader sets stops short
+doenetML: |
+    <p><mathInput name="lo" prefill="-2"/><mathInput name="hi" prefill="2"/></p>
+    <graph><curve name="c" parMin="$lo" parMax="$hi"><function variables="s">s^3</function><function variables="s">sin(2s)</function></curve><point name="P" x="7" y="1"><constrainTo>$c</constrainTo></point></graph>
+    <graph><curve name="d" parMin="$lo" parMax="$hi"><function variables="s">(s^3,sin(2s))</function></curve><point name="Q" x="7" y="1"><constrainTo>$d</constrainTo></point></graph>
+    <graph><function name="f" variables="s">(s^3,s)</function><point name="R" x="9" y="-1"><constrainTo>$f</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y) ($Q.x,$Q.y)</p><p name="r">($R.x,$R.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(6.76,-0.597) (6.76,-0.597)" }, { name: r, shows: "(8.76,2.06)" }]
+steps:
+    - { do: drag, name: P, to: [-10, 2], expect: { showsOf: [{ name: p, shows: "(-8,0.757) (6.76,-0.597)" }] } }
+    - do: typeMath
+      name: lo
+      value: "-1"
+      expect: { showsOf: [{ name: p, shows: "(-1,-0.909) (6.76,-0.597)" }] }
+    - do: typeMath
+      name: hi
+      value: "1"
+      expect: { showsOf: [{ name: p, shows: "(-1,-0.909) (1,0.909)" }] }
+expectedFailures:
+    cells:
+        ref: "#5258"
+        reason: "a constraint to a parametrized curve is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: r shows"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
+            - "after step 3 (typeMath): p shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
+```
+
+```yaml case
+name: in the graph's scales, the nearest point of an ellipse is the one a circle has there
+doenetML: |
+    <graph xMin="-110" xMax="110" yMin="-0.11" yMax="0.11"><curve name="c" variable="t">(100cos(t),0.1sin(t))</curve><point name="P" x="1" y="0.001"><constrainTo relativeToGraphScales>$c</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(70.71,0.0707)" }]
+steps:
+    - { do: drag, name: P, to: [-2, -0.001], expect: { showsOf: [{ name: p, shows: "(-89.44,-0.0447)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5258"
+        reason: "a constraint to a parametrized curve is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo relativeToGraphScales>$c</constrainTo>"'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo relativeToGraphScales>$c</constrainTo>"'
+```
+
+```yaml case
+name: the nearest point of a curve through points, on it, at its end, and past its end where it is extrapolated
+doenetML: |
+    <p><booleanInput name="on"/></p>
+    <graph><curve name="c" through="(-6,0) (0,0) (6,3)" splineTension="0" extrapolateForward="$on"/><point name="P" x="-3" y="4"><constrainTo>$c</constrainTo></point><point name="Q" x="-9" y="1"><constrainTo>$c</constrainTo></point></graph>
+    <graph><curve name="d" through="(0,0) (1,1)" extrapolateForward="$on"><bezierControls>(-0.2,-0.2) (-0.2,-0.2)</bezierControls></curve><point name="R" x="8" y="6"><constrainTo>$d</constrainTo></point></graph>
+    <p name="p">($P.x,$P.y) ($Q.x,$Q.y) ($R.x,$R.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(-3,0) (-6,0) (1,1)" }]
+steps:
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (1,1)" }] } }
+    - { do: setBoolean, name: on, value: true, expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (7,7)" }] } }
+    - { do: drag, name: R, to: [-3, 0.5], expect: { showsOf: [{ name: p, shows: "(4,2) (-6,0) (0,0)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5258"
+        reason: "a constraint to a curve through points is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
+            - "after step 1 (drag): p shows"
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
+            - "after step 2 (setBoolean): p shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
+            - "after step 3 (drag): p shows"
+            - 'after step 3 (drag): unexpected error cells-unsupported at "<constrainTo>$c</constrainTo>"'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "<constrainTo>$d</constrainTo>"'
+```
+
+```yaml case
+name: a curve written in the constraint, an extend with nearestPointAsCurve
+doenetML: |
+    <graph><curve name="c" flipFunction><function variables="u">u^4-5u^2</function></curve><point name="P" x="5" y="3"><constrainTo><curve extend="$c" nearestPointAsCurve/></constrainTo></point></graph>
+    <p name="p">($P.x,$P.y)</p>
+expect:
+    showsOf: [{ name: p, shows: "(5.02,2.42)" }]
+expectedFailures:
+    cells:
+        ref: "#5258"
+        reason: "a curve written in the constraint is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<constrainTo><curve extend=\"$c\" nearestPointAsCurve/></constrainTo>"'
+```
+
+## Label and style
+
+### curve.label: a curve's label
+
+**Statement.** A `<label>` in a curve is its label, beside the curve in a graph: a curve through
+points, a function's, whose formula it is no part of, or a parametrized one. `$c.label` is its text.
+
+```yaml case
+name: a label with math on a curve of each kind, following a value
+doenetML: |
+    <mathInput name="mi" prefill="-2"/>
+    <setup><number name="a">3</number><math name="b">5</math></setup>
+    <graph>
+      <curve name="s" through="(-1,2) (2,$mi)"><label>Hi <m>$mi</m></label></curve>
+      <curve name="f"><function>x^3-x</function><label>hello <m>x^3-x</m></label></curve>
+      <curve name="t">($b x^$a,$a x^$b)<label><math>($b t^$a,$a t^$b)</math></label></curve>
+    </graph>
+expect:
+    renders:
+        s: { label: 'Hi \(-2\)', labelHasLatex: true, passesThrough: [[2, -2]] }
+        f: { label: 'hello \(x^3-x\)', labelHasLatex: true, passesThrough: [[2, 6]] }
+        t: { label: '\(\left( 5 t^{3}, 3 t^{5} \right)\)', labelHasLatex: true, passesThrough: [[5, 3]] }
+steps:
+    - do: typeMath
+      name: mi
+      value: "4"
+      expect: { renders: { s: { label: 'Hi \(4\)', passesThrough: [[2, 4]] } } }
+```
+
+### curve.style-description: a curve's style in words
+
+**Statement.** `$c.styleDescription` is the curve's line width, line style and color in words, those of the usual width and a
+solid line left out, and `$c.styleDescriptionWithNoun` is the same with the noun, `curve`. The words
+follow the colors of the reader's theme.
+
+```yaml case
+name: the style in words, and with its noun
+doenetML: |
+    <setup><styleDefinition styleNumber="7" lineColor="#540907" lineColorWord="dark red" lineWidth="2" lineStyle="dashed"/></setup>
+    <graph><curve name="a" through="(0,0) (0,2) (2,0)"/><curve name="b" through="(2,2) (2,4) (4,2)" styleNumber="7"/><curve name="c" styleNumber="5">x^2</curve></graph>
+    <p name="p">$a.styleDescription; $b.styleDescriptionWithNoun; $c.styleDescriptionWithNoun</p>
+expect:
+    renders: { b: { style: { lineColor: "#540907", lineWidth: 2, lineStyle: dashed } } }
+    showsOf: [{ name: p, shows: "thick blue; dashed dark red curve; thin black curve" }]
+```
+
+## A curve through points
+
+### curve.through: a curve with `through` is one smooth curve through its points, in the order written
+
+**Statement.** `through` is a list of points: coordinates, references to points, or a repeat of points.
+The curve goes through each in turn, and follows them when one changes or their number does.
+`$c.throughPoints` are its points, `$c.throughPoints[2]` the second and `$c.throughPoints[2][1]` its
+first coordinate.
+
+```yaml case
+name: coordinates written with a value a reader enters are followed
+doenetML: |
+    <mathInput name="mi" prefill="-2"/>
+    <graph><curve name="c" through="(-1,2) (2,$mi) (2$mi,-4) (5,6)"/></graph>
+    <p name="p">$c.throughPoints</p><p name="q">$c.throughPoints[3], $c.throughPoints[3][1]</p>
+expect:
+    renders: { c: { kind: curve, passesThrough: [[-1, 2], [2, -2], [-4, -4], [5, 6]] } }
+    showsOf:
+        - { name: p, shows: "(-1, 2), (2, -2), (-4, -4), (5, 6)" }
+        - { name: q, shows: "(-4, -4), -4" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "4"
+      expect:
+          renders: { c: { passesThrough: [[-1, 2], [2, 4], [8, -4], [5, 6]] } }
+          showsOf:
+              - { name: p, shows: "(-1, 2), (2, 4), (8, -4), (5, 6)" }
+              - { name: q, shows: "(8, -4), 8" }
+```
+
+```yaml case
+name: a curve through points of the graph follows one dragged, and one a value moves
+doenetML: |
+    <mathInput name="mi" prefill="-2"/>
+    <graph>
+      <point name="A">(-1,2)</point><point name="B">(2,$mi)</point><point name="C">(2$mi,-4)</point><point name="D">(5,6)</point>
+      <curve name="c" through="$A $B $C $D"/>
+    </graph>
+expect:
+    renders: { c: { passesThrough: [[-1, 2], [2, -2], [-4, -4], [5, 6]] } }
+steps:
+    - do: typeMath
+      name: mi
+      value: "4"
+      expect:
+          renders: { c: { passesThrough: [[2, 4], [8, -4]] } }
+    - do: drag
+      name: B
+      to: [5, 7]
+      expect:
+          renders: { c: { passesThrough: [[-1, 2], [5, 7], [14, -4], [5, 6]] } }
+```
+
+```yaml case
+name: through a repeat of points, as many as a reader asks for
+doenetML: |
+    <p><mathInput name="n" prefill="3"/></p>
+    <repeatForSequence hide name="r" from="0" length="$n" valueName="x"><point>($x,2$x)</point></repeatForSequence>
+    <graph><curve name="c" through="$r"/></graph>
+    <p name="p">$c.throughPoints</p>
+expect:
+    renders: { c: { passesThrough: [[0, 0], [1, 2], [2, 4], [3, null]] } }
+    showsOf: [{ name: p, shows: "(0, 0), (1, 2), (2, 4)" }]
+steps:
+    - do: typeMath
+      name: n
+      value: "5"
+      expect:
+          renders: { c: { passesThrough: [[0, 0], [2, 4], [4, 8], [5, null]] } }
+          showsOf: [{ name: p, shows: "(0, 0), (1, 2), (2, 4), (3, 6), (4, 8)" }]
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          renders: { c: { passesThrough: [[0, 0], [1, 2], [2, null]] } }
+          showsOf: [{ name: p, shows: "(0, 0), (1, 2)" }]
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          renders: { c: { passesThrough: [[0, null], [1, null]] } }
+          showsOf: [{ name: p, shows: "" }]
+expectedFailures:
+    cells:
+        ref: "#5262"
+        reason: "the curve is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders c: it"
+            - 'after the load: unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): renders c: it"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): renders c: it"
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): renders c: it"
+            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
+```
+
+### curve.through-not-numbers: a curve isn't drawn while a coordinate of one of its points isn't a number
+
+**Statement.** Nothing of the curve is drawn while any of its points has a coordinate with no real
+value, and it is drawn once they all have one. Its points keep their math. A control point given for one of its other points
+(curve.controls) is that point plus its vector as before; one whose point has no value is no number, never the
+vector alone. Where the controls are the spline's own, none is a number while a neighbor isn't.
+
+```yaml case
+principle: VALUES-1.2
+name: a curve through a letter, or a point with no real coordinate, isn't drawn, and the rest is
+doenetML: |
+    <mathInput name="mi" prefill="b"/>
+    <graph>
+      <curve name="a" through="A"/>
+      <curve name="b" through="(1,2) (a,b) (5,6)"><bezierControls>(1,1) (1,1) (1,1)</bezierControls></curve>
+      <curve name="c" through="(1,2) (sqrt(-4),3) (5,6)"><bezierControls>(1,1) (1,1) (1,1)</bezierControls></curve>
+      <curve name="d" through="(0,0) (1,$mi) (2,3)"/>
+      <point name="P">(3,3)</point>
+    </graph>
+    <p name="pb">$b.controlPoints</p><p name="pc">$c.controlPoints</p><p name="pd">$d.controlVectors</p><p name="q">$b.throughPoints</p>
+expect:
+    renders:
+        a: { passesThrough: [[0, null]] }
+        b: { passesThrough: [[1, null], [3, null], [5, null]] }
+        c: { passesThrough: [[1, null], [3, null], [5, null]] }
+        d: { passesThrough: [[0, null], [1, null], [2, null]] }
+        P: { coords: [3, 3] }
+    showsOf:
+        - { name: pb, shows: "(2, 3), (0, 1), (NaN, NaN), (NaN, NaN), (6, 7), (4, 5)" }
+        - { name: pc, shows: "(2, 3), (0, 1), (NaN, 4), (NaN, 2), (6, 7), (4, 5)" }
+        - { name: pd, shows: "(NaN, NaN), (NaN, NaN), (NaN, NaN), (NaN, NaN), (NaN, NaN), (NaN, NaN)" }
+        - { name: q, shows: "(1, 2), (a, b), (5, 6)" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          renders: { d: { passesThrough: [[0, 0], [1, 1], [2, 3]] } }
+```
+
+### curve.spline: `splineTension` and `splineForm` shape a curve between its points
+
+**Statement.** The curve's direction at a point comes from the points before and after it.
+`splineTension`, from 0 to 1 and 0.8 when not written, says how far it bends: with 0 the curve is a straight segment from each point to the next. A number outside is held to
+the nearer of 0 and 1. `splineForm` says how the neighbors are weighed: `centripetal`, when not written, or `uniform`. Both are
+properties. The length and direction of its bend at each point are its control vectors,
+`$c.controlVectors` (curve.controls).
+
+```yaml case
+name: the default is centripetal with tension 0.8, tension 0 gives segments, and one past 1 is 1
+doenetML: |
+    <graph>
+      <curve name="a" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)"/>
+      <curve name="b" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineForm="centripetal" splineTension="0.8"/>
+      <curve name="c" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineForm="uniform"/>
+      <curve name="d" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineTension="0"/>
+      <curve name="e" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineTension="7"/>
+      <curve name="f" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineTension="1"/>
+    </graph>
+    <p name="pa">$a.splineForm $a.splineTension: $a.controlVectors[2][1]</p><p name="pb">$b.splineForm $b.splineTension: $b.controlVectors[2][1]</p><p name="pc">$c.splineForm $c.splineTension: $c.controlVectors[2][1]</p>
+    <p name="pd">$d.splineTension: $d.controlVectors[2][1]</p><p name="pe">$e.splineTension: $e.controlVectors[2][1]</p><p name="pf">$f.splineTension: $f.controlVectors[2][1]</p>
+expect:
+    renders:
+        a: { passesThrough: [[-3, 1], [-2.5, 3.5], [2, 5], [2.5, 1]] }
+        c: { passesThrough: [[-3, 1], [-2.5, 3.5], [2, 5], [2.5, 1]] }
+        d: { passesThrough: [[-3, 1], [-2.75, 2.25], [-2.5, 3.5], [-1, 4], [2, 5], [2.25, 3], [2.5, 1]] }
+    showsOf:
+        - { name: pa, shows: "centripetal 0.8: (-0.524, -0.594)" }
+        - { name: pb, shows: "centripetal 0.8: (-0.524, -0.594)" }
+        - { name: pc, shows: "uniform 0.8: (-1.33, -1.07)" }
+        - { name: pd, shows: "0: (0, 0)" }
+        - { name: pe, shows: "1: (-0.656, -0.743)" }
+        - { name: pf, shows: "1: (-0.656, -0.743)" }
+```
+
+```yaml case
+name: a form and a tension a reader enters are followed, and a blank is as if not written
+doenetML: |
+    <p><textInput name="form"/><mathInput name="t" prefill="0.8"/></p>
+    <graph><curve name="c" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineForm="$form" splineTension="$t"/></graph>
+    <p name="p">$c.splineForm $c.splineTension</p><p name="q">$c.controlVectors[2][1]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "centripetal 0.8" }
+        - { name: q, shows: "(-0.524, -0.594)" }
+    diagnostics:
+        - { level: info, marks: 'splineForm="$form"' }
+steps:
+    - do: typeText
+      name: form
+      value: uniform
+      expect:
+          showsOf:
+              - { name: p, shows: "uniform 0.8" }
+              - { name: q, shows: "(-1.33, -1.07)" }
+    - do: typeMath
+      name: t
+      value: "1"
+      expect:
+          showsOf:
+              - { name: p, shows: "uniform 1" }
+              - { name: q, shows: "(-1.67, -1.33)" }
+    - do: typeText
+      name: form
+      value: ""
+      expect:
+          showsOf:
+              - { name: p, shows: "centripetal 1" }
+              - { name: q, shows: "(-0.656, -0.743)" }
+expectedFailures:
+    js:
+        ref: "#3072, #3949"
+        reason: "the info is at the whole tag, and stays once the form is one it takes"
+        fails:
+            - 'after the load: no info at "splineForm=\"$form\""'
+            - 'after the load: unexpected info doenet-i0048 at "<curve name=\"c\" through=\"(-3,1) (-2.5,3.5) (2,5) (2.5,1)\" splineForm=\"$form\" splineTension=\"$t\"/>"'
+            - 'after step 1 (typeText): no info at "splineForm=\"$form\""'
+            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<curve name=\"c\" through=\"(-3,1) (-2.5,3.5) (2,5) (2.5,1)\" splineForm=\"$form\" splineTension=\"$t\"/>"'
+            - 'after step 2 (typeMath): no info at "splineForm=\"$form\""'
+            - 'after step 2 (typeMath): unexpected info doenet-i0048 at "<curve name=\"c\" through=\"(-3,1) (-2.5,3.5) (2,5) (2.5,1)\" splineForm=\"$form\" splineTension=\"$t\"/>"'
+            - 'after step 3 (typeText): no info at "splineForm=\"$form\""'
+            - 'after step 3 (typeText): unexpected info doenet-i0048 at "<curve name=\"c\" through=\"(-3,1) (-2.5,3.5) (2,5) (2.5,1)\" splineForm=\"$form\" splineTension=\"$t\"/>"'
+    cells:
+        ref: "#3010"
+        reason: "splineForm written as a reference is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no info at "splineForm=\"$form\""'
+            - 'after the load: unexpected error doenet-e0090 at "splineForm=\"$form\""'
+            - "after step 1 (typeText): p shows"
+            - "after step 1 (typeText): q shows"
+            - 'after step 1 (typeText): no info at "splineForm=\"$form\""'
+            - 'after step 1 (typeText): unexpected error doenet-e0090 at "splineForm=\"$form\""'
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): q shows"
+            - 'after step 2 (typeMath): no info at "splineForm=\"$form\""'
+            - 'after step 2 (typeMath): unexpected error doenet-e0090 at "splineForm=\"$form\""'
+            - "after step 3 (typeText): p shows"
+            - "after step 3 (typeText): q shows"
+            - 'after step 3 (typeText): no info at "splineForm=\"$form\""'
+            - 'after step 3 (typeText): unexpected error doenet-e0090 at "splineForm=\"$form\""'
+```
+
+### curve.extrapolate: `extrapolateBackward` and `extrapolateForward` draw a curve on past its ends
+
+**Statement.** With `extrapolateForward` a curve through points goes on past its last point, and with
+`extrapolateBackward` before its first, as far as the edge of its graph. It leaves the end point in the
+direction the curve has there: along a line where the curve doesn't bend there, else along a parabola that opens up or down, or to a side.
+`$c.extrapolateForwardMode` and `$c.extrapolateBackwardMode` say which: `line`, `parabolaVertical` or
+`parabolaHorizontal`, and nothing where the curve isn't extrapolated.
+
+```yaml case
+name: a curve stops at its ends, or goes on past either
+doenetML: |
+    <p><booleanInput name="back"/><booleanInput name="on"/></p>
+    <graph><curve name="c" through="(-7,-4) (-4,3) (4,3) (7,-4)" extrapolateBackward="$back" extrapolateForward="$on"/></graph>
+    <p name="p">$c.extrapolateBackward $c.extrapolateForward</p>
+expect:
+    renders: { c: { passesThrough: [[-7, -4], [7, -4], [-7.5, null], [7.5, null]] } }
+    showsOf: [{ name: p, shows: "false false" }]
+steps:
+    - do: setBoolean
+      name: on
+      value: true
+      expect:
+          renders: { c: { passesThrough: [[-7, -4], [7, -4], [-7.5, null], [8, -5.68]] } }
+          showsOf: [{ name: p, shows: "false true" }]
+    - do: setBoolean
+      name: back
+      value: true
+      expect:
+          renders: { c: { passesThrough: [[-7, -4], [7, -4], [-8, -5.68], [8, -5.68]] } }
+          showsOf: [{ name: p, shows: "true true" }]
+```
+
+```yaml case
+name: the modes follow the bend at each end, a line, or a parabola opening up or down or to a side
+doenetML: |
+    <graph>
+      <curve name="a" through="(1,2) (3,4) (-5,6)"><bezierControls>(1,0) (-1,0) (0,-1)</bezierControls></curve>
+      <curve name="b" through="(1,2) (3,4) (-5,6)" extrapolateBackward extrapolateForward><bezierControls>(1,0) (-1,0) (0,-1)</bezierControls></curve>
+      <curve name="c" through="(1,2) (3,4) (-5,6)" extrapolateBackward extrapolateForward><bezierControls>(1,-1) (-1,0) (1,-1)</bezierControls></curve>
+      <curve name="d" through="(1,2) (-1,4) (-5,6)" extrapolateBackward extrapolateForward><bezierControls>(1,-1) (-1,0) (-1,-1)</bezierControls></curve>
+    </graph>
+    <p name="p">[$a.extrapolateBackwardMode] [$a.extrapolateForwardMode]</p><p name="q">$b.extrapolateBackwardMode $b.extrapolateForwardMode</p>
+    <p name="r">$c.extrapolateBackwardMode $c.extrapolateForwardMode</p><p name="s">$d.extrapolateBackwardMode $d.extrapolateForwardMode</p>
+expect:
+    renders: { b: { passesThrough: [[5, 2], [9, 2], [-5, 8]] } }
+    showsOf:
+        - { name: p, shows: "[] []" }
+        - { name: q, shows: "line line" }
+        - { name: r, shows: "parabolaHorizontal parabolaVertical" }
+        - { name: s, shows: "parabolaVertical parabolaHorizontal" }
+```
+
+```yaml case
+name: an extrapolation reaches the edge of its graph, however small the curve's bend at its end
+doenetML: |
+    <graph name="g" xMin="-1000" xMax="1000" yMin="-1000" yMax="1000">
+      <curve name="a" through="(0,0) (1,1)" extrapolateBackward extrapolateForward><bezierControls>(-0.01,-0.01) (-0.01,-0.01)</bezierControls></curve>
+      <curve name="b" through="(0,0) (1,1)" extrapolateBackward extrapolateForward><bezierControls>(-0.01,0) (0,-0.01)</bezierControls></curve>
+      <curve name="c" through="(0,0) (1,1)" extrapolateForward><bezierControls>(-0.01,-0.01) (-0.01,-0.012)</bezierControls></curve>
+    </graph>
+expect:
+    renders:
+        a: { passesThrough: [[999, 999], [500, 500], [-999, -999]] }
+        b: { passesThrough: [[1, 999], [-999, 0]] }
+        c: { passesThrough: [[1, 999], [300, null]] }
+```
+
+```yaml case
+name: a mode follows a drag of the control at that end, or of the next point
+doenetML: |
+    <p><booleanInput name="b"/><booleanInput name="f"/></p>
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)" extrapolateBackward="$b" extrapolateForward="$f"><bezierControls>(1,0) (-1,0) (0,-1)</bezierControls></curve></graph>
+    <p name="p">[$c.extrapolateBackwardMode] [$c.extrapolateForwardMode]</p>
+expect:
+    showsOf: [{ name: p, shows: "[] []" }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[line] []" }] } }
+    - { do: drag, name: c, part: [1, 1], to: [1, -1], expect: { showsOf: [{ name: p, shows: "[parabolaHorizontal] []" }] } }
+    - { do: drag, name: c, part: 2, to: [-1, 4], expect: { showsOf: [{ name: p, shows: "[parabolaVertical] []" }] } }
+    - { do: setBoolean, name: f, value: true, expect: { showsOf: [{ name: p, shows: "[parabolaVertical] [line]" }] } }
+    - { do: drag, name: c, part: [3, 1], to: [1, -1], expect: { showsOf: [{ name: p, shows: "[parabolaVertical] [parabolaVertical]" }] } }
+    - { do: drag, name: c, part: [3, 1], to: [-1, -1], expect: { showsOf: [{ name: p, shows: "[parabolaVertical] [parabolaHorizontal]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5264"
+        reason: "the controls dragged are lost by a reload"
+        fails:
+            - "after a save and reload:"
+```
+
+### curve.drag-point: a reader drags a curve by its points, and what each is written with moves
+
+**Statement.** A curve through points has a handle on each, which a reader drags alone. The point goes
+where what it is written with lets it: coordinates written as numbers change, a point it references
+moves, held by that point's constraints, and one computed from another point moves that one
+(INTERACTION-1.2). An extend of the curve is the same curve, so dragging either moves both. The other
+points stay. With `draggable="false"`, `fixed` or `fixLocation` no point of it is dragged.
+
+```yaml case
+principle: [INTERACTION-1.2, REFERENCES-1.5]
+name: each point is dragged alone, on the curve or on an extend, and kept through a reload
+doenetML: |
+    <graph><curve name="a" through="(1,2) (3,4) (-5,6) (2,1)"/></graph>
+    <graph name="g"><curve name="b" extend="$a"/></graph>
+    <graph name="h" extend="$g"/>
+expect:
+    renders: { a: { passesThrough: [[1, 2], [3, 4]] }, h.b: { passesThrough: [[1, 2], [3, 4]] } }
+steps:
+    - do: drag
+      name: a
+      part: 1
+      to: [2, -3]
+      expect:
+          references:
+              - { ref: "$a.throughPoints[1]", value: "(2,-3)" }
+              - { ref: "$b.throughPoints[1]", value: "(2,-3)" }
+              - { ref: "$b.throughPoints[2]", value: "(3,4)" }
+          renders: { a: { passesThrough: [[2, -3], [3, 4], [-5, 6], [2, 1]] }, h.b: { passesThrough: [[2, -3]] } }
+    - do: drag
+      name: h.b
+      part: 3
+      to: [-7, 0]
+      expect:
+          references:
+              - { ref: "$a.throughPoints[1]", value: "(2,-3)" }
+              - { ref: "$a.throughPoints[3]", value: "(-7,0)" }
+              - { ref: "$b.throughPoints[4]", value: "(2,1)" }
+          renders: { a: { passesThrough: [[2, -3], [3, 4], [-7, 0], [2, 1]] }, b: { passesThrough: [[-7, 0]] } }
+    - do: reload
+      expect:
+          references:
+              - { ref: "$a.throughPoints[1]", value: "(2,-3)" }
+              - { ref: "$a.throughPoints[3]", value: "(-7,0)" }
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: dragged through points held on a grid, the points move and stay on the grid
+doenetML: |
+    <graph>
+      <point name="P" x="1" y="2"><constrainToGrid/></point><point name="Q" x="3" y="4"><constrainToGrid/></point>
+      <curve name="a" through="$P $Q (5,0)"/>
+    </graph>
+    <graph><curve name="b" extend="$a"/></graph>
+expect:
+    renders: { a: { passesThrough: [[1, 2], [3, 4], [5, 0]] } }
+steps:
+    - do: drag
+      name: a
+      part: 2
+      to: [1.1, 8.7]
+      expect:
+          references: [{ ref: $Q.x, value: 1 }, { ref: $Q.y, value: 9 }, { ref: $P.x, value: 1 }, { ref: $P.y, value: 2 }]
+          renders: { a: { passesThrough: [[1, 9]] }, b: { passesThrough: [[1, 9]] } }
+    - do: drag
+      name: b
+      part: 1
+      to: [-7.4, 1.6]
+      expect:
+          references: [{ ref: $P.x, value: -7 }, { ref: $P.y, value: 2 }]
+          renders: { a: { passesThrough: [[-7, 2], [1, 9]] } }
+    - do: drag
+      name: P
+      to: [-3.2, 4.9]
+      expect:
+          renders: { a: { passesThrough: [[-3, 5], [1, 9]] }, b: { passesThrough: [[-3, 5]] } }
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a curve through another's points, some with their coordinates swapped, moves with it both ways
+doenetML: |
+    <graph><curve name="a" through="(-9,6) (-3,7) (4,0) (8,5)"/></graph>
+    <graph><curve name="b" through="$a.throughPoints[1] ($a.throughPoints[2][2],$a.throughPoints[2][1]) $a.throughPoints[3] ($a.throughPoints[4][2],$a.throughPoints[4][1])"/></graph>
+    <p name="pa">$a.throughPoints</p><p name="pb">$b.throughPoints</p>
+expect:
+    renders: { b: { passesThrough: [[-9, 6], [7, -3], [4, 0], [5, 8]] } }
+    showsOf: [{ name: pb, shows: "(-9, 6), (7, -3), (4, 0), (5, 8)" }]
+steps:
+    - do: drag
+      name: a
+      part: 2
+      to: [1, -3]
+      expect:
+          showsOf:
+              - { name: pa, shows: "(-9, 6), (1, -3), (4, 0), (8, 5)" }
+              - { name: pb, shows: "(-9, 6), (-3, 1), (4, 0), (5, 8)" }
+    - do: drag
+      name: b
+      part: 3
+      to: [-8, 1]
+      expect:
+          showsOf:
+              - { name: pa, shows: "(-9, 6), (1, -3), (-8, 1), (8, 5)" }
+              - { name: pb, shows: "(-9, 6), (-3, 1), (-8, 1), (5, 8)" }
+    - do: drag
+      name: b
+      part: 4
+      to: [6, -7]
+      expect:
+          showsOf:
+              - { name: pa, shows: "(-9, 6), (1, -3), (-8, 1), (-7, 6)" }
+              - { name: pb, shows: "(-9, 6), (-3, 1), (-8, 1), (6, -7)" }
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: through a point and its mirror image, points at their coordinates move the curve and each other
+doenetML: |
+    <setup><point name="P">(1,2)</point></setup>
+    <graph>
+      <curve name="c" through="$P ($P.y,$P.x)"/>
+      <point name="A" x="$c.throughPoints[1][1]" y="3"/><point name="B" x="$c.throughPoints[2][1]" y="4"/>
+      <point name="C" x="3" y="$c.throughPoints[1][2]"/><point name="D" x="4" y="$c.throughPoints[2][2]"/>
+    </graph>
+    <p name="p">$c.throughPoints</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2), (2, 1)" }]
+    renders: { A: { coords: [1, 3] }, B: { coords: [2, 4] }, C: { coords: [3, 2] }, D: { coords: [4, 1] } }
+steps:
+    - do: drag
+      name: A
+      to: [3, 3]
+      expect:
+          showsOf: [{ name: p, shows: "(3, 2), (2, 3)" }]
+          renders: { D: { coords: [4, 3] } }
+    - do: drag
+      name: B
+      to: [4, 4]
+      expect:
+          showsOf: [{ name: p, shows: "(3, 4), (4, 3)" }]
+          renders: { C: { coords: [3, 4] } }
+    - do: drag
+      name: C
+      to: [3, -6]
+      expect:
+          showsOf: [{ name: p, shows: "(3, -6), (-6, 3)" }]
+          renders: { B: { coords: [-6, 4] } }
+    - do: drag
+      name: D
+      to: [4, -8]
+      expect:
+          showsOf: [{ name: p, shows: "(-8, -6), (-6, -8)" }]
+          renders: { A: { coords: [-8, 3] } }
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: points computed from others of the same curve move with them, and dragging one moves what it is computed from
+doenetML: |
+    <graph><curve name="a" through="($a.throughPoints[3][1]+1,$a.throughPoints[3][2]+1) (1,2) ($a.throughPoints[4][1]+1,$a.throughPoints[4][2]+1) (3,1)"/></graph>
+    <graph><curve name="b" extend="$a"/></graph>
+    <p name="p">$a.throughPoints</p>
+expect:
+    showsOf: [{ name: p, shows: "(5, 3), (1, 2), (4, 2), (3, 1)" }]
+    renders: { b: { passesThrough: [[5, 3], [1, 2], [4, 2], [3, 1]] } }
+steps:
+    - do: drag
+      name: a
+      part: 4
+      to: [6, -1]
+      expect: { showsOf: [{ name: p, shows: "(8, 1), (1, 2), (7, 0), (6, -1)" }] }
+    - do: drag
+      name: b
+      part: 1
+      to: [0, 0]
+      expect: { showsOf: [{ name: p, shows: "(0, 0), (1, 2), (-1, -1), (-2, -2)" }] }
+    - do: drag
+      name: a
+      part: 3
+      to: [4, 5]
+      expect: { showsOf: [{ name: p, shows: "(5, 6), (1, 2), (4, 5), (3, 4)" }] }
+    - do: drag
+      name: a
+      part: 2
+      to: [-4, 7]
+      expect: { showsOf: [{ name: p, shows: "(5, 6), (-4, 7), (4, 5), (3, 4)" }] }
+```
+
+```yaml case
+principle: [INTERACTION-1.2, NAMES-1.7]
+name: a point that is another whole point of the same curve, before or after it, is dragged as one with it
+doenetML: |
+    <graph><curve name="a" through="$a.throughPoints[3] (3,4) (1,2) $a.throughPoints[2] ($a.throughPoints[1][1]+1,2)"/></graph>
+    <p name="p">$a.throughPoints</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2), (3, 4), (1, 2), (3, 4), (2, 2)" }]
+steps:
+    - do: drag
+      name: a
+      part: 1
+      to: [5, 0]
+      expect: { showsOf: [{ name: p, shows: "(5, 0), (3, 4), (5, 0), (3, 4), (6, 2)" }] }
+    - do: drag
+      name: a
+      part: 4
+      to: [-2, 7]
+      expect: { showsOf: [{ name: p, shows: "(5, 0), (-2, 7), (5, 0), (-2, 7), (6, 2)" }] }
+    - do: drag
+      name: a
+      part: 5
+      to: [0, 9]
+      expect: { showsOf: [{ name: p, shows: "(-1, 0), (-2, 7), (-1, 0), (-2, 7), (0, 9)" }] }
+expectedFailures:
+    js:
+        ref: "#479"
+        reason: "an error, read as a cycle"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0005 at "$a.throughPoints[3]"'
+            - "after step 1 (drag): Error: a <_error> has no part"
+```
+
+```yaml case
+principle: INTERACTION-1.5
+name: a curve that is fixed, or not draggable, has no handles, and a drag of a point leaves it
+doenetML: |
+    <graph>
+      <curve name="a" through="(1,2) (3,4)" fixed><bezierControls>(1,1) (1,1)</bezierControls></curve>
+      <curve name="b" through="(1,2) (3,4)" draggable="false"><bezierControls>(1,1) (1,1)</bezierControls></curve>
+      <curve name="c" through="(1,2) (3,4)" fixLocation><bezierControls>(1,1) (1,1)</bezierControls></curve>
+      <curve name="free" through="(1,2) (3,4)"><bezierControls>(1,1) (1,1)</bezierControls></curve>
+    </graph>
+    <p name="p">$a.throughPoints, $b.throughPoints, $c.throughPoints, $free.throughPoints</p>
+expect:
+    renders: { a: { handles: [none, none] }, b: { handles: [none, none] }, c: { handles: [none, none] }, free: { handles: [next, previous] } }
+    showsOf: [{ name: p, shows: "(1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4)" }]
+steps:
+    - { do: drag, name: a, part: 1, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4)" }] } }
+    - { do: drag, name: b, part: 1, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4)" }] } }
+    - { do: drag, name: c, part: 1, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4)" }] } }
+    - { do: drag, name: free, part: 1, to: [0, 0], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (1, 2), (3, 4), (1, 2), (3, 4), (0, 0), (3, 4)" }] } }
+```
+
+### curve.critical-points: where a curve turns, and where its bend changes side, are its properties
+
+**Statement.** `$c.xCriticalPoints` are the points of a curve through points where its tangent is vertical, `$c.yCriticalPoints` those where it is horizontal, and
+`$c.curvatureChangePoints` those where it changes from bending one way to bending the other, each in the order
+along the curve. `numXCriticalPoints`, `numYCriticalPoints` and `numCurvatureChangePoints` are how many
+there are. An index picks one, and a second index its coordinate; one a reader sets past the last names nothing, a
+blank.
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: the critical points of a curve whose controls are level or upright, and an index a reader sets
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <graph><curve name="c" through="(1,2) (3,4) (-2,6) (-4,7) (2,9) (6,5)"><bezierControls>(-1,0) (0,-1) (1,0) (0,-1) (-1,0) (-1,0)</bezierControls></curve></graph>
+    <p name="x">$c.numXCriticalPoints: $c.xCriticalPoints</p><p name="y">$c.numYCriticalPoints: $c.yCriticalPoints</p><p name="k">$c.numCurvatureChangePoints: $c.curvatureChangePoints</p>
+    <p name="i">$c.throughPoints[$n]; $c.xCriticalPoints[$n]; $c.yCriticalPoints[$n]; $c.curvatureChangePoints[$n]</p>
+    <p name="j">$c.throughPoints[1][$n]; $c.xCriticalPoints[1][$n]; $c.yCriticalPoints[1][$n]; $c.curvatureChangePoints[1][$n]</p>
+expect:
+    showsOf:
+        - { name: x, shows: "2: (3, 4), (-4, 7)" }
+        - { name: y, shows: "4: (1, 2), (-2, 6), (2, 9), (6, 5)" }
+        - { name: k, shows: "2: (-2, 6), (4, 7)" }
+        - { name: i, shows: "(3, 4); (-4, 7); (-2, 6); (4, 7)" }
+        - { name: j, shows: "2; 4; 2; 6" }
+    diagnostics:
+        - { level: info, marks: "$c.throughPoints[$n]" }
+        - { level: info, marks: "$c.xCriticalPoints[$n]" }
+        - { level: info, marks: "$c.yCriticalPoints[$n]" }
+        - { level: info, marks: "$c.curvatureChangePoints[$n]" }
+        - { level: info, marks: "$c.throughPoints[1][$n]" }
+        - { level: info, marks: "$c.xCriticalPoints[1][$n]" }
+        - { level: info, marks: "$c.yCriticalPoints[1][$n]" }
+        - { level: info, marks: "$c.curvatureChangePoints[1][$n]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          showsOf:
+              - { name: i, shows: "(1, 2); (3, 4); (1, 2); (-2, 6)" }
+              - { name: j, shows: "1; 3; 1; -2" }
+    - do: typeMath
+      name: n
+      value: ""
+      expect:
+          showsOf:
+              - { name: i, shows: "＿; ＿; ＿; ＿" }
+              - { name: j, shows: "＿; ＿; ＿; ＿" }
+    - do: typeMath
+      name: n
+      value: "4"
+      expect:
+          showsOf:
+              - { name: i, shows: "(-4, 7); ＿; (6, 5); ＿" }
+              - { name: j, shows: "＿; ＿; ＿; ＿" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info while the index names an entry"
+        fails:
+            - 'after the load: no info at "$c.throughPoints[$n]"'
+            - 'after the load: no info at "$c.xCriticalPoints[$n]"'
+            - 'after the load: no info at "$c.yCriticalPoints[$n]"'
+            - 'after the load: no info at "$c.curvatureChangePoints[$n]"'
+            - 'after the load: no info at "$c.throughPoints[1][$n]"'
+            - 'after the load: no info at "$c.xCriticalPoints[1][$n]"'
+            - 'after the load: no info at "$c.yCriticalPoints[1][$n]"'
+            - 'after the load: no info at "$c.curvatureChangePoints[1][$n]"'
+            - 'after step 1 (typeMath): no info at "$c.throughPoints[$n]"'
+            - 'after step 1 (typeMath): no info at "$c.xCriticalPoints[$n]"'
+            - 'after step 1 (typeMath): no info at "$c.yCriticalPoints[$n]"'
+            - 'after step 1 (typeMath): no info at "$c.curvatureChangePoints[$n]"'
+            - 'after step 1 (typeMath): no info at "$c.throughPoints[1][$n]"'
+            - 'after step 1 (typeMath): no info at "$c.xCriticalPoints[1][$n]"'
+            - 'after step 1 (typeMath): no info at "$c.yCriticalPoints[1][$n]"'
+            - 'after step 1 (typeMath): no info at "$c.curvatureChangePoints[1][$n]"'
+```
+
+## Controls
+
+### curve.controls: `<bezierControls>` gives a curve's control vectors, one point's after another
+
+**Statement.** A curve bends at each of its points toward two control points, one on the side of the
+previous point and one on the side of the next, each the point plus a control vector. `<bezierControls>` in a
+curve through points gives them: a list of vectors, one for each point in order, each written in it or in
+a `<controlVectors>` of its own. A point's vector is its control vector toward the previous point, and the
+one toward the next is its opposite. `$c.controlVectors[2][1]` is the second point's vector toward the
+first, `$c.controlVectors[2][2]` the one toward the third, and `$c.controlPoints` are the control points
+the same way (curve.control-points). `pointNumber` on a `<controlVectors>` names its point, and one written after it with no
+`pointNumber` is for the point after that one. A point given none keeps the curve's own (curve.spline).
+
+```yaml case
+name: vectors in order, in a `<controlVectors>` each, by point number, and one left out
+doenetML: |
+    <graph>
+      <curve name="a" through="(1,2) (3,4) (-5,6) (2,1)"/>
+      <curve name="b" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls/></curve>
+      <curve name="c" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls>(3,1) (-1,5) (5,3) (0,0)</bezierControls></curve>
+      <curve name="d" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls><controlVectors>(3,1)</controlVectors><controlVectors pointNumber="3">(5,3)</controlVectors><controlVectors>(0,0)</controlVectors><controlVectors pointNumber="2">(-1,5)</controlVectors></bezierControls></curve>
+      <curve name="e" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls><controlVectors>(3,1)</controlVectors><controlVectors pointNumber="3">(5,3)</controlVectors><controlVectors>(0,0)</controlVectors></bezierControls></curve>
+    </graph>
+    <p name="pa">$a.controlVectors</p><p name="pb">$b.controlVectors</p><p name="pc">$c.controlVectors</p><p name="pd">$d.controlVectors</p><p name="pe">$e.controlVectors</p><p name="q">$c.controlPoints</p>
+expect:
+    showsOf:
+        - { name: pa, shows: "(-0.533, -0.533), (0.533, 0.533), (0.163, -0.59), (-0.163, 0.59), (0.176, 0.38), (-0.176, -0.38), (-1.87, 1.33), (1.87, -1.33)" }
+        - { name: pb, shows: "(-0.533, -0.533), (0.533, 0.533), (0.163, -0.59), (-0.163, 0.59), (0.176, 0.38), (-0.176, -0.38), (-1.87, 1.33), (1.87, -1.33)" }
+        - { name: pc, shows: "(3, 1), (-3, -1), (-1, 5), (1, -5), (5, 3), (-5, -3), (0, 0), (0, 0)" }
+        - { name: pd, shows: "(3, 1), (-3, -1), (-1, 5), (1, -5), (5, 3), (-5, -3), (0, 0), (0, 0)" }
+        - { name: pe, shows: "(3, 1), (-3, -1), (0.163, -0.59), (-0.163, 0.59), (5, 3), (-5, -3), (0, 0), (0, 0)" }
+        - { name: q, shows: "(4, 3), (-2, 1), (2, 9), (4, -1), (0, 9), (-10, 3), (2, 1), (2, 1)" }
+```
+
+```yaml case
+name: a control vector written as a `<vector>` is one written as coordinates
+doenetML: |
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors><vector>(3,1)</vector></controlVectors><controlVectors>(-1,5)</controlVectors><controlVectors direction="both"><vector>(5,3)</vector><vector>(7,-1)</vector></controlVectors></bezierControls></curve></graph>
+    <p name="p">$c.controlVectors</p>
+expect:
+    showsOf: [{ name: p, shows: "(3, 1), (-3, -1), (-1, 5), (1, -5), (5, 3), (7, -1)" }]
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.1
+name: a control for a point the curve doesn't have, and a vector a `<controlVectors>` doesn't use, are ignored with a warning
+doenetML: |
+    <graph>
+      <curve name="a" through="(1,2) (3,4)"><bezierControls>(1,1) (2,2) (3,3)</bezierControls></curve>
+      <curve name="b" through="(1,2) (3,4)"><bezierControls><controlVectors pointNumber="7">(1,1)</controlVectors></bezierControls></curve>
+      <curve name="c" through="(1,2) (3,4)"><bezierControls><controlVectors>(1,1) (2,2)</controlVectors></bezierControls></curve>
+    </graph>
+    <p name="p">$a.controlVectors</p><p name="q">$b.controlVectors</p><p name="r">$c.controlVectors[1][1]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 1), (-1, -1), (2, 2), (-2, -2)" }
+        - { name: q, shows: "(-0.533, -0.533), (0.533, 0.533), (-0.533, -0.533), (0.533, 0.533)" }
+        - { name: r, shows: "(1, 1)" }
+    diagnostics:
+        - { level: warning, marks: "(3,3)" }
+        - { level: warning, marks: 'pointNumber="7"' }
+        - { level: warning, marks: "(2,2)" }
+expectedFailures:
+    js:
+        ref: "#5261, #2804"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "(3,3)"'
+            - 'after the load: no warning at "pointNumber=\"7\""'
+            - 'after the load: no warning at "(2,2)"'
+    cells:
+        ref: "#5261, #2804"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "(3,3)"'
+            - 'after the load: no warning at "pointNumber=\"7\""'
+            - 'after the load: no warning at "(2,2)"'
+```
+
+### curve.control-directions: `direction` says which of a point's controls are given
+
+**Statement.** `direction` on a `<controlVectors>` is `symmetric`, when not written: its one vector, and the opposite on the other
+side. With `both` it holds two vectors, the one toward the previous point, then the one toward the
+next. With `previous` or `next` its one vector is for that side alone, and with `none` it gives none.
+A side not given is the curve's own, toward the neighbor on that side. With `both` and one vector, the
+second is (1,1), a reader's to drag; with no vector, the first is (1,1).
+
+```yaml case
+name: both, previous, next and none
+doenetML: |
+    <graph>
+      <curve name="a" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls><controlVectors>(3,1)</controlVectors><controlVectors direction="both">(-1,5) (4,2)</controlVectors><controlVectors direction="symmetric">(5,3)</controlVectors><controlVectors direction="none">(1,1)</controlVectors></bezierControls></curve>
+      <curve name="b" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls><controlVectors pointNumber="3" direction="next">(5,3)</controlVectors></bezierControls></curve>
+    </graph>
+    <p name="p">$a.controlVectors</p><p name="q">$b.controlVectors[3][2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(3, 1), (-3, -1), (-1, 5), (4, 2), (5, 3), (-5, -3), (-1.87, 1.33), (1.87, -1.33)" }
+        - { name: q, shows: "(5, 3)" }
+```
+
+```yaml case
+name: the side not given of a point with one is toward the neighbor on that side
+doenetML: |
+    <graph>
+      <curve name="a" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors pointNumber="2" direction="next">(5,3)</controlVectors></bezierControls></curve>
+      <curve name="b" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors pointNumber="2" direction="previous">(-1,5)</controlVectors></bezierControls></curve>
+    </graph>
+    <p name="p">$a.controlVectors[2][1], $a.controlVectors[2][2]</p><p name="q">$b.controlVectors[2][1], $b.controlVectors[2][2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(-0.533, -0.533), (5, 3)" }
+        - { name: q, shows: "(-1, 5), (-2.13, 0.533)" }
+expectedFailures:
+    cells:
+        ref: "#5259"
+        reason: "it is toward the previous point"
+        fails:
+            - "after the load: q shows"
+```
+
+```yaml case
+name: a control given fewer vectors than its direction has starts them at (1,1)
+doenetML: |
+    <graph>
+      <curve name="a" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors direction="both">(-1,5)</controlVectors><controlVectors/></bezierControls></curve>
+    </graph>
+    <p name="p">$a.controlVectors[1][1], $a.controlVectors[1][2], $a.controlVectors[2][1], $a.controlVectors[2][2]</p>
+expect:
+    renders: { a: { handles: [next, both, none] } }
+    showsOf: [{ name: p, shows: "(-1, 5), (1, 1), (1, 1), (-1, -1)" }]
+```
+
+```yaml case
+name: a direction from a value follows it
+doenetML: |
+    <choiceInput name="d" preselectChoice="1"><choice>symmetric</choice><choice>both</choice><choice>none</choice><choice>next</choice></choiceInput>
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors pointNumber="2" direction="$d">(-1,5)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$c.controlVectors[2][1] $c.controlVectors[2][2]</p>
+expect:
+    showsOf: [{ name: p, shows: "(-1, 5) (1, -5)" }]
+    renders: { c: { handles: [none, both, none] } }
+steps:
+    - do: choose
+      name: d
+      text: both
+      expect: { showsOf: [{ name: p, shows: "(-1, 5) (1, 1)" }], renders: { c: { handles: [none, both, none] } } }
+    - do: choose
+      name: d
+      text: none
+      expect: { showsOf: [{ name: p, shows: "(0.163, -0.59) (-0.163, 0.59)" }], renders: { c: { handles: [none, none, none] } } }
+    - do: choose
+      name: d
+      text: next
+      expect: { showsOf: [{ name: p, shows: "(-0.533, -0.533) (-1, 5)" }], renders: { c: { handles: [none, next, none] } } }
+```
+
+```yaml case
+principle: ATTRIBUTES-2.1
+name: a direction not written is changed by a button, and kept through a reload
+doenetML: |
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors pointNumber="2" name="v">(-1,5)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$v.direction $c.controlVectors[2][1] $c.controlVectors[2][2]</p>
+    <updateValue name="b" target="$v.direction" newValue="both" type="text"/><updateValue name="n" target="$v.direction" newValue="none" type="text"/>
+expect:
+    showsOf: [{ name: p, shows: "symmetric (-1, 5) (1, -5)" }]
+steps:
+    - { do: click, name: b, expect: { showsOf: [{ name: p, shows: "both (-1, 5) (1, 1)" }] } }
+    - { do: click, name: n, expect: { showsOf: [{ name: p, shows: "none (0.163, -0.59) (-0.163, 0.59)" }], renders: { c: { handles: [none, none, none] } } } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "none (0.163, -0.59) (-0.163, 0.59)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5266"
+        reason: "the curve keeps the direction written"
+        fails:
+            - "after step 1 (click): p shows"
+            - "after step 2 (click): p shows"
+            - "after step 2 (click): renders c: handles"
+            - "after step 3 (reload): p shows"
+```
+
+### curve.control-handles: a reader has a handle on each control that is given
+
+**Statement.** The controls `<bezierControls>` gives have a handle each, at the control point, beside a
+curve's handles on its points: for `symmetric` and `both` one on either side of the point, for `previous`
+or `next` the one on that side, and none for `none` or for a point with no control given. The first point has none
+on its side before the curve, nor the last on its side after it, unless the curve is
+extrapolated there (curve.extrapolate).
+
+```yaml case
+name: the handles by direction, at the ends, and at the ends of an extrapolated curve
+doenetML: |
+    <graph>
+      <curve name="a" through="(1,2) (3,4) (-5,6) (2,1)"/>
+      <curve name="b" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls/></curve>
+      <curve name="c" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls>(3,1) (-1,5) (5,3) (0,0)</bezierControls></curve>
+      <curve name="d" through="(1,2) (3,4) (-5,6) (2,1)" extrapolateBackward><bezierControls>(3,1) (-1,5) (5,3) (0,0)</bezierControls></curve>
+      <curve name="e" through="(1,2) (3,4) (-5,6) (2,1)" extrapolateForward><bezierControls>(3,1) (-1,5) (5,3) (0,0)</bezierControls></curve>
+      <curve name="f" through="(1,2) (3,4) (-5,6) (2,1) (0,0) (4,4)"><bezierControls><controlVectors pointNumber="2" direction="previous">(-1,5)</controlVectors><controlVectors direction="next">(5,3)</controlVectors><controlVectors direction="both">(5,3) (1,1)</controlVectors><controlVectors direction="none">(1,1)</controlVectors></bezierControls></curve>
+    </graph>
+expect:
+    renders:
+        a: { handles: [none, none, none, none] }
+        b: { handles: [none, none, none, none] }
+        c: { handles: [next, both, both, previous] }
+        d: { handles: [both, both, both, previous] }
+        e: { handles: [next, both, both, both] }
+        f: { handles: [none, previous, next, both, none, none] }
+```
+
+### curve.drag-control: a reader bends a curve by its controls' handles
+
+**Statement.** Dragging a control's handle changes that control vector and no point of the curve. The
+other control of a `symmetric` one stays its opposite, and the other of `both` stays as it is. The change goes to what the vector
+is written with (INTERACTION-1.2), and one a `<controlVectors>` leaves unwritten is kept with the curve
+(curve.control-directions). A point dragged keeps its control vectors, so its control points move with
+it. An extend of the curve is the same curve.
+
+```yaml case
+principle: [INTERACTION-1.2, REFERENCES-1.5]
+name: symmetric controls turn together, those of both apart, one side alone, on the curve or an extend, and through a reload
+doenetML: |
+    <graph><curve name="a" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls><controlVectors>(3,1)</controlVectors><controlVectors direction="both">(-1,5) (4,2)</controlVectors><controlVectors direction="next">(5,3)</controlVectors></bezierControls></curve></graph>
+    <graph name="g"><curve name="b" extend="$a"/></graph>
+    <graph name="h" extend="$g"/>
+expect:
+    references:
+        - { ref: "$b.controlVectors[1][2]", value: "(-3,-1)" }
+steps:
+    - do: drag
+      name: a
+      part: [1, 2]
+      to: [2, 5]
+      expect:
+          references:
+              - { ref: "$a.controlVectors[1][2]", value: "(2,5)" }
+              - { ref: "$b.controlVectors[1][1]", value: "(-2,-5)" }
+              - { ref: "$a.throughPoints[1]", value: "(1,2)" }
+    - do: drag
+      name: h.b
+      part: [2, 2]
+      to: [0, -3]
+      expect:
+          references:
+              - { ref: "$a.controlVectors[2][1]", value: "(-1,5)" }
+              - { ref: "$a.controlVectors[2][2]", value: "(0,-3)" }
+    - do: drag
+      name: b
+      part: [2, 1]
+      to: [-4, 1]
+      expect:
+          references:
+              - { ref: "$a.controlVectors[2][1]", value: "(-4,1)" }
+              - { ref: "$a.controlVectors[2][2]", value: "(0,-3)" }
+    - do: drag
+      name: a
+      part: [3, 2]
+      to: [1, 7]
+      expect:
+          references:
+              - { ref: "$b.controlVectors[3][2]", value: "(1,7)" }
+    - do: drag
+      name: a
+      part: 2
+      to: [0, 0]
+      expect:
+          references:
+              - { ref: "$a.controlVectors[2][1]", value: "(-4,1)" }
+              - { ref: "$a.controlPoints[2][1]", value: "(-4,1)" }
+              - { ref: "$a.controlPoints[2][2]", value: "(0,-3)" }
+    - do: reload
+      expect:
+          references:
+              - { ref: "$a.controlVectors[1][2]", value: "(2,5)" }
+              - { ref: "$a.controlVectors[2][1]", value: "(-4,1)" }
+              - { ref: "$a.controlVectors[2][2]", value: "(0,-3)" }
+              - { ref: "$a.controlVectors[3][2]", value: "(1,7)" }
+              - { ref: "$a.throughPoints[2]", value: "(0,0)" }
+expectedFailures:
+    cells:
+        ref: "#5264"
+        reason: "the controls dragged are lost by a reload"
+        fails:
+            - "after step 6 (reload): $a.controlVectors[1][2] is"
+            - "after step 6 (reload): $a.controlVectors[2][1] is"
+            - "after step 6 (reload): $a.controlVectors[2][2] is"
+            - "after step 6 (reload): $a.controlVectors[3][2] is"
+```
+
+```yaml case
+principle: SAVING-2.1
+name: vectors not written are a reader's to drag, kept through a reload and dragged again after it
+doenetML: |
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors direction="both">(-1,5)</controlVectors><controlVectors/></bezierControls></curve></graph>
+expect:
+    references: [{ ref: "$c.controlVectors[1][2]", value: "(1,1)" }, { ref: "$c.controlVectors[2][1]", value: "(1,1)" }]
+steps:
+    - do: drag
+      name: c
+      part: [1, 2]
+      to: [7, 8]
+      expect:
+          references: [{ ref: "$c.controlVectors[1][1]", value: "(-1,5)" }, { ref: "$c.controlVectors[1][2]", value: "(7,8)" }]
+    - do: drag
+      name: c
+      part: [2, 1]
+      to: [6, -2]
+      expect:
+          references: [{ ref: "$c.controlVectors[1][2]", value: "(7,8)" }, { ref: "$c.controlVectors[2][1]", value: "(6,-2)" }, { ref: "$c.controlVectors[2][2]", value: "(-6,2)" }]
+    - do: reload
+      expect:
+          references: [{ ref: "$c.controlVectors[1][1]", value: "(-1,5)" }, { ref: "$c.controlVectors[1][2]", value: "(7,8)" }, { ref: "$c.controlVectors[2][1]", value: "(6,-2)" }, { ref: "$c.controlVectors[2][2]", value: "(-6,2)" }]
+    - do: drag
+      name: c
+      part: [1, 2]
+      to: [-3, 2]
+      expect:
+          references: [{ ref: "$c.controlVectors[1][1]", value: "(-1,5)" }, { ref: "$c.controlVectors[1][2]", value: "(-3,2)" }]
+    - do: drag
+      name: c
+      part: [2, 2]
+      to: [-3, 2]
+      expect:
+          references: [{ ref: "$c.controlVectors[2][1]", value: "(3,-2)" }, { ref: "$c.controlVectors[2][2]", value: "(-3,2)" }]
+expectedFailures:
+    cells:
+        ref: "#5264"
+        reason: "the controls dragged are lost by a reload"
+        fails:
+            - "after step 3 (reload): $c.controlVectors[1][2] is"
+            - "after step 3 (reload): $c.controlVectors[2][1] is"
+            - "after step 3 (reload): $c.controlVectors[2][2] is"
+            - "after a save and reload:"
+```
+
+```yaml case
+principle: [INTERACTION-1.2, INTERACTION-1.3]
+name: a control vector written as a sum or a multiple of points and vectors goes back through it
+doenetML: |
+    <math name="m">(-3,2)</math>
+    <setup><math name="k" copy="$m" fixed/></setup>
+    <graph>
+      <point name="P">(2,1)</point>
+      <curve name="a" through="(1,2) (3,4) (-2,6) (-3,-5)"><bezierControls>2(2,-3)+(3,4) 3$P $P+2$k $m</bezierControls></curve>
+      <curve name="b" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors>(3,1)</controlVectors><controlVectors direction="both">3$P $P+2$k</controlVectors><controlVectors>$m</controlVectors></bezierControls></curve>
+    </graph>
+    <p name="p">$a.controlVectors</p><p name="q">$b.controlVectors</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(7, -2), (-7, 2), (6, 3), (-6, -3), (-4, 5), (4, -5), (-3, 2), (3, -2)" }
+        - { name: q, shows: "(3, 1), (-3, -1), (6, 3), (-4, 5), (-3, 2), (3, -2)" }
+steps:
+    - do: drag
+      name: a
+      part: [1, 2]
+      to: [-3, -5]
+      expect:
+          showsOf:
+              - { name: p, shows: "(3, 5), (-3, -5), (6, 3), (-6, -3), (-4, 5), (4, -5), (-3, 2), (3, -2)" }
+    - do: drag
+      name: a
+      part: [2, 1]
+      to: [-9, -6]
+      expect:
+          references: [{ ref: $P.x, value: -3 }, { ref: $P.y, value: -2 }]
+          showsOf:
+              - { name: p, shows: "(3, 5), (-3, -5), (-9, -6), (9, 6), (-9, 2), (9, -2), (-3, 2), (3, -2)" }
+              - { name: q, shows: "(3, 1), (-3, -1), (-9, -6), (-9, 2), (-3, 2), (3, -2)" }
+    - do: drag
+      name: b
+      part: [2, 2]
+      to: [-3, 1]
+      expect:
+          references: [{ ref: $P.x, value: 3 }, { ref: $P.y, value: -3 }]
+          showsOf:
+              - { name: p, shows: "(3, 5), (-3, -5), (9, -9), (-9, 9), (-3, 1), (3, -1), (-3, 2), (3, -2)" }
+              - { name: q, shows: "(3, 1), (-3, -1), (9, -9), (-3, 1), (-3, 2), (3, -2)" }
+    - do: drag
+      name: a
+      part: [4, 1]
+      to: [-4, 3]
+      expect:
+          showsOf:
+              - { name: p, shows: "(3, 5), (-3, -5), (9, -9), (-9, 9), (-3, 1), (3, -1), (-4, 3), (4, -3)" }
+              - { name: q, shows: "(3, 1), (-3, -1), (9, -9), (-3, 1), (-4, 3), (4, -3)" }
+expectedFailures:
+    cells:
+        ref: "#5260, #5264"
+        reason: "each pair of brackets is read as a vector, and the controls dragged are lost by a reload"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 2 (drag): q shows"
+            - "after step 2 (drag): $P.x is"
+            - "after step 2 (drag): $P.y is"
+            - "after step 3 (drag): p shows"
+            - "after step 3 (drag): q shows"
+            - "after step 3 (drag): $P.x is"
+            - "after step 3 (drag): $P.y is"
+            - "after step 4 (drag): p shows"
+            - "after step 4 (drag): q shows"
+            - "after a save and reload:"
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a control that is another's of the same curve turns with it, and dragging either turns both
+doenetML: |
+    <graph><curve name="a" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors>(-1,4)</controlVectors><controlVectors>(2,0)</controlVectors><controlVectors>$a.controlVectors[1][2]</controlVectors></bezierControls></curve></graph>
+    <graph><curve name="b" extend="$a"/></graph>
+    <p name="p">$a.controlVectors</p>
+expect:
+    showsOf: [{ name: p, shows: "(-1, 4), (1, -4), (2, 0), (-2, 0), (1, -4), (-1, 4)" }]
+steps:
+    - do: drag
+      name: a
+      part: [1, 2]
+      to: [3, 5]
+      expect: { showsOf: [{ name: p, shows: "(-3, -5), (3, 5), (2, 0), (-2, 0), (3, 5), (-3, -5)" }] }
+    - do: drag
+      name: b
+      part: [3, 1]
+      to: [-6, 1]
+      expect: { showsOf: [{ name: p, shows: "(6, -1), (-6, 1), (2, 0), (-2, 0), (-6, 1), (6, -1)" }] }
+expectedFailures:
+    cells:
+        ref: "#5264"
+        reason: "the controls dragged are lost by a reload"
+        fails:
+            - "after a save and reload:"
+```
+
+```yaml case
+principle: INTERACTION-2.2
+name: a control that is another's which isn't given follows the curve, and a drag of it does nothing
+doenetML: |
+    <graph><curve name="a" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors>$a.controlVectors[3][2]</controlVectors><controlVectors>(2,0)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$a.controlVectors</p>
+expect:
+    showsOf: [{ name: p, shows: "(-2.13, 0.533), (2.13, -0.533), (2, 0), (-2, 0), (2.13, -0.533), (-2.13, 0.533)" }]
+steps:
+    - do: drag
+      name: a
+      part: [1, 2]
+      to: [4, 3]
+      expect: { showsOf: [{ name: p, shows: "(-2.13, 0.533), (2.13, -0.533), (2, 0), (-2, 0), (2.13, -0.533), (-2.13, 0.533)" }] }
+    - do: drag
+      name: a
+      part: [2, 2]
+      to: [5, 3]
+      expect: { showsOf: [{ name: p, shows: "(-2.13, 0.533), (2.13, -0.533), (-5, -3), (5, 3), (2.13, -0.533), (-2.13, 0.533)" }] }
+expectedFailures:
+    cells:
+        ref: "#5264"
+        reason: "the controls dragged are lost by a reload"
+        fails:
+            - "after a save and reload:"
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: controls whose coordinates are other controls' of the same curve, a control's own second coordinate among them
+doenetML: |
+    <graph><curve name="a" through="(1,2) (3,4) (-5,6) (3,5)"><bezierControls><controlVectors direction="both">(3,4) (-$a.controlVectors[1][1][2],$a.controlVectors[1][1][1])</controlVectors><controlVectors>(2,2)</controlVectors><controlVectors>($a.controlVectors[4][1][2],4)</controlVectors><controlVectors>($a.controlVectors[3][1][2],-2)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$a.controlVectors[1][1]; $a.controlVectors[1][2]; $a.controlVectors[3][1]; $a.controlVectors[4][1]</p>
+expect:
+    showsOf: [{ name: p, shows: "(3, 4); (-4, 3); (-2, 4); (4, -2)" }]
+steps:
+    - do: drag
+      name: a
+      part: [1, 2]
+      to: [5, 6]
+      expect: { showsOf: [{ name: p, shows: "(6, -5); (5, 6); (-2, 4); (4, -2)" }] }
+    - do: drag
+      name: a
+      part: [3, 1]
+      to: [7, 1]
+      expect: { showsOf: [{ name: p, shows: "(6, -5); (5, 6); (7, 1); (1, 7)" }] }
+expectedFailures:
+    cells:
+        ref: "#5260"
+        reason: "a formula in a coordinate is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"a\" through=\"(1,2) (3,4) (-5,6) (3,5)\"><bezierControls><controlVectors direction=\"both\">(3,4) (-$a.controlVectors[1][1][2],$a.controlVectors[1][1][1])</controlVectors><controlVectors>(2,2)</controlVectors><controlVectors>($a.controlVectors[4][1][2],4)</controlVectors><controlVectors>($a.controlVectors[3][1][2],-2)</controlVectors></bezierControls></curve>"'
+            - "after step 1 (drag): Error: a <_error> has no part"
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a curve whose controls are another's, some with their coordinates swapped, turns with it both ways
+doenetML: |
+    <graph><curve name="a" through="(-9,6) (-3,7) (4,0)"><bezierControls><controlVectors>(3,1)</controlVectors><controlVectors>(5,-6)</controlVectors><controlVectors direction="both">(3,2) (-1,5)</controlVectors></bezierControls></curve></graph>
+    <graph><curve name="b" through="(0,0) (1,1) (2,2)" extrapolateForward><bezierControls><controlVectors>$a.controlVectors[1][1]</controlVectors><controlVectors>($a.controlVectors[2][1].y,$a.controlVectors[2][1].x)</controlVectors><controlVectors direction="both">$a.controlVectors[3][1] ($a.controlVectors[3][2].y,$a.controlVectors[3][2].x)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$a.controlVectors</p><p name="q">$b.controlVectors</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(3, 1), (-3, -1), (5, -6), (-5, 6), (3, 2), (-1, 5)" }
+        - { name: q, shows: "(3, 1), (-3, -1), (-6, 5), (6, -5), (3, 2), (5, -1)" }
+steps:
+    - do: drag
+      name: a
+      part: [2, 2]
+      to: [1, 2]
+      expect: { showsOf: [{ name: q, shows: "(3, 1), (-3, -1), (-2, -1), (2, 1), (3, 2), (5, -1)" }] }
+    - do: drag
+      name: b
+      part: [2, 1]
+      to: [8, 9]
+      expect: { showsOf: [{ name: p, shows: "(3, 1), (-3, -1), (9, 8), (-9, -8), (3, 2), (-1, 5)" }] }
+    - do: drag
+      name: b
+      part: [3, 2]
+      to: [4, 7]
+      expect: { showsOf: [{ name: p, shows: "(3, 1), (-3, -1), (9, 8), (-9, -8), (3, 2), (7, 4)" }] }
+expectedFailures:
+    cells:
+        ref: "#5264"
+        reason: "the controls dragged are lost by a reload"
+        fails:
+            - "after a save and reload:"
+```
 
 ### curve.control-points: a control point is reached by two indices, its through point's and its side's
 
 **Statement.** Each point a spline goes through has two control points, one on each side of it, so
 `$c.controlPoints[2][1]` is one of the second point's. One index alone names no point:
-`$c.controlPoints[2]` is an error at the reference (DIAGNOSTICS-2.7).
+`$c.controlPoints[2]` is an error at the reference (DIAGNOSTICS-2.7). Either index may be a value a reader
+sets, a blank where it names nothing. A point placed at a control point and dragged moves it, and so
+changes its control vector and not the point of the curve.
 
 ```yaml case
 name: one index into controlPoints is an error, and two name a point
@@ -173,7 +1727,102 @@ expectedFailures:
             - 'after the load: no error at "$c.controlPoints[2]"'
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: two indices a reader sets, into controlVectors and controlPoints
+doenetML: |
+    <p><mathInput name="m" prefill="2"/><mathInput name="n" prefill="1"/></p>
+    <graph><curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls>(3,1) (-1,5) (5,3)</bezierControls></curve></graph>
+    <p name="p">$c.controlVectors[$m][$n]; $c.controlPoints[$m][$n]</p>
+expect:
+    showsOf: [{ name: p, shows: "(-1, 5); (2, 9)" }]
+    diagnostics:
+        - { level: info, marks: "$c.controlVectors[$m][$n]" }
+        - { level: info, marks: "$c.controlPoints[$m][$n]" }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "(1, -5); (4, -1)" }] } }
+    - { do: typeMath, name: m, value: "3", expect: { showsOf: [{ name: p, shows: "(-5, -3); (-10, 3)" }] } }
+    - { do: typeMath, name: n, value: "", expect: { showsOf: [{ name: p, shows: "＿; ＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info while the indices name an entry"
+        fails:
+            - 'after the load: no info at "$c.controlVectors[$m][$n]"'
+            - 'after the load: no info at "$c.controlPoints[$m][$n]"'
+            - 'after step 1 (typeMath): no info at "$c.controlVectors[$m][$n]"'
+            - 'after step 1 (typeMath): no info at "$c.controlPoints[$m][$n]"'
+            - 'after step 2 (typeMath): no info at "$c.controlVectors[$m][$n]"'
+            - 'after step 2 (typeMath): no info at "$c.controlPoints[$m][$n]"'
+    cells:
+        ref: "#5265"
+        reason: "a second index that follows a value is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no info at "$c.controlVectors[$m][$n]"'
+            - 'after the load: no info at "$c.controlPoints[$m][$n]"'
+            - 'after the load: unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
+            - 'after the load: unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): no info at "$c.controlVectors[$m][$n]"'
+            - 'after step 1 (typeMath): no info at "$c.controlPoints[$m][$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
+            - 'after step 1 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
+            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): no info at "$c.controlVectors[$m][$n]"'
+            - 'after step 2 (typeMath): no info at "$c.controlPoints[$m][$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
+            - 'after step 2 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
+            - "after step 3 (typeMath): p shows"
+            - 'after step 3 (typeMath): no info at "$c.controlVectors[$m][$n]"'
+            - 'after step 3 (typeMath): no info at "$c.controlPoints[$m][$n]"'
+            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "$c.controlVectors[$m][$n]"'
+            - 'after step 3 (typeMath): unexpected error cells-dynamic-index at "$c.controlPoints[$m][$n]"'
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: a point at a control point, by an extend or by its coordinates, turns the control when it is dragged
+doenetML: |
+    <graph>
+      <curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls>(3,1) (-1,5) (5,3)</bezierControls></curve>
+      <point name="A" extend="$c.controlPoints[2][1]"/><point name="B" x="$c.controlPoints[1][2][1]" y="$c.controlPoints[1][2][2]"/>
+    </graph>
+    <p name="p">$c.controlVectors[1][1] $c.controlVectors[2][1]</p><p name="q">$c.throughPoints</p>
+expect:
+    showsOf: [{ name: p, shows: "(3, 1) (-1, 5)" }, { name: q, shows: "(1, 2), (3, 4), (-5, 6)" }]
+    renders: { A: { coords: [2, 9] }, B: { coords: [-2, 1] } }
+steps:
+    - do: drag
+      name: A
+      to: [4, 4]
+      expect: { showsOf: [{ name: p, shows: "(3, 1) (1, 0)" }, { name: q, shows: "(1, 2), (3, 4), (-5, 6)" }] }
+    - do: drag
+      name: B
+      to: [0, 0]
+      expect: { showsOf: [{ name: p, shows: "(1, 2) (1, 0)" }, { name: q, shows: "(1, 2), (3, 4), (-5, 6)" }] }
+    - do: drag
+      name: c
+      part: 2
+      to: [0, 0]
+      expect: { renders: { A: { coords: [1, 0] }, B: { coords: [0, 0] } } }
+expectedFailures:
+    cells:
+        ref: "#5264"
+        reason: "the controls dragged are lost by a reload"
+        fails:
+            - "after a save and reload:"
+```
+
 ## Open items
 
-- **What else a `<curve>` does** (a curve through points, a parametrized one, its drags, its
-  extrapolation, its label and style): not stated yet.
+- **The domain, the formula and the display of a function taken from a curve** (`$c.f`): pending
+  #2080, #2081 and #2082.
+- **One index into `$c.controlVectors`** (`$c.controlVectors[2]`): the JavaScript core shows both
+  vectors of the point, and the cells core gives an error. `$c.controlPoints[2]` is an error
+  (curve.control-points).
+- **What is drawn and what a point is held to while `parMin` is past `parMax`, or either isn't a
+  number**: not stated.
+- **A curve of one point, or of none** (`through=""`, `<curve/>`): not stated.
+- **`hide` on a `<controlVectors>`, and `alwaysVisible` on a `<bezierControls>`**: not stated.
+- **`periodic` and `numDiscretizationPoints`**: not stated.
