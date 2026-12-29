@@ -911,7 +911,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840"
-        reason: "a copy of a name every case of a conditional writes, itself written in a case of another conditional, is refused, so nothing in it can be typed in"
+        reason: "a copy of a name in a case of a conditional's extend shares its inputs with the conditional it extends, so what is typed in one shows in all"
         fails:
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"

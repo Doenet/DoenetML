@@ -10963,6 +10963,18 @@ impl<'a> SourceReader<'a> {
     /// its type: a type none can be made for is refused at the reference,
     /// which the choice outlives (sealing refuses the planned type).
     fn iface_stand_in(&self, steps: &[Step], case_copy: bool, evaluated: bool) -> Result<()> {
+        // A conditional in each case whose own cases hold text: what it
+        // shows is no one component a stand-in could be, and would read as
+        // a blank (#3840).
+        if let Some(Step::Iface(cid, id)) = steps.last()
+            && !id.is_empty()
+            && self.iface_choice_of_text(*cid, id)
+        {
+            return Err(Error::Unsupported(format!(
+                "a <conditionalContent> whose cases hold text, named in each case ('{}'): write each case's text in a <text>",
+                self.names().path_text(id)
+            )));
+        }
         if let Some(Step::Iface(cid, id)) = steps.last()
             && !id.is_empty()
             && let Some(ty) = self.iface_join(*cid, id)
@@ -10985,6 +10997,26 @@ impl<'a> SourceReader<'a> {
             )));
         }
         Ok(())
+    }
+
+    /// Whether interface name `id` of choice `cid` names, in some branch,
+    /// a conditional one of whose cases holds text of its own.
+    fn iface_choice_of_text(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid).branches.iter().any(|&b| {
+            let NameHit::One(x) = self.iface_hit(b, id) else {
+                return false;
+            };
+            let Body::Choice(inner) = self.outlined(b).elems[x.index()].body else {
+                return false;
+            };
+            let def = self.choice(inner);
+            def.reactive
+                && def.branches.iter().any(|&ib| {
+                    self.outlined(ib).children.iter().any(|c| {
+                        matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty())
+                    })
+                })
+        })
     }
 
     /// Whether interface name `id` of choice `cid` names a choice (a
@@ -12047,6 +12079,33 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The type of the value of each iteration of repeat template `t`, where
+    /// each shows only that value (`<repeat valueName="v">$v</repeat>`,
+    /// #3840): one component of it per iteration.
+    fn iteration_value_shown(&self, t: TemplateId) -> Option<ComponentType> {
+        let tpl = self.outlined(t);
+        let mut kids = tpl.children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        let (Some(&Child::Macro(rc)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let m = tpl.ref_children[rc.index()].node;
+        let d = self.dast;
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        if d.macro_has_index(m) {
+            return None;
+        }
+        let (0, v) = self.lookup_in_doc(t, ROOT_SCOPE, name, 0, m).ok()?? else {
+            return None;
+        };
+        let el = &tpl.elems[v.index()];
+        el.is_iteration_value().then_some(el.component_type)
+    }
+
     /// The item type of the collections choice `x` of template `t` shows one
     /// of: a conditional, or a select of one pick, each of whose branches
     /// holds one, joined. A group of a reference to it holds that one.
@@ -12180,8 +12239,28 @@ impl<'a> SourceReader<'a> {
                 NameHit::One(x) => self.collection_item(b, x),
                 _ => None,
             })
-            .collect::<Option<_>>()?;
+            .collect::<Option<_>>()
+            .or_else(|| self.iface_repeats_of_values(cid, id))?;
         crate::components::types::join(&types)
+    }
+
+    /// Where interface name `id` of choice `cid` is in every branch a
+    /// repeat each of whose iterations shows only its value
+    /// (`<repeat valueName="v">$v</repeat>`, #3840): their item types, one
+    /// type its `for` gives when planned. Beside any other collection they
+    /// may differ, so only where every branch's is one.
+    fn iface_repeats_of_values(&self, cid: ChoiceId, id: &[NameId]) -> Option<Vec<ComponentType>> {
+        self.choice(cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => match self.outlined(b).elems[x.index()].body {
+                    Body::Repeat { template } => self.iteration_value_shown(template),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
     }
 
     /// Whether branch `b` of a choice holds other than one component,
@@ -12863,7 +12942,7 @@ impl<'a> SourceReader<'a> {
     /// items (ADR 0143, decision 2), so outlining refuses none of them.
     fn iface_all_collections(&self, cid: ChoiceId, id: &[NameId]) -> bool {
         !id.is_empty()
-            && self
+            && (self
                 .choice(cid)
                 .branches
                 .iter()
@@ -12871,6 +12950,7 @@ impl<'a> SourceReader<'a> {
                     NameHit::One(x) => self.collection_item(b, x).is_some(),
                     _ => false,
                 })
+                || self.iface_repeats_of_values(cid, id).is_some())
     }
 
     /// Whether the branches' elements named `id` of choice `cid` are
