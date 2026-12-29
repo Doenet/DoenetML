@@ -3652,43 +3652,6 @@ doenetML: |
 expect: { showsOf: [{ name: "B.g.r[2].p", shows: "2 1" }, { name: B.g.cc.p, shows: "no 1" }, { name: B.g.s.p, shows: "a 1" }, { name: "C.g.r[2].p", shows: "2 1" }, { name: C.g.cc.p, shows: "no 1" }, { name: C.g.s.p, shows: "a 1" }, { name: "D.g.r[2].p", shows: "2 1" }, { name: D.g.cc.p, shows: "no 1" }, { name: D.g.s.p, shows: "a 1" }, { name: "E.g.r[2].p", shows: "2 1" }, { name: E.g.cc.p, shows: "no 1" }, { name: E.g.s.p, shows: "a 1" }, { name: "E.h.r[2].p", shows: "2 1" }, { name: E.h.cc.p, shows: "no 1" }, { name: E.h.s.p, shows: "a 1" }, { name: "E.k.r[2].p", shows: "2 1" }, { name: E.k.cc.p, shows: "no 1" }, { name: E.k.s.p, shows: "a 1" }, { name: "U.g.r[2].p", shows: "2 1" }, { name: U.g.cc.p, shows: "no 1" }, { name: U.g.s.p, shows: "a 1" }] }
 steps:
     - { do: setBoolean, name: A.b, value: true, expect: { showsOf: [{ name: "B.g.r[2].p", shows: "2 1" }, { name: B.g.cc.p, shows: "yes 1" }, { name: B.g.s.p, shows: "a 1" }, { name: "C.g.r[2].p", shows: "2 1" }, { name: C.g.cc.p, shows: "yes 1" }, { name: C.g.s.p, shows: "a 1" }, { name: "D.g.r[2].p", shows: "2 1" }, { name: D.g.cc.p, shows: "yes 1" }, { name: D.g.s.p, shows: "a 1" }, { name: "E.g.r[2].p", shows: "2 1" }, { name: E.g.cc.p, shows: "yes 1" }, { name: E.g.s.p, shows: "a 1" }, { name: "E.h.r[2].p", shows: "2 1" }, { name: E.h.cc.p, shows: "yes 1" }, { name: E.h.s.p, shows: "a 1" }, { name: "E.k.r[2].p", shows: "2 1" }, { name: E.k.cc.p, shows: "yes 1" }, { name: E.k.s.p, shows: "a 1" }, { name: "U.g.r[2].p", shows: "2 1" }, { name: U.g.cc.p, shows: "yes 1" }, { name: U.g.s.p, shows: "a 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4953"
-        reason: "in an extend or a copy of a group, a reference in a repeat, a select or a conditional is to the nearest component of its name where the extend or copy is written, and is an error where none is nearest"
-        fails:
-            - 'after the load: D.g.r[2].p shows'
-            - 'after the load: D.g.cc.p shows'
-            - 'after the load: D.g.s.p shows'
-            - 'after the load: E.g.r[2].p shows'
-            - 'after the load: E.g.cc.p shows'
-            - 'after the load: E.g.s.p shows'
-            - 'after the load: E.h.r[2].p shows'
-            - 'after the load: E.h.cc.p shows'
-            - 'after the load: E.h.s.p shows'
-            - 'after the load: E.k.r[2].p shows'
-            - 'after the load: E.k.cc.p shows'
-            - 'after the load: E.k.s.p shows'
-            - 'after the load: U.g.r[2].p shows'
-            - 'after the load: U.g.cc.p shows'
-            - 'after the load: U.g.s.p shows'
-            - 'after step 1 (setBoolean): D.g.r[2].p shows'
-            - 'after step 1 (setBoolean): D.g.cc.p shows'
-            - 'after step 1 (setBoolean): D.g.s.p shows'
-            - 'after step 1 (setBoolean): E.g.r[2].p shows'
-            - 'after step 1 (setBoolean): E.g.cc.p shows'
-            - 'after step 1 (setBoolean): E.g.s.p shows'
-            - 'after step 1 (setBoolean): E.h.r[2].p shows'
-            - 'after step 1 (setBoolean): E.h.cc.p shows'
-            - 'after step 1 (setBoolean): E.h.s.p shows'
-            - 'after step 1 (setBoolean): E.k.r[2].p shows'
-            - 'after step 1 (setBoolean): E.k.cc.p shows'
-            - 'after step 1 (setBoolean): E.k.s.p shows'
-            - 'after step 1 (setBoolean): U.g.r[2].p shows'
-            - 'after step 1 (setBoolean): U.g.cc.p shows'
-            - 'after step 1 (setBoolean): U.g.s.p shows'
-            - "after the load: unexpected error doenet-e0105 at \"$n\""
-            - "after step 1 (setBoolean): unexpected error doenet-e0105 at \"$n\""
 ```
 
 ```yaml case

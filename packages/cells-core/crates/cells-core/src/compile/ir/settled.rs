@@ -337,6 +337,11 @@ pub(in crate::compile) struct Settled {
     /// outlining made of an index that is an expression (`$l[round($s+3)]`,
     /// CORE-REQUESTS row 134): the index reads its value, rounded.
     pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By an unlinked container copy: the element written in the source
+    /// whose DoenetML its content is read from, through the extends and
+    /// copies its referent is made by. A name that DoenetML writes and
+    /// the copy doesn't hold is read from there (#4953).
+    pub(in crate::compile) copy_written_from: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
     /// By the body template of a copy of a repeat: the iteration names
     /// each of what it is written in sees ([`CopyNames`]).
     pub(in crate::compile) copy_names: HashMap<TemplateId, CopyNames>,

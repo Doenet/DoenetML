@@ -1157,6 +1157,25 @@ impl<'a> SourceReader<'a> {
                 if a == ROOT_SCOPE {
                     break;
                 }
+                // Out of a copy, from DoenetML its referent's source writes
+                // and the copy doesn't hold: on from where that is written
+                // (#4953).
+                if let Some(m) = m
+                    && let Some(&(ot, oe)) = self.settled.copy_written_from.get(&(t, a))
+                    && !moved_from.contains(&(ot, oe))
+                {
+                    let own = tpl.elems[a.index()].node;
+                    let orig = self.outlined(ot).elems[oe.index()].node;
+                    if orig != NodeId::NONE
+                        && self.dast.holds(orig, m)
+                        && (own == NodeId::NONE || !self.dast.holds(own, m))
+                    {
+                        moved_from.push((ot, oe));
+                        (t, from) = (ot, self.outlined(ot).elems[oe.index()].name_scope);
+                        moved = true;
+                        continue 'up;
+                    }
+                }
                 // Out of what is outlined again: on from where it is
                 // written.
                 // Each once: an element outlined again from itself (a

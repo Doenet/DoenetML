@@ -512,6 +512,10 @@ impl Outlining<'_> {
         map.path = (rt != t).then_some(p);
         map.unlinked = unlinked;
         map.elems.insert(r, e);
+        if unlinked && r != ROOT_SCOPE {
+            let origin = self.written_origin(rt, r);
+            self.settled.copy_written_from.insert((t, e), origin);
+        }
         let kids = self.clone_children(t, rt, r, scope, &[(r, e)], e)?;
         // The clones come first, then the copy's own children; a copy of
         // math notation (an `<m>`) with content of its own is that
@@ -539,6 +543,30 @@ impl Outlining<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Element `e` of template `t` followed back through the copies and
+    /// extends that made it, as their clone maps record them, to the one
+    /// written in the source.
+    fn written_origin(&self, mut t: TemplateId, mut e: ElemId) -> (TemplateId, ElemId) {
+        let clones = &self.work.clones;
+        for _ in 0..64 {
+            if let Some(&((ft, from), _)) = clones.of.get(&(t, e)) {
+                (t, e) = (ft, from);
+                continue;
+            }
+            let Some(map) = clones.maps.get(&(t, e)) else {
+                break;
+            };
+            let Some((&from, _)) = map.elems.iter().find(|&(_, &to)| to == e) else {
+                break;
+            };
+            if (map.from, from) == (t, e) || from == ROOT_SCOPE {
+                break;
+            }
+            (t, e) = (map.from, from);
+        }
+        (t, e)
     }
 
     /// Make the clones of each cell in component `r` of template `t`, or in
