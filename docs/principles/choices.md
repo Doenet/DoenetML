@@ -835,14 +835,13 @@ expect:
         - { level: error, marks: 'mean="$sl.n.anchor"', quotes: ["$sl.n.anchor"] }
 expectedFailures:
     cells:
-        ref: "#5345, #4378"
-        reason: "another error, at the whole tag, or at a property of a list's entry"
+        ref: "#5345"
+        reason: "another error, at the whole tag"
         fails:
-            - 'after the load: p shows'
             - 'after the load: no error at "mean=\"$ml[1].anchor\""'
             - 'after the load: no error at "mean=\"$r[1].n.anchor\""'
             - 'after the load: no error at "mean=\"$sl.n.anchor\""'
-            - 'after the load: unexpected error cells-path-too-deep at "$ml[1].anchor"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$ml[1].anchor\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$r[1].n.anchor\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$sl.n.anchor\"/>"'
 ```

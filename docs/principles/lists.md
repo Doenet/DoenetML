@@ -8424,6 +8424,13 @@ expect:
     diagnostics:
         - { level: error, marks: "<list>$a[2] 5</list>" }
         - { level: error, marks: "<sort>$a[2] $a[1]</sort>" }
+expectedFailures:
+    cells:
+        ref: "#5388"
+        reason: "the text beside the item is taken, with no error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<list>$a[2] 5</list>"'
 ```
 
 ```yaml case

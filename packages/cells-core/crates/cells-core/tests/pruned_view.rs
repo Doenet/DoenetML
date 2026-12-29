@@ -148,6 +148,11 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
         "docs/tags/parabola.md",
         "too many points, the first three are used, or the vertex and the first, with a warning at through",
     ),
+    // A `<matrixInput>` whose description holds an input (#5389).
+    (
+        "docs/principles/references.md",
+        "an input in a math input, a text input or a matrix input, a copy of one or one in a setup too, is an error at the inner input, and one in its description works",
+    ),
 ];
 
 /// Whether the document `name`, as `corpus` names it, is the case `case` of

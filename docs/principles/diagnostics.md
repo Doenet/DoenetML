@@ -2957,7 +2957,6 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(0,0) $r[1].m\""'
             - 'after the load: no warning at "through=\"(0,0) $Q\""'
             - 'after the load: unexpected error cells-path-too-deep at "$ml2[1].anchor"'
-            - 'after the load: unexpected error cells-path-too-deep at "$ml3[1].anchor"'
 ```
 
 ```yaml case
@@ -7421,11 +7420,10 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "<point name=\"P\" extend=\"$g\"/>"'
             - 'after step 4 (setBoolean): no info at "<point name=\"P\" extend=\"$g\"/>"'
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5387, #5180"
+        reason: "the core stops as the document loads; before that, no info at load where a reader could cause it"
         fails:
-            - 'no info at "<point name=\"P\" extend=\"$g\"/>"'
-            - 'no info at "<point name=\"Q\" extend=\"$g\"/>"'
+            - "does not load: RuntimeError: unreachable: The cells core stopped"
 ```
 
 ---

@@ -1841,10 +1841,9 @@ expect: { showsOf: [{ name: p, shows: "(7, 7) 7 7 8" }, { name: q, shows: "[7] a
 expectedFailures:
     cells:
         ref: "#5350"
-        reason: "a math copied from the group is refused, and the setup's content is shown too"
+        reason: "the setup's content is shown too"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -1891,9 +1890,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#5340"
-        reason: "the error for the other children suggests no form without the input"
+        reason: "the error is that an extend has content, at the whole tag, with none at an input alone, and suggests no form without the input"
         fails:
+            - 'after the load: no error at "<mathInput/>"'
+            - 'after the load: no error at "<textInput/>"'
             - 'after the load: no error at "<math extend=\"$m0\"><slider/> + 1</math>"'
+            - 'after the load: unexpected error doenet-e0057 at "<math extend=\"$m0\"><mathInput/></math>"'
+            - 'after the load: unexpected error doenet-e0057 at "<mathInput extend=\"$mi0\"><textInput/></mathInput>"'
             - 'after the load: unexpected error doenet-e0057 at "<math extend=\"$m0\"><slider/> + 1</math>"'
 ```
 
