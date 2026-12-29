@@ -843,6 +843,9 @@ pub(crate) struct Checked {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct PickCount {
     pub(crate) most: u32,
+    /// The fewest it picks, at any draw or in any scope: `most` where it
+    /// doesn't vary.
+    pub(crate) least: u32,
     /// Whether it may pick fewer: a build picks as many as the select's
     /// `numItems` held in the build before.
     pub(crate) varies: bool,

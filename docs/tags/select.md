@@ -280,11 +280,6 @@ expectedFailures:
         reason: "no info at an index past a variant's count"
         fails:
             - 'after the load: no info at "$s[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$s[2]"'
 ```
 
 ### select.pick-paths: a pick, and what is in it, is reached by a path through the select

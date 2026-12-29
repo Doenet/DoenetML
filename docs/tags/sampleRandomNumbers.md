@@ -1467,11 +1467,6 @@ expectedFailures:
         reason: "no info at an index past this variant's count"
         fails:
             - 'after the load (variant 1): no info at "$nums[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load (variant 1): no info at "$nums[2]"'
 ```
 
 ```yaml case
@@ -1488,6 +1483,12 @@ expect:
         - level: info
           marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
           code: doenet-i0025
+expectedFailures:
+    cells:
+        ref: "#5474"
+        reason: "the info at an index past some variants' count is in every variant, as select.md and selectFromSequence.md ask"
+        fails:
+            - 'unexpected info doenet-i0054 at "$nums[2]"'
 ```
 
 ```yaml case

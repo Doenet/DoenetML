@@ -885,12 +885,30 @@ fn check_draw_indexes(
     let mut past: Vec<(RefId, i64, NodeId, Holds)> = Vec::new();
     for &(cid, at, p) in &g.pick_indexes {
         let def = &c.plans.choices[cid.index()];
-        if let Some(&(_, count)) = picks.iter().find(|p| p.0 == cid)
-            && def.num_to_select.is_none()
-            && at > i64::from(count.most)
-        {
+        let Some(&(_, count)) = picks.iter().find(|p| p.0 == cid) else {
+            continue;
+        };
+        if def.num_to_select.is_none() && at > i64::from(count.most) {
             let node = c.plans.templates[def.at.0.index()].row(def.at.1).node;
             past.push((p, at, node, Holds::Picks(count.most as usize)));
+        } else if count.varies && at > i64::from(count.least) && at <= i64::from(count.most) {
+            // Past the picks of some variants or iterations: an info in
+            // every one, as the DoenetML decides it (DIAGNOSTICS-1.1,
+            // #3906).
+            let m = c.plans.refs[p.index()].node;
+            if !m.is_none() && c.dast.is_macro(m) && c.dast.macro_has_index(m) {
+                let written = c.dast.macro_written(m);
+                let info = Diagnostic::info(
+                    "doenet-i0054",
+                    Some(m),
+                    format!(
+                        "'${written}' names nothing where fewer than {at} are picked: it shows a blank there"
+                    ),
+                );
+                if !k.warnings.contains(&info) {
+                    k.warnings.push(info);
+                }
+            }
         }
     }
     for &(list, live, at, p) in &g.list_indexes {
@@ -924,21 +942,27 @@ fn check_draw_indexes(
         {
             if at as f64 > most {
                 past.push((p, at, node, Holds::Items(most.max(0.0) as usize)));
-            } else if at as f64 > least
-                && matches!(
-                    g.scope_leaves.get(&k.named(live)),
-                    Some(ScopeLeaf::IterIndex(_))
-                )
-            {
+            } else if at as f64 > least {
                 // As many as the iteration's index: past the count of the
-                // first ones, for any seed (DIAGNOSTICS-2.2).
+                // first ones, for any seed (DIAGNOSTICS-2.2). As many as
+                // another selection draws: past the count of some
+                // variants, an info in every one (DIAGNOSTICS-1.1, #3906).
                 let m = c.plans.refs[p.index()].node;
+                if m.is_none() || !c.dast.is_macro(m) {
+                    continue;
+                }
                 let written = c.dast.macro_written(m);
+                let of = match g.scope_leaves.get(&k.named(live)) {
+                    Some(ScopeLeaf::IterIndex(_)) => "iterations",
+                    _ => "variants",
+                };
                 let message = format!(
-                    "'${written}' names nothing in the iterations whose count is less than {at}: it shows a blank there"
+                    "'${written}' names nothing in the {of} whose count is less than {at}: it shows a blank there"
                 );
-                k.warnings
-                    .push(Diagnostic::info("doenet-i0054", Some(m), message));
+                let info = Diagnostic::info("doenet-i0054", Some(m), message);
+                if !k.warnings.contains(&info) {
+                    k.warnings.push(info);
+                }
             }
         }
     }
@@ -1740,5 +1764,13 @@ fn check_select(
             ));
         }
     }
-    Ok(PickCount { most: num, varies })
+    let least = match r {
+        Range::Span(lo, _) if varies => lo.max(0.0).ceil().min(f64::from(num)) as u32,
+        _ => num,
+    };
+    Ok(PickCount {
+        most: num,
+        least,
+        varies,
+    })
 }
