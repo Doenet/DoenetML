@@ -1422,13 +1422,16 @@ export function describeCobweb(props: Record<string, any>): CobwebDescription {
     };
 }
 
-/** A math as a core sends it, as text: `{ math_object: "x" }`, or its
- * tree. */
+/** A math as a core sends it, as the text its renderer writes
+ * (`toString`): `{ math_object: "x" }`, or its tree (`x_1` for
+ * `["_", "x", 1]`, `θ` for `theta`). */
 function mathText(sent: unknown): string {
     if (typeof sent === "object" && sent !== null && "math_object" in sent) {
         return String((sent as any).math_object);
     }
-    return String(sent ?? "");
+    return sent === undefined || sent === null
+        ? ""
+        : me.fromAst(sent as any).toString();
 }
 
 /** A boolean as sent, `undefined` when a core doesn't send one. */

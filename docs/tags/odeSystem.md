@@ -514,6 +514,30 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a smaller tolerance, from an input, gives a solution nearer the exact one
+doenetML: |
+    <mathInput name="tol" parseScientificNotation prefill="1E-6"/>
+    <odeSystem name="ode" initialConditions="1" tolerance="$tol"><rightHandSide>x</rightHandSide></odeSystem>
+    <p name="p"><round numDecimals="3">$$(ode.numericalSolution)(5)</round></p><p name="q"><round numDecimals="7">$$(ode.numericalSolution)(5)</round></p>
+expect:
+    showsOf: [{ name: p, shows: "148.413" }]
+    diagnostics: [{ level: info, marks: 'tolerance="$tol"' }]
+steps:
+    - { do: typeMath, name: tol, value: "1E-10", expect: { showsOf: [{ name: p, shows: "148.413" }, { name: q, shows: "148.4131591" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "tolerance=\"$tol\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "tolerance=\"$tol\""'
+```
+
+```yaml case
 name: before the start, with a right-hand side of an unknown, and at the start of each
 doenetML: |
     <odeSystem name="a" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>

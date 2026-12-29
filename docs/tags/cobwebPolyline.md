@@ -490,19 +490,23 @@ expectedFailures:
 ```yaml case
 name: a vertex with no numeric value is never right
 doenetML: |
-    <setup><function name="f">3x(1-x)</function></setup>
-    <graph><cobwebPolyline name="a" function="$f" numPoints="2" initialPoint="(0.5,0)" defaultPoint="(a,b)" attractThreshold="0.5"/></graph>
-    <p name="p">$a.correctVertices | $a.vertices</p>
+    <setup><function name="f">3x(1-x)</function></setup><number name="n">3</number>
+    <updateValue name="two" target="$n" newValue="2" type="number"/><updateValue name="three" target="$n" newValue="3" type="number"/>
+    <graph><cobwebPolyline name="a" function="$f" numPoints="$n" initialPoint="(0.5,0)" defaultPoint="(a,b)" attractThreshold="0.5"/></graph>
+    <p name="p">$a.correctVertices</p><p name="q">$a.vertices</p>
 expect:
-    showsOf: [{ name: p, shows: "false | (0.5,0), (a,b)" }]
+    showsOf: [{ name: p, shows: "false, false" }, { name: q, shows: "(0.5,0), (a,b), (a,b)" }]
 steps:
-    - { do: drag, name: a, part: 2, to: [0.5, 0.75], expect: { showsOf: [{ name: p, shows: "true | (0.5,0), (0.5,0.75)" }] } }
+    - { do: click, name: two, expect: { showsOf: [{ name: p, shows: "false" }] } }
+    - { do: drag, name: a, part: 2, to: [0.5, 0.75], expect: { showsOf: [{ name: p, shows: "true" }, { name: q, shows: "(0.5,0), (0.5,0.75)" }] } }
+    - { do: click, name: three, expect: { showsOf: [{ name: p, shows: "true, false" }, { name: q, shows: "(0.5,0), (0.5,0.75), (a,b)" }] } }
 expectedFailures:
     cells:
         ref: "#5535"
-        reason: "the vertex left at defaultPoint is NaN"
+        reason: "a vertex left at defaultPoint is NaN"
         fails:
-            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after step 3 (click): q shows"
 ```
 
 ### cobwebPolyline.adjusted: `numIterationsRequired` is how many iterations a full fraction takes
@@ -543,29 +547,36 @@ expectedFailures:
 
 **Statement.** An `<award>`'s `credit` may be `fractionCorrectVerticesAdjusted`, so that an answer
 grades the cobweb as it is when it is submitted. With the vertices in a `<considerAsResponses>` they
-are the answer's responses, recorded at the submission: a vertex moved or added after it lets the
-answer be checked again, as another response does (ANSWERS-1.2).
+are the answer's responses, recorded at the submission (ANSWERS-1.2). A change after it that can
+change the fraction, a vertex added, taken away or moved, lets the answer be checked again
+(answer.just-submitted); a move of the first vertex while it is the only one, which nothing grades,
+doesn't.
 
 ```yaml case
-principle: ANSWERS-1.2
+principle: [ANSWERS-1.2, answer.just-submitted]
 name: a cobweb built, graded at each submission, its vertices the responses
 doenetML: |
     <setup><function name="f">1/3*x*(3-x)+x</function></setup>
     <number name="n">1</number>
-    <updateValue name="add" target="$n" newValue="$n+1" type="number"/><updateValue name="del" target="$n" newValue="$n-1" type="number"/>
+    <point name="P" hide x="-1.5" y="0"><attractToGrid dx="0.2" xThreshold="0.05"/></point>
+    <answer name="init"><award><when>$P.coords = <math>(1,0)</math></when></award></answer>
+    <updateValue name="add" target="$n" newValue="$n+1" type="number"/><p name="d"><updateValue name="del" hide="$n=1" target="$n" newValue="$n-1" type="number"><label>less</label></updateValue></p>
     <graph name="g" xMin="-2" xMax="5" yMin="-2.2" yMax="4.5">
-      <cobwebPolyline name="a" function="$f" initialPoint="(1,0)" numPoints="$n" attractThreshold="0.2" numIterationsRequired="3"/>
+      <cobwebPolyline name="a" function="$f" initialPoint="$P" numPoints="$n" attractThreshold="0.2" numIterationsRequired="3"/>
     </graph>
     <answer name="ans"><award credit="$g.a.fractionCorrectVerticesAdjusted"><when>true</when></award><considerAsResponses>$g.a.vertices</considerAsResponses></answer>
     <p name="p">$ans.submittedResponses</p><p name="q">$ans.currentResponses</p>
 expect:
-    showsOf: [{ name: q, shows: "(1,0)" }]
+    showsOf: [{ name: q, shows: "(-1.5,0)" }, { name: d, shows: "" }]
     renders: { ans: { checkWork: { state: unsubmitted } } }
     references: [{ ref: $ans.creditAchieved, value: 0 }]
 steps:
-    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "(1,0)" }], references: [{ ref: $ans.creditAchieved, value: 0 }], renders: { ans: { checkWork: { state: incorrect } } } } }
-    - { do: click, name: add, expect: { showsOf: [{ name: p, shows: "(1,0)" }, { name: q, shows: "(1,0), (1.5,1.15)" }], renders: { ans: { checkWork: { state: unsubmitted } } } } }
-    - { do: drag, name: g.a, part: 2, to: [1, 1.6], expect: { showsOf: [{ name: p, shows: "(1,0)" }, { name: q, shows: "(1,0), (1,1.666666667)" }] } }
+    - { do: submit, name: init, expect: { references: [{ ref: $init.creditAchieved, value: 0 }] } }
+    - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "(-1.5,0)" }], references: [{ ref: $ans.creditAchieved, value: 0 }], renders: { ans: { checkWork: { state: incorrect } } } } }
+    - { do: drag, name: g.a, part: 1, to: [0.98, 0], expect: { showsOf: [{ name: p, shows: "(-1.5,0)" }, { name: q, shows: "(1,0)" }], renders: { ans: { checkWork: { state: incorrect } } } } }
+    - { do: submit, name: init, expect: { references: [{ ref: $init.creditAchieved, value: 1 }] } }
+    - { do: click, name: add, expect: { showsOf: [{ name: p, shows: "(-1.5,0)" }, { name: q, shows: "(1,0), (1.5,1.15)" }, { name: d, shows: "less" }], renders: { ans: { checkWork: { state: unsubmitted } } } } }
+    - { do: drag, name: g.a, part: 2, to: [1, 1.6], expect: { showsOf: [{ name: p, shows: "(-1.5,0)" }, { name: q, shows: "(1,0), (1,1.666666667)" }] } }
     - { do: submit, name: ans, expect: { showsOf: [{ name: p, shows: "(1,0), (1,1.666666667)" }], references: [{ ref: $ans.creditAchieved, value: 0.2 }], renders: { ans: { checkWork: { state: partial, percent: 20 } } } } }
     - { do: click, name: add, expect: {} }
     - { do: drag, name: g.a, part: 3, to: [1.6, 1.6], expect: {} }

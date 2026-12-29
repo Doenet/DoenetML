@@ -152,15 +152,15 @@ doenetML: |
     <graph>
       <equilibriumPoint name="A" switchable fixed>(1,0)</equilibriumPoint>
       <equilibriumPoint name="B" switchable stable="$n > 2">(2,0)</equilibriumPoint>
-      <equilibriumPoint name="free" switchable>(3,0)</equilibriumPoint>
+      <equilibriumPoint name="free" switchable stable="false">(3,0)</equilibriumPoint>
     </graph>
     <p name="p">$A.stable $B.stable $free.stable</p>
 expect:
-    showsOf: [{ name: p, shows: true true true }]
+    showsOf: [{ name: p, shows: true true false }]
 steps:
-    - { do: click, name: A, expect: { showsOf: [{ name: p, shows: true true true }] } }
-    - { do: click, name: B, expect: { showsOf: [{ name: p, shows: true true true }] } }
-    - { do: click, name: free, expect: { showsOf: [{ name: p, shows: true true false }] } }
+    - { do: click, name: A, expect: { showsOf: [{ name: p, shows: true true false }] } }
+    - { do: click, name: B, expect: { showsOf: [{ name: p, shows: true true false }] } }
+    - { do: click, name: free, expect: { showsOf: [{ name: p, shows: true true true }] } }
 ```
 
 ```yaml case

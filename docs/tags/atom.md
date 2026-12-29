@@ -392,13 +392,13 @@ expectedFailures:
 principle: VALUES-2.3
 name: a property the table has nothing for is a blank
 doenetML: |
-    <setup><atom name="he" symbol="He"/><atom name="h" symbol="H"/></setup>
-    <p name="p">[$he.meltingPoint] [$he.chargeOfCommonIon] [$he.electronegativity]</p>
-    <p name="q">[$h.groupName]</p>
+    <setup><atom name="he" symbol="He"/><atom name="h" symbol="H"/><atom name="te" symbol="Te"/></setup>
+    <p name="p">[$he.meltingPoint] [$he.chargeOfCommonIon] [$he.electronegativity] [$te.chargeOfCommonIon]</p>
+    <p name="q">[$h.groupName] [$te.groupName]</p>
 expect:
     showsOf:
-        - { name: p, shows: "[＿] [＿] [＿]" }
-        - { name: q, shows: "[＿]" }
+        - { name: p, shows: "[＿] [＿] [＿] [＿]" }
+        - { name: q, shows: "[＿] [＿]" }
 expectedFailures:
     js:
         ref: "#5523"
@@ -435,6 +435,19 @@ expect:
                 - { label: 2s, boxes: [UD] }
                 - { label: 2p, boxes: [UD, UD, UD] }
                 - { label: 3s, boxes: [UD] }
+```
+
+```yaml case
+name: the electron configuration of hydrogen, with one electron, and of tellurium, with counts of ten
+doenetML: |
+    <setup><atom name="h" symbol="H"/><atom name="te" symbol="Te"/></setup>
+    <electronConfiguration name="c" extend="$h.electronConfiguration"/><electronConfiguration name="d" extend="$te.electronConfiguration"/>
+    <p name="p">$c.text | $d.text</p>
+expect:
+    showsOf:
+        - { name: c, shows: "1s^{1}" }
+        - { name: d, shows: "1s^{2}~2s^{2}~2p^{6}~3s^{2}~3p^{6}~3d^{10}~4s^{2}~4p^{6}~4d^{10}~5s^{2}~5p^{4}" }
+        - { name: p, shows: "1s¹ | 1s² 2s² 2p⁶ 3s² 3p⁶ 3d¹⁰ 4s² 4p⁶ 4d¹⁰ 5s² 5p⁴" }
 ```
 
 ```yaml case

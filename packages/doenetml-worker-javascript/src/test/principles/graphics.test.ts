@@ -1025,6 +1025,16 @@ describe("describeCobweb", () => {
         ]);
     });
 
+    it("writes a variable sent as its tree as the renderer does", () => {
+        const label = (variable: unknown) =>
+            describeCobweb({ variable, numericalVertices: [[0, 0]] })
+                .lastVertexLabel;
+        expect(label("x")).toBe("(x_0,0)");
+        expect(label("theta")).toBe("(θ_0,0)");
+        expect(label(["_", "x", 1])).toBe("(x_1_0,0)");
+        expect(label(undefined)).toBe("(_0,0)");
+    });
+
     it("has a last vertex no reader can drag with no vertex, or while it isn't draggable, when neither the handle nor its label is drawn, or is held", () => {
         const at = (props: Record<string, unknown>) => {
             const { lastVertexMovable, lastVertexLabel } = describeCobweb({
