@@ -273,14 +273,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         // Content that isn't coordinates (`[1,2]`): one coordinate, the
         // blank, with `doenet-i0053`, which explains the count (#3327).
-        super::point::warn_not_coordinates(
-            ctx,
-            ComponentType::Vector,
-            None,
-            &text,
-            kind,
-            suggestion,
-        );
+        // Said at the source, not again at a copy of it (#4855).
+        if attrs
+            .children
+            .as_deref()
+            .is_some_and(|n| ctx.writes_these(n))
+        {
+            super::point::warn_not_coordinates(
+                ctx,
+                ComponentType::Vector,
+                None,
+                &text,
+                kind,
+                suggestion,
+            );
+        }
         not_coords = true;
         (Some(vec![Wire::missing()]), Named::Content)
     } else if let Some(nodes) = &attrs.children

@@ -2825,13 +2825,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<point name="P" x="3">$m</point>' }
               - { level: warning, marks: '<point name="A">[5,6]</point>' }
-expectedFailures:
-    cells:
-        ref: "#4855"
-        reason: "the copy repeats the warning its source's content gives"
-        fails:
-            - 'after the load: unexpected warning doenet-i0053 at "<point copy=\"$A\" name=\"A2\"/>"'
-            - 'after step 1 (reload): unexpected warning doenet-i0053 at "<point copy=\"$A\" name=\"A2\"/>"'
 ```
 
 ```yaml case
@@ -2859,13 +2852,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<vector name="P" x="3">$m</vector>' }
               - { level: warning, marks: '<vector name="A">[5,6]</vector>' }
-expectedFailures:
-    cells:
-        ref: "#4855"
-        reason: "the copy repeats the warning its source's content gives"
-        fails:
-            - 'after the load: unexpected warning doenet-i0053 at "<vector copy=\"$A\" name=\"A2\"/>"'
-            - 'after step 1 (reload): unexpected warning doenet-i0053 at "<vector copy=\"$A\" name=\"A2\"/>"'
 ```
 
 ```yaml case

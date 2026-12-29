@@ -302,7 +302,14 @@ pub(super) fn plan_as(
     {
         // Content that isn't coordinates (`[5,6]`): one coordinate, the
         // blank, with `doenet-i0053` (#3327).
-        warn_not_coordinates(ctx, component_type, None, &text, kind, suggestion);
+        // Said at the source, not again at a copy of it (#4855).
+        if attrs
+            .children
+            .as_deref()
+            .is_some_and(|n| ctx.writes_these(n))
+        {
+            warn_not_coordinates(ctx, component_type, None, &text, kind, suggestion);
+        }
         Some(vec![Wire::missing()])
     } else if let (Some(x), Some(p)) = (made_from, follows) {
         Some(vec![x.into(), Source::coord(p, 1).into()])

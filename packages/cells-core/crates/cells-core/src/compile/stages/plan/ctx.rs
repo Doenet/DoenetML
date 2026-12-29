@@ -3273,6 +3273,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.place_texts.get(&(self.t, self.e)).copied()
     }
 
+    /// Whether content `nodes` are the element's own, written in it, not
+    /// what a copy or an extend takes of its source's: what is said of
+    /// them is said at the source (#4855).
+    pub(crate) fn writes_these(&self, nodes: &[NodeId]) -> bool {
+        let node = self.node();
+        node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
+    }
+
     /// The element's own children as written, blanks left out: what a
     /// container's value props read as its content (a `<cell>`'s `text`,
     /// `math`). None written for a clone.

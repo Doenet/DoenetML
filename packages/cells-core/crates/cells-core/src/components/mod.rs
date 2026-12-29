@@ -3597,7 +3597,9 @@ mod tests {
         // its own keeps the math's simplify (COPIES-1.6).
         // `input_start_text`: a sequence's parameter from an input that
         // starts invalid is an info at load (#3798).
-        const PLAN_CTX_METHODS: usize = 318;
+        // `writes_these`: a copy of a point or a vector doesn't say again
+        // what its source's content says (#4855).
+        const PLAN_CTX_METHODS: usize = 319;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
