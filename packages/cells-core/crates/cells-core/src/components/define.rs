@@ -555,6 +555,7 @@ pub(super) const fn definition(
             style_palette: false,
             collapsible: false,
             no_num_values: false,
+            copy_replaces_entries: false,
             takes_no_whole_write: false,
             value_is_list: false,
             compares_unordered: false,
@@ -999,6 +1000,11 @@ impl ComponentDef {
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
+        self
+    }
+    /// A copy's entries replace its source's ([`super::Flags::copy_replaces_entries`]).
+    pub(super) const fn copy_replaces_entries(mut self) -> Self {
+        self.flags.copy_replaces_entries = true;
         self
     }
     /// Its value compares in any order ([`super::Flags::compares_unordered`]).

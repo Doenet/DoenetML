@@ -1616,6 +1616,10 @@ pub struct Flags {
     /// Has a `numComponents` prop that `numValues` does not name (a
     /// matrix's): every other type with one reads `numValues` as it.
     pub no_num_values: bool,
+    /// A list whose copy writing entries of its own has those alone, not
+    /// its source's before them (a matrix's row or column, COPIES-1.10,
+    /// #4966); an extend adds them after the source's all the same.
+    pub copy_replaces_entries: bool,
     /// A list it computes takes no write as a whole (a `<sort>`'s, a
     /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
     /// operand it shows: an `<updateValue>` of it whole can never act.

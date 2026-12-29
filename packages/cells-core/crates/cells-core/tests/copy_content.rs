@@ -105,3 +105,29 @@ fn a_label_in_an_extend_of_a_list_of_texts_is_an_entry() {
         assert_eq!(text(&doc, "p"), "a, L", "{body}");
     }
 }
+
+/// Entries written in a copy of a matrix's row or column replace the
+/// source's; with none, the source's; an extend adds its own after them
+/// (#4966).
+#[test]
+fn entries_in_a_copy_of_a_matrix_row_replace_the_sources() {
+    for (body, shows) in [
+        (r#"<matrix><row copy="$r">5</row></matrix>"#, "[[5]]"),
+        (r#"<matrix><column copy="$k">5</column></matrix>"#, "[[5]]"),
+        (
+            r#"<matrix><row copy="$r">5 <point>(3,4)</point></row></matrix>"#,
+            "[[5, (3, 4)]]",
+        ),
+        (r#"<matrix><row copy="$r"/></matrix>"#, "[[1, 2]]"),
+        (
+            r#"<matrix><row extend="$r">5</row></matrix>"#,
+            "[[1, 2, 5]]",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><matrix><row name="r">1 2</row><row>3 4</row></matrix><matrix><column name="k">1 2</column></matrix></setup><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), shows, "{body}");
+    }
+}

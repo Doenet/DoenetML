@@ -4739,13 +4739,6 @@ expect:
         - { name: p, shows: "\\begin{bmatrix} 5 \\end{bmatrix}|\\begin{bmatrix} 5 \\end{bmatrix}|\\begin{bmatrix} (3, 4) \\end{bmatrix}" }
         - { name: q, shows: "\\begin{bmatrix} 5 & (3, 4) \\end{bmatrix}" }
         - { name: alone, shows: "\\begin{bmatrix} 5 & (3, 4) \\end{bmatrix}" }
-expectedFailures:
-    cells:
-        ref: "#4966"
-        reason: "what is written in the copy is added to the source's entries"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case

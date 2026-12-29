@@ -106,7 +106,7 @@ pub(crate) mod line {
             /// `<column>` under a `<matrix>`.
             "matrixColumn",
         }
-        flags: [copyable, internal, no_num_values],
+        flags: [copyable, internal, no_num_values, copy_replaces_entries],
         // A `<cell>` in it is one entry, a math, as in a tabular's row
         // (#3241).
         child_types { cell: Math }

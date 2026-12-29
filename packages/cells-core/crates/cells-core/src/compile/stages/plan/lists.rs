@@ -2063,9 +2063,14 @@ impl<'a> Planning<'a> {
                 // own (REFERENCES-1.6), a property's counted above; one a
                 // module's attribute gives has its own alone (ADR 0117,
                 // #4206).
+                // A matrix's row or column a copy writes entries in has
+                // those alone (COPIES-1.10, #4966).
+                let replaces =
+                    el.copy.unlinked() && el.component_type.def().flags.copy_replaces_entries;
                 match el.extend {
                     Some(q)
                         if self.ar.refs[q.index()].prop.is_none()
+                            && !replaces
                             && self.rd.module_attr(&self.ar, t, x).is_none() =>
                     {
                         match self.splice_within(t, q, visiting, points) {

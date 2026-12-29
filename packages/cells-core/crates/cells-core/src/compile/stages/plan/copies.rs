@@ -2764,7 +2764,7 @@ impl<'a> Planning<'a> {
                 record.adding_to(&theirs)
             } else if copy.unlinked()
                 && ty.def().children.kind == ChildrenKind::List
-                && !ty.lists_entries()
+                && (!ty.lists_entries() || ty.def().flags.copy_replaces_entries)
             {
                 // Children written in a copy of a value made of a list
                 // (a sum's terms) make its value: they replace the
