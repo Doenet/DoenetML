@@ -3095,6 +3095,37 @@ expect:
         R: { style: { filled: false } }
 ```
 
+```yaml case
+name: an endpoint is open as written, by default closed, or as an input says, in an extend of its graph too
+doenetML: |
+    <graph name="g">
+      <endpoint name="A" open>(4,0)</endpoint><endpoint name="B">(7,0)</endpoint><lineSegment name="s" endpoints="$A $B"/>
+      <endpoint name="C" open="$o">(-9,0)</endpoint>
+    </graph>
+    <booleanInput name="o"/>
+    <graph name="h" extend="$g"/>
+    <p name="p">$g.A.open $g.B.open $g.C.open $g.A.switchable</p>
+expect:
+    renders:
+        g.A: { coords: [4, 0], style: { filled: false } }
+        g.B: { coords: [7, 0], style: { filled: true } }
+        g.C: { coords: [-9, 0], style: { filled: true } }
+        h.A: { coords: [4, 0], style: { filled: false } }
+        h.B: { coords: [7, 0], style: { filled: true } }
+        h.C: { style: { filled: true } }
+        g.s: { endpoints: [[4, 0], [7, 0]] }
+    showsOf: [{ name: p, shows: "true false false false" }]
+steps:
+    - do: setBoolean
+      name: o
+      value: true
+      expect:
+          renders: { g.C: { style: { filled: false } }, h.C: { style: { filled: false } } }
+          showsOf: [{ name: p, shows: "true false true false" }]
+    - do: reload
+      expect: { renders: { g.C: { style: { filled: false } }, h.A: { style: { filled: false } } } }
+```
+
 ### point.style: a point is drawn in the style its `styleNumber` selects, style 1 by default
 
 **Statement.** A point is drawn in its style, as every graphical object is (INHERITANCE-1.11);

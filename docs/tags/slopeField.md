@@ -1,0 +1,405 @@
+# `<slopeField>`
+
+What a `<slopeField>` does: the slope field of `y' = f(x, y)`, drawn as short marks over a graph.
+This is a tag spec ([README](README.md)): each statement has an id from what it says,
+`slopeField.marks`, and under it the cases that check it, run on the JavaScript core and the cells
+core. A `<vectorField>` draws arrows instead ([vectorField.md](vectorField.md)); what the two share is
+stated here.
+
+A case checks a field by `renders`: `marks`, each `[x, y, slope]`, the slope of the mark at a point of
+its lattice, or `null` where it draws none ([principles README](../principles/README.md)). Which
+marks are in view, how a field thins past `maxMarks`, and how a mark is drawn are the renderer's.
+
+## Its function
+
+### slopeField.marks: a mark at each point of its lattice, with the slope its function has there
+
+**Statement.** The function is the field's content. An expression is one of `x` and `y`; a
+`<function>`, or a reference to one, is used as it is, by its own variables: the first is the
+horizontal coordinate and the second the vertical one. A function of one variable has the same slope
+all the way up. No mark is drawn where the function has no value: outside its domain, where it isn't
+defined, or everywhere for a formula with another symbol in it.
+
+```yaml case
+name: an expression of x and y, of x alone, and with another symbol
+doenetML: |
+    <graph><slopeField name="a">y - x</slopeField><slopeField name="b">x^2</slopeField><slopeField name="c">x/y</slopeField><slopeField name="d">k x</slopeField></graph>
+expect:
+    renders:
+        a: { kind: slopeField, marks: [[3, 5, 2], [-1, -4, -3], [2, 2, 0]] }
+        b: { marks: [[3, 5, 9], [3, -1, 9]] }
+        c: { marks: [[6, 3, 2], [6, 0, null]] }
+        d: { marks: [[1, 1, null], [0, 0, null]] }
+```
+
+```yaml case
+name: a function by reference, by its own variables, of two or of one
+doenetML: |
+    <setup><function name="f" variables="u v">u-2v</function><function name="g" variable="t">t^2</function></setup>
+    <graph><slopeField name="a">$f</slopeField><slopeField name="b">$g</slopeField></graph>
+expect:
+    renders:
+        a: { marks: [[3, 5, -7], [5, 3, -1]] }
+        b: { marks: [[3, 5, 9], [3, 0, 9]] }
+```
+
+```yaml case
+name: a function written in it, with a domain, draws no mark outside it
+doenetML: |
+    <graph><slopeField name="a"><function domain="(-2,2)">x/2</function></slopeField></graph>
+expect:
+    renders: { a: { marks: [[1, 5, 0.5], [2, 5, null], [3, 5, null], [-1, 0, -0.5]] } }
+```
+
+```yaml case
+name: a piecewise function's slope is its piece's, and one whose pieces end at a symbol has none
+doenetML: |
+    <setup>
+      <piecewiseFunction name="f"><function domain="(-infinity, 0)">1</function><function domain="[0, infinity)">2</function></piecewiseFunction>
+      <piecewiseFunction name="g"><function domain="(-infinity, q)">1</function><function domain="[q, infinity)">2</function></piecewiseFunction>
+    </setup>
+    <graph><slopeField name="a">$f</slopeField><slopeField name="b">$g</slopeField></graph>
+expect:
+    renders:
+        a: { marks: [[-1, 3, 1], [0, 3, 2], [4, 3, 2]] }
+        b: { marks: [[-1, 3, null], [4, 3, null]] }
+expectedFailures:
+    cells:
+        ref: "#5467"
+        reason: "a piecewise function's field draws nothing"
+        fails:
+            - "after the load: renders a: marks: at (-1, 3) it draws none, expected 1"
+            - "after the load: renders a: marks: at (0, 3) it draws none, expected 2"
+            - "after the load: renders a: marks: at (4, 3) it draws none, expected 2"
+```
+
+### slopeField.variables: `variables` names the variables of an expression
+
+**Statement.** `variables` is two symbols, the variables of an expression written in the field: the first for the
+horizontal coordinate and the second for the vertical one. They may be references, which the field
+follows (ATTRIBUTES-1.2). Something that isn't a symbol is an error at `variables`, read as not
+written, or an info there, at load, where a reader could enter one (function.variables). A `<function>`
+or a reference to one names its own variables, so `variables` beside one does nothing, and nor does it
+in a field with nothing in it: a warning at `variables` (DIAGNOSTICS-2.1).
+
+```yaml case
+name: an expression in the variables named
+doenetML: |
+    <graph><slopeField name="a" variables="s t">s - 2t</slopeField></graph>
+expect: { renders: { a: { marks: [[3, 5, -7], [5, 3, -1]] } } }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.2
+name: variables from maths a button changes trade places
+doenetML: |
+    <math name="v">q</math><math name="w">r</math>
+    <updateValue name="a" target="$v" newValue="r"/><updateValue name="b" target="$w" newValue="q"/>
+    <graph><slopeField name="f" variables="$v $w">q - r</slopeField></graph>
+expect: { renders: { f: { marks: [[3, 5, -2]] } } }
+steps:
+    - do: click
+      name: a
+      expect: { showsOf: [{ name: v, shows: r }] }
+    - do: click
+      name: b
+      expect: { renders: { f: { marks: [[3, 5, 2]] } } }
+    - do: reload
+      expect: { renders: { f: { marks: [[3, 5, 2]] } } }
+```
+
+```yaml case
+name: variables a reader types, with an info at load that stays
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="v" prefill="q"/>
+    <graph><slopeField name="f" variables="$v r">q - r</slopeField></graph>
+expect:
+    renders: { f: { marks: [[3, 5, -2]] } }
+    diagnostics: [{ level: info, marks: 'variables="$v r"' }]
+steps:
+    - do: typeMath
+      name: v
+      value: "s"
+      expect: { renders: { f: { marks: [[3, 5, null]] } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variables=\"$v r\""'
+    cells:
+        ref: "#5180"
+        reason: "the info is at the whole field"
+        fails:
+            - 'no info at "variables=\"$v r\""'
+            - 'unexpected info doenet-i0068 at "<slopeField name=\"f\" variables=\"$v r\">q - r</slopeField>"'
+```
+
+```yaml case
+name: a variable that isn't a symbol is an error at variables, and they are x and y
+principle: DIAGNOSTICS-2.8
+doenetML: <graph><slopeField name="a" variables="2 3">x - y</slopeField></graph>
+expect:
+    renders: { a: { marks: [[3, 5, -2]] } }
+    diagnostics: [{ level: error, marks: 'variables="2 3"' }]
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "two warnings at variables, not an error, and the numbers are the variables"
+        fails:
+            - "after the load: renders a: marks: at (3, 5) it draws none, expected -2"
+            - 'after the load: no error at "variables=\"2 3\""'
+            - 'after the load: unexpected warning doenet-w0017 at "variables=\"2 3\""'
+    cells:
+        ref: "#5234"
+        reason: "the errors are at the whole field, one for each"
+        fails:
+            - 'after the load: no error at "variables=\"2 3\""'
+            - 'after the load: unexpected error doenet-w0017 at "<slopeField name=\"a\" variables=\"2 3\">x - y</slopeField>"'
+```
+
+```yaml case
+name: variables beside a function, a reference to one or nothing do nothing, with a warning
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><function name="f" variables="x y">x-y</function></setup>
+    <graph><slopeField name="a" variables="s t"><function variables="u v">u - v</function></slopeField><slopeField name="b" variables="p q">$f</slopeField></graph>
+expect:
+    renders:
+        a: { marks: [[3, 5, -2]] }
+        b: { marks: [[3, 5, -2]] }
+    diagnostics:
+        - { level: warning, marks: 'variables="s t"', code: doenet-w0124 }
+        - { level: warning, marks: 'variables="p q"' }
+expectedFailures:
+    js:
+        ref: "#5466"
+        reason: "ignored beside a reference with no warning"
+        fails:
+            - 'after the load: no warning at "variables=\"p q\""'
+    cells:
+        ref: "#5466"
+        reason: "ignored beside a reference with no warning"
+        fails:
+            - 'after the load: no warning at "variables=\"p q\""'
+```
+
+### slopeField.not-its-function: it needs one function, with one output
+
+**Statement.** A field with nothing in it draws no marks, with a warning at the tag, since it lacks
+content it needs (DIAGNOSTICS-2.1). One whose function has more than one output draws none either, with
+a warning at the tag that names `<vectorField>` where that is the tag for it, also when the function is
+a reference that nothing can change (DIAGNOSTICS-2.2). With two functions the first is used, with a
+warning at the second. Anything else in it, a `<label>` included, does nothing, with a warning at it.
+
+```yaml case
+name: nothing in it, or only spaces, draws no marks, with a warning at it
+doenetML: <graph><slopeField name="a"/><slopeField name="b">   </slopeField></graph>
+expect:
+    shows: "[graph: slopeField, slopeField]"
+    renders:
+        a: { marks: [[1, 1, null]] }
+        b: { marks: [[1, 1, null]] }
+    diagnostics:
+        - { level: warning, marks: '<slopeField name="a"/>' }
+        - { level: warning, marks: '<slopeField name="b">   </slopeField>' }
+expectedFailures:
+    js:
+        ref: "#5461"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "<slopeField name=\"a\"/>"'
+            - 'after the load: no warning at "<slopeField name=\"b\">   </slopeField>"'
+    cells:
+        ref: "#5461"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "<slopeField name=\"a\"/>"'
+            - 'after the load: no warning at "<slopeField name=\"b\">   </slopeField>"'
+```
+
+```yaml case
+name: a function of two outputs, written or a reference to one, draws no marks, with a warning at the field
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <setup><function name="F" variables="x y">(y, -x)</function></setup>
+    <graph><slopeField name="a">(y, -x)</slopeField><slopeField name="b">$F</slopeField></graph>
+expect:
+    renders:
+        a: { marks: [[1, 1, null]] }
+        b: { marks: [[1, 1, null]] }
+    diagnostics:
+        - { level: warning, marks: '<slopeField name="a">(y, -x)</slopeField>', code: doenet-w0122 }
+        - { level: warning, marks: '<slopeField name="b">$F</slopeField>', code: doenet-w0122 }
+expectedFailures:
+    js:
+        ref: "#5466"
+        reason: "an info at the one by reference, not a warning"
+        fails:
+            - 'after the load: no warning at "<slopeField name=\"b\">$F</slopeField>"'
+            - 'after the load: unexpected info doenet-w0122 at "<slopeField name=\"b\">$F</slopeField>"'
+    cells:
+        ref: "#5466"
+        reason: "no diagnostic for the one by reference"
+        fails:
+            - 'after the load: no warning at "<slopeField name=\"b\">$F</slopeField>"'
+```
+
+```yaml case
+name: a label in it that holds a value leaves the warning about its function a warning
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <text name="t">name</text>
+    <graph><slopeField name="a"><label>$t</label>(x,y)</slopeField></graph>
+expect:
+    renders: { a: { marks: [[1, 1, null]] } }
+    diagnostics:
+        - { level: warning, marks: '<slopeField name="a"><label>$t</label>(x,y)</slopeField>', code: doenet-w0122 }
+        - { level: warning, marks: "<label>$t</label>" }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning for the label is at the whole field"
+        fails:
+            - 'after the load: no warning at "<label>$t</label>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<slopeField name=\"a\"><label>$t</label>(x,y)</slopeField>"'
+    cells:
+        ref: "#4061"
+        reason: "no warning for the label"
+        fails:
+            - 'after the load: no warning at "<label>$t</label>"'
+```
+
+```yaml case
+name: a second function is ignored, with a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: <graph><slopeField name="a"><function>x</function><function>2x</function></slopeField></graph>
+expect:
+    renders: { a: { marks: [[3, 5, 3]] } }
+    diagnostics: [{ level: warning, marks: "<function>2x</function>" }]
+expectedFailures:
+    js:
+        ref: "#5466"
+        reason: "ignored with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<function>2x</function>"'
+    cells:
+        ref: "#5466"
+        reason: "an error, and no field"
+        fails:
+            - "after the load: renders a: it is not drawn"
+            - 'after the load: no warning at "<function>2x</function>"'
+            - 'after the load: unexpected error cells-unsupported at "<slopeField name=\"a\"><function>x</function><function>2x</function></slopeField>"'
+```
+
+```yaml case
+name: a label in it does nothing, with a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: <graph><slopeField name="a">y - x<label>a field</label></slopeField></graph>
+expect:
+    renders: { a: { marks: [[2, 7, 5]] } }
+    diagnostics: [{ level: warning, marks: "<label>a field</label>" }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the whole field"
+        fails:
+            - 'after the load: no warning at "<label>a field</label>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<slopeField name=\"a\">y - x<label>a field</label></slopeField>"'
+    cells:
+        ref: "#4061"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<label>a field</label>"'
+```
+
+## Its lattice
+
+### slopeField.lattice: `dx`, `dy`, `xOffset` and `yOffset` place the marks
+
+**Statement.** There is a mark at each point `(xOffset + m dx, yOffset + n dy)`, for `m` and `n` whole
+numbers; `dx` and `dy` are 1 and the offsets 0 when they aren't written. `markLength` is how long a
+mark is on the screen, in pixels, 20 by default, and `maxMarks` the most marks drawn, 2500 by default. Each is a property
+(PROPERTIES-2.1), and may be a reference, which it follows and which a change to the property changes
+(ATTRIBUTES-1.2, PROPERTIES-1.2). A `dx` or a `dy` that is 0, or isn't a number, is an error at
+the attribute, read as not written, and one written empty is read as not written with a warning
+(DIAGNOSTICS-2.8).
+
+```yaml case
+name: the settings when nothing is written, and as written
+doenetML: |
+    <graph><slopeField name="a">x</slopeField><slopeField name="b" dx="0.5" dy="2" xOffset="0.25" yOffset="1" markLength="30" maxMarks="900">x</slopeField></graph>
+expect:
+    renders:
+        a: { dx: 1, dy: 1, xOffset: 0, yOffset: 0, markLength: 20, maxMarks: 2500 }
+        b: { dx: 0.5, dy: 2, xOffset: 0.25, yOffset: 1, markLength: 30, maxMarks: 900, marks: [[0.75, 3, 0.75], [0.25, 1, 0.25]] }
+    references:
+        - { ref: $a.dx, value: 1 }
+        - { ref: $a.dy, value: 1 }
+        - { ref: $a.xOffset, value: 0 }
+        - { ref: $a.yOffset, value: 0 }
+        - { ref: $a.markLength, value: 20 }
+        - { ref: $a.maxMarks, value: 2500 }
+        - { ref: $b.dx, value: 0.5 }
+        - { ref: $b.dy, value: 2 }
+        - { ref: $b.xOffset, value: 0.25 }
+        - { ref: $b.yOffset, value: 1 }
+        - { ref: $b.markLength, value: 30 }
+        - { ref: $b.maxMarks, value: 900 }
+```
+
+```yaml case
+name: dx from a number, changed through the property, and kept through a reload
+doenetML: |
+    <number name="n">2</number><graph><slopeField name="a" dx="$n">x</slopeField></graph>
+    <updateValue name="u" target="$a.dx" newValue="4"/>
+expect: { renders: { a: { dx: 2 } } }
+steps:
+    - do: click
+      name: u
+      expect: { renders: { a: { dx: 4 } }, showsOf: [{ name: n, shows: "4" }] }
+    - do: reload
+      expect: { renders: { a: { dx: 4 } } }
+```
+
+```yaml case
+name: a dx or dy that is 0 or isn't a number is an error at it, and an empty one a warning, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph><slopeField name="a" dx="0">x</slopeField><slopeField name="b" dy="0">x</slopeField><slopeField name="c" dx="k">x</slopeField><slopeField name="d" dx="">x</slopeField></graph>
+expect:
+    renders:
+        a: { dx: 1 }
+        b: { dy: 1 }
+        c: { dx: 1 }
+        d: { dx: 1 }
+    diagnostics:
+        - { level: error, marks: 'dx="0"' }
+        - { level: error, marks: 'dy="0"' }
+        - { level: error, marks: 'dx="k"' }
+        - { level: warning, marks: 'dx=""' }
+expectedFailures:
+    js:
+        ref: "#5234, #4169"
+        reason: "used as written, with no diagnostic"
+        fails:
+            - "after the load: renders a: dx"
+            - "after the load: renders b: dy"
+            - "after the load: renders c: dx"
+            - "after the load: renders d: dx"
+            - 'after the load: no error at "dx=\"0\""'
+            - 'after the load: no error at "dy=\"0\""'
+            - 'after the load: no error at "dx=\"k\""'
+            - 'after the load: no warning at "dx=\"\""'
+    cells:
+        ref: "#5234"
+        reason: "used as written, with no diagnostic"
+        fails:
+            - "after the load: renders a: dx"
+            - "after the load: renders b: dy"
+            - "after the load: renders c: dx"
+            - 'after the load: no error at "dx=\"0\""'
+            - 'after the load: no error at "dy=\"0\""'
+            - 'after the load: no error at "dx=\"k\""'
+```

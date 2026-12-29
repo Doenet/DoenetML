@@ -831,6 +831,14 @@ describe("kindOf", () => {
         }
     });
 
+    it("is a line for the JavaScript core's best-fit line, which the line's renderer draws", () => {
+        expect(kindOf(element("bestFitLine"))).toBe("line");
+        expect(describeDrawn(element("bestFitLine"))).toMatchObject({
+            kind: "line",
+            points: [],
+        });
+    });
+
     it("is a curve for the cells core's polyline sent without draggable, which its renderer draws as a curve", () => {
         const sampled: HeadlessFlatDastElement = {
             type: "element",

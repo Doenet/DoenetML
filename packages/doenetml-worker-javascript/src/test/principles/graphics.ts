@@ -21,7 +21,8 @@
  * itself (`describeGraph`, with its `description`, which `runCase` reads
  * with `./descriptions.ts`, and its `shortDescription` and `decorative`),
  * drawn outside a graph; a graph drawn in a graph
- * is described by its kind. Every other element drawn in a graph is
+ * is described by its kind. A slope field, a vector field and a pegboard are
+ * described by `./fields.ts`. Every other element drawn in a graph is
  * described by its kind alone (`kindOf`).
  */
 import me from "math-expressions";
@@ -36,6 +37,13 @@ import {
 import { describeShortDescription } from "./descriptions";
 import { showsMatch } from "./shows";
 import { createFunctionFromDefinition } from "@doenet/utils";
+import {
+    FIELD_FIELDS,
+    describeField,
+    marksDifferences,
+    type FieldDescription,
+    type LatticeDescription,
+} from "./fields";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -350,6 +358,8 @@ export type GraphicalDescription =
     | CurveDescription
     | GraphDescription
     | LegendDescription
+    | LatticeDescription
+    | FieldDescription
     | AnchoredDescription
     | KindOnly;
 
@@ -555,6 +565,7 @@ export const RENDERS_FIELDS = new Set([
     ...CURVE_FIELDS,
     ...GRAPH_FIELDS,
     ...LEGEND_FIELDS,
+    ...FIELD_FIELDS,
 ]);
 export const RENDERS_STYLE_FIELDS = new Set([
     ...POINT_STYLE_FIELDS,
@@ -1331,10 +1342,12 @@ export function describeLegend(props: Record<string, any>): LegendDescription {
 /** Elements a core names after what they are written as but draws as
  * another kind, by their kind: the JavaScript core's `<endpoint>` and
  * `<equilibriumPoint>`, drawn by the point's renderer, which the cells core
- * sends as points. */
+ * sends as points, and its `<bestFitLine>`, drawn by the line's renderer,
+ * which the cells core sends as a line. */
 const KIND_OF_ELEMENT: Record<string, string> = {
     endpoint: "point",
     equilibriumPoint: "point",
+    bestFitLine: "line",
 };
 
 /** The kind of what `element` draws, the same on every core: its element's
@@ -1382,6 +1395,8 @@ export function describe(
     if (kind === "curve") {
         return describeCurve(propsOf(element), graph ? propsOf(graph) : {});
     }
+    const field = describeField(element);
+    if (field) return field;
     const anchored = describeAnchored(kind, propsOf(element), textOf);
     if (anchored) return anchored;
     return { kind };
@@ -1557,6 +1572,9 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     regularPolygon: { style: FILLED_STYLE_FIELDS },
     graph: { style: new Set() },
     legend: { style: new Set() },
+    pegboard: { style: new Set() },
+    slopeField: { style: new Set() },
+    vectorField: { style: new Set() },
 };
 
 /** How a check-work button differs from `want`: `null` for none drawn, or
@@ -1861,6 +1879,12 @@ export function rendersDifferences(
                     value,
                     (got as CurveDescription).passesThrough,
                 ),
+            );
+            continue;
+        }
+        if (field === "marks" && typeof gotFields.marks === "function") {
+            differences.push(
+                ...marksDifferences(value, (got as FieldDescription).marks),
             );
             continue;
         }

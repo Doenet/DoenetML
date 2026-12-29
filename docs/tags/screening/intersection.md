@@ -1,0 +1,39 @@
+# Screening: the `<intersection>` tests
+
+Where each of the JavaScript core's `<intersection>` tests went, by the line it starts on, sorted into the
+categories of the [README](../README.md#the-categories): a case in the tag spec,
+[`intersection.md`](../intersection.md), or under a principle; a principle or a tag statement with no case yet;
+the JavaScript core's internals; a duplicate of another test; or open, with why. A test that checks
+several things is sorted by the part least covered, and the cases that check the rest are named
+beside it. `src/test/principles/screening.test.ts` checks the record against the tests and the spec
+files.
+
+**Covers:**
+
+- [`intersection.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/intersection.test.ts)
+
+The last column is the tags each test carries: the id of each statement or principle it checks,
+whatever it is sorted as, and `internal` for a test that reads private state
+([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
+tags don't follow its category here.
+
+## [`intersection.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/intersection.test.ts)
+
+| Line | Test | Sorted as | Where | Why | Tagged with |
+| ---- | ---- | --------- | ----- | --- | ----------- |
+| 138 | intersections between two lines | tag spec case | `intersection.points: a line, a segment and a circle, each with another`, `intersection.overlap: lines and segments along each other, parallel lines and one circle twice give nothing`, `intersection.follows: two lines dragged parallel and back` | Two lines through points that are dragged: one line twice, crossing, both vertical, crossing elsewhere and one line again. |  |
+| 233 | intersections between three lines gives warning | tag spec case | `intersection.items: with three objects it is nothing, with a warning at it` | The warning, its code and its place. |  |
+| 261 | diagnostic generated dynamically by calculateReplacementChanges goes away with its condition | tag spec case | `intersection.items: a third object shown by an input leaves nothing while it is there, with an info from load that stays` | The third line comes and goes with an input. The test has the info only while it is there; the case has it from the load (DIAGNOSTICS-2.9, #3949). | DIAGNOSTICS-2.2 |
+| 325 | more than two items from a repeat whose length is from an input is an info, from a written length a warning | tag spec case | `intersection.items: lines of a repeat whose count an input gives, with an info from load that stays`, `intersection.items: the two objects of a group, a repeat or a collect, and the three of a repeat` | A repeat of lines whose count an input gives, and one of three. The test has the info only while there are more than two; the case has it from the load (DIAGNOSTICS-2.9, #3949). | DIAGNOSTICS-2.2 |
+| 373 | intersection of two lines hides dynamically | tag spec case | `intersection.shown: hidden as an input says, while its points change`, `intersection.follows: two lines dragged parallel and back` | Two intersections in a paragraph, one hidden and then the other, as the lines cross, are parallel or are one line. |  |
+| 575 | intersections between two circles | tag spec case | `intersection.points: a line, a segment and a circle, each with another`, `intersection.follows: two circles meet at two points, one or none as one moves and the other's radius changes`, `intersection.overlap: lines and segments along each other, parallel lines and one circle twice give nothing` | Two circles whose centers are dragged and whose radii change: two points, one, none, and one circle twice. The test types the radii; a button sets one in the case. |  |
+| 693 | intersections between line and circle | tag spec case | `intersection.points: a line, a segment and a circle, each with another`, `intersection.follows: a segment whose end just reaches a line, a segment or a circle, and one that just misses` | A line and a circle: two points, one where they touch, and none. |  |
+| 757 | intersection involving zero or one object returns nothing | tag spec case | `intersection.items: with no object, or one, it is nothing, with a warning at it` | One line, one circle, or nothing in it. The test has no diagnostic check; the case has a warning at each (DIAGNOSTICS-2.1, #5461). |  |
+| 786 | intersections between two line segments | tag spec case | `intersection.points: a line, a segment and a circle, each with another`, `intersection.follows: a segment whose end just reaches a line, a segment or a circle, and one that just misses`, `intersection.overlap: lines and segments along each other, parallel lines and one circle twice give nothing` | Segments that overlap, cross, just reach each other or just miss, as their ends are dragged. |  |
+| 934 | intersections between line and line segment | tag spec case | `intersection.points: a line, a segment and a circle, each with another`, `intersection.follows: a segment whose end just reaches a line, a segment or a circle, and one that just misses`, `intersection.overlap: lines and segments along each other, parallel lines and one circle twice give nothing` | A line and a segment that lie along each other, cross, just reach or just miss, as their points are dragged. |  |
+| 1087 | intersections between line segment and circle | tag spec case | `intersection.points: a line, a segment and a circle, each with another`, `intersection.follows: a segment whose end just reaches a line, a segment or a circle, and one that just misses` | A segment that just misses a circle, reaches it, or crosses it once or twice, as its ends are dragged. |  |
+| 1211 | intersections between two polygons | tag spec case | `intersection.points: a triangle, a rectangle and a regular polygon, as polygons`, `intersection.points: a polygon and a polyline, with a line, a segment, a circle and each other`, `intersection.follows: a polygon's and a polyline's points with another as a vertex is dragged`, `intersection.overlap: a line along a side of a polygon gives the side's ends` | A triangle and a rectangle that share corners and sides, as a vertex of each is dragged. The cases drag a vertex of a polygon; where two sides lie along each other, a case has a line along a side. |  |
+| 1290 | intersections between two polylines | tag spec case | `intersection.points: a polygon and a polyline, with a line, a segment, a circle and each other`, `intersection.follows: a polygon's and a polyline's points with another as a vertex is dragged` | Two polylines as a vertex of each is dragged. The first check shares ends of the two, where the test asks why one shared end is no point ("why isn't the third?"): the case doesn't have it. |  |
+| 1370 | intersections between polygon and circle | tag spec case | `intersection.points: a polygon and a polyline, with a line, a segment, a circle and each other`, `intersection.follows: two circles meet at two points, one or none as one moves and the other's radius changes` | A triangle and a circle, as a vertex is dragged and the radius changes: up to six points. The case has two. |  |
+| 1448 | aslist | tag spec case | `intersection.shown: displayWithCommas false, or asList false with a warning, shows the points with nothing between them` | An extend with `asList="false"`, the older name of `displayWithCommas` (LISTS-1.1), which has a warning in the case (#2845). |  |
+| 1474 | styleNumber on an extend or copy reaches the intersection points, and follows a change | tag spec case | `intersection.shown: its points are in the style it, an extend or a copy of it writes, or in the graph's` | The points' style in the extend and the copy, as a style from an input changes, and in a graph with a style. The test also has a group's extend with a style, which INHERITANCE-1.11 states. |  |

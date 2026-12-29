@@ -372,6 +372,28 @@ expect:
 ```
 
 ```yaml case
+principle: INHERITANCE-1.8
+name: the display settings reach the ends of the intervals written as text in a list of intervals, and an extend and a copy keep them
+doenetML: |
+    <p><list type="interval" name="a" displayDigits="4">(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</list></p>
+    <p><list type="interval" displayDigits="4" padZeros>(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</list></p>
+    <p><list type="interval" displayDecimals="3">(2345.1535268, 3.52343) (0.5, 0.00000000000052523)</list> | <list type="interval" displayDecimals="3" padZeros>(2345.1535268, 3.52343) (0.5, 0.00000000000052523)</list></p>
+    <p><list type="interval" name="c" displayDecimals="4" displayDigits="3" displaySmallAsZero="false" padZeros>(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</list></p>
+    <section name="s"><p><list extend="$a"/></p><p><list copy="$c"/></p></section>
+    <section extend="$s"/>
+expect:
+    shows: |-
+        (2345,3.523), (0.5,5.252 10^{-13}), (0,0)
+        (2345,3.523), (0.5000,5.252 10^{-13}), (0.000,0.000)
+        (2345.154,3.523), (0.5,0) | (2345.154,3.523), (0.500,0.000)
+        (2345.1535,3.5234), (0.5000,5.25 10^{-13}), (6.00 10^{-21},0.0000)
+        (2345,3.523), (0.5,5.252 10^{-13}), (0,0)
+        (2345.1535,3.5234), (0.5000,5.25 10^{-13}), (6.00 10^{-21},0.0000)
+        (2345,3.523), (0.5,5.252 10^{-13}), (0,0)
+        (2345.1535,3.5234), (0.5000,5.25 10^{-13}), (6.00 10^{-21},0.0000)
+```
+
+```yaml case
 principle: [LISTS-1.5, INHERITANCE-1.8]
 name: an entry's own display settings win, and the list's fill in the ones it doesn't write
 doenetML: |
