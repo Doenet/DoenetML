@@ -758,6 +758,8 @@ fn loop_references(
     // Each declared module attribute's node, with its module's node.
     let mut declared_nodes: FxMap<NodeId, NodeId> = FxMap::default();
     let mut module_of: FxMap<NodeId, NodeId> = FxMap::default();
+    // Each element's parent, for the attributes of what holds a member.
+    let mut parent_of: FxMap<NodeId, NodeId> = FxMap::default();
     let mut todo = vec![crate::dast::Dast::ROOT];
     while let Some(n) = todo.pop() {
         order.insert(n, order.len());
@@ -770,6 +772,7 @@ fn loop_references(
         }
         for &k in d.children(n) {
             module_of.insert(k, n);
+            parent_of.insert(k, n);
         }
         let below: Vec<NodeId> = d
             .attrs(n)
@@ -821,6 +824,17 @@ fn loop_references(
     let mut marks: Vec<(bool, NodeId)> = Vec::new();
     let mut by_index: Vec<(bool, NodeId, NodeId)> = Vec::new();
     let mut by_holder: Vec<(bool, NodeId, NodeId)> = Vec::new();
+    // References deeper in a member's content, inside an element off the
+    // loop (`<text name="t"><em>$t</em></text>`, #5130): marked where no
+    // nearer one is found.
+    let mut deep: Vec<(bool, NodeId, NodeId)> = Vec::new();
+    // References in an attribute of what holds a member, naming one
+    // (`<p fixed="$b.fixed"><number name="b"/></p>`, #5130): a container's
+    // setting that what it holds takes, marked where no other is found.
+    let mut outer: Vec<(bool, NodeId, NodeId)> = Vec::new();
+    // References in a member's own attribute naming what it holds, which
+    // takes the setting back (`<group hide="$f.hidden">` around `f`).
+    let mut inner: Vec<(bool, NodeId, NodeId)> = Vec::new();
     // The member elements each mark is written on.
     let mut holders: Vec<(bool, NodeId)> = Vec::new();
     let mut boxes = Vec::new();
@@ -877,6 +891,78 @@ fn loop_references(
             .filter_map(|name| d.attr_peek(node, name))
             .flat_map(|a| d.attr_children(a).iter().copied())
             .collect();
+        for m in d
+            .attrs(node)
+            .flat_map(|at| d.attr_children(at).iter().copied())
+        {
+            if d.kind(m) == crate::dast::NodeKind::Macro
+                && let Some(p) = plan_of.get(&m)
+                && let Some((xt, x)) = target(t, p)
+                && let held = tpls[xt.index()].row(x).node
+                && held != node
+                && std::iter::successors(parent_of.get(&held).copied(), |n| {
+                    parent_of.get(n).copied()
+                })
+                .take(64)
+                .any(|n| n == node)
+            {
+                inner.push((false, m, node));
+            }
+        }
+        let mut up = parent_of.get(&node).copied();
+        let mut hops = 0;
+        while let Some(a) = up
+            && hops < 64
+        {
+            hops += 1;
+            if d.kind(a) == crate::dast::NodeKind::Element {
+                // The settings what a container holds takes from it
+                // (INHERITANCE-1.5).
+                let taken = ["fixed", "fixLocation", "hide", "disabled"]
+                    .into_iter()
+                    .filter_map(|name| d.attr_peek(a, name));
+                for m in taken.flat_map(|at| d.attr_children(at).iter().copied()) {
+                    if d.kind(m) == crate::dast::NodeKind::Macro
+                        && let Some(p) = plan_of.get(&m)
+                        && let Some(x) = target(t, p)
+                        && elems.binary_search(&x).is_ok()
+                    {
+                        outer.push((declared(x), m, a));
+                    }
+                }
+            }
+            up = parent_of.get(&a).copied();
+        }
+        // Only inside its element children: what is written directly in
+        // it is read above.
+        let mut below: Vec<NodeId> = d
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&k| d.kind(k) == crate::dast::NodeKind::Element)
+            .collect();
+        let mut steps = 0;
+        while let Some(k) = below.pop() {
+            steps += 1;
+            if steps > 4096 {
+                break;
+            }
+            match d.kind(k) {
+                crate::dast::NodeKind::Element => {
+                    below.extend(d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied()));
+                    below.extend(d.children(k).iter().copied());
+                }
+                crate::dast::NodeKind::Macro => {
+                    if let Some(p) = plan_of.get(&k)
+                        && let Some(x) = target(t, p)
+                        && elems.binary_search(&x).is_ok()
+                    {
+                        deep.push((declared(x), k, node));
+                    }
+                }
+                _ => {}
+            }
+        }
         for m in written {
             if d.kind(m) != crate::dast::NodeKind::Macro {
                 continue;
@@ -924,6 +1010,24 @@ fn loop_references(
     }
     if marks.is_empty() {
         for (declared, m, node) in by_holder {
+            marks.push((declared, m));
+            holders.push((declared, node));
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in deep {
+            marks.push((declared, m));
+            holders.push((declared, node));
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in outer {
+            marks.push((declared, m));
+            holders.push((declared, node));
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in inner {
             marks.push((declared, m));
             holders.push((declared, node));
         }

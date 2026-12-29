@@ -4918,15 +4918,6 @@ expect: &e
     diagnostics: [{ level: error, marks: $t }]
 steps:
     - { do: setBoolean, name: b, value: true, expect: *e }
-expectedFailures:
-    cells:
-        ref: "#5130"
-        reason: "the error is at the text, not at the reference"
-        fails:
-            - 'after the load: no error at "$t"'
-            - 'after the load: unexpected error doenet-e0005 at "<text name=\"t\"><em>$t</em></text>"'
-            - 'after step 1 (setBoolean): no error at "$t"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<text name=\"t\"><em>$t</em></text>"'
 ```
 
 ```yaml case
@@ -5292,16 +5283,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#5130"
-        reason: "the error is at a tag, not at the reference, and one that reads its own in a container that does has none"
+        reason: "one that reads its own in a container that does has none"
         fails:
-            - 'after the load: no error at "$b.fixed"'
-            - 'after the load: no error at "$d.fixLocation"'
-            - 'after the load: no error at "$f.hidden"'
             - 'after the load: no error at "$h.fixed"'
             - 'after the load: no error at "$j.hidden"'
-            - 'after the load: unexpected error doenet-e0005 at "<number name=\"b\">1</number>"'
-            - 'after the load: unexpected error doenet-e0005 at "<point name=\"d\">(1,2)</point>"'
-            - 'after the load: unexpected error doenet-e0005 at "<group name=\"e\" hide=\"$f.hidden\"><number name=\"f\">1</number></group>"'
 ```
 
 ```yaml case
@@ -5772,12 +5757,10 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$v.hidden"'
     cells:
-        ref: "#5188, #5130"
-        reason: "the vector's name is refused, and the setup's cycle is marked at the whole tag"
+        ref: "#5188"
+        reason: "the vector's name is refused"
         fails:
-            - 'after the load: no error at "$n.hidden"'
             - 'after the load: unexpected error cells-unsupported-attribute at "name=\"v\""'
-            - 'after the load: unexpected error doenet-e0005 at "<setup hide=\"$n.hidden\"><number name=\"n\">1</number></setup>"'
 ```
 
 ```yaml case
