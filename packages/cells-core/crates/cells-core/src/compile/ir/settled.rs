@@ -348,6 +348,10 @@ pub(in crate::compile) struct Settled {
     /// extend or copy makes reads, whose own `hide` it takes where it
     /// writes none (INHERITANCE-2.4).
     pub(in crate::compile) content_extends: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each element whose `extend` or `copy` names a group of one, read as
+    /// its one component (ADR 0076 §5): the reference to the group, whose
+    /// own `hide` hides it too (INHERITANCE-2.4).
+    pub(in crate::compile) group_of_one_extends: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Each `<collect>` written as a copy or an extend of another, with no
     /// `componentType` of its own (#4755): the reference to the collect it
     /// collects as, gathering from what that one's `from` names there.

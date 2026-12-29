@@ -65,6 +65,16 @@ impl<'a> Rows<'a> {
     }
 
     /// The collect `e`, written as a copy or an extend of another with no
+    /// The group of one element `e` of template `t` extends or copies,
+    /// read as its one component, as outlining settled it.
+    pub(super) fn group_of_one_extend(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.whole
+            .settled()
+            .group_of_one_extends
+            .get(&(t, e))
+            .copied()
+    }
+
     /// What list `e` of template `t`, reading what its `extend` or `copy`
     /// names as its content, reads, as outlining settled it.
     pub(super) fn content_extend(&self, t: TemplateId, e: ElemId) -> Option<RefId> {

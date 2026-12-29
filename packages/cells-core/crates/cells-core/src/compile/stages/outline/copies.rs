@@ -2549,10 +2549,13 @@ impl Outlining<'_> {
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && let Some(one) = self.rd().stands_in_element(rt_t, re)
-            && let Some(Step::Elem(last)) = self.ar.ref_mut(p).steps.last_mut()
-            && *last == re
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
         {
-            *last = one;
+            let group = self.ar.push_ref(self.ar.refs[p.index()].clone());
+            self.settled.group_of_one_extends.insert((t, e), group);
+            if let Some(Step::Elem(last)) = self.ar.ref_mut(p).steps.last_mut() {
+                *last = one;
+            }
         }
         // A reactive choice whose cases each hold one component, of types
         // that join (`<math extend="$cc"/>` of a number and a math), is

@@ -1281,6 +1281,44 @@ impl Planning<'_> {
         self.tables[t.index()].plans[e.index()].props[pi] = source;
     }
 
+    /// What extends or copies a group of one, read as its one component,
+    /// and writes no `hide`, is hidden by the group's own `hide` too
+    /// (INHERITANCE-2.4): the group's or the component's.
+    pub(super) fn hide_with_group_of_one(&mut self, t: TemplateId, e: ElemId) {
+        if !self.hide_written {
+            return;
+        }
+        let Some(group) = self.rd.group_of_one_extend(t, e) else {
+            return;
+        };
+        let row = self.rd.own_row(t, e);
+        let (node, component_type, copy, extend) =
+            (row.node, row.component_type, row.copy, row.extend);
+        if node == NodeId::NONE || self.rd.dast.attr_peek(node, "hide").is_some() {
+            return;
+        }
+        let (Some(pi), Some(p)) = (component_type.prop_index("hide"), extend) else {
+            return;
+        };
+        let Some(q) = self.rd.own_hide_of(&mut self.ar, t, group) else {
+            return;
+        };
+        let source = match self.written_hide(t, q) {
+            // A group that writes none is never hidden by its own.
+            None => return,
+            Some(WrittenHide::Literal(0.0)) => return,
+            Some(WrittenHide::Literal(on)) if copy.unlinked() => Source::constant(on),
+            _ => Source::op(
+                OpSpec::ZeroTo,
+                vec![
+                    Arg::Ref(q, Sel::Whole),
+                    Arg::Ref(p, Sel::Port(u16::try_from(pi).unwrap_or(u16::MAX))),
+                ],
+            ),
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
     pub(super) fn hide_as_copied(&mut self, t: TemplateId, e: ElemId) {
         if !self.hide_written && !self.hide_named {
             return;

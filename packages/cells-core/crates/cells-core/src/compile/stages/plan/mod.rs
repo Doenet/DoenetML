@@ -1397,6 +1397,7 @@ impl<'a> Planning<'a> {
         self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
         self.hide_of_content_extend(t, e);
+        self.hide_with_group_of_one(t, e);
         self.hide_while_withheld(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);

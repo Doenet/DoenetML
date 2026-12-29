@@ -4102,13 +4102,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1.235, 2.346|(1.235, 2.346)|1.235|1.235" }] }
 steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2, 2.3|(1.2, 2.3)|1.2|1.235" }] } }
-expectedFailures:
-    cells:
-        ref: "#4419, #4418"
-        reason: "the point's displayDigits from a reference is ignored, and the copy follows the rounding"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
