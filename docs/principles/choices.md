@@ -7188,13 +7188,6 @@ principle: LISTS-1.6
 name: a name with a space in a variantsToInclude separated by commas is one unknown name
 doenetML: <variantControl numVariants="3" variantsToInclude="a b,c"/><selectFromSequence to="1000"/>
 expect: { variantNames: [c], diagnostics: [{ level: error, marks: 'variantsToInclude="a b,c"', quotes: ["`a b`"] }] }
-expectedFailures:
-    cells:
-        ref: "#5045, #5051"
-        reason: "the names are split at spaces, so a is included, and the unknown name gives no error"
-        fails:
-            - "after the load: the variants are named"
-            - 'after the load: no error at "variantsToInclude=\"a b,c\""'
 ```
 
 ```yaml case

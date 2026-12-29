@@ -995,8 +995,8 @@ impl<'a> Analysis<'a> {
     }
 
     /// The variant names `variantsToInclude` or `variantsToExclude` of the
-    /// element at `n` lists, between spaces or commas, as the current
-    /// core's (`a, c, d`).
+    /// element at `n` lists, between commas where there is one, else
+    /// between spaces (`a, c, d`; LISTS-1.6).
     fn listed_names(&self, n: NodeId, name: &str) -> Option<Vec<String>> {
         let a = self.rd.dast.attr(n, name)?;
         let text = self.beside_refs(a)?;
@@ -2508,12 +2508,12 @@ fn unique_order(n: u64, max_index: u64) -> Vec<u64> {
     out
 }
 
-/// The names in `text`, between spaces or commas.
+/// The names in `text`: between commas where there is one, else between
+/// spaces.
 fn split_names(text: &str) -> Vec<String> {
-    text.split(|c: char| c.is_whitespace() || c == ',')
-        .filter(|w| !w.is_empty())
-        .map(str::to_string)
-        .collect()
+    // As a list's text splits (LISTS-1.6): at the commas where there is
+    // one, so a name with a space between commas is one name (#5045).
+    crate::components::values::list::split_pieces(text)
 }
 
 #[cfg(test)]

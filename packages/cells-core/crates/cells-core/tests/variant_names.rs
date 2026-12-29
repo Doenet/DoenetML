@@ -146,3 +146,15 @@ fn an_attribute_in_error_shows_a_box() {
         assert_eq!(doc.error_boxes().len(), 1, "{src}");
     }
 }
+
+/// Names separated by commas may hold a space, which makes them one name,
+/// as a list's text splits (LISTS-1.6, #5045).
+#[test]
+fn names_between_commas_may_hold_a_space() {
+    let (names, errors) = told(&format!(
+        r#"<variantControl numVariants="3" variantsToInclude="a b,c"/>{DRAW}"#
+    ));
+    assert_eq!(names, ["c"]);
+    assert_eq!(errors.len(), 1);
+    assert!(errors[0].1.contains("`a b`"), "{}", errors[0].1);
+}
