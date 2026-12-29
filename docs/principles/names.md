@@ -1187,12 +1187,6 @@ expectedFailures:
             - 'no info at "$r[$tn].l.points[$pn]"'
             - 'no info at "$r[$tn].l.points[$pn].xs[$cn]"'
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#4592, #3798"
-        reason: "a point of the line in an iteration that isn't there is a point of two blanks; no info at load where a reader could cause it"
-        fails:
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 9 (typeMath): p shows'
 ```
 
 ```yaml case
