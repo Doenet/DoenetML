@@ -8938,15 +8938,6 @@ expect:
         - { name: w2, shows: "a, b, Sodium" }
         - { name: cr2, shows: "a, b, Sodium" }
         - { name: wr2, shows: "a, b, Sodium" }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "an m written there is still refused, so the list is an error"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\" copy=\"$l\"><m>8</m></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"text\">$l <m>8</m></list>"'
 ```
 
 ```yaml case
@@ -9089,17 +9080,6 @@ expect:
         - { level: warning, marks: '$rLabel', code: doenet-w0203 }
         - { level: warning, marks: '$rFunction', code: doenet-w0203 }
         - { level: warning, marks: '$rLabel', code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "a label written there is still refused, so the list is an error"
-        fails:
-            - 'after the load: c shows'
-            - 'after the load: w shows'
-            - 'after the load: no warning at "<function>x</function>"'
-            - 'after the load: no warning at "<label>L</label>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\" copy=\"$l\"><function>x</function> <label>L</label></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"boolean\">$l <function>x</function> <label>L</label></list>"'
 ```
 
 ```yaml case
@@ -9220,15 +9200,6 @@ expect:
         - { level: warning, marks: '<list type="point">$l <interval>(7,8)</interval></list>', code: doenet-i0053 }
         - { level: warning, marks: '<list type="point" copy="$l">$rInterval</list>', code: doenet-i0053 }
         - { level: warning, marks: '<list type="point">$l $rInterval</list>', code: doenet-i0053 }
-expectedFailures:
-    cells:
-        ref: "#4971, #4972"
-        reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
-        fails:
-            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\"><interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"point\">$l <interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"point\" copy=\"$l\">$rInterval</list>"'
-            - 'after the load: no warning at "<list type=\"point\">$l $rInterval</list>"'
 ```
 
 ```yaml case
@@ -9351,15 +9322,6 @@ expect:
         - { level: warning, marks: '<list type="vector">$l <interval>(7,8)</interval></list>', code: doenet-i0053 }
         - { level: warning, marks: '<list type="vector" copy="$l">$rInterval</list>', code: doenet-i0053 }
         - { level: warning, marks: '<list type="vector">$l $rInterval</list>', code: doenet-i0053 }
-expectedFailures:
-    cells:
-        ref: "#4971, #4972"
-        reason: "an interval is (NaN, ＿) with no warning, and what is written in the copy is left out"
-        fails:
-            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\"><interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"vector\">$l <interval>(7,8)</interval></list>"'
-            - 'after the load: no warning at "<list type=\"vector\" copy=\"$l\">$rInterval</list>"'
-            - 'after the load: no warning at "<list type=\"vector\">$l $rInterval</list>"'
 ```
 
 ```yaml case

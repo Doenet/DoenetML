@@ -230,7 +230,8 @@ impl<'a> Outlining<'a> {
                 }
             }
             // A label in a text is its content (CORE-REQUESTS row 122), and
-            // so is one in a list of texts, an entry of its text (#3163).
+            // so is one in a list of texts, an entry of its text (#3163), or
+            // of booleans, where it is false with a warning (#4970).
             if list_of_texts(dast, n, 0)
                 || ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
                     ty.def().flags.joins_elements && ty.prop_index("label").is_none()
@@ -2420,16 +2421,17 @@ fn unknown_beside_what_is_read(d: &Dast, n: NodeId, c: NodeId) -> bool {
         })
 }
 
-/// Whether `n` is a `<list type="text">`, or one with no `type` of its
-/// own made from one by `extend` or `copy` (`<list extend="$t">`, #4974),
-/// named by one element of that name; `depth` the extends followed.
+/// Whether `n` is a `<list type="text">` or a `<list type="boolean">`
+/// (#4970), or one with no `type` of its own made from one by `extend` or
+/// `copy` (`<list extend="$t">`, #4974), named by one element of that
+/// name; `depth` the extends followed.
 fn list_of_texts(d: &Dast, n: NodeId, depth: usize) -> bool {
     if d.str(n) != "list" || depth > 8 {
         return false;
     }
     if let Some(a) = d.attr_peek(n, "type") {
         return matches!(d.attr_children(a), [t] if d.kind(*t) == NodeKind::Text
-            && d.str(*t).trim().eq_ignore_ascii_case("text"));
+            && ["text", "boolean"].iter().any(|w| d.str(*t).trim().eq_ignore_ascii_case(w)));
     }
     let Some(a) = d.attr_peek(n, "extend") else {
         return false;

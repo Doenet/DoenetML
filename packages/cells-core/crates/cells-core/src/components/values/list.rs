@@ -505,10 +505,9 @@ fn is_read_as_entry(ty: ComponentType) -> bool {
 ///   blank with a warning (#3263).
 ///
 /// One with nothing to show (a `<circle>`, a `<p>`) is refused by each.
-/// `in_place` where it is written in the list, not named by a reference.
 /// `None` where it is read, or where its type is decided by what is in it
 /// (a `<sort>`), which the list reads as it plans.
-pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Option<Error> {
+pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     use crate::components::types::{StandsIn, TypeKind};
     let w = written.trim();
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
@@ -525,10 +524,6 @@ pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Opt
     let object = typing.kind == TypeKind::Object;
     let default = item.def().default_prop;
     let function = crate::components::types::is_a(item, ComponentType::Function);
-    // Notation shown as its math (an `<m>`) or content shown as its text
-    // (a `<label>`), written in place, this core's list still reads as no
-    // entry of a text or a boolean (#4970): refused, not a blank.
-    let unread_in_place = in_place && !object && shows.is_some();
     let read = match *t {
         "math" => {
             shows == Some(ComponentType::Math)
@@ -536,7 +531,6 @@ pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Opt
                 || object && shows == Some(ComponentType::Text)
         }
         "number" => false,
-        "text" if unread_in_place && shows != Some(ComponentType::Text) => false,
         "text" => {
             shows == Some(ComponentType::Text)
                 || !object && shows.is_some()
@@ -544,7 +538,6 @@ pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Opt
                     item.prop_type(p) == Some(crate::components::PropType::Is(ComponentType::Text))
                 })
         }
-        "boolean" if unread_in_place && shows == Some(ComponentType::Text) => false,
         "boolean" => shows.is_some() || function,
         _ => crate::components::values::boolean::valueless(item.tag()) && shows.is_some(),
     };

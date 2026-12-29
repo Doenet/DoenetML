@@ -1602,6 +1602,29 @@ fn read_names(
     if text_of_value {
         read.push(SHOWN_TEXT);
     }
+    // A list of texts holding notation written in it (an `<m>`) reads its
+    // text, as one naming it does (#4970).
+    let notation_in_texts = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|l| {
+            element(l)
+                && match dast.str(l) {
+                    "textList" => true,
+                    "list" => dast.attr_peek(l, "type").is_some_and(|a| {
+                        matches!(dast.attr_children(a), &[k]
+                            if dast.kind(k) == crate::dast::NodeKind::Text
+                                && dast.str(k).trim().eq_ignore_ascii_case("text"))
+                    }),
+                    _ => false,
+                }
+                && dast
+                    .children(l)
+                    .iter()
+                    .any(|&c| element(c) && dast.str(c) == "m")
+        });
+    if notation_in_texts && let Some(&name) = all.iter().find(|&&a| a == "text") {
+        read.push(name);
+    }
     // A label of one `<math>` or `<m>`, alone in it, is its LaTeX
     // (#4375).
     let label_of_math = (0..dast.len())

@@ -1226,7 +1226,7 @@ impl Outlining<'_> {
             items
                 .iter()
                 .chain(&inputs)
-                .find_map(|&i| crate::components::values::list::refuses(w, i, true))
+                .find_map(|&i| crate::components::values::list::refuses(w, i))
         }) {
             return Err(error);
         }
@@ -1250,7 +1250,7 @@ impl Outlining<'_> {
                 {
                     return None;
                 }
-                crate::components::values::list::refuses(w, rd.elem_author_type(rt, x)?, false)
+                crate::components::values::list::refuses(w, rd.elem_author_type(rt, x)?)
             })
         }) {
             return Err(error);
