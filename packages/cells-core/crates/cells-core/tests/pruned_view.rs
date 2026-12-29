@@ -154,6 +154,12 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
         "docs/tags/piecewiseFunction.md",
         "drawn over its domain, its pieces past the end cut there, and an extend with its own",
     ),
+    // The third coordinate of a vector in a `<setup>` is null in the pruned
+    // load (#5369).
+    (
+        "docs/tags/vector.md",
+        "xs of a vector given by its displacement, its xs or in three dimensions, whose entries are numbered by an index alone",
+    ),
 ];
 
 /// Whether the document `name`, as `corpus` names it, is the case `case` of
