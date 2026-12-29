@@ -176,7 +176,7 @@ pub fn invert_requests(
                 cell: CellIdx::new(0),
                 value: f64::NAN,
             });
-        engine.push_group(g.clone(), origin, true);
+        engine.push_group(g.clone(), origin, true, true);
     }
     engine.run();
     engine.inversion
@@ -490,7 +490,13 @@ impl RequestEngine<'_> {
     /// values (the vertices `$P` and `3$P` of a shape dragged whole, which
     /// one shift cannot move together) is dropped whole: whichever write
     /// came later would land it elsewhere than asked (ADR 0006).
-    fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request, top: bool) {
+    fn push_group(
+        &mut self,
+        mut pts: Vec<PointRequest>,
+        origin: Request,
+        top: bool,
+        first_wins: bool,
+    ) {
         // A point dragged alone whose coordinate is no number now, a
         // symbol (`(a, 2)`) or a blank, stays where it is, its other
         // coordinate too: a drag never leaves a value that isn't a number
@@ -551,7 +557,7 @@ impl RequestEngine<'_> {
                     .filter(|p| !at_rest(self.cells, p))
                     .collect();
                 if !moved.is_empty() && moved.len() < pts.len() {
-                    return self.push_group(moved, origin, top);
+                    return self.push_group(moved, origin, top, first_wins);
                 }
                 // A drag whose writes disagree takes what they give, the
                 // first write to a cell kept, with no shift
@@ -560,12 +566,15 @@ impl RequestEngine<'_> {
                 // points one vector instruction makes (a rigid polygon's)
                 // stays put, and a group an inverse makes (a centroid's,
                 // which must round-trip) is dropped (ADR 0006).
-                let by_vector = !top
+                let by_vector = !(top || first_wins)
                     || pts.iter().flat_map(|p| p.cells).any(|c| {
                         self.program
                             .producer_of(c)
                             .and_then(|i| self.program.instrs.get(i.index()))
-                            .is_some_and(|ins| matches!(ins.op, Op::Vec(..)))
+                            .is_some_and(|ins| {
+                                matches!(ins.op, Op::Vec(_, _, v, _)
+                                    if matches!(self.program.vecs.get(v.index()), Some(VecOp::Shape { .. })))
+                            })
                     });
                 if by_vector {
                     self.inversion.dropped.push(origin);
@@ -2833,9 +2842,15 @@ impl RequestEngine<'_> {
                 self.rank += u32::from(by_entry);
             }
             self.builds_on = false;
+            // A rectangle's corners, or a corner and its center, take the
+            // first write where theirs disagree, as the points a reader
+            // drags do (INTERACTION-2.4, #4845): no inverse need land them
+            // where asked.
+            let first_wins = matches!(ins.op, Op::Vec(_, _, v, _)
+                if matches!(self.program.vecs.get(v.index()), Some(VecOp::Pair { .. })));
             let groups = std::mem::take(&mut produced.groups);
             for g in groups {
-                self.push_group(g, origin, false);
+                self.push_group(g, origin, false, first_wins);
             }
         }
     }

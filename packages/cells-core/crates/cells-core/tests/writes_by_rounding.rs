@@ -1,6 +1,7 @@
 //! Writes to one math that differ by rounding alone agree, whether the
 //! math is written as a fraction or a tuple in LaTeX (#4844), and a
 //! coordinate with a term times 0 is the number the rest gives (#4846).
+//! A rectangle by its center takes the first of writes that disagree (#4845).
 
 use cells_core::PointRequest;
 use cells_core::testing::test_utils::load;
@@ -66,4 +67,37 @@ fn a_term_times_zero_leaves_the_number_the_rest_gives() {
     )
     .unwrap();
     assert_eq!(text(&doc, "q"), "0.333");
+}
+
+/// A rectangle by a corner and its center, or by its center alone, whose
+/// coordinates read one value takes the first coordinate's write, as a
+/// point does (INTERACTION-2.4, #4845).
+#[test]
+fn a_rectangle_by_its_center_whose_coordinates_read_one_value_takes_the_first_write() {
+    let mut doc = load(
+        r#"<p name="p"><number name="x7">1</number> <math name="x8">1</math></p><graph><rectangle name="c7" vertices="($x7,$x7+1)" center="(8,9)"/><rectangle name="c8" center="($x8,$x8+1)"/></graph><p name="q">$c8.vertices</p>"#,
+    )
+    .unwrap();
+    let t = doc.request(&[
+        common::req(&doc, "c7", "x1", 3.0),
+        common::req(&doc, "c7", "y1", 10.0),
+    ]);
+    assert!(t.dropped.is_empty(), "c7: dropped {:?}", t.dropped);
+    assert_eq!(text(&doc, "p"), "3 1");
+    let at = [(2.5, 9.5), (3.5, 9.5), (3.5, 10.5), (2.5, 10.5)];
+    let pts: Vec<PointRequest> = [("x1", "y1"), ("x2", "y2"), ("x3", "y3"), ("x4", "y4")]
+        .iter()
+        .zip(at)
+        .map(|(&(px, py), (x, y))| PointRequest {
+            cells: [doc.cell("c8", px).unwrap(), doc.cell("c8", py).unwrap()],
+            values: [x, y],
+        })
+        .collect();
+    let t = doc.request_points(&pts);
+    assert!(t.dropped.is_empty(), "c8: dropped {:?}", t.dropped);
+    assert_eq!(text(&doc, "p"), "3 3");
+    assert_eq!(
+        text(&doc, "q"),
+        "(2.5, 3.5), (3.5, 3.5), (3.5, 4.5), (2.5, 4.5)"
+    );
 }

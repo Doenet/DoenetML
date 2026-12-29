@@ -7257,14 +7257,6 @@ steps:
               - { name: p, shows: "3 3 3 3 3 3 3 3" }
           renders:
               c8: { vertices: [[2.5, 3.5], [3.5, 3.5], [3.5, 4.5], [2.5, 4.5]] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "a rectangle with a center doesn't move"
-        fails:
-            - 'after step 7 (drag): p shows'
-            - 'after step 8 (drag): p shows'
-            - 'after step 8 (drag): renders c8: vertices is'
 ```
 
 ```yaml case
@@ -9137,13 +9129,6 @@ steps:
               - { name: p, shows: "1 3" }
           renders:
               d: { vertices: [[3, 0], [6, 0], [6, 1], [3, 1]] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "the rectangle that isn't rigid doesn't move"
-        fails:
-            - 'after step 2 (drag): p shows'
-            - 'after step 2 (drag): renders d: vertices is'
 ```
 
 ```yaml case
