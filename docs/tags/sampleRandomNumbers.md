@@ -1076,12 +1076,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<sampleRandomNumbers type=\"binomial\" numTrials=\"3\" probability=\"$k\"/>"'
             - 'after step 1 (typeMath): p shows'
             - 'after step 2 (typeMath): q shows'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sampleRandomNumbers type=\"poisson\" mean=\"$m\"/>"'
-            - 'no info at "<sampleRandomNumbers type=\"binomial\" numTrials=\"3\" probability=\"$k\"/>"'
 ```
 
 ```yaml case

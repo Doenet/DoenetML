@@ -244,9 +244,9 @@ variants-all-excluded = `variantsToExclude` excludes every variant of this { $co
     }, which leaves none. Every variant is included.
 
 # Translators: `numVariants` stays in English. $value is the number written,
-# as written; $numVariants is the number of variants there are instead, 1 or
-# 1000.
-variant-num-variants-limited = `numVariants` is { $value }, but a document has from 1 to 1000 variants, so it has { $numVariants }.
+# as written. An error: the number is read as if `numVariants` were not
+# written.
+variant-num-variants-limited = `numVariants` is { $value }, but a document has from 1 to 1000 variants, so it is read as not written.
 
 # Translators: `variantNames` stays in English. $names lists the names that
 # are not used, each already in backticks; $count is how many there are.

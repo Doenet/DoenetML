@@ -137,19 +137,6 @@ expectedFailures:
             - 'after step 1 (load): no error at "numVariants=\"-3.5\""'
             - "after step 2 (load): the document has 1000 variants"
             - 'after step 2 (load): no error at "numVariants=\"10000\""'
-    cells:
-        ref: "#5059"
-        reason: "1 variant, or 1000, with no diagnostic"
-        fails:
-            - 'after the load: the document has 1 variants'
-            - 'after step 1 (load): the document has 1 variants'
-            - 'after the load: no error at "numVariants=\"0\""'
-            - 'after step 1 (load): no error at "numVariants=\"-3.5\""'
-            - 'after step 2 (load): the document has 1000 variants'
-            - 'after step 2 (load): no error at "numVariants=\"10000\""'
-            - 'after the load: unexpected warning doenet-w0273 at "numVariants=\"0\""'
-            - 'after step 1 (load): unexpected warning doenet-w0273 at "numVariants=\"-3.5\""'
-            - 'after step 2 (load): unexpected warning doenet-w0273 at "numVariants=\"10000\""'
 ```
 
 ### variantControl.unique-variants: with `uniqueVariants="false"` each variant draws on its own
@@ -606,14 +593,6 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no error at "seeds=\"50 20\"" quoting ["3"]'
             - 'after the load (variant 2): no error at "seeds=\"50 20\"" quoting ["3"]'
-    cells:
-        ref: "#5059"
-        reason: "the seeds are not used, and there is no diagnostic"
-        fails:
-            - 'after the load (variant 1): no error at "seeds=\"50 20\"" quoting ["3"]'
-            - 'after the load (variant 2): no error at "seeds=\"50 20\"" quoting ["3"]'
-            - 'after the load (variant 1): unexpected warning doenet-w0276 at "seeds=\"50 20\""'
-            - 'after the load (variant 2): unexpected warning doenet-w0276 at "seeds=\"50 20\""'
 ```
 
 ```yaml case
@@ -631,12 +610,6 @@ expectedFailures:
             - 'after the load: no error at "seeds=\"50 20\"" quoting ["100"]'
             - "after step 2 (load): p shows"
             - "after step 2 (load): the variants are named"
-    cells:
-        ref: "#5059, #2653"
-        reason: "no diagnostic, and 100 variants beside two names, so that two seeds are too few"
-        fails:
-            - 'after the load: no error at "seeds=\"50 20\"" quoting ["100"]'
-            - 'after the load: unexpected warning doenet-w0276 at "seeds=\"50 20\""'
 ```
 
 ```yaml case
