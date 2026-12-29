@@ -238,11 +238,7 @@ expectedFailures:
         ref: "#3444, #5180"
         reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box; no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'no info at "coords=\"$cs\""'
-            - 'unexpected error cells-unsupported at "<point>(s,t,u,v)</point>"'
 ```
 
 ```yaml case

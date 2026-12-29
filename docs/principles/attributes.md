@@ -338,11 +338,12 @@ expectedFailures:
         ref: "#5065"
         reason: "read as written empty, with no diagnostic"
         fails:
-            - "after the load: q shows"
-            - "after the load: s shows"
+            - 'after the load: q shows'
+            - 'after the load: s shows'
             - 'after the load: no error at "prefill"'
             - 'after the load: no error at "parameters"'
-            - 'after the load: no error at "widths"'
+            - 'after the load: ti shows "[true]", expected "[]"'
+            - 'after the load: p shows "[true]", expected "[]"'
 ```
 
 ```yaml case

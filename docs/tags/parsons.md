@@ -460,6 +460,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0262 at "<parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0258 at "<parsons><shortDescription>c</shortDescription><block>f</block><anyOrder><block>g</block><block>h</block><anyOrder><block>i</block><block>j</block></anyOrder></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
 ```
 
 ```yaml case

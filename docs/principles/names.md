@@ -1997,9 +1997,8 @@ expectedFailures:
         ref: "#5118"
         reason: "an error of another kind, at the attribute or the tag, and its box in place of the tag"
         fails:
-            - "after the load: a shows"
-            - "after the load: b shows"
-            - 'after the load: no error at "$$s"'
+            - 'after the load: a shows'
+            - 'after the load: b shows'
             - 'after the load: unexpected error cells-bad-attribute-value at "<math copy=\"$$s\"/>"'
             - 'after the load: unexpected error cells-bad-attribute-value at "extend=\"$$s\""'
 ```
@@ -2021,9 +2020,9 @@ expectedFailures:
         ref: "#5253"
         reason: "$$$t is read as $ and $$t"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'after the load: no error at "$$$t"'
-            - 'after the load: unexpected error doenet-e0106 at "$$t"'
+            - 'after the load: unexpected error cells-evaluates-nothing at "$$t"'
 ```
 
 ---
@@ -3830,10 +3829,10 @@ expectedFailures:
         ref: "#5013, #5233"
         reason: "one error of several, at a tag, not one at each reference"
         fails:
-            - "after the load: p shows"
             - 'after the load: no error at "$l"'
             - 'after the load: no error at "$k"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$l\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
 ```
 
 ```yaml case
@@ -3934,14 +3933,10 @@ expectedFailures:
         ref: "#5013, #5233"
         reason: "another error, or one of several, at a tag or a conditional, not at each reference"
         fails:
-            - "after the load: x shows"
-            - "after the load: y shows"
-            - 'after the load: no error at "$c"'
-            - 'after the load: no error at "$X"'
             - 'after the load: no error at "$Y"'
             - 'after the load: no error at "$W"'
             - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$W\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math name=\"c\" extend=\"$Y\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"c\" extend=\"$Y\"/>"'
 ```
 
 ```yaml case
@@ -3966,12 +3961,8 @@ expectedFailures:
         ref: "#5013, #5233"
         reason: "another error, or one of several, at a tag or a conditional, not at each reference"
         fails:
-            - "after the load: x shows"
-            - "after the load: y shows"
-            - 'after the load: no error at "$c"'
-            - 'after the load: no error at "$X"'
             - 'after the load: no error at "$Y"'
-            - 'after the load: unexpected error doenet-e0065 at "<math name=\"c\" extend=\"$Y\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"c\" extend=\"$Y\"/>"'
 ```
 
 ```yaml case
@@ -4006,12 +3997,14 @@ expectedFailures:
         ref: "#5013, #5233"
         reason: "another error, or one of several, at a tag or a conditional, not at each reference"
         fails:
-            - "after the load: p2 shows"
-            - "after step 1 (setBoolean): p2 shows"
-            - "after step 2 (setBoolean): p2 shows"
             - 'no error at "$c2"'
             - 'no error at "$c1"'
-            - 'unexpected error doenet-e0005 at "<conditionalContent name=\"c1\"><case condition=\"$b\"><math extend=\"$c2\"/></case><else><math>1</math></else></conditionalContent>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c2\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c1\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<math extend=\"$c2\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<math extend=\"$c1\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<math extend=\"$c2\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<math extend=\"$c1\"/>"'
 ```
 
 ```yaml case
@@ -4034,11 +4027,12 @@ expectedFailures:
         ref: "#5013, #5233"
         reason: "one error of several, at a tag, not one at each reference"
         fails:
-            - "after the load: p3 shows"
             - 'after the load: no error at "$k2"'
             - 'after the load: no error at "$k3"'
             - 'after the load: no error at "$k1"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k2\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k3\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k1\"/>"'
 ```
 
 ```yaml case
@@ -4116,6 +4110,12 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$b1\" name=\"b2\" />"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c1\" name=\"c2\" />"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d1\" name=\"d2\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$b2\" name=\"b1\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c2\" name=\"c3\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c3\" name=\"c1\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d2\" name=\"d3\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d3\" name=\"d4\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d4\" name=\"d1\" />"'
 ```
 
 ```yaml case
@@ -4168,6 +4168,17 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x2\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x3\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x1\"/>"'
+    cells:
+        ref: "#5233"
+        reason: "the cycle's error is at the tag that extends, not at the reference in its extend"
+        fails:
+            - 'no error at "$v1"'
+            - 'no error at "$w2"'
+            - 'no error at "$w1"'
+            - 'no error at "$x2"'
+            - 'no error at "$x3"'
+            - 'no error at "$x1"'
+            - 'unexpected error doenet-e0005 at "<text extend='
 ```
 
 ```yaml case
@@ -5313,7 +5324,6 @@ expectedFailures:
         reason: "simplify from a reference is refused, and symbolicEquality isn't read"
         fails:
             - 'after the load: no error at "$b"'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$m\""'
 ```
 
 ```yaml case

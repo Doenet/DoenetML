@@ -1733,20 +1733,19 @@ expectedFailures:
         ref: "#5260, #5264"
         reason: "each pair of brackets is read as a vector, and the controls dragged are lost by a reload"
         fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 2 (drag): q shows"
-            - "after step 2 (drag): $P.x is"
-            - "after step 2 (drag): $P.y is"
-            - "after step 3 (drag): p shows"
-            - "after step 3 (drag): q shows"
-            - "after step 3 (drag): $P.x is"
-            - "after step 3 (drag): $P.y is"
-            - "after step 4 (drag): p shows"
-            - "after step 4 (drag): q shows"
-            - "after a save and reload:"
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after step 1 (drag): p shows'
+            - 'after step 2 (drag): p shows'
+            - 'after step 2 (drag): q shows'
+            - 'after step 2 (drag): $P.x is'
+            - 'after step 2 (drag): $P.y is'
+            - 'after step 3 (drag): p shows'
+            - 'after step 3 (drag): q shows'
+            - 'after step 3 (drag): $P.x is'
+            - 'after step 3 (drag): $P.y is'
+            - 'after step 4 (drag): p shows'
+            - 'after step 4 (drag): q shows'
 ```
 
 ```yaml case
