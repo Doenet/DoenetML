@@ -3376,7 +3376,9 @@ and a `<document>`'s `<title>` included), a `<figure>` one `<caption>`, an `<awa
 A `<matrix>` given by a `<math>` uses one, and a `<graph>` one `<xLabel>` and one `<yLabel>`. When
 more than one is written, the last is used, and there is an info at each one that isn't: writing
 another is a standard way to replace the one before it, so it isn't the warning DIAGNOSTICS-2.1 gives
-what is ignored. Children written inside an `extend` come after the source's (REFERENCES-1.6), so one
+what is ignored. The info is for one that is replaced whatever the values are. One that a later one
+replaces only while a value says so, a second `<title>` in a `<conditionalContent>`, or in a repeat whose
+count a value decides, has none: replacing it is the point of writing it. Children written inside an `extend` come after the source's (REFERENCES-1.6), so one
 written there replaces the source's, and one written in a `copy` does too (COPIES-1.10, COPIES-1.11):
 neither gives an info. A `<legend>` takes one `<label>` per item, and is not such a child.
 
@@ -3417,6 +3419,42 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<label>A</label>"'
+```
+
+```yaml case
+name: a title that a later one replaces only while a condition holds, or while a repeat has a copy, has no info
+doenetML: |
+    <booleanInput name="b"/><number name="n">0</number><updateValue name="u" target="$n" newValue="1"/>
+    <hint name="h"><title>A</title><conditionalContent condition="$b"><title>B</title></conditionalContent><p>x</p></hint>
+    <section name="k"><title>C</title><repeatForSequence length="$n"><title>D</title></repeatForSequence><p>y</p></section>
+expect: { showsOf: [{ name: h, shows: A }, { name: k, shows: C y }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: h, shows: B }] } }
+    - { do: click, name: u, expect: { showsOf: [{ name: k, shows: D y }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: h, shows: A }] } }
+```
+
+```yaml case
+name: a title that one of two cases replaces whichever is shown has an info
+doenetML: |
+    <booleanInput name="b"/>
+    <hint name="h"><title>A</title><conditionalContent><case condition="$b"><title>B</title></case><else><title>C</title></else></conditionalContent><p>x</p></hint>
+expect:
+    showsOf: [{ name: h, shows: C }]
+    diagnostics: [{ level: info, marks: "<title>A</title>" }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: h, shows: B }] } }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'no info at "<title>A</title>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'no info at "<title>A</title>"'
 ```
 
 ```yaml case

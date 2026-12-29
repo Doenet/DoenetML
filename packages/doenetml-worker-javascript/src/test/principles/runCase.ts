@@ -1224,11 +1224,19 @@ function drawnTree(flat: HeadlessFlatDast): Drawn[] {
 
 /** `props` without those that hold another element's id (a label's
  * `labelElementId`), which a reload may number anew, as it does the
- * elements' own. */
+ * elements' own. A section's or a hint's `title` is the id of its title's
+ * element, which is walked with its children: only whether it has one is
+ * kept. */
 function withoutIds(props: unknown): unknown {
     if (!props || typeof props !== "object") return props;
     return Object.fromEntries(
-        Object.entries(props).filter(([key]) => !key.endsWith("ElementId")),
+        Object.entries(props)
+            .filter(([key]) => !key.endsWith("ElementId"))
+            .map(([key, value]) =>
+                key === "title" && typeof value === "number"
+                    ? [key, "an element"]
+                    : [key, value],
+            ),
     );
 }
 

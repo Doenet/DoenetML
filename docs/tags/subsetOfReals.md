@@ -184,6 +184,31 @@ expect:
         (4,5) \cup (6,7) | (4,6] | (-\infty,9) | [-2,\infty) | (1,\infty)
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a variable that isn't a symbol, or is empty, is read as not written, with an error or a warning at it
+doenetML: <p name="p"><subsetOfReals variable="3">x &gt; 1</subsetOfReals> | <subsetOfReals variable="">x &gt; 1</subsetOfReals></p>
+expect:
+    showsOf: [{ name: p, shows: "(1,\\infty) ⟦⟧ | (1,\\infty)" }]
+    diagnostics:
+        - { level: error, marks: 'variable="3"' }
+        - { level: warning, marks: 'variable=""' }
+expectedFailures:
+    js:
+        ref: "#5478, #2825"
+        reason: "a blank for each, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "variable=\"3\""'
+            - 'after the load: unexpected warning doenet-w0017 at "variable=\"3\""'
+    cells:
+        ref: "#5478"
+        reason: "a blank for the number, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "variable=\"3\""'
+```
+
 ## Showing it
 
 ### subsetOfReals.display-mode: shown as intervals, or as inequalities in its variable
@@ -387,5 +412,5 @@ steps:
 
 ## Open items
 
-- **What else a `<subsetOfReals>` does**: not stated yet, as what a `variable` that is empty or isn't a
-  symbol gives, and what an end typed as `π` becomes in another input bound to it.
+- **What else a `<subsetOfReals>` does**: not stated yet, as what an end typed as `π` becomes in another
+  input bound to it.

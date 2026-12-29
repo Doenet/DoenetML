@@ -181,8 +181,8 @@ describe(
         });
 
         knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
+            "#3345",
+            "a graph drawn by PreFigure has no controls panel",
             "uses the same collapse defaults on prefigure renderer",
             () => {
                 loadGraphTest(
@@ -835,8 +835,8 @@ describe(
         });
 
         knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
+            "#5282",
+            "the control can't bring a regular polygon back from radius 0",
             "regular polygon radius slider dragged to zero and back recovers shape",
             () => {
                 loadGraphTest(`
@@ -1429,8 +1429,8 @@ describe(
         });
 
         knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
+            "#3345",
+            "a graph drawn by PreFigure has no controls panel",
             "renders point sliders and updates an unconstrained point on prefigure renderer",
             () => {
                 loadGraphTest(
@@ -1593,8 +1593,8 @@ describe(
         });
 
         knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
+            "#3345",
+            "a graph drawn by PreFigure has no controls panel",
             "preserves latest other-axis value across rapid slider interactions",
             () => {
                 loadGraphTest(
@@ -1726,8 +1726,8 @@ describe(
         });
 
         knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
+            "#3345",
+            "a graph drawn by PreFigure has no controls panel",
             "keyboard arrow keys accumulate as transient and commit final value on blur",
             () => {
                 loadGraphTest(

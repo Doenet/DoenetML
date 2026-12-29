@@ -346,7 +346,8 @@ overrides it entirely: `<point x="3">5</point>` and `<point x="3"><math>5</math>
 point of one dimension 3, with the warning. A `coords` or an `xs` that `x`, `y` and `z` override
 entirely isn't used either: `<point coords="(1,2)" x="3" y="4"/>` is (3, 4), with a warning at
 `coords`, the attribute ignored (DIAGNOSTICS-2.8), or an info there, at load, when a value that can
-change decides it (DIAGNOSTICS-2.2).
+change decides it (DIAGNOSTICS-2.2). Of `coords` and `xs` written together, `coords` is used, whichever
+is first, with a warning at `xs`, the attribute ignored (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: x overrides the content's first coordinate
@@ -380,6 +381,30 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: coords is used before xs, whichever is written first, with a warning at xs
+doenetML: <point coords="(1,2)" xs="3 4"/> <point xs="5 6" coords="(1,2)"/>
+expect:
+    shows: "(1,2) (1,2)"
+    diagnostics:
+        - { level: warning, marks: 'xs="3 4"' }
+        - { level: warning, marks: 'xs="5 6"' }
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xs=\"3 4\""'
+            - 'after the load: no warning at "xs=\"5 6\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "xs=\"3 4\""'
+            - 'after the load: no warning at "xs=\"5 6\""'
 ```
 
 ```yaml case
