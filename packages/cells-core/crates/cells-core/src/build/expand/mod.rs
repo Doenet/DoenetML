@@ -1061,6 +1061,28 @@ impl<'c> Builder<'c> {
     /// when they are not slots (a table list as a whole). A point of the
     /// list past the element's length is the missing value, as an index
     /// past a repeat's count is.
+    /// The plan of point or vector `comp` that counts its coordinates: its
+    /// own, or for a copy of one (a collect's item, #4850) the plan of the
+    /// one it copies. As the template graph finds it
+    /// (`Stamp::coords_plan_props`).
+    pub(in crate::build) fn coords_plan_props(
+        &self,
+        comp: CompIdx,
+    ) -> Option<&[crate::compile::api::Source]> {
+        let ty = self.components.component_type[comp.index()];
+        let mut c = comp;
+        for _ in 0..crate::limits::MAX_POINT_DIMS * 8 {
+            if let Some(props) = crate::aggregate::AggregateTree::plan_props(self, c) {
+                return Some(props);
+            }
+            match self.components.referent[c.index()] {
+                r if r != CompIdx::NONE && self.components.component_type[r.index()] == ty => c = r,
+                _ => return None,
+            }
+        }
+        None
+    }
+
     pub(in crate::build) fn sel_slots(
         &mut self,
         comp: CompIdx,
@@ -1069,10 +1091,7 @@ impl<'c> Builder<'c> {
         let at = match sel {
             PropSel::Parts { .. } => {
                 let ty = self.components.component_type[comp.index()];
-                let used = ty.parts_used(
-                    sel,
-                    crate::aggregate::AggregateTree::plan_props(&*self, comp),
-                );
+                let used = ty.parts_used(sel, self.coords_plan_props(comp));
                 return Some(
                     sel.parts()[..used]
                         .iter()

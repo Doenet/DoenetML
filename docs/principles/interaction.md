@@ -3264,14 +3264,6 @@ expectedFailures:
             - 'after step 6 (drag): b shows'
             - 'after step 6 (drag): no error at "<updateValue name=\"u1Three\" target=\"$l[1]\" newValue=\"(9,9,9)\"/>"'
             - 'after step 6 (drag): no error at "<updateValue name=\"u2Two\" target=\"$l[2]\" newValue=\"(9,9)\"/>"'
-    cells:
-        ref: "#4850"
-        reason: "the collected point of three coordinates takes only its first two through the entry: (6,6) is written as (6,6,5), and (6,6,6) as (6,6,5) too"
-        fails:
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 5 (click): p shows'
-            - 'after step 6 (drag): p shows'
 ```
 
 ```yaml case

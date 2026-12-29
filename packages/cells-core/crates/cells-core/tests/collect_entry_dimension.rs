@@ -50,3 +50,18 @@ fn an_entry_of_a_collect_of_a_list_of_vectors_keeps_its_dimension() {
     type_into(&mut doc, "i1", "(1,3)");
     assert_eq!(text(&doc, "v"), "(1, 3), (3, 4, 5)");
 }
+
+/// A collected point read as math, and an input bound to it, has every
+/// coordinate of the point it copies, not two (#4850).
+#[test]
+fn a_collected_point_of_three_coordinates_reads_all_three() {
+    let src = r#"<graph name="g"><point name="P">(1,2)</point><point name="Q">(3,4,5)</point></graph>
+    <setup><collect name="l" componentType="point" from="$g"/></setup>
+    <p name="e"><math>$l[1]</math> | <math>$l[2]</math> | <math>2$l[2]</math></p>
+    <mathInput name="i2">$l[2]</mathInput><p name="v">$Q</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(text(&doc, "e"), "(1, 2) | (3, 4, 5) | 2 (3, 4, 5)");
+    assert_eq!(text(&doc, "i2"), "(3, 4, 5)");
+    type_into(&mut doc, "i2", "(6,6,6)");
+    assert_eq!(text(&doc, "v"), "(6, 6, 6)");
+}
