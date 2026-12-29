@@ -8,8 +8,8 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 <ComponentDisplay name='cobwebPolyline'/>
 
 `<cobwebPolyline>{:dn}` visualizes the iteration $x_{n+1} = f(x_n)$ of a one-variable function.
-When placed inside a [`<graph>{:dn}`](graph), the user drags successive vertices into place,
-which should alternate between the curve $y = f(x)$ and the diagonal $y = x$. Each vertex is graded for
+In a [`<graph>{:dn}`](graph), the user drags each new vertex into place; the vertices should
+alternate between the curve $y = f(x)$ and the diagonal $y = x$. Each vertex after the first is graded for
 correctness against the true iteration, so the component can drive both interactive exploration and answer checking.
 
 <AttrPropDisplay name='cobwebPolyline'/>
@@ -84,7 +84,7 @@ one snaps to either the curve or the diagonal when within `attractThreshold` of 
 
 
 
-Setting `lockToSolution` forces every vertex to lie at the exact cobweb position, ignoring any user drag.
+Setting `lockToSolution` forces every vertex after the first to lie at the exact cobweb position, ignoring any user drag.
 This is useful for demonstrating an iteration deterministically — for instance to illustrate convergence or
 divergence from different initial conditions without manual placement.
 
@@ -101,6 +101,7 @@ divergence from different initial conditions without manual placement.
   <point name="P0" x="0.5" y="0" />
 </setup>
 <graph xMin="-2" xMax="5" yMin="-2.2" yMax="4.5" size="small">
+  <shortDescription>A cobweb plot of the first iterates from x = 0.5</shortDescription>
   $f
   <cobwebPolyline name="cobweb"
     function="$f"
@@ -141,6 +142,7 @@ render a numeric table of the iteration that stays in sync with the diagram.
 </updateValue>
 
 <graph xMin="-2" xMax="5" yMin="-2.2" yMax="4.5">
+  <shortDescription>An interactive cobweb plot</shortDescription>
   $f
   <cobwebPolyline name="cobweb"
     function="$f"
@@ -189,8 +191,8 @@ via `<considerAsResponses>{:dn}`.
 
 
 
-The `variable` attribute sets the symbol used as the independent variable when displaying iterate values. It
-does not change the function being iterated; it only affects rendering.
+The `variable` attribute sets the letter in the label of the last vertex, as in $(z_1, z_1)$; it is $x$ unless written. It
+does not change the function being iterated.
 
 
 

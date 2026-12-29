@@ -38,8 +38,9 @@ smallest integer subscripts that produce a neutral compound.
 
 
 
-An `<ionicCompound>{:dn}` takes exactly two [`<ion>{:dn}`](ion) children — one
-cation and one anion. The component computes the simplest whole-number ratio
+An `<ionicCompound>{:dn}` takes exactly two children, one cation and one anion.
+Each is an [`<ion>{:dn}`](ion), or an [`<atom>{:dn}`](atom), which stands for its
+element's most common ion. The component computes the simplest whole-number ratio
 of the two ions that produces a net charge of zero and renders the resulting
 formula with subscripted counts.
 
@@ -115,8 +116,8 @@ The `math` property is the most convenient way to use an `<ionicCompound>{:dn}`
 as the reference answer in an `<answer>{:dn}` block, since the student's
 `<mathInput/>{:dn}` value can be compared directly. Set `splitSymbols="false"` on
 the input, so that `Mg` is read as one symbol and not as $M$ times $g$. Two
-elements written with no space between them, such as `NaCl`, would then be one
-symbol, so ask for a space.
+elements with nothing between them, such as `NaCl`, would then be one symbol (a
+subscript separates them, as in `Li_2O`), so ask for a space.
 
 
 

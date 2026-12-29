@@ -77,8 +77,8 @@ steps:
 A linear spring-mass system is modeled as a `<odeSystem>{:dn}` with two `<rightHandSide>{:dn}` children. 
 The problem is customizable via math inputs embedded in the problem statement. Note that, given the numerical 
 nature of the solution process for the `<odeSystem>{:dn}` component, an error allowance must be provided 
-in the `<answer>{:dn}` component using the `allowedErrorInNumbers` attribute. Without it, even the exact 
-position would not match the computed one.
+in the `<answer>{:dn}` component using the `allowedErrorInNumbers` attribute. Without it, an exact answer may 
+not match the computed one.
 
 
 
@@ -128,7 +128,7 @@ Making the substitution $\frac{d^2 \theta}{d t^2} = \frac{d \omega}{d t}$ result
 
 
 The right-hand side of these two equations are entered into the `<odeSystem>{:dn}` component as `<rightHandSide>{:dn}` children. 
-The order of the children should match the order of the independent variables listed in the `variables` attribute 
+The order of the children should match the order of the dependent variables listed in the `variables` attribute 
 of the `<odeSystem>{:dn}` component definition. In this example, we have `variables="theta omega"`, so the right-hand 
 side equation for $\frac{d \theta}{d t}$ is listed as the first child, and the right-hand side for $\frac{d \omega}{d t}$ is 
 listed as the second child.
@@ -233,7 +233,7 @@ Refer to the previous example for the setup of the `<odeSystem>{:dn}` component 
 
 
 
-Refer to the example titled "A simple pendulum ODE system" for the setup of the `<odeSystem>{:dn}` component for this problem. In this example, the time parameter defined by the `<number>{:dn}` `t` is animated with the `<animateFromSequence/>{:dn}` component, which in turn animates $\theta(t)$ and $\omega(t)$. The nullcline of the phase plane is then graphed as a parametric `<curve>{:dn}` with the horizontal coordinate given by the numerical solution for $\theta(t)$ and the vertical coordinate given by the numerical solution for $\omega(t)$.
+Refer to the example titled "A simple pendulum ODE system" for the setup of the `<odeSystem>{:dn}` component for this problem. In this example, the time parameter defined by the `<number>{:dn}` `t` is animated with the `<animateFromSequence/>{:dn}` component, which in turn animates $\theta(t)$ and $\omega(t)$. The trajectory in the phase plane is then graphed as a parametric `<curve>{:dn}` with the horizontal coordinate given by the numerical solution for $\theta(t)$ and the vertical coordinate given by the numerical solution for $\omega(t)$.
 
 
 
@@ -356,9 +356,8 @@ The default initial value for the independent variable is $0$. To employ a diffe
 <p><mathInput name="maxIter" prefill="1000"><label>maxIterations</label></mathInput>
   <em>(default = <m>1000</m>)</em>
 </p>
-<p><slider name="chunkSize" initialValue="10" from="1" to="100"><label>chunkSize</label></slider> 
-  <em>(default = <m>10</m>)</em>
-</p>
+<slider name="chunkSize" initialValue="10" from="1" to="100"><label>chunkSize</label></slider>
+<p><em>(default <c>chunkSize</c> = <m>10</m>)</em></p>
 <odeSystem name="ode" initialConditions="1" maxIterations="$maxIter" tolerance="$tol" chunkSize="$chunkSize">
   <rightHandSide>x</rightHandSide>
 </odeSystem>

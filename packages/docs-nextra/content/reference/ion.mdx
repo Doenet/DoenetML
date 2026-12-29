@@ -143,9 +143,9 @@ protons.
 
 
 The `charge` attribute is an integer (positive for cations, negative for
-anions). When the underlying element supports multiple oxidation states (e.g.
-transition metals), the `name` property includes a Roman-numeral oxidation
-state suffix.
+anions). For a cation of a transition metal, and of some other metals such as
+aluminum, tin and lead, the `name` property has the charge after it as a Roman
+numeral, even where the metal has one common charge: Iron (III), Zinc (II).
 
 
 
@@ -177,12 +177,12 @@ where applicable.
 
 
 ```doenet-editor-horiz
-<ion name="phosphate" symbol="P" charge="-3"/>
+<ion name="phosphide" symbol="P" charge="-3"/>
 
-<p>The ion is $phosphate.</p>
-<p><c>math</c> = $phosphate.math</p>
-<p><c>latex</c> = $phosphate.latex</p>
-<p><c>text</c> = $phosphate.text</p>
+<p>The ion is $phosphide.</p>
+<p><c>math</c> = $phosphide.math</p>
+<p><c>latex</c> = $phosphide.latex</p>
+<p><c>text</c> = $phosphide.text</p>
 ```
 
 
