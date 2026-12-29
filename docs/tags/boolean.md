@@ -925,14 +925,14 @@ expect:
 expectedFailures:
     js:
         ref: "#1499"
-        reason: "an index past the end, decided by a value, has no info"
+        reason: "no warning at an index the DoenetML fixes past the end"
         fails:
-            - 'after the load: no info at "$t[$five]"'
+            - 'after the load: no warning at "$t[$five]"'
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5214"
+        reason: "no warning at an index the DoenetML fixes past the end"
         fails:
-            - 'after the load: no info at "$t[$five]"'
+            - 'after the load: no warning at "$t[$five]"'
 ```
 
 ### boolean.intervals: an interval is the set of the reals in it
