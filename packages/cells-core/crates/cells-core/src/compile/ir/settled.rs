@@ -257,6 +257,15 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) order_kinds: HashMap<(TemplateId, ElemId), crate::compile::ValueKind>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
+    /// Per element reached through a reference, and whether a value a
+    /// repeat or a sequence gives was left unfollowed, whether what it
+    /// holds reads an input by any chain of references
+    /// ([`SourceReader::reads_an_input`](crate::compile::read::SourceReader::reads_an_input)).
+    /// Filled while planning, once names are final: a chain of n elements,
+    /// each reading the one before (`x="$q.x + 1"`), is walked once, not
+    /// once per element (DIAGNOSTICS-2.9). A cache.
+    pub(in crate::compile) input_reads:
+        std::cell::RefCell<HashMap<(TemplateId, ElemId, bool), bool>>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
     /// answer's `response` for that input, which it stands for.
     pub(in crate::compile) submitted: HashMap<WhenRef, ElemId>,

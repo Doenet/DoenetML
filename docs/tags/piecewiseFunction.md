@@ -57,16 +57,16 @@ doenetML: |
       <piecewiseFunction name="f"><function domain="(-infinity,0)">-x</function>$u<function extend="$u" domain="(2,$b)"/><function through="(0,1) (1,3)"/></piecewiseFunction>
     </setup>
     <p name="p">$$f(-2) $$f(1) $$f(3) $$f(5)</p>
-expect: { showsOf: [{ name: p, shows: "2 1 9 11" }] }
+expect: { showsOf: [{ name: p, shows: "2 1 9 11" }], diagnostics: [{ level: info, marks: 'domain="(2,$b)"' }] }
 steps:
     - { do: typeMath, name: b, value: "6", expect: { showsOf: [{ name: p, shows: "2 1 9 25" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 1 9 25" }] } }
 expectedFailures:
-    cells:
-        ref: "#5334 (decided 2026-12-29)"
-        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'unexpected info cells-setting-default at "domain='
+            - 'no info at "domain=\"(2,$b)\""'
 ```
 
 ```yaml case

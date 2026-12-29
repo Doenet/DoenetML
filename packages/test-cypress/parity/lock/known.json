@@ -277,7 +277,20 @@
         },
         "lock-6727007f90": {
             "origin": "tags/answer.md:7365",
-            "known": []
+            "known": [
+                {
+                    "diff": "dom:(page)",
+                    "issue": 5284
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 5284
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 5284
+                }
+            ]
         },
         "lock-6c1c922a0b": {
             "origin": "principles/actions.md:487",
