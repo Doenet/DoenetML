@@ -2842,12 +2842,16 @@ impl RequestEngine<'_> {
                 self.rank += u32::from(by_entry);
             }
             self.builds_on = false;
-            // A rectangle's corners, or a corner and its center, take the
-            // first write where theirs disagree, as the points a reader
-            // drags do (INTERACTION-2.4, #4845): no inverse need land them
-            // where asked.
+            // A rectangle's corners, or a corner and its center, and the
+            // points a circle goes through take the first write where
+            // theirs disagree, as the points a reader drags do
+            // (INTERACTION-2.4, #4845): no inverse need land them where
+            // asked.
             let first_wins = matches!(ins.op, Op::Vec(_, _, v, _)
-                if matches!(self.program.vecs.get(v.index()), Some(VecOp::Pair { .. })));
+            if matches!(
+                self.program.vecs.get(v.index()),
+                Some(VecOp::Pair { .. } | VecOp::CirclePoints { .. })
+            ));
             let groups = std::mem::take(&mut produced.groups);
             for g in groups {
                 self.push_group(g, origin, false, first_wins);

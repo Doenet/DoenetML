@@ -1,7 +1,8 @@
 //! Writes to one math that differ by rounding alone agree, whether the
 //! math is written as a fraction or a tuple in LaTeX (#4844), and a
 //! coordinate with a term times 0 is the number the rest gives (#4846).
-//! A rectangle by its center takes the first of writes that disagree (#4845).
+//! A rectangle by its center, or a circle through points, takes the first of
+//! writes that disagree (#4845).
 
 use cells_core::PointRequest;
 use cells_core::testing::test_utils::load;
@@ -100,4 +101,21 @@ fn a_rectangle_by_its_center_whose_coordinates_read_one_value_takes_the_first_wr
         text(&doc, "q"),
         "(2.5, 3.5), (3.5, 3.5), (3.5, 4.5), (2.5, 4.5)"
     );
+}
+
+/// A circle through two points, one of whose coordinates read one value,
+/// dragged by its center takes that point's first coordinate's write
+/// (INTERACTION-2.4, #4845).
+#[test]
+fn a_circle_through_a_point_whose_coordinates_read_one_value_takes_the_first_write() {
+    let mut doc = load(
+        r#"<p name="p"><number name="x3">1</number></p><graph><circle name="c3" through="($x3,$x3+1) (8,9)"/></graph>"#,
+    )
+    .unwrap();
+    let t = doc.request(&[
+        common::req(&doc, "c3", "cx", 3.0),
+        common::req(&doc, "c3", "cy", 10.0),
+    ]);
+    assert!(t.dropped.is_empty(), "dropped {:?}", t.dropped);
+    assert_eq!(text(&doc, "p"), "-0.5");
 }

@@ -7447,14 +7447,6 @@ steps:
               - { name: p, shows: "3 3 -0.5 3 3" }
           renders:
               c5: { coords: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "a circle through two points doesn't move"
-        fails:
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (drag): p shows'
-            - 'after step 5 (drag): p shows'
 ```
 
 ```yaml case
