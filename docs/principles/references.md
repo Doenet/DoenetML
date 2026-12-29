@@ -4242,26 +4242,26 @@ expect:
         - { name: q, shows: "1, 2, 3, 7|7" }
         - { name: t, shows: "1, 2, 7" }
         - { name: u, shows: "1, 2, 3|1, 2" }
-    diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+    diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }, { level: warning, marks: '<mathInput name="mi">$a[1]</mathInput>' }]
 steps:
     - do: typeMath
       name: mi
       value: "7"
       expect:
           showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7" }, { name: u, shows: "1, 2, 3|1, 2" }]
-          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }, { level: warning, marks: '<mathInput name="mi">$a[1]</mathInput>' }]
     - do: typeMath
       name: free
       value: "7"
       expect:
           showsOf: [{ name: free, shows: "[7]" }]
-          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }, { level: warning, marks: '<mathInput name="mi">$a[1]</mathInput>' }]
 expectedFailures:
-    cells:
-        ref: "#5164"
-        reason: "the input bound to the sequence's entry warns that a change to it can never land, which the case doesn't list: the entry snaps back"
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding"
         fails:
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$a[1]</mathInput>"'
+            - 'no warning at "<mathInput name=\"mi\">$a[1]</mathInput>"'
 ```
 
 ```yaml case
@@ -8573,7 +8573,7 @@ expect: { shows: 1 1 2 1 }
 ```yaml case
 name: a reference to the root's own part sees the extend's
 doenetML: '<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>'
-expect: { shows: "This section: Old This section: New" }
+expect: { shows: "Old This section: Old New This section: New" }
 expectedFailures:
     js:
         ref: "#3236"
