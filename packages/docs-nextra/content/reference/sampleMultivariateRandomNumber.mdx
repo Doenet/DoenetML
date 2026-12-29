@@ -229,11 +229,9 @@ items &mdash; every count is blank, as are the reported `means` and `variances`,
 the document reports an error: at the tag for a missing `type` or `numDraws`, and at 
 the attribute for one that can't be used.
 
-Omitting `numInCategories` behaves differently, because the length of that list is what 
-decides how many numbers there are to report. With no categories given there is nothing 
-to sample and nothing to sample it from, so the component produces no numbers at all and 
-`means` and `variances` are both empty &mdash; not a list of `NaN`. A warning still 
-explains that the population is missing.
+Omitting `numInCategories` is an error at the tag too. The length of that list is what 
+decides how many numbers there are to report, so without it there is nothing to sample, 
+and the component is replaced by an error message.
 
 `type` is required rather than defaulting to `hypergeometric` on purpose. It is the 
 only multivariate distribution available so far, but it is unlikely to remain the most 

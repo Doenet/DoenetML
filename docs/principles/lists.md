@@ -3192,11 +3192,12 @@ wrapper of what it holds.
 - **None:** the wrapper holds nothing, and acts as if nothing were written there (VALUES-1.7).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
 
-A `<module>` that holds one component, apart from its `<moduleAttributes>`, passes a property to it
-the same way: `$M.selectedIndex`, where `M` holds a `<choiceInput>`. An attribute the module
-declares comes first, so `$M.x` of a module that declares an `x` is that attribute, and not the `x`
-of the point it holds (module.attributes). Of a module that holds several components, a property
-neither it nor its attributes have names nothing: an error, as for a group.
+A `<module>` that holds one component, apart from its `<moduleAttributes>`, passes a property or an
+index to it the same way: `$M.selectedIndex`, where `M` holds a `<choiceInput>`, and `$M[2]`, where
+it holds a `<point>`. An attribute the module declares comes first, so `$M.x` of a module that
+declares an `x` is that attribute, and not the `x` of the point it holds (module.attributes). Of a
+module that holds several components, a property neither it nor its attributes have names nothing:
+an error, as for a group.
 
 A `<conditionalContent>` or a selection that picks one stands for what it shows, a wrapper. Where
 every branch holds one component, a property after it that some branch's component lacks is a
@@ -3228,8 +3229,9 @@ or `bindValueTo`, where a `<p>` and a reload show nothing), #4710 (the JavaScrip
 of one its component's `fixed`), #4711 (it reads `$g.Fixed`), #4712 (it warns at an index through a
 reference in error, and at a cycle), #5009 (a component in error, or that holds nothing, is counted
 among what a group holds), #5234 (both cores: a warning, or nothing, where the diagnostic is an
-error at the attribute), #5276 (the cells core: a property of a module holding one component
-is an error; the JavaScript core: one of a module holding several isn't).
+error at the attribute), #5276 (the cells core: a property of a module holding one component is an
+error; the JavaScript core: one of a module holding several isn't), #5286 (both cores: an index
+after a module holding one component is a warning, or an error).
 
 **Cases.**
 
@@ -4980,6 +4982,31 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "$M.x"'
+```
+
+```yaml case
+name: an index after a module holding one component is that component's, with no diagnostic
+doenetML: |
+    <module name="Q"><point>(3,4)</point></module><module name="L"><list>5 6 7</list></module><module name="D"><moduleAttributes><math name="x">9</math></moduleAttributes><point>(3,4)</point></module>
+    <p name="p">$Q[2]|$L[3]|$D[1]</p>
+expect: { showsOf: [{ name: p, shows: "4|7|3" }], diagnostics: [] }
+expectedFailures:
+    js:
+        ref: "#5286"
+        reason: "a warning that the index names nothing, and none reaches into a list"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0104 at "$Q[2]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$L[3]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$D[1]"'
+    cells:
+        ref: "#5286"
+        reason: "an error: a module takes no index"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-not-indexable at "$Q[2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$L[3]"'
+            - 'after the load: unexpected error cells-not-indexable at "$D[1]"'
 ```
 
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load

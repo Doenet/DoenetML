@@ -354,6 +354,12 @@ or a corner and its size is dragged the same way, and a drag writes its corner, 
 width and its height back to what each is written from (INTERACTION-1.2). A point extending its
 center or a vertex drags it as that part would be dragged. A width or a height changed through the
 property (an input bound to `$r.width`, PROPERTIES-1.2) keeps its center, whatever it is given by.
+Where the width and the height are one value (`height="$R.width"`), a corner dragged writes that
+value twice, and one of the writes wins (INTERACTION-2.4): the rectangle stays a square, whose side
+is the distance across or the distance up from the opposite corner to the drop, and the opposite
+corner stays where it is, for every corner. Where both read another value (`width="$l" height="$l"`),
+a case of INTERACTION-2.4 has the distance across win. The dragged corner then follows the drop in one
+direction only. (With `preserveSimilarity` it goes to the nearest place instead, rectangle.rigid.)
 
 ```yaml case
 name: a corner dragged holds the opposite corner, after a whole drag too
@@ -5720,6 +5726,156 @@ steps:
               - { ref: $e.center, value: "(7,5)" }
 ```
 
+```yaml case
+name: a square whose height reads its width, dragged by its first corner off the diagonal, stays a square with a side one of the two writes gives, and holds the opposite corner
+doenetML: |
+    <graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>
+    <p name="o">$R.vertices[3]</p><p name="s"><boolean>$R.width = $R.height and ($R.width = 2 or $R.width = 1)</boolean></p>
+expect: { showsOf: [{ name: o, shows: "(3, 3)" }] }
+steps:
+    - { do: drag, name: R, part: 1, to: [1, 2], expect: { showsOf: [{ name: o, shows: "(3, 3)" }, { name: s, shows: "true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: o, shows: "(3, 3)" }, { name: s, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#5285"
+        reason: "the opposite corner moves"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (reload): o shows"
+    cells:
+        ref: "#5285"
+        reason: "the opposite corner moves, and the side is neither write"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (reload): o shows"
+            - "after step 1 (drag): s shows"
+            - "after step 2 (reload): s shows"
+```
+
+```yaml case
+name: a square whose height reads its width, dragged by its second corner off the diagonal, stays a square with a side one of the two writes gives, and holds the opposite corner
+doenetML: |
+    <graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>
+    <p name="o">$R.vertices[4]</p><p name="s"><boolean>$R.width = $R.height and ($R.width = 5 or $R.width = 2)</boolean></p>
+expect: { showsOf: [{ name: o, shows: "(0, 3)" }] }
+steps:
+    - { do: drag, name: R, part: 2, to: [5, 1], expect: { showsOf: [{ name: o, shows: "(0, 3)" }, { name: s, shows: "true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: o, shows: "(0, 3)" }, { name: s, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#5285"
+        reason: "the opposite corner moves, and the side is neither write"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (reload): o shows"
+            - "after step 1 (drag): s shows"
+            - "after step 2 (reload): s shows"
+    cells:
+        ref: "#5285"
+        reason: "the opposite corner moves, and the side is neither write"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (reload): o shows"
+            - "after step 1 (drag): s shows"
+            - "after step 2 (reload): s shows"
+```
+
+```yaml case
+name: a square whose height reads its width, dragged by its third corner off the diagonal, stays a square with a side one of the two writes gives, and holds the opposite corner
+doenetML: |
+    <graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>
+    <p name="o">$R.vertices[1]</p><p name="s"><boolean>$R.width = $R.height and ($R.width = 5 or $R.width = 4)</boolean></p>
+expect: { showsOf: [{ name: o, shows: "(0, 0)" }] }
+steps:
+    - { do: drag, name: R, part: 3, to: [5, 4], expect: { showsOf: [{ name: o, shows: "(0, 0)" }, { name: s, shows: "true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: o, shows: "(0, 0)" }, { name: s, shows: "true" }] } }
+expectedFailures:
+    cells:
+        ref: "#5285"
+        reason: "the opposite corner moves, and the side is neither write"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (reload): o shows"
+            - "after step 1 (drag): s shows"
+            - "after step 2 (reload): s shows"
+```
+
+```yaml case
+name: a square whose height reads its width, dragged by its fourth corner off the diagonal, stays a square with a side one of the two writes gives, and holds the opposite corner
+doenetML: |
+    <graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>
+    <p name="o">$R.vertices[2]</p><p name="s"><boolean>$R.width = $R.height and ($R.width = 2 or $R.width = 5)</boolean></p>
+expect: { showsOf: [{ name: o, shows: "(3, 0)" }] }
+steps:
+    - { do: drag, name: R, part: 4, to: [1, 5], expect: { showsOf: [{ name: o, shows: "(3, 0)" }, { name: s, shows: "true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: o, shows: "(3, 0)" }, { name: s, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#5285"
+        reason: "the opposite corner moves"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (reload): o shows"
+    cells:
+        ref: "#5285"
+        reason: "the opposite corner moves, and the side is neither write"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (reload): o shows"
+            - "after step 1 (drag): s shows"
+            - "after step 2 (reload): s shows"
+```
+
+```yaml case
+name: a square whose center is written, or whose width reads its height, dragged by a corner off the diagonal, stays a square with a side one of the two writes gives, and holds the opposite corner
+doenetML: |
+    <graph><rectangle name="R" center="(1,2)" width="4" height="$R.width"/><rectangle name="S" height="4" width="$S.height"/></graph>
+    <p name="o">$R.vertices[1]</p><p name="s"><boolean>$R.width = $R.height and ($R.width = 6 or $R.width = 3)</boolean></p>
+    <p name="t">$S.vertices[4]</p><p name="u"><boolean>$S.width = $S.height and ($S.width = 6 or $S.width = 5)</boolean></p>
+expect: { showsOf: [{ name: o, shows: "(-1, 0)" }, { name: t, shows: "(0, 4)" }] }
+steps:
+    - { do: drag, name: R, part: 3, to: [5, 3], expect: { showsOf: [{ name: o, shows: "(-1, 0)" }, { name: s, shows: "true" }] } }
+    - { do: drag, name: S, part: 2, to: [6, -1], expect: { showsOf: [{ name: t, shows: "(0, 4)" }, { name: u, shows: "true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: o, shows: "(-1, 0)" }, { name: s, shows: "true" }, { name: t, shows: "(0, 4)" }, { name: u, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#5285"
+        reason: "the opposite corner moves"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (drag): t shows"
+            - "after step 3 (reload): o shows"
+            - "after step 3 (reload): t shows"
+    cells:
+        ref: "#5285"
+        reason: "the opposite corner moves, and the side is neither write"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 1 (drag): s shows"
+            - "after step 2 (drag): t shows"
+            - "after step 2 (drag): u shows"
+            - "after step 3 (reload): o shows"
+            - "after step 3 (reload): s shows"
+            - "after step 3 (reload): t shows"
+            - "after step 3 (reload): u shows"
+```
+
+```yaml case
+name: a square whose height reads its width, or whose width reads its height, dragged by a corner along its diagonal, is resized and holds the opposite corner
+doenetML: |
+    <graph><rectangle name="A" width="4" height="$A.width"/><rectangle name="B" width="4" height="$B.width"/><rectangle name="C" width="4" height="$C.width"/><rectangle name="D" vertices="(2,3)" width="4" height="$D.width"/><rectangle name="E" center="(1,2)" width="4" height="$E.width"/></graph>
+    <graph><rectangle name="F" height="4" width="$F.height"/><rectangle name="G" height="4" width="$G.height"/></graph>
+expect: {}
+steps:
+    - { do: drag, name: A, part: 4, to: [-2, 6], expect: { renders: { A: { vertices: [[-2, 0], [4, 0], [4, 6], [-2, 6]] } } } }
+    - { do: drag, name: B, part: 3, to: [6, 6], expect: { renders: { B: { vertices: [[0, 0], [6, 0], [6, 6], [0, 6]] } } } }
+    - { do: drag, name: C, part: 1, to: [2, 2], expect: { renders: { C: { vertices: [[2, 2], [4, 2], [4, 4], [2, 4]] } } } }
+    - { do: drag, name: D, part: 3, to: [8, 9], expect: { renders: { D: { vertices: [[2, 3], [8, 3], [8, 9], [2, 9]] } } } }
+    - { do: drag, name: E, part: 3, to: [5, 6], expect: { renders: { E: { vertices: [[-1, 0], [5, 0], [5, 6], [-1, 6]] } } } }
+    - { do: drag, name: F, part: 2, to: [6, -2], expect: { renders: { F: { vertices: [[0, -2], [6, -2], [6, 4], [0, 4]] } } } }
+    - { do: drag, name: G, part: 3, to: [6, 6], expect: { renders: { G: { vertices: [[0, 0], [6, 0], [6, 6], [0, 6]] } } } }
+```
+
 ### rectangle.rigid: a `rigid` rectangle is only moved; one with `preserveSimilarity` is scaled
 
 **Statement.** A rectangle stays upright, so `rigid` and `preserveSimilarity` (polygon.rigid) never
@@ -5850,3 +6006,11 @@ expect:
             filled: true
             style: { fillColor: "#1f5dff", fillColorDarkMode: "#648FFF", fillOpacity: 0.3 }
 ```
+
+## Open items
+
+- **Which write wins when a square's corner is dragged** (`height="$R.width"`): not
+  stated. INTERACTION-2.4 has the first write win, and a case there, dragging the third corner of a
+  square with `width="$l" height="$l"`, has the width's win. Whether the width's also wins when one
+  of the two is written from the other isn't said. On the JavaScript core it does for the third
+  corner of `height="$R.width"`.
