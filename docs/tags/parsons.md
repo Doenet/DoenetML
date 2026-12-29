@@ -449,18 +449,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0262 at "<parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
             - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
-    cells:
-        ref: "#5243, #4928"
-        reason: "the warnings are at the problem, and there is none for a child a parsons doesn't take"
-        fails:
-            - 'after the load: no warning at "<anyOrder><block>e</block></anyOrder>"'
-            - 'after the load: no warning at "<anyOrder><block>i</block><block>j</block></anyOrder>"'
-            - 'after the load: no warning at "<block distractor>n</block>"'
-            - 'after the load: no warning at "<p>x</p>"'
-            - 'after the load: unexpected warning doenet-w0262 at "<parsons><shortDescription>b</shortDescription><block>c</block><block>d</block><anyOrder><block>e</block></anyOrder></parsons>"'
-            - 'after the load: unexpected warning doenet-w0258 at "<parsons><shortDescription>c</shortDescription><block>f</block><anyOrder><block>g</block><block>h</block><anyOrder><block>i</block><block>j</block></anyOrder></anyOrder></parsons>"'
-            - 'after the load: unexpected warning doenet-w0256 at "<parsons><shortDescription>d</shortDescription><block>k</block><anyOrder><block>l</block><block>m</block><block distractor>n</block></anyOrder></parsons>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<parsons><shortDescription>e</shortDescription><block>o</block><p>x</p><block>p</block></parsons>"'
 ```
 
 ```yaml case
@@ -481,12 +469,6 @@ expectedFailures:
             - 'after the load: no warning at "<block name=\"b2\">o</block>"'
             - 'after the load: unexpected warning doenet-w0261 at "<parsons layout=\"horizontal\"><shortDescription>f</shortDescription><block>o</block><block>a block of more than forty characters, this one</block></parsons>"'
             - 'after the load: unexpected warning doenet-w0265 at "<parsons><shortDescription>g</shortDescription><block>o</block><block name=\"b2\">o</block><block>q</block></parsons>"'
-    cells:
-        ref: "#4928"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<block>a block of more than forty characters, this one</block>"'
-            - 'after the load: no warning at "<block name=\"b2\">o</block>"'
 ```
 
 ```yaml case
