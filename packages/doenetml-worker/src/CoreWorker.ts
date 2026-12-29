@@ -24,7 +24,7 @@ import type {
     NodeList,
 } from "@doenet/doenetml-worker-rust";
 import type { DastRoot } from "@doenet/parser";
-import type { FlatDastNode } from "./cells/flatDast";
+import type { FlatDastNode } from "./flatDastTypes";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import type { LocaleData } from "@doenet/i18n";
 import {
@@ -66,7 +66,7 @@ import type {
 /** An element's data in the flat DAST a worker sends: its id, and what
  * the core that sent it gives: the cells core its props, the props a
  * request may change and its html id (its tree's element, as the cells
- * worker sends it: `./cells/flatDast`); the
+ * worker sends it: `./flatDastTypes`); the
  * current cores their actions; and the JavaScript core the component an
  * element is adapted from (`adapted_from`, its flat DAST's). */
 export interface ElementData
