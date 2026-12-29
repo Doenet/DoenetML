@@ -2617,7 +2617,7 @@ expectedFailures:
             - 'unexpected warning doenet-i0053 at "endpoint=\"[3, 4]\""'
     cells:
         ref: "#3327, #4868, #5234"
-        reason: "an array is read as a point, with no diagnostic; it is an error in a list of points, and an info in a list of vectors"
+        reason: "in an attribute and in a list of points, an array is read as a point, with no diagnostic; in a list of vectors it is an info"
         fails:
             - "after the load: p shows"
             - "after step 1 (reload): p shows"
