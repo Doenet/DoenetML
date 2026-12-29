@@ -5,7 +5,10 @@ yet. Every decision is the maintainer's, made 2026-12-28 in the core-API
 discussion: the three principles (an element type describes meaning, not
 pixels; specialized widgets stay types of their own; a renderer does not
 see the author's component type), Decisions 5 to 7 as drafted, and
-Decisions 8 to 13 as each was settled. It refines ADR 0120's
+Decisions 8 to 13 as each was settled. Decision 10 is under revision:
+a proposal to replace it ("Decision 10, revised", proposed 2026-12-29)
+follows it, and Decision 10 is not to be implemented until that is
+decided. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
 2026-12-28 amendment, and supersedes ADR 0020's decision that a
 component's props are "whatever its prototype component renderer
@@ -335,6 +338,9 @@ Two examples of meaning over today's shape:
 
 ### 10. Styles are resolved by the core, sent once, and referenced by id
 
+*Under revision (2026-12-29): see "Decision 10, revised" below. Not to be
+implemented until that proposal is decided.*
+
 Decided by the maintainer, 2026-12-28.
 
 An element's look has three sources: the style table of its scope (ADR
@@ -406,6 +412,145 @@ in style 1 send the same style twenty times.
 
 This replaces `selectedStyle` and every `…DarkMode`, `…Word` and title
 color property on elements.
+
+### 10, revised (proposed). Styles are the renderer's; the core sends what the document says
+
+Status: proposed 2026-12-29 to replace Decision 10, for the maintainer's
+decision, except point 5, which is the maintainer's (2026-12-29). Step 1's
+style work (the interned styles and their forgetting) is held until it is
+decided.
+
+**Context.** The maintainer wants styles to be mainly a renderer's
+concern: in the future a student switches between themes, and nothing of
+that reaches the core. Decision 10 puts the opposite in the core. Today
+the core:
+
+1. settles a style table per section at load (ADR 0084): the default
+   palette of six styles or a `<stylePalette>`, with the author's
+   `<styleDefinition>`s over it;
+2. derives what the author leaves out: dark-mode colors (lightened until
+   they clear WCAG contrast) and the words for colors, widths and line,
+   marker and fill styles;
+3. decides which style each component is in (ADR 0126): its style number,
+   through references, containers, a type's default, and a 0 that gives
+   way;
+4. applies the override attributes a component or its referents write
+   (`lineColor`, `markerStyle`, ...);
+5. resolves all of it into one style per element (`selectedStyle`, or
+   Decision 10's styles by id);
+6. lets a document read style values as content (`$P.styleNumber`,
+   `$P.lineColorWordDarkMode`, `$t.textColor`, `$P.textStyleDescription`,
+   `$P.styleDescriptionWithNoun`; about 33 principle cases read one);
+7. reports low contrast as diagnostics at load.
+
+Items 3 and 4, and the author's definitions in item 1, are the
+document: which elements are drawn alike, and what the author wrote.
+The default palette, the derived colors, dark mode, high contrast, and
+resolving a style into colors (items 1 in part, 2 and 5) are a theme's.
+Item 6 is where the two meet: the core turns `$P.lineColorWord` into the
+text "blue" as it computes, so the word is fixed before any renderer knows
+the theme, and a theme that draws style 1 in red leaves the text saying
+"blue".
+
+**Proposal.**
+
+1. **The core sends what the document says, and resolves no colors.**
+   An element drawn in a style carries its style as the document gives
+   it, beside its properties (not among them: a style is presentation
+   chosen through the styles' abstraction, not what the element is, and a
+   palette changes no element):
+
+   ```ts
+   style: {
+       number: number;            // its style number (ADR 0126)
+       table: StyleTableId;       // the style table of its scope
+       overrides?: StyleSettings; // the override attributes written on it or its referents
+   };
+   ```
+
+   The tree carries each scope's table once, as the author wrote it:
+
+   ```ts
+   interface Tree {
+       root: ComponentIdx;
+       elements: Record<ComponentIdx, Element>;
+       styleTables: Record<StyleTableId, StyleTable>;
+   }
+
+   interface StyleTable {
+       palette?: string;                                   // a <stylePalette> the author chose
+       definitions: Record<number, StyleSettings>;         // each <styleDefinition>, as written
+   }
+   ```
+
+   `StyleSettings` holds only keys the author wrote: nothing is derived. A
+   changed `<styleDefinition>` value changes one table, and no element; a
+   style number that changes (a reference) changes the element's `style`.
+2. **The renderer owns the theme.** It maps a style number to a style
+   from its palette, lays the document's table (its chosen palette and its
+   definitions) and the element's overrides over it, and derives what is
+   missing: dark-mode and high-contrast colors, and the words. A theme the
+   student chooses is the renderer's palette; switching it is no call.
+3. **A style word shown is an element.** Where a document shows a style
+   value (`$P.lineColorWord`, `$P.lineColor`, `$P.textStyleDescription`,
+   `$P.styleDescriptionWithNoun`, ...), the tree holds an element, not
+   text:
+
+   ```ts
+   { type: "styleWord", style: /* as above */, key: "lineColorWord" }
+   ```
+
+   The renderer draws it as that key of that style in the theme and mode
+   it is drawing in, so the text always says what is drawn. The `…DarkMode`
+   keys become the renderer's choice of mode: a `styleWord` names the key
+   without its mode. The element carries the style, not only the element
+   it came from, so it is drawn right where the styled element is not in
+   the tree (hidden, or in another section).
+4. **The words are in the document's language, from the renderer.** See
+   "Why style words are not like a boolean's" below.
+5. **A style value is never computed with** (decided by the maintainer,
+   2026-12-29). A style word, color, width or description may be shown,
+   but a document that computes with one (compares it, puts it in a
+   condition, an answer, a math or a text another component computes
+   with) is in error, at load, with a diagnostic at the reference. The
+   core never needs a theme, and no credit turns on one. `$P.styleNumber`
+   is the document's, not a theme's, and stays a value like any other.
+6. **Contrast.** The core can check only what the author wrote (a
+   definition's text color against its background) and keeps that as a
+   load diagnostic. A theme's contrast is the theme's.
+
+This replaces `selectedStyle`, the resolved `Style` and `styles` of
+Decision 10, the `…DarkMode` and `…Word` properties, and the text the
+core makes today from a style reference.
+
+**Why style words are not like a boolean's** (Decision 11). A boolean's
+word is a value the document computes: `$t.text` is "verdadero" in a
+Spanish document, the core makes it from the document's words in the
+locale data, and a document may compare it, store it or grade it. It is
+the document's content, so it comes from the core, and the renderer prints
+it. A style word is a description of what a renderer draws: which color
+depends on the theme, which only the renderer knows, and point 5 keeps it
+out of every computation. So it never needs to be a value in the core,
+and it cannot be one without the core knowing the theme. It comes from the
+renderer, with the theme. Its language is still the document's (a
+Spanish document says "rojo"), not the reader's interface language: the
+renderer reads the document's language from the tree (the `document`
+element's language) and words the color in it. So a renderer translates
+style words, from its theme's names for its own colors, and does not
+translate a boolean's words, which arrive translated.
+
+**To decide with it.**
+- Whether a reader's theme overrides the author's `<stylePalette>` and
+  `<styleDefinition>`s, or lays itself under them. (Proposed: under them;
+  the author's choices are the document's. A high-contrast theme may need
+  to override them.)
+- The `document` element's language, which the renderer needs for style
+  words, as a property of the `document` type.
+- P2's step-1 questions: question 2 (the style beside the properties, and
+  `style?` in `ElementChange`) and question 5 (`schemars`) hold as they
+  are. Questions 1, 3 and 4 no longer arise: a table is keyed by its
+  scope, a changed definition changes one table and no element, and the
+  tables are forgotten with A5 as elements are.
 
 ### 11. A boolean is sent with the document's word for it
 
