@@ -2963,17 +2963,31 @@ expect: { showsOf: [{ name: p, shows: "3, 4|6, -1|1, 2, 3|3|⟦⟧" }], diagnost
 ```
 
 ```yaml case
-name: a change to xs, whole by an action or an entry through a list made from it, or a drag of a point written from its entries, changes the displacement and keeps the tail
-principle: INTERACTION-1.2
+name: a change to xs, whole by an action or an entry through a list made from it, or a drag of a point written from its entries, changes the displacement and keeps the tail, and an action giving it one coordinate is an error
+principle: [INTERACTION-1.2, INTERACTION-1.6]
 doenetML: |
     <graph><vector name="v" displacement="(1,2)"/><vector name="w" head="(5,7)" tail="(1,2)"/><point name="P" x="$w.xs[1]" y="$w.xs[2]"/></graph>
-    <updateValue name="u" target="$v.xs" newValue="(3,4)"/><setup><list name="l" extend="$v.xs"/></setup><mathInput name="mi" bindValueTo="$l[2]"/>
+    <updateValue name="u" target="$v.xs" newValue="(3,4)"/><updateValue name="u2" target="$v.xs" newValue="3 4"/><setup><list name="l" extend="$v.xs"/></setup><mathInput name="mi" bindValueTo="$l[2]"/>
     <p name="p">$v.xs|$v.displacement|$w.xs|$w.tail|$w.head</p>
-expect: { showsOf: [{ name: p, shows: "1, 2|(1, 2)|4, 5|(1, 2)|(5, 7)" }] }
+expect: { showsOf: [{ name: p, shows: "1, 2|(1, 2)|4, 5|(1, 2)|(5, 7)" }], diagnostics: [{ level: error, marks: '<updateValue name="u2" target="$v.xs" newValue="3 4"/>' }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "3, 4|(3, 4)|4, 5|(1, 2)|(5, 7)" }] } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "3, 4|(3, 4)|4, 5|(1, 2)|(5, 7)" }] } }
     - { do: typeMath, name: mi, value: "9", expect: { showsOf: [{ name: p, shows: "3, 9|(3, 9)|4, 5|(1, 2)|(5, 7)" }] } }
     - { do: drag, name: P, to: [6, 1], expect: { showsOf: [{ name: p, shows: "3, 9|(3, 9)|6, 1|(1, 2)|(7, 3)" }] } }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        fails:
+            - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+    cells:
+        ref: "#4120"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        fails:
+            - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3 4\"/>"'
 ```
 
 ## Its value

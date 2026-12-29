@@ -349,12 +349,18 @@ doenetML: |
     <p name="p"><derivative variables="t">x cos(t)</derivative>|<derivative variables="q">$g</derivative>|<derivative variables="x y z">$f</derivative>|<derivative derivVariable="y">$f</derivative>|<derivative name="d" variables="$mi">$f</derivative></p>
 expect:
     showsOf: [{ name: p, shows: "-x\\sin(t)|0|2xy|x^{2}|2xy" }]
-    diagnostics: [{ level: info, marks: '<derivative name="d" variables="$mi">$f</derivative>', code: doenet-w0251 }]
+    diagnostics: [{ level: info, marks: 'variables="$mi"' }, { level: info, marks: '<derivative name="d" variables="$mi">$f</derivative>', code: doenet-w0251 }]
 expectedFailures:
-    cells:
-        ref: "#4859"
-        reason: "no info"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
+            - 'no info at "variables=\"$mi\""'
+    cells:
+        ref: "#4859, #5180"
+        reason: "no info at the derivative, nor at variables"
+        fails:
+            - 'no info at "variables=\"$mi\""'
             - 'no info at "<derivative name=\"d\" variables=\"$mi\">$f</derivative>"'
 ```
 

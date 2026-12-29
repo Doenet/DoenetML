@@ -312,25 +312,24 @@ expect:
 ```
 
 ```yaml case
-name: a variable written as a reference to a text that isn't one symbol is an error at variables, and the variable is x
+name: a variable written as a reference to a text that isn't one symbol is a warning at variables, and the variable is x
+principle: DIAGNOSTICS-2.1
 doenetML: |
     <setup><text name="v">x y</text><function name="f" variables="$v">x+y</function></setup>
     <p name="p">$$f(1)</p>
-expect: { showsOf: [{ name: p, shows: "y + 1" }], diagnostics: [{ level: error, marks: 'variables="$v"' }] }
+expect: { showsOf: [{ name: p, shows: "y + 1" }], diagnostics: [{ level: warning, marks: 'variables="$v"' }] }
 expectedFailures:
     js:
         ref: "#4292"
-        reason: "a warning at variables, not an error, and the function has no variable of its formula"
+        reason: "the function's variable is the text"
         fails:
             - "after the load: p shows"
-            - 'no error at "variables=\"$v\""'
-            - 'unexpected warning doenet-w0017 at "variables=\"$v\""'
     cells:
         ref: "#5354"
         reason: "no diagnostic, and a blank"
         fails:
             - "after the load: p shows"
-            - 'no error at "variables=\"$v\""'
+            - 'no warning at "variables=\"$v\""'
 ```
 
 ### function.from-function: a function made from another is that function, in its variable unless one is written
@@ -770,8 +769,8 @@ number gives a number (`$$f(2)` of `x^2+1` is `5`), a symbol a formula in it (`$
 `z^2+1`), and a function whose formula is a tuple gives a tuple. It is that value wherever it is
 written, in a paragraph, in a `<number>`, in a `<math>`. An argument that is a reference is
 computed again when it changes (VALUES-1.1). More arguments than the function has inputs is a
-blank, with a warning at the evaluation (LISTS-1.7), and so are fewer: `$$f()` has none, whatever the
-number of inputs. `$$f` with no parentheses after it evaluates nothing: it is an error, not `$f`
+blank, with a warning at the evaluation (LISTS-1.7), and so are fewer: `$$f()` has none, too few for
+a function of one input or more. `$$f` with no parentheses after it evaluates nothing: it is an error, not `$f`
 (NAMES-1.3).
 
 ```yaml case
@@ -853,7 +852,7 @@ expect: { shows: "9|9|9 10|10" }
 ```
 
 ```yaml case
-name: with no arguments between the parentheses an evaluation has too few, a blank with a warning, whatever the function's number of inputs
+name: with no arguments between the parentheses an evaluation has too few, a blank with a warning, for a function of two inputs or of one
 principle: [LISTS-1.7, DIAGNOSTICS-2.1]
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g">2x</function></setup>

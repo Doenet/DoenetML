@@ -738,7 +738,7 @@ doenetML: |
     <mathInput name="mi" prefill="2"/>
     <repeatForSequence name="r" from="1" to="$mi" valueName="i"><graph><point name="P">($i, 0)</point></graph></repeatForSequence>
     <p name="p">$r[1].P|$r[2].P|$r[3].P</p>
-expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 0)|＿" }], diagnostics: &d [{ level: info, marks: "$r[1].P" }, { level: info, marks: "$r[2].P" }, { level: info, marks: "$r[3].P" }] }
+expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 0)|＿" }], diagnostics: &d [{ level: info, marks: 'to="$mi"' }, { level: info, marks: "$r[1].P" }, { level: info, marks: "$r[2].P" }, { level: info, marks: "$r[3].P" }] }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 0)|(3, 0)" }], diagnostics: *d } }
     - { do: drag, name: "r[3].P", to: [7, 8], expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 0)|(3, 8)" }], diagnostics: *d } }
@@ -751,9 +751,15 @@ expectedFailures:
         ref: "#3949"
         reason: "no info at load where a reader could cause it"
         fails:
+            - 'no info at "to=\"$mi\""'
             - 'no info at "$r[1].P"'
             - 'no info at "$r[2].P"'
             - 'no info at "$r[3].P"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case
@@ -787,10 +793,25 @@ doenetML: |
     <mathInput name="mi" prefill="1"/><setup><number name="a">$mi</number></setup>
     <graph><line name="l" equation="y = $a x + 1"/><curve name="c" parMin="$a - 4" parMax="2 $a">(t, t^2)</curve></graph>
     <p name="p">$l.equation|$l.slope|$c.parMin|$c.parMax</p>
-expect: { showsOf: [{ name: p, shows: "y = 1 x + 1|1|-3|2" }] }
+expect: { showsOf: [{ name: p, shows: "y = 1 x + 1|1|-3|2" }], diagnostics: [{ level: info, marks: 'equation="y = $a x + 1"' }, { level: info, marks: 'parMin="$a - 4"' }, { level: info, marks: 'parMax="2 $a"' }] }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "y = 3 x + 1|3|-1|6" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "y = 3 x + 1|3|-1|6" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "equation=\"y = $a x + 1\""'
+            - 'no info at "parMin=\"$a - 4\""'
+            - 'no info at "parMax=\"2 $a\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "equation=\"y = $a x + 1\""'
+            - 'no info at "parMin=\"$a - 4\""'
+            - 'no info at "parMax=\"2 $a\""'
 ```
 
 ```yaml case
@@ -798,10 +819,23 @@ name: a label's anchor and a vector written with coordinates of a point follow i
 doenetML: |
     <mathInput name="a" prefill="2"/><graph><point name="P">(4, 6)</point><label name="l" anchor="($P.x/2, $a)">x</label><vector name="v">($a, $P.y)</vector></graph>
     <p name="p">$l.anchor|$v</p>
-expect: { showsOf: [{ name: p, shows: "(2, 2)|(2, 6)" }] }
+expect: { showsOf: [{ name: p, shows: "(2, 2)|(2, 6)" }], diagnostics: [{ level: info, marks: 'anchor="($P.x/2, $a)"' }, { level: info, marks: '<vector name="v">($a, $P.y)</vector>' }] }
 steps:
     - { do: drag, name: P, to: [8, 1], expect: { showsOf: [{ name: p, shows: "(4, 2)|(2, 1)" }] } }
     - { do: typeMath, name: a, value: "5", expect: { showsOf: [{ name: p, shows: "(4, 5)|(5, 1)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"($P.x/2, $a)\""'
+            - 'no info at "<vector name=\"v\">($a, $P.y)</vector>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"($P.x/2, $a)\""'
+            - 'no info at "<vector name=\"v\">($a, $P.y)</vector>"'
 ```
 
 ### ATTRIBUTES-2.3: a change to an attribute written as an expression goes back through it as for a value of its type

@@ -268,7 +268,7 @@ principle: [VALUES-1.2, REPEATS-1.2]
 doenetML: |
     <mathInput name="mi" prefill="2"/><setup><repeatForSequence name="r" from="1" to="$mi" valueName="v"><list name="q" type="number">$v 9</list><indexOf name="i" target="$q">9 1 2</indexOf></repeatForSequence></setup>
     <p name="p"><number>$r[2].i[1]</number>|<number extend="$r[2].i[1]"/>|$r[1].i</p>
-expect: { showsOf: [{ name: p, shows: "3|3|2, 1" }], diagnostics: &d [{ level: info, marks: "$r[2].i[1]" }, { level: info, marks: '<number extend="$r[2].i[1]"/>' }, { level: info, marks: "$r[1].i" }] }
+expect: { showsOf: [{ name: p, shows: "3|3|2, 1" }], diagnostics: &d [{ level: info, marks: 'to="$mi"' }, { level: info, marks: "$r[2].i[1]" }, { level: info, marks: '<number extend="$r[2].i[1]"/>' }, { level: info, marks: "$r[1].i" }] }
 steps:
     - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "＿|＿|2, 1" }], diagnostics: *d } }
     - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "3|3|2, 1" }], diagnostics: *d } }
@@ -277,10 +277,16 @@ expectedFailures:
         ref: "#3949, #3210"
         reason: "an info comes and goes with the value, instead of being there from the load; a number of a blank is NaN"
         fails:
+            - 'no info at "to=\"$mi\""'
             - 'no info at "$r[2].i[1]"'
             - 'no info at "<number extend=\"$r[2].i[1]\"/>"'
             - 'no info at "$r[1].i"'
             - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case

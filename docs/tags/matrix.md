@@ -20,7 +20,7 @@ maths (LISTS-1.6); each `<column>` one column, in the same way. The matrix has a
 columns, as are written, and as many entries in each as the longest has: a shorter one is filled out
 with `defaultEntry`, `0` unless written. With no row and no column, its content is a math: one whose
 value is a matrix is that matrix, and any other is its one entry, `<matrix>2x</matrix>`. A `<math>`
-beside rows or columns is ignored, with a warning at the matrix. A matrix with nothing in it and no
+beside rows or columns is ignored, with a warning at it (DIAGNOSTICS-2.1). A matrix with nothing in it and no
 size has no rows and no columns.
 
 ```yaml case
@@ -42,7 +42,20 @@ name: a math beside rows is ignored, with a warning
 principle: DIAGNOSTICS-2.1
 doenetML: |
     <p><matrix><row>1 2</row><row>3 4</row><math>x</math></matrix></p>
-expect: { shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}", diagnostics: [{ level: warning, marks: "<matrix><row>1 2</row><row>3 4</row><math>x</math></matrix>" }] }
+expect: { shows: "\\begin{bmatrix} 1 & 2 \\ 3 & 4 \\end{bmatrix}", diagnostics: [{ level: warning, marks: "<math>x</math>" }] }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the matrix"
+        fails:
+            - 'no warning at "<math>x</math>"'
+            - 'unexpected warning doenet-w0194 at "<matrix><row>1 2</row><row>3 4</row><math>x</math></matrix>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the matrix"
+        fails:
+            - 'no warning at "<math>x</math>"'
+            - 'unexpected warning doenet-w0194 at "<matrix><row>1 2</row><row>3 4</row><math>x</math></matrix>"'
 ```
 
 ```yaml case
@@ -73,7 +86,8 @@ expect: { shows: "\\begin{bmatrix} a & b \\ c & d \\end{bmatrix}|\\begin{bmatrix
 ### matrix.size: `numRows` and `numColumns` are its size, whatever is written in it
 
 **Statement.** With `numRows` or `numColumns` written, the matrix has that many rows or columns: those
-its content gives, from the first, and the rest filled with `defaultEntry`. In a matrix with no
+its content gives, from the first, and the rest filled with `defaultEntry`; so is a matrix whose content
+is a matrix. In a matrix with no
 content, the one not written is 1, so `<matrix numRows="2"/>` is a column of two zeros.
 
 ```yaml case
@@ -91,23 +105,45 @@ expect: { shows: "\\begin{bmatrix} a & b \\ d & e \\ 0 & 0 \\end{bmatrix}|\\begi
 ```
 
 ```yaml case
+name: a content that is a matrix is cut and filled out to the size
+doenetML: |
+    <setup><matrix name="A"><row>1 2 3</row></matrix><math name="M">$A</math></setup>
+    <p><matrix numRows="2" numColumns="2">$A</matrix>|<matrix numRows="2" numColumns="2">$M</matrix></p>
+expect: { shows: "\\begin{bmatrix} 1 & 2 \\ 0 & 0 \\end{bmatrix}|\\begin{bmatrix} 1 & 2 \\ 0 & 0 \\end{bmatrix}" }
+expectedFailures:
+    cells:
+        ref: "#5373"
+        reason: "the first entry is the whole matrix"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: a size from inputs follows them, and an entry cut off comes back
 principle: ATTRIBUTES-1.2
 doenetML: |
     <mathInput name="r" prefill="3"/><mathInput name="c" prefill="2"/>
     <p name="p"><matrix name="A" numRows="$r" numColumns="$c"><row>a b c</row><row>d e f</row></matrix>|$A.numRows $A.numColumns</p>
     <p name="q"><matrix numRows="$r" numColumns="$c"><column>a d</column><column>b e</column><column>c f</column></matrix></p>
-expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b \\ d & e \\ 0 & 0 \\end{bmatrix}|3 2" }, { name: q, shows: "\\begin{bmatrix} a & b \\ d & e \\ 0 & 0 \\end{bmatrix}" }] }
+expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b \\ d & e \\ 0 & 0 \\end{bmatrix}|3 2" }, { name: q, shows: "\\begin{bmatrix} a & b \\ d & e \\ 0 & 0 \\end{bmatrix}" }], diagnostics: [{ level: info, marks: 'numRows="$r"' }, { level: info, marks: 'numColumns="$c"' }, { level: info, marks: 'numRows="$r"' }, { level: info, marks: 'numColumns="$c"' }] }
 steps:
     - { do: typeMath, name: c, value: "3", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b & c \\ d & e & f \\ 0 & 0 & 0 \\end{bmatrix}|3 3" }, { name: q, shows: "\\begin{bmatrix} a & b & c \\ d & e & f \\ 0 & 0 & 0 \\end{bmatrix}" }] } }
     - { do: typeMath, name: r, value: "1", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} a & b & c \\end{bmatrix}|1 3" }, { name: q, shows: "\\begin{bmatrix} a & b & c \\end{bmatrix}" }] } }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numRows=\"$r\""'
+            - 'no info at "numColumns=\"$c\""'
     cells:
-        ref: "#2965"
-        reason: "a size from a reference is refused"
+        ref: "#2965, #5180"
+        reason: "a size from a reference is refused; no info at load where a reader could cause it"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
+            - 'no info at "numRows=\"$r\""'
+            - 'no info at "numColumns=\"$c\""'
             - 'unexpected error cells-unsupported at "<matrix name=\"A\" numRows=\"$r\" numColumns=\"$c\"><row>a b c</row><row>d e f</row></matrix>"'
             - 'unexpected error cells-unsupported at "<matrix numRows=\"$r\" numColumns=\"$c\"><column>a d</column><column>b e</column><column>c f</column></matrix>"'
             - "after step 1 (typeMath): p shows"
@@ -138,9 +174,9 @@ expectedFailures:
 ### matrix.reading-settings: its entries are read with the settings of what holds them
 
 **Statement.** An entry written as text is read as a `<math>` with the matrix's settings reads it:
-`functionSymbols`, `referencesAreFunctionSymbols` and `splitSymbols`. A `<row>` or a `<column>` that
+`functionSymbols`, `referencesAreFunctionSymbols`, `splitSymbols` and `parseScientificNotation`. A `<row>` or a `<column>` that
 writes one of them reads its entries by its own. A `<math>` that is an entry is read by those it
-writes, and takes the `functionSymbols` and `splitSymbols` it doesn't from its row or column, or the
+writes, and takes the `functionSymbols`, `splitSymbols` and `parseScientificNotation` it doesn't from its row or column, or the
 matrix, as a `<math>` in a `<math>` does (INHERITANCE-1.8).
 
 ```yaml case
@@ -164,6 +200,20 @@ expectedFailures:
     cells:
         ref: "#5364"
         reason: "a math in a row doesn't take functionSymbols"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: parseScientificNotation on the matrix or a row reads their entries, and the maths among them that write none
+principle: INHERITANCE-1.8
+doenetML: |
+    <p><matrix parseScientificNotation><row>1E2 <math>1E2</math></row></matrix>|<matrix><row parseScientificNotation>1E2</row><row>3E</row></matrix></p>
+expect: { shows: "\\begin{bmatrix} 100 & 100 \\end{bmatrix}|\\begin{bmatrix} 100 \\ 3 E \\end{bmatrix}" }
+expectedFailures:
+    cells:
+        ref: "#5364"
+        reason: "a math in a row doesn't take the matrix's parseScientificNotation"
         fails:
             - "after the load: shows"
 ```
@@ -221,22 +271,27 @@ an entry is shown as nothing, in its text too, as in a `<math>`.
 name: the size, the value, the text and the LaTeX
 doenetML: |
     <setup><matrix name="A"><row>a b c</row><row>d e f</row></matrix></setup>
-    <p>$A.numRows|$A.numColumns|$A.matrixSize|$A.value|$A.matrix|$A.text</p>
-expect: { shows: "2|3|2, 3|\\begin{bmatrix} a & b & c \\ d & e & f \\end{bmatrix}|\\begin{bmatrix} a & b & c \\ d & e & f \\end{bmatrix}|[[a, b, c], [d, e, f]]" }
+    <p>$A.numRows|$A.numColumns|$A.matrixSize|$A.value|$A.matrix|$A.text|$A.latex</p>
+expect: { shows: "2|3|2, 3|\\begin{bmatrix} a & b & c \\ d & e & f \\end{bmatrix}|\\begin{bmatrix} a & b & c \\ d & e & f \\end{bmatrix}|[[a, b, c], [d, e, f]]|\\begin{bmatrix} a & b & c \\\\ d & e & f \\end{bmatrix}" }
 ```
 
 ```yaml case
 name: displayBlanks false shows a blank in an entry as nothing, in the text too
 doenetML: |
     <setup><matrix name="A"><row>x_ y_</row><row>a_ b_</row></matrix><matrix name="B" displayBlanks="false"><row>x_ y_</row><row>a_ b_</row></matrix></setup>
-    <p>$A.text|$B.text</p>
-expect: { shows: "[[x_＿, y_＿], [a_＿, b_＿]]|[[x_, y_], [a_, b_]]" }
+    <p name="p">$A.text|$B.text</p><p name="q">$A|$B</p>
+expect: { showsOf: [{ name: p, shows: "[[x_＿, y_＿], [a_＿, b_＿]]|[[x_, y_], [a_, b_]]" }, { name: q, shows: "\\begin{bmatrix} x_{＿} & y_{＿} \\ a_{＿} & b_{＿} \\end{bmatrix}|\\begin{bmatrix} x_{} & y_{} \\ a_{} & b_{} \\end{bmatrix}" }] }
 expectedFailures:
+    js:
+        ref: "#5375"
+        reason: "a reference to the matrix shows its blanks"
+        fails:
+            - "after the load: q shows"
     cells:
         ref: "#5364"
         reason: "the text shows the blanks"
         fails:
-            - "after the load: shows"
+            - "after the load: p shows"
 ```
 
 ## Changing it
@@ -264,6 +319,25 @@ steps:
     - { do: typeMath, name: i5, value: "5", expect: {} }
     - { do: typeMath, name: i6, value: "6", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 5 & 2 \\ 3 & 4 \\end{bmatrix}|\\begin{bmatrix} 5 & 2 \\ 3 & 4 \\end{bmatrix}|\\begin{bmatrix} 6 & b \\ c & d \\end{bmatrix}" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 5 & 2 \\ 3 & 4 \\end{bmatrix}|\\begin{bmatrix} 5 & 2 \\ 3 & 4 \\end{bmatrix}|\\begin{bmatrix} 6 & b \\ c & d \\end{bmatrix}" }] } }
+```
+
+```yaml case
+name: the one entry of a matrix, from text, a math or a reference, takes a change
+principle: NAMES-1.3
+doenetML: |
+    <setup><math name="m">y</math><matrix name="B">2x</matrix><matrix name="C"><math>z</math></matrix><matrix name="D">$m</matrix></setup>
+    <mathInput name="i" bindValueTo="$B[1][1]"/><mathInput name="j" bindValueTo="$C[1][1]"/><mathInput name="k" bindValueTo="$D[1][1]"/><p name="p">$B.text|$C.text|$D.text|$m</p>
+expect: { showsOf: [{ name: p, shows: "[[2 x]]|[[z]]|[[y]]|y" }] }
+steps:
+    - { do: typeMath, name: j, value: "7", expect: { showsOf: [{ name: p, shows: "[[2 x]]|[[7]]|[[y]]|y" }] } }
+    - { do: typeMath, name: k, value: "9", expect: { showsOf: [{ name: p, shows: "[[2 x]]|[[7]]|[[9]]|9" }] } }
+    - { do: typeMath, name: i, value: "8", expect: { showsOf: [{ name: p, shows: "[[8]]|[[7]]|[[9]]|9" }] } }
+expectedFailures:
+    cells:
+        ref: "#5374"
+        reason: "the entry written as text doesn't change"
+        fails:
+            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case

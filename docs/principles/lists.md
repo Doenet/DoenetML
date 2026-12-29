@@ -1798,17 +1798,23 @@ doenetML: |
     <mathInput name="mi" prefill="3"/><graph name="g"><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
     <graph><repeatForSequence name="r" from="1" to="$mi" valueName="v"><point>($v, $v^2)</point></repeatForSequence><polyline name="pl" vertices="$r"/><collect name="c" componentType="point" from="$g"/><polyline name="pc" vertices="$c"/></graph>
     <p name="p">$pl.vertices|$pc.vertices|$A $B</p>
-expect: { showsOf: [{ name: p, shows: "(1, 1), (2, 4), (3, 9)|(1, 2), (3, 4)|(1, 2) (3, 4)" }] }
+expect: { showsOf: [{ name: p, shows: "(1, 1), (2, 4), (3, 9)|(1, 2), (3, 4)|(1, 2) (3, 4)" }], diagnostics: [{ level: info, marks: 'to="$mi"' }] }
 steps:
     - { do: typeMath, name: mi, value: "4", expect: { showsOf: [{ name: p, shows: "(1, 1), (2, 4), (3, 9), (4, 16)|(1, 2), (3, 4)|(1, 2) (3, 4)" }] } }
     - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "(1, 1)|(1, 2), (3, 4)|(1, 2) (3, 4)" }] } }
     - { do: drag, name: pc, to: [[5, 6], [7, 8]], expect: { showsOf: [{ name: p, shows: "(1, 1)|(5, 6), (7, 8)|(5, 6) (7, 8)" }] } }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
     cells:
         ref: "#5357"
         reason: "$pl.vertices names nothing"
         fails:
             - "after the load: p shows"
+            - 'no info at "to=\"$mi\""'
             - 'unexpected error doenet-w0200 at "$pl.vertices"'
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
@@ -2160,13 +2166,13 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a point made from the vertices of a polygon with none is an error at load, as from those of one with several, and an interval from the domain of a function of one variable is that interval
+name: a point made from the vertices of a polygon with none is an error at load, as from those of one with several
 principle: DIAGNOSTICS-1.1
 doenetML: |
-    <setup><function name="g" domain="(0,1)">x</function><polygon name="poly"/><triangle name="t" vertices="(0,0) (1,0) (0,1)"/></setup>
-    <p name="p"><point extend="$t.vertices"/>|<interval extend="$g.domain"/>|<point extend="$poly.vertices"/></p>
+    <setup><polygon name="poly"/><triangle name="t" vertices="(0,0) (1,0) (0,1)"/></setup>
+    <p name="p"><point extend="$t.vertices"/>|<point extend="$poly.vertices"/></p>
 expect:
-    showsOf: [{ name: p, shows: "⟦⟧|( 0, 1 )|⟦⟧" }]
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }]
     diagnostics:
         - { level: error, marks: '<point extend="$t.vertices"/>', quotes: [$t.vertices, <point>] }
         - { level: error, marks: '<point extend="$poly.vertices"/>', quotes: [$poly.vertices, <point>] }
@@ -7921,6 +7927,15 @@ expect:
 ```
 
 ```yaml case
+name: a list as the content of a point or a vector, and a group of a list or of a repeat in a math, are a blank with a warning; a group of one math is that math
+principle: [LISTS-1.3, LISTS-2.4]
+doenetML: |
+    <setup><list name="l" type="math">1 2</list><group name="g"><list type="math">1 2</list></group><group name="h"><repeat for="1 2" valueName="v">$v</repeat></group><group name="k"><math>5</math></group><point name="P">$l</point><vector name="V">$l</vector></setup>
+    <p>$P|$V|<math>$g</math>|<math>$h</math>|<math>$k+1</math></p>
+expect: { shows: "＿|＿|＿|＿|5 + 1", diagnostics: [{ level: warning, marks: $l }, { level: warning, marks: $l }, { level: warning, marks: $g }, { level: warning, marks: $h }] }
+```
+
+```yaml case
 name: a point, a vector, a math holding a tuple, a point's coords and a circle's center are each one argument, too few for a function of two, a warning wherever they are dragged
 principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.2]
 doenetML: |
@@ -7930,6 +7945,7 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿|＿|＿" }]
     diagnostics:
+        - { level: info, marks: 'center="$mc"' }
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
         - { level: warning, marks: "$$f($v)", code: doenet-w0249 }
         - { level: warning, marks: "$$f($m)", code: doenet-w0249 }
@@ -7939,11 +7955,17 @@ expect:
         - { level: warning, marks: "$$f($P.x)", code: doenet-w0249 }
 expectedFailures:
     js:
-        ref: "#2851"
-        reason: "an info where the circle's center comes from an input, though it always has two coordinates"
+        ref: "#2851, #3949"
+        reason: "an info where the circle's center comes from an input, though it always has two coordinates; no info at load where a reader could cause it"
         fails:
+            - 'no info at "center=\"$mc\""'
             - 'no warning at "$$f($d.center)"'
             - 'unexpected info doenet-w0249 at "$$f($d.center)"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "center=\"$mc\""'
 ```
 
 ```yaml case
@@ -7981,24 +8003,22 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "6|6|＿|＿" }]
     diagnostics:
+        - { level: info, marks: 'variables="$vi"' }
         - { level: warning, marks: "$$f(2, 3)", code: doenet-w0249 }
         - { level: info, marks: "$$g(2, 3)", code: doenet-w0249 }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variables=\"$vi\""'
     cells:
         ref: "#5354"
         reason: "no diagnostic"
         fails:
+            - 'no info at "variables=\"$vi\""'
             - 'no warning at "$$f(2, 3)"'
             - 'no info at "$$g(2, 3)"'
-```
-
-```yaml case
-name: a list as the content of a point or a vector, and a group of a list or of a repeat in a math, are a blank with a warning; a group of one math is that math
-principle: [LISTS-1.3, LISTS-2.4]
-doenetML: |
-    <setup><list name="l" type="math">1 2</list><group name="g"><list type="math">1 2</list></group><group name="h"><repeat for="1 2" valueName="v">$v</repeat></group><group name="k"><math>5</math></group><point name="P">$l</point><vector name="V">$l</vector></setup>
-    <p>$P|$V|<math>$g</math>|<math>$h</math>|<math>$k+1</math></p>
-expect: { shows: "＿|＿|＿|＿|5 + 1", diagnostics: [{ level: warning, marks: $l }, { level: warning, marks: $l }, { level: warning, marks: $g }, { level: warning, marks: $h }] }
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
