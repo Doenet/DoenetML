@@ -4461,13 +4461,6 @@ steps:
               - { name: p, shows: "1, 2, 3; 1, 7, 3" }
           renders:
               e[2].P: { coords: [2, 8] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 1 (drag): renders a[2].P: coords is'
-            - 'after step 2 (drag): renders b[2].P: coords is'
 ```
 
 ```yaml case
@@ -6341,12 +6334,6 @@ steps:
       references:
         - { ref: $UK, value: "(9,9)" }
         - { ref: $K, value: "(9,9)" }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source"
-        fails:
-            - "after the load: renders UV: headMovable"
 ```
 
 ```yaml case

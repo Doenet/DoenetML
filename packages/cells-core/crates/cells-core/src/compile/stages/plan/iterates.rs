@@ -1945,10 +1945,20 @@ impl<'a> Planning<'a> {
                 shows.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 shows.node = NodeId::NONE;
                 settings_from = Some(self.ar.push_ref(shows));
+                // Where `fixed` written on the repeat or around it lets the
+                // index take a write, the value stays its entry at the
+                // iteration's place (INHERITANCE-2.3, #4847).
+                let owner = self.rd.own_row(t, e).node;
+                let index_writable = owner != NodeId::NONE
+                    && (self.rd.dast.attr_peek(owner, "fixed").is_some()
+                        || self.rd.nearest_attr(t, e, "fixed", true).is_some());
+                let term = if index_writable {
+                    IndexTerm::Iter(0)
+                } else {
+                    IndexTerm::Cell(index, false)
+                };
                 plan.entries.push(EntryIndex {
-                    index: IndexPlan {
-                        terms: vec![IndexTerm::Cell(index, false)],
-                    },
+                    index: IndexPlan { terms: vec![term] },
                     width: 1,
                 });
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());

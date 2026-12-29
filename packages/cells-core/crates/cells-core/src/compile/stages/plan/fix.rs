@@ -1331,7 +1331,7 @@ impl<'a> Planning<'a> {
     /// Reference `p` as entry `k`, a literal index, of the list the
     /// returned reference names (`$pl[2]`, by an entry or by an item step
     /// after elements alone); None for any other.
-    fn entry_by_literal(&mut self, p: RefId) -> Option<(RefId, i64)> {
+    pub(super) fn entry_by_literal(&mut self, p: RefId) -> Option<(RefId, i64)> {
         let plan = &self.ar.refs[p.index()];
         let elems = |steps: &[Step]| steps.iter().all(|s| matches!(s, Step::Elem(_)));
         let (k, mut list) = match (&plan.entries[..], plan.steps.split_last()) {
@@ -1369,7 +1369,7 @@ impl<'a> Planning<'a> {
     /// names, where its children are components written in it, beside
     /// blank text, and it has as many entries as them: one each. None for
     /// any other list, or an index past them.
-    fn written_entry(&self, t: TemplateId, holder: RefId, k: i64) -> Option<ElemId> {
+    pub(super) fn written_entry(&self, t: TemplateId, holder: RefId, k: i64) -> Option<ElemId> {
         let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
         let row = self.rd.own_row(ht, he);
         if row.extend.is_some() || !self.is_authored_list(ht, he) {
@@ -1597,7 +1597,16 @@ impl<'a> Planning<'a> {
             return true;
         }
         // An entry of a list of components written in it (`<list><boolean
-        // fixed>`) is that component, the copy's source.
+        // fixed>`) is that component, the copy's source: by a literal
+        // index, as that one writes the flag, not as the group around
+        // the list sets it (#4995).
+        if let Some((list, k)) = self.entry_by_literal(p)
+            && let Some(x) = self.written_entry(t, list, k)
+            && let Some((ht, _)) = self.rd.static_target(&self.ar, t, list)
+        {
+            let node = self.rd.own_row(ht, x).node;
+            return self.rd.dast.attr_peek(node, name).is_some();
+        }
         if self
             .rd
             .static_target(&self.ar, t, holder)

@@ -11429,12 +11429,6 @@ doenetML: |
     <p name="t">$e6.fixed $m6.fixed</p>
     <p name="q">$e7.fixed $e8.fixed $e9.fixed $e11.fixed $e10.fixed $e13.fixed $e12.fixed</p>
 expect: { showsOf: [{ name: b, shows: "true false true" }, { name: p, shows: "true true" }, { name: r, shows: "false false true true" }, { name: t, shows: "false false" }, { name: q, shows: "true false true false true false true" }] }
-expectedFailures:
-    cells:
-        ref: "#4995"
-        reason: "a copy of an entry is fixed by the group the list sits in"
-        fails:
-            - 'after the load: t shows'
 ```
 
 ```yaml case

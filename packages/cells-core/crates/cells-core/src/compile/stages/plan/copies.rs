@@ -2933,6 +2933,12 @@ impl<'a> Planning<'a> {
                             && self.ar.refs[np.index()].prop.is_none())
                 })
                 .and_then(|np| self.copied_referent(rt, copy, np))
+                // A copy goes on through an entry by a literal index to the
+                // component written there (#3844).
+                .or_else(|| {
+                    let np = row.extend.filter(|_| copy.unlinked() && !row.cloned)?;
+                    self.entry_written_at(rt, np).map(Referent::Here)
+                })
                 .filter(|&r| {
                     let (nt, ne) = match r {
                         Referent::Here(x) => (rt, x),
@@ -3195,10 +3201,11 @@ impl Planning<'_> {
                     links: links.clone(),
                 });
             }
-            let next = row
-                .extend
+            let extend = row.extend;
+            let next = extend
                 .filter(|&np| self.ar.refs[np.index()].prop.is_none())
                 .and_then(|np| self.copied_referent(rt, copy, np))
+                .or_else(|| self.entry_written_at(rt, extend?).map(Referent::Here))
                 .filter(|&r| {
                     let (nt, ne) = match r {
                         Referent::Here(x) => (rt, x),
@@ -3210,6 +3217,33 @@ impl Planning<'_> {
             (link_t, link) = (rt, r);
         }
         Some(sites)
+    }
+
+    /// The component written in template `t` that reference `p`, an entry
+    /// by a literal index of a collect or a list (`$cv[1]`, `$lv[1]`),
+    /// names, where the source alone says which: what a copy of an extend
+    /// of the entry takes what is written on (COPIES-1.9, #3844). None for
+    /// any other reference, or one written elsewhere.
+    fn entry_written_at(&mut self, t: TemplateId, p: RefId) -> Option<ElemId> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.hops != 0 {
+            return None;
+        }
+        let (Step::Item(Collection::Gathered, ip), before) = plan.steps.split_last()? else {
+            let (list, k) = self.entry_by_literal(p)?;
+            return self.written_entry(t, list, k);
+        };
+        if !before.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let k = usize::try_from(ip.constant_value()?).ok()?.checked_sub(1)?;
+        let mut holder = plan.clone();
+        holder.steps.pop();
+        let holder = self.ar.push_ref(holder);
+        let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
+        let members = self.rd.gathered_members(&mut self.ar, ht, he)?;
+        let &(mt, x) = members.get(k)?;
+        (mt == t && self.rd.own_row(mt, x).node != NodeId::NONE).then_some(x)
     }
 
     /// Port `port` of the referent at `site`, as an argument read from the
