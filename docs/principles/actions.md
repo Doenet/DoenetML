@@ -2256,8 +2256,8 @@ expectedFailures:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
     cells:
-        ref: "#3854"
-        reason: "after a click, the errors at $r.mi (doenet-w0200) and $r.mi.value (cells-path-too-deep) are not the ones expected"
+        ref: "#5185"
+        reason: "the case's steps omit the load's errors at $r.mi and $r.mi.value, which stay after a click (ADR 0013, DIAGNOSTICS-2.4)"
         fails:
             - 'after step 1 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 1 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
