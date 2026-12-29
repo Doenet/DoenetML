@@ -339,6 +339,10 @@ impl<'a> Planning<'a> {
             // text) is of its DoenetML, whose references stay live
             // (COPIES-1.6): still refused, not held.
             let of_value = self.made_from_a_value(t, p);
+            // A point's coordinates are a math's tuple (REFERENCES-2.2): a
+            // math copied from a point holds them, as one copied from its
+            // `coords` (#5001).
+            let of_point = self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point);
             if scalar.is_none()
                 && matches!(
                     component_type.def().extend_value,
@@ -347,7 +351,8 @@ impl<'a> Planning<'a> {
                 && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
                     || !self.names_a_component(p)
                     || self.names_collected(p)
-                    || of_value)
+                    || of_value
+                    || of_point)
                 && let Some(expr) = component_type.prop_index("expr")
                 && let Some(value) = component_type.prop_index("value")
             {
@@ -452,6 +457,46 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[e.index()].props = props;
                 return Ok(());
             }
+            // A vector of a point (`<vector copy="$P"/>`): its displacement
+            // the point's coordinates, each held as it is when the copy is
+            // made (REFERENCES-2.2, COPIES-1.5, #5001).
+            if let Some(ExtendValue::Attr(name)) = component_type.def().extend_value
+                && let Some(i) = component_type
+                    .def()
+                    .attributes
+                    .iter()
+                    .position(|d| d.name == name && matches!(d.kind, AttrKind::Point))
+                && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
+                // A point, or a property that is one: an entry (of a sort
+                // of vectors), and a whole one of another type, are not.
+                && self.ar.refs[p.index()].entries.is_empty()
+                && (self.ar.refs[p.index()].prop.is_some()
+                    || self.rd.ref_target_type(&self.ar, t, p).ok().flatten().is_some_and(|ty| {
+                        matches!(ty.def().extend_value, Some(ExtendValue::Point(_)))
+                    }))
+                && !self.rd.names_three(&mut self.ar, t, p, 0)
+                && !self.rd.names_live_entry(&mut self.ar, t, p, 0)
+            {
+                // Content or coordinates written in the copy replace its
+                // value (COPIES-1.5).
+                let (d, node) = (self.rd.dast, self.rd.own_row(t, e).node);
+                let writes = |name| node != NodeId::NONE && d.attr_peek(node, name).is_some();
+                let content = node != NodeId::NONE
+                    && d.children(node).iter().any(|&n| {
+                        !self.rd.is_not_content(n)
+                            && (d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+                    });
+                if content || ["head", "tail", "displacement"].into_iter().any(writes) {
+                    let record = self.parsed.record(t, e)?;
+                    return self.plan_record(t, e, component_type, record, None);
+                }
+                let seed =
+                    |j| Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, Sel::Coord(j)))));
+                let point = GivenPoint::Tuple([seed(0), seed(1)]);
+                let value = record::AttrValue::Point(record::PointAttr::Point(point));
+                let record = self.parsed.record(t, e)?.given_attr(i, value);
+                return self.plan_record(t, e, component_type, record, None);
+            }
             let Some(value) = scalar else {
                 return Err(self.copies_no_value(p, component_type));
             };
@@ -555,6 +600,29 @@ impl<'a> Planning<'a> {
             props.extend(hidden);
             self.tables[t.index()].plans[e.index()].props = props;
             return Ok(());
+        }
+        // A point from a coordinate of a point or a vector (`<point
+        // extend="$P.x"/>`), one math, which is no tuple: one with the
+        // reference as its content, missing, with an info (REFERENCES-1.1,
+        // #3444, #4480). A number of another kind is no point (TYPES-2.1).
+        let plan = &self.ar.refs[p.index()];
+        let coordinate = plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan.prop.is_some_and(|rp| {
+                matches!(
+                    rp.of.text_kind(),
+                    Some(crate::components::TextKind::Coords(..))
+                ) && matches!(rp.name().as_ref(), "x" | "y" | "z")
+            });
+        if matches!(
+            component_type.def().extend_value,
+            Some(ExtendValue::Point(_))
+        ) && coordinate
+            && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number)
+            && self.ar.refs[p.index()].node != NodeId::NONE
+            && self.rd.live_vertex(&mut self.ar, t, p, 0).is_none()
+        {
+            return self.plan_extend_prop_as_children(t, e, p);
         }
         let props = match component_type.def().extend_value {
             Some(ExtendValue::Scalar(value)) => {

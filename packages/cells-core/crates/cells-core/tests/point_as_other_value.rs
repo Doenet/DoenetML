@@ -1,0 +1,64 @@
+//! A point's coordinates as another value, and one value as a point
+//! (REFERENCES-2.2): a math or a vector copied from a point holds its
+//! coordinates (#5001), and a point made from a coordinate, one number,
+//! is missing, with an info (REFERENCES-1.1, #3444, #4480).
+
+use cells_core::testing::test_utils::load;
+mod common;
+use common::text;
+
+fn said(doc: &cells_core::Document) -> Vec<&'static str> {
+    (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| d.code)
+        .collect()
+}
+
+#[test]
+fn a_math_copied_from_a_point_holds_its_coordinates() {
+    let doc = load(
+        r#"<setup><point name="P">(3,4)</point></setup>
+        <p name="p"><math name="a" copy="$P"/>|$a.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(3, 4)|2");
+    assert!(said(&doc).is_empty(), "{:?}", said(&doc));
+}
+
+#[test]
+fn a_vector_copied_from_a_point_is_its_displacement_with_its_fixed() {
+    let doc = load(
+        r#"<setup><point name="P" fixed>(3,4)</point></setup>
+        <p name="p"><vector name="a" copy="$P"/>|$a.fixed|$a.tail|$a.head</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(3, 4)|true|(0, 0)|(3, 4)");
+    assert!(said(&doc).is_empty(), "{:?}", said(&doc));
+}
+
+/// Content written on the copy replaces the value it copies (COPIES-1.5).
+#[test]
+fn content_on_a_vector_copied_from_a_displacement_replaces_it() {
+    let doc = load(
+        r#"<setup><vector name="V">(1,2)</vector></setup>
+        <p name="p"><vector name="C" copy="$V.displacement">(7,8)</vector>|<vector name="D" copy="$V.displacement"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(7, 8)|(1, 2)");
+    assert!(said(&doc).is_empty(), "{:?}", said(&doc));
+}
+
+#[test]
+fn a_point_from_a_coordinate_is_missing_with_an_info() {
+    let doc = load(
+        r#"<setup><point name="P">(3,4)</point></setup>
+        <p name="p"><point extend="$P.x"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿");
+    let told: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| (format!("{:?}", d.kind), d.code))
+        .collect();
+    assert_eq!(told, [("Info".to_string(), "doenet-i0053")]);
+}

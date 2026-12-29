@@ -283,6 +283,14 @@ pub(super) fn plan_as(
         }
         Some(given_coords(xs, |j| GivenId::Attr(attr::xs, j as u32)))
     } else if let Some(nodes) = &attrs.children
+        && let Some(p) = ctx.made_from(nodes)
+        && ctx.ref_kind(p) == Some(ValueKind::Number)
+    {
+        // Made from a number, which is no tuple: missing, with an info
+        // (REFERENCES-1.1, #3444, #4480).
+        info_made_from_number(ctx, component_type, p);
+        Some(vec![Wire::missing()])
+    } else if let Some(nodes) = &attrs.children
         && warn_valueless_content(ctx, component_type, nodes)?
     {
         Some(vec![Wire::missing()])
@@ -793,6 +801,25 @@ pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: Component
         ("value", value.to_string()),
         ("source", source),
         ("sourceType", source_type.tag().to_string()),
+    ];
+    ctx.info_at_attribute(None, "doenet-i0053", &message, &args);
+}
+
+/// The info at a point made from a number (`extend="$P.x"`), which is no
+/// tuple of coordinates, so the point is missing: `doenet-i0053`, said at
+/// the load (ADR 0013).
+fn info_made_from_number(ctx: &mut PlanCtx<'_, '_>, component_type: ComponentType, p: RefId) {
+    let source = ctx.ref_written(p);
+    let tag = component_type.tag();
+    let message = format!(
+        "A `<{tag}>` can't be made from `{source}` while its value, a number, isn't a tuple of coordinates, so it is missing until it is."
+    );
+    let args = [
+        ("componentType", tag.to_string()),
+        ("valueCheck", "tuple".to_string()),
+        ("value", "a number".to_string()),
+        ("source", source),
+        ("sourceType", "number".to_string()),
     ];
     ctx.info_at_attribute(None, "doenet-i0053", &message, &args);
 }

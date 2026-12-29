@@ -6388,13 +6388,6 @@ expectedFailures:
         reason: "the flat document shows a missing point as (0, 0)"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#3444, #4480"
-        reason: "the point is an error (cells-arity-mismatch), not missing with an info"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no info at "<point extend=\"$P.x\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$P.x\"/>"'
 ```
 
 ```yaml case
