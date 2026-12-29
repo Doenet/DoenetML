@@ -398,8 +398,8 @@ expectedFailures:
 
 ### function.several-inputs: `numInputs` counts its inputs, and `domain` has one interval for each
 
-**Statement.** `numInputs` gives a function several inputs, a whole number of them. Its variables
-are those `variables` names, in order; the rest have names of their own: `x`, then `x` and `y`, then
+**Statement.** `numInputs` gives a function several inputs. Its variables are those
+`variables` names, in order; the rest have names of their own: `x`, then `x` and `y`, then
 `x`, `y` and `z`, and from four on `x_1`, `x_2`, …. With fewer named than `numInputs`, each one left
 is what it would be with none named, `numInputs="4" variables="x y z"` having the variables `x`, `y`,
 `z` and `x_4`, but for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With no `numInputs`, there are as many as `variables` names. `$f.numInputs` and
@@ -1484,10 +1484,11 @@ expectedFailures:
 fits beside the points next to them; one extremum alone is a maximum. A point may leave out a
 coordinate: `(2,)` gives where it is and `(,2)`, or `(2)`, how high. Alone, the coordinate left out
 is 0. Beside others, it is chosen to fit: a height left out is the height that lets the points
-beside it be what they are, and a place left out lies between them, as the cases show. Where two
-points can't follow each other without another turn (two minima, or a minimum above the maximum next
-to it), the function turns between them, and `$f.maxima` and `$f.minima` list the turns added with
-those written. The points of `through`, `minima`, `maxima` and `extrema` may be references to
+beside it be what they are, and a place left out lies between them, as the cases show. An
+extremum is at least `yScale` (function.interpolated-shape) above or below each point next to it:
+where the points written don't allow that (two minima, or a minimum above the maximum next to it, or
+less than `yScale` below it), the function turns between them, and `$f.maxima` and `$f.minima` list
+the turns added with those written. The points of `through`, `minima`, `maxima` and `extrema` may be references to
 points, which the function follows (VALUES-1.1), and an extend that writes one of the attributes has
 its own (REFERENCES-1.5).
 
@@ -1553,6 +1554,22 @@ expect:
     showsOf:
         - { name: p, shows: "0 1 0 1.5 3 2 3|4 3 4 2.5 1 2 1" }
         - { name: q, shows: "0 1 0 2 1|4 3 4 2 3|2 3 1 2 1" }
+```
+
+```yaml case
+principle: function.extrema
+name: an extremum less than yScale above or below the point beside it is joined to it by more turns
+doenetML: |
+    <setup>
+      <function name="a" minima="(0,0)" maxima="(3,0.5)"/><function name="b" yScale="0.5" minima="(0,0)" maxima="(3,0.5)"/>
+      <function name="c" through="(0,0)" maxima="(4,0.5)"/><function name="d" yScale="0.5" through="(0,0)" maxima="(4,0.5)"/>
+      <function name="e" yScale="2" maxima="(0,1)" minima="(3,0)"/><function name="f" yScale="2" minima="(0,1)" through="(4,2)"/>
+    </setup>
+    <p name="p">$a.extrema|$b.extrema|$c.extrema|$d.extrema</p><p name="q">$e.extrema|$f.extrema</p>
+expect:
+    showsOf:
+        - { name: p, shows: "( 0, 0 ), ( 1, 1 ), ( 2, -0.5 ), ( 3, 0.5 )|( 0, 0 ), ( 3, 0.5 )|( 2, -0.5 ), ( 4, 0.5 )|( 4, 0.5 )" }
+        - { name: q, shows: "( 0, 1 ), ( 1, -1 ), ( 2, 2 ), ( 3, 0 )|( 0, 1 ), ( 2, 3 )" }
 ```
 
 ```yaml case
@@ -1661,10 +1678,10 @@ doenetML: |
     <setup>
       <function name="a" through="(-6,-1)" throughSlopes="3"/>
       <function name="b" through="(0,2) (2,1) (3,2)" throughSlopes="0.5 2 -1"/><derivative name="d">$b</derivative>
-      <function name="c" through="(0,0) (1,1) (2,0)" throughSlopes="1"/>
+      <function name="c" through="(0,0) (1,1) (2,0)" throughSlopes="1"/><derivative name="e">$c</derivative>
     </setup>
-    <p name="p">$$a(-12) $$a(-6) $$a(-2) $$a(12)|$$b(-2) $$b(0) $$b(2) $$b(3) $$b(5)|$$d(0) $$d(2) $$d(3)|$$c(-1) $$c(0)</p>
-expect: { showsOf: [{ name: p, shows: "-19 -1 11 53|1 2 1 2 0|0.5 2 -1|-1 0" }] }
+    <p name="p">$$a(-12) $$a(-6) $$a(-2) $$a(12)|$$b(-2) $$b(0) $$b(2) $$b(3) $$b(5)|$$d(0) $$d(2) $$d(3)|$$c(-1) $$c(0)|$$e(0) $$e(1) $$e(2)</p>
+expect: { showsOf: [{ name: p, shows: "-19 -1 11 53|1 2 1 2 0|0.5 2 -1|-1 0|1 0 -2" }] }
 ```
 
 ```yaml case
@@ -1982,8 +1999,7 @@ An extremum is a number in the function's domain where its value is greater, or 
 numbers near it, so a stretch where it is constant has none, and neither has a pole. At an end the
 domain includes there is one only where the function would have it if it went on past the end:
 `cos(x)` on `[-π,2π]` has a maximum at `2π`, and `x^2` on `[1,3]` has no extremum. With no domain
-written, a formula's extrema are looked for from `-100` to `100`, each times its `xScale`; those of a
-function through points are all found.
+written, a formula's extrema are looked for from `-100` to `100`, each times its `xScale`.
 
 They are shown with the function's display settings (INHERITANCE-1.8), and a point or a list made from
 one keeps them. It has the usual style, not the function's: a property's value has none
@@ -2227,14 +2243,14 @@ doenetML: |
     </setup>
     <p name="p">$a.globalMinimum|$a.globalInfimum|$a.globalSupremum|$b.globalInfimum|$b.globalMaximum|$b.globalSupremum</p>
     <p name="q">$c.globalMinimum|$c.globalMaximum|$d.globalInfimum|$d.globalSupremum|$e.globalMinimum|$e.globalMaximum</p>
-    <p name="r">$a.globalMinimum[1] $a.globalMinimum[2]</p>
+    <p name="r">$a.globalMinimum[1] $a.globalMinimum[2]|$c.globalMaximum[1] $c.globalMaximum[2]</p>
     <p name="s">$a.globalMaximum|$b.globalMinimum|$d.globalMinimum|$d.globalMaximum</p>
     <p name="u">$g.globalMinimum|$g.globalMaximum|$g.globalInfimum|$g.globalSupremum</p>
 expect:
     showsOf:
         - { name: p, shows: "( 2, -8 )|( 2, -8 )|( 0, 8 )|( 2, -8 )|( 0, 8 )|( 0, 8 )" }
         - { name: q, shows: "( -1.57, -1 )|( 1.57, 1 )|( -1.57, -1 )|( 1.57, 1 )|( 4.71, -1 )|( 1.57, 1 )" }
-        - { name: r, shows: "2 -8" }
+        - { name: r, shows: "2 -8|1.57 1" }
         - { name: s, shows: "＿|＿|＿|＿" }
         - { name: u, shows: "＿|＿|＿|＿" }
 expectedFailures:
@@ -2318,7 +2334,12 @@ steps:
   function without it, the JavaScript core with a warning at the function, the cells core with none.
 - **A slope or a coordinate a reader can leave blank, or make something that isn't a number**
   (`throughSlopes="$mi"`): not stated. While it is, both cores make the function without that slope
-  or that point; the JavaScript core gives an info at the function meanwhile, the cells core none.
+  or that point, but the cells core, with a coordinate that is a blank, makes it a blank everywhere.
+  The JavaScript core gives an info at the function meanwhile, the cells core none.
+- **An `xScale` or a `yScale` that isn't positive**: not stated. The JavaScript core computes with it
+  (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
+- **The extrema of a function through points far from 0, with no domain written**: not stated. Of
+  `minima="(-7,7)" maxima="(120,9)"` the JavaScript core gives both, the cells core neither.
 - **The global extrema of a formula whose domain has no end on one side, or of one with a pole**, but
   for one at an extremum it has: not stated (#5212). Both cores look at a range of numbers only, so
   `$f.globalSupremum` of `x^2` is `(-100, 10000)`, and the global maximum of `1/x` is a large number
@@ -2328,6 +2349,9 @@ steps:
 - **`$f.globalMinimumLocation`, `$f.globalMinimumValue` and the like**: not stated (#5212). The JavaScript
   core gives them, though its schema doesn't list them; on the cells core each is an error.
   `$f.globalMinimum[1]` and `$f.globalMinimum[2]` are stated (function.global-extrema).
+- **A `numInputs` that isn't a whole number from 1**: not stated. `1.5` is 2 on both cores, with no
+  diagnostic. `0` gives the JavaScript core a function of no inputs, and is an error at the attribute on
+  the cells core.
 - **`numInputs` smaller than the number of `variables`, and a `numOutputs` that isn't the formula's**:
   not stated. With `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the
   cells core warns at each evaluation; `numOutputs="3"` on `(x,x^2)` adds a blank on the JavaScript

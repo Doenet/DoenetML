@@ -109,14 +109,14 @@ principle: REFERENCES-1.5
 name: drawn over its domain, its pieces past the end cut there, and an extend with its own
 doenetML: |
     <graph>
-      <piecewiseFunction name="f" domain="(-5,5]"><function domain="(-infinity,0)">-3</function><function domain="[1,infinity)">x</function></piecewiseFunction>
+      <piecewiseFunction name="f" domain="(-5,5]"><label>two pieces</label><function domain="(-infinity,0)">-3</function><function domain="[1,infinity)">x</function></piecewiseFunction>
       <piecewiseFunction name="g" extend="$f" domain="(-2,3)"/>
     </graph>
     <p name="p">$$f(-4) $$f(1) $$f(5)|$$g(-1) $$g(2)</p>
 expect:
     showsOf: [{ name: p, shows: "-3 1 5|-3 2" }]
     renders:
-        f: { extent: [-5, 5], passesThrough: [[-4, -3], [0.5, null], [4, 4], [6, null]] }
+        f: { label: two pieces, extent: [-5, 5], passesThrough: [[-4, -3], [0.5, null], [4, 4], [6, null]] }
         g: { extent: [-2, 3], passesThrough: [[-1, -3], [2, 2], [4, null]] }
 expectedFailures:
     cells:
@@ -241,9 +241,10 @@ expect:
 piece that is used somewhere: its formula in the function's variable, then `if` and the numbers it is
 used on, which are those of its domain that no piece before it holds: an inequality, `x = 2` for a
 single number, several joined by `or`. Pieces with one formula share a line, where the first of them
-is, their numbers joined where they meet. The last line is `otherwise` when it is the piece with no domain. The
-piecewiseFunction's own `domain` isn't written. Its display settings are those of its formulas
-(function.text). A piece with no formula is function.piecewise-piece's.
+is, their numbers joined where they meet. The last line is `otherwise` when it is the piece with no
+domain, and the pieces with its formula share that line. When the first piece holds every number, its
+formula is shown alone. The piecewiseFunction's own `domain` isn't written. Its display settings are
+those its formulas and numbers are shown with (function.text), whatever its pieces write. A piece with no formula is function.piecewise-piece's.
 
 ```yaml case
 name: each kind of end, one number, and otherwise
@@ -281,6 +282,21 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\begin{cases} x & \\text{if } 1 < x < 4 \\text{ or }8 < x < 9\\\\ x^{2} & \\text{if } 4 \\le x < 6 \\end{cases}" }
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: a formula shared with the piece everywhere else, one that holds every number, and its display settings, not its piece's
+doenetML: |
+    <setup>
+      <piecewiseFunction name="f"><function domain="(0,1)">x</function><function domain="(2,3)">5</function><function>x</function></piecewiseFunction>
+      <piecewiseFunction name="g"><function>3x</function><function domain="(0,1)">x</function></piecewiseFunction>
+      <piecewiseFunction name="h" displayDigits="2"><function domain="(0,1.23456)" displayDigits="5">1.23456x</function><function>7.65432</function></piecewiseFunction>
+    </setup>
+    <p name="p"><m>$f</m>|<m>$g</m>|<m>$h</m></p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\begin{cases} 5 & \\text{if } 2 < x < 3\\\\ x & \\text{otherwise} \\end{cases}|3 x|\\begin{cases} 1.2 x & \\text{if } 0 < x < 1.2\\\\ 7.7 & \\text{otherwise} \\end{cases}" }
 ```
 
 ```yaml case
