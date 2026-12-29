@@ -4120,13 +4120,6 @@ doenetML: |
     <setup><sort name="s" sortByProp="x">$u $v</sort></setup><graph><vector name="c" copy="$s[1]"/></graph>
     <p name="q">$c.tail $c.head</p>
 expect: { showsOf: [{ name: q, shows: "(0,2) (1,3)" }] }
-expectedFailures:
-    cells:
-        ref: "#4917"
-        reason: "the copy is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "<vector name=\"c\" copy=\"$s[1]\"/>"'
 ```
 
 ```yaml case

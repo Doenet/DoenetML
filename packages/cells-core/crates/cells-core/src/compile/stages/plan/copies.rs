@@ -524,6 +524,15 @@ impl<'a> Planning<'a> {
                 let record = self.parsed.record(t, e)?.given_attr(i, value);
                 return self.plan_record(t, e, component_type, record, None);
             }
+            // An entry of a sort of vectors: the vector it is, with the
+            // tail of its operand, held as made (COPIES-1.5, #4917).
+            if let Some(ExtendValue::Attr(_)) = component_type.def().extend_value
+                && let Some(planned) = self.sorted_vector_ends(t, e, p)
+            {
+                planned?;
+                self.seed_what_reads(t, e, p);
+                return Ok(());
+            }
             let Some(value) = scalar else {
                 return Err(self.copies_no_value(p, component_type));
             };
@@ -964,12 +973,14 @@ impl<'a> Planning<'a> {
         Ok(wire(id, post))
     }
 
-    /// `<vector extend="$s[1]"/>` of a sort or a shuffle of vectors: an
-    /// error. Its rows are the vectors' displacements alone, so the vector
-    /// would show its operand's displacement from the origin, not its
-    /// operand's tail and head (#4917): refused rather than shown wrong.
-    /// None where `p` is no entry of such a list, or the element writes
-    /// where it is.
+    /// `<vector extend="$s[1]"/>` of a sort or a shuffle of vectors: its
+    /// rows are the vectors' displacements alone, so the vector takes the
+    /// tail of the operand the entry is, chosen by the list's
+    /// `componentOrder`, beside the entry as its displacement (#4917). An
+    /// error where it can't tell the operands' tails (an operand written
+    /// in place, one of other than two coordinates): refused rather than
+    /// shown from the origin. None where `p` is no entry of such a list, or
+    /// the element writes where it is.
     fn sorted_vector_ends(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Option<Result<()>> {
         let component_type = self.rd.own_row(t, e).component_type;
         let attrs = component_type.def().attributes;
@@ -1004,12 +1015,86 @@ impl<'a> Planning<'a> {
         if operands != component_type {
             return None;
         }
+        if let Some(tail) = self.sorted_operand_tail(t, (lt, le), list, p) {
+            let decls = component_type.def().attributes;
+            let at = |n: &str| decls.iter().position(|d| d.name == n);
+            let (Some(di), Some(ti)) = (at("displacement"), at("tail")) else {
+                return None;
+            };
+            let point = |g| record::AttrValue::Point(record::PointAttr::Point(g));
+            let record = match self.parsed.record(t, e) {
+                Ok(r) => r
+                    .given_attr(di, point(GivenPoint::Ref(p)))
+                    .given_attr(ti, point(tail)),
+                Err(err) => return Some(Err(err)),
+            };
+            return Some(self.plan_record(t, e, component_type, record, None));
+        }
         Some(Err(Error::Unsupported(format!(
             "an entry of a list that orders <{}>s as a <{}>: the list keeps their \
              displacements but not their tails and heads",
             operands.tag(),
             component_type.tag(),
         ))))
+    }
+
+    /// The tail of the operand entry `p` of ordered list `list`, element
+    /// `le` of template `lt`, is: each coordinate chosen among its
+    /// operands' by its `componentOrder` at the entry's index (#4917).
+    /// None unless each operand is a reference to a vector of two
+    /// coordinates, planned, in the copy's own template.
+    fn sorted_operand_tail(
+        &mut self,
+        t: TemplateId,
+        (lt, le): (TemplateId, ElemId),
+        list: RefId,
+        p: RefId,
+    ) -> Option<GivenPoint> {
+        if lt != t {
+            return None;
+        }
+        let d = self.rd.dast;
+        let row = self.rd.outlined_elem(lt, le).ok()?.clone();
+        let mut tails = Vec::new();
+        for &n in d.children(row.node) {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => continue,
+                NodeKind::Macro => {}
+                _ => return None,
+            }
+            let q = self
+                .rd
+                .plan_ref_naming(&mut self.ar, t, row.name_scope, n)
+                .ok()?;
+            let (vt, ve) = self.rd.static_target(&self.ar, t, q)?;
+            let vrow = self.rd.referent_row(vt, ve);
+            let k = vrow.component_type.prop_index("numDimensions")?;
+            let planned = self.tables[vt.index()]
+                .plans
+                .get(ve.index())?
+                .props
+                .get(k)?;
+            if !matches!(planned, Source::Leaf(Leaf::Const(v)) if *v == 2.0) {
+                return None;
+            }
+            tails.push(self.rd.plan_with_prop(&mut self.ar, t, q, "tail").ok()?);
+        }
+        if tails.is_empty() || tails.len() > usize::from(u8::MAX) {
+            return None;
+        }
+        let order = self
+            .rd
+            .plan_with_prop(&mut self.ar, t, list, "componentOrder")
+            .ok()?;
+        let index = self.ar.refs[p.index()].entries.first()?.index.clone();
+        self.ar.ref_mut(order).entries = vec![EntryIndex { index, width: 1 }];
+        let n = crate::limits::byte(tails.len());
+        let coord = |j: u8| {
+            let mut args = vec![Arg::Ref(order, Sel::Whole)];
+            args.extend(tails.iter().map(|&q| Arg::Ref(q, Sel::Coord(j))));
+            Source::op(OpSpec::Vec(crate::program::VecOp::Choose { n }), args)
+        };
+        Some(GivenPoint::Tuple([coord(0), coord(1)]))
     }
 
     /// `extend="$x.prop"` on a type that reads the value as attribute
