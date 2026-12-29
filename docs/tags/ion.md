@@ -4,7 +4,8 @@ What an `<ion>` does: which element it is of, its charge, how it is written, and
 This is a tag spec ([README](README.md)): each statement has an id from what it says, `ion.charge`,
 and under it the cases that check it, run on the JavaScript core and the cells core. An ion is an
 [`<atom>`](atom.md) with a charge; the compound two ions make is an
-[`<ionicCompound>`](ionicCompound.md). The names in another language are not checked here.
+[`<ionicCompound>`](ionicCompound.md). Its words are in the document's language
+(document.language).
 
 A result reads as the principle cases do: `shows` is what the document shows, an ion its symbol as
 upright text with its charge as a superscript, `\text{Fe}^{2+}`; a reference check is a reference's
@@ -423,6 +424,22 @@ expect:
         - { name: q, shows: "Aluminum (III), Gallium (IV), Indium (V), Tin (VI), Thallium (VII), Lead (VIII), Bismuth (I), Polonium (II)" }
         - { name: r, shows: "Cerium (III), Thulium (IV), Lutetium (V), Thorium (VI), Einsteinium (VII), Lawrencium (VIII)" }
         - { name: s, shows: "Hydrogen, Sodium, Calcium, Silicon, Chlorine" }
+```
+
+```yaml case
+name: its name is in the document's language, an anion's its own there, with the numeral as it is
+principle: document.language
+locale: es
+doenetML: |
+    <setup><ion name="cl" symbol="Cl" charge="-1"/><ion name="o" symbol="O" charge="-2"/><ion name="na" symbol="Na" charge="1"/><ion name="i2" symbol="Fe" charge="2"/><ion name="i3" symbol="Fe" charge="3"/><ion name="im" symbol="Fe" charge="-2"/></setup>
+    <p name="p">$cl.name|$o.name|$na.name|$i2.name|$i3.name|$im.name</p><p name="q">$i2.groupName|$na.metalCategory</p>
+expect: { showsOf: [{ name: p, shows: Cloruro|Óxido|Sodio|Hierro (II)|Hierro (III)|Hierro }, { name: q, shows: Transition Metal|Metal }] }
+expectedFailures:
+    cells:
+        ref: "#5573"
+        reason: "its name is in English"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ### ion.properties: its element's `symbol`, `atomicNumber`, `group`, `groupName`, `period` and `metalCategory`

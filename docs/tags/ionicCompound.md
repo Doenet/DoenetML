@@ -164,6 +164,24 @@ expectedFailures:
 ```
 
 ```yaml case
+name: what it shows as no compound is in the document's language
+principle: document.language
+locale: es
+doenetML: <p name="p"><ionicCompound name="a"><atom symbol="Li"/><atom symbol="Ca"/></ionicCompound></p><p name="q">$a.text</p>
+expect:
+    showsOf: [{ name: p, shows: "[\\text{Compuesto iónico no válido}]" }, { name: q, shows: "[Compuesto iónico no válido]" }]
+    diagnostics: [{ level: warning, marks: '<ionicCompound name="a"><atom symbol="Li"/><atom symbol="Ca"/></ionicCompound>' }]
+expectedFailures:
+    cells:
+        ref: "#5529, #5573"
+        reason: "the words are in English, with no warning"
+        fails:
+            - 'p shows'
+            - 'q shows'
+            - 'no warning at "<ionicCompound name=\"a\"><atom symbol=\"Li\"/><atom symbol=\"Ca\"/></ionicCompound>"'
+```
+
+```yaml case
 principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
 name: charges from inputs change the formula, and there is an info at load that stays
 doenetML: |
