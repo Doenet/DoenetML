@@ -1048,19 +1048,19 @@ steps:
 
 **Rule.** An attribute that says what type a component's values are (`type` on `<select>`,
 `<sequence>`, `<repeat>`, `<sort>`, `<list>`, `<answer>`, `<updateValue>`, …), which tag to take
-(`<collect componentType>`, `<dataFrame columnTypes>`), which property to read
-(`<sort sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`,
-`<mathInput list>`), or how a `<math>` reads its content (`format`, `splitSymbols`,
-`functionSymbols`, `parseScientificNotation`), a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
-`parseScientificNotation`, `unionFromU`), and an `<answer>` or an `<award>` its content and the
-input the answer adds (`splitSymbols`, `parseScientificNotation`), is read when the document loads,
-before any reference. A reference there is an error at the
-attribute: `type="$t"` and `componentType="$t"` are errors alike, and the tag is made without
-the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched exactly
-(NAMES-1.1): `type="Text"` is applied as `text` with a warning for one release, as
-`componentType="Math"` is, and then becomes an error. `letters`, which a `<sequence>`, a
-`<repeatForSequence>`, a `<selectFromSequence>` and an `<animateFromSequence>` take beside the tag
-names, is matched the same way.
+(`<collect componentType>`, `<dataFrame columnTypes>`), which property to read (`<sort
+sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`, `<mathInput
+list>`), or how a `<math>` reads its content (`format`, `splitSymbols`, `functionSymbols`,
+`parseScientificNotation`), a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
+`parseScientificNotation`, `unionFromU`) and which words its editor writes as function names
+(`additionalFunctionNames`, `removedFunctionNames`, `resetFunctionNames`), and an `<answer>` or an
+`<award>` its content and the input the answer adds (`splitSymbols`, `parseScientificNotation`), is
+read when the document loads, before any reference. A reference there is an error at the attribute:
+`type="$t"` and `componentType="$t"` are errors alike, and the tag is made without the attribute
+(DIAGNOSTICS-2.8). A type named this way is a tag name, matched exactly (NAMES-1.1): `type="Text"`
+is applied as `text` with a warning for one release, as `componentType="Math"` is, and then becomes
+an error. `letters`, which a `<sequence>`, a `<repeatForSequence>`, a `<selectFromSequence>` and an
+`<animateFromSequence>` take beside the tag names, is matched the same way.
 
 **Examples.**
 | Written | Result |
@@ -1091,10 +1091,10 @@ reference; a type in another case is `w0145` and read as no type, or, on an `<an
 `<updateValue>`, applied with no warning), #2756 (`selectMultiple` takes a reference), #3482 (a
 `<math>`'s `format`, `splitSymbols`, `functionSymbols` and `parseScientificNotation`, and an
 `<answer>`'s or an `<award>`'s `splitSymbols` and `parseScientificNotation`, take a reference),
-#3629 (a `<mathInput>`'s reading settings take a reference), #4566 and #4567 (a type in another case
-has no warning: of a `<sequence>` and the tags like it in the JavaScript core, and of any but a
-`<list>` in the cells core), #5251 (the JavaScript core: `type` takes a reference on a chart, a
-sampler or an `<extractMath>`).
+#3629 (a `<mathInput>`'s reading settings take a reference), #5408 (and so do its function names;
+the cells core refuses the input), #4566 (the JavaScript core: a type in
+another case has no warning on a `<sequence>` and the tags like it), #5251 (the JavaScript core:
+`type` takes a reference on a chart, a sampler or an `<extractMath>`).
 
 **Cases.**
 

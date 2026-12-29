@@ -17,8 +17,8 @@ draws, `[graph: curve]`; `renders` is what a function in a graph is drawn as (it
 the `x` range it is drawn over, its `extent`, and points it `passesThrough`); a reference check is
 a reference's exact `value`, written at the end of the document without changing it. An evaluation
 `$$f(2)` is no reference a check can read: the cases write it in a paragraph and check what that
-shows. A function written outside a graph draws its formula, which the cells core doesn't draw yet
-(#3645), so most cases put the function in a `<setup>` or a graph and check what a paragraph shows.
+shows. A function written outside a graph draws its formula; most cases put the function in a
+`<setup>` or a graph and check what a paragraph shows.
 
 ## Formula
 
@@ -497,6 +497,38 @@ expectedFailures:
 ```
 
 ```yaml case
+name: numInputs from a number a reader can change follows it, and the function takes as many arguments
+principle: [ATTRIBUTES-1.2, LISTS-1.7]
+doenetML: |
+    <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/><setup><function name="f" numInputs="$n">x+y</function></setup>
+    <p name="p">$f.numInputs|$$f(1,2)|$$f(1)</p>
+expect: { showsOf: [{ name: p, shows: "2|3|＿" }], diagnostics: [{ level: info, marks: 'numInputs="$n"' }, { level: info, marks: "$$f(1,2)" }, { level: info, marks: "$$f(1)" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "3|＿|＿" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "1|＿|y + 1" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "1|＿|y + 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'after the load: no info at "$$f(1,2)"'
+            - 'after step 2 (typeMath): no info at "$$f(1)"'
+            - 'after step 3 (reload): no info at "$$f(1)"'
+    cells:
+        ref: "#5383, #5180"
+        reason: "numInputs keeps its first value; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'no info at "$$f(1,2)"'
+            - 'no info at "$$f(1)"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (reload): p shows"
+```
+
+```yaml case
 principle: REFERENCES-1.5
 name: an extend's numInputs is its own
 doenetML: |
@@ -670,6 +702,29 @@ expect:
         - { ref: $fz, value: "(z^2, z^3)" }
         - { ref: $hz, value: "(z^2, z^3, z^4)" }
         - { ref: $kz, value: "(z^2 w^3, z^3 w^2)" }
+```
+
+```yaml case
+name: numOutputs from a number a reader can change follows it
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/><setup><function name="f" numOutputs="$n">(x, x+1)</function></setup>
+    <p name="p">$f.numOutputs</p>
+expect: { showsOf: [{ name: p, shows: "2" }], diagnostics: [{ level: info, marks: 'numOutputs="$n"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "3" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numOutputs=\"$n\""'
+    cells:
+        ref: "#5383, #5180"
+        reason: "numOutputs keeps its first value; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numOutputs=\"$n\""'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -2726,6 +2781,9 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   The JavaScript core gives an info at the function meanwhile, the cells core none.
 - **An `xScale` or a `yScale` that isn't positive**: not stated. The JavaScript core computes with it
   (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
+- **What a `numOutputs` other than the formula's count of entries makes** (`numOutputs="3"` of a pair):
+  not stated, but for the property, which is the number written (ATTRIBUTES-1.2). The JavaScript core
+  adds blanks, or keeps the first entries; the cells core gives the formula's entries.
 - **Extrema that are hard to find by computing the function at many numbers**: which are given is not
   stated. Both cores give one of the two minima of `(x-0.5)^2(x-0.51)^2`, and neither gives the
   minimum at -7 of `$$f(x)`, `f` having `minima="(-7,7)" maxima="(120,9)"` (of `f` itself the

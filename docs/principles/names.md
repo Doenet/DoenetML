@@ -805,15 +805,11 @@ CHOICES-1.8, DIAGNOSTICS-2.7.
 error), #1499 (an index past the end of a list whose length can change is silent), #2853 (an
 action's target with an index after a property, an index then a property, a vector's value), #2854
 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
-matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
-the iteration, not by its value), #4546 (an index after an entry of a list of points is a silent
-blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response
-is refused), #4572 (a `<callAction>` that moves a point, named through an extend or a copy too, is a
-warning, `w0102`), #4895 (a child whose name is also a property's isn't found by a bare reference
-through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates nothing as
-`$s`), #5118 (the cells core makes it a blank with no diagnostic, or an error that doesn't quote
-it), #5252 and #5253 (`$$n(2)` of a number in the JavaScript core, and `$$$t` in both, are read as
-something else, not an error).
+matrix, not a vector), #4895 (a child whose name is also a property's isn't found by a bare
+reference through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates
+nothing as `$s`), #5118 (the cells core makes it a blank with no diagnostic, or an error that
+doesn't quote it), #5252 and #5253 (`$$n(2)` of a number in the JavaScript core, and `$$$t` in both,
+are read as something else, not an error).
 
 **Cases.**
 
@@ -3504,15 +3500,15 @@ module made with `extend` or `copy` that holds a reference to itself), #5147 (th
 one error of two for a point held to a line through it), #5129, #5130, #5132, #5134, #5137 and #5149
 (the cells core: another error, a warning, an error at the tag or none, for some cycles), #5131 and
 #5136 (the cells core: false cycles, through a name in another branch and an index from a fixed
-number), #5143 (the cells core: a `copyWithState` of itself, or a `copy` of the group it is in,
-never finishes loading), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber`
-or a display setting read in its own content is a cycle), #5177 (the cells core: a slider's
-`initialValue` that reads its value is no error), #5186 (the JavaScript core: a label that reads its
-object in an `<em>`, or a paragraph that shows an extend of the object, is a cycle), #5188 (both
-cores: a reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an index into a
-`<collect>` in what it gathers from aren't one error at the reference), #5189 (the cells core: a
-math in an `<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or
-a copy is marked at the tag, not at the reference).
+number), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber` or a display
+setting read in its own content is a cycle), #5177 (the cells core: a slider's `initialValue` that
+reads its value is no error), #5186 (the JavaScript core: a label that reads its object in an
+`<em>`, or a paragraph that shows an extend of the object, is a cycle), #5188 (both cores: a
+reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an index into a `<collect>` in
+what it gathers from aren't one error at the reference), #5189 (the cells core: a math in an
+`<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or a copy is
+marked at the tag, not at the reference), #5414 (the cells core: a repeat made from a name in a copy
+that is a cycle is a second error).
 
 **Cases.**
 
@@ -3581,6 +3577,111 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$c"'
             - 'after the load: unexpected error doenet-e0005 at "<list name=\"c\" copy=\"$c\"/>"'
+```
+
+```yaml case
+name: a list extending itself, and two lists extending or copying each other, are an error at each reference, and the rest renders
+principle: DIAGNOSTICS-2.5
+doenetML: <list name="a" extend="$a"/><list name="b" extend="$c"/><list name="c" extend="$b"/><list name="d" copy="$e"/><list name="e" copy="$d"/><p>rest</p>
+expect:
+    shows: "⟦⟧⟦⟧⟦⟧⟦⟧⟦⟧rest"
+    diagnostics: [{ level: error, marks: $a }, { level: error, marks: $c }, { level: error, marks: $b }, { level: error, marks: $e }, { level: error, marks: $d }]
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "each error is at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$a"'
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$e"'
+            - 'after the load: no error at "$d"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"a\" extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"b\" extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"c\" extend=\"$b\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"d\" copy=\"$e\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"e\" copy=\"$d\"/>"'
+    cells:
+        ref: "#5233"
+        reason: "each error is at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$a"'
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$e"'
+            - 'after the load: no error at "$d"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"a\" extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"b\" extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"c\" extend=\"$b\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"d\" copy=\"$e\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"e\" copy=\"$d\"/>"'
+```
+
+```yaml case
+name: a math written with copyWithState of itself or of a math reading it, or made from the group it is in, is an error at each reference, and the rest renders
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
+doenetML: |
+    <math name="z" copyWithState="$z"/><math name="a" copyWithState="$b"/><math name="b">$a</math>
+    <group name="g"><math copy="$g"/></group><group name="h"><math copyWithState="$h"/></group><group name="k"><math extend="$k"/></group>
+    <p name="p">rest</p>
+expect:
+    showsOf: [{ name: p, shows: rest }]
+    diagnostics: [{ level: error, marks: $z }, { level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $g }, { level: error, marks: $h }, { level: error, marks: $k }]
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "each error is at the tag, not at the reference, but the one at a bare reference"
+        fails:
+            - 'after the load: no error at "$z"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$g"'
+            - 'after the load: no error at "$h"'
+            - 'after the load: no error at "$k"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" copyWithState=\"$z\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\" copyWithState=\"$b\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math copy=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
+    cells:
+        ref: "#5233"
+        reason: "each error is at the tag, not at the reference, but the one at a bare reference"
+        fails:
+            - 'after the load: no error at "$z"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$a"'
+            - 'after the load: no error at "$g"'
+            - 'after the load: no error at "$h"'
+            - 'after the load: no error at "$k"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" copyWithState=\"$z\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\" copyWithState=\"$b\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math copy=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
+```
+
+```yaml case
+name: a section holding a copy of itself is one error at the copy's reference, and a repeat made from a name reached through the copy reports nothing more
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
+doenetML: |
+    <section name="S"><text>t</text><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat><section name="T" copy="$S"/></section>
+    <repeat extend="$T.r"/><p name="p">rest</p>
+expect:
+    showsOf: [{ name: p, shows: rest }]
+    diagnostics: [{ level: error, marks: $S }]
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$S"'
+            - 'after the load: unexpected error doenet-e0005 at "<section name=\"T\" copy=\"$S\"/>"'
+    cells:
+        ref: "#5233, #5414"
+        reason: "the error is at the tag, not at the reference; the repeat is a second error"
+        fails:
+            - 'after the load: no error at "$S"'
+            - 'after the load: unexpected error doenet-e0005 at "<section name=\"T\" copy=\"$S\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$T.r\"/>"'
 ```
 
 ```yaml case

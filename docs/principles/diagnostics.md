@@ -652,11 +652,10 @@ does when the tag still works.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825, #4552 (the cells core draws the box of an index below 1 after
-the paragraph). Of the examples, the answer shows no error box; so does an error in a hidden
-component or a case not shown. #5073 (the JavaScript core shows the text inside an unknown tag after its
-box), #5081, #5088 (the cells core: errors with no box, and boxes drawn inside a list, a feedback or a
-cell).
+**Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an
+error in a hidden component or a case not shown. #5073 (the JavaScript core shows the text inside an
+unknown tag after its box), #5081, #5088 (the cells core: errors with no box, and boxes drawn inside
+a list, a feedback or a cell).
 
 **Cases.**
 
@@ -892,10 +891,8 @@ is shown would tell the author after a reader had met it.
 case not chosen is reported only once it is shown), #4248 (a `<slider>` with no name isn't
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>`
-written after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the
-cells core gives no warning for a label that labels nothing), #4374 (the JavaScript core gives no
-warning for a `for` on the label of a graph object), #5244 (the cells core
-doesn't report a `<parsons>` with no label).
+written after its input), #4374 (the JavaScript core gives no warning for a `for` on the label of a
+graph object), #5244 (the cells core doesn't report a `<parsons>` with no label).
 
 **Cases.**
 
@@ -1531,15 +1528,14 @@ drawn either, with a warning that suggests an input in the math answered with `f
 
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
 warning, `w0252`, with no error box), #4035 (no warning for a `<cell>` outside a `<row>`, nor for a
-`<row>` at the top level), #4061 (the cells core: no warning for a shape in a `<p>`), #4263 (the
-cells core: nor for a `<slider>` there), #4359 (the cells core: nor for what a `<sideBySide>`
-doesn't take directly), #4384 (the JavaScript core: that warning doesn't say to use a `<stack>`, and
-a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its
-`to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
-the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
-attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
-`<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351
-(the cells core: a tag a `<point>` doesn't take makes the point the error).
+`<row>` at the top level), #4061 (the cells core: no warning for a shape in a `<p>`), #4384 (the
+JavaScript core: the warning for what a `<sideBySide>` doesn't take directly doesn't say to use a
+`<stack>`, and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from`
+is above its `to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds
+it, not at the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag
+without an attribute it can't work without, are warnings, or silent), #5290 (the cells core: no
+warning for a `<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a
+sampler), #5351 (the cells core: a tag a `<point>` doesn't take makes the point the error).
 
 **Cases.**
 
@@ -4122,21 +4118,19 @@ from a reader.
 
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, VALUES-1.2, NAMES-1.7.
 
-**Status.** Known violations: #3306 (the cells core: an error in a `<math>` in a repeat's template is boxed only in the first
-iteration), #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes
-the whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
+**Status.** Known violations: #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes the
+whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
 cycle after an update, or one where no composite can be singled out, still stops the document),
-#4620 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its
-pieces as text), #4621 (the cells core: a repeat over that `<tally>` reads three items, and its
-`categories` is `1`), #5072 (the JavaScript core: a reference to a name in a conditional stays a blank
-after the case that has it in error is left), #5077, #5080, #5082, #5083 (the cells core: an unknown tag
-in a point, a function in error evaluated, an index that isn't math after a name in error, and a function
-reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
-cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
-unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the cells
-core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after a
-`<matrix>` holding any item in error).
+#4620 (the JavaScript core: a `<tally>` holding an item in error is the error, and shows its pieces
+as text), #5072 (the JavaScript core: a reference to a name in a conditional stays a blank after the
+case that has it in error is left), #5077, #5080, #5082, #5083 (the cells core: an unknown tag in a
+point, a function in error evaluated, an index that isn't math after a name in error, and a function
+reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math
+on a cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box
+of an unknown tag inside a list's item stands among the items, or in place of the whole list), #5380
+(the cells core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor
+after a `<matrix>` holding any item in error).
 
 **Cases.**
 
@@ -5010,20 +5004,19 @@ shown.
 
 **Status.** Known violations: #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
 two dimensions is an info when clicked), #3886 (it marks the error of a property a component doesn't
-have, on a tag made from it, at the tag). #2674. `$P.z` of a point written in two dimensions is a silent
-`＿`. An index into a group of several
-(`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`) is warning `w0188`; a literal
-index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`; so are the other forms of an
-index or a name after a property or collection. A tag of one component made from a reference in
-error (`<math extend="$nothing"/>`) is an error box in place of the tag, not the tag as `＿` with its
-error box after it, and a `<list>` made from `$nothing` has `numItems` `＿`, not 0. #3075 (the cells
-core: a `<list>` made from a reference in error has `numItems` `＿`, and a tag made from an index
-right after an answer's record, `$a.submittedResponses[1]`, is the error box alone). #4594 (the
-cells core: a tag made from a reference that is an error by the branch rule is the error box alone).
-#1499: an index past an end that can change is a silent `＿`, with no info. #5057 (the cells core:
-`$vc.hide` and `$vc.hidden` of a `<variantControl>` show `false`, with no error), #5295 (the cells core:
-a collect whose `from` only one option holds is an error), #5378 (the cells core: an index into a math
-made from a text or a coordinate that is one number is a silent `＿`).
+have, on a tag made from it, at the tag). #2674. `$P.z` of a point written in two dimensions is a
+silent `＿`. An index into a group of several (`<group
+name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`) is warning `w0188`; a literal index past
+a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`; so are the other forms of an index or a
+name after a property or collection. A tag of one component made from a reference in error (`<math
+extend="$nothing"/>`) is an error box in place of the tag, not the tag as `＿` with its error box
+after it, and a `<list>` made from `$nothing` has `numItems` `＿`, not 0. #3075 (the cells core: a
+`<list>` made from a reference in error has `numItems` `＿`, and a tag made from an index right after
+an answer's record, `$a.submittedResponses[1]`, is the error box alone). #1499: an index past an end
+that can change is a silent `＿`, with no info. #5057 (the cells core: `$vc.hide` and `$vc.hidden` of
+a `<variantControl>` show `false`, with no error), #5295 (the cells core: a collect whose `from`
+only one option holds is an error), #5378 (the cells core: an index into a math made from a text or
+a coordinate that is one number is a silent `＿`).
 
 **Cases.**
 

@@ -4811,7 +4811,7 @@ when the answer is submitted, from the responses then (ANSWERS-1.1). A credit be
 one above 1 as 1, and one that is blank or isn't a number as 0. A credit written as what is never a
 number (`credit="y"`), or as a number below 0 or above 1 (`credit="2"`), is an error at the
 attribute, though it still counts so, as an exception to DIAGNOSTICS-2.8, and one a reference fixes
-as such (a blank written on purpose, `()`) a warning there; one that isn't a number because of a
+as such (`credit="$n"` with `n` fixed at 2, or a blank written on purpose, `()`) a warning there; one that isn't a number because of a
 value that can change, such as a formula of a response, is an info there, at load (DIAGNOSTICS-2.2,
 DIAGNOSTICS-2.9).
 
@@ -4925,6 +4925,44 @@ expectedFailures:
             - 'no error at "credit=\"2\""'
             - 'no error at "credit=\"-1\""'
             - 'unexpected warning doenet-w0271 at "credit=\"y\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a credit from a reference that nothing can change and that isn't a credit is a warning at it, and counts as 0 or 1
+doenetML: |
+    <setup><number name="n" fixed>2</number><number name="k">-1</number><math name="z" fixed>y</math><number name="h" fixed>0.5</number></setup>
+    <answer name="a"><award credit="$n"><when>true</when></award></answer>
+    <answer name="b"><award credit="$k"><when>true</when></award></answer>
+    <answer name="c"><award credit="$z"><when>true</when></award></answer>
+    <answer name="d"><award credit="$h"><when>true</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect:
+    shows: "[answer] [answer] [answer] [answer] 0 0 0 0"
+    diagnostics:
+        - { level: warning, marks: 'credit="$n"' }
+        - { level: warning, marks: 'credit="$k"' }
+        - { level: warning, marks: 'credit="$z"' }
+steps:
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 0 0 0.5" }] } }
+expectedFailures:
+    js:
+        ref: "#5410"
+        reason: "no warning"
+        fails:
+            - 'no warning at "credit=\"$n\""'
+            - 'no warning at "credit=\"$k\""'
+            - 'no warning at "credit=\"$z\""'
+    cells:
+        ref: "#5410"
+        reason: "no warning"
+        fails:
+            - 'no warning at "credit=\"$n\""'
+            - 'no warning at "credit=\"$k\""'
+            - 'no warning at "credit=\"$z\""'
 ```
 
 ```yaml case

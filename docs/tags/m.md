@@ -11,8 +11,8 @@ A result reads as the principle cases do: `shows` reads an `<m>` as text from it
 dropped, and a blank is `＿`; other commands stay as written. The LaTeX itself is read through
 `$m.latex`. A list in an `<m>` is LISTS'; a `<shortDescription>`'s own rules are the
 `<shortDescription>` spec's, and how an embedded input is named for a screen reader is
-DIAGNOSTICS-1.3's; the text style of an `<m>` is INHERITANCE-1.5's; how the
-prototype viewer draws an embedded input is #3351's.
+DIAGNOSTICS-1.3's; the text style of an `<m>` is INHERITANCE-1.5's; how a
+viewer draws an embedded input is its renderer's, which no case reads.
 
 ## LaTeX
 
@@ -335,5 +335,5 @@ expect: { shows: "x^2+y\\frac{1}{2}x^2x² + y; 1/2; x²; a x² + y b" }
 These are not decided, so no case pins them:
 - **`$m.text` for LaTeX that doesn't read as a math** (`\approx`, a chain of `\div`): `text` is
   pinned only for LaTeX that reads as a math.
-- **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math. That a reader can choose in
-  it is #4269.
+- **A `<choiceInput>` inside an `<m>`**: how it is drawn in the math. On both cores an
+  inline one is a blank there until the reader chooses, then the choice.

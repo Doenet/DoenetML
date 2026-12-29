@@ -24,7 +24,9 @@ What it shares with the other list operators is the principles':
 **Statement.** An indexOf gives the position, counted from 1 in the order written, of the first
 of its items equal to the target. A target that is no item gives `0`. With `type="text"` the items
 and the target are texts, equal only when they are the same text, case included; with
-`type="boolean"`, booleans. Its items are
+`type="boolean"`, booleans. Points and vectors are compared whole, as `=` compares them: among
+points, `target="(2,0)"` finds the point (2, 0), and `target="2"`, which is no point, gives `0`. Its
+items are
 the values written, text beside a component included, and the values a list or repeat among them
 makes (LISTS-2.5).
 A target that is `NaN`, a number with no value, equals nothing, an item that is `NaN` included, so
@@ -53,6 +55,36 @@ expect: { shows: "3 0" }
 name: booleans with type boolean
 doenetML: <p><indexOf type="boolean" target="true"><boolean>false</boolean><boolean>true</boolean></indexOf></p>
 expect: { shows: "2" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: points and vectors are compared whole, and a number equals none of them
+doenetML: |
+    <setup><list name="pl" type="point">(3,1) (1,2) (2,0)</list><list name="vl" type="vector">(3,1) (1,2)</list><point name="P">(1,2)</point></setup>
+    <p name="p"><indexOf target="(2,0)">$pl</indexOf> <indexOf target="2">$pl</indexOf> <indexOf target="(2,1)">$pl</indexOf> <indexOf target="$P">$pl</indexOf></p>
+    <p name="q"><indexOf target="(1,2)">$vl</indexOf> <indexOf target="1">$vl</indexOf> <indexOf target="(1,2)"><point>(3,1)</point><point>(1,2)</point></indexOf></p>
+expect: { showsOf: [{ name: p, shows: "3 0 0 2" }, { name: q, shows: "2 0 2" }] }
+expectedFailures:
+    js:
+        ref: "#5328"
+        reason: "a point is found by its first coordinate alone"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+    cells:
+        ref: "#5328"
+        reason: "points and vectors are refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(2,0)\">$pl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"2\">$pl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(2,1)\">$pl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"$P\">$pl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(1,2)\">$vl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"1\">$vl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(1,2)\"><point>(3,1)</point><point>(1,2)</point></indexOf>"'
 ```
 
 ```yaml case

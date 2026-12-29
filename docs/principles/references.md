@@ -825,22 +825,21 @@ steps:
 **Related.** REFERENCES-1.2, REFERENCES-1.11, LISTS-2.4, LISTS-2.5, LISTS-2.11, LISTS-2.9,
 LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 
-**Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error), #4514 (the cells
-core: a property of the one component a wrapper holds is unknown). Known violations: #2727 (a
-`<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the linked input for `$g`
-where it should read its value; a wrapper of one isn't typed at load as its input's value; a wrapper
-of several is read, not a mismatch, in an attribute that takes one value, and also as an item of a
-list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what
-a wrapper holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a
-linked input), #3015 (the cells core: a bare reference to a group is an error, and an extend of one
-in a math or a number is nothing, in a text or a boolean an error), #3163 (the cells core: a list
-holding a group of several, read where a value is read, and a wrapper of one input in a list or a
-sort, are an error for another reason, at the tag that reads it), #5338 (both cores:
-a label holding a reference to a group of one input shows the input), #5342 (the cells core: a number
-made from a group of one text or text input is a wrong number), #5350 (the cells core: a group holding
-a conditional gives no value in a text, one with a `<setup>` gives none or shows the setup's content too,
-and an extend of a group of one input is the input in a list), #5377 (the JavaScript core: a text
-reading a group of several leaves out an input in it).
+**Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known violations:
+#2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the linked input
+for `$g` where it should read its value; a wrapper of one isn't typed at load as its input's value;
+a wrapper of several is read, not a mismatch, in an attribute that takes one value, and also as an
+item of a list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`,
+#4190); what a wrapper holds is counted as the document runs; a wrapper of one input in a `<sort>`
+is sorted as a linked input), #3015 (the cells core: a bare reference to a group is an error, and an
+extend of one in a math or a number is nothing, in a text or a boolean an error), #3163 (the cells
+core: a list holding a group of several, read where a value is read, and a wrapper of one input in a
+list or a sort, are an error for another reason, at the tag that reads it), #5338 (both cores: a
+label holding a reference to a group of one input shows the input), #5342 (the cells core: a number
+made from a group of one text or text input is a wrong number), #5350 (the cells core: a group
+holding a conditional gives no value in a text, one with a `<setup>` gives none or shows the setup's
+content too, and an extend of a group of one input is the input in a list), #5377 (the JavaScript
+core: a text reading a group of several leaves out an input in it).
 
 **Cases.**
 
@@ -3589,11 +3588,9 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
 on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written inside a
 `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
-JavaScript core: an extended solution or collapsible section shares its source's `open`), #4133 (the
-cells core: an extended hint or solution shares it), #4517 (the cells core refuses an extend of a
-`<matrixInput>`), #4518 (and takes text inside the extend of a slider), #4827 (the JavaScript core
-takes a slider's and a choice input's starting value written on an extend; neither core warns),
-#2825 (the JavaScript core: no error box in a case that isn't shown).
+JavaScript core: an extended solution or collapsible section shares its source's `open`), #4827 (the
+JavaScript core takes a slider's and a choice input's starting value written on an extend; neither
+core warns), #2825 (the JavaScript core: no error box in a case that isn't shown).
 
 **Cases.**
 
@@ -5507,18 +5504,16 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 **Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
-judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
-integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
-#4520 (and refuses a number copied from a text), #4522 (the JavaScript core makes a number from a
-list of one entry), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a
-tally's categories shows a tag name), #4457 (the cells core refuses a tag made from a
-`<conditionalContent>` with no `<else>`), #4654 (the cells core refuses an atom or an ion in a
-`<math>`, and a `<math>` made from one), #5108 (the JavaScript core makes a polygon from a
-rectangle, a triangle or a regular polygon with no vertices, and a warning), #5109 (the cells core
-refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript core: no error box in
-a case that isn't shown), #5187 (both cores: a line in a text or a label is a blank with a warning,
-not its equation), #5252 (the JavaScript core: a module made from a math holding an error is no
-error).
+judged), #4480 (the cells core refuses a point or a vector from a math input), #4511 (the cells core
+refuses a math from a function, and a math or a text from an `<m>`), #4520 (and refuses a number
+copied from a text), #4522 (the JavaScript core makes a number from a list of one entry), #4457 (the
+cells core refuses a tag made from a `<conditionalContent>` with no `<else>`), #4654 (the cells core
+refuses an atom or an ion in a `<math>`, and a `<math>` made from one), #5108 (the JavaScript core
+makes a polygon from a rectangle, a triangle or a regular polygon with no vertices, and a warning),
+#5109 (the cells core refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript
+core: no error box in a case that isn't shown), #5187 (both cores: a line in a text or a label is a
+blank with a warning, not its equation), #5252 (the JavaScript core: a module made from a math
+holding an error is no error).
 
 **Cases.**
 

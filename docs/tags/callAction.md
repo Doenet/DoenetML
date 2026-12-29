@@ -51,8 +51,10 @@ steps:
 inside the `<callAction>` (its `<label>` aside) to the end of the target's children, each time it
 acts: they are drawn as children written there are, an extend of the target shows them too, and a
 reload keeps them, with where a reader dragged them. `actionName="deleteChildren"` with `number="n"`
-removes the last `n` children that `addChildren` added, the last added first; it never removes a
-child written in the target, so with none added it does nothing. A child removed and added again
+takes back the last `n` times `addChildren` acted, the last first: it removes every child each of
+those added, so `number="1"` removes both points that one click added. It never removes a child
+written in the target, so with none added it does nothing. (Whether `number` should count the
+children instead is to be discussed, #5327.) A child removed and added again
 comes back as the `<callAction>` writes it, not where it was dragged before. The targets that take
 them include a `<graph>`, a `<stickyGroup>`, a `<tabular>`, a `<spreadsheet>` (a cell goes to the
 place it says, `spreadsheet.cell-placement`) and the sectioning tags, a closed one too, whose new
@@ -157,6 +159,39 @@ steps:
       expect:
           showsOf:
               - { name: ps, shows: "(1, 2)" }
+```
+
+```yaml case
+name: deleteChildren's number counts the times addChildren acted, not the children, also after a reload
+doenetML: |
+    <graph name="g"/>
+    <p name="ps"><collect componentType="point" from="$g"/></p>
+    <callAction name="addA" target="$g" actionName="addChildren"><label>A</label><point>(1,2)</point></callAction>
+    <callAction name="addB" target="$g" actionName="addChildren"><label>B</label><point>(3,4)</point><point>(5,6)</point></callAction>
+    <callAction name="del1" target="$g" actionName="deleteChildren" number="1"><label>D1</label></callAction>
+    <callAction name="del2" target="$g" actionName="deleteChildren" number="2"><label>D2</label></callAction>
+expect: { showsOf: [{ name: ps, shows: "" }] }
+steps:
+    - { do: click, name: addB, expect: { showsOf: [{ name: ps, shows: "(3, 4), (5, 6)" }] } }
+    - { do: click, name: del1, expect: { showsOf: [{ name: ps, shows: "" }] } }
+    - { do: click, name: addA, expect: { showsOf: [{ name: ps, shows: "(1, 2)" }] } }
+    - { do: click, name: addB, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
+    - { do: click, name: addA, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6), (1, 2)" }] } }
+    - { do: click, name: addB, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6), (1, 2), (3, 4), (5, 6)" }] } }
+    - { do: click, name: del2, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
+    - { do: click, name: del1, expect: { showsOf: [{ name: ps, shows: "(1, 2)" }] } }
+    - { do: click, name: addB, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: ps, shows: "(1, 2), (3, 4), (5, 6)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5416"
+        reason: "what each callAction adds is kept together, so an earlier time is taken back"
+        fails:
+            - "after step 5 (click): ps shows"
+            - "after step 6 (click): ps shows"
+            - "after step 7 (click): ps shows"
+            - "after step 8 (reload): ps shows"
 ```
 
 ```yaml case

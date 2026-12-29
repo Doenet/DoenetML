@@ -1824,9 +1824,8 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #3944 (on the cells core, `$P.coords` of a hidden point is hidden
-with it), #3947 (on the JavaScript core, a hidden container's `text` leaves out what is hidden only
-through it).
+**Status.** Known violation: #3947 (on the JavaScript core, a hidden container's `text` leaves out
+what is hidden only through it).
 
 **Cases.**
 
@@ -2116,7 +2115,6 @@ reference or copy of a component with no `styleNumber` written takes the source'
 the container it sits in), #3221 (the JavaScript core: `maxNumAttempts` and `disableAfterCorrect`
 don't pass from a container to the answers inside), #3313 (in the JavaScript core, a copy whose
 `styleNumber` becomes 0 through a reference takes style 1, not its source's, and is drawn in it),
-#4198 (on the cells core, `<styleDefinition styleNumber="0">` is no error, and restyles style 1),
 #4819 (both cores: a write to a `styleNumber` taken from the graph goes to the graph; the JavaScript
 core: a 0 is taken), #2825 (no error box after a tag with an attribute in error).
 
@@ -3178,10 +3176,8 @@ colored: INHERITANCE-1.5.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4.
 
 **Status.** Known violations: #3314 (a negative `styleNumber` is no error, and the object is drawn
-in the default style, not the one it would have with none written), #3292 (on the cells core, a
-`styleNumber` from a reference, written on the object or on a group around it, is read as not
-written), #3080 (on the cells core, a color or an opacity written on an object is an error at the
-whole tag, not at the attribute).
+in the default style, not the one it would have with none written), #3080 (on the cells core, a
+color or an opacity written on an object is an error at the whole tag, not at the attribute).
 
 **Cases.**
 
@@ -4825,9 +4821,8 @@ don't follow a reader's remapping, so the distinctions a reader needs stay in th
 
 **Related.** INHERITANCE-1.5, INHERITANCE-1.11, INHERITANCE-1.13, INHERITANCE-1.14.
 
-**Status.** Known violations: #2929 (the cells core takes no reader's style overrides). Decided
-in #3250: a style attribute written on one object wins over the reader's value for that key, and a
-reader's values for style 0 are ignored.
+**Status.** Holds. Decided in #3250: a style attribute written on one object wins over the reader's
+value for that key, and a reader's values for style 0 are ignored.
 
 **Cases.**
 
@@ -6923,7 +6918,9 @@ with several children is refused: INTERACTION-2.2.
 
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
-**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`); #4376 (the cells core refuses `hide` on a label, and draws a label of an empty math as its delimiters); #4375 (the cells core: the value of a label that holds math).
+**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input);
+#3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef`
+is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
 
 **Cases.**
 

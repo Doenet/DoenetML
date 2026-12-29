@@ -17,8 +17,7 @@ The last column is the tags each test carries: `internal` for a test that reads 
 tags don't follow its category here.
 
 Most tests type into the spreadsheet's cells, through its `onChange` action, and read `cells`; a
-case types into a cell with the step `typeCell`, which the cells core can't take yet (#4286), so
-those cases are expected failures there. Two tests send an edit to the core for a fixed cell or a
+case types into a cell with the step `typeCell`. Two tests send an edit to the core for a fixed cell or a
 fixed spreadsheet; the step sends it as well, and a case checks that the core refuses it. The tests tagged `internal` read the flags and widths the JavaScript
 core sends its renderer (`cellsFixed`, `cellsInHeader`, `columnWidths`); where they also read
 `cells` or `numColumns`, or where what the flags draw is read by a case, they are sorted by that, and a test of the widths,
