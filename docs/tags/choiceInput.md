@@ -905,7 +905,13 @@ steps:
     - { do: choose, name: ci, text: p, expect: { showsOf: [{ name: p, shows: "p|＿|false true" }] } }
     - { do: choose, name: ci, text: q, expect: { showsOf: [{ name: p, shows: "q|＿|false true" }] } }
     - { do: setBoolean, name: z, value: true, expect: { showsOf: [{ name: p, shows: "q|＿|true true" }] } }
+    - { do: choose, name: ci, text: p, expect: { showsOf: [{ name: p, shows: "q|＿|true true" }] } }
 expectedFailures:
+    js:
+        ref: "#3724"
+        reason: "choosing the disabled choice clears the selection"
+        fails:
+            - "after step 4 (choose): p shows"
     cells:
         ref: "#4874"
         reason: "a reference or a comparison in a choice's `disabled` is refused"

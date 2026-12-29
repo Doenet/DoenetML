@@ -1542,9 +1542,10 @@ the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and
 attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
 `<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351 (the
 cells core: a tag a `<point>` doesn't take makes the point the error), #5558 (both cores: no warning
-at a paragraph beside the problems of a `<problems>`), #4870, #4871 and #4875 (the cells core: false
-warnings, at a `<ref>` beside a short description that reads a value, at an `<ndash/>` or a `<br/>`
-in a cell, and at a repeat over a `<tally>`).
+at a paragraph beside the problems of a `<problems>`), #4870, #4871, #4875, #5220 and #5223 (the
+cells core: false warnings, at a `<ref>` beside a short description that reads a value, at an
+`<ndash/>` or a `<br/>` in a cell, at a repeat over a `<tally>`, at a comparison setting one award
+uses, and at a `<=` or a `>=` in a choice's `credit`).
 
 **Cases.**
 

@@ -2166,9 +2166,10 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a point with its coordinates in coords takes an attraction and a constraint
+name: a point whose draggable is a reference takes an attraction and a constraint
+principle: ATTRIBUTES-1.2
 doenetML: |
-    <boolean name="on">true</boolean>
+    <booleanInput name="on" prefill="true"/>
     <graph>
       <point name="P" coords="(1,2)" draggable="$on"><attractTo threshold="0.5"><point>(1,1)</point></attractTo></point>
       <point name="Q" coords="(5,2)" draggable="$on"><constrainTo><point>(5,1)</point></constrainTo></point>
@@ -2179,6 +2180,8 @@ expect:
 steps:
     - { do: drag, name: P, to: [1, 1.2], expect: { showsOf: [{ name: p, shows: "(1, 1) (5, 1)" }] } }
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4) (5, 1)" }] } }
+    - { do: setBoolean, name: on, value: false, expect: {} }
+    - { do: drag, name: P, to: [5, 5], expect: { showsOf: [{ name: p, shows: "(3, 4) (5, 1)" }] } }
 expectedFailures:
     cells:
         ref: "#5222"

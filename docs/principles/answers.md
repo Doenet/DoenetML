@@ -973,7 +973,8 @@ doenetML: |
     <answer name="b"><choice credit="1"><math>x</math></choice><choice><math>y</math></choice></answer>
     <p name="p">$a, <boolean>$a = red</boolean> <boolean>$a = $t1</boolean></p>
     <p name="q">$b</p>
-expect: {}
+expect:
+    showsOf: [{ name: p, shows: "＿, false false" }, { name: q, shows: "＿" }]
 steps:
     - { do: choose, name: a, text: red, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "red, true true" }] } }
@@ -984,6 +985,8 @@ expectedFailures:
         ref: "#5182"
         reason: "a bare `$a` isn't the response"
         fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
             - "after step 2 (submit): p shows"
             - "after step 4 (submit): q shows"
 ```

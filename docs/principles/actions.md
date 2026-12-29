@@ -2036,7 +2036,8 @@ is a warning when clicked, not an error at load), #4112 (the JavaScript core: a 
 `maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #5419 (both cores:
 a point's or a vector's `xs` takes a tuple, and refuses a list, but for one written with commas on
 the cells core), #2674 (a name after a collection in a target is a warning, `w0200`, with no error
-box), #3988 (the cells core: `newValue="()"` makes an entry of a math list `NaN`).
+box), #3988 (the cells core: `newValue="()"` makes an entry of a math list `NaN`, and changes
+nothing in a list of numbers).
 
 **Cases.**
 
@@ -3201,6 +3202,31 @@ expectedFailures:
         fails:
             - 'unexpected warning cells-bad-math at "<updateValue name=\"v\" target=\"$l[2]\" newValue=\"()\"/>'
             - "after step 1 (click): p shows"
+```
+
+```yaml case
+name: an entry of a list of numbers set to a blank, alone or with the whole list, is `NaN`, as it is written in the list
+doenetML: |
+    <list name="k" type="number">1 () 3</list>
+    <list name="l" type="number">1 2 3</list>
+    <updateValue name="one" target="$l[2]" newValue="()"/>
+    <updateValue name="all" target="$l" newValue="() 5"/>
+    <p name="p">$k|$l</p>
+expect:
+    showsOf: [{ name: p, shows: "1, NaN, 3|1, 2, 3" }]
+steps:
+    - { do: click, name: one, expect: { showsOf: [{ name: p, shows: "1, NaN, 3|1, NaN, 3" }] } }
+    - { do: click, name: all, expect: { showsOf: [{ name: p, shows: "1, NaN, 3|NaN, 5" }] } }
+expectedFailures:
+    cells:
+        ref: "#3988"
+        reason: "neither changes the list, and one has a warning at load"
+        fails:
+            - 'unexpected warning cells-bad-math at "<updateValue name=\"one\" target=\"$l[2]\" newValue=\"()\"/>'
+            - "after step 1 (click): p shows"
+            - "after step 2 (click): p shows"
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"one\" target=\"$l[2]\" newValue=\"()\"/>'
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"all\" target=\"$l\" newValue=\"() 5\"/>'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares

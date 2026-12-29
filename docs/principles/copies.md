@@ -5281,6 +5281,25 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a paragraph and a point a module hides show in a copy whose attributes don't hide them
+principle: COPIES-1.4
+doenetML: |
+    <module name="m">
+      <moduleAttributes><boolean name="b">true</boolean><number name="k">1</number></moduleAttributes>
+      <p>a</p><p hide="$b">c</p><p hide="$k = 1">d</p>
+      <graph><shortDescription>one point</shortDescription><point hide="$b">(1,2)</point></graph>
+    </module>
+    <module copy="$m" b="false" k="2"/>
+expect: { shows: "a [graph:] a c d [graph: point]" }
+expectedFailures:
+    cells:
+        ref: "#4881"
+        reason: "`hide` follows the source's attributes, not the copy's"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: a module copied inside a copied module hides by its own attributes
 principle: COPIES-1.4
 doenetML: |
@@ -5799,7 +5818,7 @@ steps:
 
 ```yaml case
 name: a number made from a sampler of one value
-principle: [CHOICES-1.8, REFERENCES-2.2]
+principle: [LISTS-1.3, CHOICES-1.8, REFERENCES-2.2]
 doenetML: |
     <sampleRandomNumbers name="w" from="4" to="4" type="discreteUniform"/>
     <p name="p"><number>$w</number> <number extend="$w"/> <number copy="$w"/> <number copyWithState="$w"/></p>

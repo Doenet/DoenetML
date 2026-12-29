@@ -5933,6 +5933,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an extend of a span every option of a hidden select names shows its words
+principle: INHERITANCE-2.4
+doenetML: |
+    <select name="t" hide><option><span name="o">hello</span></option><option><span name="o">hello</span></option></select>
+    <p name="p"><span extend="$t.o"/></p>
+expect:
+    showsOf: [{ name: p, shows: "hello" }]
+expectedFailures:
+    cells:
+        ref: "#5627"
+        reason: "nothing is shown"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
 name: a paragraph every option names shows its words
 doenetML: |
     <select><option><p name="q">hello</p></option><option><p name="q">hello</p></option></select>

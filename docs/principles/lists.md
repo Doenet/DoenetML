@@ -2280,7 +2280,8 @@ name or property after a collection free for the collection's own.
 from outside a repeat, are silent blanks), #2569 (`<collect fixed|disabled|hide>` gives them to what
 it collects), #5139 (the cells core's error suggests no index, or one that names nothing), #5140
 (the cells core: an index into a sort of a repeat's points is a number), #5256 (the cells core:
-`numPoints`, `numVectors` and `numValues` of a list are its count).
+`numPoints`, `numVectors` and `numValues` of a list are its count, and the error at its
+`numComponents` doesn't suggest `numItems`).
 
 **Cases.**
 
@@ -3589,17 +3590,19 @@ expectedFailures:
 
 ```yaml case
 name: no older count name names anything on a list, of points or of vectors either
-principle: NAMES-1.7
+principle: [NAMES-1.7, DIAGNOSTICS-2.3]
 doenetML: |
     <list type="number" name="n">1 2 3</list><list type="point" name="pp">(1,2) (3,4)</list><list type="vector" name="v">(1,2)</list>
-    <p name="p">$n.numValues|$pp.numPoints|$pp.numValues|$v.numVectors</p>
+    <p name="p">$n.numValues|$pp.numPoints|$pp.numValues|$v.numVectors|$n.numComponents|$pp.numComponents</p>
 expect:
-    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧" }]
     diagnostics:
-        - { level: error, marks: '$n.numValues', says: "numItems" }
-        - { level: error, marks: '$pp.numPoints', says: "numItems" }
-        - { level: error, marks: '$pp.numValues', says: "numItems" }
-        - { level: error, marks: '$v.numVectors', says: "numItems" }
+        - { level: error, marks: '$n.numValues', quotes: ['$n.numItems'] }
+        - { level: error, marks: '$pp.numPoints', quotes: ['$pp.numItems'] }
+        - { level: error, marks: '$pp.numValues', quotes: ['$pp.numItems'] }
+        - { level: error, marks: '$v.numVectors', quotes: ['$v.numItems'] }
+        - { level: error, marks: '$n.numComponents', quotes: ['$n.numItems'] }
+        - { level: error, marks: '$pp.numComponents', quotes: ['$pp.numItems'] }
 expectedFailures:
     js:
         ref: "#2674"
@@ -3608,13 +3611,17 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#5256"
-        reason: "each gives the count"
+        reason: "each gives the count, but `numComponents`, whose error doesn't suggest `numItems`"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "$n.numValues"'
             - 'after the load: no error at "$pp.numPoints"'
             - 'after the load: no error at "$pp.numValues"'
             - 'after the load: no error at "$v.numVectors"'
+            - 'after the load: no error at "$n.numComponents"'
+            - 'after the load: no error at "$pp.numComponents"'
+            - 'after the load: unexpected error doenet-e0106 at "$n.numComponents"'
+            - 'after the load: unexpected error doenet-e0106 at "$pp.numComponents"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -7245,6 +7252,22 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+```yaml case
+name: references written side by side in a list of texts are one entry, their texts joined
+doenetML: |
+    <text name="a">ab</text> <text name="b">cd</text>
+    <list name="l" type="text">$a$b e</list>
+    <p name="p">$l; $l.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: "abcd, e; 2" }]
+expectedFailures:
+    cells:
+        ref: "#4885"
+        reason: "each reference is an entry of its own"
+        fails:
+            - "after the load: p shows"
+```
+
 ### LISTS-1.7: a math is one value; several values are a `<list>`
 
 **Rule.** A `<math>` holds one value. Text read as one value (the content of `<math>`, `<number>`
@@ -8319,7 +8342,7 @@ list hidden with `hide` until it is shown), #4622 (the JavaScript core's info na
 function), #5316, #5320 and #5331 (the cells core: a list of objects written in a sort by a property
 loses an item, an entry of a list of objects or content is refused in another list, and a property
 of an item of a list made from a sort's or a repeat's items is refused), #5225 (the cells core
-refuses a list of points with an evaluation in a coordinate), #5639 (the cells core: a function in a
+refuses a list with an evaluation inside brackets), #5639 (the cells core: a function in a
 list in a graph is drawn as its formula).
 
 **Cases.**
@@ -8986,14 +9009,15 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a list of points whose coordinates are evaluations
+name: a list of points, of vectors or of maths with evaluations inside brackets
 principle: LISTS-1.6
 doenetML: |
     <function name="f">x^2</function>
     <graph><list type="point" name="l">(1,$$f(1)) (3,$$f(3))</list></graph>
-    <p name="p">$l $l[2].y</p>
+    <list type="vector" name="v">(1,$$f(1))</list> <list name="m">($$f(3),1) 2</list>
+    <p name="p">$l $l[2].y|$v|$m</p>
 expect:
-    showsOf: [{ name: p, shows: "(1, 1), (3, 9) 9" }]
+    showsOf: [{ name: p, shows: "(1, 1), (3, 9) 9|(1, 1)|(9, 1), 2" }]
 expectedFailures:
     cells:
         ref: "#5225"
@@ -9001,6 +9025,8 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-unsupported at "<list type=\"point\" name=\"l\">'
+            - 'after the load: unexpected error cells-unsupported at "<list type=\"vector\" name=\"v\">'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"m\">'
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`

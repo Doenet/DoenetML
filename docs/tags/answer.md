@@ -929,7 +929,7 @@ steps:
 ```
 
 ```yaml case
-name: an answer's choice disabled by a reference can be chosen until it is disabled
+name: an answer's choice disabled by a reference can be chosen while it isn't disabled
 principle: ATTRIBUTES-1.2
 doenetML: |
     <booleanInput name="z"/>
@@ -3304,6 +3304,7 @@ expectedFailures:
 
 ```yaml case
 name: simplifyOnCompare on an answer counts when one of its awards compares symbolically
+principle: DIAGNOSTICS-2.1
 doenetML: |
     <answer name="a" symbolicEquality simplifyOnCompare="normalizeOrder">
       <mathInput name="i"/>
@@ -4628,6 +4629,8 @@ expect: {}
 steps:
     - { do: typeMath, name: x, value: "10", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: typeMath, name: y, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
 expectedFailures:
     cells:
         ref: "#4885"
@@ -5867,24 +5870,31 @@ expect:
 ```
 
 ```yaml case
-name: a list of texts is recorded, and so is a list of points
+name: a list of texts or of booleans is recorded, by a reference or written there, and so is a list of points
 doenetML: |
-    <list type="text" name="l">a b</list>
+    <list type="text" name="l">a b</list> <list type="boolean" name="m">true false</list>
     <graph><polyline name="pl" vertices="(1,2) (3,4)"/></graph>
     <answer name="a"><award><when>true</when></award><considerAsResponses>$l</considerAsResponses></answer>
     <answer name="b"><award><when>true</when></award><considerAsResponses>$pl.vertices</considerAsResponses></answer>
+    <answer name="c"><award><when>true</when></award><considerAsResponses>$m</considerAsResponses></answer>
+    <answer name="d"><award><when>true</when></award><considerAsResponses><list type="text">x y</list></considerAsResponses></answer>
     <p name="p">$a.submittedResponses | $a.creditAchieved</p>
     <p name="q">$b.submittedResponses | $b.creditAchieved</p>
+    <p name="r">$c.submittedResponses | $d.submittedResponses</p>
 expect: {}
 steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "a, b | 1" }] } }
     - { do: submit, name: b, expect: { showsOf: [{ name: q, shows: "(1, 2), (3, 4) | 1" }] } }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: r, shows: "true, false | x, y" }] } }
 expectedFailures:
     cells:
         ref: "#3412"
-        reason: "a list of texts is refused as a response"
+        reason: "a list of texts or of booleans is refused as a response"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\">'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -7375,6 +7385,7 @@ steps:
 
 ```yaml case
 name: a choice's credit may be a comparison with <= or >=
+principle: DIAGNOSTICS-2.1
 doenetML: |
     <number name="d">0.2</number>
     <answer name="a"><choice credit="$d <= 0.25">near</choice><choice credit="$d > 0.25">far</choice></answer>
@@ -7452,27 +7463,29 @@ expectedFailures:
 ```
 
 ```yaml case
-name: the response equals a text from elsewhere, and the text named in the choice chosen
+name: the response equals a text from elsewhere, one written beside it, and the text named in the choice chosen
 principle: ANSWERS-1.2
 doenetML: |
     <answer name="a"><choice credit="1"><text name="t1">red</text></choice><choice><text>blue</text></choice></answer>
     <text name="u">red</text>
-    <p name="p"><boolean>$a.submittedResponse = $t1</boolean> <boolean>$a.submittedResponse = $u</boolean></p>
+    <p name="p"><boolean>$a.submittedResponse = $t1</boolean> <boolean>$a.submittedResponse = $u</boolean> <boolean>$a.submittedResponse = <text>red</text></boolean></p>
+    <p name="q"><conditionalContent><case condition="$a.submittedResponse = $u">yes</case><else>no</else></conditionalContent></p>
 expect:
-    showsOf: [{ name: p, shows: "false false" }]
+    showsOf: [{ name: p, shows: "false false false" }, { name: q, shows: "no" }]
 steps:
     - { do: choose, name: a, text: red, expect: {} }
-    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true true" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "true true true" }, { name: q, shows: "yes" }] } }
 expectedFailures:
     cells:
         ref: "#4487"
         reason: "comparing the response with a text is refused"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<boolean>'
-            - 'after step 1 (choose): unexpected error cells-unsupported at "<boolean>'
+            - "after the load: q shows"
+            - 'unexpected error cells-unsupported at "<boolean>'
+            - 'unexpected error cells-unsupported at "<conditionalContent>'
             - "after step 2 (submit): p shows"
-            - 'after step 2 (submit): unexpected error cells-unsupported at "<boolean>'
+            - "after step 2 (submit): q shows"
 ```
 
 ### answer.credit-by-attempt: `creditByAttempt` lowers the credit after incorrect submissions
