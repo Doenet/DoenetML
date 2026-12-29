@@ -1820,7 +1820,6 @@ expectedFailures:
             - "after step 12 (typeMath): shows"
             - "after step 13 (typeMath): shows"
             - "after step 14 (typeMath): shows"
-            - 'no info at "$m2"'
             - 'unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
 ```
 

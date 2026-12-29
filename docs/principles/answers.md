@@ -1943,7 +1943,11 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 2 (submit): p shows"
             - "after step 3 (submit): p shows"
-            - "after step 4 (submit): p shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
+            - 'after step 2 (submit): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer name=\"e\" extend=\"$a\"/>"'
+            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the core API's adapter translates"
 ```
 
 ```yaml case

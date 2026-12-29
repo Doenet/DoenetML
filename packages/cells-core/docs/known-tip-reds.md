@@ -25,7 +25,7 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| principle cases, cells, 3 values.md drifts: new infos `cells-position-from-input`, one of them at `<point name="E" coords="$l[1]" x="3" y="4"/>`, whose x and y give every coordinate, which the spec says has none | c8cf9ad5f (#5180) | its session (019Xq7C2ben) | routed | 2026-12-29 15:15, 64aeb052e |
+| `screening.test.ts`, 2 records cite cases the checkpoint merge 1d918ebc4 dropped from `copies.md`: "a copy of a group holding an input starts from the prefill…" (main's 62c861d08, #5352) and "an extend and a copy of a polygon whose vertices are a list of points…" (main's 9d5c7042f, #5368) | 1d918ebc4 | its session (019Xq7C1Mg) | routed | 2026-12-29 17:30, 103fae127 |
 | nightly fuzz on main (d31de6158, 12-29, the 10th red night): `load_and_tick` panics at `compile/read/reader.rs:343`; `load_json` and `load_binary` time out (32 s and 42 s, limit 30 s); `math_text` passes. On 12-28 the panics were at `plan/condition.rs` and `ir/math.rs`; C4 says 6eb1fa03, on the tip but not in main, fixed the condition.rs one. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-29 10:00, d31de6158 (main) |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
@@ -134,6 +134,21 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 43 (103fae127)
+
+- cargo 3785/0, fmt and clippy clean; doenetml-core 291/291; docs examples 4951/4951.
+- events.test.ts: 3 failures on 103fae127 ("the answer a submission names", whole document). C3's
+  3a3f1ac5c fixed them right after; 146/146 on the tip.
+- Principles 25893 passed and 2 failed: the screening records in the row above.
+- On cells: no unexpected pass and 2 drifts. The values.md drifts from c8cf9ad5f are gone.
+  - answers.md "an extend of an answer in another section…" is now a loud refusal, `cells-unsupported`,
+    from 9e97efa34 (#3221).
+  - The other drift was a stale interaction.md entry.
+  - Both are re-recorded in this pass.
+- Markers: 701 of 7,450 (678 to do, 23 accepted). The JavaScript core: 2,177 → 2,299. They rose from 572
+  of 7,194 at Pass 42 because main's #5352, #5368 and #5405 to #5418 brought 256 new cases.
+- No new checkpoint since d62a4af3f.
 
 ## Pass 42 (64aeb052e), with the exit re-check
 
