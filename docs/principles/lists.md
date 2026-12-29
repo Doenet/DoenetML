@@ -5489,8 +5489,8 @@ reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). Th
 - **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, a reference to an input,
   `$mi`, and, as an item, any other tag whose value is one of these and that is no object or content
   below, such as a `<sum>`, a `<latex>` or an `<and>`) has its value's type. **Integer, number and
-  math are one type**, the widest present (a math, if any item is one); so they are wherever one type is asked for: a list, a
-  `<sort>`, a repeat's `for`, the branches of a choice (CHOICES-1.5), an `<updateValue>`'s target;
+  math are one type**, the widest present (a math, if any item is one); so they are wherever one
+  type is asked for: a list, a `<sort>`, a repeat's `for`, the branches of a choice (CHOICES-1.5), an `<updateValue>`'s target;
 - **an object** (`<point>`, `<line>`, `<circle>`, `<function>`, `<interval>`, `<matrix>`,
   `<subsetOfReals>`, `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it
   (a `<triangle>` is a `<polygon>`). Items of one tag are of that tag, and items of a tag and of tags built on it are
@@ -5580,7 +5580,7 @@ JavaScript core finds one by its first coordinate, and the cells core refuses th
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
 mix). Open: which tags are built on which (#3867), and whether a name that is a `<sum>` in one
 branch of a choice and a `<math>` in another has one type, as the two have as items, or two, as a
-part's type is its tag (REFERENCES-2.2).
+part's type is its tag (REFERENCES-2.2; #5615).
 
 **Cases.**
 
