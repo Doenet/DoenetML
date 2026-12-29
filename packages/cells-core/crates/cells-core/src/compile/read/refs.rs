@@ -3056,7 +3056,9 @@ impl<'a> SourceReader<'a> {
         values_only: bool,
     ) -> bool {
         let d = self.dast;
+        let memo = &self.settled.input_reads;
         let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
+        let mut cut_short = false;
         let mut todo: Vec<(TemplateId, ElemId, NodeId)> =
             nodes.iter().map(|&n| (t, scope, n)).collect();
         while let Some((t, scope, n)) = todo.pop() {
@@ -3100,12 +3102,30 @@ impl<'a> SourceReader<'a> {
                     {
                         continue;
                     }
-                    if el.node != NodeId::NONE && !seen.contains(&at) && seen.len() < 64 {
+                    if el.node == NodeId::NONE || seen.contains(&at) {
+                        continue;
+                    }
+                    match memo.borrow().get(&(at.0, at.1, values_only)) {
+                        Some(true) => return true,
+                        Some(false) => continue,
+                        None => {}
+                    }
+                    if seen.len() < 64 {
                         seen.push(at);
                         todo.push((at.0, el.name_scope, el.node));
+                    } else {
+                        cut_short = true;
                     }
                 }
                 _ => {}
+            }
+        }
+        // Every element reached was walked to its end and reads no input:
+        // a later walk that reaches one stops there.
+        if !cut_short {
+            let mut memo = memo.borrow_mut();
+            for (t, e) in seen {
+                memo.insert((t, e, values_only), false);
             }
         }
         false
