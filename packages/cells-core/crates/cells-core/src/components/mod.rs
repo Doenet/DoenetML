@@ -3720,7 +3720,8 @@ mod tests {
         // spaces (VALUES-2.10, #21).
         // `content_reads_an_input`: an operator over items a reader can
         // leave none is an info at load (#4235).
-        const PLAN_CTX_METHODS: usize = 336;
+        // `attr_fixed_text`: a size fixed through references (#5253).
+        const PLAN_CTX_METHODS: usize = 337;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

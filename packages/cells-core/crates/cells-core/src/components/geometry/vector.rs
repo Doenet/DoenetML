@@ -91,6 +91,9 @@ component! {
         x1: x,
         x2: y,
         x3: z,
+        // Its value is its displacement, as the current core's alias
+        // (#5253).
+        value: displacement,
     }
     // A point constrained to it is moved onto the segment from its tail
     // to its head (ADR 0080).

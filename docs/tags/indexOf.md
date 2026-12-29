@@ -124,12 +124,6 @@ name: true is found among maths as any word is
 principle: TYPES-2.6
 doenetML: <p><indexOf target="true">a true</indexOf> <indexOf target="hello">a hello</indexOf> <indexOf target="b">a b</indexOf></p>
 expect: { shows: "2 2 2" }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "0: true is not found among maths"
-        fails:
-            - "after the load: shows"
 ```
 
 ### indexOf.targets: one position for each target, in the order of the targets

@@ -556,6 +556,18 @@ fn target_port(
         let v = if *v != 0.0 && !v.is_nan() { 1.0 } else { 0.0 };
         return Ok(wiring.hidden_wire(Wire::given(id, v)));
     }
+    // A word the attribute read as a boolean (`target="true"`), among
+    // maths: the word, as any other is (TYPES-2.6, #5253).
+    let written_word = (mode == Mode::Math)
+        .then(|| ctx.written_attr_text("target"))
+        .flatten()
+        .filter(|t| t.trim().parse::<f64>().is_err() && !t.trim().is_empty());
+    if written_word.is_some()
+        && let Some(nodes) = ctx.written_attr_nodes("target")
+    {
+        let id = ctx.lenient_math(&nodes)?;
+        return Ok(wiring.hidden(Source::sym_expr(id, crate::program::Post::None)));
+    }
     let Some(text) = ctx.source_text(&target) else {
         // A number, among maths.
         if let (Mode::Math, Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = (mode, &target) {

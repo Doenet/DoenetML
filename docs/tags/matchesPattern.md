@@ -404,12 +404,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "parameters=\"2 x^2 y\"" quoting ["2","x^2"]'
             - 'after the load: unexpected warning doenet-w0017 at "parameters=\"2 x^2 y\""'
-    cells:
-        ref: "#5253"
-        reason: "two errors, one for each entry"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0017 at "parameters=\"2 x^2 y\""'
 ```
 
 ```yaml case

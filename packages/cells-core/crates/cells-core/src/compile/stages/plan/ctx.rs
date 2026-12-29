@@ -7672,6 +7672,20 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// The text attribute `name` holds for good, through references to
+    /// elements that write literal text ([`Reader::fixed_text`]): known at
+    /// compile, as the DoenetML fixes it (DIAGNOSTICS-2.2).
+    pub(crate) fn attr_fixed_text(&self, name: &str) -> Option<String> {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let a = rd.dast.attr(node, name)?;
+        rd.fixed_text(self.t, scope, rd.dast.attr_children(a))
+    }
+
     /// Whether the element's attribute `name`, as written, reads an input
     /// by any chain of references: what a reader enters decides it
     /// (DIAGNOSTICS-2.9, #5180).

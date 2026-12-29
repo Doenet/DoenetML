@@ -347,6 +347,8 @@ fn variables_reading(
     input: &mut Option<String>,
 ) -> Result<Vec<Option<Variable>>> {
     let mut out = Vec::new();
+    // The entries that are no variable, named in one error (#5253).
+    let mut bad: Vec<String> = Vec::new();
     for entry in ctx.list_entries(pieces, f64::INFINITY)? {
         match entry {
             // A comma separates variables as a space does (`x, y`, `x,y`),
@@ -357,10 +359,7 @@ fn variables_reading(
                     if is_variable_name(&text) {
                         out.push(Some(Variable::symbol(ctx, &text)));
                     } else {
-                        ctx.error_not_boxing(&Error::BadVariable {
-                            attr: name.to_string(),
-                            text,
-                        });
+                        bad.push(text);
                         out.push(None);
                     }
                 }
@@ -384,6 +383,12 @@ fn variables_reading(
                 }));
             }
         }
+    }
+    if !bad.is_empty() {
+        ctx.error_not_boxing(&Error::BadVariable {
+            attr: name.to_string(),
+            text: bad.join("`, `"),
+        });
     }
     Ok(out)
 }

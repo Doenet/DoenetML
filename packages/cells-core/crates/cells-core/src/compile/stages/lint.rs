@@ -25,6 +25,20 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         .parse_errors()
         .iter()
         .filter(|e| !in_source.contains(&e.node))
+        // An attribute written twice on a tag that is no component type:
+        // that tag's error is the one diagnostic (#5253), as the JS core
+        // drops the parser's warning there.
+        .filter(|e| {
+            e.code.as_deref() != Some("doenet-w0201")
+                || e.args
+                    .iter()
+                    .find(|(k, _)| k == "componentType")
+                    .is_none_or(|(_, tag)| {
+                        ComponentType::ALL
+                            .iter()
+                            .any(|k| k.def().tags.iter().any(|t| t.eq_ignore_ascii_case(tag)))
+                    })
+        })
         .map(Diagnostic::parse);
     let shown = shown_as_source(dast);
     let labeled = labeled_for(dast);

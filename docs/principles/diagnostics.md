@@ -6159,12 +6159,6 @@ name: an attribute written twice on an unknown tag gives only the unknown tag's 
 doenetML: |
     <bogus a="1" a="2"/><p>b</p>
 expect: { shows: "⟦⟧ b", diagnostics: [{ level: error, marks: '<bogus a="1" a="2"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "a warning at the second attribute too"
-        fails:
-            - 'after the load: unexpected warning doenet-w0201 at "a=\"2\""'
 ```
 
 ```yaml case

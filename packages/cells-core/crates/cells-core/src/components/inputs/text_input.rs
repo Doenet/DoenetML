@@ -455,6 +455,23 @@ fn size_of_reference(
     if name == "height" && !expanded {
         height_ignored(ctx);
     }
+    // One the DoenetML fixes through its references (`width="$neg px"` of
+    // a number written as -20) that is no size: a warning at it, and the
+    // default is used (DIAGNOSTICS-2.2, #5253).
+    if let Some(fixed) = ctx.attr_fixed_text(name)
+        && read_size(&fixed).is_none()
+    {
+        let error = Error::BadSize {
+            attr: name.into(),
+            text: fixed.trim().into(),
+        };
+        ctx.warn_at_attribute(
+            name,
+            "cells-bad-size",
+            &error.to_string(),
+            &[("attribute", name.into()), ("value", fixed.trim().into())],
+        );
+    }
     let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
     let text = wiring.hidden_wire(text);
     let default = ctx.intern(default_size(name, expanded));

@@ -968,11 +968,6 @@ expectedFailures:
             - 'after the load: no warning at "width=\"$neg px\""'
             - 'after the load: no error at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
-    cells:
-        ref: "#5253"
-        reason: "no warning for the size from a reference"
-        fails:
-            - 'after the load: no warning at "width=\"$neg px\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default

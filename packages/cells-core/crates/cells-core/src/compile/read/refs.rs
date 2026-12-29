@@ -2834,6 +2834,48 @@ impl<'a> SourceReader<'a> {
         None
     }
 
+    /// The text `nodes`, written in the scope of element `scope` of template
+    /// `t`, hold for good: text, and references each to an element that is
+    /// no input and writes literal text alone, no attribute but its name
+    /// (`width="$neg px"` of `<number name="neg">-20</number>`). None where
+    /// any piece is not fixed so.
+    pub(in crate::compile) fn fixed_text(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Option<String> {
+        let d = self.dast;
+        let mut out = String::new();
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => out.push_str(d.str(n)),
+                NodeKind::Macro if !d.macro_has_index(n) => {
+                    let &[name] = d.macro_path(n) else {
+                        return None;
+                    };
+                    let (hops, e) = self.lookup_in_doc(t, scope, name, 0, n).ok().flatten()?;
+                    let el = self.elem(self.template_up(t, hops), e);
+                    if el.node == NodeId::NONE
+                        || el.extend.is_some()
+                        || el.component_type.is_input()
+                        || d.attrs(el.node).any(|a| d.attr_name(a) != "name")
+                    {
+                        return None;
+                    }
+                    for &c in d.children(el.node) {
+                        if d.kind(c) != NodeKind::Text {
+                            return None;
+                        }
+                        out.push_str(d.str(c).trim());
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(out)
+    }
+
     /// What element `y` of template `t` is a copy of, by its `extend`, or
     /// `y` itself where it is no copy.
     fn copy_source(&self, ar: &Arenas, t: TemplateId, y: ElemId) -> Option<(TemplateId, ElemId)> {

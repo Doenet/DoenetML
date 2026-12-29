@@ -2852,14 +2852,6 @@ name: an index into the value of a vector written with displacement or a point i
 doenetML: |
     <graph><vector name="v" displacement="(3,4)"/><vector name="w" tail="(1,1)" head="(3,4)"/><point name="P">(5,6)</point></graph><p name="p">$v.value[2] $w.value[2] $P.value[2]</p>
 expect: { showsOf: [{ name: p, shows: "4 3 6" }] }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "a vector has no property value"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$v.value[2]"'
-            - 'after the load: unexpected error doenet-e0106 at "$w.value[2]"'
 ```
 
 ```yaml case
