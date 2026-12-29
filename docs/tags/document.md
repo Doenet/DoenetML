@@ -45,7 +45,8 @@ language tag; for a document with no `lang`, or a blank one, it is the language 
 around it, and for the outermost one the language the page gives, or English. A regional tag is
 served by its language where it has no words of its own (`es-MX` by Spanish). `$d.locale` is the
 language, its tag in the usual case (`es-MX` for `lang="ES-mx"`). What the author writes stays as
-written, a label that is the English default too.
+written, a label that is the English default too. A few words are the same in every language, and the
+tag's spec says so: a boolean where it is shown (boolean.text), an atom's `groupName` (atom.properties).
 
 ```yaml case
 name: a document's language is its lang, else the page's

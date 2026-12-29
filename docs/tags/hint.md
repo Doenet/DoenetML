@@ -20,8 +20,8 @@ its heading.
 
 ### hint.open: a hint starts closed, headed by its title, and opens and closes when the reader clicks it
 
-**Statement.** A `<hint>` is drawn closed, with its title as its heading, or "Hint" when it has
-none, its content not shown. A reader's click opens it and shows its content; another click closes
+**Statement.** A `<hint>` is drawn closed, with its title as its heading, or "Hint", in the
+document's language (document.language), when it has none, its content not shown. A reader's click opens it and shows its content; another click closes
 it. Each hint opens and closes on its own. A reload keeps it open or closed as the reader left it
 (SAVING-2.1). `$h.open` is whether it is
 open, and `$h.title` its title: "Hint" for a hint with none.

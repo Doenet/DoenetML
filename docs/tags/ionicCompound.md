@@ -119,8 +119,8 @@ steps:
 ### ionicCompound.two-ions: other than one cation and one anion make no compound
 
 **Statement.** An `<ionicCompound>` of other than two ions, or of two that aren't one of positive
-charge and one of negative, is no compound: it shows `[Invalid Ionic Compound]`, its `text` and
-`latex` say the same, and its `math` is a blank. As written, that is a warning at the tag
+charge and one of negative, is no compound: it shows `[Invalid Ionic Compound]`, in the document's
+language (document.language), its `text` and `latex` say the same, and its `math` is a blank. As written, that is a warning at the tag
 (DIAGNOSTICS-2.1); where a charge can change, there is an info at the tag at load, and it stays
 (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). An ion that names no element is no ion (ion.no-element), so
 there is no compound with one either; where it is an error, that error is the one diagnostic

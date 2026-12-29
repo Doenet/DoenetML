@@ -835,7 +835,7 @@ describe("Spec-file cases", () => {
                 steps: [{ do: "turnPage", name: "c", to, expect: {} }],
             });
         expect(problems(2)).eqls([]);
-        for (const to of [undefined, "2", 1.5, null]) {
+        for (const to of [undefined, "2", 1.5, null, 0, -1]) {
             expect(problems(to)).eqls([
                 "step 1 (turnPage): to is not a page's number",
             ]);

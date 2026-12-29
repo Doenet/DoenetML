@@ -50,7 +50,8 @@ steps:
 ### paginator.set-page: the `setPage` action turns to a page by its number
 
 **Statement.** `setPage`, which a `<callAction>` runs with a `number` and the controls run, turns to the page of that
-number, held to the pages there are; a number that isn't whole, or no number, changes nothing.
+number, held to the pages there are; a number that isn't whole, or no number, changes nothing. It
+turns the page in a read-only document too (INHERITANCE-1.4).
 
 ```yaml case
 name: setPage goes to the page numbered, to the last or the first past an end, and nowhere for what is no whole number

@@ -5,8 +5,8 @@ periodic table, and what it is when nothing names an element. This is a tag spec
 ([README](README.md)): each statement has an id from what it says, `atom.element`, and under it the
 cases that check it, run on the JavaScript core and the cells core. What a list or a sort does
 with atoms is stated by the principles (LISTS-1.8, LISTS-2.5), and an atom with a charge is an
-[`<ion>`](ion.md). Its words are in the document's language
-(document.language).
+[`<ion>`](ion.md). Its `name`, and what it shows with no element, are in
+the document's language (document.language).
 
 A result reads as the principle cases do: `shows` is what the document shows, an atom its symbol as
 upright text, `\text{Cl}`; a reference check is a reference's exact `value`.
@@ -143,7 +143,7 @@ tag without an attribute it can't work without is (DIAGNOSTICS-2.1), and one who
 `atomicNumber`, as written, names no element (`symbol="Xx"`, `atomicNumber="0"`) is an error at the
 attribute (DIAGNOSTICS-2.8). Where the value can change, there is an info at the attribute at load
 (DIAGNOSTICS-2.9); while it names no element the atom shows `[Invalid Chemical Symbol]`, its `text`
-and `latex` say the same, and its other properties are blanks (VALUES-1.2), as is a math or a text
+and `latex` say the same, in the document's language (document.language), and its other properties are blanks (VALUES-1.2), as is a math or a text
 made from it.
 
 ```yaml case

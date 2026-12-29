@@ -236,10 +236,17 @@ expect:
 ### section.as-list: `asList` lays a section's sections out as a list
 
 **Statement.** A section with `asList` shows the sections in it as the items of a list, with its
-`<introduction>` and its `<conclusion>`. In a `<problems>`, which is such a
-section, a paragraph written beside the problems isn't drawn, with a warning at it (DIAGNOSTICS-2.1); nor is one on a `<page>` there (page.transparent). It is the
-section's own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no
-warning.
+`<introduction>` and its `<conclusion>`. In a `<problems>`, which is such a section, a paragraph
+written beside the problems isn't drawn, with a warning at it (DIAGNOSTICS-2.1); nor is one on a
+`<page>` there (page.transparent, whose cases check both). What becomes of other content beside the
+problems, or of a paragraph in another section with `asList`, isn't stated. `asList` is the section's
+own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no warning.
+
+```yaml case
+name: a list of problems shows its introduction and its conclusion
+doenetML: <problems><introduction><p>i</p></introduction><problem><p>a</p></problem><conclusion><p>c</p></conclusion></problems>
+expect: { shows: i a c }
+```
 
 ```yaml case
 name: asList on a section is no deprecated attribute

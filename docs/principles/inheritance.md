@@ -1492,7 +1492,8 @@ A document a host shows read-only (the `readOnly` flag) takes no change from the
 and button is as if disabled. A reader can still open and close a hint, a solution, an aside, a proof
 and a collapsible section, and an action that does only that, such as a `<callAction>` whose `revealHint` a hint's opening triggers, still
 acts. A reader can also turn a `<paginator>`'s pages, with its controls or by an action that runs its
-`setPage`: it changes what the reader sees, not their work. Every other change is refused, whether a reader makes it or an action would.
+`setPage`: it changes what the reader sees, not their work. Every other change is refused, whether a
+reader makes it or an action would.
 
 `disabled` is an attribute only of what a reader works with, and of what holds it:
 - inputs; buttons and actions (`<updateValue>`, `<callAction>`, `<triggerSet>`, …); answers;
@@ -3990,9 +3991,8 @@ written in. A hex code says nothing to a reader; the nearest color word does.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-1.11, INHERITANCE-1.13.
 
-**Status.** Known violations: #4027 (the case runner's JavaScript core doesn't load the words of the
-language a document declares, so they stay English there), #2983 (the cells core has no style
-description properties).
+**Status.** Known violation: #2983 (the cells core makes the descriptions in English, whatever the
+document's language).
 
 **Cases.**
 

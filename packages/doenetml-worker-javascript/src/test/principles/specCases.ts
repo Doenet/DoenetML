@@ -468,7 +468,10 @@ export function caseProblems(c: any): string[] {
         if (step?.do === "navigate") {
             problems.push(...navigateProblems(step, i));
         }
-        if (step?.do === "turnPage" && !Number.isInteger(step.to)) {
+        if (
+            step?.do === "turnPage" &&
+            !(Number.isInteger(step.to) && step.to >= 1)
+        ) {
             problems.push(
                 `step ${i + 1} (turnPage): to is not a page's number`,
             );
