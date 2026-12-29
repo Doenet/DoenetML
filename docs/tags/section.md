@@ -235,7 +235,9 @@ expect:
 
 ### section.as-list: `asList` lays a section's sections out as a list
 
-**Statement.** A section with `asList` shows the sections in it as the items of a list. It is the
+**Statement.** A section with `asList` shows the sections in it as the items of a list, with its
+`<introduction>` and its `<conclusion>`. A paragraph written beside them isn't drawn, with a warning at
+it (DIAGNOSTICS-2.1); nor is one on a `<page>` there (page.transparent). It is the
 section's own attribute, not the one `displayWithCommas` replaced (LISTS-1.1), and gives no
 warning.
 
