@@ -541,14 +541,10 @@ expectedFailures:
         fails:
             - 'no info at "<subsetOfReals name=\"b\">($m,5)</subsetOfReals>"'
     cells:
-        ref: "#5493, #5543"
-        reason: "the change is refused, with an info at the button once it is clicked, and no info at load where a reader could cause it"
+        ref: "#5543"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<subsetOfReals name=\"b\">($m,5)</subsetOfReals>"'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (reload): p shows'
 ```
 
 ```yaml case
@@ -558,12 +554,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(0,1)" }], diagnostics: [] }
 steps:
     - { do: typeMath, name: i, value: "(4,5)", expect: { showsOf: [{ name: p, shows: "(4,5)" }], diagnostics: [] } }
-expectedFailures:
-    cells:
-        ref: "#5493"
-        reason: "the change is refused"
-        fails:
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -587,15 +577,6 @@ expectedFailures:
             - "after step 1 (typeMath): i shows"
             - "after step 3 (typeMath): p shows"
             - "after step 3 (typeMath): j shows"
-    cells:
-        ref: "#5493"
-        reason: "the change is refused"
-        fails:
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): j shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 5 (reload): p shows"
 ```
 
 ```yaml case

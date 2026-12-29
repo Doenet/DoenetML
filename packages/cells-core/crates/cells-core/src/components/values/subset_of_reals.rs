@@ -79,6 +79,9 @@ component! {
         createIntervals: On,
         assumptions: Math,
     }
+    // A subset written with no reference: what a change wrote to it, and
+    // whether one did (#5493).
+    params { WRITTEN, ENTERED }
     children: Math,
     planner: Plan(plan),
 }
@@ -89,12 +92,25 @@ fn settled_type(_: &[Token]) -> ComponentType {
 }
 
 /// Its wiring over math `id` and the variable `variable`, written as
-/// inequalities or not.
-fn wiring_of(id: ExprId, variable: Source, inequalities: bool) -> ElemWiring {
+/// inequalities or not; `held` when it is written with no reference.
+fn wiring_of(id: ExprId, variable: Source, inequalities: bool, held: bool) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::SubsetOfReals);
     // The math as written: its pairs are read as intervals by the subset
-    // operator, so one reference is an alias a write reaches.
-    let raw = wiring.hidden(Source::sym_expr(id, Post::None));
+    // operator, so one reference is an alias a write reaches, and a
+    // change solves for the references in it. One with none is as written
+    // until a change is written to it, then that, saved (#5493).
+    let written = Source::sym_expr(id, Post::None);
+    let raw = if held {
+        let entered = wiring.hidden_wire(Wire::given(GivenId::Param(param::ENTERED), 0.0));
+        let written = wiring.hidden(written);
+        let changed = wiring.hidden_wire(Wire::given_math(GivenId::Param(param::WRITTEN), None));
+        wiring.hidden(Source::vector(
+            crate::program::VecOp::Follow,
+            vec![entered, written, changed],
+        ))
+    } else {
+        wiring.hidden(written)
+    };
     let at = Props::PORTS;
     let part = |part: SubsetPart| -> Wire {
         Source::computed(
@@ -156,7 +172,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             false
         }
     };
-    let mut wiring = wiring_of(id, variable, inequalities);
+    // Written as text alone, with no reference or element in it.
+    let held = attrs
+        .children
+        .as_deref()
+        .is_none_or(|nodes| ctx.literal_text(nodes).is_some());
+    let mut wiring = wiring_of(id, variable, inequalities, held);
     crate::components::values::math::told_simplify(ctx, attrs.simplify.as_deref());
     let assumptions = attrs.assumptions.as_deref();
     let (_, prop) =
