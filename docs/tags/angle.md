@@ -307,8 +307,9 @@ measure may be anything up to a full turn. The angle drawn is the one measured; 
 `always`, which of the two is drawn when each is half a turn isn't stated. `chooseReflexAngle`
 is a keyword, in any case (ATTRIBUTES-1.1), and may come from a reference, which the angle follows
 (ATTRIBUTES-1.2). A measure written, in `radians`, `degrees` or content, is kept as it is, and
-`chooseReflexAngle` changes nothing: `radians="3pi/2"` is three quarters of a turn, and a negative
-measure stays negative. How the arc of a negative measure is drawn isn't stated.
+`chooseReflexAngle` does nothing, with a warning at it (DIAGNOSTICS-2.8): `radians="3pi/2"` is three
+quarters of a turn, and a negative measure stays negative. How the arc of a negative measure is drawn
+isn't stated.
 
 ```yaml case
 name: the angle that is at most half a turn by default, the reflex one with always, and the one counterclockwise with allowed
@@ -418,7 +419,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a measure written is kept, more than half a turn or negative, whatever chooseReflexAngle is
+name: a measure written is kept, more than half a turn or negative, and chooseReflexAngle beside one does nothing, with a warning
 doenetML: |
     <graph>
       <angle name="a" radians="3pi/2"/>
@@ -436,6 +437,19 @@ expect:
         - { ref: $d.degrees, value: 60 }
         - { ref: $b.radians, value: -pi/2 }
         - { ref: $c.degrees, value: 450 }
+    diagnostics:
+        - { level: warning, marks: 'chooseReflexAngle="always"' }
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "ignored with no diagnostic"
+        fails:
+            - 'after the load: no warning at "chooseReflexAngle=\"always\""'
+    cells:
+        ref: "#4071"
+        reason: "ignored with no diagnostic"
+        fails:
+            - 'after the load: no warning at "chooseReflexAngle=\"always\""'
 ```
 
 ### angle.between-lines: two lines give an angle, where they meet
@@ -1088,7 +1102,7 @@ expect:
 ```yaml case
 name: the settings as written, and no property for its vertex or its points
 doenetML: |
-    <setup><angle name="a" degrees="60" radius="2" chooseReflexAngle="Allowed" inDegrees emphasizeRightAngle="false"/></setup>
+    <setup><angle name="a" through="(1,0) (0,0) (0,1)" radius="2" chooseReflexAngle="Allowed" inDegrees emphasizeRightAngle="false"/></setup>
     <p>$a.vertex</p><p>$a.points</p>
 expect:
     shows: ⟦⟧ ⟦⟧
