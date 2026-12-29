@@ -520,7 +520,8 @@ impl Planning<'_> {
     /// ([`Self::seed_from_source`]; COPIES-1.3, #4433).
     pub(super) fn seed_rebuilt_iterations(&mut self) {
         let mut seeded: Vec<_> = self.clones.seeded.iter().map(|(&at, &p)| (at, p)).collect();
-        seeded.sort_unstable_by_key(|&((t, e), _)| (t.index(), e.index()));
+        use crate::order::InOrder as _;
+        seeded.order_by_key(|&((t, e), _)| (t.index(), e.index()));
         for ((t, e), p) in seeded {
             if self.tables[t.index()].is_box(e) {
                 continue;
