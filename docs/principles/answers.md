@@ -2082,6 +2082,8 @@ rule composes: a container holding only empty containers is empty itself.
   isn't one of the parts of the container around it, nor one of the document's items: the rest is
   scored as if it weren't written. An answer that still works beside an error in it (DIAGNOSTICS-2.5)
   counts as any answer does.
+- **An answer inside a `<solution>` is left out of the document's credit,** opened or not: it is part
+  of what the author shows, not of what is asked.
 - **A section with nothing to score is complete,** its title in the completed color, unless it
   has `colorCorrectness="false"`, which turns off its title's completion color as it turns off
   the correctness colors of the answers in it.
@@ -2387,6 +2389,32 @@ expectedFailures:
         reason: "the document's credit is 1 at the load, before the answer that isn't broken is submitted"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: an answer inside a solution is left out of the document's credit
+doenetML: |
+    <document name="d"><answer name="a"><mathInput name="ma"/><award>1</award></answer><solution name="s"><answer name="b"><mathInput name="mb"/><award>2</award></answer></solution><p name="p">$d.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: ma, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: open, name: s, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#5236"
+        reason: "the answer in the solution counts in the credit once the solution is opened"
+        fails:
+            - "after step 3 (open): p shows"
+            - "after step 4 (submit): p shows"
+    cells:
+        ref: "#5236"
+        reason: "the answer in the solution counts in the credit"
+        fails:
+            - "after step 2 (submit): p shows"
+            - "after step 3 (open): p shows"
+            - "after step 4 (submit): p shows"
 ```
 
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set

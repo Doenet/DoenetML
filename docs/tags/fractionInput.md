@@ -70,7 +70,8 @@ its numerator box and its denominator in its denominator box, with a minus sign 
 (`-4/5` is `-4` over `5`). A math that isn't a fraction goes into the numerator, over a
 denominator of `1`. It follows the math as it changes. A change to `$fi.numerator` or
 `$fi.denominator`, as a reader's entry in that box is, changes the fraction and goes back to the
-math it is bound to (PROPERTIES-1.2, INTERACTION-1.2).
+math it is bound to (PROPERTIES-1.2, INTERACTION-1.2). In one bound to a math that isn't a fraction, it
+makes the math that fraction: bound to `5`, a numerator changed to 6 makes it `6/1`.
 
 ```yaml case
 name: a bound fraction is split into the boxes, a sign kept in the numerator and anything else over 1
@@ -103,6 +104,23 @@ expect: { showsOf: [{ name: p, shows: "\\frac{2}{3}|\\frac{2}{3}" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "\\frac{2}{5}|\\frac{2}{5}" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "\\frac{2}{5}|\\frac{2}{5}" }] } }
+```
+
+```yaml case
+name: a change to the numerator of a fraction input bound to a math that isn't a fraction makes the math that numerator over 1
+doenetML: |
+    <math name="five">5</math><fractionInput name="g">$five</fractionInput>
+    <updateValue name="u" target="$g.numerator" newValue="6"/><p name="p">$five $g.numerator $g.denominator</p>
+expect: { showsOf: [{ name: p, shows: "5 5 1" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: '\frac{6}{1} 6 1' }] } }
+expectedFailures:
+    cells:
+        ref: "#5246"
+        reason: "the change is refused, with an info"
+        fails:
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$g.numerator\" newValue=\"6\"/>"'
 ```
 
 ## Properties
@@ -300,10 +318,6 @@ expectedFailures:
 
 - **Typing into a box**, its `immediateValue` before the entry and `valueChanged` after it: not
   checked; no step types into a fraction input's box (`a step for <fractionInput>`).
-- **A change to a box of a fraction input bound to a math that isn't a fraction**: not stated.
-  With `<math name="five">5</math><fractionInput name="g">$five</fractionInput>`, setting
-  `$g.numerator` to `6` makes `five` `6/1` on the JavaScript core; the cells core takes no change,
-  with an info that the `<updateValue>` changes nothing.
 - **The boxes' colors with `colorInputsSeparately`**: not checked; `renders` doesn't describe a
   box's correctness (`a renders field`).
 - **How wide a box is drawn with `minComponentWidth`**: not checked; `renders` doesn't describe a box

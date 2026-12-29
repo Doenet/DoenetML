@@ -44,8 +44,9 @@ A response that is no premise's correct response is a distractor, and so is one 
 no premise. A premise with no correct response, written outside every match, in a `<match>` with no
 response, or whose only correct response is hidden, is a distractor premise: it is right when it is
 left unmatched. A hidden premise or response takes no part: it isn't shown, and isn't matched or
-graded. `$m.numPremises` and `$m.numResponses` count the premises and the responses written;
-whether a hidden one is counted is an open item.
+graded. `$m.numPremises` and
+`$m.numResponses` count the premises and the responses written, a hidden one too, as a list counts a
+hidden entry (LISTS-1.5).
 
 ```yaml case
 name: the premises and responses of matches and loose ones are counted
@@ -59,6 +60,15 @@ doenetML: |
     </matching>
     <p name="p">$m.numPremises $m.numResponses</p>
 expect: { showsOf: [{ name: p, shows: "4 3" }] }
+```
+
+```yaml case
+name: numPremises and numResponses count hidden items
+principle: LISTS-1.5
+doenetML: |
+    <matching name="m"><label>a</label><match><premise>p</premise><response>r</response></match><match><premise hide>q</premise><response hide>s</response></match></matching>
+    <p name="p">$m.numPremises $m.numResponses</p>
+expect: { showsOf: [{ name: p, shows: "2 2" }] }
 ```
 
 ## The order
@@ -118,7 +128,8 @@ earns its share when it is left unmatched, once anything is matched: a submissio
 matched earns no credit, even when some premises are distractors (ANSWERS-1.9). With
 `matchPartial="false"`, the credit is 1 when every premise is right, and 0 otherwise; `matchPartial`
 is true unless written. The credit is that of the last submission (ANSWERS-1.1), and a reload keeps
-it (SAVING-2.1). In a container with section-wide check work, the matching is one of the answers
+it (SAVING-2.1). A submission of a `fixed` matching is refused. In a container with section-wide
+check work, the matching is one of the answers
 its button submits, weighted by its `weight`.
 
 ```yaml case
@@ -138,6 +149,19 @@ expect: { showsOf: [{ name: p, shows: "0 0 false|0" }] }
 steps:
     - { do: submit, name: s, expect: { showsOf: [{ name: p, shows: "0 1 true|0.333" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "0 1 true|0.333" }] } }
+```
+
+```yaml case
+name: a submission of a fixed matching is refused
+principle: INHERITANCE-1.1
+doenetML: |
+    <matching name="m" fixed><label>a</label><match><premise>p</premise><response>r</response></match></matching>
+    <matching name="free"><label>a</label><match><premise>p</premise><response>r</response></match></matching>
+    <p name="p">$m.numSubmissions $free.numSubmissions</p>
+expect: { showsOf: [{ name: p, shows: "0 0" }] }
+steps:
+    - { do: submit, name: m, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
+    - { do: submit, name: free, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
 ```
 
 ### matching.feedback: with `showItemFeedback`, a matched premise that isn't right is marked after a check
@@ -169,8 +193,8 @@ matches (`a step for <matching>`).
 
 **Statement.** Beside `numPremises` and `numResponses` (matching.key), `premiseOrder` and
 `responseOrder` (matching.order), and `currentResponses` and `submittedResponses`
-(matching.reader, matching.saving), a matching has `creditAchieved`, `numSubmissions` and
-`responseHasBeenSubmitted`, as an answer does. `premisesLabel` and `responsesLabel` are the headings
+(matching.reader, matching.saving), a matching has `creditAchieved`, `numSubmissions`,
+`numSubmittedResponses` and `responseHasBeenSubmitted`, as an answer does. `premisesLabel` and `responsesLabel` are the headings
 of the two columns, `Items` and `Matches` unless written. `matchPartial` is `true` unless written,
 and `allowMultipleMatches` and `showItemFeedback` `false`. `label` is its `<label>`.
 
@@ -202,19 +226,34 @@ expectedFailures:
             - "after the load: p shows"
 ```
 
+```yaml case
+name: numSubmittedResponses is 0 before a submission, and then a response for each premise
+doenetML: |
+    <matching name="m"><label>a</label><match><premise>p</premise><response>r</response></match></matching><p name="p">$m.numSubmittedResponses</p>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: submit, name: m, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    cells:
+        ref: "#5245"
+        reason: "no property numSubmittedResponses"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (submit): p shows"
+            - 'unexpected error doenet-e0106 at "$m.numSubmittedResponses"'
+```
+
 ## Warnings
 
-### matching.diagnostics: a matching with nothing to match, and a key that can't be honored as written, are warnings
+### matching.diagnostics: a matching with nothing to match, and a key part of which is ignored, are warnings; a `matches` that names no response is an error
 
-**Statement.** Each of these is a warning (DIAGNOSTICS-2.1), at the text that causes it
-(DIAGNOSTICS-2.4):
+**Statement.** A premise whose `matches` names something that is no response of its matching is an
+error at `matches` (DIAGNOSTICS-2.8): that reference is ignored. Each of these is a warning
+(DIAGNOSTICS-2.1), at the text that causes it (DIAGNOSTICS-2.4):
 
 - a matching with no premise, or with no response, at the matching;
-- a premise whose `matches` names something that is no response of its matching, at the premise
-  or its `matches` attribute, never the whole matching: that reference is ignored;
-- a premise with more than one correct response in a matching without `allowMultipleMatches`, at
-  the premise or its `matches` attribute, never the whole matching: only its first correct response
-  is kept;
+- a `matches` that names several responses in a matching without `allowMultipleMatches`, at
+  `matches`: only the first is kept, and the others are ignored;
 - a `<match>` with more than one response, at the match: the first is the match for its premises,
   and the rest are distractors;
 - a `<match>` inside another `<match>`, at the inner one: its premises and response go together,
@@ -250,23 +289,57 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0231 at "<matching><label>a</label>'
 ```
 
+```yaml case
+name: a premise's matches naming something that is no response of its matching is an error at it, and several responses without allowMultipleMatches a warning
+doenetML: |
+    <math name="x">x</math>
+    <matching name="m"><label>a</label><premise matches="$x">p</premise><premise matches="$r1 $r2">q</premise><response name="r1">r</response><response name="r2">s</response></matching>
+    <matching allowMultipleMatches><label>b</label><premise matches="$q1 $q2">q</premise><response name="q1">r</response><response name="q2">s</response></matching>
+expect: { diagnostics: [{ level: error, marks: 'matches="$x"' }, { level: warning, marks: 'matches="$r1 $r2"' }] }
+expectedFailures:
+    js:
+        ref: "#5234, #5243"
+        reason: "each is a warning, at the premise"
+        fails:
+            - 'after the load: no error at "matches=\"$x\""'
+            - 'after the load: no warning at "matches=\"$r1 $r2\""'
+            - 'after the load: unexpected warning doenet-w0229 at "<premise matches=\"$x\">p</premise>"'
+            - 'after the load: unexpected warning doenet-w0230 at "<premise matches=\"$r1 $r2\">q</premise>"'
+    cells:
+        ref: "#4909, #5234"
+        reason: "each is a warning, at the whole matching"
+        fails:
+            - 'after the load: no error at "matches=\"$x\""'
+            - 'after the load: no warning at "matches=\"$r1 $r2\""'
+            - 'after the load: unexpected warning doenet-w0229 at "<matching name=\"m\"><label>a</label><premise matches=\"$x\">p</premise><premise matches=\"$r1 $r2\">q</premise><response name=\"r1\">r</response><response name=\"r2\">s</response></matching>"'
+            - 'after the load: unexpected warning doenet-w0230 at "<matching name=\"m\"><label>a</label><premise matches=\"$x\">p</premise><premise matches=\"$r1 $r2\">q</premise><response name=\"r1\">r</response><response name=\"r2\">s</response></matching>"'
+```
+
+## References to it
+
+### matching.reference: a bare reference to a matching is the matching again
+
+**Statement.** `$m` shows the matching again, linked to the one it names, as a reference to any
+component that isn't read as a value does (REFERENCES-1.3): what the reader does in one is done in the
+other. The same holds of a `<cardSort>` and a `<parsons>`. What each draws isn't read by `shows` alike
+on the two cores, so the case checks that there is no diagnostic.
+
+```yaml case
+name: a bare reference to a matching, a card sort or a Parsons problem is the widget again, with no diagnostic
+principle: REFERENCES-1.3
+doenetML: |
+    <matching name="m"><label>a</label><match><premise>p</premise><response>r</response></match></matching>
+    <cardSort name="c"><label>b</label><pile><card>p</card><card>q</card></pile></cardSort>
+    <parsons name="q"><label>c</label><block>d</block><block>e</block></parsons>
+    <section name="s">$m $c $q</section>
+expect: { diagnostics: [] }
+```
+
 ## Open items
 
-- **Where a warning about a premise's `matches` is marked**: not stated beyond the premise or its
-  `matches` attribute, never the whole matching. Either is the text that causes it
-  (DIAGNOSTICS-2.4). The JavaScript core marks the premise, the cells core the whole matching
-  (#4909), so no case checks these two warnings.
-- **A bare reference to a matching, `$m`**: not stated. The JavaScript core shows its children, the
-  cells core an error.
 - **Every premise hidden**: not stated. The JavaScript core warns (`w0241`), the cells core doesn't.
   A diagnostic that depends on a value (`hide` may be one) would be an info at load
   (DIAGNOSTICS-2.9).
-- **`numPremises` and `numResponses` with a hidden item**: not stated. Both cores count a hidden
-  premise, though it takes no part; the statement doesn't say whether it should be counted.
-- **A submission of a `fixed` matching**: not stated. Both cores record none: in a section with
-  section-wide check work, its `numSubmissions` stays `0` and it earns the section nothing. No
-  principle says whether a fixed answer is submitted.
-- **`numSubmittedResponses`**: not stated. The JavaScript core has it, the cells core doesn't.
 - **What `shows` reads of the matching itself**: not stated. The JavaScript core reads its label and
   its items in the order written, the cells core its premises in the order shown, then its
   responses, without the label.

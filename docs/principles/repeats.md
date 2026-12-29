@@ -16,7 +16,8 @@ code is today's (DIAGNOSTICS' Tier 3 note).
 
 **Rule.** What is written inside a repeat is shown once for each item of its `for` (or each
 number of a `<repeatForSequence>`), in order. In the k-th iteration, `$v`, the repeat's
-`valueName`, is item k, and `$i`, its `indexName`, is k. Any other reference written inside keeps
+`valueName`, is item k, and `$i`, its `indexName`, is k. Spaces at the ends of a `valueName` or an
+`indexName` are ignored. Any other reference written inside keeps
 the meaning it has where it is written. That holds for references inside the items the repeat
 goes over, too: when an item holds a reference with the same name as the `valueName`, the
 reference keeps its own meaning, and the repeat doesn't take it over. So a copy of an item
@@ -258,6 +259,19 @@ doenetML: |
     <setup><list name="l" type="number">10 20 30</list><list name="m">a b c</list><list name="o" type="number">3 1 2</list></setup>
     <p name="p"><repeatForSequence from="1" to="3" indexName="i"><number>$l[$o[$i]]</number></repeatForSequence></p><p name="q"><repeatForSequence from="1" to="3" indexName="i"><math>$m[$i] + $l[$i]</math></repeatForSequence></p>
 expect: { showsOf: [{ name: p, shows: "30, 10, 20" }, { name: q, shows: "a+10, b+20, c+30" }] }
+```
+
+```yaml case
+name: spaces at the ends of a valueName are ignored
+doenetML: <p><repeat for="1 2" valueName=" v "><math>$v</math></repeat></p>
+expect: { shows: "1, 2" }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "the spaces are kept, so $v names nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0104 at "$v"'
 ```
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it

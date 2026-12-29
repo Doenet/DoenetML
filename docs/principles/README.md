@@ -306,7 +306,7 @@ tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKI
 
 **Accessibility**
 
-18. A graph, an image, a video, a chart, an input, a `<matching>` or a `<cardSort>` with no short
+18. A graph, an image, a video, a chart, an input, a `<matching>`, a `<cardSort>` or a `<parsons>` with no short
     description and no label, and not `decorative`, gets an accessibility diagnostic of level 1: a
     reader using a screen reader would meet it with no name. It is decided at load, from what is
     written: one hidden for now is reported too, a label that is a reference blank at load counts

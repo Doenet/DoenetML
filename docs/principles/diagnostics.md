@@ -820,8 +820,8 @@ expectedFailures:
 
 **Rule.** A `<graph>`, an `<image>`, a `<video>`, a `<chart>` or an input (a `<textInput>`, a
 `<mathInput>`, a `<booleanInput>`, a `<choiceInput>`, a `<matrixInput>`, a `<fractionInput>`, a
-`<slider>`, or the input an `<answer>` makes), a `<matching>` or a `<cardSort>` (which a reader
-operates as an input) that has no short description and no label, and isn't `decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
+`<slider>`, or the input an `<answer>` makes), a `<matching>`, a `<cardSort>` or a `<parsons>`
+(which a reader operates as an input) that has no short description and no label, and isn't `decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
 using a screen reader would meet it with no name. A short description or a label with no text in it
 (empty or blank) is none. So is one that is a reference whose value is blank at load, and it stays
 none when the reader fills it in. A `<label
@@ -1383,6 +1383,19 @@ expect:
     accessibility:
         - { level: 1, marks: "<matching", code: doenet-a0003 }
         - { level: 1, marks: "<cardSort", code: doenet-a0003 }
+```
+
+```yaml case
+name: a Parsons problem with no label and no short description is reported
+doenetML: |
+    <parsons><block>o</block><block>q</block></parsons><parsons><label>a</label><block>o</block><block>q</block></parsons>
+expect: { accessibility: [{ level: 1, marks: "<parsons" }] }
+expectedFailures:
+    cells:
+        ref: "#5244"
+        reason: "no accessibility diagnostic"
+        fails:
+            - 'after the load: no accessibility level 1 at "<parsons"'
 ```
 
 ---
