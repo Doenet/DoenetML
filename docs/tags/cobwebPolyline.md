@@ -640,6 +640,7 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: INTERACTION-2.5
 name: with an attractThreshold of 0, only a vertex placed where it belongs is right
 doenetML: |
     <setup><function name="f">x/2</function></setup>

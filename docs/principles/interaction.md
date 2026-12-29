@@ -8630,13 +8630,13 @@ name: a shape reading a tuple whole and by its x moves rigidly by where its attr
 doenetML: |
     <p name="p"><math name="Ppl">(0,1)</math> <math name="Ppg">(0,1)</math> <math name="Prl">(0,1)</math> <math name="Prpg">(0,1)</math></p>
     <graph>
-      <point name="Apl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Apl">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
-      <point name="Apg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Apg">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
-      <point name="Arl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Arl">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
-      <point name="Arpg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Arpg">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
     </graph>
 expect:
@@ -8674,13 +8674,13 @@ name: a shape reading a tuple written in LaTeX whole and by its x moves rigidly 
 doenetML: |
     <p name="p"><math name="Ppl" format="latex">\left(0,1\right)</math> <math name="Ppg" format="latex">\left(0,1\right)</math> <math name="Prl" format="latex">\left(0,1\right)</math> <math name="Prpg" format="latex">\left(0,1\right)</math></p>
     <graph>
-      <point name="Apl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Apl">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
-      <point name="Apg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Apg">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
-      <point name="Arl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Arl">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
-      <point name="Arpg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Arpg">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
     </graph>
 expect:
@@ -8727,13 +8727,13 @@ name: a shape reading a tuple, one entry of it from another math, whole and by i
 doenetML: |
     <p name="p"><math name="bpl">1</math> <math name="Ppl">(0,$bpl)</math> <math name="bpg">1</math> <math name="Ppg">(0,$bpg)</math> <math name="brl">1</math> <math name="Prl">(0,$brl)</math> <math name="brpg">1</math> <math name="Prpg">(0,$brpg)</math></p>
     <graph>
-      <point name="Apl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Apl">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polyline name="pl" vertices="$Ppl ($Ppl.x+0.1,3) $Apl"/>
-      <point name="Apg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Apg">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polygon name="pg" vertices="$Ppg ($Ppg.x+0.1,3) $Apg"/>
-      <point name="Arl">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Arl">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polyline name="rl" rigid vertices="$Prl ($Prl.x+0.1,3) $Arl"/>
-      <point name="Arpg">(5,5)<attractTo><point>(5.4,5.3)</point></attractTo></point>
+      <point name="Arpg">(5,5)<attractTo threshold="0.45"><point>(5.4,5.3)</point></attractTo></point>
       <polygon name="rpg" rigid vertices="$Prpg ($Prpg.x+0.1,3) $Arpg"/>
     </graph>
 expect:
@@ -10005,9 +10005,14 @@ spacing attracts a point wherever it is.
 An error of floating-point arithmetic doesn't decide it: 3.2 is within 0.2 of 3, though the
 difference worked out is 0.2000000000000002.
 
-A negative threshold is a value the attribute can't use: written, an error at the attribute, read as
-not written (DIAGNOSTICS-2.8); from a value a reader can change, an info there at load, and it is read
-as not written while it is negative (DIAGNOSTICS-2.9).
+A point's constraints and attractions apply in the order written, so the distance of each is from
+where the one before put the point (point.constraints).
+
+A negative threshold is a value the attribute can't use, read as not written: written, it is an error
+at the attribute (DIAGNOSTICS-2.8); from a value nothing can change, a warning there (DIAGNOSTICS-2.2);
+from one a reader can change, an info there at load, and it is read as not written while the value is
+negative (DIAGNOSTICS-2.9). A negative one typed into an input bound to the threshold is refused, and
+the entry snaps back (INTERACTION-1.1).
 
 **Examples.**
 | Written | Result |
@@ -10025,8 +10030,8 @@ to be to line up with another's side; and a distance from a segment's middle to 
 **Why.** An author who writes `threshold="0.25"` means that 0.25 counts, and a point the reader puts
 exactly in place is in place. One rule for every tag is easier to rely on than one for each.
 
-**Related.** INTERACTION-2.3, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9, point.attraction,
-cobwebPolyline.attraction.
+**Related.** INTERACTION-1.1, INTERACTION-2.3, DIAGNOSTICS-2.2, DIAGNOSTICS-2.8, DIAGNOSTICS-2.9,
+point.constraints, point.attraction, cobwebPolyline.attraction.
 
 **Status.** Known violations: #5603 (both cores: a grid, angles and a sticky group don't attract at the
 threshold), #5568 (the JavaScript core: nor does a cobweb), #5604 (both cores: an error of
@@ -10097,6 +10102,20 @@ doenetML: |
     <p name="p">$A $A.constraintUsed | $B $B.constraintUsed | $C $C.constraintUsed | $D $D.constraintUsed | $E $E.constraintUsed | $F $F.constraintUsed | $H $H.constraintUsed</p>
 expect:
     showsOf: [{ name: p, shows: "(1,0) true | (1,0) true | (1,0.375) false | (1,0) true | (3,2) true | (3.38,2) false | (3,2) true" }]
+```
+
+```yaml case
+name: a point's attractions and constraints apply in the order written, each at a distance from where the one before put it
+doenetML: |
+    <graph><line name="a" through="(0,0) (1,0)"/><line name="b" through="(0,0.375) (1,0.375)"/><point name="G">(3,0)</point>
+      <point name="P">(1,0.25)<attractTo threshold="0.25">$a</attractTo><attractTo threshold="0.25">$b</attractTo></point>
+      <point name="Q">(1,0.25)<attractTo threshold="0.25">$b</attractTo><attractTo threshold="0.25">$a</attractTo></point>
+      <point name="R">(1,0.25)<attractTo threshold="0.25">$a</attractTo><attractTo threshold="0.375">$b</attractTo></point>
+      <point name="S">(3.25,2)<constrainTo>$a</constrainTo><attractTo threshold="0.25">$G</attractTo></point>
+    </graph>
+    <p name="p">$P $P.constraintUsed | $Q $Q.constraintUsed | $R $R.constraintUsed | $S $S.constraintUsed</p>
+expect:
+    showsOf: [{ name: p, shows: "(1,0) true | (1,0.375) true | (1,0.375) true | (3,0) true" }]
 ```
 
 ```yaml case
@@ -10508,25 +10527,6 @@ expectedFailures:
         reason: "it isn't attracted at exactly the threshold"
         fails:
             - "after step 3 (drag): p shows"
-```
-
-```yaml case
-name: a cobwebPolyline whose threshold is 0 attracts a vertex in place
-doenetML: |
-    <setup><function name="f">x/2</function></setup>
-    <graph><cobwebPolyline name="a" function="$f" initialPoint="(4,0)" numPoints="2" attractThreshold="0"/></graph>
-    <p name="p">$a.vertices $a.correctVertices</p>
-expect:
-    showsOf: [{ name: p, shows: "(4,0), (0,0) false" }]
-steps:
-    - { do: drag, name: a, part: 2, to: [4, 2.125], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2.13) false" }] } }
-    - { do: drag, name: a, part: 2, to: [4, 2], expect: { showsOf: [{ name: p, shows: "(4,0), (4,2) true" }] } }
-expectedFailures:
-    js:
-        ref: "#5568"
-        reason: "it isn't attracted at exactly the threshold"
-        fails:
-            - "after step 2 (drag): p shows"
 ```
 
 ```yaml case
@@ -11067,6 +11067,123 @@ expectedFailures:
         fails:
             - 'no info at "attractThreshold=\"$n\""'
             - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
+name: a negative threshold from a value nothing can change is read as not written, with a warning at it
+doenetML: |
+    <setup><number name="n" fixed>-0.25</number></setup>
+    <graph><line name="l" through="(0,0) (1,0)"/>
+      <point name="A">(1,0.375)<attractTo threshold="$n">$l</attractTo></point>
+      <point name="B">(1.125,2)<attractToGrid xThreshold="$n"/></point>
+    </graph>
+    <p name="p">$A $A.constraintUsed | $B $B.constraintUsed</p>
+expect:
+    showsOf: [{ name: p, shows: "(1,0) true | (1,2) true" }]
+    diagnostics:
+        - { level: warning, marks: 'threshold="$n"' }
+        - { level: warning, marks: 'xThreshold="$n"' }
+expectedFailures:
+    js:
+        ref: "#5605"
+        reason: "no warning, and the threshold isn't read as not written"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "threshold=\"$n\""'
+            - 'after the load: no warning at "xThreshold=\"$n\""'
+    cells:
+        ref: "#5605"
+        reason: "no warning, and the threshold isn't read as not written"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "threshold=\"$n\""'
+            - 'after the load: no warning at "xThreshold=\"$n\""'
+```
+
+```yaml case
+name: a negative threshold reads as the default through its property
+doenetML: |
+    <graph>
+      <line name="l" through="(0,0) (1,0)"/>
+      <point>(1,5)<attractTo name="a" threshold="-0.25">$l</attractTo></point><point>(1,5)<attractTo name="b" threshold="-0.25" relativeToGraphScales>$l</attractTo></point>
+      <point>(1,5)<attractToConstraint name="c" threshold="-0.25"><constrainTo>$l</constrainTo></attractToConstraint></point>
+      <point>(1,5)<attractToGrid name="d" xThreshold="-0.25"/></point>
+      <stickyGroup name="s" threshold="-0.25" angleThreshold="-0.7"><point>(1,7)</point></stickyGroup>
+      <cobwebPolyline name="w" attractThreshold="-0.25"/>
+    </graph>
+    <p name="p">$a.threshold $b.threshold $c.threshold | $d.xThreshold | $s.threshold $s.angleThreshold | $w.attractThreshold</p>
+expect:
+    showsOf: [{ name: p, shows: "0.5 0.02 0.5 | 0.2 | 0.5 0.0942 | 0.5" }]
+    diagnostics:
+        - { level: error, marks: 'threshold="-0.25"' }
+        - { level: error, marks: 'threshold="-0.25"' }
+        - { level: error, marks: 'threshold="-0.25"' }
+        - { level: error, marks: 'xThreshold="-0.25"' }
+        - { level: error, marks: 'threshold="-0.25"' }
+        - { level: error, marks: 'angleThreshold="-0.7"' }
+        - { level: error, marks: 'attractThreshold="-0.25"' }
+expectedFailures:
+    js:
+        ref: "#5605"
+        reason: "no error, and the property is the negative value"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "threshold=\"-0.25\""'
+            - 'after the load: no error at "xThreshold=\"-0.25\""'
+            - 'after the load: no error at "angleThreshold=\"-0.7\""'
+            - 'after the load: no error at "attractThreshold=\"-0.25\""'
+    cells:
+        ref: "#5605"
+        reason: "no error, and the property is the negative value"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "threshold=\"-0.25\""'
+            - 'after the load: no error at "xThreshold=\"-0.25\""'
+            - 'after the load: no error at "angleThreshold=\"-0.7\""'
+            - 'after the load: no error at "attractThreshold=\"-0.25\""'
+```
+
+```yaml case
+name: a negative threshold typed into an input bound to a threshold is refused, and the entry snaps back
+principle: INTERACTION-1.1
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <graph>
+      <line name="l" through="(0,0) (1,0)"/>
+      <point>(1,5)<attractToConstraint name="c" threshold="0.25"><constrainTo>$l</constrainTo></attractToConstraint></point>
+      <point>(1,5)<attractToGrid name="d" xThreshold="0.25"/></point>
+      <cobwebPolyline name="w" function="$f" attractThreshold="0.25"/>
+    </graph>
+    <mathInput name="mc" bindValueTo="$c.threshold"/><mathInput name="md" bindValueTo="$d.xThreshold"/><mathInput name="mw" bindValueTo="$w.attractThreshold"/>
+    <p name="p">$c.threshold $d.xThreshold $w.attractThreshold</p>
+expect:
+    showsOf: [{ name: p, shows: "0.25 0.25 0.25" }]
+steps:
+    - { do: typeMath, name: mc, value: "0.375", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25" }] } }
+    - { do: typeMath, name: mc, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25" }, { name: mc, shows: "[0.375]" }] } }
+    - { do: typeMath, name: md, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25" }, { name: md, shows: "[0.25]" }] } }
+    - { do: typeMath, name: mw, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.375 0.25 0.25" }, { name: mw, shows: "[0.25]" }] } }
+expectedFailures:
+    js:
+        ref: "#5605"
+        reason: "the negative value is taken"
+        fails:
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): mc shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): md shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 4 (typeMath): mw shows"
+    cells:
+        ref: "#5605"
+        reason: "the negative value is taken"
+        fails:
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): mc shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 3 (typeMath): md shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 4 (typeMath): mw shows"
 ```
 
 ```yaml case
