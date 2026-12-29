@@ -146,9 +146,9 @@ from a template, which a record can't list yet.
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 10 | should update column vector matrix from vector mathInput (size[0] === 1) | open: another spec | `<matrix>` | A matrix written from a math input of a vector: no `<vector>`. |  |
-| 54 | should update row vector matrix from vector mathInput (size[1] === 1) | open: another spec | `<matrix>` | A row matrix, as the test at line 10 a column one. |  |
-| 97 | should update square matrix from matrixInput entries | open: another spec | `<matrix>`, `<matrixInput>` | A square matrix from a matrix input. |  |
+| 10 | should update column vector matrix from vector mathInput (size[0] === 1) | open: unstated, checkable now | `matrix.properties` | A change typed into an input bound to `$M.vector` of a matrix of one column goes to its entries. `$M.vector` isn't stated: an open item of `matrix.md`. |  |
+| 54 | should update row vector matrix from vector mathInput (size[1] === 1) | open: unstated, checkable now | `matrix.properties` | A row matrix, as the test at line 10 a column one. |  |
+| 97 | should update square matrix from matrixInput entries | open: needs a format feature | `a step for <matrixInput>`, `matrix.change: an entry changed through an index into the matrix, its extends and the matrices made from it, and a copy's its own` | An entry typed into a matrix input bound to a matrix. The case changes entries through math inputs bound to an index. |  |
 
 ## [`vectorlist.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/vectorlist.test.ts)
 

@@ -1233,6 +1233,17 @@ expectedFailures:
             - 'after the load: no error at "type=\"$o\""'
 ```
 
+```yaml case
+name: a sort's type, and a sortByProp on a copy of a sort, written with a reference are an error at the attribute, and the rest loads
+doenetML: |
+    <text name="t">x</text><text name="n">number</text><p name="p"><sort type="$n">3 1 2</sort></p><setup><sort name="s"><point>(3,1)</point> <point>(1,2)</point></sort></setup><p name="q"><sort copy="$s" sortByProp="$t"/></p><p name="r">after</p>
+expect:
+    showsOf: [{ name: r, shows: "after" }]
+    diagnostics:
+        - { level: error, marks: 'type="$n"' }
+        - { level: error, marks: 'sortByProp="$t"' }
+```
+
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load
 
 **Rule.** Plain text written as a list's items is cut into pieces and typed when the document

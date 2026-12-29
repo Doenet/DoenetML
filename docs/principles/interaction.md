@@ -118,7 +118,8 @@ boolean input bound to a type mix); #3613 (the cells core: a text input bound to
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
 following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
 input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no
-warning for an input bound to the radius of a circle that can never have one).
+warning for an input bound to the radius of a circle that can never have one); #5337 (both cores: an entry in a text input bound to
+a math's `format` stays, with no warning at the input).
 
 **Cases.**
 
@@ -778,6 +779,44 @@ expectedFailures:
         reason: "no warning at the input"
         fails:
             - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+```
+
+```yaml case
+name: a text input bound to a math's format, which never takes a change, is a warning at the input, and an entry snaps back; one bound to a text takes it
+doenetML: |
+    <math name="m">sin(x)</math> <text name="t">a</text>
+    <p name="p"><textInput name="ti">$m.format</textInput> <textInput name="tb" bindValueTo="$m.format"/> <textInput name="tc">$t</textInput></p>
+expect:
+    showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }]
+    diagnostics:
+        - { level: warning, marks: '<textInput name="ti">$m.format</textInput>', quotes: ["$m.format"] }
+        - { level: warning, marks: '<textInput name="tb" bindValueTo="$m.format"/>', quotes: ["$m.format"] }
+steps:
+    - { do: typeText, name: ti, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }] } }
+    - { do: typeText, name: tb, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }] } }
+    - { do: typeText, name: tc, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [latex]" }] } }
+expectedFailures:
+    js:
+        ref: "#5337"
+        reason: "no warning at the input, and an entry stays, which reads the math again as LaTeX"
+        fails:
+            - 'no warning at "<textInput name=\"ti\">$m.format</textInput>"'
+            - 'no warning at "<textInput name=\"tb\" bindValueTo=\"$m.format\"/>"'
+            - 'after step 1 (typeText): m shows'
+            - 'after step 2 (typeText): m shows'
+            - 'after step 3 (typeText): m shows'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+    cells:
+        ref: "#5337"
+        reason: "no warning at the input, and an entry stays"
+        fails:
+            - 'no warning at "<textInput name=\"ti\">$m.format</textInput>"'
+            - 'no warning at "<textInput name=\"tb\" bindValueTo=\"$m.format\"/>"'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
@@ -5157,6 +5196,41 @@ steps:
     - { do: drag, name: V, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (4, 5, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] } }
     - { do: drag, name: W, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (7, 8, 6)" }] } }
     - { do: drag, name: V, part: whole, to: [[2, 2], [2, 3]], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (2, 2, 0) (2, 3, 3) | (0, 0, 0) (7, 8, 6)" }] } }
+```
+
+```yaml case
+name: a point whose coordinates are a circle's center, set to three coordinates, is an error at load, whatever the circle's center comes from, and it stays
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="mc" prefill="(1,2)"/><graph><circle name="c" center="(1,2)"/><circle name="d" center="$mc"/><point name="Q" coords="$c.center"/><point name="R" coords="$d.center"/></graph>
+    <updateValue name="u" target="$Q" newValue="(4,5,6)"/><updateValue name="uR" target="$R" newValue="(4,5,6)"/><updateValue name="free" target="$Q" newValue="(4,5)"/>
+    <p name="p">$Q|$c.center|$R</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2)|(1, 2)|(1, 2)" }]
+    diagnostics: &d
+        - { level: info, marks: 'center="$mc"' }
+        - { level: info, marks: 'coords="$d.center"' }
+        - { level: error, marks: '<updateValue name="u" target="$Q" newValue="(4,5,6)"/>' }
+        - { level: error, marks: '<updateValue name="uR" target="$R" newValue="(4,5,6)"/>' }
+steps:
+    - { do: click, name: free, expect: { showsOf: [{ name: p, shows: "(4, 5)|(4, 5)|(1, 2)" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4120, #3949"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "center=\"$mc\""'
+            - 'no info at "coords=\"$d.center\""'
+            - 'no error at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+    cells:
+        ref: "#4120, #5180"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "center=\"$mc\""'
+            - 'no info at "coords=\"$d.center\""'
+            - 'no error at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set

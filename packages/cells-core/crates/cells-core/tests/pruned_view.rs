@@ -139,10 +139,38 @@ const KNOWN_PANICS: &[&str] = &[
     "<controlVectors pointNumber=",
 ];
 
+/// Spec cases whose load is known to panic, by file and the case's `name:` (not
+/// its line, which moves), until the core is fixed. One that no longer does, or
+/// is no longer there, is to be taken out.
+const KNOWN_CASE_PANICS: &[(&str, &str)] = &[
+    // A `<point>` made from an input's math in a case an input decides (#5387).
+    (
+        "docs/principles/diagnostics.md",
+        "a point made from an input's math, in a case that may be hidden and in one not shown yet, has its info at load, which stays as the cases change, through a reload",
+    ),
+];
+
 /// Spec cases whose two views are known to differ, by file and the case's
 /// `name:` (not its line, which moves), until the core is fixed. One that no
 /// longer differs, or is no longer there, is to be taken out.
-const KNOWN_DIFFERENCES: &[(&str, &str)] = &[];
+const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
+    // A property that is `NaN` is null in the pruned load (#5283).
+    (
+        "docs/tags/parabola.md",
+        "too many points, the first three are used, or the vertex and the first, with a warning at through",
+    ),
+    // The third coordinate of a vector in a `<setup>` is null in the pruned
+    // load (#5369).
+    (
+        "docs/tags/vector.md",
+        "xs of a vector given by its displacement, its xs or in three dimensions, whose entries are numbered by an index alone",
+    ),
+    // A `<matrixInput>` whose description holds an input (#5389).
+    (
+        "docs/principles/references.md",
+        "an input in a math input, a text input or a matrix input, a copy of one or one in a setup too, is an error at the inner input, and one in its description works",
+    ),
+];
 
 /// Whether the document `name`, as `corpus` names it, is the case `case` of
 /// `file`.
@@ -158,6 +186,7 @@ fn is_case(name: &str, (file, case): (&str, &str)) -> bool {
 /// when it no longer does.
 fn differences(documents: &[(String, String)]) -> Vec<String> {
     let known = |name: &str| KNOWN_PANICS.iter().any(|k| name.starts_with(k));
+    let known_case = |name: &str| KNOWN_CASE_PANICS.iter().any(|&k| is_case(name, k));
     let known_to_differ = |name: &str| KNOWN_DIFFERENCES.iter().any(|&k| is_case(name, k));
     par_map(documents, |(name, source)| {
         let differs = catch_unwind(AssertUnwindSafe(|| {
@@ -173,12 +202,15 @@ fn differences(documents: &[(String, String)]) -> Vec<String> {
             Ok(_) if cfg!(debug_assertions) && known(name) => {
                 Some("no longer panics: take it out of KNOWN_PANICS".to_string())
             }
+            Ok(_) if known_case(name) => {
+                Some("no longer panics: take it out of KNOWN_CASE_PANICS".to_string())
+            }
             Ok(None) if known_to_differ(name) => {
                 Some("no longer differs: take it out of KNOWN_DIFFERENCES".to_string())
             }
             Ok(Some(_)) if known_to_differ(name) => None,
             Ok(differs) => differs,
-            Err(_) if known(name) => None,
+            Err(_) if known(name) || known_case(name) => None,
             Err(panic) => {
                 let said = (panic.downcast_ref::<String>().map(String::as_str))
                     .or_else(|| panic.downcast_ref::<&str>().copied());
@@ -204,13 +236,14 @@ fn assert_none(differences: &[String]) {
 #[test]
 fn a_reader_sees_every_case_and_example_as_its_unpruned_load() {
     let corpus = corpus();
-    for &known in KNOWN_DIFFERENCES {
-        let found = corpus.iter().filter(|(name, _)| is_case(name, known));
-        assert_eq!(
-            found.count(),
-            1,
-            "the cases KNOWN_DIFFERENCES has as {known:?}"
-        );
+    for (list, cases) in [
+        ("KNOWN_CASE_PANICS", KNOWN_CASE_PANICS),
+        ("KNOWN_DIFFERENCES", KNOWN_DIFFERENCES),
+    ] {
+        for &known in cases {
+            let found = corpus.iter().filter(|(name, _)| is_case(name, known));
+            assert_eq!(found.count(), 1, "the cases {list} has as {known:?}");
+        }
     }
     assert_none(&differences(&corpus));
 }

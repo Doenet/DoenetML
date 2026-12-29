@@ -1487,7 +1487,8 @@ a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `fr
 `to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
 the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
 attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
-`<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler).
+`<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351
+(the cells core: a tag a `<point>` doesn't take makes the point the error).
 
 **Cases.**
 
@@ -1882,6 +1883,23 @@ expectedFailures:
             - 'after the load: no warning at "<selectFromSequence from=\"2\" to=\"2\">string!</selectFromSequence>"'
 ```
 
+```yaml case
+name: a graph written in a point is a warning at it, and what is around the point shows
+doenetML: |
+    <p>a</p><point><graph/></point><p name="p">b</p>
+expect:
+    showsOf: [{ name: p, shows: "b" }]
+    diagnostics:
+        - { level: warning, marks: '<graph/>', quotes: ["`<graph>`"] }
+expectedFailures:
+    cells:
+        ref: "#5351"
+        reason: "the point is the error, with no warning at the graph"
+        fails:
+            - 'after the load: no warning at "<graph/>"'
+            - 'after the load: unexpected error cells-unsupported at "<point><graph/></point>"'
+```
+
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
 
 **Rule.** The same condition can be reported at different levels, so the level is decided where
@@ -1941,7 +1959,9 @@ type has nothing to change, so its diagnostics are infos.
 component decides in content never made), #1499 (`w0181` past the end of a repeat), #3074 (a
 sampler that samples nothing shows `NaN`, not `＿`), #4033 (the cells a `<conditionalContent>`
 makes in a tabular's `<column>` are a warning, not an info), #4261 and #4270 (no info for a
-`<slider>` whose range or step a value makes blank or impossible).
+`<slider>` whose range or step a value makes blank or impossible), #5341 (the cells core: an index into
+a math that is one number is an error where a reader can change the math), #5379 (the cells core: no
+warning for a circle too small for a point given by a reference).
 
 **Cases.**
 
@@ -2350,6 +2370,647 @@ expectedFailures:
             - 'after the load: no info at "styleNumber=\"$n\""'
 ```
 
+```yaml case
+name: an index into a math that is one number is an info where an input, an action, a drag or a spreadsheet's cell writes the math, by itself or through what it reads
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="a">5</math><math name="b">5</math><math name="c">5</math><math name="d">5</math><math name="e">5</math><math name="f">5</math><math name="g">5</math><math name="h">5</math><math name="i">5</math><math name="j">$i</math><math name="k">5</math><math name="l">$k</math></setup>
+    <mathInput bindValueTo="$a"/><mathInput>$b</mathInput><mathInput><math>$c</math></mathInput><updateValue target="$d" newValue="3"/><animateFromSequence target="$e" from="1" to="3"/><point name="P">($f, 1)</point><callAction target="$P" actionName="movePoint"/><graph><point>($g, 1)</point></graph><spreadsheet><cell>$h</cell></spreadsheet><mathInput bindValueTo="$j"/><mathInput bindValueTo="$k"/>
+    <p name="p">$a[2] $b[2] $c[2] $d[2] $e[2] $f[2] $g[2] $h[2] $i[2] $l[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ＿ ＿ ＿ ＿ ＿ ＿ ＿ ＿ ＿" }]
+    diagnostics:
+        - { level: info, marks: '$a[2]' }
+        - { level: info, marks: '$b[2]' }
+        - { level: info, marks: '$c[2]' }
+        - { level: info, marks: '$d[2]' }
+        - { level: info, marks: '$e[2]' }
+        - { level: info, marks: '$f[2]' }
+        - { level: info, marks: '$g[2]' }
+        - { level: info, marks: '$h[2]' }
+        - { level: info, marks: '$i[2]' }
+        - { level: info, marks: '$l[2]' }
+expectedFailures:
+    cells:
+        ref: "#5341, #5378"
+        reason: "an error where a reader can change the math, and no diagnostic for a math made from one"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "$a[2]"'
+            - 'after the load: no info at "$b[2]"'
+            - 'after the load: no info at "$c[2]"'
+            - 'after the load: no info at "$d[2]"'
+            - 'after the load: no info at "$e[2]"'
+            - 'after the load: no info at "$f[2]"'
+            - 'after the load: no info at "$g[2]"'
+            - 'after the load: no info at "$h[2]"'
+            - 'after the load: no info at "$i[2]"'
+            - 'after the load: no info at "$l[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$b[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$e[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$f[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$h[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
+```
+
+```yaml case
+name: an index into a math that is one number is an error where only a prefill, a label, an index in a target, a fixed input or a point outside a graph reads the math
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="a">5</math><math name="b">5</math><number name="c">2</number><list name="li" type="number">1 2</list><math name="d">5</math><math name="e">5</math><math name="f">5</math><math name="g">5</math></setup>
+    <mathInput prefill="$a"/><mathInput><label>Enter $b</label></mathInput><mathInput bindValueTo="$li[$c]"/><updateValue target="$li[$c]" newValue="1"/><mathInput fixed>$d</mathInput><group fixed><mathInput>$e</mathInput></group><point>($f, 1)</point><mathInput fixed bindValueTo="$g"/>
+    <p name="p">$a[2] $b[2] $c[2] $d[2] $e[2] $f[2] $g[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '$a[2]' }
+        - { level: error, marks: '$b[2]' }
+        - { level: error, marks: '$c[2]' }
+        - { level: error, marks: '$d[2]' }
+        - { level: error, marks: '$e[2]' }
+        - { level: error, marks: '$f[2]' }
+        - { level: error, marks: '$g[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$a[2]"'
+            - 'after the load: no error at "$b[2]"'
+            - 'after the load: no error at "$c[2]"'
+            - 'after the load: no error at "$d[2]"'
+            - 'after the load: no error at "$e[2]"'
+            - 'after the load: no error at "$f[2]"'
+            - 'after the load: no error at "$g[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$a[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$b[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$c[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$d[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
+```
+
+```yaml case
+name: in a graph, a math a point there reads can change, and one a fixed point or a point with a fixed location reads can't, nor one placed there, or one an m placed there reads, as a drag only places those
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="a">5</math><math name="b">5</math><math name="c">5</math><math name="d">5</math><math name="e">5</math><math name="f">5</math><math name="g">5</math><math name="i">5</math><boolean name="t">false</boolean></setup>
+    <graph><group><point>($a, 1)</point></group><point fixed>($b, 1)</point><group fixed><point>($c, 1)</point></group><point fixLocation>($d, 1)</point><math name="h">5</math><m>$e</m><point fixLocation="$t">($i, 1)</point></graph><graph fixed><point>($f, 1)</point><point fixed="false">($g, 1)</point></graph>
+    <p name="p">$a[2] $b[2] $c[2] $d[2] $e[2] $f[2] $g[2] $h[2] $i[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ＿ ⟦⟧ ＿" }]
+    diagnostics:
+        - { level: info, marks: '$a[2]' }
+        - { level: error, marks: '$b[2]' }
+        - { level: error, marks: '$c[2]' }
+        - { level: error, marks: '$d[2]' }
+        - { level: error, marks: '$e[2]' }
+        - { level: error, marks: '$f[2]' }
+        - { level: info, marks: '$g[2]' }
+        - { level: error, marks: '$h[2]' }
+        - { level: info, marks: '$i[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$b[2]"'
+            - 'after the load: no error at "$c[2]"'
+            - 'after the load: no error at "$d[2]"'
+            - 'after the load: no error at "$e[2]"'
+            - 'after the load: no error at "$f[2]"'
+            - 'after the load: no error at "$h[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$b[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$c[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$d[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$h[2]"'
+    cells:
+        ref: "#5341"
+        reason: "an error where a reader can change the math"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "$a[2]"'
+            - 'after the load: no info at "$g[2]"'
+            - 'after the load: no info at "$i[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
+```
+
+```yaml case
+name: a math a spreadsheet's cell reads can change unless the spreadsheet, or the nearest of the cell, its row and its group that says so, is fixed
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="a">5</math><math name="b">5</math><math name="c">5</math><math name="d">5</math><math name="e">5</math><math name="f">5</math><math name="g">5</math><math name="h">5</math><math name="i">5</math></setup>
+    <spreadsheet><row><group fixed><cell>$g</cell></group></row></spreadsheet><spreadsheet><group fixed><cell fixed="false">$h</cell></group></spreadsheet><spreadsheet><row fixed><repeat for="1" valueName="v"><cell fixed="false">$i</cell></repeat></row></spreadsheet><spreadsheet fixed><cell>$a</cell></spreadsheet><spreadsheet><cell fixed>$b</cell></spreadsheet><spreadsheet><row fixed><cell>$c</cell><cell fixed="false">$d</cell></row></spreadsheet><spreadsheet fixed><row fixed="false"><cell fixed="false">$e</cell></row></spreadsheet><group fixed><spreadsheet><cell fixed="false">$f</cell></spreadsheet></group>
+    <p name="p">$a[2] $b[2] $c[2] $d[2] $e[2] $f[2] $g[2] $h[2] $i[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧ ⟦⟧ ⟦⟧ ＿ ⟦⟧ ⟦⟧ ⟦⟧ ＿ ＿" }]
+    diagnostics:
+        - { level: error, marks: '$a[2]' }
+        - { level: error, marks: '$b[2]' }
+        - { level: error, marks: '$c[2]' }
+        - { level: info, marks: '$d[2]' }
+        - { level: error, marks: '$e[2]' }
+        - { level: error, marks: '$f[2]' }
+        - { level: error, marks: '$g[2]' }
+        - { level: info, marks: '$h[2]' }
+        - { level: info, marks: '$i[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$a[2]"'
+            - 'after the load: no error at "$b[2]"'
+            - 'after the load: no error at "$c[2]"'
+            - 'after the load: no error at "$e[2]"'
+            - 'after the load: no error at "$f[2]"'
+            - 'after the load: no error at "$g[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$a[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$b[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$c[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
+    cells:
+        ref: "#5341"
+        reason: "an error where a reader can change the math"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "$d[2]"'
+            - 'after the load: no info at "$h[2]"'
+            - 'after the load: no info at "$i[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$h[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
+```
+
+```yaml case
+name: a math can change through a copy or an extend of what reads it, and can't through a fixed copy or a copy of a property
+principle: [DIAGNOSTICS-2.7, COPIES-1.1]
+doenetML: |
+    <setup><math name="a">5</math><math name="b">5</math><math name="c">5</math><math name="d">5</math><math name="e">5</math><math name="m">$a+1</math><math name="m2" copy="$m"/><math name="n" fixed>$b+1</math><math name="n1" copy="$n"/><math name="n2" copy="$n1" fixed="false"/><math name="o">$c+1</math><math name="o2" extend="$o"/><point name="Q">($d, 1)</point><point name="R">($e, 1)</point><math name="r2" copy="$R.x"/></setup>
+    <mathInput bindValueTo="$m2"/><mathInput bindValueTo="$n2"/><updateValue target="$o2" newValue="7"/><graph><point copy="$Q" fixed/></graph><mathInput bindValueTo="$r2"/>
+    <p name="p">$a[2] $b[2] $c[2] $d[2] $e[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ＿ ＿ ⟦⟧ ⟦⟧" }]
+    diagnostics:
+        - { level: info, marks: '$a[2]' }
+        - { level: info, marks: '$b[2]' }
+        - { level: info, marks: '$c[2]' }
+        - { level: error, marks: '$d[2]' }
+        - { level: error, marks: '$e[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$d[2]"'
+            - 'after the load: no error at "$e[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$d[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
+    cells:
+        ref: "#5341"
+        reason: "an error where a reader can change the math"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "$a[2]"'
+            - 'after the load: no info at "$b[2]"'
+            - 'after the load: no info at "$c[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$b[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
+```
+
+```yaml case
+name: a math in a point can change where an unlinked copy of the point is dragged, of one in a fixed graph, a group, an iteration, an option or an extend too, and can't where the copy is fixed, an extend shares a fixed point, or the copy is of a list's entry
+principle: [DIAGNOSTICS-2.7, COPIES-1.1]
+doenetML: |
+    <setup><math name="a">5</math><math name="b">5</math><math name="c">5</math><math name="d">5</math><math name="e">5</math><math name="f">5</math><math name="g">5</math><math name="h">5</math><math name="i">5</math><math name="j">5</math><list name="pl" type="point">($h, 1)</list><repeat name="r2" for="1" valueName="v"><point>($i, 1)</point></repeat><group name="G"><point>($b, 1)</point></group><repeat name="r" for="1" valueName="v"><point name="P">($c, 1)</point></repeat><select name="s"><option><point name="P">($d, 1)</point></option></select><point name="H" fixed>($f, 1)</point></setup>
+    <graph fixed><point name="Q">($a, 1)</point><point name="T">($g, 1)</point><point name="U">($j, 1)</point></graph><setup><point name="V" extend="$U"/></setup><graph><point copy="$pl[1]"/><group copy="$r2[1]"/><point copy="$V"/><point copy="$Q"/><group copy="$G"/><point copy="$r[1].P"/><point copy="$s.P"/><point name="K" fixed>($e, 1)</point><point copy="$K" fixed="false"/><point copy="$H"/><point extend="$T"/></graph>
+    <p name="p">$a[2] $b[2] $c[2] $d[2] $e[2] $f[2] $g[2] $h[2] $i[2] $j[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿ ＿ ＿ ＿ ＿ ⟦⟧ ⟦⟧ ⟦⟧ ＿ ＿" }]
+    diagnostics:
+        - { level: info, marks: '$a[2]' }
+        - { level: info, marks: '$b[2]' }
+        - { level: info, marks: '$c[2]' }
+        - { level: info, marks: '$d[2]' }
+        - { level: info, marks: '$e[2]' }
+        - { level: error, marks: '$f[2]' }
+        - { level: error, marks: '$g[2]' }
+        - { level: error, marks: '$h[2]' }
+        - { level: info, marks: '$i[2]' }
+        - { level: info, marks: '$j[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$f[2]"'
+            - 'after the load: no error at "$g[2]"'
+            - 'after the load: no error at "$h[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$g[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$h[2]"'
+    cells:
+        ref: "#5341"
+        reason: "an error where a reader can change the math"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "$a[2]"'
+            - 'after the load: no info at "$b[2]"'
+            - 'after the load: no info at "$c[2]"'
+            - 'after the load: no info at "$d[2]"'
+            - 'after the load: no info at "$e[2]"'
+            - 'after the load: no info at "$i[2]"'
+            - 'after the load: no info at "$j[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$b[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$e[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$j[2]"'
+```
+
+```yaml case
+name: a math in an iteration, a case or an option can change where an input in the same iteration, in a case not shown yet, or a condition or a pick decides it, and can't where the DoenetML fixes it
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><boolean name="t">true</boolean><math name="z">5</math></setup><booleanInput name="b" prefill="true"/>
+    <repeat for="1" valueName="v"><setup><math name="a">5</math></setup><mathInput bindValueTo="$a"/><p name="p1">$a[2]</p></repeat><repeat name="r" for="1" valueName="v"><setup><math name="c">5</math></setup><mathInput bindValueTo="$c"/></repeat><repeat for="1" valueName="v"><setup><math name="d">5</math></setup><p name="p2">$d[2]</p></repeat>
+    <conditionalContent><case condition="$b"><p>x</p></case><else><mathInput bindValueTo="$z"/></else></conditionalContent><setup><conditionalContent><case condition="true"><math name="e">5</math></case></conditionalContent><conditionalContent name="f"><case condition="$b"><math name="h">5</math></case><else><math name="h">(1,2)</math></else></conditionalContent><select name="s"><option><math name="g">5</math></option><option><math name="g">(1,2)</math></option></select></setup>
+    <p name="p">$r[1].c[2]|$z[2]|$e[2]|$f.h[2]|<boolean>true</boolean></p><p name="q">$s.g[2]</p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|⟦⟧|＿|true" }]
+    diagnostics:
+        - { level: info, marks: '$a[2]' }
+        - { level: error, marks: '$d[2]' }
+        - { level: info, marks: '$r[1].c[2]' }
+        - { level: info, marks: '$z[2]' }
+        - { level: error, marks: '$e[2]' }
+        - { level: info, marks: '$f.h[2]' }
+        - { level: info, marks: '$s.g[2]' }
+expectedFailures:
+    js:
+        ref: "#2674, #1499"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything, and the info is there only in the variant that picks the number"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'no error at "$d[2]"'
+            - 'no error at "$e[2]"'
+            - 'after the load (variant 1): no info at "$s.g[2]"'
+            - 'unexpected warning doenet-w0100 at "$e[2]"'
+            - 'unexpected warning doenet-w0100 at "$d[2]"'
+    cells:
+        ref: "#5341, #5180"
+        reason: "an error where a reader can change the math, and no info where a case or a pick decides it"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'no info at "$a[2]"'
+            - 'no info at "$r[1].c[2]"'
+            - 'no info at "$z[2]"'
+            - 'no info at "$f.h[2]"'
+            - 'no info at "$s.g[2]"'
+            - 'unexpected error cells-no-entry at "$a[2]"'
+            - 'unexpected error cells-no-entry at "$r[1].c[2]"'
+            - 'unexpected error cells-no-entry at "$z[2]"'
+```
+
+```yaml case
+name: a diagnostic in what is extended, referenced or copied is reported once, where it is written, at the level of its source
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <mathInput name="n" prefill="5"/><setup><math name="m">5</math><math name="i">$n</math></setup><p name="p"><text name="a">a$i[2]</text> <text name="a2" extend="$a"/> $a2 <text copy="$a"/></p><p name="q"><text name="c">c$m[2]</text> <text extend="$c"/></p>
+expect:
+    showsOf: [{ name: p, shows: "a＿ a＿ a＿ a＿" }]
+    diagnostics:
+        - { level: info, marks: '$i[2]' }
+        - { level: error, marks: '$m[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
+        fails:
+            - 'after the load: no error at "$m[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$m[2]"'
+    cells:
+        ref: "#5378"
+        reason: "no info at an index into a math made from an input"
+        fails:
+            - 'after the load: no info at "$i[2]"'
+```
+
+```yaml case
+name: a circle whose point an anchor gives has an info where a reader drags the anchor, on it, an extend of it, or a list's entry, and a warning where the anchor or the value can't change
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <setup><number name="n0" anchor="(5,0)">3</number><math name="x" anchor="(5,0)">x</math></setup><graph><math name="m" anchor="(5,0)">x</math><list name="ml" type="math"><math anchor="(5,0)">x</math> y</list><number extend="$n0"/><math extend="$x.value"/></graph>
+    <graph fixed><circle name="c1" radius="1" through="(0,0) $m.anchor"/><circle name="c2" radius="1" through="(0,0) $ml[1].anchor"/><circle name="c3" radius="1" through="(0,0) $n0.anchor"/><circle name="c4" radius="1" through="(0,0) $x.anchor"/><circle name="c5" radius="1" through="(0,0) (5,0)"/></graph><p name="p">$c5.radius</p>
+expect:
+    diagnostics:
+        - { level: info, marks: 'through="(0,0) $m.anchor"' }
+        - { level: info, marks: 'through="(0,0) $ml[1].anchor"' }
+        - { level: info, marks: 'through="(0,0) $n0.anchor"' }
+        - { level: warning, marks: 'through="(0,0) $x.anchor"' }
+        - { level: warning, marks: 'through="(0,0) (5,0)"' }
+expectedFailures:
+    js:
+        ref: "#4168"
+        reason: "the diagnostic is at the circle, not at `through`"
+        fails:
+            - 'after the load: no info at "through=\"(0,0) $m.anchor\""'
+            - 'after the load: no info at "through=\"(0,0) $ml[1].anchor\""'
+            - 'after the load: no info at "through=\"(0,0) $n0.anchor\""'
+            - 'after the load: no warning at "through=\"(0,0) $x.anchor\""'
+            - 'after the load: no warning at "through=\"(0,0) (5,0)\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle name=\"c1\" radius=\"1\" through=\"(0,0) $m.anchor\"/>"'
+            - 'after the load: unexpected info doenet-w0031 at "<circle name=\"c2\" radius=\"1\" through=\"(0,0) $ml[1].anchor\"/>"'
+            - 'after the load: unexpected info doenet-w0031 at "<circle name=\"c3\" radius=\"1\" through=\"(0,0) $n0.anchor\"/>"'
+            - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c4\" radius=\"1\" through=\"(0,0) $x.anchor\"/>"'
+            - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c5\" radius=\"1\" through=\"(0,0) (5,0)\"/>"'
+    cells:
+        ref: "#5180, #5379"
+        reason: "no diagnostic where a reference to an anchor gives the point"
+        fails:
+            - 'after the load: no info at "through=\"(0,0) $m.anchor\""'
+            - 'after the load: no info at "through=\"(0,0) $ml[1].anchor\""'
+            - 'after the load: no info at "through=\"(0,0) $n0.anchor\""'
+            - 'after the load: no warning at "through=\"(0,0) $x.anchor\""'
+```
+
+```yaml case
+name: a circle whose point a reader moves through a copy, an extend, a list's entry or an iteration of what is in a graph has an info, and a warning where a drag only places it or moves a copy
+principle: [DIAGNOSTICS-2.9, COPIES-1.1]
+doenetML: |
+    <setup><math name="q">(5,0)</math><number name="n0" anchor="$q">1</number><math name="q2">(5,0)</math><number name="n1" anchor="$q2">1</number><math name="a" anchor="(5,0)">x</math><point name="Q">(5,0)</point></setup><graph><number extend="$n0"/><number copy="$n1"/><list type="math">$a y</list><list name="ml" type="math"><math anchor="(5,0)">x</math> y</list><math name="b" anchor="(5,0)">x</math><point name="D" copy="$Q"/></graph><setup><list name="ml2" extend="$ml"/><list name="ml3" type="math">$b y</list></setup><repeat name="r" for="1 2"><graph><math name="m" anchor="(5,0)">(5,0)</math></graph></repeat>
+    <graph fixed><circle radius="1" through="(0,0) $q"/><circle radius="1" through="(0,0) $q2"/><circle radius="1" through="(0,0) $a.anchor"/><circle radius="1" through="(0,0) $ml2[1].anchor"/><circle radius="1" through="(0,0) $ml3[1].anchor"/><circle radius="1" through="(0,0) $r[1].m.anchor"/><circle radius="1" through="(0,0) $D"/><circle radius="1" through="(0,0) $r[1].m"/><circle radius="1" through="(0,0) $Q"/></graph>
+expect:
+    diagnostics:
+        - { level: info, marks: 'through="(0,0) $q"' }
+        - { level: info, marks: 'through="(0,0) $q2"' }
+        - { level: info, marks: 'through="(0,0) $a.anchor"' }
+        - { level: info, marks: 'through="(0,0) $ml2[1].anchor"' }
+        - { level: info, marks: 'through="(0,0) $ml3[1].anchor"' }
+        - { level: info, marks: 'through="(0,0) $r[1].m.anchor"' }
+        - { level: info, marks: 'through="(0,0) $D"' }
+        - { level: warning, marks: 'through="(0,0) $r[1].m"' }
+        - { level: warning, marks: 'through="(0,0) $Q"' }
+expectedFailures:
+    js:
+        ref: "#4168"
+        reason: "the diagnostic is at the circle, not at `through`"
+        fails:
+            - 'after the load: no info at "through=\"(0,0) $q\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $q\"/>"'
+            - 'after the load: no info at "through=\"(0,0) $q2\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $q2\"/>"'
+            - 'after the load: no info at "through=\"(0,0) $a.anchor\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $a.anchor\"/>"'
+            - 'after the load: no info at "through=\"(0,0) $ml2[1].anchor\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $ml2[1].anchor\"/>"'
+            - 'after the load: no info at "through=\"(0,0) $ml3[1].anchor\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $ml3[1].anchor\"/>"'
+            - 'after the load: no info at "through=\"(0,0) $r[1].m.anchor\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $r[1].m.anchor\"/>"'
+            - 'after the load: no info at "through=\"(0,0) $D\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $D\"/>"'
+            - 'after the load: no warning at "through=\"(0,0) $r[1].m\""'
+            - 'after the load: unexpected warning doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $r[1].m\"/>"'
+            - 'after the load: no warning at "through=\"(0,0) $Q\""'
+            - 'after the load: unexpected warning doenet-w0031 at "<circle radius=\"1\" through=\"(0,0) $Q\"/>"'
+    cells:
+        ref: "#5180, #5379, #4378"
+        reason: "no diagnostic where a reference gives the point, and an error at a property of a list's entry"
+        fails:
+            - 'after the load: no info at "through=\"(0,0) $q\""'
+            - 'after the load: no info at "through=\"(0,0) $q2\""'
+            - 'after the load: no info at "through=\"(0,0) $a.anchor\""'
+            - 'after the load: no info at "through=\"(0,0) $ml2[1].anchor\""'
+            - 'after the load: no info at "through=\"(0,0) $ml3[1].anchor\""'
+            - 'after the load: no info at "through=\"(0,0) $r[1].m.anchor\""'
+            - 'after the load: no info at "through=\"(0,0) $D\""'
+            - 'after the load: no warning at "through=\"(0,0) $r[1].m\""'
+            - 'after the load: no warning at "through=\"(0,0) $Q\""'
+            - 'after the load: unexpected error cells-path-too-deep at "$ml2[1].anchor"'
+```
+
+```yaml case
+name: what a fraction input, a text input or a boolean input holds as its child can change, and what a fixed one holds can't
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="a">5</math><text name="t">5</text><math name="b">$t</math><text name="u">5</text><math name="c">$u</math><boolean name="s">false</boolean><conditionalContent name="f"><case condition="$s"><math name="d">5</math></case><else><math name="d">(1,2)</math></else></conditionalContent></setup>
+    <fractionInput>$a</fractionInput><textInput><text>$t</text></textInput><textInput fixed><text>$u</text></textInput><booleanInput name="bi">$s</booleanInput>
+    <p name="p">$a[2]|$b[2]|$c[2]|$f.d[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|⟦⟧|2" }]
+    diagnostics:
+        - { level: info, marks: '$a[2]' }
+        - { level: info, marks: '$b[2]' }
+        - { level: error, marks: '$c[2]' }
+        - { level: info, marks: '$f.d[2]' }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "＿|＿|⟦⟧|＿" }] } }
+expectedFailures:
+    js:
+        ref: "#2674, #3949"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything, and no info at load where a reader could cause it"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (setBoolean): p shows'
+            - 'no error at "$c[2]"'
+            - 'after the load: no info at "$f.d[2]"'
+            - 'unexpected warning doenet-w0100 at "$c[2]"'
+    cells:
+        ref: "#5341, #5378, #5180"
+        reason: "an error where the fraction input can change the math, and no diagnostic where a text gives it or a case decides it"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (setBoolean): p shows'
+            - 'no info at "$a[2]"'
+            - 'no info at "$b[2]"'
+            - 'no error at "$c[2]"'
+            - 'no info at "$f.d[2]"'
+            - 'unexpected error cells-no-entry at "$a[2]"'
+```
+
+```yaml case
+name: an index into a math that is one number is an info where an answer's credit, a spreadsheet's cell, a selection or whether a hint is open gives it
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <answer name="ans">x</answer><spreadsheet name="ss"><cell>5</cell></spreadsheet><hint name="h"><p>x</p></hint><setup><selectFromSequence name="sel" from="5" to="5"/><math name="a">$ans.creditAchieved</math><math name="b">$ss.cellA1</math><math name="c">$sel</math><conditionalContent name="f"><case condition="$h.open"><math name="d">5</math></case><else><math name="d">(1,2)</math></else></conditionalContent></setup>
+    <p name="p">$a[2]|$b[2]|$c[2]|$f.d[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|＿|2" }]
+    diagnostics:
+        - { level: info, marks: '$a[2]' }
+        - { level: info, marks: '$b[2]' }
+        - { level: info, marks: '$c[2]' }
+        - { level: info, marks: '$f.d[2]' }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "$f.d[2]"'
+    cells:
+        ref: "#5180, #5378"
+        reason: "no info at load where a value could cause it: a case decides the math, or it is made from another value"
+        fails:
+            - 'after the load: no info at "$a[2]"'
+            - 'after the load: no info at "$b[2]"'
+            - 'after the load: no info at "$c[2]"'
+            - 'after the load: no info at "$f.d[2]"'
+```
+
+```yaml case
+name: a math can change through a point shown in a graph by a reference or a group, a circle there that goes through a point, a button's anchor, or a point in the same iteration, and can't through a fixed circle or where it is fixed itself
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="a">5</math><math name="b">5</math><math name="c">5</math><math name="d">5</math><math name="e" fixed>5</math><boolean name="t">false</boolean><number name="n">1</number><math name="g">5</math><point name="P">($a,1)</point><group name="G"><point>($b,1)</point></group><point name="A">($c,1)</point><point name="B">($d,1)</point></setup>
+    <graph>$P$G<circle through="$A (2,3) (4,1)"/><circle fixed through="$B (2,3) (4,1)"/><updateValue anchor="($g,1)" fixLocation="$t" target="$n" newValue="2"/></graph><mathInput bindValueTo="$e"/>
+    <repeat for="1" valueName="v"><setup><math name="i">5</math></setup><graph><point>($i,1)</point></graph><p name="q">$i[2]</p></repeat>
+    <p name="p">$a[2]|$b[2]|$c[2]|$d[2]|$e[2]|$g[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|＿|⟦⟧|⟦⟧|＿" }]
+    diagnostics:
+        - { level: warning, marks: '<mathInput bindValueTo="$e"/>' }
+        - { level: info, marks: '$a[2]' }
+        - { level: info, marks: '$b[2]' }
+        - { level: info, marks: '$c[2]' }
+        - { level: error, marks: '$d[2]' }
+        - { level: error, marks: '$e[2]' }
+        - { level: info, marks: '$g[2]' }
+        - { level: info, marks: '$i[2]' }
+expectedFailures:
+    js:
+        ref: "#2674, #3178"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything, and no warning at an input that can never write"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$d[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$d[2]"'
+            - 'after the load: no error at "$e[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
+            - 'after the load: no warning at "<mathInput bindValueTo=\"$e\"/>"'
+    cells:
+        ref: "#5341"
+        reason: "an error where a reader can change the math"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "$a[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$a[2]"'
+            - 'after the load: no info at "$b[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$b[2]"'
+            - 'after the load: no info at "$c[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
+            - 'after the load: no info at "$g[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
+            - 'after the load: no info at "$i[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$i[2]"'
+```
+
+```yaml case
+name: a fixLocation stops a write to where a point is, not to a math in it or to a math that has no location
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="b">5</math><math name="d" fixLocation>5</math><math name="e">5</math><math name="f">5</math><math name="g" fixLocation>5</math><point name="P" fixLocation>($b,1)</point><point fixLocation>(<math name="c">5</math>,1)</point><point name="Q">($f,1)</point></setup>
+    <updateValue target="$P" newValue="(3,4)"/><mathInput bindValueTo="$c"/><graph><point>($d,1)</point><point extend="$Q" fixLocation/></graph><graph fixLocation><point>($e,1)</point></graph><mathInput bindValueTo="$g"/>
+    <p name="p">$b[2]|$c[2]|$d[2]|$e[2]|$f[2]|$g[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|＿|＿|⟦⟧|⟦⟧|＿" }]
+    diagnostics:
+        - { level: error, marks: '<updateValue target="$P" newValue="(3,4)"/>' }
+        - { level: info, marks: '<point fixLocation>(<math name="c">5</math>,1)</point>' }
+        - { level: error, marks: '$b[2]' }
+        - { level: info, marks: '$c[2]' }
+        - { level: info, marks: '$d[2]' }
+        - { level: error, marks: '$e[2]' }
+        - { level: error, marks: '$f[2]' }
+        - { level: info, marks: '$g[2]' }
+expectedFailures:
+    js:
+        ref: "#2674, #4120, #3949"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything, no error at the action, and no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<point fixLocation>(<math name=\"c\">5</math>,1)</point>"'
+            - 'after the load: p shows'
+            - 'after the load: no error at "$b[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$b[2]"'
+            - 'after the load: no error at "$e[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
+            - 'after the load: no error at "$f[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$f[2]"'
+            - 'after the load: no error at "<updateValue target=\"$P\" newValue=\"(3,4)\"/>"'
+    cells:
+        ref: "#5341, #5180"
+        reason: "an error where a reader can change the math, and no info where a reader could leave the point with no position"
+        fails:
+            - 'after the load: no info at "<point fixLocation>(<math name=\"c\">5</math>,1)</point>"'
+            - 'after the load: p shows'
+            - 'after the load: no info at "$c[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$c[2]"'
+            - 'after the load: no info at "$d[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
+            - 'after the load: no info at "$g[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
+```
+
+```yaml case
+name: a math can change through an unlinked copy of a point in a fixed group, of an extend of a fixed math or of a math in an iteration, and can't through a copy of an extend of a fixed point, or a fixed copy or a copied property of a point in an iteration
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <setup><math name="d">5</math><math name="e">5</math><math name="f">5</math><math name="g">5</math><math name="h">5</math><group fixed><point name="R">($d,1)</point></group><point name="F" fixed>($e,1)</point><point name="F2" extend="$F"/><math name="m" fixed>$f+1</math><math name="m2" extend="$m"/><math name="m3" copy="$m2" fixed="false"/><repeat name="r" for="1" valueName="v"><math name="k">$g+1</math><point name="K">($h,1)</point></repeat><math name="k2" copy="$r[1].k"/><math name="k3" copy="$r[1].K.x"/></setup>
+    <graph><point copy="$R"/><point copy="$F2"/><point copy="$r[1].K" fixed/></graph><mathInput bindValueTo="$m3"/><mathInput bindValueTo="$k2"/><mathInput bindValueTo="$k3"/>
+    <p name="p">$d[2]|$e[2]|$f[2]|$g[2]|$h[2]</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|⟦⟧|＿|＿|⟦⟧" }]
+    diagnostics:
+        - { level: info, marks: '$d[2]' }
+        - { level: error, marks: '$e[2]' }
+        - { level: info, marks: '$f[2]' }
+        - { level: info, marks: '$g[2]' }
+        - { level: error, marks: '$h[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$e[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$e[2]"'
+            - 'after the load: no error at "$h[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$h[2]"'
+    cells:
+        ref: "#5341"
+        reason: "an error where a reader can change the math"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no info at "$d[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$d[2]"'
+            - 'after the load: no info at "$f[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$f[2]"'
+            - 'after the load: no info at "$g[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$g[2]"'
+```
+
 ---
 
 ## What a diagnostic says, and where
@@ -2449,6 +3110,19 @@ expectedFailures:
             - 'unexpected warning doenet-i0053 at "vertices=\"(1,2) [5, 6] (7,8)\""'
             - 'unexpected warning doenet-i0053 at "center=\"[3, 4]\""'
             - 'unexpected warning doenet-i0053 at "endpoint=\"[3, 4]\""'
+    cells:
+        ref: "#3327, #4868, #5234"
+        reason: "in an attribute and in a list of points, an array is read as a point, with no diagnostic; in a list of vectors it is an info"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (reload): p shows"
+            - 'no error at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'no error at "vertices=\"(1,2) [5, 6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
+            - 'no warning at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
+            - 'no error at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'no error at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
+            - 'unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
 ```
 
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
@@ -2478,8 +3152,12 @@ the select; both cores report at the references into it instead, bare and throug
 it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
 again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
 that collect is a warning, and a reference to it shows nothing), #5138 (the cells core: an index
-after a select in error is a second error). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
-blank does to it).
+after a select in error is a second error), #5354 (the cells core: no warning at a function's
+`variables` that is a reference to a text that isn't a symbol), #5404 (the JavaScript core: a copy of a
+selection that can't be made as written has the error again, and an extend of one has no error box),
+#5398 (the cells core: a selection that reads one in error is an error too, and the error of a reference
+that names nothing in a selection's parameter is at the parameter or the tag). Open: #2857 (whether a
+tag made with a blank for a reference in error also reports what the blank does to it).
 
 **Cases.**
 
@@ -3210,6 +3888,159 @@ expect:
     showsOf: [{ name: p, shows: "300" }]
 ```
 
+```yaml case
+name: a repeat in a case whose for is empty is the one error, though the case beside it has a repeat of the name
+principle: CHOICES-1.5
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="" valueName="v">$v</repeat></case><else><repeat name="r" for="1 2" valueName="v">$v</repeat></else></conditionalContent>
+    <p name="p">$cc.r</p>
+expect: { showsOf: [{ name: p, shows: "1, 2" }], diagnostics: [{ level: error, marks: 'for=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'no error at "for=\"\""'
+            - 'unexpected error doenet-e0072 at "<repeat name=\"r\" for=\"\" valueName=\"v\">$v</repeat>"'
+    cells:
+        ref: "#3840"
+        reason: "a repeat named in a case is refused"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-unsupported at "$cc.r"'
+```
+
+```yaml case
+name: a reference that names nothing in an attribute the tag doesn't have adds nothing to the attribute's error
+principle: DIAGNOSTICS-2.8
+doenetML: <p><math foo="$nothere">x</math></p>
+expect: { shows: "x⟦⟧", diagnostics: [{ level: error, marks: 'foo="$nothere"' }] }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a variable a reference gives that isn't a symbol is the one warning, with none about the count of arguments
+principle: function.variables
+doenetML: |
+    <setup><text name="v">x y</text><function name="f" variables="$v">x+y</function></setup><p name="p">$$f(1, 2)</p>
+expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: warning, marks: 'variables="$v"' }] }
+expectedFailures:
+    cells:
+        ref: "#5354"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "variables=\"$v\""'
+```
+
+```yaml case
+name: a selection in error is reported once, whatever copies it, extends it or reads it, and the rest shows
+principle: [CHOICES-2.5, CHOICES-2.6]
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="1" to="10"/><function name="f">x^2</function></setup>
+    <p name="p">A <selectFromSequence name="s" to="$a" numToSelect="3"/> B</p>
+    <p name="q"><selectFromSequence copy="$s"/>|<selectFromSequence extend="$s"/></p>
+    <p name="r">C <selectFromSequence to="$s[1]" numToSelect="2"/></p>
+    <p name="t">D <selectFromSequence name="g" to="$$f($a)"/> E</p>
+    <p name="u">F <selectFromSequence to="$g" numToSelect="2"/></p>
+variants: [1, 2]
+expect:
+    showsOf:
+        - { name: p, shows: "A ⟦⟧ B" }
+        - { name: q, shows: "⟦⟧|⟦⟧" }
+        - { name: t, shows: "D ⟦⟧ E" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence name="s" to="$a" numToSelect="3"/>' }
+        - { level: error, marks: 'to="$$f($a)"', quotes: ['$$f($a)'] }
+expectedFailures:
+    cells:
+        ref: "#5397, #5398"
+        reason: "the selections that read one in error are errors too, and the error for the function names `evaluate`"
+        fails:
+            - 'no error at "to=\"$$f($a)\""'
+            - 'unexpected error doenet-e0074 at "to=\"$s[1]\""'
+            - 'unexpected error doenet-e0074 at "to=\"$$f($a)\""'
+            - 'unexpected error doenet-e0074 at "to=\"$g\""'
+```
+
+```yaml case
+name: a selection that can never be made as written is one error, whatever copies or extends it, and each shows the error box
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p name="p"><select name="w" numToSelect="4">u v w</select>|<select copy="$w"/></p>
+    <p name="q"><selectFromSequence name="x" to="2" numToSelect="3"/>|<selectFromSequence copy="$x"/></p>
+    <p name="r"><selectFromSequence name="y" from="2" to="6" exclude="3 5" numToSelect="2" coprime/>|<selectFromSequence extend="$y"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧" }, { name: r, shows: "⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '<select name="w" numToSelect="4">u v w</select>' }
+        - { level: error, marks: '<selectFromSequence name="x" to="2" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence name="y" from="2" to="6" exclude="3 5" numToSelect="2" coprime/>' }
+expectedFailures:
+    js:
+        ref: "#5404"
+        reason: "each copy has the error again, and the extend shows no box"
+        fails:
+            - 'after the load: r shows'
+            - 'after the load: unexpected error doenet-e0035 at "<select copy=\"$w\"/>"'
+            - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence copy=\"$x\"/>"'
+    cells:
+        ref: "#5079"
+        reason: "the copy of the select is refused"
+        fails:
+            - 'after the load: unexpected error cells-banned at "<select copy=\"$w\"/>"'
+```
+
+```yaml case
+name: a selection that reads an extend in error reports nothing of its own
+principle: CHOICES-2.5
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="5" to="6"/></setup>
+    <p><selectFromSequence name="b" extend="$a" to="7"/></p><p>A <selectFromSequence to="$b"/></p>
+expect:
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence name="b" extend="$a" to="7"/>' }
+expectedFailures:
+    cells:
+        ref: "#5398"
+        reason: "the selection is an error too"
+        fails:
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$b\""'
+```
+
+```yaml case
+name: a reference that names nothing in a parameter a selection can be made without is one error, at the reference, also beside one that reads another selection
+principle: [DIAGNOSTICS-2.7, CHOICES-2.5]
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="1" to="3"/><repeat for="1 2"><number name="q">3</number></repeat></setup>
+    <p><selectFromSequence from="1" to="5" exclude="$nothing" numToSelect="4"/></p>
+    <p><selectFromSequence from="1" to="5" exclude="$a $nothing.x" numToSelect="3"/></p>
+    <p><selectFromSequence from="1" to="5" exclude="$q" numToSelect="4"/></p>
+    <p name="z">A</p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: z, shows: A }]
+    diagnostics:
+        - { level: error, marks: '$nothing' }
+        - { level: error, marks: '$nothing.x' }
+        - { level: error, marks: '$q' }
+expectedFailures:
+    cells:
+        ref: "#5398"
+        reason: "the error is at the parameter, and doesn't say that the name is wrong"
+        fails:
+            - 'no error at "$nothing"'
+            - 'no error at "$nothing.x"'
+            - 'no error at "$q"'
+            - 'unexpected error doenet-e0074 at "exclude=\"$nothing\""'
+            - 'unexpected error doenet-e0074 at "exclude=\"$a $nothing.x\""'
+            - 'unexpected error doenet-e0074 at "exclude=\"$q\""'
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
@@ -3258,7 +4089,9 @@ after the case that has it in error is left), #5077, #5080, #5082, #5083 (the ce
 in a point, a function in error evaluated, an index that isn't math after a name in error, and a function
 reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
 cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
-unknown tag inside a list's item stands among the items, or in place of the whole list).
+unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the cells
+core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after a
+`<matrix>` holding any item in error).
 
 **Cases.**
 
@@ -3920,6 +4753,36 @@ expectedFailures:
             - 'after the load: r shows'
 ```
 
+```yaml case
+name: a list operator or a matrix holding an input is made with a blank in its place, the box after it, and what reads it reads the rest
+principle: REFERENCES-1.11
+doenetML: |
+    <p name="p1"><tally name="t"><mathInput/> 3</tally></p><p name="p2"><indexOf name="i" target="3"><mathInput/> 3 1</indexOf></p><p name="p3"><matrix name="M"><row><mathInput/> 2</row><row>3 4</row></matrix></p><p name="p4"><repeat for="$t" valueName="v"><math>$v</math></repeat>|<math>$i+1</math>|<list>$t 4</list></p><p name="p5"><math>$M+1</math></p>
+expect:
+    showsOf: [{ name: p1, shows: "1 ⟦⟧" }, { name: p2, shows: "2 ⟦⟧" }, { name: p3, shows: "\\begin{bmatrix} ＿ & 2 \\ 3 & 4 \\end{bmatrix} ⟦⟧" }, { name: p4, shows: "1|2+1|1, 4" }, { name: p5, shows: "\\begin{bmatrix} ＿ & 2 \\ 3 & 4 \\end{bmatrix} + 1" }]
+    diagnostics:
+        - { level: error, marks: '<mathInput/>', quotes: ["`<tally>`"] }
+        - { level: error, marks: '<mathInput/>', quotes: ["`<indexOf>`"] }
+        - { level: error, marks: '<mathInput/>', quotes: ["`<row>`"] }
+expectedFailures:
+    js:
+        ref: "#2857, #4620"
+        reason: "the tag is the error, with its other pieces as text, and what reads it is blank"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: p4 shows'
+            - 'after the load: p5 shows'
+            - 'after the load: unexpected warning doenet-w0203 at "$i"'
+    cells:
+        ref: "#5380"
+        reason: "no error box after the index and the matrix"
+        fails:
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -4105,7 +4968,8 @@ right after an answer's record, `$a.submittedResponses[1]`, is the error box alo
 cells core: a tag made from a reference that is an error by the branch rule is the error box alone).
 #1499: an index past an end that can change is a silent `＿`, with no info. #5057 (the cells core:
 `$vc.hide` and `$vc.hidden` of a `<variantControl>` show `false`, with no error), #5295 (the cells core:
-a collect whose `from` only one option holds is an error).
+a collect whose `from` only one option holds is an error), #5378 (the cells core: an index into a math
+made from a text or a coordinate that is one number is a silent `＿`).
 
 **Cases.**
 
@@ -5273,6 +6137,44 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$cc[1]\"/>"'
 ```
 
+```yaml case
+name: a name that two components in an iteration have is an error at the reference that names it through the iteration, on a tag too
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v"><p><text name="z">$v</text><text name="z">$v</text></p></repeat><p name="p">$r[1].z|<text extend="$r[1].z"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|＿ ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '$r[1].z', quotes: ["$r[1].z"] }
+        - { level: error, marks: '$r[1].z', quotes: ["$r[1].z"] }
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "a warning, at the tag on a tag, with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$r[1].z"'
+            - 'after the load: unexpected warning doenet-w0105 at "$r[1].z"'
+            - 'after the load: unexpected warning doenet-w0105 at "<text extend=\"$r[1].z\"/>"'
+```
+
+```yaml case
+name: an index after a conditional that never shows its one paragraph is an error at the reference
+doenetML: |
+    <conditionalContent name="c" condition="false"><p>a</p></conditionalContent><p name="p">[$c[1]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: '$c[1]', quotes: ["$c[1]"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$c[1]"'
+            - 'after the load: unexpected warning doenet-w0104 at "$c[1]"'
+```
+
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
@@ -5352,9 +6254,13 @@ JavaScript core and silent on the cells core), #5104, #5105 (`displayDigits=""` 
 isn't read as not written), #5099, #5100 (nor have `withReplacement=""` and `hide=""`, which the
 cells core reads as true), #5234 (both cores: more values that are errors now are a warning, or
 silent), #5253 (the cells core: an attribute written twice on an unknown tag gives a warning beside
-the tag's error), #5292 (the cells core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>`
+the tag's error), #5400, #5401 (both cores: an empty number parameter of a selection is an error, and
+the error of one that is no number is at the whole tag, on the cells core for some), #5226 (the
+JavaScript core: an entry of a selection's `exclude` that is no number is ignored with no error),
+#5292 (the cells core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>`
 without `symbolicEquality` has no warning), #5293 (the cells core: a `type` that names no
-distribution refuses the sampler).
+distribution refuses the sampler), #5344 (the cells core: a second `name` on a `<division>` whose
+`type` names no division gives a warning beside the tag's error).
 
 **Cases.**
 
@@ -6252,6 +7158,121 @@ expectedFailures:
             - 'no info at "<point name=\"P\">($mi, 2)</point>"'
 ```
 
+```yaml case
+name: an attribute written twice on a division is a warning at the second, but a division whose type names none is that error alone
+doenetML: |
+    <division name="d" type="section" type="subsection"><title>T</title></division><p name="p">$d.title</p><division name="e" name="f" type="foo"><title>U</title></division><division name="h" name="i"><title>V</title></division><division Name="j"><title>W</title></division><p name="q">after</p>
+expect:
+    showsOf: [{ name: p, shows: "T" }, { name: q, shows: "after" }]
+    diagnostics:
+        - { level: warning, marks: 'type="subsection"' }
+        - { level: error, marks: '<division name="e" name="f" type="foo"><title>U</title></division>' }
+        - { level: error, marks: '<division name="h" name="i"><title>V</title></division>' }
+        - { level: error, marks: '<division Name="j"><title>W</title></division>' }
+expectedFailures:
+    cells:
+        ref: "#5344"
+        reason: "a warning at the second name, or at one in another case, beside the error of the tag"
+        fails:
+            - 'after the load: unexpected warning doenet-w0201 at "name=\"f\""'
+            - 'after the load: unexpected warning doenet-w0201 at "name=\"i\""'
+            - 'after the load: unexpected warning doenet-w0197 at "Name=\"j\""'
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: a parameter of a selection whose text isn't a math is an error at it, also where it holds a reference
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" from="1" to="3"/>
+        <selectFromSequence name="a2" from="1" to="3"/>
+        <selectFromSequence name="a3" from="1" to="3"/>
+        <selectFromSequence name="a4" from="1" to="3"/>
+    </setup>
+    <p><selectFromSequence from="1" to="$a1*"/></p>
+    <p><selectFromSequence from="1" to="($a2"/></p>
+    <p><select numToSelect="$a3+"><option>x</option><option>y</option></select></p>
+    <p><selectFromSequence from="1" to="4" exclude="$a4+"/></p>
+    <p><selectFromSequence from="1" to="3+"/></p><p name="z">A</p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: z, shows: A }]
+    diagnostics:
+        - { level: error, marks: 'to="$a1*"' }
+        - { level: error, marks: 'to="($a2"' }
+        - { level: error, marks: 'numToSelect="$a3+"' }
+        - { level: error, marks: 'exclude="$a4+"' }
+        - { level: error, marks: 'to="3+"' }
+expectedFailures:
+    js:
+        ref: "#5401, #5226"
+        reason: "the errors are at the whole tags, and there is none for the exclude"
+        fails:
+            - 'no error at "to=\"$a1*\""'
+            - 'no error at "to=\"($a2\""'
+            - 'no error at "numToSelect=\"$a3+\""'
+            - 'no error at "exclude=\"$a4+\""'
+            - 'no error at "to=\"3+\""'
+            - 'unexpected info doenet-i0014 at "<selectFromSequence from=\"1\" to=\"3+\"/>"'
+            - 'unexpected error doenet-e0036 at "<selectFromSequence from=\"1\" to=\"3+\"/>"'
+            - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"$a1*\"/>"'
+            - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"($a2\"/>"'
+            - 'unexpected error doenet-e0073 at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
+    cells:
+        ref: "#5401"
+        reason: "the errors for the select and the exclude are at the whole tags"
+        fails:
+            - 'no error at "numToSelect=\"$a3+\""'
+            - 'no error at "exclude=\"$a4+\""'
+            - 'unexpected error cells-bad-math at "<selectFromSequence from=\"1\" to=\"4\" exclude=\"$a4+\"/>"'
+            - 'unexpected error cells-bad-math at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
+```
+
+```yaml case
+name: a numToSelect, a to or a length of a selection written empty is read as not written, with a warning at it
+doenetML: |
+    <p name="p"><select numToSelect="">u u</select></p>
+    <setup><selectFromSequence name="s" from="1" to="" numToSelect="10"/><selectPrimeNumbers name="q" from="2" to="20" numToSelect=""/><selectFromSequence name="t" length="" numToSelect="10"/></setup>
+    <p name="r">$s.numItems, $q.numItems, $t.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: u }, { name: r, shows: "10, 1, 10" }]
+    diagnostics:
+        - { level: warning, marks: 'numToSelect=""' }
+        - { level: warning, marks: 'to=""' }
+        - { level: warning, marks: 'numToSelect=""' }
+        - { level: warning, marks: 'length=""' }
+expectedFailures:
+    js:
+        ref: "#5400"
+        reason: "errors, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'after the load: no warning at "numToSelect=\"\""'
+            - 'after the load: no warning at "to=\"\""'
+            - 'after the load: no warning at "length=\"\""'
+            - 'after the load: unexpected info doenet-i0023 at "<select numToSelect=\"\">u u</select>"'
+            - 'after the load: unexpected error doenet-e0075 at "<select numToSelect=\"\">u u</select>"'
+            - 'after the load: unexpected info doenet-i0014 at "<selectFromSequence name=\"s\" from=\"1\" to=\"\" numToSelect=\"10\"/>"'
+            - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence name=\"s\" from=\"1\" to=\"\" numToSelect=\"10\"/>"'
+            - 'after the load: unexpected error doenet-e0075 at "<selectPrimeNumbers name=\"q\" from=\"2\" to=\"20\" numToSelect=\"\"/>"'
+            - 'after the load: unexpected info doenet-i0012 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
+            - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
+    cells:
+        ref: "#5400"
+        reason: "errors, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'after the load: no warning at "numToSelect=\"\""'
+            - 'after the load: no warning at "to=\"\""'
+            - 'after the load: no warning at "length=\"\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"\""'
+            - 'after the load: unexpected error doenet-e0074 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
+```
+
 ---
 
 ## Diagnostics over time
@@ -6476,6 +7497,11 @@ expectedFailures:
             - 'after step 2 (reload): no info at "<point name=\"P\" extend=\"$g\"/>"'
             - 'after step 3 (typeMath): no info at "<point name=\"P\" extend=\"$g\"/>"'
             - 'after step 4 (setBoolean): no info at "<point name=\"P\" extend=\"$g\"/>"'
+    cells:
+        ref: "#5387, #5180"
+        reason: "the core stops as the document loads; before that, no info at load where a reader could cause it"
+        fails:
+            - "does not load: RuntimeError: unreachable: The cells core stopped"
 ```
 
 ---

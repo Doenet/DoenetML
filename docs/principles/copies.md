@@ -2033,6 +2033,20 @@ expectedFailures:
             - 'after step 4 (reload): shows'
 ```
 
+```yaml case
+name: a copy of a group holding an input starts from the prefill, and a copyWithState from what the reader entered; neither follows the source or changes it, through a reload
+doenetML: |
+    <group name="g"><mathInput name="mi" prefill="7"/></group><booleanInput name="show"/><p name="p"><conditionalContent condition="$show"><group name="c" copy="$g"/> <group name="w" copyWithState="$g"/></conditionalContent></p>
+expect: { showsOf: [{ name: p, shows: "" }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "" }] } }
+    - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: p, shows: "[7] [5]" }] } }
+    - { do: typeMath, name: mi, value: "6", expect: { showsOf: [{ name: p, shows: "[7] [5]" }] } }
+    - { do: typeMath, name: c.mi, value: "8", expect: { showsOf: [{ name: p, shows: "[8] [5]" }] } }
+    - { do: typeMath, name: w.mi, value: "9", expect: { showsOf: [{ name: p, shows: "[8] [9]" }, { name: mi, shows: "[6]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[8] [9]" }, { name: mi, shows: "[6]" }] } }
+```
+
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
 **Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or
@@ -3833,6 +3847,16 @@ steps:
     - { do: click, name: s5.rem, expect: { showsOf: [{ name: s1.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s2.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s3.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s4.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s5.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }] } }
     - { do: click, name: s3.add, expect: { showsOf: [{ name: s1.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s2.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s3.d, shows: "i=1, v=11i=2, v=12i=3, v=13|i=1, v=11i=2, v=12i=3, v=13" }, { name: s4.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s5.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }] } }
     - { do: click, name: s3.rem, expect: { showsOf: [{ name: s1.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s2.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s3.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s4.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }, { name: s5.d, shows: "i=1, v=11i=2, v=12|i=1, v=11i=2, v=12" }] } }
+```
+
+```yaml case
+name: an extend and a copy of a polygon whose vertices are a list of points, and a copy pasted in a repeat with a list of the name, keep the list
+principle: LISTS-2.2
+doenetML: |
+    <graph><list name="l" type="point">(1,2) (3,4) (0,5)</list><polygon name="pg" vertices="$l"/><polygon name="e" extend="$pg"/><polygon name="c" copy="$pg"/></graph>
+    <repeat name="r" for="1 2" valueName="v"><graph><list name="l" type="point">($v,0) (0,$v) (0,0)</list><polygon name="k" copy="$pg"/></graph></repeat>
+    <p name="p">$e.vertices|$c.vertices|$r[1].k.vertices|$r[2].k.vertices</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)|(1, 2), (3, 4), (0, 5)" }] }
 ```
 
 ### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
