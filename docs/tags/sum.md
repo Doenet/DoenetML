@@ -87,12 +87,6 @@ expect:
     shows: "a0b"
     diagnostics:
         - { level: warning, marks: <sum/> }
-expectedFailures:
-    js:
-        ref: "#4235"
-        reason: "a blank, not 0"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -107,10 +101,9 @@ steps:
       expect: { shows: "[0] 0" }
 expectedFailures:
     js:
-        ref: "#4235, #3949"
-        reason: "a blank, not 0; no info at load where a reader could cause it"
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): shows'
             - 'no info at "length=\"$n\""'
     cells:
         ref: "#3798"

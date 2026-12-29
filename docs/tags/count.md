@@ -53,12 +53,6 @@ expect: { shows: "9 4 1, 2, 3" }
 name: no items counts 0
 doenetML: <p>a<count/>b</p><list name="e"/><p>c<count>$e</count>d</p>
 expect: { shows: "a0b c0d" }
-expectedFailures:
-    js:
-        ref: "#4192"
-        reason: "a count of no items is a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
