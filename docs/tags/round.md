@@ -19,7 +19,8 @@ after the point (a negative number of places rounds to tens, hundreds, …); wit
 many significant digits. A half is rounded away from zero (`2.5` is `3`, `-2.5` is `-3`), and the
 rounding is of the value as written in decimal, so `1.005` to two places is `1.01`. It rounds the
 value, not how its content is shown: a `<number displayDigits="1">` holding `3.14159` rounds as
-`3.14159`. A math that isn't a number has each number in it rounded (`x+1.6` is `x + 2`).
+`3.14159`. A math that isn't a number has each number in it rounded (`x+1.6` is `x + 2`). A round
+with no content is a blank (VALUES-1.2).
 
 ```yaml case
 name: to a whole number, to decimal places, or to significant digits
@@ -43,6 +44,13 @@ expect: { shows: "3.14 3.14" }
 name: a math that isn't a number has its numbers rounded
 doenetML: <p><round>x+1.6</round></p>
 expect: { shows: "x + 2" }
+```
+
+```yaml case
+principle: VALUES-1.2
+name: with no content it is a blank
+doenetML: <p>[<round/>]</p>
+expect: { shows: "[＿]" }
 ```
 
 ```yaml case

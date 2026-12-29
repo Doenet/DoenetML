@@ -11,10 +11,9 @@ a list, a tuple or a group is given to a function is LISTS-1.7; a blank among th
 VALUES-2.3.
 
 Not stated yet: what a numerical evaluation gives at a pole or at an infinity (`1/x` at 0, `sin(x)`
-at `Infinity`); a function whose formula evaluates another function, which then applies (or not)
-that function's domain; an evaluation of a function interpolated through points or extrema; and
-`symbolic` written as a reference (the cells core refuses it, `doenet-e0090`; the JavaScript core
-switches how its evaluations are computed as the reference changes).
+at `Infinity`); what a numerical function gives outside its domain (#5199); and `symbolic`
+written as a reference (the cells core refuses it, `doenet-e0090`; the JavaScript core switches how
+its evaluations are computed as the reference changes).
 
 ## The value
 
