@@ -10,7 +10,7 @@
  * It has the load, the reads, the state, the host's calls, property
  * requests with `writable`, the verbs, credit and time (`setTime`).
  */
-import type { LoadRandomness, LoadRandomnessUsed } from "../index";
+import type { LoadRandomnessUsed } from "../index";
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "./bridge/savedState";
@@ -343,7 +343,7 @@ export class CellsDocument implements DoenetDocument {
 
     // --- Changes --------------------------------------------------------
 
-    load(input: LoadInput & LoadRandomness): CallResult & LoadRandomnessUsed {
+    load(input: LoadInput): CallResult & LoadRandomnessUsed {
         return this._loadFrom(input) as CallResult & LoadRandomnessUsed;
     }
 
@@ -354,11 +354,7 @@ export class CellsDocument implements DoenetDocument {
      * `DoenetDocument`; `input.source` still places what diagnostics point
      * at.
      */
-    _loadDast(
-        dast: DastRoot,
-        input: LoadInput & LoadRandomness,
-        state?: string,
-    ): CallResult {
+    _loadDast(dast: DastRoot, input: LoadInput, state?: string): CallResult {
         return this._loadFrom(input, dast, state);
     }
 
@@ -366,7 +362,7 @@ export class CellsDocument implements DoenetDocument {
      * core's own state (`save_state`) that the caller checked, when given
      * in place of `input.savedState`. */
     _loadFrom(
-        input: LoadInput & LoadRandomness,
+        input: LoadInput,
         parsed?: DastRoot,
         rawState?: string,
     ): CallResult {

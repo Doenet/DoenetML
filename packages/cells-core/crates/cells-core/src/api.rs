@@ -73,6 +73,17 @@ pub struct LoadInput {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub references: Vec<ReferenceSite>,
+    /// The seed a sampler without `variantDeterminesSeed` draws from
+    /// (#3011). Left out, the load draws one; its result reports the one it
+    /// used (A11).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub seed: Option<f64>,
+    /// What opaque anchors are made from. Left out, the load draws one; its
+    /// result reports the one it used (A11).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub anchor_salt: Option<f64>,
 }
 
 /// A reference and its place, as `showReference` takes them.
@@ -335,6 +346,16 @@ pub struct CallResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub unresolved_externals: Option<Vec<ExternalReference>>,
+    /// A load's seed, as given or drawn, so a host can record it and
+    /// replay the load (A11); absent from every other call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub seed: Option<f64>,
+    /// A load's anchor salt, as given or drawn (A11); absent from every
+    /// other call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub anchor_salt: Option<f64>,
 }
 
 /// What a document asks its host, to be answered with another call.
@@ -982,6 +1003,8 @@ mod tests {
                 reason: RefusalReason::FixLocation,
             }],
             unresolved_externals: None,
+            seed: None,
+            anchor_salt: None,
         };
         let read = json!({
             "ok": true,
@@ -1010,6 +1033,30 @@ mod tests {
         });
         assert_eq!(serde_json::to_value(&result).unwrap(), read);
         assert_eq!(serde_json::from_value::<CallResult>(read).unwrap(), result);
+    }
+
+    /// A load given its seed and anchor salt, and the result that reports
+    /// them (A11).
+    #[test]
+    fn a_load_takes_and_reports_its_seed_and_anchor_salt() {
+        let input: LoadInput = serde_json::from_value(json!({
+            "source": "<p/>",
+            "seed": 7,
+            "anchorSalt": 0.25,
+        }))
+        .unwrap();
+        assert_eq!((input.seed, input.anchor_salt), (Some(7.0), Some(0.25)));
+        let read = json!({
+            "ok": true,
+            "requests": [],
+            "savedStateChanged": false,
+            "refusedChanges": [],
+            "seed": 7.0,
+            "anchorSalt": 0.25,
+        });
+        let result: CallResult = serde_json::from_value(read.clone()).unwrap();
+        assert_eq!((result.seed, result.anchor_salt), (Some(7.0), Some(0.25)));
+        assert_eq!(serde_json::to_value(&result).unwrap(), read);
     }
 
     /// An error box: its severity always given, its children only when it
