@@ -237,4 +237,30 @@ spec! {
         doenet r#"<selectFromSequence type="letters" name="l" from="a" to="a"/><boolean name="b">$l = a</boolean>"#;
         expect { "b.value" = 1 }
     }
+
+    // Ten combinations of ten entries are read by one draw, past what
+    // most vector operators read (#4638).
+    case "ten values each left out at its own place are all different, none in its place" {
+        doenet r#"<variantControl uniqueVariants="false"/><selectFromSequence name="d" from="1" to="10" numToSelect="10" excludeCombinations="(1 _ _ _ _ _ _ _ _ _) (_ 2 _ _ _ _ _ _ _ _) (_ _ 3 _ _ _ _ _ _ _) (_ _ _ 4 _ _ _ _ _ _) (_ _ _ _ 5 _ _ _ _ _) (_ _ _ _ _ 6 _ _ _ _) (_ _ _ _ _ _ 7 _ _ _) (_ _ _ _ _ _ _ 8 _ _) (_ _ _ _ _ _ _ _ 9 _) (_ _ _ _ _ _ _ _ _ 10)"/><boolean name="b">$d[1] != 1 and $d[2] != 2 and $d[3] != 3 and $d[4] != 4 and $d[5] != 5 and $d[6] != 6 and $d[7] != 7 and $d[8] != 8 and $d[9] != 9 and $d[10] != 10</boolean>"#;
+        expect { "b.value" = 1 }
+    }
+
+    // A `length` read from elsewhere, with no `to`: the sequence is worked
+    // out as the document runs, as a `<sequence>`'s (#3896).
+    case "a length read from another selection" {
+        doenet r#"<selectFromSequence name="m" from="3" to="3"/><selectFromSequence name="s" length="$m" numToSelect="3" sort/><math name="x">$s</math>"#;
+        diagnostics["doenet-i0027"]
+        expect { "x.expr" = "1, 2, 3" }
+    }
+
+    case "a from read from another selection, with a length and a step" {
+        doenet r#"<selectFromSequence name="f" from="5" to="5"/><selectFromSequence name="s" from="$f" length="4" step="2" numToSelect="4" sort/><math name="x">$s</math>"#;
+        diagnostics["doenet-i0027"]
+        expect { "x.expr" = "5, 7, 9, 11" }
+    }
+
+    case "a length and a numToSelect that read an input are an error each" {
+        doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><mathInput name="m" prefill="3"><label>m</label></mathInput><selectFromSequence withReplacement length="$m" numToSelect="$n"/>"#;
+        diagnostics["doenet-e0070", "doenet-e0070"]
+    }
 }

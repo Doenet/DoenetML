@@ -210,6 +210,22 @@ pub(crate) fn valueless_in_math(ty: ComponentType) -> bool {
         && ty.typing().and_then(|t| t.stands_in).is_none()
 }
 
+/// Whether a component of type `ty` is content that shows its text (a
+/// `<label>`, a `<title>`): no value a math or a number reads, though it
+/// stands in as a text (VALUES-1.3, #4513).
+pub(crate) fn shows_its_text(ty: ComponentType) -> bool {
+    ty.typing().is_some_and(|t| {
+        t.kind == crate::components::types::TypeKind::Content
+            && matches!(
+                t.stands_in,
+                Some(crate::components::types::StandsIn::Shows {
+                    prop: "value",
+                    ty: ComponentType::Text,
+                })
+            )
+    })
+}
+
 /// Whether `tag` reads one value where a reference stands in it or in an
 /// attribute of it, so that one naming a component with none is a blank
 /// with a warning (VALUES-1.4, #3163): a value's tag or an object's. A

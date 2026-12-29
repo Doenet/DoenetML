@@ -67,7 +67,7 @@ async function open(source: string, savedState?: unknown) {
     );
     // A reload: the document restores a state another load saved.
     if (savedState !== undefined) {
-        const restored = bridge.doc.loadState(savedState);
+        const restored = bridge.doc.restore(savedState);
         if (!restored.ok) throw Error("the saved state did not restore");
     }
     const flat = bridge.flatDast() as any;
@@ -191,7 +191,7 @@ test("a reload shows the entry as typed, and a blur then sends nothing (row 92)"
     const bridge = await open(source);
     await act(async () => writeAndEnter("\\frac{02x^{2}}{3}"));
     await settle();
-    const saved = bridge.doc.saveState();
+    const saved = bridge.doc.snapshot();
     act(() => root.unmount());
     root = createRoot(container);
     await open(source, saved);

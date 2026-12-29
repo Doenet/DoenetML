@@ -29,6 +29,10 @@
     "reference/curve.mdx#78401246ba": {
         "first": "<p>"
     },
+    "reference/curve.mdx#84a304c151": {
+        "first": "<image>",
+        "cause": "tags/curve.md curve.function-range (#4778): an unwritten range is the function's domain cut to the graph's, with nothing added; the JS core's PreFigure domain is the graph's widened a tenth each side (cells is right)"
+    },
     "reference/curve.mdx#8c276bb0d8": {
         "first": "<image>"
     },

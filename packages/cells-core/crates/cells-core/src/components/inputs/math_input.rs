@@ -1301,7 +1301,7 @@ pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring
 /// #3630), and show no small number as zero where it writes no
 /// `displaySmallAsZero`.
 /// Whether `arg` reads a coordinate of a `<point>` (`$P.x`, `$P.y`,
-/// `$P.z`).
+/// `$P.z`), or of a point a shape has.
 fn point_coordinate(ctx: &mut PlanCtx<'_, '_>, arg: &Arg) -> bool {
     let Arg::Ref(p, _) = *arg else {
         return false;
@@ -1314,6 +1314,29 @@ fn point_coordinate(ctx: &mut PlanCtx<'_, '_>, arg: &Arg) -> bool {
             .ref_of_elem(p)
             .and_then(|q| ctx.reference_type(q).ok().flatten())
             .is_some_and(|ty| ty == ComponentType::Point)
+        || shape_coordinate(ctx, p)
+}
+
+/// Whether reference `p` names a coordinate of a point a shape has, which
+/// its table holds (`$l.midpoint.x` is a segment's `mx`,
+/// `$l.endpoints[1].x` its `x1`): a number that may be symbolic where the
+/// point is, as a point's coordinate may.
+fn shape_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    let Some(name) = ctx.ref_prop_name(p) else {
+        return false;
+    };
+    let Some(ty) = ctx
+        .ref_of_elem(p)
+        .and_then(|q| ctx.reference_type(q).ok().flatten())
+    else {
+        return false;
+    };
+    ty.combined_names()
+        .filter_map(|n| ty.combined_prop(n))
+        .any(|parts| parts.contains(&&*name))
+        || ty
+            .table_points()
+            .is_some_and(|points| points.iter().any(|pt| pt.contains(&&*name)))
 }
 
 /// Whether what reference `p` names, if a number, may be one a math holds:

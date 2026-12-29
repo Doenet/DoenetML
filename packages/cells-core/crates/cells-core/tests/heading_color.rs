@@ -16,15 +16,17 @@ fn color(source: &str) -> String {
         }
         let id = doc.resolve_path("S").unwrap().index();
         let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
-        let flat = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+        let flat = serde_json::to_value(view.tree(&doc)).unwrap();
         let props = flat["elements"]
             .as_object()
             .unwrap()
             .values()
-            .map(|e| &e["data"])
-            .find(|data| data["id"] == id)
+            .find(|e| e["id"] == id)
             .unwrap();
-        props["props"]["titleColor"].as_str().unwrap().to_string()
+        props["properties"]["titleColor"]
+            .as_str()
+            .unwrap()
+            .to_string()
     });
     assert_eq!(colors[0], colors[1], "{source}");
     colors[0].clone()

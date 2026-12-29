@@ -188,6 +188,10 @@ pub(in crate::compile) struct Settled {
     /// By (choice, property), a property references read after the choice
     /// whose branches' components are of different types (`$cc.x`, #4514).
     pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
+    /// By conditional whose cases each hold a math or a text, not all one
+    /// type, read bare in a math: the name of the math made in each case,
+    /// which the math reads through it (CHOICES-1.8, #5017).
+    pub(in crate::compile) case_maths: HashMap<ChoiceId, NameId>,
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
@@ -333,6 +337,11 @@ pub(in crate::compile) struct Settled {
     /// outlining made of an index that is an expression (`$l[round($s+3)]`,
     /// CORE-REQUESTS row 134): the index reads its value, rounded.
     pub(in crate::compile) index_exprs: HashMap<(TemplateId, NodeId), ElemId>,
+    /// By an unlinked container copy: the element written in the source
+    /// whose DoenetML its content is read from, through the extends and
+    /// copies its referent is made by. A name that DoenetML writes and
+    /// the copy doesn't hold is read from there (#4953).
+    pub(in crate::compile) copy_written_from: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
     /// By the body template of a copy of a repeat: the iteration names
     /// each of what it is written in sees ([`CopyNames`]).
     pub(in crate::compile) copy_names: HashMap<TemplateId, CopyNames>,
@@ -344,6 +353,18 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// The reference each list of [`Self::extend_as_content`] that a plain
+    /// extend or copy makes reads, whose own `hide` it takes where it
+    /// writes none (INHERITANCE-2.4).
+    pub(in crate::compile) content_extends: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each element whose `extend` or `copy` names a group of one, read as
+    /// its one component (ADR 0076 §5): the reference to the group, whose
+    /// own `hide` hides it too (INHERITANCE-2.4).
+    pub(in crate::compile) group_of_one_extends: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each `<collect>` written as a copy or an extend of another, with no
+    /// `componentType` of its own (#4755): the reference to the collect it
+    /// collects as, gathering from what that one's `from` names there.
+    pub(in crate::compile) collect_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Each `<sort>` or `<shuffle>` a list names whole whose operands are
     /// all points: its entries are points, two cells each.
     pub(in crate::compile) point_orders: crate::fx::HashSet<(TemplateId, ElemId)>,

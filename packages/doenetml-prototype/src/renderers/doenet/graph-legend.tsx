@@ -57,17 +57,25 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
     const position = (asText(props.position) ?? "upperright").toLowerCase();
     const boxed = props.boxed === true;
     const layer = 10 * (Number.isFinite(props.layer) ? props.layer! : 0);
-    // What its rows are built from; a label's text alone is given to the
-    // text object already showing the old one (below), so MathJax typesets
-    // the new label in place, as DoenetViewer's legend does.
+    // What its rows are made of: changing it draws them anew. A label's
+    // text alone is given to the text object already showing the old one
+    // (below), so MathJax typesets the new label in place, as DoenetViewer's
+    // legend does.
     const key = JSON.stringify([
-        elements.map((e) => ({
-            ...e,
-            label: e.label ? { hasLatex: e.label.hasLatex } : null,
-        })),
+        elements.map((e) => [
+            e.swatchType ?? "line",
+            e.label?.hasLatex ?? null,
+        ]),
         position,
         boxed,
         layer,
+    ]);
+    // How they look: changing it repaints the objects already drawn, as
+    // DoenetViewer's legend restyles its swatches in place (a style that
+    // changes, the theme).
+    const lookKey = JSON.stringify([
+        elements.map((e) => ({ ...e, label: null })),
+        props.selectedStyle ?? null,
         darkMode,
     ]);
     const labelsKey = JSON.stringify(elements.map((e) => e.label?.value));
@@ -85,24 +93,23 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
 
     React.useEffect(() => {
         if (!board || elements.length === 0) return;
-        const textColor =
-            (darkMode
-                ? (props.selectedStyle?.textColorDarkMode ??
-                  props.selectedStyle?.textColor)
-                : props.selectedStyle?.textColor) ?? "var(--canvasText)";
+        const { textColor, boxFill, boxStroke } = legendColors(
+            props.selectedStyle,
+            darkMode,
+        );
         const box = boxed
             ? (board.create(
                   "polygon",
                   [origin(), origin(), origin(), origin()],
                   {
-                      fillColor: darkMode ? "#121212" : "white",
+                      fillColor: boxFill,
                       fillOpacity: 1,
                       fixed: true,
                       highlight: false,
                       layer: boardLayer(layer + LAYER_OFFSETS.base),
                       vertices: { visible: false },
                       borders: {
-                          strokeColor: darkMode ? "#6b6b6b" : "#949494",
+                          strokeColor: boxStroke,
                           strokeWidth: 1,
                           strokeOpacity: 1,
                           fixed: true,
@@ -143,6 +150,16 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
             board.updateRenderer();
         };
         place.current();
+        // Laid out again when a label is drawn at another size: typeset
+        // by MathJax, or given a longer text (below).
+        const resized =
+            typeof ResizeObserver === "function"
+                ? new ResizeObserver(() => place.current())
+                : null;
+        for (const { label } of rows) {
+            const node = label?.rendNode as Element | undefined;
+            if (node) resized?.observe(node);
+        }
         let live = true;
         if (anyLatex) {
             // A label typeset by MathJax has its width once MathJax is up.
@@ -153,6 +170,7 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
         }
         return () => {
             live = false;
+            resized?.disconnect();
             place.current = () => {};
             for (const { swatch, label } of rows) {
                 board.removeObject(swatch);
@@ -177,6 +195,36 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
         });
     }, [labelsKey]);
 
+    // Its look, repainted on the objects already drawn.
+    const shownLook = React.useRef(lookKey);
+    React.useEffect(() => {
+        if (shownLook.current === lookKey) return;
+        shownLook.current = lookKey;
+        const { rows, box } = drawn.current;
+        const { textColor, boxFill, boxStroke } = legendColors(
+            props.selectedStyle,
+            darkMode,
+        );
+        if (box) {
+            box.setAttribute({ fillColor: boxFill });
+            for (const border of (box as any).borders as JSG.Segment[]) {
+                border.setAttribute({ strokeColor: boxStroke });
+            }
+        }
+        latestElements.current.forEach((element, i) => {
+            const row = rows[i];
+            if (!row) return;
+            restyleSwatch(row.swatch, element, row.kind, darkMode);
+            row.label?.setAttribute({
+                strokeColor: textColor,
+                highlightStrokeColor: textColor,
+            });
+        });
+        board?.update();
+        // `lookKey` holds everything it is painted from.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lookKey]);
+
     // Laid out on each render: after a pan or a zoom (above).
     React.useEffect(() => {
         place.current();
@@ -190,14 +238,34 @@ function origin(): Corner {
     return [0, 0];
 }
 
-/** The swatch of one row, at the origin until it is laid out. */
-function makeSwatch(
-    board: JSG.Board,
-    element: LegendElement,
-    kind: string,
+/** The colors of a legend's box and labels: its style's, else the
+ * canvas's, in the theme it is drawn in. */
+function legendColors(
+    selectedStyle: SelectedStyle | undefined,
     darkMode: boolean,
-    layer: number,
-): JSG.GeometryElement {
+) {
+    const pick = (light?: string, dark?: string) =>
+        (darkMode ? (dark ?? light) : light) || undefined;
+    const style = selectedStyle as
+        | (SelectedStyle & {
+              backgroundColor?: string;
+              backgroundColorDarkMode?: string;
+          })
+        | undefined;
+    return {
+        textColor:
+            pick(style?.textColor, style?.textColorDarkMode) ??
+            "var(--canvasText)",
+        boxFill:
+            pick(style?.backgroundColor, style?.backgroundColorDarkMode) ??
+            (darkMode ? "#121212" : "white"),
+        boxStroke: darkMode ? "#6b6b6b" : "#949494",
+    };
+}
+
+/** The look of a swatch of `kind` for `element`, in the theme it is drawn
+ * in: what it is made with and what it is repainted with. */
+function swatchLook(element: LegendElement, kind: string, darkMode: boolean) {
     const pick = (light?: string, dark?: string) =>
         darkMode ? (dark ?? light) : light;
     const stroke = {
@@ -209,13 +277,62 @@ function makeSwatch(
     };
     if (kind === "marker") {
         const style = element.markerStyle ?? "circle";
+        return {
+            own: {
+                fillColor:
+                    pick(element.markerColor, element.markerColorDarkMode) ??
+                    LINE_COLOR,
+                fillOpacity: element.lineOpacity ?? 1,
+                size: element.markerSize ?? 5,
+                face: style === "triangle" ? "triangleup" : style,
+            },
+            borders: null,
+        };
+    }
+    if (kind === "rectangle") {
+        // Unfilled as DoenetViewer draws it: its fill made transparent,
+        // so a change back paints the same object again.
+        return {
+            own: {
+                fillColor:
+                    pick(element.fillColor, element.fillColorDarkMode) ??
+                    LINE_COLOR,
+                fillOpacity: element.filled ? (element.fillOpacity ?? 0.3) : 0,
+            },
+            borders: stroke,
+        };
+    }
+    return { own: stroke, borders: null };
+}
+
+/** Repaint a swatch drawn for `element`, as it is now. */
+function restyleSwatch(
+    swatch: JSG.GeometryElement,
+    element: LegendElement,
+    kind: string,
+    darkMode: boolean,
+) {
+    const { own, borders } = swatchLook(element, kind, darkMode);
+    swatch.setAttribute(own as JSG.GeometryElementAttributes);
+    if (borders) {
+        for (const border of (swatch as any).borders as JSG.Segment[]) {
+            border.setAttribute(borders);
+        }
+    }
+}
+
+/** The swatch of one row, at the origin until it is laid out. */
+function makeSwatch(
+    board: JSG.Board,
+    element: LegendElement,
+    kind: string,
+    darkMode: boolean,
+    layer: number,
+): JSG.GeometryElement {
+    const { own, borders } = swatchLook(element, kind, darkMode);
+    if (kind === "marker") {
         return board.create("point", origin(), {
-            fillColor:
-                pick(element.markerColor, element.markerColorDarkMode) ??
-                LINE_COLOR,
-            fillOpacity: element.lineOpacity ?? 1,
-            size: element.markerSize ?? 5,
-            face: style === "triangle" ? "triangleup" : style,
+            ...own,
             strokeColor: "none",
             fixed: true,
             highlight: false,
@@ -230,17 +347,13 @@ function makeSwatch(
             "polygon",
             [origin(), origin(), origin(), origin()],
             {
-                fillColor: element.filled
-                    ? (pick(element.fillColor, element.fillColorDarkMode) ??
-                      LINE_COLOR)
-                    : "none",
-                fillOpacity: element.fillOpacity ?? 0.3,
+                ...own,
                 fixed: true,
                 highlight: false,
                 layer: boardLayer(layer + LAYER_OFFSETS.line),
                 vertices: { visible: false },
                 borders: {
-                    ...stroke,
+                    ...borders,
                     fixed: true,
                     highlight: false,
                     layer: boardLayer(layer + LAYER_OFFSETS.line),
@@ -250,7 +363,7 @@ function makeSwatch(
     }
     // Its ends apart: a segment between one point has no direction.
     return board.create("segment", [origin(), [1, 0]], {
-        ...stroke,
+        ...own,
         fixed: true,
         highlight: false,
         layer: boardLayer(layer + LAYER_OFFSETS.line),

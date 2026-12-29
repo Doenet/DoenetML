@@ -478,7 +478,9 @@ pub(super) fn plan_as(
         let level = wiring.hidden(Source::constant(0.0));
         rise = Some(level);
         let [x2, y2] = if let Some(m) = attrs.slope.clone() {
-            let m = wiring.hidden(m);
+            // A literal slope holds what a drag of the second point writes,
+            // saved by the attribute (SAVING-2.1).
+            let m = wiring.hidden_wire(Wire::scalar(m, GivenId::Attr(attr::slope, 0)));
             ElemWiring::vector(
                 [at.x2, at.y2],
                 VecOp::PolarSlope,
@@ -498,7 +500,12 @@ pub(super) fn plan_as(
                 given => given.point()?,
             };
             let third = third_of(ctx, &mut wiring, &given)?;
-            let [ux, uy] = direction(ctx, given, &mut wiring)?;
+            let by = if perpendicular {
+                attr::perpendicularTo
+            } else {
+                attr::parallelTo
+            };
+            let [ux, uy] = direction(ctx, given, by, &mut wiring)?;
             let in_space = component_type == ComponentType::Line
                 && through.first().is_some_and(|p| p.z().is_some());
             match third {
@@ -697,6 +704,7 @@ fn third_of(
 fn direction(
     ctx: &mut PlanCtx<'_, '_>,
     p: GivenPoint,
+    by: Attr,
     wiring: &mut ElemWiring,
 ) -> Result<[Port; 2]> {
     if let GivenPoint::Ref(r) = p
@@ -715,7 +723,9 @@ fn direction(
         let uy = wiring.hidden(Source::op(OpSpec::Sub, vec![y2, y1]));
         return Ok([ux, uy]);
     }
-    Ok(wiring.hidden_point(&p))
+    // A literal direction holds what a drag of the second point writes,
+    // saved by the attribute (SAVING-2.1).
+    Ok(wiring.hidden_point_of(&p, by, 0))
 }
 
 #[cfg(all(test, feature = "testing"))]

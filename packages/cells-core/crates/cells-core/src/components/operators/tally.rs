@@ -9,9 +9,10 @@
 //! A category is compared with the operands the way they are read: as a
 //! number when they are numbers or math and it is written as one (`1/2`
 //! names a half), as true or false when they are booleans, else as text
-//! ([`SymKind::Tally`]). A blank equals no category; `NaN` (a
-//! `<number>x</number>`) equals another and a category `NaN`. Two written categories that
-//! compare equal are the current core's warning.
+//! ([`SymKind::Tally`]). A blank equals no category, nor does a number
+//! with no value, NaN (a `<number>x</number>`), another NaN included,
+//! unless the tally is of texts, where it is the text `NaN` (#4342). Two
+//! written categories that compare equal are the current core's warning.
 //!
 //! Its list is capped (ADR 0041 decision 2, ADR 0086): with declared
 //! categories, one entry per category, all live; with none, one entry
@@ -251,6 +252,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 };
                 keys.push(match by {
                     Some(Written::Number(v)) => wiring.hidden(Source::constant(v)),
+                    // Among numbers, one with no value is NaN, which equals
+                    // nothing (#4342).
+                    None if mode == Mode::Number => wiring.hidden(Source::constant(NO_VALUE)),
                     _ => s,
                 });
                 written.push(Some(by.unwrap_or(Written::Text(text))));
@@ -303,14 +307,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // DoenetML decides it, every item and category written as numbers or
     // as texts compared as written (DIAGNOSTICS-2.2, #3949, #4180).
     if let Some(items) = &literal {
-        // What each is compared by, a number with no value `NaN` (#4342);
-        // None inside for a blank, which equals nothing, and None where it
-        // can't be told.
+        // What each is compared by; None inside for a blank, or a number
+        // with no value, NaN (#4342), which equal nothing, and None where
+        // it can't be told.
         let key = |w: &WrittenText| match (mode, w.text.as_str()) {
             (Mode::Number | Mode::Math, "") => Some(None),
-            (Mode::Number, text) => Some(Some(
-                real_number(text).map_or_else(|| Written::Text("NaN".into()), Written::Number),
-            )),
+            (Mode::Number, text) => Some(real_number(text).map(Written::Number)),
             (Mode::Math, text) => math_key(text, w.opts.as_ref()).map(Some),
             (Mode::Text, text) => match w.kind {
                 ValueKind::Text => Some(Some(Written::Text(text.to_string()))),

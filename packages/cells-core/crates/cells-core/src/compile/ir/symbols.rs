@@ -42,6 +42,7 @@ impl Plans {
                     OpSpec::Sym(SymKind::Coordinate) => return true,
                     OpSpec::Copy
                     | OpSpec::Shown
+                    | OpSpec::ReadOnly
                     | OpSpec::BlankTo
                     | OpSpec::ZeroTo
                     | OpSpec::NumberOrMath

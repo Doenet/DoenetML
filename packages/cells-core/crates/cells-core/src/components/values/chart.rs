@@ -8,10 +8,11 @@
 use super::{numbers_of_attribute, plan_list, texts_of_attribute};
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::OrRef;
 use crate::components::containers::media::{MEDIUM, layout_following};
 use crate::components::define::*;
-use crate::error::Result;
-use crate::program::{OpSpec, VecOp};
+use crate::error::{Error, Result};
+use crate::program::{OpSpec, SymKind, VecOp};
 
 component! {
     /// `<chart type="bar">4 9 2</chart>`: a chart of the values `4`, `9`
@@ -34,8 +35,16 @@ component! {
         // How many positions its values have, the longest series'; none on
         // a box plot or a histogram, whose positions are not its values.
         numPositions: by_planner { rendered, private },
-        // Read by the viewer, which names the chart by it.
-        r#type: by_planner { rendered },
+        // Read by the viewer, which names the chart by it: one of
+        // [`TYPES`], else a blank.
+        r#type: by_planner { text, rendered },
+        // Whether it draws a legend: it has a type, `legend` isn't false,
+        // and a series holding values has a `<label>`.
+        showLegend: by_planner { boolean },
+        // Its axis labels' text, as a graph's: its last `<xLabel>` and
+        // `<yLabel>`, empty with none.
+        xLabel: by_planner { text },
+        yLabel: by_planner { text },
         numSeries: by_planner,
         // The aspect ratio and the bars' width it is drawn with: as
         // written where the drawing can use it, else the current core's
@@ -88,7 +97,7 @@ component! {
     // Read by its drawing alone, which the view sends them to (#2925).
     presentation { closed, layout, showBorder, displayMode, horizontalAlign, legend, legendPosition, displayValues, markers }
     attributes {
-        r#type: Text,
+        r#type: ChoiceOrRef(&TYPES),
         decorative: Flag(false),
         size: ChoiceOrRef(MEDIUM),
         width: LengthOrRef,
@@ -116,20 +125,26 @@ pub(crate) const CHART_TEXTS: &[ComponentType] = &[
 ];
 
 /// Which of the children of a component of type `ty` are its values, their
-/// types `types`, where some may not be: a chart's `<series>` alone when it
-/// has one, else all but what says what it is ([`CHART_TEXTS`]).
+/// types and whether each is hidden as written `types`, where some may not
+/// be: a chart's `<series>` that aren't hidden alone when it has one, else
+/// all but what says what it is ([`CHART_TEXTS`]).
 pub(crate) fn which_are_values(
     ty: ComponentType,
-    types: impl FnOnce() -> Vec<Option<ComponentType>>,
+    types: impl FnOnce() -> Vec<(Option<ComponentType>, bool)>,
 ) -> Option<Vec<bool>> {
     if ty != ComponentType::Chart {
         return None;
     }
     let types = types();
-    let series = types.contains(&Some(ComponentType::Series));
-    let is_value = |ty: &Option<ComponentType>| match series {
-        true => *ty == Some(ComponentType::Series),
-        false => !ty.is_some_and(|ty| CHART_TEXTS.contains(&ty)),
+    let is_series = |&(ty, hidden): &(Option<ComponentType>, bool)| {
+        ty == Some(ComponentType::Series) && !hidden
+    };
+    let series = types.iter().any(is_series);
+    let is_value = |piece: &(Option<ComponentType>, bool)| match series {
+        true => is_series(piece),
+        false => !piece
+            .0
+            .is_some_and(|ty| CHART_TEXTS.contains(&ty) || ty == ComponentType::Series),
     };
     Some(types.iter().map(is_value).collect())
 }
@@ -175,6 +190,9 @@ fn checked(
     ))
 }
 
+/// The most series a repeat in a chart makes that are drawn.
+const MAX_REPEATED_SERIES: usize = 64;
+
 /// The current core's warning for values written beside `<series>`.
 const VALUES_OUTSIDE_SERIES: &str = "doenet-w0147";
 
@@ -191,22 +209,79 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // theirs, series by series, each series its own (`numSeries`), and
     // values written beside them are not drawn, with a warning, as the
     // current core's `seriesData`.
+    // A repeat whose iterations each hold one `<series>` makes that many
+    // series, as the current core's series children are those its
+    // composites make; one whose count follows a value is refused, as its
+    // series are not counted.
+    // A hidden series is no series of the chart, nor is one in a hidden
+    // group (chart.series), decided by what is written: a `hide` the run
+    // decides is refused, as the series it leaves are not counted.
     let mut values = Vec::with_capacity(attrs.children.len());
     let mut series = Vec::new();
+    let mut hidden_groups = Vec::new();
     for piece in attrs.children {
         if let ListPiece::Element(p) = piece {
-            match ctx.reference_type(p)? {
+            let ty = ctx.reference_type(p)?;
+            let hidden = || match ctx.child_hidden_as_written(p) {
+                Some(hidden) => Ok(hidden),
+                None => Err(Error::Unsupported(
+                    "a <series> in a <chart> whose hide is written as other than true or false"
+                        .into(),
+                )),
+            };
+            match ty {
                 Some(ComponentType::Series) => {
-                    series.push(piece);
+                    if !hidden()? {
+                        series.push(piece);
+                    }
+                    continue;
+                }
+                Some(ty)
+                    if ty.plays(crate::components::Role::Group)
+                        && ctx.child_hidden_as_written(p) == Some(true) =>
+                {
+                    hidden_groups.push(values.len());
+                    values.push(piece);
                     continue;
                 }
                 Some(ty) if CHART_TEXTS.contains(&ty) => continue,
+                Some(ty)
+                    if ty.structure_kind().is_some()
+                        && matches!(ctx.repeat_objects(p, 0), Some((ComponentType::Series, _))) =>
+                {
+                    let Some((_, made)) = ctx
+                        .written_items(p)
+                        .filter(|&n| n <= MAX_REPEATED_SERIES)
+                        .and_then(|n| ctx.live_repeat_objects(p, n))
+                    else {
+                        return Err(Error::Unsupported(format!(
+                            "a <chart> of the <series> a repeat makes, unless the DoenetML fixes how many, at most {MAX_REPEATED_SERIES}"
+                        )));
+                    };
+                    series.extend(made.into_iter().map(ListPiece::Element));
+                    continue;
+                }
                 _ => {}
             }
         }
         values.push(piece);
     }
+    // A hidden group is a value where the chart has no series, else
+    // nothing.
+    if !series.is_empty() {
+        for &i in hidden_groups.iter().rev() {
+            values.remove(i);
+        }
+    }
     let series_count = series.len();
+    // What a legend names: each series, unless they are its values.
+    let label_holders: Vec<RefId> = series
+        .iter()
+        .filter_map(|piece| match piece {
+            ListPiece::Element(p) => Some(*p),
+            _ => None,
+        })
+        .collect();
     let n_series = series_count.max(1);
     let pieces = if series.is_empty() {
         values
@@ -219,7 +294,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         series
     };
-    let written = attrs.r#type.as_deref().map(|t| t.trim().to_lowercase());
+    // The type written as a keyword; one that names no chart is an error at
+    // the attribute, and none (DIAGNOSTICS-2.8). A reference is the run's.
+    let (written, type_ref) = match attrs.r#type {
+        Some(OrRef::Literal(t)) => (Some(t.to_string()), None),
+        Some(OrRef::Ref(p)) => (None, Some(p)),
+        None => (None, None),
+    };
     prefigure_value_warnings(ctx, written.as_deref(), &pieces);
     // A pie and a histogram draw their first series alone (CORE-REQUESTS
     // row 187).
@@ -252,32 +333,30 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     }
     let (mut wiring, n) = plan_list(ctx, pieces, f64::INFINITY)?;
-    let r#type = match written.as_deref() {
-        Some(t) if TYPES.contains(&t) => {
+    let (r#type, has_type) = match (written.as_deref(), type_ref) {
+        (Some(t), _) => {
             let t = ctx.intern(t);
-            Wire::given_text(GivenId::Attr(attr::r#type, 0), t)
+            (
+                Wire::given_text(GivenId::Attr(attr::r#type, 0), t),
+                wiring.hidden(Source::constant(1.0)),
+            )
         }
-        Some(t) => {
-            let w = ctx.warn(
-                NO_TYPE,
-                &format!(
-                    "<chart type=\"{t}\"> is no chart type ({}): nothing is drawn",
-                    TYPES.join(", ")
-                ),
-            );
-            Wire::undefined(w)
-        }
-        None => {
-            let w = ctx.warn(
+        (None, Some(p)) => type_of_reference(ctx, &mut wiring, p)?,
+        (None, None) => {
+            ctx.warn(
                 NO_TYPE,
                 &format!(
                     "<chart> names no type ({}): nothing is drawn",
                     TYPES.join(", ")
                 ),
             );
-            Wire::undefined(w)
+            (
+                Wire::from(Source::Leaf(Leaf::missing_text())),
+                wiring.hidden(Source::constant(0.0)),
+            )
         }
     };
+    let show_legend = show_legend(ctx, &mut wiring, &label_holders, has_type)?;
     prefigure_warnings(ctx, written.as_deref());
     // Positive, and a height at the widest it is drawn (850 pixels) that
     // is finite, as the current core checks it.
@@ -322,15 +401,37 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let at_most = w.hidden(Source::computed(OpSpec::Not, vec![over]));
         w.hidden(Source::computed(OpSpec::Mul, vec![positive, at_most]))
     });
-    let title = match ctx.kept_child_text(ComponentType::Title) {
-        Some(Some(text)) => {
+    // A hidden title is no title (chart.title): decided at compile where
+    // its `hide` is written as a literal, else as the run decides.
+    let title_hidden = ctx.kept_child_hidden_as_written(ComponentType::Title);
+    let title: Wire = match ctx.kept_child_text(ComponentType::Title) {
+        _ if title_hidden == Some(Some(true)) => {
+            let id = ctx.intern("");
+            Source::Leaf(Leaf::GivenText(Some(id))).into()
+        }
+        Some(Some(text)) if title_hidden != Some(None) => {
             let id = ctx.intern(&text);
             Source::Leaf(Leaf::GivenText(Some(id))).into()
         }
         _ => match ctx.kept_child(ComponentType::Title) {
-            Some(title) => title
-                .port(crate::components::containers::title::VALUE)
-                .into(),
+            Some(title) => {
+                let text = title.port(crate::components::containers::title::VALUE);
+                match title_hidden {
+                    Some(None) => {
+                        let text = wiring.hidden(text);
+                        let hide =
+                            wiring.hidden(title.port(crate::components::containers::title::HIDE));
+                        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, hide, 1.0));
+                        let empty = ctx.intern("");
+                        let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+                        Wire::from(Source::vector(
+                            VecOp::Choose { n: 2 },
+                            vec![pick, text, empty],
+                        ))
+                    }
+                    _ => text.into(),
+                }
+            }
             None => {
                 let id = ctx.intern("");
                 Source::Leaf(Leaf::GivenText(Some(id))).into()
@@ -357,8 +458,94 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         title,
         numPositions: positions,
         decorative: Wire::scalar(attrs.decorative, GivenId::Attr(attr::decorative, 0)),
+        showLegend: show_legend,
+        xLabel: crate::components::containers::graph::axis_label(ctx, "xLabel"),
+        yLabel: crate::components::containers::graph::axis_label(ctx, "yLabel"),
     });
     Ok(wiring)
+}
+
+/// Its type read from the text `p` names (ATTRIBUTES-1.2): trimmed and
+/// lower-cased, one of [`TYPES`], else a blank, as the run decides; and
+/// a port that is 1 while it is one, else 0.
+fn type_of_reference(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Result<(Wire, Port)> {
+    if ctx.ref_kind(p) != Some(ValueKind::Text) {
+        return Err(Error::Unsupported(
+            "a <chart> type written with a reference to other than a text".into(),
+        ));
+    }
+    let written = wiring.hidden(Source::reference(p));
+    let none = wiring.hidden(Source::Leaf(Leaf::missing_text()));
+    let mut names = vec![written, none];
+    let keys: Vec<Port> = TYPES
+        .iter()
+        .map(|t| {
+            let id = ctx.intern(t);
+            wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
+        })
+        .collect();
+    for &key in &keys {
+        names.extend([key, key]);
+    }
+    let choice = OpSpec::Sym(SymKind::TextChoice {
+        n: TYPES.len() as u8,
+    });
+    let r#type = wiring.hidden(Source::computed(choice, names));
+    let equals = OpSpec::Sym(SymKind::TextEquals {
+        case_insensitive: false,
+        matching: crate::program::TextMatch::Whole,
+        blanks: true,
+    });
+    let mut has = wiring.hidden(Source::constant(0.0));
+    for &key in &keys {
+        let is = wiring.hidden(Source::computed(equals, vec![r#type, key]));
+        has = wiring.hidden(Source::computed(OpSpec::Add, vec![has, is]));
+    }
+    Ok((Wire::own(r#type), has))
+}
+
+/// Whether it draws a legend (chart.legend): it has a type (`has_type`),
+/// `legend` isn't written false, and one of its series (`series`)
+/// holding values has a `<label>`, a label that isn't empty.
+fn show_legend(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    series: &[RefId],
+    has_type: Port,
+) -> Result<Wire> {
+    let off = ctx
+        .written_attr_text("legend")
+        .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"));
+    if off || series.is_empty() {
+        return Ok(Wire::constant(0.0));
+    }
+    let empty = ctx.intern("");
+    let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+    let zero = wiring.hidden(Source::constant(0.0));
+    let equals = OpSpec::Sym(SymKind::TextEquals {
+        case_insensitive: false,
+        matching: crate::program::TextMatch::Whole,
+        blanks: true,
+    });
+    let mut any = zero;
+    for &p in series {
+        let (Some(label), Some(n)) = (ctx.ref_prop(p, "label"), ctx.ref_prop(p, "numComponents"))
+        else {
+            continue;
+        };
+        let label = wiring.hidden(Source::reference(label));
+        let unlabeled = wiring.hidden(Source::computed(equals, vec![label, empty]));
+        let labeled = wiring.hidden(Source::computed(OpSpec::Not, vec![unlabeled]));
+        let n = wiring.hidden(Source::reference(n));
+        let holds = wiring.hidden(Source::computed(OpSpec::Lt, vec![zero, n]));
+        let both = wiring.hidden(Source::computed(OpSpec::Mul, vec![labeled, holds]));
+        any = wiring.hidden(Source::computed(OpSpec::Max, vec![any, both]));
+    }
+    Ok(Wire::computed(OpSpec::Mul, vec![any, has_type]))
 }
 
 /// The names of its positions, one per entry of its `n` values: those

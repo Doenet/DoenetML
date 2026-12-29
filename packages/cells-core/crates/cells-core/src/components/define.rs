@@ -555,6 +555,7 @@ pub(super) const fn definition(
             style_palette: false,
             collapsible: false,
             no_num_values: false,
+            copy_replaces_entries: false,
             takes_no_whole_write: false,
             value_is_list: false,
             compares_unordered: false,
@@ -578,6 +579,8 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            own_display_settings: false,
+            math_in_math: false,
             compares_nothing: false,
             evaluated_numerically: false,
             center_in_numbers: false,
@@ -656,7 +659,13 @@ impl ComponentDef {
     /// Whether its table ends with `disabled` (ADR 0122): what a reader
     /// works, and a container, which passes it on.
     pub(super) const fn has_disabled(&self) -> bool {
-        self.flags.worked || self.flags.container || self.flags.passes_disabled
+        // A graphical's (`located`) is held as its `fixed` is, and stops
+        // nothing: a request on it is a value a reference may set (ADR
+        // 0122, addendum).
+        self.flags.worked
+            || self.flags.container
+            || self.flags.passes_disabled
+            || self.flags.located
     }
     pub(super) const fn symbolic(mut self) -> Self {
         self.flags.symbolic = true;
@@ -945,6 +954,17 @@ impl ComponentDef {
         self.flags.shows_rounded_digits = true;
         self
     }
+    /// Its display settings are its own or the default, never a sole
+    /// child's ([`super::Flags::own_display_settings`]).
+    pub(super) const fn own_display_settings(mut self) -> Self {
+        self.flags.own_display_settings = true;
+        self
+    }
+    /// A math reads it whole as its `math` ([`super::Flags::math_in_math`]).
+    pub(super) const fn math_in_math(mut self) -> Self {
+        self.flags.math_in_math = true;
+        self
+    }
     /// It takes the compare attributes and compares nothing by them
     /// ([`super::Flags::compares_nothing`]).
     pub(super) const fn compares_nothing(mut self) -> Self {
@@ -980,6 +1000,11 @@ impl ComponentDef {
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
+        self
+    }
+    /// A copy's entries replace its source's ([`super::Flags::copy_replaces_entries`]).
+    pub(super) const fn copy_replaces_entries(mut self) -> Self {
+        self.flags.copy_replaces_entries = true;
         self
     }
     /// Its value compares in any order ([`super::Flags::compares_unordered`]).
@@ -1227,7 +1252,12 @@ impl ComponentDef {
                 };
                 super::StickyPoints::Props {
                     first: at(self.props, parts[0]),
-                    n: parts.len() / 2,
+                    // A point is one, whatever its count of coordinates
+                    // (#4315).
+                    n: match shape {
+                        crate::tick::snap::Shape::Point => 1,
+                        _ => parts.len() / 2,
+                    },
                 }
             }
         };
@@ -2530,6 +2560,7 @@ macro_rules! component {
     (@kind LiteralFlag) => { $crate::components::AttrKind::LiteralFlag };
     (@kind Content) => { $crate::components::AttrKind::Content };
     (@kind Text) => { $crate::components::AttrKind::Text };
+    (@kind TextOrRef) => { $crate::components::AttrKind::TextOrRef };
     (@kind Choice($c:expr)) => { $crate::components::AttrKind::Choice($c) };
     (@kind Length) => { $crate::components::AttrKind::Length };
     (@kind ChoiceOrRef($c:expr)) => { $crate::components::AttrKind::ChoiceOrRef($c) };
@@ -2542,7 +2573,7 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, TextOrRef, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -2566,6 +2597,7 @@ macro_rules! component {
     (@field LiteralFlag) => { Option<Option<bool>> };
     (@field Content) => { Option<$crate::compile::api::ValueChildren> };
     (@field Text) => { Option<String> };
+    (@field TextOrRef) => { Option<$crate::components::OrRef<String>> };
     (@field Choice($c:expr)) => { Option<&'static str> };
     (@field Length) => { Option<$crate::components::Length> };
     (@field ChoiceOrRef($c:expr)) => { Option<$crate::components::OrRef<&'static str>> };
@@ -2596,6 +2628,7 @@ macro_rules! component {
     (@get LiteralFlag, $r:ident, $a:expr) => { $r.literal_flag($a) };
     (@get Content, $r:ident, $a:expr) => { $r.content($a) };
     (@get Text, $r:ident, $a:expr) => { $r.text($a) };
+    (@get TextOrRef, $r:ident, $a:expr) => { $r.text_or_ref($a) };
     (@get Choice($c:expr), $r:ident, $a:expr) => { $r.choice($a) };
     (@get Length, $r:ident, $a:expr) => { $r.length($a) };
     (@get ChoiceOrRef($c:expr), $r:ident, $a:expr) => { $r.choice_or_ref($a) };

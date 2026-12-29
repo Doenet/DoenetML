@@ -34,7 +34,7 @@ pub(crate) use containers::DESCRIBED_THROUGH;
 pub use containers::SECTION_TAGS;
 pub use decl::*;
 pub use shape::{ListShape, Live};
-pub(crate) use shape::{SameCell, entry_item_type};
+pub(crate) use shape::{SameCell, entry_item_type, entry_row_type};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -1740,7 +1740,7 @@ impl ComponentType {
     /// can't drag (#3292). An output when the component is rendered.
     pub fn is_rendered_prop(self, n_props: usize, pi: usize) -> bool {
         (self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi))
-            || (self.is_graphical() && (0..HOLD_PROPS.len()).any(|k| self.hold_prop(k) == Some(pi)))
+            || (self.is_graphical() && (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)))
             || (self.draws_disabled()
                 && self.hold_prop(DISABLED) == Some(pi)
                 && !self.is_quiet(n_props, pi))
@@ -2128,7 +2128,9 @@ impl ComponentType {
     /// inside (`<ref>`, `<solution>` and the spreadsheet among them). A
     /// `<choice>`'s is not modelled.
     pub fn takes_disabled(self) -> bool {
-        self.def().has_disabled() && self != ComponentType::Choice
+        // A graphical has the flag but not the attribute (INHERITANCE-1.4,
+        // ADR 0122, addendum).
+        self.def().has_disabled() && self != ComponentType::Choice && !self.def().flags.located
     }
 
     /// The position of the type's `disabled`: one it declares itself (a
@@ -2136,6 +2138,13 @@ impl ComponentType {
     /// the flag every table ends with (ADR 0122).
     pub fn disabled_prop(self) -> Option<usize> {
         self.prop_index("disabled")
+    }
+
+    /// Whether the type's `disabled` flag is a graphical's (`located`),
+    /// which no attribute writes and nothing reads: a value a request may
+    /// set, held as the rest of it is (ADR 0122, addendum).
+    pub fn disabled_holds_nothing(self) -> bool {
+        self.def().flags.located && self.disabled_is_flag()
     }
 
     /// Whether the flag every table ends with is the type's `disabled`:
@@ -2286,15 +2295,43 @@ impl ComponentType {
             Select => VariantDecl::Select,
             SelectFromSequence => VariantDecl::Sequence,
             Group => VariantDecl::Product,
-            Section => VariantDecl::Section,
+            Section | Aside | Proof => VariantDecl::Section,
             RepeatFor
             | RepeatForTypedSequence
             | RepeatForLetterSequence
             | RepeatForMathSequence => VariantDecl::Repeat,
             Shuffle => VariantDecl::Shuffle,
+            CardSort => VariantDecl::Arranged(Arrangement {
+                item: Card,
+                group: Pile,
+                shuffle_attr: Some("shuffleOrder"),
+                fixed_first: None,
+                second: None,
+            }),
+            Matching => VariantDecl::Arranged(Arrangement {
+                item: Premise,
+                group: Match,
+                shuffle_attr: Some("shuffleOrder"),
+                fixed_first: None,
+                second: Some(MatchResponse),
+            }),
+            Pretzel => VariantDecl::Arranged(Arrangement {
+                item: PretzelProblem,
+                group: PretzelArranger,
+                shuffle_attr: None,
+                fixed_first: Some(("mode", "circuit")),
+                second: None,
+            }),
+            Parsons => VariantDecl::Arranged(Arrangement {
+                item: Block,
+                group: AnyOrder,
+                shuffle_attr: Some("shuffle"),
+                fixed_first: None,
+                second: None,
+            }),
             SelectRandomNumbers => VariantDecl::Uncounted(UncountedStops::DiscreteNumToSelect),
             SampleRandomNumbers => VariantDecl::Sampler,
-            SelectPrimeNumbers => VariantDecl::Uncounted(UncountedStops::Parameters),
+            SelectPrimeNumbers => VariantDecl::Primes,
             SamplePrimeNumbers => VariantDecl::Sampler,
             SampleMultivariateRandomNumber => VariantDecl::Sampler,
             VariantControl => VariantDecl::Control,
@@ -2793,6 +2830,8 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
     if quoted
         && (attr.eq_ignore_ascii_case("isResponse")
             || attr.eq_ignore_ascii_case("convertBoolean")
+            || attr.eq_ignore_ascii_case("hide")
+            || (ty == ComponentType::Select && attr.eq_ignore_ascii_case("withReplacement"))
             || ty
                 .prop_defs()
                 .iter()
@@ -2800,6 +2839,16 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
                 .is_some_and(|d| boolean(ty.prop_type(d.name))))
     {
         return true;
+    }
+    // How a number shows, on any type (ADR 0058): `displayDigits=""` is
+    // read as not written (DIAGNOSTICS-2.8, #5105).
+    if let Some(name) = PRESENTATION_ATTRS
+        .iter()
+        .find(|n| n.eq_ignore_ascii_case(attr))
+        && let Some(t @ PropType::Is(_)) = ty.prop_type(name)
+    {
+        return matches!(t.value_kind(), Some(K::Number))
+            || (quoted && t.value_kind() == Some(K::Boolean));
     }
     // The prop the attribute gives, or the props it combines (a circle's
     // `center`): one a display setting reads, or a style, has its own
@@ -3123,7 +3172,9 @@ mod tests {
         // container a section-wide check work may be under.
         // The list plan (step 4) added `component_rows`, a sort's or a
         // shuffle's components as its rows (LISTS-2.5), and `item_refs`,
-        // the items of a list of components it is given by reference;
+        // the items of a list of components it is given by reference
+        // (and `iteration_refs`, a repeat's iterations of components, each
+        // one, which a shuffle moves whole, #3163);
         // `names_components_in_order`, a `<text>` reading a shuffle of
         // components, which has no value.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
@@ -3531,7 +3582,33 @@ mod tests {
         // `extended_value`, `first_of_tuple`, `starts_as`, `nothing_chosen`,
         // `names_entry_math`: a point or a vector made from a value is
         // missing, with an info, while that is no tuple (#4480).
-        const PLAN_CTX_METHODS: usize = 304;
+        // `ref_written_alone`: an orbital diagram input prefilled by an
+        // atom's diagram the load knows (docs examples, C5).
+        // `ref_decided_dims`, `list_written_dims`: an update of a point
+        // given by another one, or of a list of points from elsewhere, with
+        // a new value of another dimension, is an error at load (#4120).
+        // `child_hidden_as_written`, `kept_child_hidden_as_written`: a
+        // hidden series or title of a chart is none (#4981).
+        // `chosen_at_load`: a point made from a choice input whose choice
+        // at the load is no tuple is missing, with an info (#4480).
+        // `bare_call_written`: `$$s`, with no parentheses, is an error at
+        // the reference (#5118).
+        // `inner_functions`: a formula PreFigure can't evaluate, in a
+        // function a graph it draws holds, is a warning at load
+        // (CORE-REQUESTS row 187).
+        // `reads_itself`: a slider's initialValue that reads the slider
+        // is a cycle (#5175).
+        // `ref_attr_written`: a sort by a prop of a list of objects is of
+        // its items only where the list says no type (#4717, #4719).
+        // `referent_variables`: a derivative of a function of several
+        // variables that writes none takes that function's (#2998).
+        // `extend_attr_written`: a copy of a math's value with content of
+        // its own keeps the math's simplify (COPIES-1.6).
+        // `input_start_text`: a sequence's parameter from an input that
+        // starts invalid is an info at load (#3798).
+        // `writes_these`: a copy of a point or a vector doesn't say again
+        // what its source's content says (#4855).
+        const PLAN_CTX_METHODS: usize = 319;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

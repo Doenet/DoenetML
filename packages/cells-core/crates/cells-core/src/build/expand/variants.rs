@@ -34,7 +34,7 @@ impl<'c> Builder<'c> {
                 self.desired.insert((scope, t, e), desired.clone());
                 return;
             }
-            VKind::Sequence { .. } | VKind::Shuffle { .. } => {
+            VKind::Sequence { .. } | VKind::Shuffle { .. } | VKind::Matching { .. } => {
                 self.desired.insert((scope, t, e), desired.clone());
             }
             VKind::Section(_) => {
@@ -73,6 +73,47 @@ impl<'c> Builder<'c> {
         let variants = self.compiled.plans.variants.clone();
         if let Some(&option) = variants.node_at(at).and_then(|n| n.children.get(b)) {
             self.assign(s, option, &sub);
+        }
+    }
+
+    /// Settle the variant of each section with a `<variantControl>` that
+    /// holds the element at `(scope, t, e)` and that no variant around it
+    /// gave one: draw it, as [`Self::section_variant`] does, and where
+    /// the section's own variants are unique, hand down the picks that
+    /// variant makes, so that it selects what it selects alone, whatever
+    /// is outside it (CHOICES-2.11, #5056). Outermost first, since an
+    /// outer section's picks may give an inner one its variant.
+    pub(super) fn settle_sections(&mut self, scope: ScopeId, t: TemplateId, e: ElemId) {
+        let mut chain = Vec::new();
+        let mut at = (scope, t, e);
+        while let Some(a) = self.variant_ancestor(at.0, at.1, at.2) {
+            chain.push(a);
+            at = a;
+        }
+        if chain.is_empty() {
+            return;
+        }
+        let variants = self.compiled.plans.variants.clone();
+        for &(s, t, a) in chain.iter().rev() {
+            if self.section_index.contains_key(&(s, t, a)) {
+                continue;
+            }
+            let Some(&k) = variants.by_elem.get(&(t, a)) else {
+                continue;
+            };
+            if variants.root == Some(k) {
+                continue;
+            }
+            let VKind::Section(v) = &variants.nodes[k].kind else {
+                continue;
+            };
+            let index = self.section_variant(s, t, a).0;
+            self.section_index.insert((s, t, a), index);
+            if v.unique
+                && let Some(desired) = variants.unique_of_section(k, v, index)
+            {
+                self.assign(s, k, &desired);
+            }
         }
     }
 
@@ -116,6 +157,33 @@ impl<'c> Builder<'c> {
                         .collect(),
                     *shuffled as u64,
                 )
+            }
+            // The premises' order, then the responses' past every
+            // premises' order (`n^n`), which the matching's second draw
+            // reads (`matching.rs`); only where it draws as many premises.
+            VKind::Matching {
+                premises,
+                responses,
+            } if self.compiled.plans.templates[t.index()]
+                .plan(e)
+                .list
+                .count()
+                == Some(*premises) =>
+            {
+                let (n, m) = (*premises as usize, *responses as usize);
+                if indices.len() != n + m {
+                    return None;
+                }
+                let first = crate::program::forced_draw(
+                    &indices[..n].iter().map(|i| i - 1).collect::<Vec<_>>(),
+                    n as u64,
+                );
+                let second = crate::program::forced_draw(
+                    &indices[n..].iter().map(|i| i - 1).collect::<Vec<_>>(),
+                    m as u64,
+                );
+                let code = (-first - 1.0) + (n as f64).powi(n as i32) * (-second - 1.0);
+                return Some(-(1.0 + code));
             }
             _ => return None,
         };

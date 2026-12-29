@@ -13,6 +13,7 @@ import {
     syncMinorTicks,
 } from "./jsxgraph/axes";
 import { addNavigationButtons } from "./jsxgraph/navigation";
+import { forwardKeys } from "./jsxgraph/keys";
 import * as JSG from "jsxgraph";
 import { JSXGraph } from "jsxgraph";
 import { BasicComponent } from "../types";
@@ -244,8 +245,10 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         boardRef.current.appendChild(over);
         setOverBoard(over);
         setBoard(board);
+        const stopForwardingKeys = forwardKeys(board);
 
         return () => {
+            stopForwardingKeys();
             over.remove();
             board.off("boundingbox");
         };

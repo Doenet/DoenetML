@@ -14,7 +14,7 @@ import type {
     PathToCheck,
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
-import type { DiagnosticRecord } from "@doenet/utils";
+import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import type { FlatDastRootWithErrors } from "./CoreWorker";
 
 /** Which core a worker runs: `CoreWorker` runs the first two, the cells
@@ -38,6 +38,10 @@ export type CoreAction = {
 export type CoreInitializeOptions = {
     flags: Record<string, unknown>;
     localeData?: LocaleData;
+    /** The reader's style overrides (`DoenetML`'s `styleOverrides`), which
+     * the cells core draws with. The JavaScript worker takes them through
+     * `generateJavascriptDast` instead. */
+    styleOverrides?: ReaderStyleOverrides | null;
     activityId?: string;
     docId?: string;
     attemptNumber?: number;

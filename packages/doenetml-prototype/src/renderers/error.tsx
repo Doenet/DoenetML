@@ -13,9 +13,10 @@ const ERROR_STYLE: React.CSSProperties = {
     borderColor: "var(--mainRed)",
 };
 
-/** An error as `DoenetViewer` draws it: a box with its message and the
- * source line it was found on, then the children an error that keeps them
- * shows; one with no message of its own shows only those. A warning (a
+/** An error as `DoenetViewer` draws it: in a `div` with its id, a box
+ * with its message and the source line it was found on, then the children
+ * an error that keeps them shows; one with no message of its own shows
+ * only those, in the same `div`. A warning (a
  * change the core refused, the document unchanged, #3042) is the
  * prototype's own: an inline box, announced politely. */
 export function DastErrorComponent({
@@ -47,7 +48,9 @@ export function DastErrorComponent({
         );
     }
     if (!errorNode.message) {
-        return <>{children}</>;
+        // Its children in its `div`, with its id, as `DoenetViewer` draws
+        // an `_error` whose message it doesn't show (CORE-REQUESTS row 60).
+        return <div id={htmlId}>{children}</div>;
     }
     const start = errorNode.position?.start?.line;
     const end = errorNode.position?.end?.line ?? start;

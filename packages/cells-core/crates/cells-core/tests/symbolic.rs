@@ -59,11 +59,14 @@ fn function_and_derivative_curves_resample_on_a_drag() {
         doc.cells[c..c + cells_core::program::SAMPLES].to_vec()
     };
     let (f, df) = (ys(&doc, "f"), ys(&doc, "df"));
-    assert_eq!((f[0], *f.last().unwrap()), (12.0, 12.0));
-    assert_eq!((df[0], *df.last().unwrap()), (-12.0, 12.0));
+    // Over [-2, 2] and a tenth of it past each side (CORE-REQUESTS row 29).
+    let x = 2.4;
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(near(f[0], 3.0 * x * x) && near(*f.last().unwrap(), 3.0 * x * x));
+    assert!(near(df[0], -6.0 * x) && near(*df.last().unwrap(), 6.0 * x));
     doc.request(&[req(&doc, "a", "value", 1.0)]);
-    assert_eq!(ys(&doc, "f")[0], 4.0);
-    assert_eq!(ys(&doc, "df")[0], -4.0);
+    assert!(near(ys(&doc, "f")[0], x * x));
+    assert!(near(ys(&doc, "df")[0], -2.0 * x));
     assert_eq!(reference::check(&doc), None);
 }
 

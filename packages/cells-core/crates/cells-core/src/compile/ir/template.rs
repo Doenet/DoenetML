@@ -554,7 +554,8 @@ pub(crate) const PLACED_SETTINGS: [&str; 4] = [
 /// ([`ListLen::AsReferent`]) that `plan`, of an element of type `ty`,
 /// gives a source of their own rather than the referent's: a `hide` it is
 /// hidden by too (INHERITANCE-2.4, #3897), a setting it writes, a flag
-/// (`fixed`) it writes or the container it sits in does (#4746), one of
+/// (`fixed`) it writes or the container it sits in does (#4746), a style
+/// number it writes as a literal, one of
 /// [`PLACED_SETTINGS`] its place gives, and what is computed from such a setting (its `text`). None
 /// written as a text or echoed, which the views read as written; none that
 /// reads a port of the element's own past the referent's, which such a
@@ -571,12 +572,18 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
         .iter()
         .enumerate()
         .filter(|(pi, d)| {
-            matches!(
-                d.from,
-                crate::components::PropFrom::Display | crate::components::PropFrom::Hold
-            ) && d.choices.is_none()
-                && d.echo.is_none()
-                && plan.props.get(*pi).is_some_and(of_its_own)
+            use crate::components::PropFrom;
+            let source = plan.props.get(*pi);
+            let own = match d.from {
+                PropFrom::Display | PropFrom::Hold => source.is_some_and(of_its_own),
+                // A style number it writes, computed from the literal; a
+                // constant is the default it takes where it writes none.
+                PropFrom::Style => {
+                    matches!(source, Some(s @ Source::Flow(Flow::Op(..))) if of_its_own(s))
+                }
+                _ => false,
+            };
+            own && d.choices.is_none() && d.echo.is_none()
         })
         .map(|(pi, _)| pi)
         .collect();

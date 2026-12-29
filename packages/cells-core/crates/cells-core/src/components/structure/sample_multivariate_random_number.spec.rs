@@ -27,8 +27,10 @@ spec! {
         doenet r#"<sampleMultivariateRandomNumber name="over" type="hypergeometric" numInCategories="5 3 2" numDraws="11"/>
                   <sampleMultivariateRandomNumber name="half" type="hypergeometric" numInCategories="5.5 3" numDraws="2"/>
                   <sampleMultivariateRandomNumber name="none" type="hypergeometric" numInCategories="5 3 2"/>"#;
+        // An error at load at each (#3914).
+        diagnostics["doenet-w0135", "doenet-w0135", "doenet-w0135"]
         expect {
-            "over.number1" = crate::program::MISSING, "half.number2" = crate::program::MISSING, "none.number3" = f64::NAN,
+            "over.number1" = crate::program::MISSING, "half.number2" = crate::program::MISSING, "none.number3" = crate::program::MISSING,
             "none.numCategories" = 3,
         }
     }
@@ -49,9 +51,10 @@ spec! {
     case "no moments where the parameters describe no population" {
         doenet r#"<sampleMultivariateRandomNumber name="over" type="hypergeometric" numInCategories="5 3" numDraws="11"/>
                   <sampleMultivariateRandomNumber name="none" type="hypergeometric" numInCategories="5 3"/>"#;
+        diagnostics["doenet-w0135", "doenet-w0135"]
         expect {
             "over.means" = [crate::program::MISSING, crate::program::MISSING], "over.variances" = [crate::program::MISSING, crate::program::MISSING],
-            "none.means" = [f64::NAN, f64::NAN],
+            "none.means" = [crate::program::MISSING, crate::program::MISSING],
         }
     }
 
@@ -72,6 +75,7 @@ spec! {
                   <sampleMultivariateRandomNumber name="b" type="hypergeometric" numInCategories="4 1"/>
                   <text name="t">$a.numInCategories|$b.numInCategories</text>"#;
         expect { "t.value" = "5, 3|4, 1" }
-        diagnostics []
+        // `b` has no numDraws (#3914).
+        diagnostics["doenet-w0135"]
     }
 }

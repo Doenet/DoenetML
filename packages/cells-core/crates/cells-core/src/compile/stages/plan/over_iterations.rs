@@ -139,6 +139,7 @@ impl Planning<'_> {
                     "x" => 1.0,
                     "y" => 2.0,
                     "z" => 3.0,
+                    "x4" => 4.0,
                     _ => return Source::computed(OpSpec::Sym(SymKind::Count), vec![entry]),
                 };
                 let j = wiring.hidden(Source::constant(j));
@@ -152,7 +153,7 @@ impl Planning<'_> {
                 let j = match name {
                     "x" => 1,
                     "y" => 2,
-                    "z" => return Source::constant(NO_VALUE),
+                    "z" | "x4" => return Source::constant(NO_VALUE),
                     _ => return Source::constant(2.0),
                 };
                 let mut plan = RefPlan::made(
@@ -185,6 +186,7 @@ impl Planning<'_> {
         let (x, y) = (coord("x"), coord("y"));
         // As many coordinates as the source's point has (#2989).
         let (z, dims) = (coord("z"), coord("numDimensions"));
+        let x4 = Wire::from(coord("x4"));
         wiring.set_planned(prop::point::Planned {
             x: Wire::from(x),
             y: Wire::from(y),
@@ -202,6 +204,7 @@ impl Planning<'_> {
             draggable: Wire::constant(1.0),
             z: Wire::from(z),
             numDimensions: Wire::from(dims),
+            x4,
         });
         self.tables[sub.index()].plans[0].props = wiring.finish().0;
         Ok(())

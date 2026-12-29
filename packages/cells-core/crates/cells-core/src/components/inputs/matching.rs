@@ -49,7 +49,9 @@ component! {
     sequence: [premiseOrder, matchState, currentResponses, submittedResponses, currentState, submittedState]
         quiet [currentState, submittedState]
         unnamed [currentState, submittedState]
-        written [matchState, submittedState],
+        written [matchState, submittedState]
+        // One entry per premise (#4908).
+        live [premiseOrder: numPremises],
     props {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
@@ -84,8 +86,9 @@ component! {
         responseHasBeenSubmitted: by_planner { written_by_action, boolean },
         maxNumAttempts: by_planner { infinite },
         numAttemptsLeft: by_planner { rendered, infinite },
-        // Whether it takes no more submissions: none left. Its `disabled`
-        // holds this too (ADR 0122).
+        // Whether it takes no more submissions: none left, or, with
+        // `disableAfterCorrect`, a submission earned full credit. Its
+        // `disabled` holds this too (ADR 0122).
         closed: by_planner { boolean, unnamed },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
@@ -118,6 +121,10 @@ component! {
         handGraded: Flag(false),
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
+        // Whether a fully correct submission closes it (`closed_after`).
+        disableAfterCorrect: LiteralFlag,
+        // How its responses show, read back as written (`displayDigitsForResponses`).
+        displayDigitsForResponses: Text,
     }
     actions { submitAnswer: submit, setMatch: set_match, clearMatches: clear_matches }
     params {
@@ -227,14 +234,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let reached = ctx.children_through(through);
     let mut premises: Vec<Item> = Vec::new();
     let mut responses: Vec<Item> = Vec::new();
-    let mut wrappers = 0;
+    // Each `<match>`, by place (the group its items name, from 1).
+    let mut groups: Vec<Inner> = Vec::new();
     for r in &reached {
         if through(r.ty) {
-            wrappers += 1;
+            groups.push(r.inner);
+            // One inside another: its items go together apart from the
+            // outer one's (matching.warnings).
+            if r.depth > 0 {
+                ctx.warn_at_child(
+                    &r.inner,
+                    "doenet-w0240",
+                    |_| "A `<match>` is inside another `<match>`. The premises and response in the inner one go together, apart from the outer one's.".into(),
+                    &[],
+                );
+            }
             continue;
         }
         let group = r.within.filter(|_| r.depth > 0);
-        let _ = wrappers;
         if r.ty == ComponentType::Premise {
             let matches = r
                 .record
@@ -276,22 +293,30 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
 
     // A `<match>`'s response: its first; any other is a distractor.
+    // One with more than one is a warning at that `<match>`
+    // (matching.warnings).
     let mut group_response: Vec<(usize, usize)> = Vec::new();
-    let mut extra = false;
+    let mut extra: Vec<usize> = Vec::new();
     for (k, r) in responses.iter().enumerate() {
         if let Some(g) = r.group {
             if group_response.iter().any(|&(gg, _)| gg == g) {
-                extra = true;
+                if !extra.contains(&g) {
+                    extra.push(g);
+                }
             } else {
                 group_response.push((g, k));
             }
         }
     }
-    if extra {
-        ctx.warn(
-            "doenet-w0231",
-            "A `<match>` has more than one `<response>`: those after the first are distractors.",
-        );
+    for g in extra {
+        if let Some(inner) = groups.get(g - 1) {
+            ctx.warn_at_child(
+                inner,
+                "doenet-w0231",
+                |_| "A `<match>` has more than one `<response>`; only the first is the match for its premises, and the rest are distractors.".into(),
+                &[],
+            );
+        }
     }
     // Each premise's correct responses, as a mask.
     let mut correct: Vec<u64> = Vec::with_capacity(n);
@@ -341,7 +366,30 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, draw, 7919.0));
         let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![scaled]));
-        let second = wiring.hidden(Source::computed(OpSpec::Sub, vec![scaled, whole]));
+        let drawn = wiring.hidden(Source::computed(OpSpec::Sub, vec![scaled, whole]));
+        // A draw the variant names (below 0, ADR 0085) names the
+        // premises' order, then the responses' past every premises' order
+        // (`n^n`): the second is that, `-(1 + floor((-draw - 1) / n^n))`.
+        // Above 0 it is 0, so the two are added, each where it applies.
+        let past = (n as f64).powi(n as i32);
+        let code = wiring.hidden(Source::op(
+            OpSpec::Sub,
+            vec![Arg::Const(-1.0), Arg::Own(draw)],
+        ));
+        let over = wiring.hidden(Source::computed_k(OpSpec::Div, code, past));
+        let higher = wiring.hidden(Source::computed(OpSpec::Floor, vec![over]));
+        let named = wiring.hidden(Source::op(
+            OpSpec::Sub,
+            vec![Arg::Const(-1.0), Arg::Own(higher)],
+        ));
+        let is_named = wiring.hidden(Source::computed_k(OpSpec::Lt, draw, 0.0));
+        let named = wiring.hidden(Source::computed(OpSpec::Mul, vec![named, is_named]));
+        let not_named = wiring.hidden(Source::op(
+            OpSpec::Sub,
+            vec![Arg::Const(1.0), Arg::Own(is_named)],
+        ));
+        let drawn = wiring.hidden(Source::computed(OpSpec::Mul, vec![drawn, not_named]));
+        let second = wiring.hidden(Source::computed(OpSpec::Add, vec![named, drawn]));
         (draw, second)
     });
     let order = |wiring: &mut ElemWiring, count: usize, draw: Option<Port>| -> Vec<Port> {
@@ -521,6 +569,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         },
     );
     let bool_wire = |b: bool| Wire::constant(if b { 1.0 } else { 0.0 });
+    let closed = closed_after(
+        &mut wiring,
+        "matching",
+        attrs.disableAfterCorrect,
+        out_of_attempts,
+        at.credit,
+    )?;
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
         numResponses: Wire::constant(m as f64),
@@ -547,7 +602,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
         responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
         numAttemptsLeft: num_attempts_left.into(),
-        closed: Wire::own(out_of_attempts),
+        closed,
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
         showCorrectness: correctness.show.into(),
@@ -556,6 +611,36 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
     });
     Ok(wiring)
+}
+
+/// Whether a matching, a card sort or a pretzel takes no more
+/// submissions (ADR 0122): none left, `out_of_attempts`, or, with
+/// `disableAfterCorrect` written true, the credit it recorded at a
+/// submission is full, as the current core's `disabled` (a submission
+/// that earned full credit, `hasBeenCorrect`). Written with a reference,
+/// it is refused: only a literal is modelled.
+pub(super) fn closed_after(
+    wiring: &mut ElemWiring,
+    tag: &str,
+    disable_after_correct: Option<Option<bool>>,
+    out_of_attempts: Port,
+    credit: Port,
+) -> Result<Wire> {
+    Ok(match disable_after_correct {
+        None | Some(Some(false)) => Wire::own(out_of_attempts),
+        Some(Some(true)) => {
+            let full = wiring.hidden(Source::op(
+                OpSpec::Le,
+                vec![Arg::Const(1.0), Arg::Own(credit)],
+            ));
+            Source::computed(OpSpec::Max, vec![out_of_attempts, full]).into()
+        }
+        Some(None) => {
+            return Err(Error::Unsupported(format!(
+                "<{tag} disableAfterCorrect> written with a reference: only a literal is modelled"
+            )));
+        }
+    })
 }
 
 /// The mask of the items of `active` (1 for each that takes part) that

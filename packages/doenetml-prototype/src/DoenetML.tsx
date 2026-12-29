@@ -196,8 +196,9 @@ export type DoenetMLProps = {
      * none): an image's `doenet:<id>` source is this and its id. */
     doenetImagesUrl?: string;
 
-    // Accepted, inactive (the README's table): taken so that a host
-    // passing `DoenetViewer`'s props compiles, and not read.
+    /** The reader's style overrides (a palette, and styles by number), as
+     * `DoenetViewer`'s: the document draws with them, and a change redraws
+     * it without reloading (#2929). */
     styleOverrides?: ReaderStyleOverrides | null;
     /** `false` runs the core without drawing the document, as
      * `DoenetViewer`'s: the host still gets its callbacks (its document
@@ -293,6 +294,7 @@ export function DoenetMLWithStore({
     mathjaxUrl,
     useExistingMathjax = false,
     darkMode,
+    styleOverrides,
     documentLocale,
     localeResources,
     uiLocale,
@@ -478,6 +480,9 @@ export function DoenetMLWithStore({
                                                     flags={flags}
                                                     darkMode={
                                                         darkMode || "system"
+                                                    }
+                                                    styleOverrides={
+                                                        styleOverrides
                                                     }
                                                     attempt={{
                                                         activityId,

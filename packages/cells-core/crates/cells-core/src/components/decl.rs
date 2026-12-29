@@ -191,6 +191,26 @@ pub struct ComponentDef {
     pub sticky: Option<(crate::tick::snap::Shape, StickyPoints)>,
 }
 
+/// What a [`VariantDecl::Arranged`] type arranges: its items, the groups
+/// they may sit in (at the top only), and the attribute that turns the
+/// shuffle off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Arrangement {
+    /// The type of the items drawn in order: a card, a block.
+    pub item: super::ComponentType,
+    /// The type an item may sit in: a pile, an `<anyOrder>`.
+    pub group: super::ComponentType,
+    /// The attribute that, false, shows the items in the order written,
+    /// if there is one.
+    pub shuffle_attr: Option<&'static str>,
+    /// The attribute and its value that keep the first item first, if
+    /// any: a pretzel's `mode="circuit"`.
+    pub fixed_first: Option<(&'static str, &'static str)>,
+    /// The type of a second set of items drawn in an order of their own:
+    /// a matching's responses, beside its premises.
+    pub second: Option<super::ComponentType>,
+}
+
 /// What a type is to the document's variants (ADR 0085), as the current
 /// core's `createsVariants` types count their unique variants
 /// (`compile/variants.rs`).
@@ -209,10 +229,18 @@ pub enum VariantDecl {
     Select,
     /// A selection from a sequence.
     Sequence,
+    /// A selection of primes (`<selectPrimeNumbers>`): counted as one from
+    /// a sequence of the primes in its range, less its excludes.
+    Primes,
     /// An order drawn of its children, one component each.
     Shuffle,
     /// A choice input, the order of its choices drawn with `shuffleOrder`.
     ChoiceInput,
+    /// An order of its items drawn at load, one per variant unless its
+    /// shuffle attribute is false: a `<cardSort>`'s cards, a `<parsons>`'s
+    /// blocks, each also inside a pile or an `<anyOrder>` (`cardSort.order`,
+    /// `parsons.order`).
+    Arranged(Arrangement),
     /// A choice of a choice input: counted by it, no variant component.
     Choice,
     /// The variants of the components under it, combined.
@@ -224,8 +252,8 @@ pub enum VariantDecl {
     /// A sampler: one variant, which `variantDeterminesSeed` makes
     /// uncountable; without it, it draws from the load's own seed.
     Sampler,
-    /// Draws no variant count names (`<selectRandomNumbers>`,
-    /// `<selectPrimeNumbers>`): the document's variants are not counted.
+    /// Draws no variant count names (`<selectRandomNumbers>`): the
+    /// document's variants are not counted.
     /// Which of its parameters would stop a count all the same, said in an
     /// info (CHOICES-2.10).
     Uncounted(UncountedStops),
@@ -235,9 +263,6 @@ pub enum VariantDecl {
 /// variants (CHOICES-2.10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UncountedStops {
-    /// A reference in `from`, `to`, `numToSelect` or `exclude`, and
-    /// `excludeCombinations` (`<selectPrimeNumbers>`).
-    Parameters,
     /// A reference in `numToSelect`, with a discrete `type`, whose values
     /// may repeat (`<selectRandomNumbers>`).
     DiscreteNumToSelect,
@@ -331,6 +356,9 @@ pub enum AttrKind {
     Content,
     /// Literal text, none when it holds a reference.
     Text,
+    /// Literal text as written, or one reference, read as the document
+    /// runs (a math's `simplify`, ATTRIBUTES-1.2, #3010): [`OrRef`].
+    TextOrRef,
     /// Literal text among `choices`, trimmed and lower-cased; text that
     /// is none of them is none, as if the attribute were not written, with
     /// an error at the attribute (`cells-bad-keyword`). None when absent.
@@ -686,6 +714,9 @@ pub enum Role {
     /// One problem of a `<pretzel>`, whose place among its siblings says
     /// whether a circuit starts at it.
     PretzelProblem,
+    /// A series of a chart, whose place among its siblings is the style
+    /// it is drawn in after the chart's (chart.series-style).
+    ChartSeries,
     // structure-pages group
     /// What a feedback code means in its section, which an award's
     /// `feedbackCodes` read when compiled (a `<feedbackDefinition>`).
@@ -700,6 +731,9 @@ pub enum Role {
     /// An equation of an `<odeSystem>` (a `<rightHandSide>`, ADR 0118):
     /// the system reads each one's expression.
     RightHandSide,
+    /// A reactive choice: what the core makes to show one copy of what an
+    /// index a value gives names, among several (#3811).
+    Conditional,
 }
 
 impl Role {
@@ -746,12 +780,14 @@ impl Role {
         Role::ConsiderAsResponses,
         // parsons group
         Role::PretzelProblem,
+        Role::ChartSeries,
         // structure-pages group
         Role::FeedbackDefinition,
         Role::Module,
         Role::ModuleAttributes,
         // inputs-ode group
         Role::RightHandSide,
+        Role::Conditional,
     ];
 }
 
@@ -875,9 +911,9 @@ pub enum TextKind {
     /// the second on, each as its cell holds it.
     Tuple(usize, usize),
     /// A point's coordinates (#2989): as many as the first prop holds, of
-    /// the next three, rounded as [`TextKind::Pair`]'s; one alone is that
+    /// the next four, rounded as [`TextKind::Pair`]'s; one alone is that
     /// coordinate, `1`, and more a tuple, `(1, 2, 3)`.
-    Coords(usize, usize, usize, usize),
+    Coords(usize, usize, usize, usize, usize),
 }
 
 /// What a component changes about where its descendants are (ADR 0038):
@@ -1580,6 +1616,10 @@ pub struct Flags {
     /// Has a `numComponents` prop that `numValues` does not name (a
     /// matrix's): every other type with one reads `numValues` as it.
     pub no_num_values: bool,
+    /// A list whose copy writing entries of its own has those alone, not
+    /// its source's before them (a matrix's row or column, COPIES-1.10,
+    /// #4966); an extend adds them after the source's all the same.
+    pub copy_replaces_entries: bool,
     /// A list it computes takes no write as a whole (a `<sort>`'s, a
     /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
     /// operand it shows: an `<updateValue>` of it whole can never act.
@@ -1672,6 +1712,17 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// Its number display settings are its own or the default, never a
+    /// sole child's: the current core's
+    /// `returnNumberDisplayStateVariableDefinitions()` with no
+    /// `childGroupsIfSingleMatch` (`EigenDecomposition.js`), so an
+    /// `<eigenDecomposition>` of a matrix input shows 3 digits, not the
+    /// input's 10.
+    pub own_display_settings: bool,
+    /// A math reads it, named whole, as its `math`, though it stands in as
+    /// a text elsewhere: an atom or an ion is its symbol in a math
+    /// (REFERENCES-2.2, #4654).
+    pub math_in_math: bool,
     /// It compares nothing by the compare attributes (`symbolicEquality`,
     /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
     /// the current core's boolean operators do (an `<and>`, an
@@ -1981,7 +2032,7 @@ pub struct Lit(u8);
 
 /// The literals a computed prop's inputs name. A declaration naming any
 /// other fails to compile: add it here.
-const LITS: [f64; 11] = [
+const LITS: [f64; 12] = [
     0.0,
     1.0,
     2.0,
@@ -1993,6 +2044,7 @@ const LITS: [f64; 11] = [
     std::f64::consts::TAU,
     f64::INFINITY,
     f64::NEG_INFINITY,
+    0.1,
 ];
 
 impl Lit {

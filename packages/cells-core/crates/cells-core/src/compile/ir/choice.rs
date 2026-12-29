@@ -15,6 +15,22 @@ crate::index::index_type! {
     pub(crate) struct ChoiceId;
 }
 
+/// How a choice made for a copy through an index a value gives picks its
+/// case ([`ChoiceDef::by_index`]).
+#[derive(Debug, Clone)]
+pub(crate) struct ByIndex {
+    /// The index, read from the choice's own template.
+    pub(crate) index: IndexPlan,
+    /// How many iterations the index picks among.
+    pub(crate) count: u32,
+    /// The blank's: its one case is shown while the index names no
+    /// iteration. Else branch `k` is shown while the index is `k`, and
+    /// none while it names no iteration.
+    pub(crate) blank: bool,
+    /// A copy's: the case the index names at load, held (COPIES-2.2).
+    pub(crate) held: bool,
+}
+
 /// A choice as compiled: one template per branch, its
 /// branch interface, and how it chooses.
 #[derive(Debug, Clone)]
@@ -70,6 +86,10 @@ pub(crate) struct ChoiceDef {
     /// whose case is its iteration's position, branch `k` holding item
     /// `k`'s components, never a condition.
     pub(crate) by_iteration: bool,
+    /// A copy of a repeat's iteration through an index a value gives
+    /// (`<p extend="$r[$n]">`, #3811): a reactive choice whose case
+    /// follows the index.
+    pub(crate) by_index: Option<ByIndex>,
 }
 
 /// What sealing finds of a choice: its branch interface and the interface

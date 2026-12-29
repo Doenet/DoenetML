@@ -123,6 +123,13 @@ impl crate::components::ComponentType {
         matches!(self, T::Sort | T::Shuffle)
     }
 
+    /// Whether this type puts its operands in an order drawn, comparing
+    /// none: a `<shuffle>`'s, which moves a group of several whole where a
+    /// sort can't compare one (LISTS-2.5, #3163).
+    pub(crate) fn orders_by_draw(self) -> bool {
+        self == crate::components::ComponentType::Shuffle
+    }
+
     /// Whether this type lists values of its operands, of their kind: a
     /// sort or a shuffle its entries, a tally its `categories`.
     pub(crate) fn lists_its_operands(self) -> bool {
@@ -179,7 +186,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     let drawn = order == Order::Drawn;
     // Its operands components, objects or content, with no value (LISTS-2.5):
     // they themselves, drawn in its order.
-    if let Some(refs) = component_operands(ctx, &how.children, drawn)? {
+    let by_prop = how
+        .sortByProp
+        .as_deref()
+        .is_some_and(|s| !s.trim().is_empty());
+    if let Some(refs) = component_operands(ctx, &how.children, drawn, by_prop)? {
         let n = refs.len();
         let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
         wiring.set_planned(Planned {
@@ -208,26 +219,66 @@ fn component_operands(
     ctx: &mut PlanCtx<'_, '_>,
     children: &[ListPiece],
     drawn: bool,
+    by_prop: bool,
 ) -> Result<Option<Vec<RefId>>> {
     use crate::components::types::TypeKind;
     let mut written = Vec::with_capacity(children.len());
     let mut text = false;
+    // A list given by reference that says its type (`type="polygon"`)
+    // makes its items that type, which this core doesn't model for
+    // objects (#4719): its items are compared by a prop as they are only
+    // where it says none or theirs.
+    let mut said: Vec<Option<String>> = Vec::new();
+    // A repeat's iterations in a shuffle, each one operand, kept whole
+    // (#3163).
+    let mut iterations: Vec<RefId> = Vec::new();
     for piece in children {
         match piece {
+            ListPiece::Element(p) if drawn && let Some(its) = ctx.iteration_refs(*p) => {
+                iterations.extend(its.iter().copied());
+                written.extend(its);
+            }
             ListPiece::Element(p) => written.push(*p),
             // A list of components given by reference: its items (LISTS-2.5).
             ListPiece::Reference(p) => match ctx.item_refs(*p) {
-                Some(items) => written.extend(items),
+                Some(items) => {
+                    said.push(match ctx.ref_attr_written(*p, "type") {
+                        Some(None) => None,
+                        Some(Some(ty)) => Some(ty.trim().to_string()),
+                        // Written otherwise: of no type this core knows.
+                        None => Some(String::new()),
+                    });
+                    written.extend(items)
+                }
                 None => written.push(*p),
             },
             _ => text = true,
         }
     }
+    // Compared by a prop, objects read elsewhere as their entries (a
+    // rectangle's vertices) are the components compared where all are of
+    // one type, so each has the prop as it is (LISTS-2.5, #4717); of
+    // several types, a list of them is of a type they share (#4719).
+    let by_prop = by_prop && {
+        let mut types = written
+            .iter()
+            .map(|&p| ctx.reference_type(p).ok().flatten());
+        let first = types.next().flatten();
+        first.is_some_and(|first| {
+            said.iter()
+                .flatten()
+                .all(|ty| ty.eq_ignore_ascii_case(first.tag()))
+        }) && types.all(|ty| ty == first)
+    };
     let mut refs = Vec::with_capacity(written.len());
     // The tags of those with a value, and of content, where both are there.
     let mut values: Vec<&'static str> = Vec::new();
     let mut content: Vec<&'static str> = Vec::new();
     for p in written.iter() {
+        if iterations.contains(p) {
+            refs.push(*p);
+            continue;
+        }
         let ty = ctx.reference_type(*p)?;
         // Content is no value though it has one to read (an `<m>`'s math).
         let is_content = ty.is_some_and(is_content);
@@ -242,6 +293,15 @@ fn component_operands(
                 && ty.resolve_prop("displacement").is_none()
                 && ty.list_entry().is_none()
         });
+        // Compared by a prop (`sortByProp`), an object read elsewhere as
+        // its entries (a rectangle's vertices) is one too: its prop is
+        // compared, not its value (LISTS-2.5, #4717).
+        let by_its_prop = by_prop
+            && ty.is_some_and(|ty| {
+                ty.response().is_none()
+                    && ty.list_entry().is_some()
+                    && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
+            });
         // A conditional (a `<feedback>`) is content too, drawn whole with
         // what it shows (#3767).
         let component = component
@@ -250,7 +310,10 @@ fn component_operands(
         // A group of several is one component, kept whole (LISTS-2.5), and
         // so is one of a `<p>` or a `<feedback>` alone (#3767).
         let kept = drawn && ty == Some(ComponentType::Group) && ctx.names_group_kept(*p);
-        if kept || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none()) {
+        if kept
+            || by_its_prop
+            || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none())
+        {
             refs.push(*p);
         } else if let Some(kind) = ctx.entry_kind(&ListEntry::Ref(*p)).and_then(ItemType::of) {
             values.push(kind.named());
@@ -527,10 +590,21 @@ pub(crate) fn none_past_cap(wiring: &mut ElemWiring, live: Port, values: Vec<Wir
 /// for its planner.
 pub(crate) fn wire_order(
     ctx: &mut PlanCtx<'_, '_>,
-    how: How,
+    mut how: How,
     out: Out,
 ) -> Result<(ElemWiring, Wire)> {
     let ty = ctx.component_type();
+    // What holds only lists of components that hold none has nothing to
+    // compare (LISTS-2.5, #4698); beside other items, such a list is
+    // checked as they are.
+    if !how.children.is_empty()
+        && how.children.iter().all(|piece| match piece {
+            ListPiece::Reference(p) => ctx.item_refs(*p).is_some_and(|items| items.is_empty()),
+            _ => false,
+        })
+    {
+        how.children.clear();
+    }
     let by_component = how.sortByComponent;
     let by_tail = how
         .sortVectorsBy

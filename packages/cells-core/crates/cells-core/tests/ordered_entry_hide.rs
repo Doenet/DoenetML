@@ -131,35 +131,35 @@ fn an_entrys_hide_and_hidden_in_one_template_are_two_cells() {
 
 /// Every element's text the view draws in `<p>`s, hidden ones left out.
 fn drawn(doenet: &str) -> String {
-    use cells_core::api::{FlatDastContent, FlatDastElement, FlatDastRoot};
+    use cells_core::api::{Child, Element, Tree};
     use cells_core::view::{DisplayFlags, View};
-    fn show(root: &FlatDastRoot, id: u32, out: &mut String) {
-        let Some(el @ FlatDastElement::Element { children, .. }) = root.elements.get(&id) else {
+    fn show(root: &Tree, id: u32, out: &mut String) {
+        let Some(el @ Element::Component { children, .. }) = root.elements.get(&id) else {
             return;
         };
         let el = serde_json::to_value(el).unwrap();
         let value = ["value", "latex", "text"]
             .iter()
-            .find_map(|k| el.pointer(&format!("/data/props/{k}")))
-            .filter(|v| !v.is_null() && el["name"] != "p");
+            .find_map(|k| el.pointer(&format!("/properties/{k}")))
+            .filter(|v| !v.is_null() && el["type"] != "p");
         if let Some(v) = value {
             out.push_str(&v.to_string().replace('"', ""));
             return;
         }
         for c in children {
             match c {
-                FlatDastContent::Element(c) => show(root, c.id, out),
-                FlatDastContent::Text(t) => out.push_str(t),
+                Child::Element(c) => show(root, *c, out),
+                Child::Text(t) => out.push_str(t),
             }
         }
     }
     let doc = load(doenet).unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), Default::default());
-    let root = view.flat_dast(&doc);
+    let root = view.tree(&doc);
     let mut out = String::new();
-    for c in &root.children {
-        if let FlatDastContent::Element(c) = c {
-            show(&root, c.id, &mut out);
+    for c in &[Child::Element(root.root)] {
+        if let Child::Element(c) = c {
+            show(&root, *c, &mut out);
         }
     }
     out

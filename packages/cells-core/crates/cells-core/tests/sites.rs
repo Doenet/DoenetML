@@ -38,7 +38,7 @@ fn load(source: &str, sites: &[(&str, Option<&str>)], variant: Option<f64>) -> D
 
 fn flat(doc: &Document) -> String {
     let mut view = View::new(doc, DisplayFlags::default(), HashMap::new());
-    serde_json::to_string(&view.flat_dast(doc)).unwrap()
+    serde_json::to_string(&view.tree(doc)).unwrap()
 }
 
 /// The document as a host sees it: its flat DAST, saved state and

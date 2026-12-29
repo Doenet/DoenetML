@@ -681,6 +681,8 @@ impl Document {
         let text = self.attr_text(k, name)?;
         let t = text.trim().to_ascii_lowercase();
         match t.as_str() {
+            // A count of digits takes no `true` (ATTRIBUTES-1.1, #5065).
+            "true" | "false" if matches!(name, "displayDigits" | "displayDecimals") => None,
             "" | "true" => Some(if_true),
             "false" => Some(0.0),
             _ => t.parse::<f64>().ok().filter(|v| !v.is_nan()),

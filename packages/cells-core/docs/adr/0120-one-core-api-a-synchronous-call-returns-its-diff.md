@@ -7,6 +7,10 @@ JavaScript core is left on its current paths until it is retired (Decision
 (time becomes an input, Decision 1). It lives here because this is the
 repository's only ADR folder.
 
+Amended 2026-12-28 (accepted for implementation): the tree a consumer holds and the names of
+what a call returns and what a consumer requests, from the consumer's side (see the amendment at the
+end).
+
 ## Context
 
 Every program that runs a DoenetML document talks to a core: the viewers,
@@ -1158,3 +1162,726 @@ outlining, measured in #3322; Decision 7). When the JavaScript core is
 retired is outside this ADR.
 
 None remain open.
+
+## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
+
+Status: accepted 2026-12-28 for implementation, with the maintainer's
+decisions on its questions (A6–A15, A17, A18; A16 is proposed). Migration
+step 1 (A1–A4) is implemented, and so are A11 (`LoadInput` and
+`CallResult` carry `seed` and `anchorSalt`), A14's names (with
+`editableProperties` still a list, until A8) and A18's; the rest is not
+yet. It changes the
+shape and the names of what Decision 3 returns (the flat DAST and its
+diff) and of the property requests of Decision 4. It changes nothing the
+core computes, and no call.
+
+### Context
+
+The API is meant to be simple to consume. Reading it as a consumer shows
+four kinds of friction, each found in the code at `c3a76220`:
+
+1. **A reference to a child carries an annotation that is always the
+   same.** `ElementRef { id, annotation }` comes from the old Rust core,
+   in which an `extend` put one element id at two places in the tree, and
+   `"duplicate"` marked the second so a renderer would not give it an html
+   id (`doenetml-worker-rust/lib-doenetml-core/src/dast/dast_structure.rs`,
+   `AnnotatedElementRef`). The cells core gives every copy an element of
+   its own, so the view never makes `Duplicate`: every annotation is
+   `"original"`. The prototype still handles both
+   (`doenetml-prototype/src/renderers/utils.ts`, `generateHtmlId`).
+2. **The root is a list that never changes.** `FlatDastRoot.children` is
+   always the one document element (`view/mod.rs`, `View::flat_dast`), and
+   the diff's `root` is never set (`View::diff` returns `root: None`).
+3. **A consumer must hold what it can no longer reach.** The view sends an
+   element whole only the first time it is shown. An element that leaves
+   the tree (a case of a `<conditionalContent>` that is no longer active)
+   and comes back is not sent again: only its parent's new children are.
+   A consumer that discards what the root no longer reaches is broken by
+   the second switch. Nothing in the API says so.
+4. **The names are the implementation's, not the consumer's.** "Flat
+   DAST" is an internal term. `changedState` introduces "state" for what
+   is everywhere else a property. `newFlatDastElement` repeats the
+   container's name. `prop` abbreviates a word the rest of the API spells
+   out (`readProperties`). An element's `name` is the renderer to use, and
+   reads as the author's `name="P"`. `ElementData` wraps fields that
+   belong to the element. `ErrorData.diagnostic` is internal and stripped
+   by the API before a consumer sees it.
+
+### Decision
+
+#### A1. A child is text or an element's id
+
+```ts
+type Child = string | ComponentIdx;
+```
+
+`ElementRef` and `ElementRefAnnotation` are removed. The API guarantees:
+**an element appears in at most one list of children.** An element a
+property names (`labelElementId`, `descriptionElementId`) is in no list
+of children; its renderer places it. The view checks the guarantee in
+debug builds.
+
+#### A2. The tree has one root, by id
+
+```ts
+interface Tree {
+    root: ComponentIdx; // the document element, the same for the document's life
+    elements: Record<ComponentIdx, Element>;
+}
+```
+
+The diff's `root` is removed. The document element's children change as
+any element's do.
+
+#### A3. "Property", never "prop"
+
+No public name or field of the API abbreviates "property":
+`PropChange` is `PropertyRequest` (A14), its `prop` and the refused
+request's `prop` are `property`, an element's `props` are its
+`properties`, and `WritableProp` is `EditableProperty` (reshaped by A8,
+named by A14). Internal Rust
+names may keep `prop`.
+
+#### A4. Names from the consumer's side
+
+A name says what the consumer does with the thing, in words the API
+already uses. An element's fields are its own, not wrapped in `data`.
+
+```ts
+type Element =
+    | {
+          kind: "component";
+          id: ComponentIdx;
+          type: string; // the renderer to use: "point", "p", "span", ...
+          anchor?: string; // A6
+          properties: Record<string, unknown>;
+          editableProperties: Record<string, EditableProperty>; // A8
+          children: Child[];
+      }
+    | {
+          kind: "error";
+          id: ComponentIdx;
+          message: string;
+          severity: "error" | "warning";
+          position?: Position;
+          children: Child[];
+      };
+
+interface EditableProperty {
+    whole: boolean; // may the whole value be written
+    items?: number[]; // list properties only: the items that may be written alone, from 1
+}
+
+interface TreeChanges {
+    elements: Record<ComponentIdx, ElementChange>;
+}
+
+type ElementChange =
+    | { element: Element } // replace it whole: new to the consumer, or of another type
+    | {
+          properties?: Record<string, unknown>; // only those that changed
+          children?: Child[]; // the whole new list
+          editableProperties?: Record<string, EditableProperty>; // the whole new set
+      };
+```
+
+An `ElementChange` either replaces an element or changes parts of it,
+never both, so a consumer handles one shape or the other. It is
+`element`, not `newElement`, because an element the consumer has is also
+sent whole when its type changes.
+
+The renames:
+
+| Was | Is |
+| --- | --- |
+| `FlatDastRoot { children, elements }` | `Tree { root, elements }` |
+| `FlatDastContent`, `ElementRef`, `ElementRefAnnotation` | `Child` |
+| `FlatDastElement` and `ElementData` | `Element`, its fields flattened |
+| `type: "element"`, `name` | `kind: "component"`, `type` |
+| `errorType` | `severity` |
+| `htmlId` | `anchor` (A6) |
+| `AnswerChange.rootName` | `key` (A12) |
+| `node` | removed; the reads `sourcePosition` and `elementAt` (A7) |
+| `writable: WritableProp[]` | `editableProperties: Record<string, EditableProperty>` (A8, A14) |
+| `ErrorData.diagnostic` | removed |
+| `FlatDastDiff`, `CallResult.diff` | `TreeChanges`, `CallResult.changes` |
+| `FlatDastElementUpdate` | `ElementChange` |
+| `newFlatDastElement` | `element` |
+| `newChildren`, `changedState`, `writable` (of a change) | `children`, `properties`, `editableProperties` |
+| `getFlatDast()` | `getTree()` |
+| `ReferenceShown.flatDast` | `ReferenceShown.tree` |
+| `PropChange { prop }` | `PropertyRequest { property }` (A14) |
+| `RefusedRequest { prop }`, `CallResult.refusedRequests` | `RefusedRequest { property }`, `CallResult.refusedRequests` (A14) |
+| `CallResult.stateChanged` | `snapshotChanged` (A18) |
+| `notWritable` (a refusal's reason) | `notEditable` (A14) |
+| `CallResult`, `.changes`, `.score` | `Update`, `.tree`, `.credit` (A17) |
+| `CallResult.requests`, `HostRequest` | `questions`, `HostQuestion` (A14) |
+
+(A4 first renamed `stateChanged` to `savedStateChanged`, keeping the word
+"state" for what `saveState()` returned; A18 names that a snapshot.)
+
+#### A5. A consumer holds the tree the root reaches
+
+The contract is:
+
+> What a consumer holds is the tree the root reaches. An element that
+> enters the tree arrives whole in the result of the call that made it
+> enter.
+
+So a consumer may discard an element the root no longer reaches, or keep
+it; both are correct, and the API needs no removal entry. The core
+forgets an element when it leaves the tree (it leaves the view's `sent`)
+and sends it whole if it comes back. Leaving is decided over the whole
+tree, not per parent, so an element that moves from one parent to
+another in one call has not left. The cost is sending again an element
+that comes back, which a renderer has unmounted anyway.
+
+#### A6. An element's readable name is its `anchor`
+
+The value `htmlId` held is the element's readable, unique name in the
+document: what a link (`<ref>`) targets, what a page uses as an
+element's id, what tests select by, and what a host keys an answer's
+submissions by. Nothing about it is HTML's, so it is named for what a
+link points at, in HTML, PDF and PreTeXt alike: **`anchor`**.
+(`AnswerChange.rootName`, the same value, was first renamed `anchor`
+too; A12 replaces it with the answer's stable key.)
+Its values are unchanged: `a.b:2.c` for `$a.b[2].c`, `_id_<n>` for an
+element with no name, an opaque `_oid_...` where a name would tell the
+authored order (#3307), and none for a withheld element.
+
+#### A7. An element does not name its source node; two reads do
+
+`node` was the DAST node an element was built from, for the editor's
+click-to-source navigation (`doenetml-prototype/src/source-navigation.ts`),
+and only the editor read it. It is removed from the element, and two
+reads take its place:
+
+```ts
+sourcePosition(id: ComponentIdx): Position | null; // where the element was written
+elementAt(offset: number): ComponentIdx | null; // the element written at a source offset
+```
+
+The reasons:
+
+- It was editor-only data sent to every student, in every element.
+- It leaked what #3307 hides: node indices follow the order the author
+  wrote, and `dast_node_of` (`view/tree.rs`) withheld none, so the nodes
+  of a matching's items or a shuffled choice input's choices told their
+  authored order where their ids and anchors do not. (Found by reading
+  the code; not confirmed by a test.) A read returns null where the
+  position would tell what is hidden.
+- Which source range a click reports is decided once, by the core: a
+  copy's elements report the reference that made them (`$g`, #2934),
+  with the containment correction `DocViewer` applies.
+- A read is cheap: the API is synchronous, and a worker wrapper makes one
+  round trip per click.
+
+An error box keeps its `position`, which is part of what it says, not
+navigation.
+
+#### A8. What may be written is stated, not defaulted
+
+A list property is written in two ways that DoenetML controls
+separately: whole (a polygon dragged, by `draggable`) and one item alone
+(a vertex dragged, by `verticesDraggable`; the `item` argument of
+`Document::is_drag_refused`). Every combination occurs: both, the whole
+only (`verticesDraggable="false"`), items only (`draggable="false"`),
+and all items but one that a constraint or `fixed` holds. So both facts
+stay. What changes is that neither is a default the consumer must know:
+an element's editable properties are keyed by name, and each states
+both:
+
+```ts
+editableProperties: Record<string, EditableProperty>;
+
+interface EditableProperty {
+    whole: boolean; // may the whole value be written
+    items?: number[]; // list properties only: the items that may be written alone
+}
+```
+
+May I write it whole? `whole`. May I write item `k`? `items.includes(k)`.
+A property that may be written neither way has no entry. A list all of
+whose items may be written lists them all.
+
+#### A9. A change never adds or removes a property
+
+> A change's `properties` only update values the element already has.
+> When the set of an element's properties would change, the element is
+> sent whole (`{ element }`).
+
+So a consumer's merge of `properties` is always right, and the API has
+no removal of a property. Properties do leave an element today: with
+`showCorrectness` false, `creditAchieved` is removed
+(`view/permission.rs`). The TypeScript layer already sends whole
+elements after a change of flags (`document.ts`, `setFlags`); the view's
+own diff (`View::diff`) compares only the values of the new element's
+properties, and now also compares their names.
+
+Giving every element of a type the same properties in every context,
+with the absent ones `null`, was not chosen: several depend on context
+(inside a graph or not), `null` already means NaN for a number, and the
+rule above already spares the consumer.
+
+#### A10. An anchor is an opaque key
+
+The spelling stays as it is: `a.b:2.c` for `$a.b[2].c` (decided
+2026-12-28). It is readable so a person debugging or writing a test can
+recognise it, and it is valid as an HTML id and a URL fragment.
+
+To a consumer an anchor is opaque: it compares anchors, uses one as an
+id or a link's target, and keys records by one, but never parses one or
+builds one from a path. A consumer that wants a component by its path
+asks `resolvePath`. The API guarantees of an anchor only that it is
+unique among the elements the document shows and the same for the
+document's life. Its spelling may change between releases.
+
+So an anchor is not what a host keys anything it keeps by. It is not
+the same across sessions for every element: an `_id_<n>` follows the
+order the view first met each element, so it may differ when a saved
+state loads with more of a repeat than the first session started with,
+and an `_oid_` differs between runs by design. What a host keeps is
+keyed by a component's stable key (A12).
+
+#### A11. Every input is an input, and the same inputs give the same results
+
+So that a document can be recorded, sent and replayed later without
+changing the API, everything that affects a document is in the load
+input or a call. The API guarantees:
+
+> The same core release, the same load input and the same calls give
+> the same results.
+
+Two inputs are not inputs today: the API's TypeScript layer draws the
+load's seed (`newLoadSeed`, `Math.random()`, what a sampler without
+`variantDeterminesSeed` draws from, #3011) and the salt of the opaque
+anchors (`_salt`, `Math.random()`) itself, in
+`packages/doenetml-core/src/cells/document.ts`. Both become optional
+fields of `LoadInput` (`seed`, `anchorSalt`); a load given neither
+draws them, and its result reports the values it used, so a host can
+record them. A reload (a change of flags or variant, a loaded state)
+keeps them, as now. The Rust core already reads no clock and no
+randomness of its own: time enters only by `setTime`, and the document's
+words by `LocaleData`. A test loads, calls, and replays the same input
+and calls on a second document, and compares every result.
+
+#### A12. A component has a stable key a host may keep
+
+`ComponentIdx` and `anchor` hold for one document's life (A10), so
+neither is what a host keys anything it keeps by. A component's
+**key** is its stable key of ADR 0017, the one saved state names it by
+and that an ordinary edit does not move: `s.a` for a named element,
+`s.mathInput#2` for an unnamed one, `r[2].q` for one in a repeat's
+second iteration, `sel[option#2].x` in a select's branch. It is the same
+in every load of the same source and in every variant. Two host-only
+reads give it:
+
+```ts
+keyOf(id: ComponentIdx): string | null;
+componentByKey(key: string): ComponentIdx | null;
+```
+
+A key is never in the tree: `#2` tells an authored position, which the
+tree hides (#3307).
+
+An answer is keyed the same way: `AnswerChange` and `DocumentAnswer`
+carry the answer's `key`, and a host records an answer's submissions
+under it. This replaces `rootName`, which A6 had renamed `anchor`: an
+answer carries no anchor. Like the rest of `answers`, the key is in the
+host-only part of a result, so no student sees it.
+
+#### A13. A call is a value, and a core names its release
+
+Every call that changes a document is also declared as data, in Rust
+with the other types:
+
+```ts
+type Call =
+    | { load: LoadInput }
+    | { request: PropertyRequest[] }
+    | { submit: ComponentIdx | null }
+    | { trigger: ComponentIdx }
+    | { revealSolution: ComponentIdx }
+    | { grantSolutionView: ComponentIdx }
+    | { setFlags: Flags }
+    | { setLocale: LocaleData }
+    | { setStyleOverrides: unknown | null }
+    | { setVariant: number }
+    | { restore: Snapshot } // A18; was loadState
+    | { setTime: number };
+```
+
+`doc.call(c: Call): CallResult` carries one out; the methods stay as
+the convenient form of the same calls. A host that records, sends or
+replays calls uses one shared definition. And a core names its release
+(`core.release`, the release id saved state records), so anything
+recorded can say which release produced it.
+
+Not decided here, and not the API's: logs, statements built from them,
+replay tools, and what a host keeps and for how long. A11–A13 are what
+those need from the API: with them, a document's history is its load
+input and its calls, in order, with the release.
+
+#### A14. What a reader may change is editable; what a consumer asks is a request
+
+Decided by the maintainer, 2026-12-28. Two names read from the core's side,
+not the consumer's:
+
+- **"Writable"** says whether the core can write a value. A renderer's
+  question is what the reader may change on this element now, and the
+  API's verb is `request`; a property offered may still be refused or
+  moved by a constraint, so "writable" also promises more than it gives.
+  An element's `writableProperties` are its **`editableProperties`**, and
+  `WritableProperty` is **`EditableProperty`**: what a reader may edit,
+  by typing, choosing or dragging. It is the opposite of the author's
+  `fixed`.
+- **"Changes"** meant two things: what the core changed in the tree
+  (`CallResult.changes`, `TreeChanges`, `ElementChange`) and what a
+  consumer asked for (`PropertyChange`, `refusedChanges`). The asking side
+  takes its verb's name: `PropertyChange` is **`PropertyRequest`**,
+  `refusedChanges` is **`refusedRequests`**, and `RefusedChange` is
+  **`RefusedRequest`**. "Changes" then always means what the core sends,
+  and "requests" what a consumer asks.
+- **What the core asks the host** was also called a request
+  (`CallResult.requests`, `HostRequest`), beside `refusedRequests`, the
+  consumer's. It is a **question**: `CallResult.requests` is
+  **`questions`**, `HostRequest` is **`HostQuestion`**, and a
+  `solutionView` request is a `solutionView` question, answered by
+  `grantSolutionView` as before.
+
+`notWritable`, a refusal's reason, is **`notEditable`**. The internal Rust
+names (`is_writable_prop`, `is_interactive`) may stay. Both renames are
+mechanical and land with step 1.
+
+#### A15. Three names for a component, and which one history uses
+
+Decided by the maintainer, 2026-12-28. Integer ids were inherited, not
+weighed: the old Rust core's flat DAST gave each element its component's
+index (`id: usize`), the prototype's renderers were written against it,
+and Decision 3 made the id stable for a document's life without asking
+whether it should be an anchor or a key. This records why it stays an
+integer, and which name a host uses for what it keeps.
+
+**Three names, three audiences, three lifetimes.**
+
+| Name | For | Holds for | Readable |
+| --- | --- | --- | --- |
+| id (`ComponentIdx`) | renderers, within one session | the document's life | no: a bare handle |
+| anchor (A6, A10) | links, page ids, tests | the document's life; its spelling may change between releases | yes, but opaque |
+| key (A12) | what a host keeps | every load of the same source, every variant, ordinary edits; within a release | yes; host-only |
+
+The view keeps each component's identity (its DAST node and scope, or for
+a component the compile made, its parent's identity, type and place) and
+gives each identity the next integer when first seen (`view/mod.rs`,
+`id_for_key`). The id is a short handle over that identity:
+
+- **Not the anchor.** Not every element has one (a withheld element has
+  none, and an unnamed one's `_id_<n>` is an integer in disguise); an
+  anchor is made from the author's names, so an id that is one would need
+  the salted `_oid_` treatment wherever a name tells something; a readable
+  id invites parsing; and ids are in every list of children and every
+  change, where a small number costs less than a name.
+- **Not the key.** A key is built to outlast a session, and tells the
+  document's structure and the author's positions (`#2`), so it is
+  host-only and never in the tree (A12). A renderer needs only "the same
+  thing as last call".
+
+Merging two of the names would make one meet both sets of constraints:
+an id that is a key would outlast a reload and tell the document's
+structure in the student's browser; an id that is an anchor would give
+every element a readable, hashed name. The costs of the integer: it
+means nothing in a log (`keyOf` and the anchor name it); `elements`'
+keys are strings in JSON; and ids follow the order components are first
+seen, so they are not comparable between sessions, which is meant.
+
+**Which name history uses.** A document's history is its load input and
+its calls, in order, with the release (A13), and a recorded call names a
+component by id:
+
+| To | Use |
+| --- | --- |
+| Replay one session exactly | the ids in its recorded calls: the same release and inputs give the same ids (A11) |
+| Group across students and attempts | keys: ids are not comparable between sessions (a student who opens a hint or grows a repeat first gets other ids for what follows) |
+| Follow a component across releases, or label a report | the author's names, resolved with `resolvePath` on any release: a key's spelling is not kept across releases (ADR 0017), and an unnamed component has no name that is |
+
+`keyOf` needs a live document, so a host that records history records the
+key beside each call as it records it (as it derives intent, Decision
+4), or replays the log on the same release to read keys later. The first
+needs no old release kept. Authors who want something followed across
+releases name it. The API adds nothing for this: logs and statements
+stay the host's (A13).
+
+#### A16 (proposed). The host side reads in references and writes as a reader
+
+Status: proposed 2026-12-29, for the maintainer's decision; not accepted.
+Nothing here is to be implemented until it is.
+
+**Context.** The API serves two models of a document, which share one id
+(`ComponentIdx`):
+
+| | What is shown | What the author wrote |
+| --- | --- | --- |
+| Unit | an element of a vocabulary type (ADR 0146) | a component of an author type |
+| Structure | the tree: shown children, hidden ones removed | the author's children, hidden ones and `<setup>`'s included |
+| Names | id, anchor | reference (`$P.coords`), key |
+| Properties | the element's (`coordinates`, a `MathValue`) | the author's public properties (`coords`, math as text) |
+| Used by | renderers | graders, tests, scripts, the editor |
+
+Ids are given to every component the author's children reach
+(`bridge.ts`, `_assignIds`), so `resolvePath` can return an id that is in
+no tree. Three problems follow:
+
+1. **A host reads in one vocabulary and writes in the other.** ADR 0146
+   Decision 7 has requests use the element's property names, while
+   `readProperties` uses the author's: a test reads `coords` and must
+   request `coordinates`. A grader loaded with `render: false` keeps no
+   view, so it cannot even see the names it must request in.
+2. **Nothing says which model a call belongs to.** `api.md` lists the
+   tree, `readProperties`, `getChildren`, `resolvePath` and `keyOf` side by
+   side.
+3. **Ids may tell where hidden content is.** Ids are given in the order
+   components are first seen, hidden ones included, so a gap in the ids
+   of shown elements may say that something hidden sits between them. The
+   core keeps ids from telling order (#3307), not from telling gaps.
+
+What hosts use today: finding a component by its path (`resolvePath`, in
+25 files), checking a value (`readProperties`, 13, mostly tests; the
+principle cases check `references: { ref: $m.text, value }`), checking
+what something shows (`showReference`, `showsOf`), walking children
+(`getChildren`, 12, mostly tests and headless `setValue`), and writing,
+which headless `setValue` already does as a student would: "what a
+student enters or drags to", by type, by path.
+
+**Proposal.**
+
+1. **Hosts read in DoenetML's reference language.** `value(reference)`
+   gives what an author's reference evaluates to (`doc.value("$P.coords")`),
+   in `readProperties`' encoding. It needs no declaration at load: it
+   resolves the reference and reads the property, as `resolvePath` and
+   `readProperties` do. `preview(reference, { at })` is today's
+   `showReference`: what a reference would show if written at `at`,
+   declared at load as now (`LoadInput.references`). `value` replaces
+   `readProperties`: a host reads what an author would write, in a syntax
+   documented for authors and used by every principle case, not a second
+   list of property names.
+2. **Hosts write as a reader.** There is no write in the author's
+   property names. A host finds a component's id (`find`) and requests in
+   the element's names, as a renderer does, and uses the verbs. A test
+   then does what a student can (editable properties, refusals,
+   constraints, drag rules), and what no student can reach (a hidden
+   input, a `<setup>` value) is not written: to test another start, change
+   the source. This removes problem 1 with one write vocabulary for every
+   consumer.
+3. **One finder.** `find(reference)` gives the component a reference
+   names (found, not found, not unique), replacing `resolvePath`, and
+   `find({ key })` replaces `componentByKey`.
+4. **The two models are explained, not split.** `api.md` describes both
+   and says which calls serve which: renderers read the tree; hosts read
+   references; both write as a reader. Splitting the API into two objects
+   (`doc.view`, `doc.source`) or giving requests a second form for author
+   names was considered and set aside: with no author-name writes, the
+   split would only separate the tree from references.
+5. **Names.** Reads are nouns, named for what they give; calls that change
+   the document stay verbs. A read that re-reads a result's field is named
+   as the field. A DoenetML `$...` string is a reference, not a path. No
+   name clashes with a JavaScript built-in (so not `valueOf`).
+
+   | Today | Proposed |
+   | --- | --- |
+   | `resolvePath(path)`, `componentByKey(key)` | `find(reference)`, `find({ key })` |
+   | `readProperties(id, names)` | `value(reference)` |
+   | `showReference(ref, at?)` | `preview(reference, { at })` |
+   | `keyOf(id)` | `keyOf(id)` |
+   | `sourcePosition(id)` | `positionOf(id)` |
+   | `elementAt(offset)` | `elementAt(offset)` |
+   | `getAnswers()`, `getDocumentCredit()` | `grades()`, giving `{ credit, answers }` |
+   | `CallResult.score` | `credit` |
+   | `getDiagnostics()` | `diagnostics()` |
+   | `saveState()`, `SavedState`, `savedStateChanged` | `snapshot()`, `Snapshot`, `snapshotChanged` (accepted: A18) |
+   | `load({ savedState })`, `loadState(s)` | `load({ snapshot })`, `restore(snapshot)` (accepted: A18) |
+   | `savedStateMismatch` | `snapshotMismatch` (accepted: A18) |
+   | `variant`, `getDocumentStructure()` | `variant()` |
+   | `getChildren(id)` | removed, once checked |
+   | `getTree()` | `tree()` |
+
+   **`snapshot`.** What a host keeps so a student can resume is not
+   saved by the core (saving is the host's) and is opaque: a value the
+   host takes, stores and gives back. "Snapshot" says that, and stays
+   right if it is ever made readable. "State" was rejected as the vaguest
+   word of all, "progress" as suggesting a percentage, "work" as
+   suggesting readable answers.
+6. **Verdicts on the other reads.**
+   - `keyOf` and `find({ key })` stay: keys are the only names that
+     outlast a session (A12, A15).
+   - `positionOf` and `elementAt` stay, for editors (A7).
+   - `grades()` joins `answers()` and `credit()`. A result's `answers` lists
+     only those that changed, so a grader that restores a snapshot needs
+     the read; the document's credit needs the core's weights and
+     sections, so a host cannot sum it; and the two are one question.
+   - `diagnostics()` stays, under the rule below.
+   - `snapshot()` stays: too large to send with every result.
+   - `variant()` stays and takes the variant list of
+     `getDocumentStructure` (`allPossibleVariants`, typed `unknown`). Its
+     `baseComponentCounts`, also `unknown`, is dropped unless a reader of
+     it is found, and then typed.
+   - `getChildren` goes if `find` and `value` cover its uses (tests
+     walking structure; `setValue` finding an answer's unnamed inputs).
+   - `dispose()` stays: WebAssembly memory is not collected.
+7. **What a result reports as state can be re-read; what it reports as
+   an event cannot.** `grades()`, `diagnostics()`, `snapshot()`,
+   `variant()` and `tree()` re-read state; `changes` (as events),
+   `questions`, `refusedRequests` and `nextWakeAt` have no read.
+8. **Two edges, stated in `api.md`.** `preview` needs its references
+   declared at load; `value` does not. A document that renders is pruned
+   (Decision 5): it computes only what its renderers and graders read, so
+   `value` of a property nothing reads is refused, not read stale. A host
+   that reads freely loads with `render: false`.
+
+**To check before acceptance.**
+- Requests in the element's names on a `render: false` document: the core
+  maps an element's property onto the author's without keeping a tree.
+- `value`'s encoding, settled with the encodings of math (text for
+  `readProperties`, LaTeX in the tree, text or `{ latex }` in requests).
+- Every use of `getChildren` is covered.
+- Problem 3: a test that loads a document with hidden parts and checks
+  the shown elements' ids for gaps.
+
+#### A17. What a call returns is an update to what the consumer holds
+
+Decided by the maintainer, 2026-12-29, for implementation with the
+diagnostics change (step D). It renames and reshapes `CallResult`;
+everything it carries is as before unless said here.
+
+**Context.** "CallResult" named the API's mechanics, not what a consumer
+gets, and the object was neither a self-contained outcome nor a clean
+delta. Some fields need the consumer to remember earlier results (the
+tree's changes, the answers that changed, `score` sent only when it
+changed, `diagnostics` sent only when the list changed) and some do not
+(`questions`, `refusedRequests`); and an absent field meant "unchanged"
+for `score` and `diagnostics` but "never" for `nextWakeAt`, in one object.
+ADR 0146's rule for elements (an absent field means one stated thing)
+did not hold for the object that carries them.
+
+**Decision.**
+
+1. **`CallResult` is `Update`**: what changed since the consumer's last
+   call, plus what this call caused. `doc.call(c: Call): Update`, and
+   every method returns one. "Outcome" was rejected because it reads as
+   self-contained when the object is relative to what came before;
+   "Response" because in DoenetML a response is a student's answer;
+   "Result" as the vaguest name, and Rust's.
+2. **Small state is sent whole, in every update.** Nobody has to remember
+   it:
+   - `credit` (was `score`): the document's credit as last submitted;
+   - `nextWakeAt: number | null`: when to call `setTime` next, `null` for
+     never;
+   - `snapshotChanged: boolean` (A18).
+3. **Large state is a delta, under one rule: absent means unchanged.**
+   - `tree?: TreeChanges` (was `changes`): what changed in the tree;
+     never present for a document made with `render: false`;
+   - `answers?: AnswerChange[]`: the answers whose credit or submissions
+     changed, each whole.
+   A consumer that ignores everything but the tree loses nothing: credit
+   and the wake time are on every update.
+4. **Events are about this call alone**, always present, empty when
+   nothing happened: `questions` (A14) and `refusedRequests` (with the
+   messages a call causes, under step D).
+5. **What comes only from a load** stays as step D decides: `diagnostics`
+   only on a call that compiles (a load, or a call that reloads), and
+   `unresolvedExternals` after a load. `ok` and the failure type of a
+   fatal call are as step D gives them.
+
+```ts
+interface Update {
+    ok: boolean;
+    // small state, whole, every time
+    credit: DocumentCredit;
+    nextWakeAt: number | null;
+    snapshotChanged: boolean;
+    // large state, deltas: absent means unchanged
+    tree?: TreeChanges;
+    answers?: AnswerChange[];
+    // events of this call
+    questions: HostQuestion[];
+    refusedRequests: RefusedRequest[];
+    // from a load only (step D)
+    diagnostics?: Diagnostic[];
+    unresolvedExternals?: ExternalReference[];
+}
+```
+
+**Renames:** `CallResult` → `Update`, `CallResult.changes` → `tree`,
+`CallResult.score` → `credit`. The reads that re-read the state an update
+carries are unchanged by this entry (A16 proposes their names).
+
+#### A18. What a host keeps so a student can resume is a snapshot
+
+Decided by the maintainer, 2026-12-29, taken from A16's proposal ahead of
+the rest of it. The core does not save anything (saving is the host's),
+and what it gives is opaque: a value the host takes, stores and gives
+back. "Saved state" said neither. It is a **snapshot**, a copy of the
+document at one point that a host restores from, which stays the right
+word if it is ever made readable. "State" was rejected as the vaguest
+word of all, "progress" as suggesting a percentage, "work" as suggesting
+readable answers.
+
+| Was | Is |
+| --- | --- |
+| `saveState()` | `snapshot()` |
+| `SavedState` | `Snapshot` |
+| `savedStateChanged` (A4; in `Update`, A17) | `snapshotChanged` |
+| `LoadInput.savedState`, `load({ savedState })` | `snapshot`, `load({ snapshot })` |
+| `loadState(s)`, `{ loadState }` in `Call` | `restore(snapshot)`, `{ restore }` |
+| `savedStateMismatch` | `snapshotMismatch` |
+
+The envelope (`dataFormatVersion`, `coreKind`, `release`, `attempt`,
+`variantIndex`, around a `state` only its core reads) is unchanged; its
+inner `state` is the core's own field. A mechanical rename.
+
+### Migration
+
+1. **Rename (mechanical). Change the types in
+   `crates/cells-core/src/api.rs` (A1–A4) and everything that reads them,
+   in one PR, since the TypeScript is generated: the view
+   (`crates/cells-core/src/view`), the wasm binding, the API's TypeScript
+   layer (`packages/doenetml-core/src/cells/document.ts`, which adds
+   `editableProperties` and error positions), the cells `HeadlessCore`
+   adapter (`packages/doenetml-worker/src/cells/headless.ts`), the cells
+   worker and its events, and the prototype. Two complications:
+   - The prototype types its renderers with the old Rust core's flat DAST
+     (`FlatDastElement`, `FlatDastElementContent`,
+     `FlatDastRootWithErrors`, `ElementRefAnnotation` and the
+     `*PropsInText` types, re-exported by `@doenet/doenetml-worker` from
+     `@doenet/doenetml-worker-rust`), not the API's types. It moves to the
+     API's types in this step, and its `"duplicate"` handling goes.
+   - The TypeScript bridge (`src/cells/bridge/bridge.ts`) still builds a
+     flat DAST, which the parity tests compare with the Rust view. This
+     step either comes after migration step 6 removes it, or renames
+     both.
+
+   As done: the bridge no longer built a flat DAST, so nothing waited.
+   The prototype and the worker interface (`DoenetCoreWorker`,
+   `HeadlessCore`) are shared with the JavaScript and the Rust cores, so
+   they keep the flat DAST; the cells worker turns the API's tree into it
+   (`packages/doenetml-worker/src/cells/flatDast.ts`). The prototype
+   moving to the API's types is left to the step that retires those
+   cores' flat DAST. The view keeps each error box's diagnostic index to
+   itself (`View::error_diagnostic`, read by `document.ts` for the box's
+   position) and sends a box whole when its diagnostic moves.
+2. **The tree the root reaches (A5).** The view forgets an element that
+   leaves the tree and sends it whole when it comes back. Test: a
+   `<conditionalContent>` switched there and back sends the returning
+   case's element whole.
+3. **The decisions.** `anchor` (A6); `sourcePosition` and `elementAt` in place of `node`, with
+   the prototype's source navigation moved onto them (A7); the keyed,
+   explicit `editableProperties` (A8, in `document.ts`'s `_writable`); and
+   the whole element when a property set changes (A9, in `View::diff`).
+   Each is a PR of its own, after step 1.
+4. **Inputs, keys and calls.** The seed and the anchor salt as load
+   inputs, reported by the load, with the replay test (A11; this one
+   does not wait for step 1, since it fixes a gap against Decision 1's
+   same defaults); `keyOf`, `componentByKey` and the answers' `key` in
+   place of `rootName`, with what records or looks up by `rootName` (the
+   cells worker and its events, the prototype's answer-response counts)
+   moved onto it (A12); the `Call`
+   type, `doc.call` and `core.release` (A13).

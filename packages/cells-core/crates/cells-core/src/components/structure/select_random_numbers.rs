@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::operators::sort::MAX_LIVE_ITEMS;
 use crate::error::{Error, Result};
-use crate::limits::{MAX_VEC_IN, byte};
+use crate::limits::{MAX_WIDE_VEC_IN, byte};
 use crate::program::{Avoid, Dist, Order, VecOp};
 
 component! {
@@ -172,6 +172,33 @@ pub(super) fn picks(
         }
         n => Ok((draw_count(attr, n, most)?, None)),
     }
+}
+
+/// Whether a selection draws with replacement, from its `withReplacement`:
+/// as written, or one reference to a boolean whose text is known at load
+/// (`withReplacement="$b"`, `<boolean name="b">true</boolean>`, #3004).
+/// What it draws is planned by it, so one a build alone knows is an error
+/// at it, as before.
+pub(super) fn replacement(ctx: &PlanCtx<'_, '_>, written: &Source) -> Result<bool> {
+    let known = match written {
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v != 0.0),
+        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
+            ctx.known_text(*p).and_then(|t| {
+                let t = t.trim();
+                if t.eq_ignore_ascii_case("true") {
+                    Some(true)
+                } else if t.eq_ignore_ascii_case("false") {
+                    Some(false)
+                } else {
+                    None
+                }
+            })
+        }
+        _ => None,
+    };
+    known.ok_or_else(|| Error::AttributeWrittenAsReference {
+        attr: "withReplacement".into(),
+    })
 }
 
 /// How many values a sampler draws, from its literal count attribute
@@ -562,8 +589,26 @@ pub(super) fn plan_draws_avoiding(
     on: DrawOn,
     live: Option<Source>,
 ) -> Result<(ElemWiring, Vec<Port>)> {
+    plan_draws_with(ctx, dist, n, |_| params, excludes, combos, on, live)
+}
+
+/// As [`plan_draws_avoiding`], the parameters made by `params` in the
+/// wiring, before anything else: ones worked out from what is written (a
+/// sequence's `to` from its `length`).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn plan_draws_with(
+    ctx: &mut PlanCtx<'_, '_>,
+    dist: Dist,
+    n: usize,
+    params: impl FnOnce(&mut ElemWiring) -> Vec<Source>,
+    excludes: Vec<Source>,
+    combos: Vec<Source>,
+    on: DrawOn,
+    live: Option<Source>,
+) -> Result<(ElemWiring, Vec<Port>)> {
     let ty = ctx.component_type();
     let mut wiring = ElemWiring::with_list(ty, n);
+    let params = params(&mut wiring);
     // A multivariate hypergeometric's "excludes" are its categories'
     // counts, one per value it draws, which its planner counts as
     // written: no list among them is spliced here.
@@ -572,11 +617,15 @@ pub(super) fn plan_draws_avoiding(
     } else {
         list_excludes(ctx, &mut wiring, excludes)?
     };
-    if 1 + params.len() + excludes.len() + combos.len() > MAX_VEC_IN {
+    // Its draw reads a seed, the parameters, the excludes, the
+    // combinations' entries and a count read from elsewhere, gathered as
+    // a wide vector operator's are (#4638).
+    let fixed = 1 + params.len() + usize::from(live.is_some());
+    if fixed + excludes.len() + combos.len() > MAX_WIDE_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<{}> excluding more than {} values and combinations' entries",
             ty.tag(),
-            MAX_VEC_IN - 1 - params.len()
+            MAX_WIDE_VEC_IN - fixed
         )));
     }
     let param = |source: Source| match source {
@@ -795,6 +844,18 @@ fn moments(wiring: &mut ElemWiring, dist: Dist, inputs: Vec<Port>) -> [Port; 3] 
     [ports[0], ports[1], ports[2]]
 }
 
+/// With `fixed` written (`fixed="false"`, `fixed="$f"`), each number a
+/// sampler draws takes a write, which its hold decides, as a
+/// `<selectFromSequence>`'s does (INHERITANCE-2.3, #3892, #4848).
+pub(crate) fn written_over_if_fixed(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
+    if ctx.fixed_written() {
+        wiring.written_over_entries(Leaf::Given(
+            crate::compile::api::NO_VALUE,
+            crate::dast::StrId::NONE,
+        ));
+    }
+}
+
 /// A random-number sampler's planner after its count `n`: its record's
 /// parameters ([`RandomParams`]), every one deciding its draw with the
 /// count attribute `$count`, planned by [`plan_random`], and its table's
@@ -862,6 +923,7 @@ macro_rules! plan_random_sampler {
             live: $live,
         };
         let (mut wiring, p) = plan_random($ctx, $n, params)?;
+        $crate::components::structure::select_random_numbers::written_over_if_fixed($ctx, &mut wiring);
         let [means, standard_deviations, variances, weights] =
             $crate::components::structure::distributions::mixture_lists($ctx, &mut wiring, written);
         wiring.set_planned(Planned {

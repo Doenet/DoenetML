@@ -2,7 +2,7 @@
 
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::components::{ComponentType, Settle};
+use crate::components::{ComponentType, OrRef, Settle};
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 
@@ -125,8 +125,9 @@ component! {
     attributes {
         expand: On,
         // `full` (bare, `true`), `none` (`false`), or a level short of
-        // full (`numbers`, ADR 0095).
-        simplify: Text,
+        // full (`numbers`, ADR 0095); one reference, followed as the
+        // document runs (ATTRIBUTES-1.2, #3010).
+        simplify: TextOrRef,
         createVectors: On,
         createIntervals: On,
         // Read where it is compared (ADR 0041, decision 7): a comparison
@@ -152,6 +153,23 @@ component! {
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
     children: Math,
     planner: Plan(plan),
+}
+
+/// Whether `ty` is a `<math>`.
+pub(crate) fn is_math(ty: ComponentType) -> bool {
+    ty == ComponentType::Math
+}
+
+/// Whether a `ty` made from a math holds its tuple whole, of any number of
+/// entries, not its entries as a point does: a `<coords>` (#5010).
+pub(crate) fn reads_whole_tuple(ty: ComponentType) -> bool {
+    ty == ComponentType::Coords
+}
+
+/// Whether reading prop `sel` of a `ty` reads its value: a math read as
+/// its expression, as one a point follows is (`expr`, #4957).
+pub(crate) fn reads_its_value(ty: ComponentType, sel: crate::components::decl::PropSel) -> bool {
+    is_math(ty) && ty.resolve_prop("expr") == Some(sel)
 }
 
 /// A math's props: its expression, with `post` applied, and its value.
@@ -387,6 +405,14 @@ fn assuming(
         written: Wire::absent(),
     });
     Ok(wiring)
+}
+
+/// A math's `simplify` as written, none where a reference gives it.
+fn written_simplify(attrs: &Attrs) -> Option<&str> {
+    match &attrs.simplify {
+        Some(OrRef::Literal(text)) => Some(text),
+        _ => None,
+    }
 }
 
 /// What a math does to its expression, from its `expand` and `simplify`.
@@ -729,8 +755,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     }
     // A keyword simplify does not take is an error at it, and the math is
     // made as if simplify were not written (DIAGNOSTICS-2.8).
-    let simplify = match level_post(attrs.simplify.as_deref(), attrs.expand) {
-        Ok(_) => attrs.simplify.as_deref(),
+    let simplify = match level_post(written_simplify(&attrs), attrs.expand) {
+        Ok(_) => written_simplify(&attrs),
         Err(error) => {
             ctx.error_not_boxing(&error);
             None
@@ -738,6 +764,56 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     };
     let post = level_post(simplify, attrs.expand)?;
     let mut wiring = planned_math(ctx, ty, coords, &attrs, post)?;
+    // A `simplify` that is a reference: the expression as written,
+    // simplified as the text it names says as the document runs.
+    // A copy of a math's value with content of its own and no simplify
+    // written: its content simplified as the math's is, its simplify's
+    // referent kept (COPIES-1.6).
+    let copied_level = if attrs.simplify.is_none()
+        && attrs.children.as_ref().is_some_and(|c| !c.is_empty())
+        && ctx.extended_value().is_some_and(|(_, _, of)| of == ty)
+        && ctx.extend_attr_written("simplify")
+    {
+        // Written as a literal there, read here; else what it names.
+        match ctx.extend_attr_text("simplify") {
+            Some(text) => Some(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&text))))),
+            None => ctx.extend_prop("simplify").map(Source::reference),
+        }
+    } else {
+        None
+    };
+    let level_of = match (&attrs.simplify, copied_level) {
+        (Some(OrRef::Ref(p)), _) => Some(Err(*p)),
+        (_, Some(level)) => Some(Ok(level)),
+        _ => None,
+    };
+    if let Some(level_of) = level_of {
+        let at = Props::PORTS;
+        // Saved and shared as what the children give, as a simplified
+        // math's text is (#4325).
+        let made = match wiring.take(at.expr) {
+            made @ Source::Flow(Flow::MathHandle(..)) => {
+                wiring.hidden_wire(Wire::given_as(GivenId::Children(0), made))
+            }
+            made => wiring.hidden(made),
+        };
+        let level = match level_of {
+            Err(p) => crate::components::values::text::text_of(ctx, &mut wiring, p),
+            Ok(level) => level,
+        };
+        let level = wiring.hidden(level);
+        // Read back as the text it names.
+        wiring.replace(at.simplify, Source::own(level));
+        wiring.replace(
+            at.expr,
+            Source::computed(
+                OpSpec::Sym(SymKind::NormalizeBy {
+                    expand: attrs.expand,
+                }),
+                vec![made, level],
+            ),
+        );
+    }
     if ctx.reads_prop("assumptions") {
         let assumed = match &attrs.assumptions {
             Some(nodes) => Source::sym_expr(
@@ -822,10 +898,7 @@ fn one_expression(
     // (ADR 0041, decision 8).
     let shapes = (attrs.createVectors || coords, attrs.createIntervals);
     let full = matches!(
-        attrs
-            .simplify
-            .as_deref()
-            .and_then(crate::program::simplify_level),
+        written_simplify(attrs).and_then(crate::program::simplify_level),
         Some(crate::program::Simplify::Full)
     );
     let mut wiring = match &attrs.assumptions {
@@ -888,17 +961,25 @@ fn one_expression(
 
 /// Whether a `<number>`, node `n` of `d`, leaves out its child `c`: a
 /// point or a vector, which is several numbers and none of what it takes
-/// (DIAGNOSTICS-2.1, #3163).
+/// (DIAGNOSTICS-2.1, #3163). A copy of a number, a text or a point leaves
+/// out the same way what it doesn't take, where an extend is an error
+/// (COPIES-1.10, #4968): a circle or a label in a number, a label in a
+/// text, a circle in a point.
 pub(crate) fn left_out_of_number(
     d: &crate::dast::Dast,
     n: crate::dast::NodeId,
     c: crate::dast::NodeId,
 ) -> bool {
     use crate::dast::NodeKind::Element;
-    d.kind(c) == Element
-        && matches!(d.str(c), "point" | "vector")
-        && d.kind(n) == Element
-        && d.str(n) == "number"
+    if d.kind(c) != Element || d.kind(n) != Element {
+        return false;
+    }
+    let copied = d.copy_kind(n).is_some_and(|k| k.unlinked());
+    match (d.str(n), d.str(c)) {
+        ("number", "point" | "vector") => true,
+        ("number", "circle" | "label") | ("text", "label") | ("point", "circle") => copied,
+        _ => false,
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

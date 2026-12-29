@@ -6,7 +6,7 @@ mod common;
 use std::collections::HashMap;
 
 use cells_core::Document;
-use cells_core::api::{FlatDastContent, FlatDastElement};
+use cells_core::api::{Child, Element};
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use common::type_into;
@@ -24,22 +24,23 @@ fn shown(doc: &Document) -> String {
 
 /// The LaTeX of the maths the view draws, in order.
 fn maths(doc: &Document) -> Vec<String> {
-    let root = View::new(doc, DisplayFlags::default(), HashMap::new()).flat_dast(doc);
+    let root = View::new(doc, DisplayFlags::default(), HashMap::new()).tree(doc);
     let mut out = Vec::new();
-    let mut stack: Vec<&FlatDastContent> = root.children.iter().rev().collect();
+    let top = [Child::Element(root.root)];
+    let mut stack: Vec<&Child> = top.iter().collect();
     while let Some(c) = stack.pop() {
-        let FlatDastContent::Element(e) = c else {
+        let Child::Element(e) = c else {
             continue;
         };
-        if let FlatDastElement::Element {
-            name,
+        if let Element::Component {
+            component_type: name,
             children,
-            data,
+            properties: data_props,
             ..
-        } = &root.elements[&e.id]
+        } = &root.elements[e]
         {
             if name == "math" {
-                out.push(data.props["latex"].as_str().unwrap().to_string());
+                out.push(data_props["latex"].as_str().unwrap().to_string());
             }
             stack.extend(children.iter().rev());
         }

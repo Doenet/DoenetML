@@ -27,7 +27,8 @@ pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
     ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
-    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, simplify_level, substitute_post,
+    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, sample_at, simplify_level,
+    substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -45,10 +46,11 @@ pub use vector::{
     Reduction, Reflex, RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between,
     sequence_count, sequence_index,
 };
+pub(crate) use vector::{MAX_HYPERGEOMETRIC_DRAWS, forced_draw, into_domain};
 pub use vector::{
-    MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
+    MAX_SEQUENCE, WHOLE_STEPS, sequence_last, sequence_parameters, sequence_values,
+    sequence_values_to,
 };
-pub(crate) use vector::{forced_draw, into_domain};
 
 /// Whether the mask of what an operator's inverse may write
 /// ([`OpSpec::writes`]) has input `k`: its bit, or bit 63 for every input
@@ -863,10 +865,9 @@ fn run_tape(
         out.fill(f64::NAN);
         return;
     }
-    let step = (hi - lo) / (SAMPLES - 1) as f64;
     let mut xs = [0.0f64; SAMPLES];
     for (i, x) in xs.iter_mut().enumerate() {
-        *x = lo + step * i as f64;
+        *x = sample_at(lo, hi, i);
     }
     let params: Vec<f64> = inputs[2..].iter().map(|&c| cells[c.index()]).collect();
     tape.eval_many(&params, &xs, out, stack);
@@ -1495,7 +1496,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
-            match handle(vals[2]).and_then(|v| engine.symbol(v)) {
+            match handle(vals[2]).and_then(|v| engine.variable_name(v)) {
                 Some(var) => engine.interpolate(&given, vals[0], vals[1], &var, out),
                 None => out.fill(f64::NAN),
             }
@@ -1685,7 +1686,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = engine.store(e).to_value();
         }
-        SymKind::MatchPattern { opts } => {
+        SymKind::MatchPattern => {
+            let on = |k: usize| v(k) == 1.0;
+            let opts = crate::sym::PatternOpts {
+                implicit_identities: on(4),
+                permutations: on(5),
+                numeric: on(6),
+                variables: on(7),
+                with_blanks: on(8),
+            };
             let found = match handle(v(0)) {
                 Some(h) => {
                     let at = |k: usize| handle(v(k)).map(|p| engine.expr(p));
@@ -1757,6 +1766,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
+        | SymKind::NormalizeBy { .. }
         | SymKind::TextListAsMath
         | SymKind::ShownTextAsMath
         | SymKind::EntryAsMath { .. }
@@ -1783,9 +1793,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::SampleQuadratic => {
             let (a, b, c, lo, hi) = (v(0), v(1), v(2), v(3), v(4));
             if lo.is_finite() && hi.is_finite() {
-                let step = (hi - lo) / (SAMPLES - 1) as f64;
                 for (i, o) in out.iter_mut().enumerate() {
-                    let x = lo + step * i as f64;
+                    let x = sample_at(lo, hi, i);
                     *o = (a * x + b) * x + c;
                 }
             } else {
@@ -1864,8 +1873,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let (lo, hi) = (vals[0], vals[1]);
             if lo.is_finite() && hi.is_finite() {
-                let step = (hi - lo) / (SAMPLES - 1) as f64;
-                let xs: Vec<f64> = (0..SAMPLES).map(|i| lo + step * i as f64).collect();
+                let xs: Vec<f64> = (0..SAMPLES).map(|i| sample_at(lo, hi, i)).collect();
                 eval_function(engine, &vals[2..], &xs, out);
             } else {
                 out.fill(f64::NAN);
@@ -2103,7 +2111,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::DerivativeBy => {
-            out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {
+            // A subscripted variable (`x_2`) by its flat name.
+            let var = handle(v(1)).and_then(|h| engine.variable_name(h));
+            out[0] = match (handle(v(0)), var) {
                 // A function with no formula has no derivative.
                 (Some(h), Some(_)) if engine.is_the_blank(h) => f64::NAN,
                 (Some(h), Some(var)) => engine
@@ -2116,8 +2126,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let (lo, hi) = (v(1), v(2));
             match handle(v(0)) {
                 Some(h) if lo.is_finite() && hi.is_finite() => {
-                    let step = (hi - lo) / (SAMPLES - 1) as f64;
-                    let xs: Vec<f64> = (0..SAMPLES).map(|i| lo + step * i as f64).collect();
+                    let xs: Vec<f64> = (0..SAMPLES).map(|i| sample_at(lo, hi, i)).collect();
                     engine.evaluate_many(h, "x", &xs, out);
                 }
                 _ => out.fill(f64::NAN),
@@ -2319,8 +2328,9 @@ fn run_text(
             let kinds = engine.kinds(kinds, inputs.len());
             let (n, k) = (n as usize, k as usize);
             let t = texts.as_deref();
+            let as_text = (0..n + k).any(|i| kinds.at(i) == KIND_TEXT);
             let keys: Vec<Option<texts::TallyKey>> = (0..n + k)
-                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i)))
+                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i), as_text))
                 .collect();
             let (values, categories) = keys.split_at(n);
             for (o, c) in out.iter_mut().zip(categories) {
@@ -2334,8 +2344,9 @@ fn run_text(
             let kinds = engine.kinds(kinds, inputs.len());
             let n = n as usize;
             let t = texts.as_deref();
+            let as_text = (0..n).any(|i| kinds.at(i) == KIND_TEXT);
             let keys: Vec<Option<texts::TallyKey>> = (0..n)
-                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i)))
+                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i), as_text))
                 .collect();
             texts::tally_distinct(&keys, out);
         }
@@ -2367,10 +2378,16 @@ fn run_text(
                 .into_iter()
                 .map(|(x, kind)| {
                     // No value, and a blank, take no part (LISTS-2.5).
-                    // NaN is a value, compared by its text (#4624).
+                    // NaN is a value, ordered by its text (#4624), that
+                    // equals nothing, another NaN included (#4342).
                     if is_missing(x)
-                        || (x.is_nan() && kind != texts::KIND_NUMBER)
+                        || (x.is_nan()
+                            && (kind != texts::KIND_NUMBER || find == TextFind::Equal && !as_text))
                         || (kind == KIND_MATH && handle(x).is_some_and(|h| engine.is_blank(h)))
+                        || (find == TextFind::Equal
+                            && !as_text
+                            && kind == KIND_MATH
+                            && handle(x).is_some_and(|h| engine.is_nan_number(h)))
                     {
                         return None;
                     }
@@ -2641,6 +2658,20 @@ fn run_text(
         SymKind::DirectionWord => {
             let word = bezier_controls::word(v(0));
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
+        }
+        SymKind::NormalizeBy { expand } => {
+            let text = texts.as_deref().and_then(|t| t.get(v(1))).unwrap_or("none");
+            let level = simplify_level(text).unwrap_or(Simplify::None);
+            // Expanded rather than simplified when both are asked, as a
+            // math whose `simplify` is written (`math::level_post`).
+            let post = match level {
+                Simplify::Full if expand => Post::Expand,
+                level => Post::of_level(level, expand),
+            };
+            out[0] = match handle(v(0)) {
+                Some(h) => post.apply(engine, h).to_value(),
+                None => v(0),
+            };
         }
         SymKind::DirectionCode => {
             let text = if is_missing(v(0)) {
@@ -3010,14 +3041,20 @@ fn run_text(
                 None => f64::NAN,
             };
         }
-        SymKind::OdeLatex { n, kinds } => {
-            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            let latex = crate::sym::ode::Inputs {
+        SymKind::OdeLatex { n, kinds, tagged } => {
+            let mut vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let number = if tagged { vals.pop() } else { None };
+            let mut latex = crate::sym::ode::Inputs {
                 n: n as usize,
                 kinds,
                 vals: &vals,
             }
             .latex(engine);
+            // Numbered, its first line is tagged with its number.
+            if let Some(number) = number.filter(|v| v.is_finite()) {
+                let tag = format!("\\tag{{{}}}", crate::program::texts::js_number_text(number));
+                latex = latex.replacen("\\notag", &tag, 1);
+            }
             out[0] = match texts {
                 Some(t) => t.intern(&latex),
                 None => f64::NAN,
@@ -3123,7 +3160,7 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
         todo = rest;
         let (Some(h), Some(var)) = (
             handle(piece[0]),
-            handle(piece[1]).and_then(|v| engine.symbol(v)),
+            handle(piece[1]).and_then(|v| engine.variable_name(v)),
         ) else {
             continue;
         };

@@ -135,6 +135,12 @@ export type CellsLoadOptions = {
     /** The host's `solutionDisplayMode`: `displayed`, every solution's
      * `open` is true, and `none`, false (`button` by default). */
     solutionDisplayMode?: string;
+    /** A seed of the load's own, apart from the variant's: what a sampler
+     * without `variantDeterminesSeed` draws from, so a new load in the
+     * same variant draws again (#3011). The host gives a fresh one per
+     * new load; a state restored brings back its draws. Without it such a
+     * sampler draws from the variant's seed. */
+    loadSeed?: number;
     /** References to show apart from the document (a core API
      * `showReference`, ADR 0120): each its reference and the path to where
      * it stands, as DAST macro nodes (`./showReference.ts`), the path none
@@ -171,6 +177,7 @@ export function loadCellsDocumentNow(
         showCorrectness,
         showFeedback,
         solutionDisplayMode,
+        loadSeed,
     }: CellsLoadOptions = {},
 ): CellsBridge {
     const start = performance.now();
@@ -197,7 +204,7 @@ export function loadCellsDocumentNow(
         sites && sites.length > 0 ? JSON.stringify(sites) : undefined,
         showCorrectness,
         showFeedback,
-        undefined,
+        loadSeed,
         solutionDisplayMode,
     );
     const loaded = performance.now();

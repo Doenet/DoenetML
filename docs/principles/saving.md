@@ -816,17 +816,6 @@ steps:
               r4[1].P: { coords: [1, 10] }
               r4[2].P: { coords: [2, 10] }
               r4[3].P: { coords: [6, 10] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 2 (drag): renders r2[3].P: coords is'
-            - 'after step 3 (drag): renders r3[2].P: coords is'
-            - 'after step 4 (drag): renders r4[3].P: coords is'
-            - 'after step 5 (reload): renders r2[3].P: coords is'
-            - 'after step 5 (reload): renders r3[2].P: coords is'
-            - 'after step 5 (reload): renders r4[3].P: coords is'
 ```
 
 ```yaml case

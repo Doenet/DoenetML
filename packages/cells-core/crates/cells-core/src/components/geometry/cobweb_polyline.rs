@@ -309,8 +309,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let [e, v, lo, hi, loc, hic] = props.map(|w| wiring.hidden_wire(w));
             let f =
                 crate::components::values::curve::one_piece(&mut wiring, e, v, [lo, hi, loc, hic]);
-            let [gxmin, gxmax] =
-                crate::components::values::curve::graph_range(ctx).map(|w| wiring.hidden_wire(w));
+            // Over the graph alone: the current core draws a cobweb's
+            // function as JSXGraph's function graph, over the board.
+            let graph = crate::components::prop::graph::Props::PORTS;
+            let [gxmin, gxmax] = match (
+                ctx.enclosing_graph_prop(graph.xmin),
+                ctx.enclosing_graph_prop(graph.xmax),
+            ) {
+                (Some(lo), Some(hi)) => [Wire::from(lo), Wire::from(hi)],
+                _ => [Wire::constant(-10.0), Wire::constant(10.0)],
+            }
+            .map(|w| wiring.hidden_wire(w));
             let range = wiring.hidden_vector(VecOp::DomainRange, vec![gxmin, gxmax, lo, hi]);
             let mut inputs = vec![range[0], range[1]];
             inputs.extend(f.iter().copied());

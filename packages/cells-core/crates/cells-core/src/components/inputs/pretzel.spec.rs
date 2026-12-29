@@ -205,4 +205,40 @@ spec! {
         expect { "x.value" = "Done|Check Work" }
         diagnostics []
     }
+
+    // As a matching's: `disableAfterCorrect` closes it once a submission
+    // earns full credit, its `showCorrectness` and `colorCorrectness` its
+    // own else its container's, and `matchPartial` and
+    // `displayDigitsForResponses` read back as written.
+    case "disableAfterCorrect, showCorrectness and colorCorrectness" {
+        doenet r#"<pretzel name="p" disableAfterCorrect matchPartial displayDigitsForResponses="5" colorCorrectness="false">
+  <problem name="q1"><statement>a</statement><answer>2</answer></problem>
+  <problem name="q2"><statement>b</statement><answer>3</answer></problem>
+</pretzel>
+<section showCorrectness="false">
+<pretzel name="r">
+  <problem name="s1"><statement>a</statement><answer>2</answer></problem>
+</pretzel>
+</section>
+<boolean name="d">$p.disableAfterCorrect</boolean>
+<boolean name="m">$p.matchPartial</boolean>
+<integer name="g">$p.displayDigitsForResponses</integer>"#;
+        expect {
+            "d.value" = 1, "m.value" = 1, "g.value" = 5,
+            "p.showCorrectness" = 1, "p.colorCorrectness" = 0,
+            "r.showCorrectness" = 0, "r.colorCorrectness" = 0,
+        }
+        request { "q1[1].value" = "1" }
+        request { "q2[1].value" = "1" }
+        act("p", "submitAnswer")
+        expect { "p.credit" = 0, "p.disabled" = 0 }
+        request { "q2[1].value" = "2" }
+        act("p", "submitAnswer")
+        expect { "p.credit" = 1, "p.disabled" = 1 }
+        // Closed, its boxes take nothing more (INHERITANCE-1.10).
+        request { "q2[1].value" = "3" }
+        dropped(1)
+        act("p", "submitAnswer")
+        expect { "p.numSubmissions" = 2 }
+    }
 }

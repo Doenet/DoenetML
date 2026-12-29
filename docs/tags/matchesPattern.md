@@ -232,17 +232,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "true|false" }] }
 steps:
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false|true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4903"
-        reason: "an attribute that says what matches can't be written as a reference"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0090 at "allowPermutations=\"$b\""'
-            - 'after the load: unexpected error doenet-e0090 at "requireNumericMatches=\"$b\""'
-            - "after step 1 (setBoolean): p shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "allowPermutations=\"$b\""'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "requireNumericMatches=\"$b\""'
 ```
 
 ### matchesPattern.parameters: `parameters` names the placeholders, each matching the same math wherever it stands

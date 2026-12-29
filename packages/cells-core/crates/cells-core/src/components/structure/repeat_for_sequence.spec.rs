@@ -74,6 +74,7 @@ spec! {
     case "a length that is no number counts none, and is a number again" {
         doenet r#"<mathInput name="n" prefill="0/0"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v x</math></repeatForSequence>
                   <text name="t">$r</text><number name="k">$r.numItems</number>"#;
+        diagnostics["doenet-i0012"]
         expect { "r.count" = 0, "k.value" = 0, "t.numCharacters" = 0 }
         request { "n.value" = 2 }
         expect { "r.count" = 2, "k.value" = 2 }

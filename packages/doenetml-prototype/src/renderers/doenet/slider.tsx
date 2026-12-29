@@ -37,6 +37,9 @@ type SliderData = {
         showControls?: boolean;
         /** Its value beside it; shown when a core doesn't say. */
         showValue?: boolean;
+        /** Its value as it is shown beside it: rounded by the author's
+         * `displayDigits` and `displayDecimals`. */
+        valueForDisplay?: unknown;
         /** Its tick labels turned to read down the track, each taking
          * less of its width, as `DoenetViewer`'s. */
         rotateTickLabels?: boolean;
@@ -162,6 +165,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         showTicks,
         showControls,
         showValue,
+        valueForDisplay,
         rotateTickLabels = false,
         disabled = false,
         width: widthProp,
@@ -197,7 +201,14 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         return null;
     }
     const shown = pending ?? finiteOr(value, from);
-    const shownText = written(shown);
+    // The core's rounding of its value, as DoenetViewer shows it (#2981);
+    // while a move waits on the core, the value the reader moved to.
+    const shownText =
+        pending === null &&
+        (typeof valueForDisplay === "number" ||
+            typeof valueForDisplay === "string")
+            ? String(valueForDisplay)
+            : written(shown);
     async function send(v: number) {
         inFlight.current += 1;
         try {

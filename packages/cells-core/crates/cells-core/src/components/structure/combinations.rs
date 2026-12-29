@@ -342,6 +342,33 @@ pub(crate) fn too_many(
     count > 0.7 * possible
 }
 
+/// Whether a selection of `n` of the values `left` (the sequence's
+/// `listed` values less its excludes) can't avoid the combinations
+/// `combos` (literal, unmerged): where its draws are few enough to search,
+/// whether none avoids them, so one that does is always found
+/// (CHOICES-2.4, #4636); past that, whether they exclude over 70% of the
+/// draws, as the current core estimates, beyond which drawing until one
+/// avoids them could fail.
+pub(crate) fn none_left(
+    combos: Vec<Vec<Option<f64>>>,
+    listed: f64,
+    left: &[f64],
+    replace: bool,
+    n: usize,
+) -> bool {
+    use crate::program::dists;
+    // No draw at all is no combination's doing: a range with too few
+    // values draws blanks (#3938).
+    if combos.is_empty() || n == 0 || dists::draws_of(left.len(), n, replace) == 0.0 {
+        return false;
+    }
+    let flat = dists::combination_entries(&combos);
+    match dists::draw_avoiding(left, n, replace, &flat, |_| 0) {
+        Some((count, _)) => count == 0,
+        None => too_many(&merged(combos), listed, left.len() as f64, replace, n),
+    }
+}
+
 /// The greatest common divisor of whole numbers.
 pub(crate) fn gcd(values: &[f64]) -> f64 {
     crate::program::dists::gcd(values)

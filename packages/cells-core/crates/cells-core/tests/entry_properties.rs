@@ -61,3 +61,79 @@ fn a_written_entrys_function_symbols_are_the_default() {
         "f, g|f|g"
     );
 }
+
+/// A property after a literal index into a list of values written in
+/// place: an entry a reference gives is that component, with its property;
+/// a hold flag the list writes true fills in its entries'; an entry of the
+/// list's own text has the list's (LISTS-1.4, INHERITANCE-1.6, #3508).
+#[test]
+fn an_entry_by_a_reference_has_its_components_property() {
+    assert_eq!(
+        shows(
+            r#"<list name="nl" type="number"><number fixed>5</number> 3 $m</list>
+            <number name="n" anchor="(3,4)">5</number><number name="m" fixed>6</number>
+            <list name="nf" type="number" fixed>$n 3</list>
+            <p name="t">$nl[2].fixed $nl[3].fixed $nf[1].anchor $nf[1].fixed $nf[2].fixed $n.fixed</p>"#
+        ),
+        "false true (3, 4) true true false"
+    );
+}
+
+/// A coordinate after a point's `coords` or `xs`, after an index into a
+/// shape's vertices or a line's points, in an attribute and in text, is
+/// that coordinate (NAMES-1.3, #4417).
+#[test]
+fn a_coordinate_after_a_vertexs_coords_is_read() {
+    assert_eq!(
+        shows(
+            r#"<graph decorative><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/><line name="l" through="(7,8) (9,10)"/>
+            <point name="R" x="$pg.vertices[3].coords.x" y="$l.points[2].xs.y"/></graph>
+            <p name="t">$R|$pg.vertices[2].coords.y|$l.points[1].xs.x</p>"#
+        ),
+        "(5, 10)|4|7"
+    );
+}
+
+/// An index past a shape's point's two coordinates, after the point or its
+/// `xs`, names nothing: an error where it is written (DIAGNOSTICS-2.7,
+/// #3075). One by name (`.z`) is not.
+#[test]
+fn an_index_past_a_shape_points_coordinates_is_an_error() {
+    let doc = load(
+        r#"<graph decorative><line name="l" through="(1,2) (3,4)"/><polygon name="pg" vertices="(1,2) (3,4) (5,6)"/></graph>
+        <p name="t">$l.points[1][3]|<number extend="$l.points[1].xs[3]"/>|<text extend="$l.points[1].xs[3].latex"/>|$pg.vertices[1][3]|$pg.vertices[2].xs[3]|$l.points[2][2]|$pg.vertices[3].xs[1]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("t").unwrap()),
+        "＿|＿|＿|＿|＿|4|5"
+    );
+    let errors: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-entry")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errors.len(), 5, "{errors:?}");
+    // A shape written with a point of three has a third coordinate.
+    let doc = load(
+        r#"<graph decorative><polygon name="pg" vertices="(1,2,3) (3,4)"/></graph><p name="t">$pg.vertices[1][3]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("t").unwrap()), "3");
+    assert!(doc.diagnostics().iter().all(|d| d.code != "cells-no-entry"));
+}
+
+/// An entry a sequence of literal parameters makes in a typed list has no
+/// hide of its own and is hidden with the sequence (INHERITANCE-2.4,
+/// LISTS-2.7, #4178).
+#[test]
+fn a_sequences_entry_in_a_list_is_hidden_with_it() {
+    assert_eq!(
+        shows(
+            r#"<numberList name="m"><sequence hide from="1" to="2"/> 3</numberList><numberList name="n"><sequence from="1" to="2"/></numberList>
+            <p name="t">$m[1] $m[2].hide $m[2].hidden $n[2].hidden</p>"#
+        ),
+        "1 false true false"
+    );
+}

@@ -133,7 +133,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         stateCode: given(0, 0.0),
         state,
         time: given(1, 0.0),
-        duration: given(2, NO_VALUE),
+        // Not known until the player says: a blank, as the current core
+        // shows it (VALUES-1.2).
+        duration: given(2, crate::program::MISSING),
         secondsWatched: given(3, 0.0),
         fractionWatched: given(4, 0.0),
     });
@@ -250,7 +252,7 @@ fn set_time(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 fn source_changed(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let mut out = write_watched(view, &[], NO_VALUE);
     out.push(view.request(Props::AT.time, 0.0));
-    out.push(view.request(Props::AT.duration, NO_VALUE));
+    out.push(view.request(Props::AT.duration, crate::program::MISSING));
     out
 }
 

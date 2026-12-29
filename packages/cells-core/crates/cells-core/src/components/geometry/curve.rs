@@ -198,6 +198,15 @@ component! {
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
     actions { curveClicked: super::point::nothing [Click], curveFocused: super::point::nothing [Focus] }
+    params {
+        // Through point `k`'s own controls, `7 k + j`: its direction
+        // (`j` 0), then its symmetric, previous and next vectors' two
+        // coordinates each.
+        CONTROL,
+        // Through point `k`'s controls as written, `6 k + j`: its direction
+        // (`j` 0), its first and second vectors' coordinates, its `hide`.
+        WRITTEN,
+    }
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
 }
@@ -220,7 +229,8 @@ pub(crate) mod bezier_controls_tag {
             alwaysVisible: by_planner { boolean },
         }
         attributes { alwaysVisible: LiteralFlag }
-        children: Math { entries: [ControlVectors] },
+        // A `<point>` it doesn't take, a warning (`given_controls`).
+        children: Math { entries: [ControlVectors], vectors: [Vector, Math, Point] },
         owner: Curve,
         planner: Plan(plan),
     }
@@ -258,7 +268,9 @@ pub(crate) mod control_vectors_tag {
             numItems: by_planner,
             numDimensions: computed(OpSpec::Copy, [(2.0)]),
         }
-        alternate_names { numVectors: numItems }
+        // The current core's names for its count (`numVectors`, its
+        // `numComponents`, and a value list's `numValues`).
+        alternate_names { numVectors: numItems, numComponents: numItems, numValues: numItems }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
             pointNumber: Literal(0.0),
@@ -563,20 +575,25 @@ fn given_controls(
     n: usize,
 ) -> Result<Vec<PointControls>> {
     let have = attrs.controls.first();
+    // Each control a student can change is saved by the point it is for
+    // and its place there (SAVING-2.1).
+    let state = |wiring: &mut ElemWiring, id: u32, v: f64| match have {
+        Some(_) => wiring.hidden_wire(Wire::given(GivenId::ParamAt(param::CONTROL, id), v)),
+        None => wiring.hidden(Source::constant(v)),
+    };
     // A vector of its own: 1 by each coordinate, state with controls.
-    let own = |wiring: &mut ElemWiring| -> [Port; 2] {
-        std::array::from_fn(|_| match have {
-            Some(_) => wiring.hidden(Source::given(1.0)),
-            None => wiring.hidden(Source::constant(1.0)),
-        })
+    let own = |wiring: &mut ElemWiring, at: u32| -> [Port; 2] {
+        std::array::from_fn(|j| state(wiring, at + j as u32, 1.0))
     };
     let mut out = Vec::with_capacity(n);
-    for _ in 0..n {
-        let dir = match have {
-            Some(_) => wiring.hidden(Source::given(bezier_controls::NONE)),
-            None => wiring.hidden(Source::constant(bezier_controls::NONE)),
-        };
-        let (sym, prev, next) = (own(wiring), own(wiring), own(wiring));
+    for k in 0..n {
+        let at = 7 * k as u32;
+        let dir = state(wiring, at, bezier_controls::NONE);
+        let (sym, prev, next) = (
+            own(wiring, at + 1),
+            own(wiring, at + 3),
+            own(wiring, at + 5),
+        );
         out.push(PointControls {
             dir,
             sym,
@@ -590,12 +607,73 @@ fn given_controls(
         return Ok(out);
     };
     let controls_attrs = bezier_controls_tag::Attrs::of(&controls.record);
-    // Written as vectors: each symmetric.
+    // Written as vectors, in text, as a `<vector>` or as a `<math>`, in
+    // the order written: each symmetric.
     let mut written: Vec<Written> = Vec::new();
-    if let Some(nodes) = controls_attrs.children.as_deref() {
-        let (toks, _) = ctx.math_tokens(nodes)?;
-        for v in vectors_in(&toks) {
-            written.push((None, None, vec![vector(&v)?], None));
+    if controls_attrs.vectors.is_empty() {
+        if let Some(nodes) = controls_attrs.children.as_deref() {
+            let (toks, _) = ctx.math_tokens(nodes)?;
+            for v in vectors_in(&toks) {
+                written.push((None, None, vec![vector(&v)?], None));
+            }
+        }
+    } else {
+        let member = |n: NodeId| controls_attrs.vectors.iter().find(|m| m.node == n);
+        let entry = |n: NodeId| controls_attrs.entries.iter().any(|m| m.node == n);
+        let mut run: Vec<NodeId> = Vec::new();
+        let mut stray = false;
+        // Siblings are numbered in the order written.
+        let mut kids: Vec<NodeId> = controls_attrs
+            .children
+            .as_deref()
+            .unwrap_or_default()
+            .to_vec();
+        kids.extend(controls_attrs.vectors.iter().map(|m| m.node));
+        kids.extend(controls_attrs.entries.iter().map(|m| m.node));
+        kids.order();
+        for n in kids.into_iter().map(Some).chain([None]) {
+            let m = n.and_then(member);
+            if n.is_some_and(|n| m.is_none() && !entry(n)) {
+                run.push(n.expect("a node"));
+                continue;
+            }
+            if !run.is_empty() {
+                let (toks, _) = ctx.math_tokens(&run)?;
+                for v in vectors_in(&toks) {
+                    written.push((None, None, vec![vector(&v)?], None));
+                }
+                run.clear();
+            }
+            let Some(m) = m else { continue };
+            // A point does nothing, a warning at the controls, as the
+            // current core gives (DIAGNOSTICS-2.1, #4967).
+            if m.component_type == ComponentType::Point {
+                stray = true;
+                continue;
+            }
+            let v = if m.component_type == ComponentType::Vector {
+                vector_element(ctx, &m.record)?
+            } else {
+                let math = crate::components::values::math::Attrs::of(&m.record);
+                ctx.tuple(math.children.as_deref().unwrap_or_default())?
+            };
+            written.push((None, None, vec![v], None));
+        }
+        if stray {
+            let children = "`<point>`".to_string();
+            ctx.warn_listing(
+                Some(controls),
+                "doenet-w0107",
+                &format!(
+                    "Invalid children for `<bezierControls>`: Found invalid children: {children}"
+                ),
+                &[
+                    ("componentType", "bezierControls".into()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".into()),
+                ],
+                Vec::new(),
+            );
         }
     }
     for member in &controls_attrs.entries {
@@ -638,15 +716,20 @@ fn given_controls(
             }
         };
         let point = &mut out[k];
-        point.dir = wiring.hidden(dir);
-        point.hide = hide.map(|hide| wiring.hidden(hide));
+        // What is written as a value is saved by its place.
+        let id = |j: u32| GivenId::ParamAt(param::WRITTEN, 6 * k as u32 + j);
+        point.dir = wiring.hidden_wire(Wire::scalar(dir, id(0)));
+        point.hide = hide.map(|hide| wiring.hidden_wire(Wire::scalar(hide, id(5))));
         let mut vs = vs.into_iter();
-        if let Some([x, y]) = vs.next() {
-            let first = [wiring.hidden(x), wiring.hidden(y)];
+        let vector = |wiring: &mut ElemWiring, [x, y]: [Source; 2], at: u32| {
+            [(x, at), (y, at + 1)].map(|(c, j)| wiring.hidden_wire(Wire::scalar(c, id(j))))
+        };
+        if let Some(v) = vs.next() {
+            let first = vector(wiring, v, 1);
             (point.sym, point.prev, point.next) = (first, first, first);
         }
-        if let Some([x, y]) = vs.next() {
-            point.second = [wiring.hidden(x), wiring.hidden(y)];
+        if let Some(v) = vs.next() {
+            point.second = vector(wiring, v, 3);
         }
     }
     Ok(out)
@@ -824,11 +907,11 @@ fn extrapolate_flags(attrs: &Attrs, wiring: &mut ElemWiring) -> Option<[Port; 2]
     ])
 }
 
-/// A function's graph's `parMin` and `parMax`, as the current core's
-/// (CORE-REQUESTS row 189): the written attribute; else the function's
-/// domain cut to the graph's x-range (y-range when flipped) widened by a
-/// tenth of its width at each end; outside a graph, the domain. Only a
-/// written one changes what is drawn.
+/// A function's graph's `parMin` and `parMax` (curve.function-range,
+/// CORE-REQUESTS row 189): the written attribute; else the function's
+/// domain cut to the graph's x-range (y-range when flipped), with nothing
+/// added to it (#4778); outside a graph, the domain. Only a written one
+/// changes what is drawn.
 fn function_par_range(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -850,18 +933,7 @@ fn function_par_range(
         ctx.enclosing_graph_prop(graph),
         ctx.enclosing_graph_prop(graph_max),
     ) {
-        (Some(lo), Some(hi)) => {
-            let lo = wiring.hidden(lo);
-            let hi = wiring.hidden(hi);
-            // As the current core rounds them: `min + 0.1 (min - max)`
-            // and `max + 0.1 (max - min)`.
-            let widened = |wiring: &mut ElemWiring, a: Port, b: Port| {
-                let d = wiring.hidden(Source::computed(OpSpec::Sub, vec![a, b]));
-                let t = wiring.hidden(Source::computed_k(OpSpec::Mul, d, 0.1));
-                wiring.hidden(Source::computed(OpSpec::Add, vec![a, t]))
-            };
-            Some([widened(wiring, lo, hi), widened(wiring, hi, lo)])
-        }
+        (Some(lo), Some(hi)) => Some([wiring.hidden(lo), wiring.hidden(hi)]),
         _ => None,
     };
     let written = [
@@ -936,8 +1008,8 @@ fn table(
 /// flipped function's graph is sampled over.
 fn graph_y_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
     match (
-        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.ymin),
-        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.ymax),
+        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.curveYmin),
+        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.curveYmax),
     ) {
         (Some(ymin), Some(ymax)) => [ymin.into(), ymax.into()],
         _ => [Wire::constant(-10.0), Wire::constant(10.0)],
@@ -1147,15 +1219,25 @@ pub(crate) fn plan_curve(
                 Wire::own(hi_closed),
             ];
             // What is drawn: the domain, a written `parMin` or `parMax` in
-            // place of its end, even past it, as the current core's (#4778).
+            // place of its end, cut to the domain (curve.function-domain,
+            // #4778): a curve stops where its function is defined. An end
+            // written inside the domain is drawn closed; one at or past it
+            // is the domain's.
             let mut drawn = domain;
             for (j, written, port) in [
                 (0, attrs.parMin.is_some(), at.parMin),
                 (1, attrs.parMax.is_some(), at.parMax),
             ] {
                 if written {
-                    drawn[j] = port;
-                    drawn[j + 2] = wiring.hidden(Source::constant(1.0));
+                    let (cut, inside) = if j == 0 {
+                        (OpSpec::Max, vec![domain[0], port])
+                    } else {
+                        (OpSpec::Min, vec![port, domain[1]])
+                    };
+                    drawn[j] = wiring.hidden(Source::computed(cut, vec![domain[j], port]));
+                    let inside = wiring.hidden(Source::computed(OpSpec::Lt, inside));
+                    drawn[j + 2] =
+                        wiring.hidden(Source::computed(OpSpec::Max, vec![domain[j + 2], inside]));
                 }
             }
             let first = if flip {

@@ -885,7 +885,10 @@ impl<'a> Planning<'a> {
                 let m = refs
                     .iter()
                     .copied()
-                    .find(|&m| self.reads_text(t, scope, m))
+                    // Or the texts a choice input's choices are (#3536).
+                    .find(|&m| {
+                        self.reads_text(t, scope, m) || self.chosen_texts(t, scope, m).is_some()
+                    })
                     .expect("a text reference among them");
                 let message = format!(
                     "`${}` is a text: ordering it with `<` or `>` can never hold. Compare it with `=`, or order a number",
@@ -1250,7 +1253,13 @@ impl<'a> Planning<'a> {
         {
             None => 0.0,
             Some(a) => {
-                let text = self.rd.attr_text(a).unwrap_or_default();
+                // None where it is written with a reference, which a
+                // reader's change could move.
+                let Some(text) = self.rd.attr_text(a) else {
+                    return Err(Error::Unsupported(
+                        "allowedErrorInNumbers written with a reference: only a literal number is modelled".into(),
+                    ));
+                };
                 match text.trim().parse::<f64>() {
                     Ok(v) if v.is_finite() && v >= 0.0 => v,
                     _ => {

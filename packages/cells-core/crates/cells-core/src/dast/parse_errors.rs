@@ -81,4 +81,13 @@ impl DastWriter {
         );
         self.dast.rare_mut().parse_errors.push(error);
     }
+
+    /// Records `e` as the `<evaluate>` of a function macro written with no
+    /// parentheses ([`Dast::is_bare_call`]). Written in node order.
+    pub(crate) fn bare_call(&mut self, e: NodeId) {
+        if self.in_index > 0 {
+            return;
+        }
+        self.dast.rare_mut().bare_calls.push(e);
+    }
 }

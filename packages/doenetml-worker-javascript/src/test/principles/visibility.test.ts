@@ -57,6 +57,10 @@ import {
     examplesInFiles,
     exampleName,
 } from "../docsExamples/docsExamples";
+import {
+    flatDastTree,
+    flatDastUpdates,
+} from "../../../../doenetml-worker/src/cells/flatDast";
 
 /** Every display flag off: what an exam would set. */
 const EXAM: DisplayFlags = {
@@ -446,7 +450,8 @@ async function loadUnder(dast: DastRoot, variant?: number): Promise<any> {
     return Object.assign(doc._bridge!, {
         doc,
         flatDast() {
-            const root = doc.getFlatDast();
+            // As the cells worker sends it (`flatDastTree`).
+            const root = flatDastTree(doc.getTree());
             const elements: any[] = [];
             for (const [id, e] of Object.entries(root.elements)) {
                 elements[Number(id)] = e;
@@ -455,7 +460,7 @@ async function loadUnder(dast: DastRoot, variant?: number): Promise<any> {
         },
         dispatch(action: any) {
             const result = doc._rendererAction(action);
-            return { payload: result.diff?.elements ?? {} };
+            return { payload: flatDastUpdates(result.changes) };
         },
     });
 }
@@ -993,14 +998,15 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
         });
 
         it("doesn't flag a Parsons problem whose name happens to draw the written order", async () => {
-            // The cells core draws these blocks in the order written in
-            // every variant: the draw follows the name, `count`.
+            // The order of the blocks is the variant's (one of the 24),
+            // so the same in this document and in its blocks reversed: in
+            // variants 5 and 6 that alone looks recoverable.
             const source = {
                 name: "drawn as written by its name",
                 doenetML: `<parsons name="count"><block>one</block><block>two</block><block>three</block></parsons>`,
-                variant: 1,
+                variant: 5,
             };
-            for (const variant of [1, 2]) {
+            for (const variant of [5, 6]) {
                 expect(
                     await orderRecoverableAs(
                         source,

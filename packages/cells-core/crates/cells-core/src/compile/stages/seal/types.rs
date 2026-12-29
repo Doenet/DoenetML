@@ -438,6 +438,24 @@ impl<'s, 'a> Types<'s, 'a> {
             .unwrap_or_default()
     }
 
+    /// The one element a bare extend `e` of template `t` (its list its
+    /// referent's, `ListLen::AsReferent`) stands for, where its path names
+    /// one.
+    fn bare_referent(&mut self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let tpl = self.seal.view(t);
+        if tpl.plan(e).list != crate::compile::ir::ListLen::AsReferent {
+            return None;
+        }
+        let q = tpl.row(e).extend?;
+        match self.walk(t, q).at {
+            Walk::Elems(cands) => match cands[..] {
+                [one] => Some(one),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// Whether element `e` of template `t` has a port `pi`: a prop of its
     /// type or a hidden port of its plan.
     fn has_port(&self, t: TemplateId, e: ElemId, pi: usize) -> bool {
@@ -621,7 +639,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A value shown as it is holds what it reads; a value
                     // else a fallback, what both hold (a spreadsheet's cell
                     // typed over from a prefill of references).
-                    let shown = matches!(**spec, OpSpec::Shown | OpSpec::NanTo);
+                    let shown = matches!(**spec, OpSpec::Shown | OpSpec::ReadOnly | OpSpec::NanTo);
                     // A value written over the one planned is of its type (a
                     // letter drawn, #3861).
                     let over = matches!(**spec, OpSpec::Vec(VecOp::SequenceWritten));
@@ -793,6 +811,18 @@ impl<'s, 'a> Types<'s, 'a> {
                         }
                         _ => k as usize,
                     };
+                    // A bare extend's entries are its referent's ports
+                    // (`ListLen::AsReferent`): their type there (#4439).
+                    let (mut ct, mut ce) = (ct, ce);
+                    for _ in 0..8 {
+                        if self.has_port(ct, ce, k) {
+                            break;
+                        }
+                        match self.bare_referent(ct, ce) {
+                            Some(next) => (ct, ce) = next,
+                            None => break,
+                        }
+                    }
                     if self.has_port(ct, ce, k) {
                         ty.join(self.port(ct, ce, k))
                     } else {
@@ -1382,6 +1412,17 @@ impl<'s, 'a> Types<'s, 'a> {
                         Some(LeafShape::Live {
                             width: 1,
                             bracket: Bracketed::Angled,
+                        })
+                    }
+                    // A point's `xs` in brackets is the list of its
+                    // coordinates, its items there, as a list's are
+                    // (LISTS-2.9, #4315); elsewhere its tuple.
+                    Some(Source::Leaf(Leaf::Const(_)))
+                        if sel.is_list_parts() && self.seal.ar.list_brackets.contains_key(&p) =>
+                    {
+                        Some(LeafShape::List {
+                            width: 1,
+                            bracket: Bracketed::None,
                         })
                     }
                     Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {

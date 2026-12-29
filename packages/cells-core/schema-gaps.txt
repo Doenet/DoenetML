@@ -27,47 +27,35 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@referencesAreResponses           #2866
 cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
-*@video                            #2866
-*@videoCreditLabel                 #2866
-*@z                                #2866
+*@z                                #2866  accepted: an endpoint and an equilibrium point are points of a two-dimensional graph, their z the blank (endpoint, equilibriumPoint)
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
-*.colorCorrectness                 #2866
-*.conditionSatisfied               #2866
+*.conditionSatisfied               #2866  ADR 0017: a case's name names no component (case only)
 *.creditAchievedIfSubmit           #2866
 *.effectiveRenderer                #2866
 *.f                                #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
 *.hasAuthorAnnotations             #2866
-*.maxNumber                        #2866
-*.numComponents                    #2866
+*.maxNumber                        #2866  accepted: a list setting that changes no curve on the current core (controlVectors only, as its @maxNumber)
 *.numSubmittedResponses            #2866
-*.numValues                        #2866
-*.outliers                         #2866
+*.outliers                         #2866  parked: chart geometry, with the PreFigure drawing port (a series drawn as a box plot)
 *.prefigureXML                     #2866
-*.showCorrectness                  #2866
-*.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
-*.xLabel                           #2866
-*.yLabel                           #2866
-*.z                                #2866
+*.z                                #2866  accepted: LISTS-1.3, a number or a matrix has no coordinates (argMax, argMin, clampNumber, wrapNumberPeriodic, matrix; as their x and y)
 
 # ...and each one some tags have.
 anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
-argMax@assumptions                 #2866
-argMax.assumptions                 #2866
-argMax@functionSymbols             #2866
+argMax@assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
+argMax.assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 argMax.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMax.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
-argMin@assumptions                 #2866
-argMin.assumptions                 #2866
-argMin@functionSymbols             #2866
+argMin@assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
+argMin.assumptions                 #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 argMin.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMin.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
-case.styleNumber                   #2866
+case.styleNumber                   #2866  ADR 0017: a case's name names no component
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
 case.hide                          #2866  ADR 0017: a case's name names no component
@@ -85,9 +73,8 @@ clampFunction@through              #2866  accepted: the current core declares it
 clampFunction@throughSlopes        #2866  accepted: the current core declares it and never gives it a value
 clampFunction.latex                #2866  accepted: the current core declares it and never gives it a value
 clampFunction.text                 #2866  accepted: the current core declares it and never gives it a value
-clampNumber@assumptions            #2866
-clampNumber.assumptions            #2866
-clampNumber@format                 #2866
+clampNumber@assumptions            #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
+clampNumber.assumptions            #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 clampNumber.x                      #2866  accepted: LISTS-1.3, a number has no coordinates
 clampNumber.y                      #2866  accepted: LISTS-1.3, a number has no coordinates
 cobwebPolyline@allowDilation       #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
@@ -101,9 +88,6 @@ cobwebPolyline@rotateAround        #2866  accepted: it says how a whole shape tu
 cobwebPolyline@rotationCenter      #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
 cobwebPolyline@rotationVertex      #2866  accepted: it says how a whole shape turns or scales, and a cobweb moves by one vertex: inert on the current core
 cobwebPolyline@vertices            #2866  accepted: inert on the current core, which computes them
-codeEditor.height                  #2866
-codeEditor.width                   #2866
-collect@maxNumber                  #2866
 controlVectors@asList              #2866  accepted: a list setting that changes no curve on the current core
 controlVectors@maxNumber           #2866  accepted: a list setting that changes no curve on the current core
 controlVectors@unordered           #2866  accepted: a list setting that changes no curve on the current core
@@ -113,52 +97,34 @@ controlVectors.displayDigits       #2866  accepted: nothing displays a <controlV
 controlVectors.displaySmallAsZero  #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
 controlVectors.padZeros            #2866  accepted: nothing displays a <controlVectors>, and the current core gives one value per vector
 controlVectors.unordered           #2866  accepted: a list setting that changes no curve on the current core
-convertSetToList@assumptions       #2866
-convertSetToList.assumptions       #2866
+convertSetToList@assumptions       #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
+convertSetToList.assumptions       #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
 electronConfiguration@expand       #2866  accepted: the current core multiplies the orbitals out, 4p^3 s^4 for no configuration
 electronConfiguration@simplify     #2866  accepted: the current core multiplies the orbitals out, 4p^3 s^4 for no configuration
-evaluate@assumptions               #2866
-evaluate.assumptions               #2866
-evaluate@format                    #2866
-extractMath@assumptions            #2866
-extractMath.assumptions            #2866
-extractMath@parseScientificNotation #2866
-functionIterates@asList            #2866
-functionIterates@forceSymbolic     #2866
-indexOf@asList                     #2866
+evaluate@assumptions               #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
+evaluate.assumptions               #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
+extractMath@assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
+extractMath.assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
+extractMath@parseScientificNotation #2866  accepted: the current core declares it and never reads it: its text is read without scientific notation
 indexOf.numItems                   #4191
-ionicCompound@atomicNumber         #2866
-ionicCompound@charge               #2866
-ionicCompound@symbol               #2866
-matrix@format                      #2866
+ionicCompound@atomicNumber         #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
+ionicCompound@charge               #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
+ionicCompound@symbol               #2866  accepted: the current core declares it and never reads it (a compound reads its ions')
 matrix@unordered                   #2866  accepted: the current core ignores it, its $m.unordered always false
 matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 matrix.y                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
-odeSystem@number                   #2866
-odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
 option.selectForVariants           #2866
+parabola@flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
+parabola.flipFunction              #5111  accepted: DIAGNOSTICS-2.8, a parabola has no flipFunction (docs/tags/parabola.md)
 parsons@forAnswer                  #2866
-periodicSet@assumptions            #2866
-periodicSet.assumptions            #2866
-periodicSet@createIntervals        #2866
-periodicSet@createVectors          #2866
-periodicSet@expand                 #2866
-periodicSet@format                 #2866
-periodicSet@simplify               #2866
-periodicSet@unordered              #2866
-piecewiseFunction@throughSlopes    #2866
-piecewiseFunction.text             #2866
-pretzel@colorCorrectness           #2866
-pretzel@matchPartial               #2866
-pretzel@showCorrectness            #2866
-pretzel@disableAfterCorrect        #2866
-pretzel@displayDigitsForResponses  #2866
-sampleMultivariateRandomNumber@variantDeterminesSeed #2866
-searchSorted@asList                #2866
+periodicSet@assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
+periodicSet.assumptions            #2866  loud: refused where written; to wire under a full simplify (orchestrator, C5)
+periodicSet@format                 #2866  accepted: the current core declares it and never reads it: a periodic set parses no text
+periodicSet@unordered              #2866  accepted: the current core deletes a periodic set's unordered
+piecewiseFunction.text             #2866  accepted: the current core declares it and shows a blank (its formula gives no text); refused where read (C5)
 searchSorted.numItems              #4191
-slider@type                        #2866
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@maxima        #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@minima        #2866  accepted: the current core declares it and never gives it a value
@@ -166,14 +132,9 @@ wrapFunctionPeriodic@through       #2866  accepted: the current core declares it
 wrapFunctionPeriodic@throughSlopes #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic.latex         #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic.text          #2866  accepted: the current core declares it and never gives it a value
-wrapNumberPeriodic@assumptions     #2866
-wrapNumberPeriodic.assumptions     #2866
-wrapNumberPeriodic@format          #2866
+wrapNumberPeriodic@assumptions     #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
+wrapNumberPeriodic.assumptions     #2866  accepted: a number-valued operator, which simplifies nothing (orchestrator, C5)
 wrapNumberPeriodic.x               #2866  accepted: LISTS-1.3, a number has no coordinates
 wrapNumberPeriodic.y               #2866  accepted: LISTS-1.3, a number has no coordinates
 
-cardSort@disableAfterCorrect       #2866
-cardSort@displayDigitsForResponses #2866
-matching@disableAfterCorrect       #2866
-matching@displayDigitsForResponses #2866
 hasSameFactoring@numSignErrorsMatched #2866  refused: the current core compares by it, not modelled in its factoring here (has_same_factoring.rs)

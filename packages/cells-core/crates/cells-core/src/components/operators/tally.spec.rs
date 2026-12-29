@@ -107,9 +107,11 @@ spec! {
         }
     }
 
-    case "with no categories, the values that are no number are one, last" {
+    // LISTS-2.5: a number with no value is NaN, which equals nothing,
+    // another NaN included, so it is no category (#4342).
+    case "with no categories, the values that are no number are none" {
         doenet r#"<tally name="t"><number>x</number><number>y</number><number>1</number></tally>"#;
-        expect { "t.numComponents" = 2, "t.numbers" = [1.0, 2.0, M] }
+        expect { "t.numComponents" = 1, "t.numbers" = [1.0, M, M] }
     }
 
     case "with no categories, the categories follow the values" {

@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use cells_core::api::FlatDastElement;
+use cells_core::api::Element;
 use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::view::{DisplayFlags, View};
 use serde_json::{Value, json};
@@ -21,16 +21,13 @@ fn sent(source: &str, prop: &str) -> Vec<Value> {
 
 fn sent_by(doc: &cells_core::Document, prop: &str) -> Vec<Value> {
     let mut view = View::new(doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(doc);
+    let root = view.tree(doc);
     let mut found: Vec<(u32, Value)> = root
         .elements
         .iter()
         .filter_map(|(&id, element)| match element {
-            FlatDastElement::Element { data, .. } => {
-                let data = serde_json::to_value(data).unwrap();
-                data["props"].get(prop).map(|v| (id, v.clone()))
-            }
-            FlatDastElement::Error { .. } => None,
+            Element::Component { properties, .. } => properties.get(prop).map(|v| (id, v.clone())),
+            Element::Error { .. } => None,
         })
         .collect();
     found.sort_by_key(|&(id, _)| id);
@@ -157,7 +154,7 @@ fn a_setting_given_by_a_reference_is_followed() {
         for load in [load, load_unpruned] {
             let mut doc = load(&source).unwrap();
             let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-            view.flat_dast(&doc);
+            view.tree(&doc);
             let b = doc
                 .prop_cells(doc.resolve_path("b").unwrap(), "value")
                 .unwrap()[0];
@@ -201,7 +198,7 @@ fn a_change_of_a_settings_reference_describes_what_reads_it() {
     let mut doc =
         load(r#"<booleanInput name="b"/><section boxed="$b"><title>T</title></section>"#).unwrap();
     let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    view.flat_dast(&doc);
+    view.tree(&doc);
     let b = doc
         .prop_cells(doc.resolve_path("b").unwrap(), "value")
         .unwrap()[0];

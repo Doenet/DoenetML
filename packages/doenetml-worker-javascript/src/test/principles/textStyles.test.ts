@@ -141,6 +141,8 @@ describe("the renderers that read a text's style", () => {
         expect(sorted(DRAWN_BY)).toEqual(sorted(fromClasses));
         expect(rendererOf("updateValue")).toBe("button");
         expect(rendererOf("p")).toBe("p");
+        // The cells core's name for a section (#4227).
+        expect(rendererOf("division")).toBe("section");
     });
 });
 

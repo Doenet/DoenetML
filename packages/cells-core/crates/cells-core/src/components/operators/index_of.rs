@@ -54,6 +54,9 @@ component! {
         avoidScientificNotation: display,
         ..anchor
     }
+    // Whether a list of positions, a list target's, is shown separated by
+    // commas (LISTS-1.1): taken here, read by the list it settles as.
+    presentation { asList }
     attributes {
         target: Scalar,
         side: Text,
@@ -75,6 +78,7 @@ component! {
         // `<argMin>`'s or an `<argMax>`'s.
         format: Choice(&["text", "latex"]),
         splitSymbols: Bool(true),
+        functionSymbols: Text,
         parseScientificNotation: Bool(false),
     }
     children: List,
@@ -196,6 +200,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             (
                 "splitSymbols",
                 ctx.written_attr_text("splitSymbols").is_some(),
+            ),
+            (
+                "functionSymbols",
+                ctx.written_attr_text("functionSymbols").is_some(),
             ),
             (
                 "parseScientificNotation",
@@ -413,7 +421,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
 }
 
 /// How an `<argMin>`'s or an `<argMax>`'s operands' text is read as
-/// maths: its `format`, `splitSymbols` and `parseScientificNotation`. One
+/// maths: its `format`, `splitSymbols`, `functionSymbols` and
+/// `parseScientificNotation`. One
 /// whose `type` is another than math doesn't take them, an error at each,
 /// as a `<list>` of that type doesn't (LISTS-2.8).
 fn reading(ctx: &mut PlanCtx<'_, '_>, ty: Option<&str>) -> Option<crate::sym::ParseOpts> {
@@ -431,12 +440,19 @@ fn reading(ctx: &mut PlanCtx<'_, '_>, ty: Option<&str>) -> Option<crate::sym::Pa
             });
             return None;
         }
-        Some(text.trim().to_ascii_lowercase())
+        Some(text.trim().to_string())
     };
     let opts = crate::sym::ParseOpts {
-        latex: read("format").is_some_and(|t| t == "latex"),
-        no_split: read("splitSymbols").is_some_and(|t| t == "false"),
-        scientific: read("parseScientificNotation").is_some_and(|t| t != "false"),
+        latex: read("format").is_some_and(|t| t.eq_ignore_ascii_case("latex")),
+        no_split: read("splitSymbols").is_some_and(|t| t.eq_ignore_ascii_case("false")),
+        function_symbols: read("functionSymbols").map(|s| {
+            s.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|f| !f.is_empty())
+                .map(str::to_string)
+                .collect()
+        }),
+        scientific: read("parseScientificNotation")
+            .is_some_and(|t| !t.eq_ignore_ascii_case("false")),
         ..Default::default()
     };
     (!opts.is_default()).then_some(opts)
@@ -599,6 +615,13 @@ pub(crate) mod list {
             // Shown neither drawn nor in its parent's text; planned as a
             // display setting is (ADR 0071).
             hide: display,
+            // How its positions show, as one `<indexOf>`'s (ADR 0058,
+            // #4191).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
         }
         list {
             names: [numbers, values],
@@ -611,6 +634,9 @@ pub(crate) mod list {
             numItems: numComponents,
             numValues: numComponents,
         }
+        // Whether its positions are shown separated by commas (LISTS-1.1),
+        // written `displayWithCommas`, or `asList` before.
+        presentation { asList }
         attributes {
             target: Entries,
             r#type: Text,

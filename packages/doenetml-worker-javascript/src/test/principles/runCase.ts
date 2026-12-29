@@ -1629,6 +1629,14 @@ export async function wait(
     await core.advanceTime(ms);
 }
 
+/** The seed of a case's `load`-th load in variant `variant` (ADR 0120,
+ * A11): fixed, so the same case draws the same on every run, and another
+ * for each load, so a new load still draws again (#3011). A core that
+ * draws otherwise ignores it. A case with no variant loads variant 1. */
+export function loadSeed(variant: number | undefined, load: number): number {
+    return (variant ?? 1) * 1000 + load;
+}
+
 /** A new core of `coreName`, made by `made` with `options`, drawn with the
  * reader's style overrides `styleOverrides`, the host's, when there are
  * any. A core that doesn't draw them (`capabilities.styleOverrides`) is
@@ -1758,6 +1766,9 @@ export async function runCase(
         let injected: InjectedSource;
         // The variant loaded now: the case's, or a `load` step's.
         let current = variant;
+        // How many loads the case has made, the reloads not counted: each
+        // load's seed (`loadSeed`).
+        let loads = 1;
         // The reader's style overrides the host gives now: the case's, or
         // the last a `setStyleOverrides` step set.
         let overrides: CaseStyleOverrides | null | undefined = c.styleOverrides;
@@ -1772,6 +1783,7 @@ export async function runCase(
                     variantIndex: variant,
                     flags: c.flags,
                     references: sites[segment],
+                    seed: loadSeed(variant, loads),
                 },
                 overrides,
             );
@@ -1828,6 +1840,7 @@ export async function runCase(
                                 flags: c.flags,
                                 savedState,
                                 references: sites[segment],
+                                seed: loadSeed(current, loads),
                             },
                             overrides,
                         );
@@ -1844,6 +1857,7 @@ export async function runCase(
                                     step.variant ?? current),
                                 flags: c.flags,
                                 references: sites[++segment],
+                                seed: loadSeed(current, ++loads),
                             },
                             overrides,
                         );
@@ -1907,6 +1921,7 @@ export async function runCase(
                             flags: c.flags,
                             savedState,
                             references: sites[segment],
+                            seed: loadSeed(current, loads),
                         },
                         overrides,
                     );

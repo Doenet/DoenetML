@@ -9,6 +9,17 @@ use crate::sym::{Bracketed, Handle};
 /// Samples a function curve owns: `Sample` writes this many y-values over
 /// evenly spaced x-values from the graph's `xmin` to `xmax`.
 pub const SAMPLES: usize = 200;
+
+/// Where sample `i` of a curve sampled from `lo` to `hi` is: evenly
+/// spaced, the last at `hi` itself, never a rounding past it (an end of a
+/// domain).
+pub fn sample_at(lo: f64, hi: f64, i: usize) -> f64 {
+    if i + 1 == SAMPLES {
+        hi
+    } else {
+        lo + (hi - lo) / (SAMPLES - 1) as f64 * i as f64
+    }
+}
 const _: () = assert!(
     SAMPLES <= u8::MAX as usize,
     "`Op::Sym` keeps its outputs in a byte"
@@ -1038,6 +1049,15 @@ pub enum SymKind {
         /// What to do to the input.
         post: Post,
     },
+    /// Input 0, a math, simplified as input 1, a string id, says, as a
+    /// math's `simplify` reads it ([`simplify_level`]; text it does not
+    /// name is no simplify), and expanded if `expand`: a `<math>` whose
+    /// `simplify` is a reference (ATTRIBUTES-1.2, #3010). A request
+    /// writes its input.
+    NormalizeBy {
+        /// Whether the math is expanded too.
+        expand: bool,
+    },
     /// Inputs (math, assumptions): the math simplified under the
     /// assumptions (a relation, an `and` of them, or a list of either;
     /// none when not a math), expanded first when the flag says: a
@@ -1179,15 +1199,13 @@ pub enum SymKind {
     /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
     /// empty for anything else: an `<eigenDecomposition>`.
     Eigen,
-    /// Inputs (math, pattern, parameters, excluded matches), math cells:
-    /// whether the math matches the pattern ([`crate::sym::pattern`]), and
-    /// the list of what each parameter matched: two outputs, the list
-    /// first (the empty list for no match), then 1 or 0. A
-    /// `<matchesPattern>`.
-    MatchPattern {
-        /// How it matches.
-        opts: crate::sym::PatternOpts,
-    },
+    /// Inputs (math, pattern, parameters, excluded matches), math cells,
+    /// then how it matches ([`crate::sym::PatternOpts`], in its order),
+    /// each 1 for on: whether the math matches the pattern
+    /// ([`crate::sym::pattern`]), and the list of what each parameter
+    /// matched: two outputs, the list first (the empty list for no
+    /// match), then 1 or 0. A `<matchesPattern>`.
+    MatchPattern,
     /// Inputs (math, math, variable), math cells: 1 when the two are
     /// factored the same way in the variable
     /// ([`crate::sym::factoring`]), else 0: a `<hasSameFactoring>`.
@@ -1292,12 +1310,16 @@ pub enum SymKind {
     /// The system's LaTeX (a string id), as the current core's `latex`
     /// writes it: `\frac{dx}{dt} &=  f\notag`, a line per equation, then,
     /// unless `hideInitialCondition`, `x(t0) &= x0\notag` per variable,
-    /// each number rounded as the display settings ask.
+    /// each number rounded as the display settings ask. Tagged, one more
+    /// input, the system's equation number, tags its first line
+    /// `\tag{N}` instead, as the current core's numbered system.
     OdeLatex {
         /// How many equations.
         n: u8,
         /// What each input holds, filled in when it is bound.
         kinds: u128,
+        /// Whether its first line carries its equation number.
+        tagged: bool,
     },
 }
 
@@ -1829,7 +1851,7 @@ impl SymKind {
             SymKind::IntervalEnds { vars, .. } => 4 * vars as usize,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
             SymKind::ParseLength | SymKind::OnFunction { .. } => 2,
-            SymKind::MatchPattern { .. } => 2,
+            SymKind::MatchPattern => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { pieces, .. } => {
                 crate::sym::interpolate::HEAD_OUT
@@ -1926,7 +1948,9 @@ impl SymKind {
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             // A matrix input's boxes, not its size (#4549).
             SymKind::Grid => !0b11,
-            SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
+            SymKind::Substitute { .. }
+            | SymKind::Normalize { .. }
+            | SymKind::NormalizeBy { .. } => 1,
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).
             SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
@@ -2069,6 +2093,7 @@ impl SymKind {
                 | SymKind::BooleanWord { .. }
                 | SymKind::DirectionWord
                 | SymKind::DirectionCode
+                | SymKind::NormalizeBy { .. }
                 | SymKind::Order { .. }
                 | SymKind::Tally { .. }
                 | SymKind::TallyDistinct { .. }
@@ -2234,6 +2259,7 @@ impl SymKind {
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
                 | SymKind::Normalize { .. }
+                | SymKind::NormalizeBy { .. }
                 | SymKind::MathOnBlank
                 // Its first output, the set; the second a number; the
                 // third its listing.
@@ -2252,7 +2278,7 @@ impl SymKind {
                 | SymKind::MatrixLines { .. }
                 | SymKind::Eigen
                 // Its first output, the matches.
-                | SymKind::MatchPattern { .. }
+                | SymKind::MatchPattern
                 | SymKind::OdeSolution { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_math())
     }
@@ -2479,6 +2505,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathOperator | SymKind::Unapplied) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
+            OpSpec::Sym(SymKind::NormalizeBy { .. }) => 2,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
@@ -2516,15 +2543,16 @@ impl OpSpec {
                 | SymKind::MatrixLines { .. }
                 | SymKind::Eigen,
             ) => 1,
-            OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
+            OpSpec::Sym(SymKind::MatchPattern) => 9,
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
             OpSpec::Sym(SymKind::GroupedText) => 2,
             OpSpec::Sym(SymKind::SplitJoined) => 2,
             OpSpec::Sym(SymKind::Pluralized { .. }) => 3,
-            OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
-                ODE_FIXED + 3 * *n as usize
+            OpSpec::Sym(SymKind::OdeSolution { n, .. }) => ODE_FIXED + 3 * *n as usize,
+            OpSpec::Sym(SymKind::OdeLatex { n, tagged, .. }) => {
+                ODE_FIXED + 3 * *n as usize + *tagged as usize
             }
             OpSpec::Sym(SymKind::PeriodicSet { .. }) => 6,
             _ => unreachable!(),
@@ -2949,6 +2977,7 @@ mod arity {
             OpSpec::Sym(SymKind::Normalize {
                 post: Post::Simplify,
             }),
+            OpSpec::Sym(SymKind::NormalizeBy { expand: false }),
             OpSpec::Sym(SymKind::MathOnBlank),
             // chemistry group
             OpSpec::Sym(SymKind::Chem {
@@ -2970,9 +2999,7 @@ mod arity {
             OpSpec::Sym(SymKind::MatrixLines { cols: false }),
             OpSpec::Sym(SymKind::StyleText { list: 0 }),
             OpSpec::Sym(SymKind::Eigen),
-            OpSpec::Sym(SymKind::MatchPattern {
-                opts: crate::sym::PatternOpts::default(),
-            }),
+            OpSpec::Sym(SymKind::MatchPattern),
             OpSpec::Sym(SymKind::SameFactoring {
                 opts: crate::sym::FactoringOpts::default(),
             }),
@@ -3003,7 +3030,11 @@ mod arity {
                 k: 0,
                 kinds: 0,
             }),
-            OpSpec::Sym(SymKind::OdeLatex { n: 1, kinds: 0 }),
+            OpSpec::Sym(SymKind::OdeLatex {
+                n: 1,
+                kinds: 0,
+                tagged: false,
+            }),
             OpSpec::Sym(SymKind::LiveList {
                 n: 2,
                 width: 2,
@@ -3161,7 +3192,7 @@ mod arity {
                     SymKind::SubstituteText => 79,
                     SymKind::SetToList => 80,
                     SymKind::Eigen => 81,
-                    SymKind::MatchPattern { .. } => 82,
+                    SymKind::MatchPattern => 82,
                     SymKind::SameFactoring { .. } => 83,
                     SymKind::SplitCount { .. } => 84,
                     SymKind::SplitPiece => 85,
@@ -3198,6 +3229,7 @@ mod arity {
                     SymKind::EmptyIfMissing { .. } => 137,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
+                    SymKind::NormalizeBy { .. } => 165,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
                     SymKind::EntryNumber => 164,
@@ -3242,7 +3274,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 193;
+    const N_TAGS: usize = 194;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

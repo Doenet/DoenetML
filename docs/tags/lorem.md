@@ -60,7 +60,7 @@ steps:
     - { do: load, variant: 1, doenetML: &seeded '<variantControl numVariants="3" seeds="50 20 30"/><select>u v w</select><p name="w"><lorem generateWords="6"/></p>', expect: { showsOf: [{ name: w, shows: "«a»" }], diagnostics: &w [{ level: warning, marks: 'seeds="50 20 30"', quotes: ["uniqueVariants"] }] } }
     - { do: load, variant: 2, doenetML: *seeded, expect: { showsOf: [{ name: w, shows: "«b»" }], diagnostics: *w } }
 expectedFailures:
-    js: &f3
+    js:
         ref: "#5066, #5059"
         reason: "the words come from the seeds written, and there is no warning"
         fails:
@@ -68,7 +68,6 @@ expectedFailures:
             - 'after step 2 (load) (variant 1): no warning at "seeds=\"50 20 30\"" quoting ["uniqueVariants"]'
             - 'after step 3 (load) (variant 1): w shows'
             - 'after step 3 (load) (variant 1): no warning at "seeds=\"50 20 30\"" quoting ["uniqueVariants"]'
-    cells: *f3
 ```
 
 ```yaml case

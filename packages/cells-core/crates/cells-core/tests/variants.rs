@@ -444,3 +444,221 @@ fn a_shuffle_of_values_has_an_order_in_each_variant() {
         assert_eq!(variant.all_possible.len(), 100);
     }
 }
+
+/// CHOICES-2.11 (#5056): what each of a problem's own variants selects
+/// doesn't depend on what is outside it, also where the variants around it
+/// aren't unique.
+#[test]
+fn a_problem_selects_what_it_selects_alone_where_the_variants_around_it_are_not_unique() {
+    let problem = |include: &str| {
+        format!(
+            r#"<problem><variantControl numVariants="3" variantsToInclude="{include}"/><p><selectFromSequence name="n" to="1000"/></p></problem>"#
+        )
+    };
+    for include in ["a", "b", "c"] {
+        let alone = value(&load_variant(&problem(include), 1.0), "n");
+        for outside in [
+            r#"<variantControl numVariants="30" uniqueVariants="false"/><p><selectFromSequence to="2"/></p>"#,
+            r#"<number name="k">5</number><p><selectFromSequence to="$k"/></p>"#,
+        ] {
+            let src = format!("{outside}{}", problem(include));
+            for i in [1.0, 2.0, 4.0] {
+                assert_eq!(
+                    value(&load_variant(&src, i), "n"),
+                    alone,
+                    "{src} variant {i}"
+                );
+            }
+        }
+    }
+}
+
+/// `cardSort.order`, `parsons.order` (#4907, #5064): the orders of a card
+/// sort's cards and of a problem's blocks are counted among the variants,
+/// each variant one order.
+#[test]
+fn the_orders_of_cards_and_blocks_are_counted() {
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    let cards = r#"<cardSort name="c"><label>M</label><pile><card>a</card><card>b</card></pile><card>c</card></cardSort><p name="p">$c.premiseOrder[1] $c.premiseOrder[2] $c.premiseOrder[3]</p>"#;
+    assert_eq!(count(cards), 6);
+    let orders: HashSet<String> = (1..=6)
+        .map(|i| text(&load_variant(cards, i as f64), "p"))
+        .collect();
+    assert_eq!(orders.len(), 6, "{orders:?}");
+    assert_eq!(
+        count(
+            r#"<parsons><shortDescription>S</shortDescription><block>a</block><block>b</block><block>c</block><block distractor>d</block></parsons>"#
+        ),
+        24
+    );
+    assert_eq!(
+        count(
+            r#"<parsons shuffle="false"><block>a</block><block>b</block><block>c</block></parsons>"#
+        ),
+        1
+    );
+    // A matching's premises and responses are each shuffled; a pretzel's
+    // problems, but the first in a circuit (#5068).
+    let matching = r#"<matching name="m"><label>M</label><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match><match><premise>c</premise><response>3</response></match></matching><p name="p">$m.premiseOrder[1] $m.premiseOrder[2] $m.premiseOrder[3] $m.responseOrder[1] $m.responseOrder[2] $m.responseOrder[3]</p>"#;
+    assert_eq!(count(matching), 36);
+    let orders: HashSet<String> = (1..=36)
+        .map(|i| text(&load_variant(matching, i as f64), "p"))
+        .collect();
+    assert_eq!(orders.len(), 36, "{orders:?}");
+    let problems = r#"<problem><statement>a</statement><givenAnswer>1</givenAnswer></problem><problem><statement>b</statement><givenAnswer>2</givenAnswer></problem><problem><statement>c</statement><givenAnswer>3</givenAnswer></problem>"#;
+    assert_eq!(count(&format!("<pretzel>{problems}</pretzel>")), 6);
+    assert_eq!(
+        count(&format!(r#"<pretzel mode="circuit">{problems}</pretzel>"#)),
+        2
+    );
+}
+
+#[test]
+fn a_selection_of_nothing_adds_no_variants() {
+    // CHOICES-2.10, #5049: a numToSelect of 0, or below, selects nothing,
+    // whatever the options hold or the parameters read.
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    for none in [
+        r#"<select numToSelect="0">a b</select>"#,
+        r#"<select numToSelect="0"><option selectWeight="2">a</option><option>b</option></select>"#,
+        r#"<setup><number name="n">2</number></setup><selectFromSequence numToSelect="0" from="$n" to="5"/>"#,
+        r#"<selectPrimeNumbers numToSelect="0" to="20"/>"#,
+        r#"<select numToSelect="-1"><option><select>c d</select></option><option>e</option></select>"#,
+        r#"<select name="z" numToSelect="0">a b</select><select extend="$z"/>"#,
+    ] {
+        assert_eq!(
+            count(&format!("{none}<p><select>u v w</select></p>")),
+            3,
+            "{none}"
+        );
+    }
+}
+
+#[test]
+fn a_selection_of_primes_is_counted() {
+    // #2942: as a selection from the sequence of the primes in its range,
+    // less its excludes.
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    let two = r#"<p name="p"><selectPrimeNumbers name="s" from="2" to="5" numToSelect="2"/></p>"#;
+    assert_eq!(count(two), 6);
+    let pairs: HashSet<String> = (1..=6)
+        .map(|i| text(&load_variant(two, i as f64), "p"))
+        .collect();
+    assert_eq!(pairs.len(), 6, "{pairs:?}");
+    assert_eq!(
+        count(r#"<selectPrimeNumbers from="2" to="20" exclude="3 4 5"/>"#),
+        6
+    );
+    assert_eq!(
+        count(r#"<selectPrimeNumbers to="10" numToSelect="2" withReplacement/>"#),
+        16
+    );
+}
+
+#[test]
+fn a_selection_in_error_adds_no_variants() {
+    // #5060, #5061: also one found in error as it is planned.
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    for bad in [
+        r#"<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>"#,
+        r#"<selectRandomNumbers numToSelect="0"/>"#,
+        // Parameters it can't draw from: an error at the attribute that
+        // boxes nothing.
+        r#"<selectRandomNumbers type="gaussian" standardDeviation="-1"/>"#,
+    ] {
+        assert_eq!(
+            count(&format!("{bad}<p><select>u v w</select></p>")),
+            3,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn a_shuffle_of_items_written_as_text_is_counted() {
+    // #5068: as many items as its text's pieces, as a list's text splits.
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    assert_eq!(count(r#"<shuffle type="math">a b c</shuffle>"#), 6);
+    assert_eq!(count(r#"<shuffle type="text">a, b c, d</shuffle>"#), 6);
+    assert_eq!(count(r#"<shuffle type="math">(1,2) (3,4)</shuffle>"#), 2);
+    // Each order of a variant is one of them, and they are all drawn.
+    let orders: HashSet<String> = (1..=6)
+        .map(|v| {
+            let src = r#"<p name="p"><shuffle type="number">1 2 3</shuffle></p>"#;
+            text(&load_variant(src, v as f64), "p")
+        })
+        .collect();
+    assert_eq!(orders.len(), 6, "{orders:?}");
+}
+
+#[test]
+fn a_selection_finds_its_one_valid_combination() {
+    // #4636: though most of the combinations are left out, the one left
+    // is drawn in every variant, from a sequence, of primes and of letters.
+    for (src, shows) in [
+        (
+            r#"<selectFromSequence from="1" to="3" numToSelect="2" excludeCombinations="(1 2) (1 3) (2 1) (3 1) (3 2)"/>"#,
+            "2, 3",
+        ),
+        (
+            r#"<selectPrimeNumbers numToSelect="2" to="5" excludeCombinations="(2 3) (2 5) (3 2) (5 2) (3 5)"/>"#,
+            "5, 3",
+        ),
+        (
+            r#"<selectFromSequence type="letters" from="a" to="c" numToSelect="2" excludeCombinations="(a b) (a c) (b a) (c a) (c b)"/>"#,
+            "b, c",
+        ),
+    ] {
+        let doc_src = format!(r#"<variantControl uniqueVariants="false"/><p name="p">{src}</p>"#);
+        for v in 1..=4 {
+            let doc = load_variant(&doc_src, v as f64);
+            assert!(
+                doc.diagnostics()
+                    .iter()
+                    .all(|d| !d.code.starts_with("doenet-e")),
+                "{src}"
+            );
+            assert_eq!(text(&doc, "p"), shows, "{src}, variant {v}");
+        }
+    }
+}

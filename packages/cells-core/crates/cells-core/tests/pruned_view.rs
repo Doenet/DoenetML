@@ -148,12 +148,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
         "docs/tags/parabola.md",
         "too many points, the first three are used, or the vertex and the first, with a warning at through",
     ),
-    // The view of an extend with a `domain` of its own reads a value the
-    // pruned load drops (#5283).
-    (
-        "docs/tags/piecewiseFunction.md",
-        "drawn over its domain, its pieces past the end cut there, and an extend with its own",
-    ),
 ];
 
 /// Whether the document `name`, as `corpus` names it, is the case `case` of

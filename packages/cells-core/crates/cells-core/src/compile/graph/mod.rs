@@ -2169,6 +2169,11 @@ impl<'c> Stamp<'c> {
                 if nodes.is_empty() || nodes[..] == [None] || nodes[..] == [Some(missing)] {
                     return (missing, None);
                 }
+                // The fourth of a point of three is the blank, as the build
+                // reads it (#4315).
+                if j >= 3 && nodes.len() <= j as usize {
+                    return (missing, None);
+                }
                 if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {
@@ -2310,6 +2315,90 @@ impl<'c> Stamp<'c> {
         self.context = context;
     }
 
+    /// The references written on a loop from element `e` of template `t`
+    /// back to it, through its `extend` plan `p` naming a conditional whose
+    /// cases hold a bare reference to it, or to another conditional whose
+    /// cases do (`<math name="c" extend="$Y"/>`, `$X` in a case of `Y`, `$c`
+    /// in a case of `X`): their macro nodes and the element's own, in
+    /// document order. Decided from the source, whichever case shows.
+    fn extend_loop(&self, p: RefId, t: TemplateId, e: ElemId) -> Option<Vec<NodeId>> {
+        let tpls = &self.c.plans.templates;
+        let target = |q: RefId, from: TemplateId| -> Option<(TemplateId, ElemId)> {
+            let plan = &self.c.plans.refs[q.index()];
+            if plan.prop.is_some()
+                || !plan.entries.is_empty()
+                || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            {
+                return None;
+            }
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                return None;
+            };
+            let mut rt = from;
+            for _ in 0..plan.hops {
+                rt = tpls[rt.index()].parent?.0;
+            }
+            Some((rt, x))
+        };
+        let choice_at = |(ct, ce): (TemplateId, ElemId)| match tpls[ct.index()].row(ce).body {
+            Body::Choice(cid) => Some(cid),
+            _ => None,
+        };
+        let mut seen = Vec::new();
+        let mut todo = vec![(target(p, t)?, Vec::new())];
+        while let Some((at, marks)) = todo.pop() {
+            if seen.contains(&at) || seen.len() > 64 {
+                continue;
+            }
+            seen.push(at);
+            let Some(cid) = choice_at(at) else {
+                continue;
+            };
+            for &bt in &self.c.plans.choices[cid.index()].branches {
+                let tpl = &tpls[bt.index()];
+                // What the case holds, inside the `<case>` too.
+                let mut held: Vec<Child> = tpl.children.clone();
+                let mut k = 0;
+                while k < held.len() {
+                    if let Child::Elem(x) = held[k]
+                        && matches!(tpl.row(x).body, Body::Plain)
+                        && tpl.row(x).component_type.plays(Role::Case)
+                    {
+                        held.extend(tpl.row(x).children.iter().cloned());
+                    }
+                    k += 1;
+                }
+                for child in &held {
+                    // A `$ref` child, or what outlining made of one (`$X`
+                    // of a conditional, a conditional extending it).
+                    let (q, node) = match *child {
+                        Child::Macro(id) => match tpl.tables.ref_child_plans[id.index()] {
+                            RefChildPlan::Ref(q) => (q, tpl.ref_children[id.index()].node),
+                            _ => continue,
+                        },
+                        Child::Elem(x) => match tpl.row(x).extend {
+                            Some(q) if tpl.row(x).node != NodeId::NONE => (q, tpl.row(x).node),
+                            _ => continue,
+                        },
+                        Child::Text(_) => continue,
+                    };
+                    let Some(to) = target(q, bt) else { continue };
+                    let mut on = marks.clone();
+                    on.push(node);
+                    if to == (t, e) {
+                        // The extend itself is a reference on the loop.
+                        on.push(tpls[t.index()].row(e).node);
+                        on.retain(|&n| n != NodeId::NONE);
+                        on.order();
+                        return Some(on);
+                    }
+                    todo.push((to, on));
+                }
+            }
+        }
+        None
+    }
+
     /// The component an `extend` plan `p` of element `e` of template `t`
     /// names, of the element's own type: None for an index past the count,
     /// and for what fails, as the build's check of it fails.
@@ -2340,6 +2429,19 @@ impl<'c> Stamp<'c> {
                 && let Some(n) = cycles::written_around(self.c, &self.g, Comp::Elem(t, e))
             {
                 self.context = n;
+            }
+            // One whose referent's cases name, through conditionals, the
+            // element itself is that loop, an error at each reference on
+            // it (DIAGNOSTICS-2.5, #5013): the type it is of follows it.
+            if let Some(marks) = self.extend_loop(p, t, e) {
+                let own = self.c.plans.templates[t.index()].row(e).node;
+                let boxes = marks.iter().copied().filter(|&n| n != own).collect();
+                self.fail(Error::CycleAt {
+                    label: self.comp_label(Comp::Elem(t, e)),
+                    marks,
+                    boxes,
+                });
+                return None;
             }
             self.fail(Error::ExtendTypeMismatch {
                 referent: self.c.ref_written(p),
@@ -2573,7 +2675,7 @@ impl<'c> Stamp<'c> {
             // What a made component computes: a number made a math (a row
             // of a list of maths), a gathered entry's text.
             Def::Op(op) => match **op {
-                GraphOp::Spec(OpSpec::Shown) => op
+                GraphOp::Spec(OpSpec::Shown | OpSpec::ReadOnly) => op
                     .inputs()
                     .first()
                     .map_or(PortType::Num, |&a| s.value_type_within(a, depth - 1)),

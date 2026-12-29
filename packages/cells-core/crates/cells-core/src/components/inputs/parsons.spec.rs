@@ -203,14 +203,32 @@ spec! {
     }
 
     case "the most blocks, shuffled and their indentation graded" {
-        doenet r#"<boolean name="off">false</boolean><parsons name="p" maxIndent="3" disabled="$off"><block indent="1">b1</block><block indent="0">b2</block><block indent="1">b3</block><block indent="0">b4</block><block indent="1">b5</block><block indent="0">b6</block><block indent="1">b7</block><block indent="0">b8</block><block indent="1">b9</block><block indent="0">b10</block></parsons>"#;
-        expect { "p.numBlocks" = 10, "p.indentationGraded" = 1 }
-        act("p", "updateArrangement", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0])
+        doenet r#"<boolean name="off">false</boolean><parsons name="p" maxIndent="3" disabled="$off"><block indent="1">b1</block><block indent="0">b2</block><block indent="1">b3</block><block indent="0">b4</block><block indent="1">b5</block><block indent="0">b6</block><block indent="1">b7</block><block indent="0">b8</block><block indent="1">b9</block><block indent="0">b10</block><block indent="1">b11</block><block indent="0">b12</block><block indent="1">b13</block><block indent="0">b14</block><block indent="1">b15</block><block indent="0">b16</block><block indent="1">b17</block><block indent="0">b18</block><block indent="1">b19</block><block indent="0">b20</block><block indent="1">b21</block><block indent="0">b22</block><block indent="1">b23</block><block indent="0">b24</block><block indent="1">b25</block><block indent="0">b26</block><block indent="1">b27</block><block indent="0">b28</block><block indent="1">b29</block><block indent="0">b30</block><block indent="1">b31</block><block indent="0">b32</block></parsons>"#;
+        expect { "p.numBlocks" = 32, "p.indentationGraded" = 1 }
+        act("p", "updateArrangement", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0])
         expect { "p.correct" = 1 }
     }
 
     case "one block more than it holds" {
-        doenet r#"<parsons name="p"><block indent="1">b1</block><block indent="0">b2</block><block indent="1">b3</block><block indent="0">b4</block><block indent="1">b5</block><block indent="0">b6</block><block indent="1">b7</block><block indent="0">b8</block><block indent="1">b9</block><block indent="0">b10</block><block indent="1">b11</block></parsons>"#;
+        doenet r#"<parsons name="p"><block indent="1">b1</block><block indent="0">b2</block><block indent="1">b3</block><block indent="0">b4</block><block indent="1">b5</block><block indent="0">b6</block><block indent="1">b7</block><block indent="0">b8</block><block indent="1">b9</block><block indent="0">b10</block><block indent="1">b11</block><block indent="0">b12</block><block indent="1">b13</block><block indent="0">b14</block><block indent="1">b15</block><block indent="0">b16</block><block indent="1">b17</block><block indent="0">b18</block><block indent="1">b19</block><block indent="0">b20</block><block indent="1">b21</block><block indent="0">b22</block><block indent="1">b23</block><block indent="0">b24</block><block indent="1">b25</block><block indent="0">b26</block><block indent="1">b27</block><block indent="0">b28</block><block indent="1">b29</block><block indent="0">b30</block><block indent="1">b31</block><block indent="0">b32</block><block indent="1">b33</block></parsons>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    // A repeat's blocks are blocks of the problem, written out as if the
+    // author had, in an `<anyOrder>` too (#4925).
+    case "blocks a repeat makes" {
+        doenet r#"<parsons name="p" shuffle="false"><repeatForSequence from="1" to="3" valueName="v"><block>$v</block></repeatForSequence></parsons>"#;
+        expect { "p.numBlocks" = 3, "p.numBlocksNeeded" = 3 }
+        act("p", "updateArrangement", [1, 2, 3, 0, 0, 0])
+        expect { "p.correct" = 1 }
+        act("p", "updateArrangement", [2, 1, 3, 0, 0, 0])
+        expect { "p.correct" = 0 }
+    }
+
+    case "blocks a repeat makes in an anyOrder" {
+        doenet r#"<parsons name="p" shuffle="false"><block>a</block><anyOrder><repeat for="x y" type="text" valueName="v"><block>$v</block></repeat></anyOrder><block>z</block></parsons>"#;
+        expect { "p.numBlocks" = 4, "p.numBlocksNeeded" = 4 }
+        act("p", "updateArrangement", [1, 3, 2, 4, 0, 0, 0, 0])
+        expect { "p.correct" = 1 }
     }
 }

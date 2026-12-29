@@ -10,7 +10,7 @@ bound to a matrix, typing writes its entry: cells 71 · essential 10 · constant
 bound to math text of a matrix, a resize writes it: cells 39 · essential 4 · constant 16 · instrs 19 · components 10
 bound to a tuple, typing writes its entry, and a resize only what holds one: cells 32 · essential 4 · constant 16 · instrs 12 · components 7
 bound, it remembers its largest grid: cells 38 · essential 10 · constant 15 · instrs 13 · components 7
-as an answer's input, its matrix is the response: cells 51 · essential 11 · constant 23 · instrs 16 · components 11
+as an answer's input, its matrix is the response: cells 56 · essential 14 · constant 23 · instrs 18 · components 11
 its matrix is its value: cells 25 · essential 6 · constant 11 · instrs 8 · components 8
 an extend has its source's boxes and size: cells 26 · essential 6 · constant 11 · instrs 9 · components 9
 a copy has boxes and a size of its own: cells 37 · essential 12 · constant 11 · instrs 14 · components 9

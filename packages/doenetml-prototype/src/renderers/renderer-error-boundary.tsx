@@ -1,6 +1,7 @@
 import React from "react";
 import type { DastError } from "@doenet/parser";
 import { DastErrorComponent } from "./error";
+import { useT } from "../i18n";
 
 /**
  * Catches an error thrown while one element is drawn, and shows an error
@@ -9,12 +10,14 @@ import { DastErrorComponent } from "./error";
  */
 export class RendererErrorBoundary extends React.Component<
     React.PropsWithChildren<{ node: { name: string } }>,
-    { error: Error | null }
+    // What was thrown, as text (`detail`, absent when it has none that
+    // can be shown), once something was.
+    { failed: boolean; detail?: string }
 > {
-    state = { error: null as Error | null };
+    state: { failed: boolean; detail?: string } = { failed: false };
 
     static getDerivedStateFromError(error: unknown) {
-        return { error: new Error(messageOf(error)) };
+        return { failed: true, detail: messageOf(error) };
     }
 
     componentDidCatch(error: unknown) {
@@ -22,24 +25,55 @@ export class RendererErrorBoundary extends React.Component<
     }
 
     componentDidUpdate(previous: { node: { name: string } }) {
-        if (this.state.error && previous.node !== this.props.node) {
-            this.setState({ error: null });
+        if (this.state.failed && previous.node !== this.props.node) {
+            this.setState({ failed: false, detail: undefined });
         }
     }
 
     render() {
-        const { error } = this.state;
-        if (!error) {
+        const { failed, detail } = this.state;
+        if (!failed) {
             return this.props.children;
         }
-        const message = `<${String(this.props.node.name)}> could not be shown: ${error.message}`;
-        const errorNode = { type: "error", message } as DastError;
         return (
-            <ErrorBoxBoundary message={message}>
-                <DastErrorComponent errorNode={errorNode} />
-            </ErrorBoxBoundary>
+            <RendererFailed
+                name={String(this.props.node.name)}
+                detail={detail}
+            />
         );
     }
+}
+
+/**
+ * The error box of a renderer that failed, in the reader's language: the
+ * element's name and what was thrown (`renderer-failed`), or, when that has
+ * no text that can be shown, `renderer-failed-unshowable`'s words for it.
+ */
+function RendererFailed({ name, detail }: { name: string; detail?: string }) {
+    const t = useT();
+    const message = t(
+        "renderer-failed",
+        {
+            name,
+            detail:
+                detail ??
+                t(
+                    "renderer-failed-unshowable",
+                    undefined,
+                    "an error that cannot be shown",
+                ),
+        },
+        `<${name}> could not be shown: ${detail ?? "an error that cannot be shown"}`,
+    );
+    const errorNode = { type: "error", message } as DastError;
+    return (
+        <ErrorBoxBoundary
+            message={message}
+            heading={t("error-heading", undefined, "Error")}
+        >
+            <DastErrorComponent errorNode={errorNode} />
+        </ErrorBoxBoundary>
+    );
 }
 
 /**
@@ -48,7 +82,7 @@ export class RendererErrorBoundary extends React.Component<
  * boundary throw in turn, which would pass the error up to the element
  * around this one and blank its siblings.
  */
-function messageOf(thrown: unknown): string {
+function messageOf(thrown: unknown): string | undefined {
     try {
         if (thrown instanceof Error) {
             return typeof thrown.message === "string"
@@ -57,7 +91,7 @@ function messageOf(thrown: unknown): string {
         }
         return String(thrown);
     } catch {
-        return "an error that cannot be shown";
+        return undefined;
     }
 }
 
@@ -66,7 +100,7 @@ function messageOf(thrown: unknown): string {
  * is drawn as plain text in its place, so the error still stops here.
  */
 class ErrorBoxBoundary extends React.Component<
-    React.PropsWithChildren<{ message: string }>,
+    React.PropsWithChildren<{ message: string; heading: string }>,
     { failed: boolean }
 > {
     state = { failed: false };
@@ -77,7 +111,9 @@ class ErrorBoxBoundary extends React.Component<
 
     render() {
         return this.state.failed ? (
-            <span data-doenet-error="">Error: {this.props.message}</span>
+            <span data-doenet-error="">
+                {this.props.heading}: {this.props.message}
+            </span>
         ) : (
             this.props.children
         );

@@ -13,6 +13,7 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { extendAncestorChain, suffixedId, useElementId } from "../utils";
 import {
     CheckWorkButton,
+    defaultSubmitLabel,
     useSubmitWithPending,
     validationState,
 } from "./_check-work";
@@ -1704,7 +1705,7 @@ export const Matching: BasicComponent<MatchingData> = ({
                     (showCorrectness
                         ? SVs.submitLabel
                         : SVs.submitLabelNoCorrectness) ??
-                    (showCorrectness ? "Check Work" : "Submit Response")
+                    defaultSubmitLabel(tContent, showCorrectness)
                 }
                 showText={
                     Boolean(SVs.forceFullCheckWorkButton) ||

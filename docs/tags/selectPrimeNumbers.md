@@ -184,20 +184,6 @@ doenetML: |
 # with the combinations ignored, ten primes selected would have none in its place about one time in three, so eight variants
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
 expect: { shows: "«s» 2, 3, 5, 7, 11, 13, 17, 19, 23, 29 true" }
-expectedFailures:
-    cells:
-        ref: "#4638"
-        reason: "more than 60 values and combinations' entries left out is refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - "after the load (variant 4): shows"
-            - "after the load (variant 5): shows"
-            - "after the load (variant 6): shows"
-            - "after the load (variant 7): shows"
-            - "after the load (variant 8): shows"
-            - 'unexpected error cells-unsupported at "<selectPrimeNumbers name=\"s\"'
 ```
 
 ```yaml case
@@ -409,13 +395,6 @@ steps:
               - { name: p, shows: "«b»" }
     - do: reload
       expect: { shows: "«b»" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "needs a prototype-side seed: the host (the bridge) gives no seed of a load's own, apart from the variant's, so a new load in the same variant draws the same; the core draws from whatever seed it is given"
-        fails:
-            - "after step 1 (load) (variant 1): shows"
-            - "after step 1 (load) (variant 2): shows"
 ```
 
 ```yaml case

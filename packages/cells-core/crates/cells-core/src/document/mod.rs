@@ -225,6 +225,10 @@ pub struct Loaded {
     /// The elements that are copies cut from their referents (`copy`,
     /// `copyWithState`), in node order.
     pub(crate) unlinked: Arc<[NodeId]>,
+    /// The elements made from a reference in error (`extend` or `copy`),
+    /// in node order: one boxed for it shows the blank, not a box, and the
+    /// reference's error box follows it (DIAGNOSTICS-2.7, #4900).
+    pub(crate) made_from_error: Arc<[NodeId]>,
     /// Each DAST node's tag (or text), by node: the tag an element was
     /// written with, which a type with several tags does not keep.
     pub(crate) written: Arc<Vec<StrId>>,
@@ -386,6 +390,7 @@ impl Loaded {
                 &compiled.dast,
                 &compiled.diagnostics,
             )),
+            made_from_error: error_boxes::made_from_error(&compiled.dast, &compiled.diagnostics),
             unlinked: NodeId::below(compiled.dast.len())
                 .filter(|&n| {
                     compiled.dast.kind(n) == crate::dast::NodeKind::Element
@@ -827,6 +832,12 @@ impl Document {
         } else {
             MathAt::Nothing
         }
+    }
+
+    /// Whether math cell `cell` holds an expression that is no number
+    /// (`4 + 1`, not `5`).
+    pub(crate) fn holds_formula(&self, cell: CellIdx) -> bool {
+        matches!(self.math_at(cell), MathAt::Expr(h) if !self.math.engine.is_number(h))
     }
 
     /// Expression `h` (a parsed value, as [`parse_math_latex_for`](Self::parse_math_latex_for)

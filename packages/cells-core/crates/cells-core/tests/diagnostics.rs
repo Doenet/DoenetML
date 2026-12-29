@@ -689,8 +689,8 @@ fn several_type_failures_compile_twice() {
 fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     let line = r#"<graph><line name="l">y = $b</line></graph>"#;
     for maths in [
-        r#"<point name="p"/><math name="b" simplify="$p">2x + 1</math>"#,
-        r#"<point name="p"/><math name="a" simplify="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
+        r#"<point name="p"/><math name="b" expand="$p">2x + 1</math>"#,
+        r#"<point name="p"/><math name="a" expand="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
     ] {
         for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
             let (codes, plans) = error_codes_and_plans(&src);
@@ -926,12 +926,12 @@ fn drawn_boxes(doc: &cells_core::Document) -> usize {
         cells_core::view::DisplayFlags::default(),
         std::collections::HashMap::new(),
     );
-    let root = serde_json::to_value(view.flat_dast(doc)).unwrap();
+    let root = serde_json::to_value(view.tree(doc)).unwrap();
     root["elements"]
         .as_object()
         .unwrap()
         .values()
-        .filter(|e| e["type"] == "error")
+        .filter(|e| e["kind"] == "error")
         .count()
 }
 
@@ -1340,12 +1340,12 @@ fn rarely_seen_messages_send_their_values() {
             ],
         ),
         (
-            r#"<textInput name="ti" prefill="3" /><number copy="$ti.value" />"#,
+            r#"<text name="t">x</text><math copy="$t" />"#,
             "cells-unsupported",
             &[
-                ("componentType", "number"),
+                ("componentType", "math"),
                 ("reason", "copy"),
-                ("reference", "$ti.value"),
+                ("reference", "$t"),
             ],
         ),
         (
@@ -1394,4 +1394,134 @@ fn the_nearest_name_a_branch_lacks_is_reported() {
     assert_eq!(no_prop.len(), 1, "{no_prop:?}");
     assert_eq!(no_prop[0].0, "doenet-e0106");
     assert_eq!(codes(nested, nested, "$h.x.z"), []);
+}
+
+/// An index that is text and not math (`$l[)]`) is no expression: the
+/// document loads, and the reference has its error, or, naming something,
+/// the index is refused where it is read (#5082).
+#[test]
+fn an_index_that_is_not_math_does_not_stop_the_document() {
+    for (src, code) in [
+        (r#"<p>[$(f[)])]</p><p name="p">c</p>"#, "doenet-e0104"),
+        (
+            r#"<group><math name="F">x</math><math name="F">x^2</math></group><p>[$(F[)])]</p>"#,
+            "doenet-e0105",
+        ),
+        (r#"<math name="g">1</math><p>[$(g[)])]</p>"#, "doenet-w0163"),
+    ] {
+        let doc = load(src).unwrap_or_else(|e| panic!("{src}: {e}"));
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, [code], "{src}");
+    }
+}
+
+/// A module attribute written on a `copyWithState` that reaches a select
+/// inside, directly, through a value that reads it, in a repeat or in a
+/// copy of a select, is `doenet-w0186`, and the select keeps its source's
+/// count (COPIES-1.3, #4941).
+#[test]
+fn a_module_attribute_reaching_a_kept_select_is_a_warning_and_the_count_stays() {
+    let module = |body: &str| {
+        format!(
+            r#"<variantControl uniqueVariants="false"/><p><select name="s0" type="number">0 1 2 3 4 5 6 7 8 9</select></p><setup><module name="a"><moduleAttributes><integer name="k">1</integer></moduleAttributes>{body}</module></setup><module name="a1" copy="$a"/><module name="aw" copyWithState="$a1" k="3"/>"#
+        )
+    };
+    for body in [
+        r#"<p name="p"><select name="s" numToSelect="$k" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$s.numItems</p>"#,
+        r#"<integer name="n">$k+1</integer><p name="p"><select name="s" numToSelect="$n" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$s.numItems</p>"#,
+        r#"<p name="p"><repeatForSequence length="2"><select numToSelect="$k" type="number">0 1 2 3 4 5 6 7 8 9</select></repeatForSequence></p>"#,
+        r#"<p name="p"><select name="s" copy="$s0" numToSelect="$k"/></p><p name="q">$s.numItems</p>"#,
+        r#"<list name="ns" type="number">2 3</list><p name="p"><select name="s" numToSelect="$ns[$k]" type="number">0 1 2 3 4 5 6 7 8 9</select></p><p name="q">$s.numItems</p>"#,
+    ] {
+        let src = module(body);
+        let doc = load(&src).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-w0186"], "{body}");
+        if let (Some(q1), Some(qw)) = (doc.resolve_path("a1.q"), doc.resolve_path("aw.q")) {
+            assert_eq!(doc.rendered_text(q1), doc.rendered_text(qw), "{body}");
+        }
+    }
+}
+
+/// A `copyWithState` of a select that writes `numToSelect` or
+/// `withReplacement` would pick again: an error at it, and a copy takes
+/// them (COPIES-1.3, #4941).
+#[test]
+fn a_copy_with_state_of_a_select_cannot_give_what_decides_its_picks() {
+    let doc = load(
+        r#"<p><select name="s" type="text" numToSelect="2">a b c</select></p>
+           <p name="p"><select copyWithState="$s" numToSelect="3"/>|<select copyWithState="$s" withReplacement/></p>
+           <p name="c"><select copy="$s" numToSelect="3"/></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0068", "doenet-e0068"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()).len(), 3);
+}
+
+/// A number sequence's parameter from an input that starts invalid (empty,
+/// or a prefill that is no number) is an info at it, said at the load
+/// (DIAGNOSTICS-2.2, ADR 0013, #3798); one from an input that starts
+/// valid, or in a copy, is none.
+#[test]
+fn a_sequence_parameter_from_an_input_that_starts_invalid_is_an_info() {
+    let infos = |src: &str| -> Vec<(&'static str, Option<String>)> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Info)
+            .map(|d| (d.code, d.attribute.clone()))
+            .collect()
+    };
+    assert_eq!(
+        infos(r#"<mathInput name="n"/><p><sequence from="2" to="$n"/></p>"#),
+        [("doenet-i0014", Some("to".to_string()))]
+    );
+    assert_eq!(
+        infos(
+            r#"<mathInput name="k"/><mathInput name="st" prefill="x"/><p><sequence from="2" length="$k" step="$st"/></p>"#
+        ),
+        [
+            ("doenet-i0012", Some("length".to_string())),
+            ("doenet-i0013", Some("step".to_string()))
+        ]
+    );
+    assert!(infos(r#"<mathInput name="n" prefill="3"/><p><sequence to="$n"/></p>"#).is_empty());
+    assert!(
+        infos(
+            r#"<section name="a"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n">$v</repeatForSequence></section><section copy="$a"/>"#
+        )
+        .is_empty()
+    );
+}
+
+/// Content of a point or a vector from a math input, whose value can give
+/// one coordinate, is an info naming every coordinate attribute written,
+/// where `x` would override that one (VALUES-2.6, DIAGNOSTICS-2.2, #4608,
+/// #4853); with `z` written, a `y` the value doesn't give is 0.
+#[test]
+fn content_from_an_input_that_x_can_override_is_an_info_and_y_is_0() {
+    let doc = load(
+        r#"<mathInput name="m" prefill="5"/><graph><point name="P" x="3">$m</point><point name="Z" x="3" z="7">$m</point><vector name="V" x="3" z="7">$m</vector></graph><p name="p">[$P] [$Z] [$V]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "[3] [(3, 0, 7)] [(3, 0, 7)]"
+    );
+    let infos: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0202")
+        .map(|d| (d.kind, d.message.contains("`x` and `z`")))
+        .collect();
+    assert_eq!(
+        infos,
+        [
+            (DiagnosticKind::Info, false),
+            (DiagnosticKind::Info, true),
+            (DiagnosticKind::Info, true)
+        ]
+    );
 }

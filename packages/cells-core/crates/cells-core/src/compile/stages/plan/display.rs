@@ -107,6 +107,13 @@ impl Planning<'_> {
             if written.is_none() && !plan.props.get(pi).is_some_and(is_absent) {
                 continue;
             }
+            // One written as a reference that the type's planner follows
+            // (a math's `simplify`, #3010) is read back as it planned it.
+            if written.is_some_and(|a| self.rd.attr_text(a).is_none())
+                && !plan.props.get(pi).is_none_or(is_absent)
+            {
+                continue;
+            }
             let kind = component_type
                 .prop_type(def.name)
                 .and_then(|ty| ty.value_kind());
@@ -380,6 +387,12 @@ impl Planning<'_> {
                 // takes its child's settings, as the current core's.
                 if !coupled
                     && def.name != "hide"
+                    && let Some(source) = self.held_copy_setting(t, e, def.name)?
+                {
+                    // A copy that holds a value keeps how it was shown.
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
+                    && def.name != "hide"
                     && let Some(source) = self.extended_setting(t, e, def.name)?
                 {
                     // An extend's is its source's (INHERITANCE-1.8).
@@ -392,6 +405,7 @@ impl Planning<'_> {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
+                    && !component_type.def().flags.own_display_settings
                     && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
@@ -971,16 +985,14 @@ impl Planning<'_> {
     }
 
     /// Setting `name` of the component element `e` extends whole, a
-    /// reference to it: what `$y.displayDigits` of the extend reads.
+    /// reference to it: what `$y.displayDigits` of the extend reads, or of
+    /// a copy, which shows by its source's too (COPIES-1.9, #5030).
     fn extended_setting(
         &mut self,
         t: TemplateId,
         e: ElemId,
         name: &'static str,
     ) -> Result<Option<Source>> {
-        if self.rd.own_row(t, e).copy.unlinked() {
-            return Ok(None);
-        }
         let Some(p) = self.tables[t.index()].plans[e.index()].extend else {
             return Ok(None);
         };
@@ -1003,6 +1015,76 @@ impl Planning<'_> {
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
         self.setting_of(t, q, name, false, false)
+    }
+
+    /// Setting `name` of a copy that holds the value it was made with (a
+    /// copy of a property, of a list's entry, of a math made from one):
+    /// the one its source showed when the copy was made, which it keeps
+    /// as the source changes (COPIES-1.5, #4418). One the source does not
+    /// set is still found where the view finds it.
+    fn held_copy_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let row = self.rd.own_row(t, e);
+        if !row.copy.unlinked() {
+            return Ok(None);
+        }
+        let ty = row.component_type;
+        let plan = &self.tables[t.index()].plans[e.index()];
+        let Some(p) = plan.extend.or(row.extend) else {
+            return Ok(None);
+        };
+        let held = ["expr", "value"].iter().any(|n| {
+            ty.prop_index(n)
+                .and_then(|k| plan.props.get(k))
+                .is_some_and(|s| matches!(s, Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(_)))))
+        });
+        if !held {
+            return Ok(None);
+        }
+        // A list's entry that is a component written in it: that
+        // component's own setting, before the list's.
+        let p = if self.ar.refs[p.index()].entries.is_empty() {
+            p
+        } else {
+            match self.entry_component_writing(t, p, name) {
+                Some(Ok(r)) => r,
+                _ => return Ok(None),
+            }
+        };
+        // One its source fixes at load (written, its default, or not
+        // given) the view finds as it is.
+        // Of a property, its component's.
+        let whole = if self.ar.refs[p.index()].prop.is_some() {
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.prop = None;
+            self.ar.push_ref(plan)
+        } else {
+            p
+        };
+        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, whole) {
+            let row = self.rd.referent_row(rt, re);
+            let fixed = match row.component_type.prop_index(name) {
+                Some(k) => (self.tables[rt.index()].plans[re.index()].props.get(k))
+                    .is_some_and(|s| matches!(s, Source::Leaf(Leaf::Const(_) | Leaf::Given(..)))),
+                // A type that holds none (a point) has what it writes.
+                None => {
+                    row.node == NodeId::NONE || self.rd.dast.attr_peek(row.node, name).is_none()
+                }
+            };
+            if fixed {
+                return Ok(None);
+            }
+        }
+        let Ok(q) = self.rd.plan_with_prop(&mut self.ar, t, p, name) else {
+            return Ok(None);
+        };
+        Ok(Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
+            Arg::Ref(q, Sel::Whole),
+        )))))
     }
 
     /// Setting `name` of the component whose settings fill in element
@@ -1161,6 +1243,82 @@ impl Planning<'_> {
     /// source writes: a reference stays live (COPIES-1.6); a literal, or
     /// nothing, is a value of its own, which one with state starts at its
     /// source's (COPIES-1.2).
+    /// A list that reads what its `extend` or `copy` names as its content
+    /// (`<list extend="$m"/>`, of a group of one too) and writes no `hide`
+    /// has that source's own (INHERITANCE-2.4): the source's, linked, or
+    /// as written when copied.
+    pub(super) fn hide_of_content_extend(&mut self, t: TemplateId, e: ElemId) {
+        if !self.hide_written {
+            return;
+        }
+        let Some(p) = self.rd.content_extend(t, e) else {
+            return;
+        };
+        let row = self.rd.own_row(t, e);
+        let (node, component_type, copy) = (row.node, row.component_type, row.copy);
+        if node == NodeId::NONE || self.rd.dast.attr_peek(node, "hide").is_some() {
+            return;
+        }
+        let Some(pi) = component_type.prop_index("hide") else {
+            return;
+        };
+        if !self.tables[t.index()].plans[e.index()]
+            .props
+            .get(pi)
+            .is_some_and(is_absent)
+        {
+            return;
+        }
+        let Some(q) = self.rd.own_hide_of(&mut self.ar, t, p) else {
+            return;
+        };
+        let source = match self.written_hide(t, q) {
+            // One that writes none is never hidden by its own.
+            None => return,
+            Some(WrittenHide::Literal(on)) if copy.unlinked() => Source::constant(on),
+            _ => Source::reference(q),
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
+    /// What extends or copies a group of one, read as its one component,
+    /// and writes no `hide`, is hidden by the group's own `hide` too
+    /// (INHERITANCE-2.4): the group's or the component's.
+    pub(super) fn hide_with_group_of_one(&mut self, t: TemplateId, e: ElemId) {
+        if !self.hide_written {
+            return;
+        }
+        let Some(group) = self.rd.group_of_one_extend(t, e) else {
+            return;
+        };
+        let row = self.rd.own_row(t, e);
+        let (node, component_type, copy, extend) =
+            (row.node, row.component_type, row.copy, row.extend);
+        if node == NodeId::NONE || self.rd.dast.attr_peek(node, "hide").is_some() {
+            return;
+        }
+        let (Some(pi), Some(p)) = (component_type.prop_index("hide"), extend) else {
+            return;
+        };
+        let Some(q) = self.rd.own_hide_of(&mut self.ar, t, group) else {
+            return;
+        };
+        let source = match self.written_hide(t, q) {
+            // A group that writes none is never hidden by its own.
+            None => return,
+            Some(WrittenHide::Literal(0.0)) => return,
+            Some(WrittenHide::Literal(on)) if copy.unlinked() => Source::constant(on),
+            _ => Source::op(
+                OpSpec::ZeroTo,
+                vec![
+                    Arg::Ref(q, Sel::Whole),
+                    Arg::Ref(p, Sel::Port(u16::try_from(pi).unwrap_or(u16::MAX))),
+                ],
+            ),
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
     pub(super) fn hide_as_copied(&mut self, t: TemplateId, e: ElemId) {
         if !self.hide_written && !self.hide_named {
             return;
@@ -1565,6 +1723,9 @@ fn literal_setting(name: &str, text: &str) -> f64 {
     let text = text.trim().to_ascii_lowercase();
     match text.as_str() {
         "" | "true" if name == "displaySmallAsZero" => 1e-14,
+        // A count of digits written `true` (or with no value) is a value it
+        // doesn't take: an error at it (ATTRIBUTES-1.1, #5065).
+        "true" | "false" if matches!(name, "displayDigits" | "displayDecimals") => f64::NAN,
         "" | "true" => 1.0,
         "false" => 0.0,
         _ => text.parse().unwrap_or(f64::NAN),

@@ -72,6 +72,9 @@ type ChoiceInputData = {
         choicesHidden: boolean[];
         /** The credit it shows once its answer is submitted (ADR 0077). */
         creditAchieved?: number;
+        /** Its answer's `colorCorrectness`: false, its border takes no
+         * credit class, as `DoenetViewer`'s doesn't. */
+        colorCorrectness?: boolean;
         /** A dropdown in a sentence rather than a block of choices. */
         inline?: boolean;
         /** Parallel to choiceOrder: each choice's text, which names its
@@ -243,6 +246,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 placeHolder={props.placeHolder ?? ""}
                 disabled={!!props.disabled}
                 validationState={validationState ?? "unvalidated"}
+                colorCorrectness={props.colorCorrectness !== false}
                 label={displayLabel}
                 descriptionId={descriptionId}
                 descriptionPopover={description}
@@ -531,6 +535,7 @@ function InlineChoiceInput({
     placeHolder,
     disabled,
     validationState,
+    colorCorrectness,
     label,
     descriptionId,
     descriptionPopover,
@@ -547,6 +552,7 @@ function InlineChoiceInput({
     placeHolder: string;
     disabled: boolean;
     validationState: ReturnType<typeof useInputValidationState> & string;
+    colorCorrectness: boolean;
     label: React.ReactNode;
     descriptionId?: string;
     descriptionPopover?: React.ReactNode;
@@ -618,11 +624,12 @@ function InlineChoiceInput({
     const value = selectedIndices
         .map((index) => options.find((option) => option.value === index))
         .filter((option): option is Option => option !== undefined);
-    // `DoenetViewer`'s classes: its credit colors the border (choiceInput.css).
+    // `DoenetViewer`'s classes: its credit colors the border (choiceInput.css),
+    // where its answer colors correctness.
     const className =
         "custom-select" +
         (disabled ? " custom-select-disabled" : "") +
-        ` custom-select-${validationState}`;
+        (colorCorrectness ? ` custom-select-${validationState}` : "");
     const checkWork = useDelegatedCheckWork(htmlId);
     // Written in an expression, it sits in a math slot, as in
     // `DoenetViewer`: its label is kept out of sight, as a visible label

@@ -10,6 +10,7 @@ component! {
     /// thing with one case: content shown while its condition holds.
     tags: ["conditionalContent", "feedback"],
     flags: [not_extendable, passes_disabled],
+    roles: [Conditional],
     structure: Transparent { choice: choice },
     // A feedback's `updateWith` presses it when what it names acts; nothing
     // else does (`triggerWhen` is a constant 0).

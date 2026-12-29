@@ -29,7 +29,12 @@ fn it_is_missing_while_the_value_is_no_tuple() {
         <graph name="g"><point name="P" extend="$mi"/><vector name="v" extend="$mi"/><point name="M" extend="$m"/><point name="Q">$mi</point></graph>
         <p name="p">$P|$P.x|<math>$P.x+1</math>|$v|$v.x|$M|$M.x|$Q|$Q.x</p>"#;
     for mut doc in both(src) {
-        assert_eq!(codes(&doc), ["doenet-i0053", "doenet-i0053"]);
+        // One at `P`, `v` and `M` each: `M` is made from a math that is
+        // the input's value, so it starts as no tuple too (#4957).
+        assert_eq!(
+            codes(&doc),
+            ["doenet-i0053", "doenet-i0053", "doenet-i0053"]
+        );
         assert_eq!(text(&doc, "p"), "＿|＿|＿ + 1|＿|＿|＿|＿|x|x");
         type_into(&mut doc, "mi", "(1,2,3)");
         assert_eq!(

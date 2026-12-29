@@ -70,7 +70,7 @@ export function coreKindOfSavedState(state: unknown): SavedStateCore | null {
 }
 
 /** Why a saved state cannot be restored where it was offered. */
-export type SavedStateMismatch =
+export type SnapshotMismatch =
     /** It is no saved state of either core. */
     | "notAState"
     /** Another core wrote it. */
@@ -85,14 +85,14 @@ export type SavedStateMismatch =
  * `null` when nothing stands in the way. A field `expected` leaves out is
  * not compared. Such a state is refused, never migrated.
  */
-export function savedStateMismatch(
+export function snapshotMismatch(
     state: unknown,
     expected: {
         coreKind: SavedStateCore;
         release?: string;
         dataFormatVersion?: string;
     },
-): SavedStateMismatch | null {
+): SnapshotMismatch | null {
     const origin = savedStateOrigin(state);
     if (origin === null) return "notAState";
     if (origin.coreKind !== expected.coreKind) return "otherCore";
