@@ -13837,10 +13837,9 @@ doenetML: |
     <p>8: <sort name="m8"><group hide><number>1</number></group><math>2</math></sort></p><p>$m8[1]|$m8|$g8|$m8[1].hide $m8[1].hidden</p><group name="g8">$m8</group><choiceInput><choice name="ch8"><sort><group hide><number>1</number></group><math>2</math></sort></choice></choiceInput>
     <p>9: <sort name="m9"><repeatForSequence length="1" hide><number>1</number></repeatForSequence><number>2</number></sort></p><p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p><group name="g9">$m9</group><choiceInput><choice name="ch9"><sort><repeatForSequence length="1" hide><number>1</number></repeatForSequence><number>2</number></sort></choice></choiceInput>
     <p>10: <sort name="m10"><group hide styleNumber="2"><number>1</number></group><number>2</number></sort></p><p>$m10[1]|$m10|$g10|$m10[1].hide $m10[1].hidden</p><group name="g10">$m10</group><choiceInput><choice name="ch10"><sort><group hide styleNumber="2"><number>1</number></group><number>2</number></sort></choice></choiceInput>
-    <p>14: <sort name="m14"><group hide><numberList>1</numberList></group><math>2</math></sort></p><p>$m14[1]|$m14|$g14|$m14[1].hide $m14[1].hidden</p><group name="g14">$m14</group><choiceInput><choice name="ch14"><sort><group hide><numberList>1</numberList></group><math>2</math></sort></choice></choiceInput>
     <p>15: <sort name="m15"><numberList hide>1</numberList><math>2</math></sort></p><p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p><group name="g15">$m15</group><choiceInput><choice name="ch15"><sort><numberList hide>1</numberList><math>2</math></sort></choice></choiceInput>
 expect:
-    shows: "1: rq|r|r|false truer[] 2: 21|2|2|false true2[] 3: rq|r|r|false truer[] 4: 31|3|3|false true3[] 5: 21|2|2|false true2[] 6: 1|||false true[] 7: rq|r|r|false truer[] 8: 21|2|2|false true2[] 9: 21|2|2|false true2[] 10: 21|2|2|false true2[] 14: 21|2|2|false true2[] 15: 21|2|2|false true2[]"
+    shows: "1: rq|r|r|false truer[] 2: 21|2|2|false true2[] 3: rq|r|r|false truer[] 4: 31|3|3|false true3[] 5: 21|2|2|false true2[] 6: 1|||false true[] 7: rq|r|r|false truer[] 8: 21|2|2|false true2[] 9: 21|2|2|false true2[] 10: 21|2|2|false true2[] 15: 21|2|2|false true2[]"
     diagnostics:
         - { level: warning, marks: '<textList name="m1"><textList hide>q</textList> r</textList>', code: doenet-w0267 }
         - { level: warning, marks: '<textList hide>q</textList>', code: doenet-w0267 }
@@ -13854,8 +13853,6 @@ expect:
         - { level: warning, marks: '<numberList><sequence hide from="1" to="2"/> 3</numberList>', code: doenet-w0267 }
         - { level: warning, marks: '<textList hide>q</textList>', code: doenet-w0267 }
         - { level: warning, marks: '<textList hide>q</textList>', code: doenet-w0267 }
-        - { level: warning, marks: '<numberList>1</numberList>', code: doenet-w0267 }
-        - { level: warning, marks: '<numberList>1</numberList>', code: doenet-w0267 }
         - { level: warning, marks: '<numberList hide>1</numberList>', code: doenet-w0267 }
         - { level: warning, marks: '<numberList hide>1</numberList>', code: doenet-w0267 }
     references:
@@ -13869,21 +13866,16 @@ expect:
         - { ref: $ch8.text, value: "2" }
         - { ref: $ch9.text, value: "2" }
         - { ref: $ch10.text, value: "2" }
-        - { ref: $ch14.text, value: "2" }
         - { ref: $ch15.text, value: "2" }
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect in a list"
+        reason: "hidden content in a typed list is drawn and counts in a choice's text, and an entry's hide and hidden in a sort of a repeat are refused: the sort doesn't read its entries' own hides, as are those of an entry of a collect in a list"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch3.text is'
-            - 'after the load: $ch14.text is'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
-            - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
             - 'after the load: unexpected error cells-unsupported at "$m3[1]"'

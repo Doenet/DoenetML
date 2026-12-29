@@ -1718,18 +1718,28 @@ doenetML: |
     <sequence name="f" to="1000+0.3" step="0.1" hide/>
     <p><number>$h[1000]</number> |$h[1001]| <number>10^14($f[9994]-1000.3)</number> |$f[9995]|</p>
 expect:
-    shows: "1, 1000000001 999000001 |＿| 0 |＿|"
+    shows: "1, 1000000001 999000001 |⟦⟧| 0 |⟦⟧|"
+    diagnostics:
+        - { level: error, marks: "$h[1001]" }
+        - { level: error, marks: "$f[9995]" }
     references:
         - { ref: $h.numItems, value: 1000 }
         - { ref: $f.numItems, value: 9994 }
         - { ref: "$f[1]", value: 1 }
 expectedFailures:
-    cells:
-        ref: "#4348, #5254"
-        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is; past the end of $h is an error, as DIAGNOSTICS-2.2 says (spec question #5254)"
+    js:
+        ref: "#2674"
+        reason: "an index past a fixed end is a silent blank"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-entry at "$h[1001]"'
+            - 'after the load: no error at "$h[1001]"'
+            - 'after the load: no error at "$f[9995]"'
+    cells:
+        ref: "#4348"
+        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is, and an index past its end is a silent blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$f[9995]"'
 ```
 
 ```yaml case
@@ -3326,11 +3336,11 @@ an error at a component on it, and the rest renders (DIAGNOSTICS-2.5).
 | Written | Result |
 |---|---|
 | `<selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>` | shows `1, 2, 3 3`; no error, and an info at the first tag that variants may repeat (CHOICES-2.10) |
-| `<selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>` | shows two error boxes; an error at `$b` and at `$a`, and an info at the first tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>` | shows two error boxes; an error at `$b` and at `$a`, and no info that variants may repeat: the errors say enough (CHOICES-2.10) |
 
 **Related.** CHOICES-2.5, DIAGNOSTICS-2.5, NAMES-1.7.
 
-**Status.** Holds.
+**Status.** Known violation: #3888 (the JavaScript core: an info beside the errors of a cycle).
 
 **Cases.**
 
@@ -3353,15 +3363,12 @@ expect:
     diagnostics:
         - { level: error, marks: $b, code: doenet-e0005 }
         - { level: error, marks: $a, code: doenet-e0005 }
-        - level: info
-          marks: <selectFromSequence name="a" from="1" to="$b"/>
-          code: doenet-i0027
 expectedFailures:
-    cells:
-        ref: "#5254"
-        reason: "no info that some variants may repeat: CHOICES-2.10 gives a selection in error none (spec question)"
+    js:
+        ref: "#3888"
+        reason: "an info that variants may repeat at the first, though it is in error"
         fails:
-            - 'after the load: no info at "<selectFromSequence name=\"a\"'
+            - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence name=\"a\" from=\"1\" to=\"$b\"/>"'
 ```
 
 ```yaml case

@@ -57,10 +57,21 @@ doenetML: |
       <piecewiseFunction name="f"><function domain="(-infinity,0)">-x</function>$u<function extend="$u" domain="(2,$b)"/><function through="(0,1) (1,3)"/></piecewiseFunction>
     </setup>
     <p name="p">$$f(-2) $$f(1) $$f(3) $$f(5)</p>
-expect: { showsOf: [{ name: p, shows: "2 1 9 11" }] }
+expect: { showsOf: [{ name: p, shows: "2 1 9 11" }], diagnostics: [{ level: info, marks: 'domain="(2,$b)"' }] }
 steps:
     - { do: typeMath, name: b, value: "6", expect: { showsOf: [{ name: p, shows: "2 1 9 25" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 1 9 25" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"(2,$b)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"(2,$b)\""'
 ```
 
 ```yaml case

@@ -200,6 +200,7 @@ expect:
     diagnostics:
         - level: info
           marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+        - { level: info, marks: '<selectFromSequence name="s" from="5" to="5" withReplacement numToSelect="$n"/>' }
         - { level: info, marks: "$s[2]" }
 steps:
     - do: load
@@ -209,19 +210,20 @@ steps:
           diagnostics:
               - level: info
                 marks: <select name="n"><option selectForVariants="a"><number>1</number></option><option selectForVariants="b"><number>3</number></option></select>
+              - { level: info, marks: '<selectFromSequence name="s" from="5" to="5" withReplacement numToSelect="$n"/>' }
               - { level: info, marks: "$s[2]" }
 expectedFailures:
     js:
-        ref: "#3906"
+        ref: "#3906, #3888"
+        reason: "no info at an index past this variant's count, and one info in a document that variants may repeat, at the first selection"
+        fails:
+            - 'no info at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
+            - 'no info at "$s[2]"'
+    cells:
+        ref: "#5180"
         reason: "no info at an index past this variant's count"
         fails:
             - 'no info at "$s[2]"'
-    cells:
-        ref: "#3222, #3906"
-        reason: "the info that variants may repeat is at the tag, and none at an index past this variant's count"
-        fails:
-            - 'no info at "$s[2]"'
-            - 'unexpected info doenet-i0023 at "<selectFromSequence name=\"s\" from=\"5\" to=\"5\" withReplacement numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case

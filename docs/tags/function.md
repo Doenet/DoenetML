@@ -2442,12 +2442,23 @@ doenetML: |
     <mathInput name="t"/><mathInput name="a" prefill="-10"/><mathInput name="b" prefill="10"/>
     <setup><function name="f" domain="($a,$b)">sin(2pi x/$t)</function></setup>
     <p name="p">$f.maxima|$f.minima</p>
-expect: { showsOf: [{ name: p, shows: "|" }] }
+expect: { showsOf: [{ name: p, shows: "|" }], diagnostics: [{ level: info, marks: 'domain="($a,$b)"' }] }
 steps:
     - { do: typeMath, name: t, value: "10", expect: { showsOf: [{ name: p, shows: "( -7.5, 1 ), ( 2.5, 1 )|( -2.5, -1 ), ( 7.5, -1 )" }] } }
     - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "( 2.5, 1 )|( 7.5, -1 )" }] } }
     - { do: typeMath, name: b, value: "9", expect: { showsOf: [{ name: p, shows: "( 2.5, 1 )|( 7.5, -1 )" }] } }
     - { do: typeMath, name: t, value: "5", expect: { showsOf: [{ name: p, shows: "( 1.25, 1 ), ( 6.25, 1 )|( 3.75, -1 ), ( 8.75, -1 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"($a,$b)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"($a,$b)\""'
 ```
 
 ```yaml case
@@ -2508,13 +2519,24 @@ doenetML: |
     <graph><point name="A">(0.7, 5.43)</point><point name="M">(-5,6)</point>
     <function name="f" through="$A (3,4)" maxima="(5,6)" minima="$M"/><function name="g" through="$A (3,4)" maxima="(5,6)" minima="(-5,6)" domain="[$a,$b)"/></graph>
     <p name="p">$f.maxima|$f.minima</p><p name="q">$g.maxima|$g.minima</p>
-expect: { showsOf: [{ name: p, shows: "( -2.15, 7 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 )" }, { name: q, shows: "( -2.15, 7 ), ( 5, 6 )|( 3, 4 )" }] }
+expect: { showsOf: [{ name: p, shows: "( -2.15, 7 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 )" }, { name: q, shows: "( -2.15, 7 ), ( 5, 6 )|( 3, 4 )" }], diagnostics: [{ level: info, marks: 'domain="[$a,$b)"' }] }
 steps:
     - { do: typeMath, name: a, value: "-2", expect: { showsOf: [{ name: q, shows: "( 5, 6 )|( 3, 4 )" }] } }
     - { do: typeMath, name: b, value: "4", expect: { showsOf: [{ name: q, shows: "|( 3, 4 )" }] } }
     - { do: drag, name: A, to: [3.6, 5.1], expect: { showsOf: [{ name: p, shows: "( -1, 7 ), ( 3.6, 5.1 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 ), ( 4.3, 5 )" }, { name: q, shows: "( -1, 7 ), ( 3.6, 5.1 )|( 3, 4 )" }] } }
     - { do: drag, name: A, to: [-9, 0], expect: { showsOf: [{ name: p, shows: "( -7, 7 ), ( -1, 7 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 )" }] } }
     - { do: drag, name: M, to: [8, 6], expect: { showsOf: [{ name: p, shows: "( 5, 6 ), ( 7, 7 )|( 6, 5 ), ( 8, 6 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"[$a,$b)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"[$a,$b)\""'
 ```
 
 ```yaml case
@@ -2721,11 +2743,24 @@ doenetML: |
     <mathInput name="a" prefill="-4"/><mathInput name="b" prefill="7"/>
     <graph><point name="A">(0.7, 5.43)</point><function name="f" through="$A (3,4)" maxima="(5,6)" minima="(-5,6)" domain="[$a,$b)"/><function name="g" through="$A (3,4)" maxima="(5,6)" minima="(-5,6)" domain="($a,$b]"/></graph>
     <p name="p">$f.globalMaximum|$f.globalInfimum</p><p name="q">$g.globalSupremum|$g.globalMinimum</p>
-expect: { showsOf: [{ name: p, shows: "( -2.15, 7 )|( 7, 2 )" }, { name: q, shows: "( -2.15, 7 )|( 7, 2 )" }] }
+expect: { showsOf: [{ name: p, shows: "( -2.15, 7 )|( 7, 2 )" }, { name: q, shows: "( -2.15, 7 )|( 7, 2 )" }], diagnostics: [{ level: info, marks: 'domain="[$a,$b)"' }, { level: info, marks: 'domain="($a,$b]"' }] }
 steps:
     - { do: typeMath, name: a, value: "-2", expect: { showsOf: [{ name: p, shows: "( -2, 6.99 )|( 7, 2 )" }, { name: q, shows: "( -2, 6.99 )|( 7, 2 )" }] } }
     - { do: typeMath, name: b, value: "4", expect: { showsOf: [{ name: p, shows: "( -2, 6.99 )|( 3, 4 )" }, { name: q, shows: "( -2, 6.99 )|( 3, 4 )" }] } }
     - { do: drag, name: A, to: [2, 2], expect: { showsOf: [{ name: p, shows: "( -1.5, 7 )|( 2, 2 )" }, { name: q, shows: "( -1.5, 7 )|( 2, 2 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"[$a,$b)\""'
+            - 'no info at "domain=\"($a,$b]\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "domain=\"[$a,$b)\""'
+            - 'no info at "domain=\"($a,$b]\""'
 ```
 
 ```yaml case

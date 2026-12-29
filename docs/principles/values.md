@@ -3352,6 +3352,7 @@ expect:
     shows: "false [false]"
     diagnostics:
         - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+        - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$b1"/>' }
 steps:
     - do: setBoolean
       name: bi
@@ -3360,19 +3361,15 @@ steps:
           shows: "false [false]"
           diagnostics:
               - { level: warning, marks: <boolean name="b1">can't <text>update</text> <text>me</text></boolean> }
+              - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$b1"/>' }
 expectedFailures:
     js:
-        ref: "#3540"
-        reason: "no warning: the content is read as a math, with no diagnostic"
+        ref: "#3540, #3178"
+        reason: "no warning at the boolean, whose content is read as a math, nor at the binding"
         fails:
             - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
             - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-    cells:
-        ref: "#3540"
-        reason: "also a warning at the input, whose change can never land (INTERACTION-2.2), which the case doesn't list"
-        fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
-            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
+            - 'no warning at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
 ```
 
 ```yaml case
