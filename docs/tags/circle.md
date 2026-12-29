@@ -337,11 +337,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'no info at "through=\"$A $B $C\""'
-    cells:
-        ref: "#4168"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $B $C\""'
 ```
 
 ```yaml case
@@ -430,7 +425,7 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected info doenet-w0031 at "<circle name=\"c\" through=\"(0,0) (10,0)\" radius=\"$r\"/>"'
     cells:
         ref: "#5180, #4168"
-        reason: "no info at load where a reader could cause it, and a circle that isn't made has an area"
+        reason: "a circle that isn't made has an area"
         fails:
             - 'after the load: q shows'
             - 'after step 2 (typeMath): q shows'

@@ -770,11 +770,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after step 2 (drag): p shows'
             - 'no info at "through=\"$A $B\""'
-    cells:
-        ref: "#4168"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $B\""'
 ```
 
 ```yaml case
@@ -834,11 +829,6 @@ expectedFailures:
         fails:
             - 'no info at "through=\"$A $B\""'
             - 'after step 1 (drag): p shows'
-    cells:
-        ref: "#4168"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $B\""'
 ```
 
 ## Properties

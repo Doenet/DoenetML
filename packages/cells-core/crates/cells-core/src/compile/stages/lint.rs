@@ -80,6 +80,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(quotes_compared(dast, &shown, &names));
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
+    list.extend(shapes_a_reader_unmakes(dast, &shown, &names));
     list.extend(positions_from_anchor(dast, &shown));
     list.extend(annotation_refs_of_text(dast, &shown));
     list.extend(unpaired_legend_labels(dast, &shown, &names));
@@ -88,6 +89,123 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(content_after_a_run(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// An info at `through` of a `<line>` or a `<circle>` whose points a
+/// reader may drag to where they make none, while they are there the
+/// shape blank (DIAGNOSTICS-2.9, #4168): a line's two points at one place
+/// at load, or both held to a grid, which a reader can put at one place;
+/// a circle's three in one line at load. Each is a `<point>` named by a
+/// reference written alone, its coordinates numbers it writes, with no
+/// constraint but a grid and nothing that fixes it. Points only free
+/// drags could bring there have none: a reader all but never lands them
+/// exactly there.
+fn shapes_a_reader_unmakes(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    // A point a reader drags, as written: its coordinates, and whether a
+    // grid holds it.
+    let point = |m: NodeId| -> Option<([f64; 2], bool)> {
+        if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+            return None;
+        }
+        let &[name] = d.macro_path(m) else {
+            return None;
+        };
+        let p = names.only(d, d.strings.get(name))?;
+        if d.str(p) != "point" || d.copy_kind(p).is_some() {
+            return None;
+        }
+        let held = [
+            "fixed",
+            "fixLocation",
+            "draggable",
+            "extend",
+            "copy",
+            "coords",
+            "x",
+            "y",
+            "z",
+            "xs",
+        ];
+        if held.iter().any(|a| d.attr_peek(p, a).is_some()) {
+            return None;
+        }
+        let mut text = String::new();
+        let mut grid = false;
+        for &c in d.children(p) {
+            match d.kind(c) {
+                NodeKind::Text => text.push_str(d.str(c)),
+                NodeKind::Element => match d.str(c) {
+                    "constrainToGrid" => grid = true,
+                    "label" | "shortDescription" | "description" => {}
+                    _ => return None,
+                },
+                _ => return None,
+            }
+        }
+        let inner = text.trim().strip_prefix('(')?.strip_suffix(')')?;
+        let (x, y) = inner.split_once(',')?;
+        let (x, y) = (x.trim().parse::<f64>().ok()?, y.trim().parse::<f64>().ok()?);
+        (x.is_finite() && y.is_finite()).then_some(([x, y], grid))
+    };
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) || d.copy_kind(n).is_some() {
+            continue;
+        }
+        let tag = d.str(n);
+        if !matches!(tag, "line" | "circle")
+            || ["extend", "copy", "equation", "center", "radius", "slope"]
+                .iter()
+                .any(|a| d.attr_peek(n, a).is_some())
+            || d.children(n).iter().any(|&c| {
+                d.kind(c) != NodeKind::Element
+                    && !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
+            })
+        {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "through") else {
+            continue;
+        };
+        let mut points = Vec::new();
+        let mut written = true;
+        for &c in d.attr_children(a) {
+            match d.kind(c) {
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                NodeKind::Macro => match point(c) {
+                    Some(p) => points.push(p),
+                    None => written = false,
+                },
+                _ => written = false,
+            }
+        }
+        if !written {
+            continue;
+        }
+        let message = match (tag, &points[..]) {
+            ("line", &[(p, gp), (q, gq)]) if p == q || (gp && gq) => {
+                "A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank"
+            }
+            ("circle", &[([x1, y1], _), ([x2, y2], _), ([x3, y3], _)])
+                if (x2 - x1) * (y3 - y1) == (y2 - y1) * (x3 - x1)
+                    && [x1, y1] != [x2, y2]
+                    && [x1, y1] != [x3, y3]
+                    && [x2, y2] != [x3, y3] =>
+            {
+                "A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank"
+            }
+            _ => continue,
+        };
+        let mut info = Diagnostic::info("cells-reader-unmakes-shape", Some(n), message.to_string());
+        info.args = texts(vec![("componentType", tag.to_string())]);
+        info.attribute = Some("through".to_string());
+        out.push(info);
+    }
+    out
 }
 
 /// An info at each list of texts the DoenetML writes, for each entry it
