@@ -2760,17 +2760,6 @@ expectedFailures:
             - 'no error at "<updateValue name=\"upl\" target=\"$pl[2]\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"utail\" target=\"$V.tail\" newValue=\"(4,5,6)\"/>"'
             - 'no info at "<updateValue name=\"uPm\" target=\"$Pm\" newValue=\"(4,5,6)\"/>"'
-    cells:
-        ref: "#4120, #3480, #5179"
-        reason: "no error at load at some of the actions, and no info at load at the one a math decides; the math refuses a tuple of another size"
-        fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
-            - 'after step 3 (click): b shows'
-            - 'no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
 ```
 
 ```yaml case
