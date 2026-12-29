@@ -1099,14 +1099,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "feedbackCodes=\"lostpiBAD goodJob\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "feedbackCodes=\"lostpiBAD goodJob\""'
-            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"lostpiBAD goodJob\""'
 ```
 
 ```yaml case
@@ -1127,14 +1119,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "feedbackCodes=\"noSuchCode\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "feedbackCodes=\"noSuchCode\""'
-            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"noSuchCode\""'
 ```
 
 

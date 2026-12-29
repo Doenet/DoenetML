@@ -406,12 +406,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && text.trim().parse::<f64>().is_ok()
         && !in_range(&text)
     {
-        ctx.warn(
+        // An error at it, read as not written (DIAGNOSTICS-2.8, #5234).
+        ctx.error_at_attribute(
+            "barWidth",
             BAR_WIDTH_INVALID,
             &format!(
                 "<chart barWidth=\"{}\"> is no fraction of a slot (greater than 0 and at most 1): the bars are drawn {DEFAULT_BAR_WIDTH} wide",
                 text.trim()
             ),
+            &[("barWidth", text.trim().to_string())],
         );
     }
     let bar_width = checked(&mut wiring, attrs.barWidth, DEFAULT_BAR_WIDTH, |w, x| {

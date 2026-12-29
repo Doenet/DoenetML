@@ -2390,6 +2390,9 @@ impl<'a> Planning<'a> {
             )
         })?;
         match text.trim().parse::<f64>() {
+            // Written as 0, which can't be used: lint's error at it, and
+            // read as not written (DIAGNOSTICS-2.8, #5234).
+            Ok(0.0) => Ok(crate::compile::ir::NO_VALUE),
             Ok(v) if !v.is_nan() => Ok(v),
             _ => Err(Error::BadValue {
                 attr: "maxNumber".into(),

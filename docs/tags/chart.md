@@ -417,12 +417,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "barWidth=\"5\""'
             - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the chart"
-        fails:
-            - 'after the load: no error at "barWidth=\"5\""'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
 ```
 
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is

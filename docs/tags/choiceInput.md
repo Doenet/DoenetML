@@ -767,14 +767,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (choose): shows"
             - 'no error at "preselectChoice=\"5\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
-            - 'no error at "preselectChoice=\"5\""'
-            - 'unexpected warning cells-preselect-no-choice at "preselectChoice=\"5\""'
 ```
 
 ```yaml case

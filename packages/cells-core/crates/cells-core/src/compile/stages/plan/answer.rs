@@ -1975,16 +1975,20 @@ impl<'a> Planning<'a> {
                 .map(|c| format!("`{c}`"))
                 .collect::<Vec<_>>()
                 .join(", ");
-            self.ar.warn_at_attribute(
-                el,
-                "feedbackCodes",
+            // An error at the attribute; the other codes are read
+            // (DIAGNOSTICS-2.8, #5234).
+            let mut error = Diagnostic::warning(
                 "cells-unknown-feedback-code",
-                &format!(
+                Some(el),
+                format!(
                     "No feedback is defined for the code{} {codes}: define it with a `<feedbackDefinition>`, or use a built-in code.",
                     if unknown.len() == 1 { "" } else { "s" },
                 ),
-                [("codes", codes.clone())].into(),
             );
+            error.kind = crate::diagnostics::Kind::Error;
+            error.attribute = Some("feedbackCodes".to_string());
+            error.args = crate::diagnostics::texts(vec![("codes", codes.clone())]);
+            self.ar.report(error);
         }
         texts
     }
@@ -4197,7 +4201,7 @@ impl<'a> Planning<'a> {
                     .find(|&el| d.attr_peek(el, "credit").is_some())
                     .unwrap_or(NodeId::NONE);
                 let tag = d.str(at).to_string();
-                let warning = crate::diagnostics::credit_not_a_number(at, tag, value);
+                let warning = crate::diagnostics::credit_not_a_number_written(at, tag, value);
                 self.ar.warnings.push(warning);
                 Source::given(0.0)
             }

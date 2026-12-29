@@ -613,10 +613,12 @@ fn preselect_warnings(
     if let Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = attrs.preselectChoice
         && !(v.fract() == 0.0 && v >= 1.0 && v <= n)
     {
-        ctx.warn_at_attribute(
+        // Written so, an error at it, read as not written (DIAGNOSTICS-2.8,
+        // #5234).
+        ctx.error_at_attribute(
             "preselectChoice",
             PRESELECT_NO_CHOICE,
-            "`preselectChoice` names no choice, so nothing starts chosen.",
+            "`preselectChoice` names no choice, so it is read as not written and nothing starts chosen.",
             &[],
         );
     }

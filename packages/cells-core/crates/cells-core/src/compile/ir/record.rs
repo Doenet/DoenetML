@@ -2375,7 +2375,8 @@ impl Reader<'_> {
                             && decl.name == "credit" =>
                     {
                         let tag = d.str(node).to_string();
-                        let warning = crate::diagnostics::credit_not_a_number(node, tag, text);
+                        let warning =
+                            crate::diagnostics::credit_not_a_number_written(node, tag, text);
                         // The record is read again where its element is
                         // planned: one warning.
                         if !ar

@@ -4873,14 +4873,6 @@ expectedFailures:
             - "after step 3 (submit): shows"
             - 'no error at "credit=\"y\""'
             - 'unexpected warning doenet-w0271 at "credit=\"y\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 3 (submit): shows"
-            - 'no error at "credit=\"y\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
 ```
 
 ```yaml case
@@ -6429,13 +6421,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "credit=\"abc\""'
             - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "credit=\"abc\""'
-            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ```yaml case
@@ -7283,14 +7268,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "credit=\"abc\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "credit=\"abc\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7444,12 +7421,6 @@ steps:
               - { level: error, marks: 'credit="abc"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "credit=\"abc\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
-    cells:
         ref: "#5234"
         reason: "a warning, with no error box"
         fails:
