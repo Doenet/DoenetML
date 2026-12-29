@@ -3033,19 +3033,21 @@ fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
         .collect()
 }
 
-/// The inputs an `<answer>`'s `<shortDescription>` names: each written as
-/// the answer's one input, outside answers within it (#4249), as the view
-/// gives it the answer's.
+/// The inputs an `<answer>`'s `<shortDescription>` or `<label>` names:
+/// each written as the answer's one input, outside answers within it
+/// (#4249, #4194), as the view gives it the answer's.
 fn described_by_answer(d: &Dast, names: &Names) -> crate::fx::HashSet<NodeId> {
     let mut out = crate::fx::HashSet::default();
     for a in NodeId::below(d.len()) {
+        // Its `<shortDescription>`, or its `<label>`, which the view gives
+        // that input too (#4194).
+        let has = |tag: &str| {
+            (d.children(a).iter()).any(|&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
+        };
         if d.kind(a) != NodeKind::Element
             || d.str(a) != "answer"
-            || !d
-                .children(a)
-                .iter()
-                .any(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "shortDescription")
-            || !named_by_children(d, names, a, false)
+            || !(has("shortDescription") && named_by_children(d, names, a, false)
+                || has("label") && named_by_children(d, names, a, true))
         {
             continue;
         }
