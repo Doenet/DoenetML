@@ -17,7 +17,9 @@ principle:
 - a reload keeps where a reader left the objects, and so the points (SAVING-2.1).
 
 Not stated here: lines whose points have three coordinates, which the JavaScript core gives no point
-and the cells core the point of their first two coordinates; and a `<ray>` or a curve, which it doesn't take yet (#463, #445).
+and the cells core the point of their first two coordinates; a side of a polygon or a polyline that
+shares only an end with a segment or a side along the same line; and a `<ray>` or a curve, which it
+doesn't take yet (#463, #445).
 
 ## The points
 

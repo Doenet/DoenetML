@@ -26,11 +26,12 @@ drawn in a panel of its own, as it would be in a `<stack>`, since it means somet
 an input there still works.
 
 A component that is never drawn, such as a `<setup>`, a `<moduleAttributes>` or a `<styleDefinition>`,
-is no panel and takes no width, written directly or in a `<group>`, a `<module>` or a `<repeat>`. Nor
-is there a panel for what puts nothing in its place now, such as an empty `<group>` or a
-`<conditionalContent>` that shows nothing (PLACEMENT-1.1). A panel that is hidden is still one, and
-keeps its place and its width: only its content isn't drawn (INHERITANCE-1.12). `widths` and `vAligns`,
-read as properties, have one entry for each panel.
+is no panel and takes no width, written directly or in a `<group>`, a `<module>` or a `<repeat>`. A
+`<setup>` there has no diagnostic. A `<styleDefinition>` there changes nothing, with a warning at it
+(styleDefinition.scope). Nor is there a panel for what puts nothing in its place now, such as an empty
+`<group>` or a `<conditionalContent>` that shows nothing (PLACEMENT-1.1). A panel that is hidden is
+still one, and keeps its place and its width: only its content isn't drawn (INHERITANCE-1.12). `widths`
+and `vAligns`, read as properties, have one entry for each panel.
 
 **Examples.**
 | Written | Result |
@@ -68,6 +69,7 @@ doenetML: |
     <sbsGroup><sideBySide name="d"><module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><graph/></module><module><moduleAttributes><number name="k">1</number></moduleAttributes><setup><number>1</number></setup><graph/></module></sideBySide></sbsGroup>
     <sideBySide name="e"><repeat for="1 2" valueName="v"><setup><number>1</number></setup><graph/></repeat></sideBySide>
     <sideBySide name="f"><setup><number>1</number></setup><graph/><graph/></sideBySide>
+    <sideBySide name="g"><group><graph/></group><group><graph/></group></sideBySide>
     <sideBySide name="h" widths="30% 70%" vAligns="top bottom"><setup><number>1</number></setup><graph/><graph/></sideBySide>
 expect:
     renders:
@@ -77,6 +79,7 @@ expect:
         d: { widths: [50, 50], valigns: [top, top] }
         e: { widths: [50, 50], valigns: [top, top] }
         f: { widths: [50, 50], valigns: [top, top] }
+        g: { widths: [50, 50], valigns: [top, top] }
         h: { widths: [30, 70], valigns: [top, bottom] }
 expectedFailures:
     cells:
@@ -128,24 +131,24 @@ expectedFailures:
 ```yaml case
 name: a styleDefinition is no panel, and changes nothing there, with a warning at it
 principle: DIAGNOSTICS-2.1
-doenetML: <sideBySide name="a"><styleDefinition styleNumber="2" lineColor="red"/><p>one</p><p>two</p></sideBySide>
+doenetML: <sideBySide name="a"><styleDefinition styleNumber="2" markerColor="green"/><graph><point name="P" styleNumber="2">(1,2)</point></graph><p>two</p></sideBySide>
 expect:
-    renders: { a: { widths: [50, 50] } }
-    diagnostics: [{ level: warning, marks: '<styleDefinition styleNumber="2" lineColor="red"/>' }]
+    renders: { a: { widths: [50, 50] }, P: { style: { markerColor: "#D4042D" } } }
+    diagnostics: [{ level: warning, marks: '<styleDefinition styleNumber="2" markerColor="green"/>' }]
 expectedFailures:
     js:
         ref: "#5232"
         reason: "the warning is at the side by side"
         fails:
-            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" lineColor=\"red\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"a\"><styleDefinition styleNumber=\"2\" lineColor=\"red\"/><p>one</p><p>two</p></sideBySide>"'
+            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"a\"><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><graph><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph><p>two</p></sideBySide>"'
     cells:
         ref: "#5540, #5232"
         reason: "it counts as a panel, and the warning is at the side by side"
         fails:
             - "after the load: renders a: widths"
-            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" lineColor=\"red\"/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"a\"><styleDefinition styleNumber=\"2\" lineColor=\"red\"/><p>one</p><p>two</p></sideBySide>"'
+            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"a\"><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><graph><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph><p>two</p></sideBySide>"'
 ```
 
 ```yaml case
