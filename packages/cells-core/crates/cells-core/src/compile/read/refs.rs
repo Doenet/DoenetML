@@ -2545,9 +2545,9 @@ impl<'a> SourceReader<'a> {
                         self.length_from_input(st, s, count)
                     })(
                     ),
-                    ([Step::Elem(x), Step::Iter(_), ..], _) => {
-                        self.repeat_length_from_input(ar, rt, *x)
-                    }
+                    ([Step::Elem(x), Step::Iter(_), ..], _) => self
+                        .repeat_length_from_input(ar, rt, *x)
+                        .or_else(|| self.entries_set_by_input(rt, *x)),
                     ([Step::Elem(x)], false) => self
                         .count_attrs(self.elem(rt, *x).component_type)
                         .and_then(|count| self.length_from_input(rt, *x, count))
@@ -2772,6 +2772,71 @@ impl<'a> SourceReader<'a> {
             }
         }
         Some((fixed, length?))
+    }
+
+    /// The input that sets how many entries element `x` of template `t`
+    /// holds: a `<split>` of what one reads (`<split>$ti</split>`), or a
+    /// list a list input writes, by its content or its `bindValueTo`
+    /// (`<mathInput list bindValueTo="$l"/>`). A reader may leave it
+    /// with none (DIAGNOSTICS-2.9, #5180).
+    fn entries_set_by_input(&self, t: TemplateId, x: ElemId) -> Option<String> {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE || el.extend.is_some() || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        let tag = d.str(el.node);
+        if tag == "split" {
+            return self.input_read_by(t, el.name_scope, d.children(el.node));
+        }
+        // A list of points or vectors keeps an entry for each, whatever a
+        // list input sets (interaction.md): one of maths, numbers or texts
+        // takes the count typed.
+        let typed = d
+            .attr_peek(el.node, "type")
+            .and_then(|a| self.attr_text(a))
+            .map(|ty| ty.trim().to_ascii_lowercase());
+        if tag != "list"
+            || typed.is_some_and(|ty| !matches!(ty.as_str(), "math" | "number" | "text"))
+        {
+            return None;
+        }
+        let name = d.strings.get(el.name);
+        for n in NodeId::below(d.len()) {
+            if d.kind(n) != NodeKind::Element
+                || !matches!(d.str(n), "mathInput" | "textInput")
+                || d.attr_peek(n, "list").is_none()
+            {
+                continue;
+            }
+            let by = d.attr_peek(n, "bindValueTo").map(|a| d.attr_children(a));
+            let writes = |nodes: &[NodeId]| {
+                matches!(nodes, [m] if d.kind(*m) == NodeKind::Macro
+                    && !d.macro_has_index(*m)
+                    && matches!(d.macro_path(*m), [w] if d.strings.get(*w) == name))
+            };
+            if by.is_some_and(writes) || writes(d.children(n)) {
+                let input = d.attr_peek(n, "name").and_then(|a| self.attr_text(a))?;
+                return Some(input);
+            }
+        }
+        None
+    }
+
+    /// The name of the first input `nodes` read whole (`$ti`), in scope
+    /// `scope` of template `t`.
+    fn input_read_by(&self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> Option<String> {
+        let d = self.dast;
+        nodes.iter().find_map(|&m| {
+            if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+                return None;
+            }
+            let (hops, e) = self
+                .lookup_in_doc(t, scope, d.macro_path(m)[0], 0, m)
+                .ok()??;
+            self.reads_input(self.template_up(t, hops), e, 0)
+                .then(|| d.strings.get(d.macro_path(m)[0]).to_string())
+        })
     }
 
     /// How many entries text written in a list makes.
