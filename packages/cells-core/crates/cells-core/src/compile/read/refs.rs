@@ -5768,8 +5768,8 @@ impl<'a> SourceReader<'a> {
                     // reads it as cells: the reference ends at the grid,
                     // and the copy reads the address from it.
                     let whole = placed.is_none()
-                        && read_as.is_none()
-                        && ar.whole_grid
+                        && (read_as.is_none() && ar.whole_grid
+                            || read_as == Some(ReadAs::Point) && ar.whole_points)
                         && unindexed
                         && i + 1 == parts.len();
                     if placed.is_none() && !whole {
@@ -14472,7 +14472,12 @@ impl SourceReader<'_> {
             return None;
         }
         let &name = self.dast.macro_path(plan.node).last()?;
-        let address = GridAddress::of(self.dast.strings.get(name).trim())?;
+        let name = self.dast.strings.get(name).trim();
+        let address = GridAddress::of(name).or_else(|| {
+            GridAddress::read_as(name)
+                .filter(|&(_, r)| r == ReadAs::Point)
+                .map(|(a, _)| a)
+        })?;
         let display = self.dast.macro_display(plan.node);
         let span = |a: i64, b: i64| a.min(b)..=a.max(b);
         let size = || -> Result<(i64, i64)> {
@@ -14521,6 +14526,62 @@ impl SourceReader<'_> {
             })
         })();
         Some(lines)
+    }
+
+    /// The places a reference to a spreadsheet's whole grid, row, column
+    /// or range read as points names (`$s.pointsInCells`, planned where a
+    /// list extends it, `Arenas::whole_points`): a reference to each
+    /// place's point, row by row (by column for `pointsInColumns`), a
+    /// blank where it holds none (#5253).
+    /// None for a reference to anything else.
+    pub(in crate::compile) fn grid_point_refs(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Result<Vec<RefId>>> {
+        let plan = ar.refs[p.index()].clone();
+        let &name = self.dast.macro_path(plan.node).last()?;
+        let (address, _) = GridAddress::read_as(self.dast.strings.get(name).trim())
+            .filter(|&(_, r)| r == ReadAs::Point)?;
+        let lines = match self.grid_lines(ar, t, p)? {
+            Ok(lines) => lines,
+            Err(error) => return Some(Err(error)),
+        };
+        let Some(&Step::Elem(grid)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let item = ElemId::from_index(0);
+        let Body::Repeat { template: rows } = self.outlined(rt).elems[grid.index()].body else {
+            return None;
+        };
+        let Body::Repeat { template: cols } = self.outlined(rows).elems[item.index()].body else {
+            return None;
+        };
+        let place_ty = self.outlined(cols).elems[item.index()].component_type;
+        let point = RefProp::named(place_ty, "point")?;
+        // Row by row, or by column for `pointsInColumns`, as the current
+        // core groups them.
+        let mut places: Vec<(i64, i64)> = lines.lines.into_iter().flatten().collect();
+        if matches!(address, GridAddress::Columns) {
+            places.order_by_key(|&(r, c)| (c, r));
+        }
+        let refs = places
+            .into_iter()
+            .map(|(r, c)| {
+                let mut one = plan.clone();
+                one.steps.extend([
+                    Step::Iter(IndexPlan::constant(r)),
+                    Step::Elem(item),
+                    Step::Iter(IndexPlan::constant(c)),
+                    Step::Elem(item),
+                ]);
+                one.prop = Some(point);
+                ar.push_ref(one)
+            })
+            .collect();
+        Some(Ok(refs))
     }
 
     /// The rows and columns of spreadsheet `e` of template `t` when its

@@ -157,6 +157,11 @@ pub(in crate::compile) struct Arenas {
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
     /// Elsewhere it is refused.
     pub(in crate::compile) whole_grid: bool,
+    /// Whether a spreadsheet's whole grid, row, column or range read as
+    /// points (`$s.pointsInCells`) may be named, ending the reference at
+    /// its grid: only where a list extends it, an entry each place, a
+    /// blank where a place holds no point (#5253).
+    pub(in crate::compile) whole_points: bool,
     /// Whether a bare `$s` of a select names the whole select, not the one
     /// option it picks: only where the select is shown again, an extend
     /// of it or a bare reference as content (ADR 0140). Elsewhere a select
@@ -477,6 +482,20 @@ impl<'a> SourceReader<'a> {
         r: ElemId,
     ) -> Option<&'a [RefId]> {
         self.settled.entry_responses.get(&(t, r)).map(Vec::as_slice)
+    }
+
+    /// The references to a spreadsheet's places read as points that list
+    /// `e` of template `t` holds, an entry each, where it extends them
+    /// (`Settled::grid_point_lists`, #5253).
+    pub(in crate::compile) fn grid_point_list(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<&'a [RefId]> {
+        self.settled
+            .grid_point_lists
+            .get(&(t, e))
+            .map(Vec::as_slice)
     }
 
     /// Whether reference `m`, which an award's `referencesAreResponses`

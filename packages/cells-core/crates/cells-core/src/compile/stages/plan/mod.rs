@@ -1861,6 +1861,16 @@ impl<'a> Planning<'a> {
         {
             return Err(cycle);
         }
+        // A list of a spreadsheet's places read as points: an entry each
+        // (#5253).
+        if let Some(places) = self.rd.grid_point_list(t, e) {
+            let pieces = places
+                .iter()
+                .map(|&q| record::ListPiece::Reference(q))
+                .collect();
+            let record = self.parsed.record(t, e)?.with_entries_first(pieces);
+            return self.plan_record(t, e, component_type, record, None);
+        }
         // A shape over a repeat's points reads its source whether it is
         // written, an extend or a clone (ADR 0075).
         if component_type.def().machinery == Some(Machinery::OverIterations) {

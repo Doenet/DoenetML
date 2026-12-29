@@ -1924,6 +1924,10 @@ impl<'a> Planning<'a> {
         if visiting.contains(&(t, x)) {
             return None;
         }
+        // A list of a spreadsheet's places read as points: one each (#5253).
+        if let Some(places) = self.rd.grid_point_list(t, x) {
+            return Some(places.len());
+        }
         // A clone in a copied container (a module copy's `$a.binary`) has
         // no record of its own: as many entries as its original.
         let row = self.rd.own_row(t, x);

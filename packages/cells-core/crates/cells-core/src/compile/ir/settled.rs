@@ -277,6 +277,10 @@ pub(in crate::compile) struct Settled {
     /// of texts marked isResponse that the response records, one entry
     /// each (#3668).
     pub(in crate::compile) entry_responses: HashMap<(TemplateId, ElemId), Vec<RefId>>,
+    /// By (template, list), the references to the places of a
+    /// spreadsheet read as points that a `<list extend="$s.pointsInCells">`
+    /// holds, an entry each, row by row (#5253).
+    pub(in crate::compile) grid_point_lists: HashMap<(TemplateId, ElemId), Vec<RefId>>,
     /// By (template, answer), each `<collect isResponse>` in its whens
     /// (#3668): one response of what it collects, counted as a response
     /// per component it collects.
