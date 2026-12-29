@@ -51,7 +51,8 @@ is its content, with or without commas.
 
 **Related.** PLACEMENT-1.2, PLACEMENT-1.4, LISTS-1.1, LISTS-2.4, LISTS-2.5, VALUES-1.1.
 
-**Status.** Known violation: #2747 (`asList` makes a `<group>` in a `<math>` a list).
+**Status.** Known violations: #2747 (`asList` makes a `<group>` in a `<math>` a list), #5318 (the
+cells core: a `<module>` in a `<math>` is a blank).
 
 **Cases.**
 
@@ -161,6 +162,33 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error cells-no-default-prop at "<matrix name=\"B\"><repeat for=\"1 2\" valueName=\"v\"><row splitSymbols=\"false\">$v xy</row></repeat></matrix>"'
+```
+
+```yaml case
+name: a module in a math is what it holds, written there or by reference
+doenetML: <setup><module name="m"><math>1</math></module></setup><p name="p"><math><module><math>1</math></module> + 2</math> <math>$m + 3</math></p>
+expect: { showsOf: [{ name: p, shows: "1 + 2 1 + 3" }] }
+expectedFailures:
+    cells:
+        ref: "#5318"
+        reason: "a module is a blank in a math, with a warning"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected warning doenet-w0203 at "<module><math>1</math></module>"'
+            - 'unexpected warning doenet-w0203 at "$m"'
+```
+
+```yaml case
+principle: PLACEMENT-1.4
+name: in a list, a setup adds nothing, and a sort, a shuffle or a repeat its items
+doenetML: <p name="q"><list type="number"><setup><number name="m">3</number></setup>1 2</list> | <list type="number"><sort>3 1 2</sort> 5</list> | <list type="number"><shuffle>4 4 4</shuffle> 6</list> | <list type="number"><repeat for="1 2" valueName="v">$v</repeat> 7</list></p>
+expect: { showsOf: [{ name: q, shows: "1, 2 | 1, 2, 3, 5 | 4, 4, 4, 6 | 1, 2, 7" }] }
+```
+
+```yaml case
+name: the points of an intersection are drawn in the graph it is written in, and a split's pieces are texts in the paragraph
+doenetML: <graph><line name="l1">y=x</line><line name="l2">y=-x</line><intersection name="i">$l1 $l2</intersection></graph><p name="p"><split name="s">a b</split></p><p name="q">$i[1] $s[1]</p>
+expect: { shows: "[graph: line, line, point] a, , b (0, 0) a" }
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children

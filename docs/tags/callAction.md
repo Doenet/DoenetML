@@ -50,12 +50,15 @@ steps:
 **Statement.** `<callAction actionName="addChildren" target="$g">` adds a copy of what is written
 inside the `<callAction>` (its `<label>` aside) to the end of the target's children, each time it
 acts: they are drawn as children written there are, an extend of the target shows them too, and a
-reload keeps them, with where a reader dragged them. `actionName="deleteChildren"` with
-`number="n"` removes the last `n` children that `addChildren` added, the last added first; it
-never removes a child written in the target, so with none added it does nothing. A child removed
-and added again comes back as the `<callAction>` writes it, not where it was dragged before. The
-targets that take them include a `<graph>`, a `<stickyGroup>`, a `<tabular>` and the sectioning
-tags. What children added to a `fixed` container get: INTERACTION-1.5.
+reload keeps them, with where a reader dragged them. `actionName="deleteChildren"` with `number="n"`
+removes the last `n` children that `addChildren` added, the last added first; it never removes a
+child written in the target, so with none added it does nothing. A child removed and added again
+comes back as the `<callAction>` writes it, not where it was dragged before. The targets that take
+them include a `<graph>`, a `<stickyGroup>`, a `<tabular>`, a `<spreadsheet>` (a cell goes to the
+place it says, `spreadsheet.cell-placement`) and the sectioning tags, a closed one too, whose new
+content is shown once it is opened. Children added to an extend are the extend's own, after its
+source's, as children written in it are: the source doesn't have them (REFERENCES-1.9). What
+children added to a `fixed` container get: INTERACTION-1.5.
 
 ```yaml case
 name: each click adds the callAction's children after the target's own, an extend of the target shows them, and a reload keeps them
@@ -318,4 +321,156 @@ expectedFailures:
             - 'after step 3 (click): t1 shows'
             - 'after step 4 (drag): t1 shows'
             - 'after step 5 (drag): t1 shows'
+```
+
+```yaml case
+name: rows added to a tabular with none are its rows, and deleting more children than were added removes only those
+doenetML: |
+    <tabular name="t"/><p name="n">$t.numColumns</p>
+    <callAction name="add" target="$t" actionName="addChildren"><label>A</label><row><cell>a</cell><cell>b</cell><cell>c</cell></row></callAction>
+    <callAction name="del" target="$t" actionName="deleteChildren" number="5"><label>D</label></callAction>
+expect: { showsOf: [{ name: n, shows: "0" }] }
+steps:
+    - { do: click, name: del, expect: { showsOf: [{ name: n, shows: "0" }] } }
+    - { do: click, name: add, expect: { showsOf: [{ name: t, shows: "a b c" }, { name: n, shows: "3" }] } }
+    - { do: click, name: add, expect: { showsOf: [{ name: t, shows: "a b c a b c" }, { name: n, shows: "3" }] } }
+    - { do: reload, expect: { showsOf: [{ name: t, shows: "a b c a b c" }, { name: n, shows: "3" }] } }
+    - { do: click, name: del, expect: { showsOf: [{ name: n, shows: "0" }] } }
+```
+
+```yaml case
+principle: REFERENCES-1.9
+name: rows added to an extend of a tabular come after the extend's own, and its source doesn't have them
+doenetML: |
+    <tabular name="t"><row><cell>a</cell></row></tabular><tabular extend="$t" name="t2"><row><cell>b</cell></row></tabular>
+    <callAction name="add" target="$t2" actionName="addChildren"><label>A</label><row><cell>c</cell></row></callAction>
+    <callAction name="del" target="$t2" actionName="deleteChildren" number="1"><label>D</label></callAction>
+expect: { showsOf: [{ name: t, shows: "a" }, { name: t2, shows: "a b" }] }
+steps:
+    - { do: click, name: add, expect: { showsOf: [{ name: t, shows: "a" }, { name: t2, shows: "a b c" }] } }
+    - { do: click, name: del, expect: { showsOf: [{ name: t, shows: "a" }, { name: t2, shows: "a b" }] } }
+```
+
+```yaml case
+name: cells added to a spreadsheet are at the places they say, in its extend too, kept through a reload and deleted
+doenetML: |
+    <spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet><spreadsheet extend="$s" name="s2"/>
+    <callAction name="add" target="$s" actionName="addChildren"><label>A</label><cell rowNum="2" colNum="B">x</cell></callAction>
+    <callAction name="del" target="$s" actionName="deleteChildren" number="1"><label>D</label></callAction>
+expect:
+    renders: { s: { kind: spreadsheet, rows: [["a", ""], ["", ""]] }, s2: { kind: spreadsheet, rows: [["a", ""], ["", ""]] } }
+steps:
+    - { do: click, name: add, expect: { renders: { s: { kind: spreadsheet, rows: [["a", ""], ["", "x"]] }, s2: { kind: spreadsheet, rows: [["a", ""], ["", "x"]] } } } }
+    - { do: reload, expect: { renders: { s: { kind: spreadsheet, rows: [["a", ""], ["", "x"]] }, s2: { kind: spreadsheet, rows: [["a", ""], ["", "x"]] } } } }
+    - { do: click, name: del, expect: { renders: { s: { kind: spreadsheet, rows: [["a", ""], ["", ""]] }, s2: { kind: spreadsheet, rows: [["a", ""], ["", ""]] } } } }
+```
+
+```yaml case
+principle: [spreadsheet.extend, REFERENCES-1.9]
+name: cells added to an extend of a spreadsheet are the extend's own, in an extend of that too, and the source doesn't have them
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="3"><cell>a</cell></spreadsheet><spreadsheet extend="$s" name="s2"/><spreadsheet extend="$s2" name="s3"/>
+    <callAction name="add" target="$s2" actionName="addChildren"><label>A</label><cell rowNum="1" colNum="B">x</cell></callAction>
+    <callAction name="add0" target="$s" actionName="addChildren"><label>B</label><cell rowNum="1" colNum="C">y</cell></callAction>
+    <callAction name="del" target="$s2" actionName="deleteChildren" number="1"><label>D</label></callAction>
+expect:
+    renders: { s: { kind: spreadsheet, rows: [["a", "", ""]] }, s2: { kind: spreadsheet, rows: [["a", "", ""]] }, s3: { kind: spreadsheet, rows: [["a", "", ""]] } }
+steps:
+    - { do: click, name: add, expect: { renders: { s: { kind: spreadsheet, rows: [["a", "", ""]] }, s2: { kind: spreadsheet, rows: [["a", "x", ""]] }, s3: { kind: spreadsheet, rows: [["a", "x", ""]] } } } }
+    - { do: click, name: add0, expect: { renders: { s: { kind: spreadsheet, rows: [["a", "", "y"]] }, s2: { kind: spreadsheet, rows: [["a", "x", "y"]] }, s3: { kind: spreadsheet, rows: [["a", "x", "y"]] } } } }
+    - { do: click, name: del, expect: { renders: { s: { kind: spreadsheet, rows: [["a", "", "y"]] }, s2: { kind: spreadsheet, rows: [["a", "", "y"]] }, s3: { kind: spreadsheet, rows: [["a", "", "y"]] } } } }
+expectedFailures:
+    js:
+        ref: "#5319"
+        reason: "the cells are added to the source"
+        fails:
+            - "after step 1 (click): renders s: rows[1][2]"
+            - "after step 2 (click): renders s: rows[1][2]"
+            - "after step 3 (click): renders s: rows[1][2]"
+            - "after step 3 (click): renders s: rows[1][3]"
+            - "after step 3 (click): renders s2: rows[1][2]"
+            - "after step 3 (click): renders s2: rows[1][3]"
+            - "after step 3 (click): renders s3: rows[1][2]"
+            - "after step 3 (click): renders s3: rows[1][3]"
+    cells:
+        ref: "#5319"
+        reason: "nothing is added"
+        fails:
+            - "after step 1 (click): renders s2: rows[1][2]"
+            - "after step 1 (click): renders s3: rows[1][2]"
+            - "after step 2 (click): renders s2: rows[1][2]"
+            - "after step 2 (click): renders s3: rows[1][2]"
+```
+
+```yaml case
+principle: COPIES-1.1
+name: cells added to a copy of a spreadsheet are the copy's, and its extend shows them; its source doesn't have them
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="2"><cell>a</cell></spreadsheet><spreadsheet copy="$s" name="sc"/><spreadsheet extend="$sc" name="se"/>
+    <callAction name="add" target="$sc" actionName="addChildren"><label>A</label><cell rowNum="1" colNum="B">x</cell></callAction>
+    <callAction name="del" target="$sc" actionName="deleteChildren" number="1"><label>D</label></callAction>
+expect:
+    renders: { s: { kind: spreadsheet, rows: [["a", ""]] }, sc: { kind: spreadsheet, rows: [["a", ""]] }, se: { kind: spreadsheet, rows: [["a", ""]] } }
+steps:
+    - { do: click, name: add, expect: { renders: { s: { kind: spreadsheet, rows: [["a", ""]] }, sc: { kind: spreadsheet, rows: [["a", "x"]] }, se: { kind: spreadsheet, rows: [["a", "x"]] } } } }
+    - { do: click, name: del, expect: { renders: { s: { kind: spreadsheet, rows: [["a", ""]] }, sc: { kind: spreadsheet, rows: [["a", ""]] }, se: { kind: spreadsheet, rows: [["a", ""]] } } } }
+```
+
+```yaml case
+principle: [aside.postpone, DIAGNOSTICS-2.1]
+name: content added to a closed aside with postponeRendering is there to be collected before it is opened, and shown once it is
+doenetML: |
+    <aside name="a" postponeRendering><title>A</title></aside><callAction name="add" target="$a" actionName="addChildren"><label>1</label><p>one</p></callAction>
+    <collect componentType="p" from="$a" name="c" hide/><div name="d">$c.numItems</div>
+expect:
+    showsOf: [{ name: a, shows: "A" }, { name: d, shows: "0" }]
+    diagnostics: [{ level: warning, marks: "postponeRendering" }]
+steps:
+    - { do: click, name: add, expect: { showsOf: [{ name: a, shows: "A" }, { name: d, shows: "1" }] } }
+    - { do: open, name: a, expect: { showsOf: [{ name: a, shows: "A one" }, { name: d, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#3250 (decision of 2026-12-22), #5191"
+        reason: "no warning, and what is inside isn't there until the aside is opened, which won't change"
+        fails:
+            - 'no warning at "postponeRendering"'
+            - "after step 1 (click): d shows"
+    cells:
+        ref: "#5191"
+        reason: "no warning"
+        fails:
+            - 'no warning at "postponeRendering"'
+```
+
+```yaml case
+principle: proof.open
+name: content added to a closed proof is there to be collected before it is opened, and shown once it is
+doenetML: |
+    <proof name="a"><title>A</title></proof><callAction name="add" target="$a" actionName="addChildren"><label>1</label><p>one</p></callAction>
+    <collect componentType="p" from="$a" name="c" hide/><div name="d">$c.numItems</div>
+expect: { showsOf: [{ name: a, shows: "A" }, { name: d, shows: "0" }] }
+steps:
+    - { do: click, name: add, expect: { showsOf: [{ name: a, shows: "A" }, { name: d, shows: "1" }] } }
+    - { do: open, name: a, expect: { showsOf: [{ name: a, shows: "A one" }, { name: d, shows: "1" }] } }
+```
+
+```yaml case
+principle: SAVING-2.1
+name: children added with copyWithState of numbers a button raises hold the values they were added with, through a reload, and more come after them
+doenetML: |
+    <p name="p"><number name="flips">0</number> <number name="heads">0</number></p>
+    <updateValue name="flip" target="$flips" newValue="$flips+1"><label>F</label></updateValue><updateValue name="head" target="$heads" newValue="$heads+1"><label>H</label></updateValue>
+    <graph name="g"/><p name="q"><collect componentType="number" from="$g"/></p><p name="r"><repeat for="$cs" valueName="v">$v.endpoints[2]</repeat></p>
+    <collect componentType="lineSegment" from="$g" name="cs" hide/>
+    <callAction name="rec" target="$g" actionName="addChildren"><label>R</label><number name="n" copyWithState="$flips" hide/><number name="w" copyWithState="$heads" hide/><lineSegment fixed endpoints="($n-1, 0) ($n, $w)"/></callAction>
+expect: { showsOf: [{ name: p, shows: "0 0" }, { name: r, shows: "" }] }
+steps:
+    - { do: click, name: flip, expect: {} }
+    - { do: click, name: head, expect: {} }
+    - { do: click, name: rec, expect: { showsOf: [{ name: r, shows: "(1, 1)" }] } }
+    - { do: click, name: flip, expect: {} }
+    - { do: click, name: rec, expect: { showsOf: [{ name: p, shows: "2 1" }, { name: r, shows: "(1, 1), (2, 1)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "2 1" }, { name: r, shows: "(1, 1), (2, 1)" }] } }
+    - { do: click, name: flip, expect: {} }
+    - { do: click, name: rec, expect: { showsOf: [{ name: r, shows: "(1, 1), (2, 1), (3, 1)" }] } }
 ```

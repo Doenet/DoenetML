@@ -1945,6 +1945,63 @@ steps:
               D: { coords: [3.4430487335085456, 2.744650346010859] }
 ```
 
+```yaml case
+name: a constraint in a list of points holds each as it is dragged, a point written in it too
+doenetML: |
+    <graph><list name="pl" type="point"><constrainToGrid dx="2"/>(1.2,3.7) <point name="A">(4.6,2.1)</point></list></graph>
+    <graph><point name="E1" extend="$pl[1]"/><point name="E2" extend="$pl[2]"/></graph>
+    <p name="p">$pl | $pl.numItems</p>
+expect: { showsOf: [{ name: p, shows: "(2, 4), (4, 2) | 2" }] }
+steps:
+    - { do: drag, name: E1, to: [-3.2, 1.4], expect: { showsOf: [{ name: p, shows: "(-4, 1), (4, 2) | 2" }] } }
+    - { do: drag, name: E2, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(-4, 1), (6, -1) | 2" }] } }
+```
+
+```yaml case
+name: constraintUsed of an entry of a list says whether the list's constraint, or its point's own, applied to it
+doenetML: |
+    <list name="pl" type="point">(1,2) <point>(1.2,3.7)<constrainToGrid/></point></list><list name="pc" type="point">(1.2,2.7) <point>(8.1,4)</point><constrainToGrid/></list>
+    <p name="p">$pl[1].constraintUsed $pl[2].constraintUsed | $pc[1].constraintUsed $pc[2].constraintUsed</p>
+expect: { showsOf: [{ name: p, shows: "false true | true true" }] }
+expectedFailures:
+    cells:
+        ref: "#5309"
+        reason: "a blank for an entry written as text, and false where the list's constraint applied"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a constraint in a list of points reads the graph the list is in, as in a point
+doenetML: |
+    <graph xMin="-10" xMax="10" yMin="-10" yMax="10"><list name="pl" type="point"><constrainToGraph/>(20,3) (1,2)</list><point name="P">(20,3)<constrainToGraph/></point></graph>
+    <graph xMin="0" xMax="100" yMin="0" yMax="1">
+      <list name="pl2" type="point"><attractTo threshold="0.05" relativeToGraphScales><point>(50,0.5)</point></attractTo>(53,0.5) (50,0.6)</list>
+      <point name="Q1">(53,0.5)<attractTo threshold="0.05" relativeToGraphScales><point>(50,0.5)</point></attractTo></point>
+    </graph>
+    <p name="p"><boolean>$pl[1] = $P</boolean> <boolean>$pl[1].x < 20</boolean> $pl[2] | $pl2 $Q1</p>
+expect: { showsOf: [{ name: p, shows: "true true (1, 2) | (50, 0.5), (50, 0.6) (50, 0.5)" }] }
+expectedFailures:
+    cells:
+        ref: "#5314"
+        reason: "an attractTo holding a point, in a list, is an internal error"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-internal at "<list name=\"pl2\" type=\"point\"><attractTo threshold=\"0.05\" relativeToGraphScales><point>(50,0.5)</point></attractTo>(53,0.5) (50,0.6)</list>"'
+```
+
+```yaml case
+name: a point constrained to a list of points is at the nearest of them, and follows it; vectors of one dimension hold none
+doenetML: |
+    <graph><list name="pl" type="point">(1,2) <point name="A">(3,4)</point> (5,6)</list><polygon name="pg" vertices="$pl"/><point name="Q">(3.2,4.1)<constrainTo>$pl</constrainTo></point></graph>
+    <list name="vl" type="vector">(1) (2)</list><graph><point name="P">(3,4)<constrainTo>$vl</constrainTo></point></graph>
+    <p name="p">$Q | $pl | $pg.vertices | $P</p>
+expect: { showsOf: [{ name: p, shows: "(3, 4) | (1, 2), (3, 4), (5, 6) | (1, 2), (3, 4), (5, 6) | (3, 4)" }] }
+steps:
+    - { do: drag, name: pg, part: 2, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(5, 6) | (1, 2), (7, 8), (5, 6) | (1, 2), (7, 8), (5, 6) | (3, 4)" }] } }
+    - { do: drag, name: Q, to: [6.8, 8.3], expect: { showsOf: [{ name: p, shows: "(7, 8) | (1, 2), (7, 8), (5, 6) | (1, 2), (7, 8), (5, 6) | (3, 4)" }] } }
+```
+
 ### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the

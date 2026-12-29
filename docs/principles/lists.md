@@ -783,7 +783,10 @@ LISTS-1.3.
 
 **Status.** Known violations: #4314 (both cores: once one drag of a sorted point passes its
 neighbor, the rest of the drag moves the neighbor), #3178 (the JavaScript core: no warning at an
-input bound to a collected entry that is fixed).
+input bound to a collected entry that is fixed), #5313 (both cores: a change to the tail of an entry
+that is a vector written with its head moves the vector whole, or does nothing), #4856, #4920 and
+#5307 (the cells core: a drag of an entry of a list of vectors does nothing, one given by reference
+has no tail, and one that is a repeat's value has no head, tail or magnitude).
 
 **Cases.**
 
@@ -1319,6 +1322,264 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: a list of points is read as its points by a paragraph, a math in brackets, a list, a repeat, a comparison and maxNumber
+doenetML: |
+    <list name="pl" type="point">(1,2) (3,4) (5,6)</list>
+    <list name="pl2" type="point">$pl (7,8)</list>
+    <list name="same" type="point">(1,2) (3,4) (5,6)</list><list name="shorter" type="point">(1,2) (3,4)</list>
+    <p name="p">$pl | <math>($pl)</math> | $pl[2] $pl[2].x $pl[3].y | $pl[1].coords $pl[1].numDimensions</p>
+    <p name="q"><repeat for="$pl" valueName="v">$v.xs</repeat> | $pl.numItems $pl2.numItems | <boolean>$pl = $same</boolean> <boolean>$pl = $shorter</boolean></p>
+    <p name="m"><list type="point" maxNumber="2">(1,2) (3,4) (5,6)</list></p>
+    <graph><repeat for="$pl" valueName="v" name="r"><point name="P">($v.x+10, $v.y)</point></repeat></graph>
+expect:
+    showsOf:
+        - { name: pl2, shows: "(1, 2), (3, 4), (5, 6), (7, 8)" }
+        - { name: p, shows: "(1, 2), (3, 4), (5, 6) | ( ( 1, 2 ), ( 3, 4 ), ( 5, 6 ) ) | (3, 4) 3 6 | (1, 2) 2" }
+        - { name: q, shows: "1, 2, 3, 4, 5, 6 | 3 4 | true false" }
+        - { name: m, shows: "(1, 2), (3, 4)" }
+    renders: { "r[1].P": { coords: [11, 2] }, "r[3].P": { coords: [15, 6] } }
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a list of points in a graph is drawn as its points, a reference to it and an extend draw them again, and a drag of an entry in any moves it in all, kept through a reload
+doenetML: |
+    <graph name="g"><list name="pl" type="point">(1,2) (3,4) (5,6)</list></graph>
+    <graph name="g2">$pl</graph><graph name="g3"><list name="pl3" extend="$pl"/></graph><graph name="g4">$pl[2]</graph>
+    <p name="p">$pl | $pl3 | $pl[2].x</p>
+expect:
+    shows: "[graph: point, point, point] [graph: point, point, point] [graph: point, point, point] [graph: point] (1, 2), (3, 4), (5, 6) | (1, 2), (3, 4), (5, 6) | 3"
+steps:
+    - { do: drag, name: "pl[1]", to: [-1, -2], expect: { showsOf: [{ name: p, shows: "(-1, -2), (3, 4), (5, 6) | (-1, -2), (3, 4), (5, 6) | 3" }] } }
+    - { do: drag, name: "pl3[2]", to: [7, 8], expect: { showsOf: [{ name: p, shows: "(-1, -2), (7, 8), (5, 6) | (-1, -2), (7, 8), (5, 6) | 7" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(-1, -2), (7, 8), (5, 6) | (-1, -2), (7, 8), (5, 6) | 7" }] } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the case runner can't name an entry of a list on this core"
+        fails:
+            - 'after step 1 (drag): Error: "pl[1]" does not resolve: notFound'
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a point extending an entry of a list of points, or in a list of them, is dragged as what the entry comes from, a piece, a point or a reference, kept through a reload
+doenetML: |
+    <point name="P">(9,10)</point>
+    <graph name="g"><list name="pl" type="point"><point name="A">(1,2)</point>(3,4) $P</list></graph>
+    <graph><point name="E1" extend="$pl[1]"/><point name="E2" extend="$pl[2]"/><point name="E3" extend="$pl[3]"/></graph>
+    <p name="p">$pl | $A | $P</p><mathInput name="mi" bindValueTo="$pl[2]"/>
+expect:
+    renders: { E1: { coords: [1, 2] }, E2: { coords: [3, 4] }, E3: { coords: [9, 10] } }
+    showsOf: [{ name: p, shows: "(1, 2), (3, 4), (9, 10) | (1, 2) | (9, 10)" }, { name: mi, shows: "[(3,4)]" }]
+steps:
+    - { do: drag, name: E1, to: [-1, -2], expect: { showsOf: [{ name: p, shows: "(-1, -2), (3, 4), (9, 10) | (-1, -2) | (9, 10)" }] } }
+    - { do: drag, name: E2, to: [-3, -4], expect: { showsOf: [{ name: p, shows: "(-1, -2), (-3, -4), (9, 10) | (-1, -2) | (9, 10)" }, { name: mi, shows: "[(-3,-4)]" }] } }
+    - { do: drag, name: E3, to: [-9, -10], expect: { showsOf: [{ name: p, shows: "(-1, -2), (-3, -4), (-9, -10) | (-1, -2) | (-9, -10)" }] } }
+    - { do: typeMath, name: mi, value: "(7,8)", expect: { renders: { E2: { coords: [7, 8] } }, showsOf: [{ name: p, shows: "(-1, -2), (7, 8), (-9, -10) | (-1, -2) | (-9, -10)" }] } }
+    - { do: reload, expect: { renders: { E2: { coords: [7, 8] } }, showsOf: [{ name: p, shows: "(-1, -2), (7, 8), (-9, -10) | (-1, -2) | (-9, -10)" }] } }
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a list of vectors in a graph is drawn as its vectors, and a drag of an entry's head, tail or whole moves it, kept through a reload
+doenetML: |
+    <graph name="g"><list name="vl" type="vector">(1,2) (3,4) <vector name="v" tail="(1,1)" head="(4,5)"/></list></graph><graph name="g2">$vl</graph>
+    <p name="p">$vl</p><p name="t">$vl[1].tail $vl[2].tail $vl[3].tail</p><p name="h">$vl[1].head $vl[2].head $vl[3].head</p><p name="q">$v.tail $v.head</p>
+expect:
+    shows: "[graph: vector, vector, vector] [graph: vector, vector, vector] (1, 2), (3, 4), (3, 4) (0, 0) (0, 0) (1, 1) (1, 2) (3, 4) (4, 5) (1, 1) (4, 5)"
+steps:
+    - { do: drag, name: "vl[3]", part: tail, to: [2, 3], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (2, 2)" }, { name: q, shows: "(2, 3) (4, 5)" }] } }
+    - { do: drag, name: "vl[1]", to: [7, 7], expect: { showsOf: [{ name: p, shows: "(7, 7), (3, 4), (2, 2)" }] } }
+    - { do: drag, name: "vl[2]", part: whole, to: [[1, 1], [4, 5]], expect: { showsOf: [{ name: p, shows: "(7, 7), (3, 4), (2, 2)" }, { name: t, shows: "(0, 0) (1, 1) (2, 3)" }, { name: h, shows: "(7, 7) (4, 5) (4, 5)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(7, 7), (3, 4), (2, 2)" }, { name: t, shows: "(0, 0) (1, 1) (2, 3)" }, { name: q, shows: "(2, 3) (4, 5)" }] } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the case runner can't name an entry of a list on this core"
+        fails:
+            - 'after step 1 (drag): Error: "vl[3]" does not resolve: notFound'
+    cells:
+        ref: "#4856"
+        reason: "a drag of an entry written as text does nothing"
+        fails:
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
+            - "after step 3 (drag): t shows"
+            - "after step 3 (drag): h shows"
+            - "after step 4 (reload): p shows"
+            - "after step 4 (reload): t shows"
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a vector extending an entry of a list of vectors has its tail, and a drag of it, whole or by an end, moves the entry and what it comes from, kept through a reload
+doenetML: |
+    <vector name="v" tail="(2,1)" head="(3,3)"/>
+    <graph><list name="vl" type="vector">(1,2) <vector tail="(1,1)" head="(3,3)"/> $v</list></graph>
+    <graph><vector name="w1" extend="$vl[1]"/><vector name="w2" extend="$vl[2]"/><vector name="w3" extend="$vl[3]"/></graph>
+    <p name="t">$vl[1].tail, $vl[2].tail, $vl[3].tail</p><p name="h">$vl[1].head, $vl[2].head, $vl[3].head</p><p name="q">$v.tail $v.head</p>
+expect:
+    renders: { w1: { tail: [0, 0], head: [1, 2] }, w2: { tail: [1, 1], head: [3, 3] }, w3: { tail: [2, 1], head: [3, 3] } }
+    showsOf: [{ name: t, shows: "(0, 0), (1, 1), (2, 1)" }, { name: h, shows: "(1, 2), (3, 3), (3, 3)" }]
+steps:
+    - do: drag
+      name: w1
+      part: whole
+      to: [[0, -1], [1, 1]]
+      expect: { showsOf: [{ name: t, shows: "(0, -1), (1, 1), (2, 1)" }, { name: h, shows: "(1, 1), (3, 3), (3, 3)" }] }
+    - do: drag
+      name: w2
+      part: tail
+      to: [0, 0]
+      expect: { showsOf: [{ name: t, shows: "(0, -1), (0, 0), (2, 1)" }, { name: h, shows: "(1, 1), (3, 3), (3, 3)" }] }
+    - do: drag
+      name: w3
+      part: head
+      to: [5, 5]
+      expect: { showsOf: [{ name: h, shows: "(1, 1), (3, 3), (5, 5)" }, { name: q, shows: "(2, 1) (5, 5)" }] }
+    - do: reload
+      expect: { renders: { w1: { tail: [0, -1], head: [1, 1] } }, showsOf: [{ name: t, shows: "(0, -1), (0, 0), (2, 1)" }, { name: h, shows: "(1, 1), (3, 3), (5, 5)" }, { name: q, shows: "(2, 1) (5, 5)" }] }
+expectedFailures:
+    cells:
+        ref: "#4856, #4920"
+        reason: "an entry given by reference has no tail, and a drag of one, or of an entry written as text, does nothing"
+        fails:
+            - "after the load: t shows"
+            - "after the load: h shows"
+            - "after the load: renders w3: tail"
+            - "after the load: renders w3: head"
+            - "after step 1 (drag): t shows"
+            - "after step 1 (drag): h shows"
+            - "after step 2 (drag): t shows"
+            - "after step 2 (drag): h shows"
+            - "after step 3 (drag): h shows"
+            - "after step 3 (drag): q shows"
+            - "after step 4 (reload): t shows"
+            - "after step 4 (reload): h shows"
+            - "after step 4 (reload): q shows"
+            - "after step 4 (reload): renders w1: tail"
+            - "after step 4 (reload): renders w1: head"
+```
+
+```yaml case
+principle: vector.properties
+name: an entry of a list of vectors has a vector's displacement, magnitude, head and tail, by index and as a repeat's value
+doenetML: |
+    <list name="vl" type="vector">(3,4) <vector tail="(1,1)" head="(4,5)"/> (a,b)</list>
+    <p name="p">$vl[2].displacement $vl[1].magnitude $vl[2].magnitude $vl[2].head $vl[2].head[2] $vl[2].tail[2]</p>
+    <p name="q"><repeat for="$vl" valueName="w">$w.displacement</repeat> | <repeat for="$vl" valueName="w">$w.magnitude</repeat> | <repeat for="$vl" valueName="w">$w.tail</repeat> | <repeat for="$vl" valueName="w">$w.head[1]</repeat></p>
+expect:
+    showsOf:
+        - { name: p, shows: "(3, 4) 5 5 (4, 5) 5 1" }
+        - { name: q, shows: "(3, 4), (3, 4), (a, b) | 5, 5, \\sqrt{a^{2} + b^{2}} | (0, 0), (1, 1), (0, 0) | 3, 4, a" }
+expectedFailures:
+    cells:
+        ref: "#5307"
+        reason: "an entry written as text has no magnitude, and a repeat's value has no head, tail or magnitude"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+```
+
+```yaml case
+principle: [vector.change, vector.properties]
+name: a change to the head, the tail or the magnitude of an entry of a list of vectors written as text goes to the entry as to a vector
+doenetML: |
+    <list name="vl" type="vector">(3,4) (1,1)</list><p name="q">$vl[1].tail $vl[1].head | $vl[2].tail $vl[2].head</p>
+    <p><mathInput name="hx" bindValueTo="$vl[1].head[1]"/><mathInput name="ty" bindValueTo="$vl[1].tail[2]"/><mathInput name="mg" bindValueTo="$vl[1].magnitude"/><mathInput name="d" bindValueTo="$vl[2].displacement"/></p>
+expect: { showsOf: [{ name: q, shows: "(0, 0) (3, 4) | (0, 0) (1, 1)" }] }
+steps:
+    - { do: typeMath, name: d, value: "(7,8)", expect: { showsOf: [{ name: q, shows: "(0, 0) (3, 4) | (0, 0) (7, 8)" }] } }
+    - { do: typeMath, name: hx, value: "9", expect: { showsOf: [{ name: q, shows: "(0, 0) (9, 4) | (0, 0) (7, 8)" }] } }
+    - { do: typeMath, name: hx, value: "3", expect: { showsOf: [{ name: q, shows: "(0, 0) (3, 4) | (0, 0) (7, 8)" }] } }
+    - { do: typeMath, name: ty, value: "7", expect: { showsOf: [{ name: q, shows: "(0, 7) (3, 11) | (0, 0) (7, 8)" }] } }
+    - { do: typeMath, name: mg, value: "10", expect: { showsOf: [{ name: q, shows: "(0, 7) (6, 15) | (0, 0) (7, 8)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5313"
+        reason: "only a change to the displacement is taken"
+        fails:
+            - "after step 2 (typeMath): q shows"
+            - "after step 4 (typeMath): q shows"
+            - "after step 5 (typeMath): q shows"
+```
+
+```yaml case
+principle: [vector.change, LISTS-1.4]
+name: a change to the head, tail or displacement of an entry that is a vector changes the vector as a change to its own does
+doenetML: |
+    <vector name="w" tail="(1,1)" head="(4,5)"/><list name="vl" type="vector">(3,4) <vector name="v" tail="(1,1)" head="(4,5)"/></list><p name="q">$w.tail $w.head | $v.tail $v.head</p>
+    <p><mathInput name="wh" bindValueTo="$w.head"/><mathInput name="vh" bindValueTo="$vl[2].head"/><mathInput name="wd" bindValueTo="$w.displacement"/><mathInput name="vd" bindValueTo="$vl[2].displacement"/><mathInput name="wt" bindValueTo="$w.tail"/><mathInput name="vt" bindValueTo="$vl[2].tail"/></p>
+expect: { showsOf: [{ name: q, shows: "(1, 1) (4, 5) | (1, 1) (4, 5)" }] }
+steps:
+    - { do: typeMath, name: wh, value: "(4,8)", expect: { showsOf: [{ name: q, shows: "(1, 1) (4, 8) | (1, 1) (4, 5)" }] } }
+    - { do: typeMath, name: vh, value: "(4,8)", expect: { showsOf: [{ name: q, shows: "(1, 1) (4, 8) | (1, 1) (4, 8)" }] } }
+    - { do: typeMath, name: wd, value: "(5,5)", expect: { showsOf: [{ name: q, shows: "(1, 1) (6, 6) | (1, 1) (4, 8)" }] } }
+    - { do: typeMath, name: vd, value: "(5,5)", expect: { showsOf: [{ name: q, shows: "(1, 1) (6, 6) | (1, 1) (6, 6)" }] } }
+    - { do: typeMath, name: wt, value: "(3,3)", expect: { showsOf: [{ name: q, shows: "(3, 3) (6, 6) | (1, 1) (6, 6)" }] } }
+    - { do: typeMath, name: vt, value: "(3,3)", expect: { showsOf: [{ name: q, shows: "(3, 3) (6, 6) | (3, 3) (6, 6)" }] } }
+expectedFailures:
+    js:
+        ref: "#5313"
+        reason: "a change to the tail moves the vector whole"
+        fails:
+            - "after step 6 (typeMath): q shows"
+    cells:
+        ref: "#5313"
+        reason: "only a change to the displacement is taken"
+        fails:
+            - "after step 2 (typeMath): q shows"
+            - "after step 3 (typeMath): q shows"
+            - "after step 6 (typeMath): q shows"
+```
+
+```yaml case
+principle: COPIES-1.1
+name: a change to an entry of a list of vectors made from another list's goes to that list's entry; one of a copy stays with the copy
+doenetML: |
+    <list name="vl" type="vector">(1,2) <vector tail="(1,1)" head="(4,5)"/></list>
+    <list name="w" type="vector">$vl (5,6)</list><list name="c" copy="$vl"/>
+    <p name="p">$vl | $w | $c</p><p name="t">$vl[2].tail $vl[2].head | $w[2].tail $w[2].head | $c[2].tail $c[2].head</p>
+    <p><mathInput name="i1" bindValueTo="$w[1]"/><mathInput name="i2" bindValueTo="$w[2].head"/><mathInput name="i3" bindValueTo="$c[1].head[1]"/><mathInput name="i4" bindValueTo="$c[2].magnitude"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 2), (3, 4) | (1, 2), (3, 4), (5, 6) | (1, 2), (3, 4)" }
+        - { name: t, shows: "(1, 1) (4, 5) | (1, 1) (4, 5) | (1, 1) (4, 5)" }
+steps:
+    - { do: typeMath, name: i1, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (3, 4) | (7, 8), (3, 4), (5, 6) | (1, 2), (3, 4)" }] } }
+    - { do: typeMath, name: i2, value: "(7,8)", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (1, 2), (3, 4)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8) | (1, 1) (4, 5)" }] } }
+    - { do: typeMath, name: i3, value: "9", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (9, 2), (3, 4)" }] } }
+    - { do: typeMath, name: i4, value: "10", expect: { showsOf: [{ name: p, shows: "(7, 8), (6, 7) | (7, 8), (6, 7), (5, 6) | (9, 2), (6, 8)" }, { name: t, shows: "(1, 1) (7, 8) | (1, 1) (7, 8) | (1, 1) (7, 9)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4920, #5313"
+        reason: "an entry given by reference has no tail, and takes no change to its head, nor does a copy's entry"
+        fails:
+            - "after the load: t shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): t shows"
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (typeMath): p shows"
+            - "after step 4 (typeMath): t shows"
+```
+
+```yaml case
+principle: vector.change
+name: an entry of a list of vectors is drawn from its new tail when an input changes it
+doenetML: <graph><list name="vl" type="vector">(1,2)</list></graph><graph><vector name="X" extend="$vl[1]"/></graph><mathInput name="t" bindValueTo="$vl[1].tail"/>
+expect: { renders: { X: { tail: [0, 0], head: [1, 2] } } }
+steps: [{ do: typeMath, name: t, value: "(2,2)", expect: { renders: { X: { tail: [2, 2], head: [3, 4] } } } }]
+expectedFailures:
+    cells:
+        ref: "#5313"
+        reason: "a change to the tail does nothing"
+        fails:
+            - "after step 1 (typeMath): renders X: tail"
+            - "after step 1 (typeMath): renders X: head"
 ```
 
 ### LISTS-2.2: how a list is built never shows
@@ -3171,6 +3432,33 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$g2.P"'
             - 'after the load: unexpected error cells-unknown-prop at "$g3.P"'
             - 'after the load: unexpected error cells-path-too-deep at "$g3.P.x"'
+```
+
+```yaml case
+name: numDimensions after a list of points or vectors names nothing, an error; after an index it is the entry's
+doenetML: |
+    <list name="pl" type="point">(1,2) (3,4)</list><list name="ml" type="point">(1,2) (3,4,5)</list><list name="vl" type="vector">(1,2)</list>
+    <p name="p">$pl.numDimensions; $vl.numDimensions; $ml[1].numDimensions; $ml[2].numDimensions; $vl[1].numDimensions</p>
+    <p name="q"><repeat for="$ml" valueName="v">$v.numDimensions</repeat></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧; ⟦⟧; 2; 3; 2" }, { name: q, shows: "2, 3" }]
+    diagnostics:
+        - { level: error, marks: "$pl.numDimensions", quotes: ["$pl[1].numDimensions"] }
+        - { level: error, marks: "$vl.numDimensions", quotes: ["$vl[1].numDimensions"] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "no error box"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5139"
+        reason: "the error suggests no index"
+        fails:
+            - 'no error at "$pl.numDimensions"'
+            - 'no error at "$vl.numDimensions"'
+            - 'unexpected error doenet-e0106 at "$pl.numDimensions"'
+            - 'unexpected error doenet-e0106 at "$vl.numDimensions"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -7460,8 +7748,9 @@ name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always
   `<list>` is left out, with a warning suggesting `<ul>` or `<ol>`. A list shown as bullets is a
   repeat in a `<ul>`.
 - **Hints:** an info when a math list's pieces are runs of letters, which a math reads as products
-  (`red` is `r e d`), suggesting `type="text"`; and one for a math list of tuples in a `<graph>`,
-  which draws nothing, suggesting `type="point"`. Where a list sits never changes its type.
+  (`red` is `r e d`; the name of a Greek letter or a function isn't one), suggesting `type="text"`;
+  and one for a math list of tuples in a `<graph>`, which draws no points, suggesting
+  `type="point"`. Where a list sits never changes its type.
 - **A text entry holding a comma** is still one entry, but shown among the list's commas it reads as
   several: an info, naming the entry. It is at the list that shows it, naming its tag as written (a
   `<list>`, a `<sort>`), and at the outer list for a list written as another's item. A list a
@@ -7497,7 +7786,10 @@ so authors had no tag for a list of components.
 
 **Status.** Known violations: #4653 (the cells core gives no info for a text entry holding a
 comma in a module copy's list, or one only the run knows), #4659 (the JavaScript core gives no info for a list hidden with `hide` until it is shown),
-#4622 (the JavaScript core's info names a `<textList>` `<list>`).
+#4622 (the JavaScript core's info names a `<textList>` `<list>`), #5317 (the cells core gives the hint
+for words for the name of a Greek letter or a function), #5316 and #5320 (the cells core: a list of
+objects written in a sort by a property loses an item, and an entry of a list of objects or content
+is refused in another list).
 
 **Cases.**
 
@@ -7943,6 +8235,201 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s2\" sortByProp=\"text\">$ec</sort>"'
+```
+
+```yaml case
+principle: [LISTS-1.3, LISTS-2.3]
+name: with no type, objects of one tag are a list of them, whatever separates them, indexed, counted and shown with commas
+doenetML: |
+    <p name="p"><list name="l"><atom symbol="H"/>, <atom symbol="He"/>,
+      <atom symbol="O"/></list></p>
+    <p name="q">$l[2].name $l.numItems $l[3]</p>
+    <graph><list name="k"><line through="(0,0) (1,1)"/><line through="(0,1) (1,3)"/></list></graph><p name="r">$k.numItems $k[2].slope</p>
+    <p name="s"><list hide name="h"><atom symbol="C"/></list>$h.hide</p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\text{H}, \\text{He}, \\text{O}" }
+        - { name: q, shows: "Helium 3 \\text{O}" }
+        - { name: r, shows: "2 2" }
+        - { name: s, shows: "true" }
+```
+
+```yaml case
+principle: LISTS-2.3
+name: with no type, a list of content shows its items one after another, and an index reads an item's properties
+doenetML: |
+    <list name="l"><p name="a">one</p><p>two</p></list>
+    <p name="p">$l.numItems $l[2].text $l.a.text</p>
+expect: { shows: "one two 2 two one" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a list of objects written or referenced in another is joined into it, and a sort by a property and a shuffle read its items
+doenetML: |
+    <p name="p"><list name="l"><atom symbol="H"/><list><atom symbol="He"/><atom symbol="C"/></list></list> $l.numItems $l[3].name</p>
+    <p name="q"><list name="m">$l <atom symbol="N"/></list> $m.numItems</p>
+    <p name="r"><sort sortByProp="atomicNumber">$l <atom symbol="N"/></sort></p>
+    <p name="s"><shuffle name="sh">$l</shuffle></p><p name="t">$sh.numItems</p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\text{H}, \\text{He}, \\text{C} 3 Carbon" }
+        - { name: q, shows: "\\text{H}, \\text{He}, \\text{C}, \\text{N} 4" }
+        - { name: r, shows: "\\text{H}, \\text{He}, \\text{C}, \\text{N}" }
+        - { name: t, shows: "3" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a list of paragraphs in a sort by their text is its paragraphs, sorted
+doenetML: <list name="c"><p>two</p><p>one</p></list><div name="d"><sort name="so" sortByProp="text">$c</sort></div><p name="u">$so[1].text $so.numItems</p>
+expect: { showsOf: [{ name: d, shows: "one two" }, { name: u, shows: "one 2" }] }
+```
+
+```yaml case
+principle: [LISTS-2.5, TYPES-2.1]
+name: an item a sort, a collect, a select or a repeat gives by an index has its tag's type, so a list of such items is a list of that tag
+doenetML: |
+    <sort name="so" sortByProp="atomicNumber"><atom symbol="O"/><atom symbol="N"/></sort><group name="g"><atom symbol="F"/><atom symbol="Ne"/></group><collect name="co" componentType="atom" from="$g"/>
+    <select name="sel" numToSelect="2"><option><atom symbol="B"/></option><option><atom symbol="B"/></option></select>
+    <repeatForSequence name="r" length="2" valueName="v"><atom name="A" atomicNumber="$v"/><number name="k">$v</number></repeatForSequence>
+    <repeat name="r3" for="(1,2) (3,4)" valueName="v"><point name="P">$v</point></repeat>
+    <p name="p"><list>$so[1]</list> | <list>$co[2] $co[1]</list> | <list>$sel[1] $sel[2]</list> | <list>$r[2].A $r[1].A</list> | <list>$r[1].k $r[2].k</list></p>
+    <graph name="gr"><list name="l9">$r3[2].P $r3[1].P</list></graph><p name="q">$l9.numItems $l9[1].x</p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\text{N} | \\text{Ne}, \\text{F} | \\text{B}, \\text{B} | \\text{He}, \\text{H} | 1, 2" }
+        - { name: q, shows: "2 3" }
+```
+
+```yaml case
+principle: [LISTS-2.5, TYPES-2.1]
+name: an item of a list of objects or content by an index has its tag's type, in another list and in an extend
+doenetML: |
+    <list name="a"><atom symbol="H"/><atom symbol="C"/></list><list name="c"><p>one</p><p>two</p></list>
+    <p name="p"><list name="l1">$a[2] $a[1]</list> $l1.numItems $l1[1].name</p><p name="q"><list name="l2" extend="$a[2]"/> $l2.numItems $l2[1].name</p>
+    <list name="l8">$c[2] $c[1]</list><p name="t">$l8.numItems $l8[1].text</p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\text{C}, \\text{H} 2 Carbon" }
+        - { name: q, shows: "\\text{C} 1 Carbon" }
+        - { name: t, shows: "2 two" }
+expectedFailures:
+    cells:
+        ref: "#5320"
+        reason: "an entry of a list of objects or content is refused in another list"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: t shows"
+            - 'unexpected error cells-no-default-prop at "<list name=\"l1\">$a[2] $a[1]</list>"'
+            - 'unexpected error cells-no-default-prop at "<list name=\"l2\" extend=\"$a[2]\"/>"'
+            - 'unexpected error cells-no-default-prop at "<list name=\"l8\">$c[2] $c[1]</list>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a list written in a sort of objects by a property is its items, sorted with those beside it
+doenetML: <p name="r"><sort sortByProp="atomicNumber"><list><atom symbol="C"/><atom symbol="H"/></list> <atom symbol="He"/></sort></p>
+expect: { showsOf: [{ name: r, shows: "\\text{H}, \\text{He}, \\text{C}" }] }
+expectedFailures:
+    cells:
+        ref: "#5316"
+        reason: "not sorted, and an item is lost"
+        fails:
+            - "after the load: r shows"
+```
+
+```yaml case
+principle: LISTS-2.5
+name: an item another list gives by an index has its tag's type, so text beside it is an error, and a sort of such objects has nothing to compare
+doenetML: |
+    <list name="a"><atom symbol="H"/><atom symbol="C"/></list>
+    <p name="p"><list>$a[2] 5</list></p><p name="q"><sort>$a[2] $a[1]</sort></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: "<list>$a[2] 5</list>" }
+        - { level: error, marks: "<sort>$a[2] $a[1]</sort>" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: with no type, an object beside a math, a text, a list of maths or another object, and content beside a math, are an error at the list
+doenetML: |
+    <p name="a"><list><atom symbol="H"/><math>x</math></list></p><p name="b"><list><atom symbol="H"/> He</list></p>
+    <p name="c"><list><atom symbol="H"/><list>1 2</list></list></p><p name="d"><list><line/><circle/></list></p>
+    <div name="e"><list><p>a</p><math>x</math></list></div>
+expect:
+    shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<list><atom symbol="H"/><math>x</math></list>' }
+        - { level: error, marks: '<list><atom symbol="H"/> He</list>' }
+        - { level: error, marks: '<list><atom symbol="H"/><list>1 2</list></list>' }
+        - { level: error, marks: "<list><line/><circle/></list>" }
+        - { level: error, marks: "<list><p>a</p><math>x</math></list>" }
+```
+
+```yaml case
+name: a list of objects is gone over by a repeat, added to by an extend and copied
+doenetML: |
+    <list name="l"><atom symbol="H"/><atom symbol="C"/></list>
+    <p name="p"><repeat for="$l" valueName="v">$v.name</repeat></p>
+    <p name="q"><list extend="$l" name="l2"><atom symbol="O"/></list> $l2.numItems $l2[3].name</p>
+    <p name="r"><list copy="$l" name="l3"/> $l3.numItems | $l.numItems</p>
+expect:
+    showsOf:
+        - { name: p, shows: "Hydrogen, Carbon" }
+        - { name: q, shows: "\\text{H}, \\text{C}, \\text{O} 3 Oxygen" }
+        - { name: r, shows: "\\text{H}, \\text{C} 2 | 2" }
+```
+
+```yaml case
+principle: LISTS-2.3
+name: a property after a list of objects is the list's own, so an item's is an error that suggests an index
+doenetML: <list name="l"><atom symbol="H" name="h"/><atom symbol="He"/></list><p name="p">$l.atomicNumber</p><p name="q">$l[2].atomicNumber $l.h.name</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "2 Hydrogen" }]
+    diagnostics: [{ level: error, marks: "$l.atomicNumber", quotes: ["$l[1].atomicNumber"] }]
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "no error box"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5139"
+        reason: "the error suggests no index"
+        fails:
+            - 'no error at "$l.atomicNumber"'
+            - 'unexpected error doenet-e0106 at "$l.atomicNumber"'
+```
+
+```yaml case
+principle: TYPES-2.1
+name: words in a math list are hinted at only where they are read as products, and so is a math list of tuples in a graph, as it draws no points
+doenetML: |
+    <boolean name="b">false</boolean>
+    <p><list>x, y, z</list> <list>pi, alpha</list> <list>red, x+1</list> <list type="text">red, green</list> <list type="math">red, green</list> <list splitSymbols="false">red, green</list> <list>(1,2) (3,4)</list></p>
+    <graph name="g"><list>(1,2) (3,4)</list></graph><graph name="h"><list type="point">(1,2) (3,4)</list></graph>
+expect:
+    shows: "false x, y, z \\pi, \\alpha r e d, x + 1 red, green r e d, g r e e n \\operatorname{red}, \\operatorname{green} (1, 2), (3, 4) [graph] [graph: point, point]"
+    diagnostics: [{ level: info, marks: "<list>(1,2) (3,4)</list>", quotes: ['type="point"'] }]
+expectedFailures:
+    cells:
+        ref: "#5317"
+        reason: "the hint for the name of a Greek letter"
+        fails:
+            - 'unexpected info doenet-i0062 at "<list>pi, alpha</list>"'
+```
+
+```yaml case
+principle: TYPES-2.1
+name: with no type, a list holding a property of a point or a polygon, or the value of a function, has that type, with no diagnostic
+doenetML: |
+    <setup><function name="f">x^2</function></setup><graph><point name="P">(1,2)</point><polygon name="pg" vertices="(0,0) (3,0) (0,1)"/></graph>
+    <p name="p"><list>$P.xs 5</list> | <list>$$f(2) 3</list> | <list name="l">$pg.vertices</list> $l[2].x | <list><math>x</math><number>2</number></list></p>
+expect: { showsOf: [{ name: p, shows: "1, 2, 5 | 4, 3 | (0, 0), (3, 0), (0, 1) 3 | x, 2" }] }
 ```
 
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
@@ -10248,6 +10735,21 @@ expectedFailures:
             - 'after the load: r shows'
 ```
 
+```yaml case
+name: a type of numbers beside an atom is an error; one of texts holds its name
+doenetML: <p name="p"><list type="number"><atom symbol="H"/></list></p><p name="q"><list type="text"><atom symbol="H"/></list></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "Hydrogen" }]
+    diagnostics: [{ level: error, marks: '<list type="number"><atom symbol="H"/></list>' }]
+expectedFailures:
+    cells:
+        ref: "#4970"
+        reason: "an atom in a list of texts is refused"
+        fails:
+            - "after the load: q shows"
+            - 'unexpected error doenet-e0076 at "<list type=\"text\"><atom symbol=\"H\"/></list>"'
+```
+
 ### LISTS-2.9: a list in brackets is its items written there
 
 **Rule.** In a math, `($l)` is a tuple of the list's items, `[$l]` an array, `{$l}` a set and
@@ -11631,7 +12133,11 @@ a component, so it has no label of its own (PROPERTIES-1.1).
 **Related.** LISTS-1.5, LISTS-2.6, LISTS-2.7, PROPERTIES-1.1.
 
 **Status.** Known violations: #3844 (the cells core: a tag made from an entry isn't fixed as the
-entry's source is), #3949 (the JavaScript core: no info where an entry may not be there).
+entry's source is), #3949 (the JavaScript core: no info where an entry may not be there), #5312
+(both cores: a label typed through an extend of an entry doesn't reach the entry's point), #5308,
+#5310 and
+#5311 (the cells core: an entry written as text has another entry's settings, a copy of an entry
+stays linked to the list, and an attribute on an extend of an entry is refused).
 
 **Cases.**
 
@@ -12153,6 +12659,271 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$dd\""'
 ```
+
+```yaml case
+principle: [INHERITANCE-1.1, INHERITANCE-1.2]
+name: an entry of a list of points or vectors in a graph is held by fixed or fixLocation on the list, and by fixed or draggable on what it comes from
+doenetML: |
+    <graph>
+      <list name="a" type="point" fixed>(1,2) (3,4)</list><list name="b" type="point" fixLocation>(1,3) <point name="B">(3,5)</point></list>
+      <list name="c" type="point"><point draggable="false">(1,4)</point> <point fixed>(3,6)</point> (5,7)</list>
+      <list name="d" type="vector" fixLocation>(1,2) <vector name="D" tail="(1,1)" head="(2,3)"/></list>
+      <polygon name="pg" vertices="$b"/>
+    </graph>
+    <p name="p">$a | $b | $c</p><p name="q">$d | $D.tail $D.head</p>
+expect:
+    renders: { "a[1]": { movable: false }, "b[1]": { movable: false }, "c[1]": { movable: false }, "c[2]": { movable: false }, "c[3]": { movable: true }, "d[1]": { movable: false } }
+steps:
+    - { do: drag, name: "a[2]", to: [7, 8], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4) | (1, 3), (3, 5) | (1, 4), (3, 6), (5, 7)" }] } }
+    - { do: drag, name: "b[1]", to: [7, 8], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4) | (1, 3), (3, 5) | (1, 4), (3, 6), (5, 7)" }] } }
+    - { do: drag, name: "b[2]", to: [7, 8], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4) | (1, 3), (3, 5) | (1, 4), (3, 6), (5, 7)" }] } }
+    - { do: drag, name: "c[1]", to: [7, 8], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4) | (1, 3), (3, 5) | (1, 4), (3, 6), (5, 7)" }] } }
+    - { do: drag, name: "c[3]", to: [7, 8], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4) | (1, 3), (3, 5) | (1, 4), (3, 6), (7, 8)" }] } }
+    - { do: drag, name: "d[1]", to: [7, 8], expect: { showsOf: [{ name: q, shows: "(1, 2), (1, 2) | (1, 1) (2, 3)" }] } }
+    - { do: drag, name: "d[2]", part: tail, to: [7, 8], expect: { showsOf: [{ name: q, shows: "(1, 2), (1, 2) | (1, 1) (2, 3)" }] } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the case runner can't name an entry of a list on this core"
+        fails:
+            - "after the load: renders a[1]"
+            - "after the load: renders b[1]"
+            - "after the load: renders c[1]"
+            - "after the load: renders c[2]"
+            - "after the load: renders c[3]"
+            - "after the load: renders d[1]"
+            - 'after step 1 (drag): Error: "a[2]" does not resolve: notFound'
+    cells:
+        ref: "#5308"
+        reason: "an entry written as text in a list that is fixed is sent as draggable, though a drag of it is refused"
+        fails:
+            - "after the load: renders a[1]: movable"
+            - "after the load: renders b[1]: movable"
+```
+
+```yaml case
+principle: [INHERITANCE-1.1, INHERITANCE-1.3]
+name: a point or a vector extending an entry of a list has its label, draggable, headDraggable and fixed, and an extend or a copy of it has them
+doenetML: |
+    <list name="pl" type="point"><point><label>P</label>(5,6)</point> <point fixed>(1,2)</point> <point draggable="false">(3,4)</point> (7,8)</list>
+    <list name="vl" type="vector"><vector headDraggable="false"><label>u</label>(1,2)</vector> <vector draggable="false" headDraggable>(3,4)</vector></list>
+    <graph><point name="A1" extend="$pl[1]"/><point name="A2" extend="$pl[2]"/><point name="A3" extend="$pl[3]"/><point name="A4" extend="$pl[4]"/><vector name="V1" extend="$vl[1]"/><vector name="V2" extend="$vl[2]"/></graph>
+    <graph><vector name="W1" extend="$V1"/><vector name="W2" extend="$V2"/><vector name="W3" copy="$V1"/><point name="B1" extend="$A1"/></graph>
+    <p name="p">$pl</p>
+expect:
+    renders:
+        A1: { label: P, movable: true }
+        A2: { label: "", movable: false }
+        A3: { movable: false }
+        A4: { label: "", movable: true }
+        V1: { label: u, movable: true, headMovable: false, tailMovable: true }
+        V2: { label: "", movable: false, headMovable: true, tailMovable: false }
+        W1: { label: u, movable: true, headMovable: false, tailMovable: true }
+        W2: { movable: false, headMovable: true, tailMovable: false }
+        W3: { label: u, movable: true, headMovable: false, tailMovable: true }
+        B1: { label: P, movable: true }
+steps:
+    - { do: drag, name: W1, to: [7, 7], expect: { renders: { V1: { head: [1, 2] } } } }
+    - { do: drag, name: A2, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(5, 6), (1, 2), (3, 4), (7, 8)" }] } }
+    - { do: drag, name: B1, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(7, 7), (1, 2), (3, 4), (7, 8)" }] } }
+    - { do: drag, name: W2, to: [8, 8], expect: { renders: { V2: { head: [8, 8] } } } }
+expectedFailures:
+    cells:
+        ref: "#3844"
+        reason: "a copy of what extends an entry doesn't take headDraggable from the entry's source"
+        fails:
+            - "after the load: renders W3: headMovable"
+```
+
+```yaml case
+principle: [LISTS-1.5, INHERITANCE-1.1]
+name: an entry of a list of points or vectors written as text has the list's fixed and style, and no other entry's settings
+doenetML: |
+    <list name="fl" type="point" fixed><point draggable="false">(1,2)</point> (3,4)</list><list name="gl" type="point"><point fixed>(1,2)</point> (3,4)</list>
+    <list name="vl" type="vector"><vector draggable="false" headDraggable>(3,4)</vector> (5,6)</list><graph><list name="sl" type="vector" styleNumber="2">(1,2) <vector styleNumber="3" head="(3,4)"/></list></graph>
+    <graph><point name="F1" extend="$fl[1]"/><point name="F2" extend="$fl[2]"/><point name="G2" extend="$gl[2]"/><vector name="V2" extend="$vl[2]"/><vector name="v2" styleNumber="2">(1,2)</vector><vector name="v3" styleNumber="3">(1,2)</vector></graph>
+    <p name="p">$fl[2].fixed $F2.fixed $F1.fixed $G2.fixed</p><p name="q">$sl[1].styleNumber $sl[2].styleNumber</p>
+    <p name="s"><boolean>$sl[1].styleDescription = $v2.styleDescription</boolean> <boolean>$sl[2].styleDescription = $v3.styleDescription</boolean></p>
+expect:
+    renders: { F1: { movable: false }, F2: { movable: false }, G2: { movable: true }, V2: { movable: true, headMovable: true, tailMovable: true } }
+    showsOf: [{ name: p, shows: "true true true false" }, { name: q, shows: "2 3" }, { name: s, shows: "true true" }]
+expectedFailures:
+    cells:
+        ref: "#5308"
+        reason: "it has neither the list's fixed nor its style, and the draggable of the entry beside it"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: s shows"
+            - "after the load: renders F2: movable"
+            - "after the load: renders V2: movable"
+            - "after the load: renders V2: headMovable"
+            - "after the load: renders V2: tailMovable"
+```
+
+```yaml case
+principle: REFERENCES-1.5
+name: a point or a vector extending an entry of a list may write its own draggable, tailDraggable and label name
+doenetML: |
+    <list name="pl" type="point"><point><label>P</label>(5,6)</point> (7,8)</list><list name="vl" type="vector"><vector headDraggable="false">(1,2)</vector> (5,6)</list>
+    <graph><point name="A" extend="$pl[1]" labelIsName/><point name="B" extend="$pl[1]"/><vector name="V" extend="$vl[2]" draggable="false"/><vector name="W" extend="$vl[1]" draggable="false" tailDraggable="true"/></graph><graph><point name="A2" extend="$A"/></graph>
+expect:
+    renders: { A: { label: A }, A2: { label: A }, B: { label: P }, V: { movable: false, headMovable: false, tailMovable: false }, W: { movable: false, headMovable: false, tailMovable: true } }
+expectedFailures:
+    cells:
+        ref: "#5311"
+        reason: "an attribute on an extend of an entry is refused"
+        fails:
+            - "after the load: renders A: it"
+            - "after the load: renders A2: it"
+            - "after the load: renders V: it"
+            - "after the load: renders W: it"
+            - 'unexpected error cells-unsupported at "<point name=\"A\" extend=\"$pl[1]\" labelIsName/>"'
+            - 'unexpected error cells-unsupported at "<vector name=\"V\" extend=\"$vl[2]\" draggable=\"false\"/>"'
+            - 'unexpected error cells-unsupported at "<vector name=\"W\" extend=\"$vl[1]\" draggable=\"false\" tailDraggable=\"true\"/>"'
+```
+
+```yaml case
+principle: [point.label, REFERENCES-1.2]
+name: a point extending an entry of a list is labeled as the entry's point is, and a label typed through either, or an entry of a list of the list, is that point's
+doenetML: |
+    <list name="pl" type="point"><point name="R"><label>A</label>(1,2)</point> <point><label>B</label>(3,4)</point></list><list name="pl2" type="point">$pl</list>
+    <graph><point name="X" extend="$pl[2]"/><point name="X3" extend="$pl[1]"><label>own</label></point></graph><graph><point name="Y" extend="$X"/><point name="Y3" extend="$X3"/></graph>
+    <p name="q">$R.label $pl[2].label</p><p><textInput name="t2" bindValueTo="$pl2[1].label"/><textInput name="t1" bindValueTo="$pl[1].label"/><textInput name="ti" bindValueTo="$X.label"/></p>
+expect:
+    renders: { X: { label: B }, X3: { label: own }, Y: { label: B }, Y3: { label: own } }
+    showsOf: [{ name: q, shows: "A B" }]
+steps:
+    - { do: typeText, name: t2, value: "hey", expect: { showsOf: [{ name: q, shows: "hey B" }] } }
+    - { do: typeText, name: t1, value: "yo", expect: { showsOf: [{ name: q, shows: "yo B" }] } }
+    - { do: typeText, name: ti, value: "new", expect: { renders: { X: { label: new }, Y: { label: new }, Y3: { label: own } }, showsOf: [{ name: q, shows: "yo new" }] } }
+expectedFailures:
+    js:
+        ref: "#5312"
+        reason: "a label typed through the extend stays on it"
+        fails:
+            - "after step 3 (typeText): q shows"
+    cells:
+        ref: "#5312"
+        reason: "a label typed through the extend, or an entry of the list of the list, is not taken"
+        fails:
+            - "after step 1 (typeText): q shows"
+            - "after step 3 (typeText): q shows"
+            - "after step 3 (typeText): renders X: label"
+            - "after step 3 (typeText): renders Y: label"
+```
+
+```yaml case
+principle: [COPIES-1.1, SAVING-2.1]
+name: a copy of an entry of a list of points or vectors has its source's label, tail and draggables, and moves on its own, kept through a reload
+doenetML: |
+    <graph name="gl"><list name="pl" type="point"><point name="P1"><label><m>x^2</m></label>(1,2)</point> <point name="P2"><label>P</label>(5,6)</point> (3,4)</list></graph>
+    <list name="vl" type="vector"><vector tail="(1,1)" headDraggable="false"><label>u</label>(2,3)</vector> (3,4)</list>
+    <graph><point name="A" copy="$pl[1]"/><point name="B" copy="$pl[2]"/><point name="C" copy="$pl[3]"/><vector name="U" copy="$vl[1]"/><vector name="W" copy="$vl[2]"/></graph>
+    <p name="p">$pl | $vl</p><p name="q">$A $B $C | $U.tail $U.head | $W.tail $W.head</p>
+expect:
+    renders:
+        A: { label: '\(x^2\)', labelHasLatex: true }
+        B: { label: P }
+        C: { label: "" }
+        U: { label: u, headMovable: false, tailMovable: true }
+        W: { label: "", headMovable: true, tailMovable: true }
+    showsOf: [{ name: q, shows: "(1, 2) (5, 6) (3, 4) | (1, 1) (3, 4) | (0, 0) (3, 4)" }]
+steps:
+    - { do: drag, name: A, to: [-1, -2], expect: { showsOf: [{ name: p, shows: "(1, 2), (5, 6), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (0, 0) (3, 4)" }] } }
+    - { do: drag, name: W, part: whole, to: [[1, 0], [4, 4]], expect: { showsOf: [{ name: p, shows: "(1, 2), (5, 6), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
+    - { do: drag, name: P2, to: [7, 7], expect: { showsOf: [{ name: p, shows: "(1, 2), (7, 7), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
+    - { do: reload, expect: { renders: { A: { coords: [-1, -2], labelHasLatex: true }, W: { tail: [1, 0], head: [4, 4] } }, showsOf: [{ name: p, shows: "(1, 2), (7, 7), (3, 4) | (2, 3), (3, 4)" }, { name: q, shows: "(-1, -2) (5, 6) (3, 4) | (1, 1) (3, 4) | (1, 0) (4, 4)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5310, #5308"
+        reason: "a copy stays linked to the list, and an entry written as text has another entry's draggable"
+        fails:
+            - "after the load: renders W: headMovable"
+            - "after the load: renders W: tailMovable"
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 2 (drag): q shows"
+            - "after step 3 (drag): p shows"
+            - "after step 3 (drag): q shows"
+            - "after step 4 (reload): p shows"
+            - "after step 4 (reload): q shows"
+            - "after step 4 (reload): renders W: tail"
+            - "after step 4 (reload): renders W: head"
+```
+
+```yaml case
+principle: [LISTS-1.5, point.style]
+name: an entry of a list of points or vectors is drawn with its source's label and style, or the list's, and follows them as they change
+doenetML: |
+    <p><mathInput name="n" prefill="2"/><textInput name="t" prefill="B"/></p>
+    <graph>
+      <list name="pl" type="point">(1,2) <point styleNumber="$n"><label>$t</label>(3,4)</point></list>
+      <list name="vl" type="vector" styleNumber="2">(1,2) <vector styleNumber="3" head="(3,4)"/></list>
+      <point name="p2" styleNumber="2">(0,1)</point><point name="p3" styleNumber="3">(0,2)</point>
+    </graph>
+    <p name="p"><boolean>$pl[2].styleDescriptionWithNoun = $p2.styleDescriptionWithNoun</boolean> <boolean>$pl[2].styleDescriptionWithNoun = $p3.styleDescriptionWithNoun</boolean></p>
+expect:
+    renders: { "pl[1]": { label: "", style: { markerStyle: circle } }, "pl[2]": { label: B, style: { markerStyle: square } }, "vl[1]": { labelPosition: center, style: { lineColor: "#D4042D" } }, "vl[2]": { style: { lineColor: "#A6510C" } } }
+    showsOf: [{ name: p, shows: "true false" }]
+steps:
+    - { do: typeText, name: t, value: "C", expect: { renders: { "pl[2]": { label: C } } } }
+    - { do: typeMath, name: n, value: "3", expect: { renders: { "pl[2]": { label: C, style: { markerStyle: triangle } } }, showsOf: [{ name: p, shows: "false true" }] } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the case runner can't name an entry of a list on this core"
+        fails:
+            - "after the load: renders pl[1]"
+            - "after the load: renders pl[2]"
+            - "after the load: renders vl[1]"
+            - "after the load: renders vl[2]"
+            - "after step 1 (typeText): renders pl[2]"
+            - "after step 2 (typeMath): renders pl[2]"
+```
+
+```yaml case
+principle: LISTS-2.11
+name: a point written in a list of points, one referenced there and those of a list written in it are each drawn once by it, and by a reference to it
+doenetML: |
+    <graph name="g"><point name="A">(0,0)</point><list name="pl" type="point"><point>(1,2)</point> (3,4) $A <list type="point">(5,6) (7,8)</list></list></graph><graph name="g2">$pl</graph>
+    <p name="p">$pl</p>
+expect: { shows: "[graph: point, point, point, point, point, point] [graph: point, point, point, point, point] (1, 2), (3, 4), (0, 0), (5, 6), (7, 8)" }
+```
+
+```yaml case
+name: an open endpoint in a list of points is drawn open, there and by reference
+doenetML: <graph><list name="pl" type="point"><endpoint name="E" open>(1,2)</endpoint> (3,4)</list></graph><graph>$pl</graph><graph><endpoint name="F" open>(1,2)</endpoint></graph>
+expect:
+    shows: "[graph: point, point] [graph: point, point] [graph: point]"
+    renders: { "pl[1]": { style: { filled: false } }, "pl[2]": { style: { filled: true } }, F: { style: { filled: false } } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the case runner can't name an entry of a list on this core"
+        fails:
+            - "after the load: renders pl[1]"
+            - "after the load: renders pl[2]"
+    cells:
+        ref: "#5308"
+        reason: "drawn filled"
+        fails:
+            - "after the load: renders pl[1]: style.filled"
+```
+
+```yaml case
+principle: [INHERITANCE-1.2, LISTS-2.2]
+name: a polygon whose vertices are a list of points held in place by fixLocation doesn't move, whole or by a vertex, and one of a free list does
+doenetML: |
+    <graph><list name="b" type="point" fixLocation>(1,2) (3,4) (5,0)</list><polygon name="held" vertices="$b"/><list name="c" type="point">(1,2) (3,4) (5,0)</list><polygon name="free" vertices="$c"/></graph>
+    <p name="p">$b | $c</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (5, 0) | (1, 2), (3, 4), (5, 0)" }] }
+steps:
+    - { do: drag, name: held, to: [[2, 2], [4, 4], [6, 0]], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (5, 0) | (1, 2), (3, 4), (5, 0)" }] } }
+    - { do: drag, name: held, part: 1, to: [2, 2], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (5, 0) | (1, 2), (3, 4), (5, 0)" }] } }
+    - { do: drag, name: free, to: [[2, 2], [4, 4], [6, 0]], expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (5, 0) | (2, 2), (4, 4), (6, 0)" }] } }
+```
+
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
 **Rule.** A list entry such as `$l[2]` stands for the component it came from as a target too: of
@@ -12421,6 +13192,23 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$pl[3]"'
+```
+
+```yaml case
+name: a click on an entry is a click on the point it comes from, and on no other
+doenetML: |
+    <graph><list name="pl" type="point"><point name="A">(1,2)</point> (3,4)</list></graph>
+    <p name="p"><number name="n">0</number></p><updateValue name="uv" target="$n" newValue="$n+1" triggerWhenObjectsClicked="$A"/>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: click, name: "pl[2]", expect: { showsOf: [{ name: p, shows: "0" }] } }
+    - { do: click, name: "pl[1]", expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "the case runner can't name an entry of a list on this core"
+        fails:
+            - 'after step 1 (click): Error: "pl[2]" does not resolve: notFound'
 ```
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
@@ -13188,6 +13976,15 @@ steps:
     - { do: reload, expect: { shows: "[true] [1] 1, 3 1 2 3 4|1, 3 []", references: [{ ref: $ch.text, value: "1, 3" }] } }
     - { do: typeMath, name: mi, value: "10", expect: { shows: "[true] [10] 3, 10 2 3 4 10|3, 10 []", references: [{ ref: $ch.text, value: "3, 10" }] } }
     - { do: setBoolean, name: h, value: false, expect: { shows: "[false] [10] 2, 3, 4, 10 2 3 4 10|2, 3, 4, 10 []", references: [{ ref: $ch.text, value: "2, 3, 4, 10" }] } }
+```
+
+```yaml case
+name: a hidden entry of a list of points isn't drawn in a graph, by the list or a reference to it
+doenetML: |
+    <graph name="g"><list name="pl" type="point"><point draggable="false">(1,2)</point> <point hide>(3,4)</point> (5,6)</list></graph><graph name="g2">$pl</graph>
+    <p name="p">$pl</p>
+expect:
+    shows: "[graph: point, point] [graph: point, point] (1, 2), (5, 6)"
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry

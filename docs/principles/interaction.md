@@ -5558,6 +5558,30 @@ expectedFailures:
             - 'after step 1 (drag): Error: a <_error> has no part head to drag'
 ```
 
+```yaml case
+name: a vector of three components with a symbol for its third keeps it when it is dragged, alone or written in a list
+doenetML: |
+    <graph><vector name="w">(1,2,pi)</vector><vector name="u" tail="(0,0,a)" head="(1,2,pi)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="v">(1,2,pi)</vector> <vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="T" extend="$vl[2]"/></graph>
+    <p name="p">$w.tail $w.head | $v.tail $v.head</p><p name="q">$u.tail $u.head | $t.tail $t.head</p>
+expect:
+    showsOf: [{ name: p, shows: "(0, 0, 0) (1, 2, \\pi) | (0, 0, 0) (1, 2, \\pi)" }, { name: q, shows: "(0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }]
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (1, 2, \\pi)" }] } }
+    - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (5, 6, \\pi)" }] } }
+    - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }] } }
+    - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (1, 1, a) (1, 2, \\pi)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5322"
+        reason: "the symbol is a number in the head, and a warning that the list drops the third component"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(1,2,pi)</vector> <vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+```
+
 ### INTERACTION-1.2: a change travels back to what the author or reader set
 
 **Rule.** A change to a value computed from others is passed back, through each formula and

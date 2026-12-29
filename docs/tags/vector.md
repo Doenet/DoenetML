@@ -2413,6 +2413,22 @@ steps:
     - { do: drag, name: v, part: whole, to: [[4, 1], [5, 3]], expect: { showsOf: [{ name: p, shows: "(4,1); (4,1); (8,2)" }] } }
 ```
 
+```yaml case
+name: a head dragged alone keeps the tail of a vector of three components too, written with its head and displacement
+doenetML: <graph><vector name="v" head="(1,2,3)" displacement="(1,1,1)"/><vector name="w" tail="(0,0,1)" displacement="(1,2,3)"/></graph><p name="p">$v.tail $v.head</p><p name="q">$w.tail $w.head</p>
+expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (1, 2, 3)" }, { name: q, shows: "(0, 0, 1) (1, 2, 4)" }] }
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: q, shows: "(0, 0, 1) (5, 6, 4)" }] } }
+    - { do: drag, name: v, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (5, 6, 3)" }] } }
+    - { do: drag, name: v, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(1, 1, 2) (5, 6, 3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5326"
+        reason: "the tail follows the head"
+        fails:
+            - "after step 2 (drag): p shows"
+```
+
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end
 
 **Statement.** `draggable="false"` refuses the reader's drag of the whole vector, and

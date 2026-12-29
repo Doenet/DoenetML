@@ -1674,6 +1674,14 @@ expectedFailures:
             - 'no error at "pointNumber=\"abc\""'
 ```
 
+```yaml case
+name: a `<controlVectors>` is one point's control, not a list, so its numDimensions is its own
+doenetML: |
+    <graph><curve through="(1,2) (3,4)"><bezierControls><controlVectors name="cv">(1,0)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$cv.numDimensions</p>
+expect: { showsOf: [{ name: p, shows: "2" }] }
+```
+
 ### curve.control-directions: `direction` says which of a point's controls are given
 
 **Statement.** `direction` on a `<controlVectors>` is `symmetric`, when not written: its one vector,
