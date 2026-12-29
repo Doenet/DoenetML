@@ -880,6 +880,15 @@ impl<G: Graph> Walker<'_, G> {
                     }
                 }
             }
+            // A joint node (a point's constraint program) passes a request
+            // back only to the inputs its inverse writes, the point: what
+            // else it reads (an attraction's threshold, a target) is no
+            // path for it, however many ways that reads `e` (#5221).
+            let passes = if vector && graph.joint(node) {
+                graph.writes(node)
+            } else {
+                u64::MAX
+            };
             for (out, reads) in graph.output_reads(node) {
                 // A vector node's output takes the largest count of the
                 // inputs it reads; another node's, their sum.
@@ -887,7 +896,7 @@ impl<G: Graph> Walker<'_, G> {
                     counts
                         .iter()
                         .enumerate()
-                        .filter(|&(i, _)| i >= 64 || reads & (1 << i) != 0)
+                        .filter(|&(i, _)| i >= 64 || reads & passes & (1 << i) != 0)
                         .map(|(_, &c)| c)
                         .max()
                         .unwrap_or(0)

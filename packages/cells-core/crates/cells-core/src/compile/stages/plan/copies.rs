@@ -1925,7 +1925,7 @@ impl<'a> Planning<'a> {
     /// referent sits in none. A bare copy would alias the referent's
     /// samples, over the referent's range; it is planned instead, so its
     /// curve spans the graph it is drawn in.
-    fn samples_in_another_graph(&mut self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+    pub(super) fn samples_in_another_graph(&mut self, t: TemplateId, e: ElemId, p: RefId) -> bool {
         let ty = self.rd.own_row(t, e).component_type;
         if ty.prop_index("samples").is_none() || self.ar.refs[p.index()].prop.is_some() {
             return false;

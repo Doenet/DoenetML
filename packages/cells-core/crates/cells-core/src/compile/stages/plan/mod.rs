@@ -2713,6 +2713,17 @@ impl<'a> Planning<'a> {
             // option's component, in a group made from a select, #3893):
             // a copy of it, as a clone is. Planned as written, it would
             // have no record or text of its own.
+            // A `$f` drawn in another graph than its referent's
+            // (`curve_ref`): planned as an extend written there, so it is
+            // sampled over that graph (#4910).
+            if let Some(p) = row.extend
+                && row.copy == CopyKind::Extend
+                && self.samples_in_another_graph(t, e, p)
+            {
+                self.tables[t.index()].plans[e.index()].extend = Some(p);
+                return Ok(ElemShape::ByType(Some(p)));
+            }
+            let row = self.rd.own_row(t, e);
             if row.extend.is_some() && row.copy == CopyKind::Extend {
                 let original = row.extend;
                 self.tables[t.index()].plans[e.index()].extend = original;

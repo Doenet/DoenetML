@@ -3738,6 +3738,13 @@ impl Outlining<'_> {
                 }
                 continue;
             }
+            // A curve drawn in a graph its referent isn't a child of: an
+            // extend of it there, so planning can sample it over that
+            // graph (#4910).
+            if let Some(e) = self.curve_ref(t, id) {
+                self.replace_ref_child(t, id, e);
+                continue;
+            }
             match self.container_ref(t, id, false) {
                 Some(e) => self.replace_ref_child(t, id, e),
                 None => {
@@ -3746,6 +3753,70 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+
+    /// `$ref` child `id` of template `t`, written among a graph's children
+    /// and naming whole an element that has samples (a function, a
+    /// parabola) that isn't another child of that graph: an extend of it
+    /// made there, as `<function extend="$f"/>` written there is. A
+    /// `$ref` child aliases its referent's samples, taken over the
+    /// referent's graph, or [-10, 10] outside one; the extend's are taken
+    /// over the graph it is drawn in (function.graph, #4910).
+    fn curve_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        let RefChild {
+            node: m,
+            owner,
+            has_index,
+        } = self.outlined(t).ref_children[id.index()];
+        let owner = owner?;
+        if has_index
+            || self.boxes.prior.contains(&m)
+            || self.outlined(t).elems[owner.index()]
+                .component_type
+                .graph_bounds()
+                .is_none()
+        {
+            return None;
+        }
+        let scope = self.rd().child_scope(t, owner);
+        let n = self.ar.refs.len();
+        let planned =
+            Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+        let target = planned.ok().and_then(|p| {
+            let plan = &self.ar.refs[p.index()];
+            if plan.prop.is_some()
+                || !plan.entries.is_empty()
+                || plan.names_nothing()
+                || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            {
+                return None;
+            }
+            let (rt, r) = self.rd().static_target(&self.ar, t, p)?;
+            let el = &self.outlined(rt).elems[r.index()];
+            let ty = el.component_type;
+            let sibling = rt == t
+                && self.outlined(t).elems[owner.index()]
+                    .children
+                    .iter()
+                    .any(|c| matches!(c, Child::Elem(k) if *k == r));
+            (el.node != NodeId::NONE
+                && !el.cloned
+                && ty.prop_index("samples").is_some()
+                && !sibling
+                && !self.tables[rt.index()].is_box(r))
+            .then_some((p, ty))
+        });
+        let Some((p, component_type)) = target else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, NodeId::NONE, component_type, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.outlined_mut(t).elems[e.index()].extend = Some(p);
+        record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        Some(e)
     }
 
     /// The tag of the `<sort>` or `<shuffle>` of components reference `m`,
