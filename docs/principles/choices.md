@@ -4111,7 +4111,8 @@ branch holds a text.
 JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the
 JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
-that may not be shown).
+that may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds
+nothing).
 
 **Cases.**
 

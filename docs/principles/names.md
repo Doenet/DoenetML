@@ -3509,7 +3509,12 @@ cores: a reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an in
 `<collect>` in what it gathers from aren't one error at the reference), #5189 (the cells core: a
 math in an `<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or
 a copy is marked at the tag, not at the reference), #5414 (the cells core: a repeat made from a name
-in a copy that is a cycle is a second error).
+in a copy that is a cycle is a second error), #5515 and #5517 (the cells core: false cycles in a point's
+label, through a text in an `<em>`, a group of the point alone, a collect or a list), #5516 (the
+JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512 and #5518 (the
+cells core: a collect in a label is a type mix, and a `<p>` named in an option of a select is
+refused). Whether a copy, in a point's label, of a text that reads its container is a cycle is open
+(#5511).
 
 **Cases.**
 

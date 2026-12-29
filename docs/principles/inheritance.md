@@ -3209,6 +3209,27 @@ expectedFailures:
             - 'no info at "<updateValue name=\"v\" target=\"$P.styleNumber\" newValue=\"$mi\"/>"'
 ```
 
+```yaml case
+name: a change to a graph's fixed holds and frees the point that writes none, and a change to a point's own is kept whatever the graph's becomes
+principle: INHERITANCE-1.1
+doenetML: |
+    <graph name="g"><point name="A">(1,2)</point><point name="B" fixed="false">(3,4)</point><point name="C" fixed>(5,6)</point></graph>
+    <booleanInput name="bg" bindValueTo="$g.fixed"/><booleanInput name="ba" bindValueTo="$A.fixed"/><booleanInput name="bb" bindValueTo="$B.fixed"/>
+    <p name="p">$g.fixed|$A.fixed $B.fixed $C.fixed|$A $B $C</p>
+expect: { showsOf: [{ name: p, shows: "false|false false true|(1,2) (3,4) (5,6)" }] }
+steps:
+    - { do: drag, name: A, to: [2, 2], expect: { showsOf: [{ name: p, shows: "false|false false true|(2,2) (3,4) (5,6)" }] } }
+    - { do: drag, name: C, to: [2, 2], expect: { showsOf: [{ name: p, shows: "false|false false true|(2,2) (3,4) (5,6)" }] } }
+    - { do: setBoolean, name: bg, value: true, expect: { showsOf: [{ name: p, shows: "true|true false true|(2,2) (3,4) (5,6)" }] } }
+    - { do: drag, name: A, to: [9, 9], expect: { showsOf: [{ name: p, shows: "true|true false true|(2,2) (3,4) (5,6)" }] } }
+    - { do: drag, name: B, to: [8, 8], expect: { showsOf: [{ name: p, shows: "true|true false true|(2,2) (8,8) (5,6)" }] } }
+    - { do: setBoolean, name: ba, value: false, expect: { showsOf: [{ name: p, shows: "true|false false true|(2,2) (8,8) (5,6)" }] } }
+    - { do: setBoolean, name: bb, value: true, expect: { showsOf: [{ name: p, shows: "true|false true true|(2,2) (8,8) (5,6)" }] } }
+    - { do: drag, name: A, to: [7, 7], expect: { showsOf: [{ name: p, shows: "true|false true true|(7,7) (8,8) (5,6)" }] } }
+    - { do: drag, name: B, to: [1, 1], expect: { showsOf: [{ name: p, shows: "true|false true true|(7,7) (8,8) (5,6)" }] } }
+    - { do: setBoolean, name: bg, value: false, expect: { showsOf: [{ name: p, shows: "false|false true true|(7,7) (8,8) (5,6)" }] } }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -5643,6 +5664,28 @@ expect: { showsOf: [{ name: p, shows: "(1, 2) (1, 2) true false" }] }
 steps:
     - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(1, 2) (1, 2) true false" }] } }
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4) (3, 4) true false" }] } }
+```
+
+```yaml case
+name: a point fixed and freed as the document runs holds and frees its extend, one written fixed="false" too, and an extend of an input a group fixes takes no typing
+principle: INHERITANCE-1.1
+doenetML: |
+    <graph><point name="A"/><point name="C" fixed>(3,4)</point></graph><graph><point extend="$A" name="A2"/><point extend="$C" name="C2"/><point extend="$A" name="A3" fixed="false"/><point extend="$C" name="C3" fixed="false"/></graph>
+    <booleanInput name="ba" bindValueTo="$A.fixed"/><booleanInput name="bc" bindValueTo="$C.fixed"/><group fixed><mathInput name="mi" prefill="x"/></group><mathInput name="mj" extend="$mi"/>
+    <p name="p">$A.fixed $C.fixed $A2.fixed $C2.fixed|$A $C|$mi $mj.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false true false true|(0,0) (3,4)|x true" }] }
+steps:
+    - { do: drag, name: A2, to: [1, 2], expect: { showsOf: [{ name: p, shows: "false true false true|(1,2) (3,4)|x true" }] } }
+    - { do: drag, name: A3, to: [2, 2], expect: { showsOf: [{ name: p, shows: "false true false true|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: C2, to: [5, 6], expect: { showsOf: [{ name: p, shows: "false true false true|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: C3, to: [5, 6], expect: { showsOf: [{ name: p, shows: "false true false true|(2,2) (3,4)|x true" }] } }
+    - { do: typeMath, name: mj, value: y, expect: { showsOf: [{ name: p, shows: "false true false true|(2,2) (3,4)|x true" }] } }
+    - { do: setBoolean, name: ba, value: true, expect: { showsOf: [{ name: p, shows: "true true true true|(2,2) (3,4)|x true" }] } }
+    - { do: setBoolean, name: bc, value: false, expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: A2, to: [7, 7], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: A3, to: [7, 7], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: C2, to: [8, 8], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (8,8)|x true" }] } }
+    - { do: drag, name: C3, to: [9, 9], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (9,9)|x true" }] } }
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits

@@ -3149,7 +3149,8 @@ Children inside the extend of a value or an object: REFERENCES-1.9. On a copy: C
 
 **Status.** Known violations: #2594 (a `<function>`'s formula written as a reference to a `<group>`
 isn't recognized as its formula), #5033 (the cells core: in an extend of a container, a copy written
-in a repeat or a conditional shows the child written in it twice).
+in a repeat or a conditional shows the child written in it twice), #5513 (the cells core: a child
+added to an extended group is doubled, or refused by reference).
 
 **Cases.**
 
