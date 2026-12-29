@@ -25,8 +25,8 @@ names one by the statement beside it (`beside`).
 ### pretzel.arrangement: each statement is drawn beside a box and the answer of the problem before it
 
 **Statement.** Each `<problem>` of a pretzel holds a `<statement>` and an `<answer>`. The problems are
-drawn in an order made from the variant. Each statement has a box to type in, and beside it an
-answer: that of the problem written before it, and beside the first problem's the last one's. An answer's content is
+drawn in an order made from the variant. Each statement has a box to type in, and beside it the
+answer of the problem written before it, or, for the first problem, of the last. An answer's content is
 shown there, but not its `<label>` or its `<shortDescription>`. A problem with `isDistractor` is
 beside its own answer, and is passed over in finding the problem before another. What else a problem
 holds, such as a `<hint>`, isn't shown, with a warning at it (DIAGNOSTICS-2.1).
@@ -89,7 +89,7 @@ doenetML: |
     <p name="n">$p.numProblems $q.numProblems $r.numProblems|$p.creditAchieved</p>
 expect:
     showsOf: [{ name: q, shows: "2 [1] T1 1 []" }, { name: r, shows: "[1] U1 3 []" }, { name: n, shows: "2 2 2|0" }]
-    diagnostics: &missing
+    diagnostics:
         - { level: warning, marks: "<problem><statement>S2</statement></problem>", code: doenet-w0076 }
         - { level: warning, marks: "<problem><answer>2</answer></problem>", code: doenet-w0076 }
         - { level: warning, marks: "<problem/>", code: doenet-w0076 }
@@ -161,7 +161,8 @@ expectedFailures:
 **Statement.** The order of the problems is counted among the document's variants, with the random
 choices in the statements and answers (CHOICES-2.10): three problems have six orders, and with
 `mode="circuit"`, which keeps the first problem first, two. A random choice a problem holds outside
-its statement and answer isn't shown, so it isn't counted, and a `<variantControl>` there is ignored, each with a warning at it.
+its statement and answer isn't shown, so it isn't counted, and a `<variantControl>` there is ignored, with a
+warning at what is left out.
 
 ```yaml case
 name: a pretzel's variants are its orders times the choices in its statements and answers, and each is different
@@ -353,7 +354,7 @@ submission. A reload keeps what was typed and the credit (SAVING-2.1).
 
 ```yaml case
 name: the responses are read in the order drawn, whatever it is
-variants: [1, 2, 3]
+variants: [1, 2]
 doenetML: |
     <pretzel name="p" mode="circuit"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>P3</statement><answer>A3</answer></problem></pretzel>
     <p name="r">$p.currentResponses</p><p name="s">$p.submittedResponses[2] $p.submittedResponses[3]</p>

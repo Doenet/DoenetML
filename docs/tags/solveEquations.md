@@ -15,8 +15,9 @@ It is one thing, not a list (LISTS-1.3, which checks it): an index after it name
 another. `$s.solutions` are its solutions between `minVar` and `maxVar`, from -10 to 10 when they aren't written,
 the ends included, in increasing order, and `$s.numSolutions` is how many there are. The equation may call a function, or come from a math
 or a math input. The solutions are found numerically, so they are near
-the exact ones, not equal to them. One without a solution there, or with another letter in it that has no
-value, has none. It shows nothing itself.
+the exact ones, not equal to them. One without a solution there has none, and
+so has one whose solutions depend on another letter that has no value (`x^2-a=0`); where they don't
+depend on it, they are found (`ab=0`, solved for `b`, has 0). It shows nothing itself.
 
 ```yaml case
 name: the solutions of a polynomial, an exponential and a trigonometric equation, in increasing order
@@ -83,7 +84,7 @@ doenetML: |
     <mathInput name="v" prefill="x"/><mathInput name="lo" prefill="-10"/><mathInput name="hi" prefill="10"/><mathInput name="eq" prefill="x^2-1=0"/>
     <setup><solveEquations name="s" variables="$v" minVar="$lo" maxVar="$hi">$eq</solveEquations></setup>
     <p name="p">$s.variable|$s.numSolutions|<list extend="$s.solutions" displayDigits="4"/></p>
-expect: { showsOf: [{ name: p, shows: "x|2|-1, 1" }], diagnostics: &info [{ level: info, marks: '<solveEquations name="s" variables="$v" minVar="$lo" maxVar="$hi">$eq</solveEquations>', code: doenet-w0057 }] }
+expect: { showsOf: [{ name: p, shows: "x|2|-1, 1" }], diagnostics: [{ level: info, marks: '<solveEquations name="s" variables="$v" minVar="$lo" maxVar="$hi">$eq</solveEquations>', code: doenet-w0057 }] }
 steps:
     - { do: typeMath, name: eq, value: a^2=4, expect: { showsOf: [{ name: p, shows: "x|0|" }] } }
     - { do: typeMath, name: v, value: a, expect: { showsOf: [{ name: p, shows: "a|2|-2, 2" }] } }
@@ -118,8 +119,9 @@ expect: { showsOf: [{ name: p, shows: "0|-1|0|0|50" }] }
 
 **Statement.** An equation with something in it that has no numeric value, such as a subscript that
 isn't a name, can't be solved: the tag has no solutions, with a warning at it, or an info where a
-reader could enter it (DIAGNOSTICS-2.2); an empty tag has a warning too (DIAGNOSTICS-2.1). One with a letter without a value has no
-solutions and no warning.
+reader could enter it (DIAGNOSTICS-2.2); an empty tag has a warning too (DIAGNOSTICS-2.1). A letter
+without a value is no reason for a warning, whether or not the equation has solutions
+(solveEquations.solutions).
 
 ```yaml case
 name: an equation that can't be evaluated is a warning at the tag, and one with a letter without a value isn't

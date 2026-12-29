@@ -11,8 +11,8 @@ component that is in the document is its `doenetML` property (PROPERTIES-2.3).
 
 **Statement.** A `<displayDoenetML>` shows its content as the DoenetML it is written in: tags,
 attributes and references as their characters. None of it is made, so a reference in it needs nothing
-to name and a tag in it needn't exist, with no diagnostic. A line break and the spaces at its start and its end are
-dropped, and so is the indentation its lines share: the first line starts at the left, and each
+to name and a tag in it needn't exist, with no diagnostic. A line break at its start is
+dropped, and one at its end with the spaces after it, and so is the indentation its lines share: the first line starts at the left, and each
 other keeps its place under it. `$d.text` is that DoenetML.
 
 ```yaml case
@@ -53,6 +53,33 @@ doenetML: |
 expect:
     references:
         - { ref: $d.text, value: "<p>A graph</p>\n\n<graph>\n  <point name=\"P\">(3,4)</point>\n</graph>\n\nA string by itself!" }
+```
+
+```yaml case
+name: the indentation short lines share is dropped, and each line keeps its place under the first
+doenetML: |
+    <displayDoenetML name="d">
+          x
+            y
+        </displayDoenetML><displayDoenetML name="e">
+          xx
+            yy
+        </displayDoenetML>
+expect:
+    references: [{ ref: $d.text, value: "x\n  y" }, { ref: $e.text, value: "xx\n  yy" }]
+expectedFailures:
+    js:
+        ref: "#5572"
+        reason: "lines of one character, and the first line, aren't looked at"
+        fails:
+            - '$d.text is'
+            - '$e.text is'
+    cells:
+        ref: "#5572"
+        reason: "lines of one character, and the first line, aren't looked at"
+        fails:
+            - '$d.text is'
+            - '$e.text is'
 ```
 
 ```yaml case

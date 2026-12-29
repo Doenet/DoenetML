@@ -14,8 +14,8 @@ A `<page>` is no page of a `<paginator>`, whose pages are its children ([paginat
 **Statement.** A page shows its children where it is written, and has no heading, number or score of
 its own. The sections and problems in it are numbered, and headed, with those beside the page
 (PROPERTIES-2.2), and its answers count in the score around it as if they were written there
-(ANSWERS-1.5). In a `<problems>`, the problems on a page are items of the list (section.as-list), in a page in a
-`<cascade>` too, and what such a list doesn't show, a paragraph beside its problems, isn't shown on a
+(ANSWERS-1.5). In a `<problems>`, the problems on a page are items of the list (section.as-list), also when the page is in a
+`<cascade>`, and what such a list doesn't show, a paragraph beside its problems, isn't shown on a
 page in it either, with a warning at it (DIAGNOSTICS-2.1). `$p.asList` is whether its parent lays its sections out as a list.
 
 ```yaml case
