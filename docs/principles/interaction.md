@@ -1994,8 +1994,10 @@ point turned 3D by a reader would leave its graph.
 
 **Status.** Known violations: #4120 (an `<updateValue>` that would change a dimension both written
 is refused when clicked, not an error at load: on the JavaScript core, and on the cells core where
-the target is an `xs`, a circle's `center`, a point given by `x` and `y`, or a point of a line or a
-polygon), #5322 (the cells core: a symbol such as `π` in a vector is a number in its head).
+the target isn't a point or a vector written with its coordinates, as an `xs`, a circle's or a
+rectangle's `center`, a point given by `x` and `y`, or a point of a line, a segment, a ray, a
+polygon or a polyline), #5322 (the cells core: a symbol such as `π` in a vector is a number in its
+head).
 
 **Cases.**
 

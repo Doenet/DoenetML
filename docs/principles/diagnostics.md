@@ -1529,14 +1529,15 @@ drawn either, with a warning that suggests an input in the math answered with `f
 **Status.** Known violations: #3872 (the JavaScript core: a `<collect>` with no `componentType` is a
 warning, `w0252`, with no error box), #4035 (the JavaScript core: no warning for a `<cell>` outside
 a table, nor for a `<row>` at the top level), #4061 (the cells core: no warning for a `<point>` in a
-`<lineSegment>` or another shape), #4384 (the JavaScript core: the warning for what a `<sideBySide>`
-doesn't take directly doesn't say to use a `<stack>`, and a `<slider>` in a `<sideBySide>` is warned
-about), #4261 (a `<slider>` whose `from` is above its `to` is no error), #5232 (both cores: the
-warning for a misplaced tag is at what holds it, not at the tag), #5234, #5235 and #5284 (both
-cores: values an attribute can't use, and a tag without an attribute it can't work without, are
-warnings, or silent), #5290 (the cells core: no warning for a `<p>` or a `<figure>` in a `<p>`, nor
-for text in a selection, a sequence or a sampler), #5351 (the cells core: a tag a `<point>` doesn't
-take makes the point the error).
+shape other than a `<polygon>` or a `<polyline>`, such as a `<lineSegment>` or a `<circle>`, nor for
+some shapes in a `<p>`, such as a `<lineSegment>`, a `<ray>` or a `<curve>`), #4384 (the JavaScript
+core: the warning for what a `<sideBySide>` doesn't take directly doesn't say to use a `<stack>`,
+and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its
+`to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
+the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
+attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
+`<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351 (the
+cells core: a tag a `<point>` doesn't take makes the point the error).
 
 **Cases.**
 

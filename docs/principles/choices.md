@@ -9584,11 +9584,10 @@ the names, counted or not, so options pinned to the names are an error; a select
 depend on another selection claims more variants than it has), #3222 (the info's wording and link),
 #3888 (one info in a document, at its first such selection only; an info for `sort` and for a
 selection in error), #3932 (no info for a computed `numToSelect` on a `<selectRandomNumbers>` of a
-discrete `type`), #2942 (the cells core doesn't count a `<selectPrimeNumbers>`), #5060 (a selection
-in error makes variants repeat: most on the JavaScript core, some on the cells core), #5061 (on the
-JavaScript core, a `<selectRandomNumbers>` of nothing or in error does), #5064 (there too, the order
-of a `<parsons>` isn't counted) and #5069 (nor is that of a `<choiceInput>` with a label or a short
-description).
+discrete `type`), #5060 (a selection in error makes variants repeat: most on the JavaScript core,
+one made by an `extend` that names nothing on the cells core), #5061 (on the JavaScript core, a
+`<selectRandomNumbers>` of nothing or in error does), #5064 (there too, the order of a `<parsons>`
+isn't counted) and #5069 (nor is that of a `<choiceInput>` with a label or a short description).
 
 **Cases.**
 

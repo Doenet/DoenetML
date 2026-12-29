@@ -25,12 +25,13 @@ variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)
 input each, and a tuple is one input (LISTS-1.7). An evaluation given more or fewer inputs than the
 function has variables is a blank (LISTS-1.7): written in `input` (`input="(2,3)"`), that is an
 error at the attribute (DIAGNOSTICS-2.8), and given by a reference there (`input="$t"`) a warning at
-the evaluate, as in `$$f(…)`, which is content, whether or not what is in an argument can change,
-since that changes no count. Outside the function's domain it is a blank, and at a symbol it is the
-formula (function.domain). An input, a variable or a formula written as a reference is computed
-again when it changes (VALUES-1.1), and a reload shows what was shown before (SAVING-2.1); an input
-that is a blank is held as a part of a symbolic evaluation (VALUES-2.3). An extend of an evaluate,
-and a reference to it, are the same value (REFERENCES-1.2).
+the evaluate, as in `$$f(…)`, which is content. It is a warning also where what is in an argument
+can change, since that changes no count; where a value that can change decides how many inputs there
+are, as for a list input, it is an info at load (LISTS-1.7). Outside the function's domain it is a
+blank, and at a symbol it is the formula (function.domain). An input, a variable or a formula
+written as a reference is computed again when it changes (VALUES-1.1), and a reload shows what was
+shown before (SAVING-2.1); an input that is a blank is held as a part of a symbolic evaluation
+(VALUES-2.3). An extend of an evaluate, and a reference to it, are the same value (REFERENCES-1.2).
 
 ```yaml case
 name: at a number, at a symbol and at two inputs, as $$f gives, and an extend and a reference are the same value

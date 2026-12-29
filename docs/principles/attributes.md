@@ -533,9 +533,9 @@ the load can read (CHOICES-2.6).
 
 **Status.** Known violations, all of the cells core: #5383 (a function's `numInputs` or `numOutputs`
 read from an input is refused, and a `numInputs` read from a number a reader changes keeps its first
-value),
-#5412 (so does a list's `maxNumber`), #2965 (a `<matrix>`'s size that follows a value is refused),
-#3832 (and so is a `<collect>`'s `maxNumber`).
+value), #5412 (so does a list's `maxNumber`), #2965 (a `<matrix>`'s size that follows a value is
+refused), #3832 (and so is a `<collect>`'s `maxNumber`), #3010 (and so is a reference in some
+attributes, as a curve's `splineForm` or an image's `width`).
 
 **Cases.**
 

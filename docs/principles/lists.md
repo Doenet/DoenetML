@@ -8837,13 +8837,11 @@ REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
 their lists refuse one, `e0076`, where it is to be a blank with a warning), #3075 (the cells core:
 `type="math"` on an extend of a list of numbers is no error), #3254 (the JavaScript core leaves a
 vector, and a point written in the list, out of a list of texts, as out of a `<text>`), #3163 (the
-cells core: a point from a math input or a text, an entry's `styleNumber`, a group in a list of
-values, a property after an index, a `<label>` written among texts, a `<line>` or an `<m>` among
-maths, an `<atom>`, a `<line>` or an `<m>` among booleans, an extend that shows only its own
-entries), #4509 (the JavaScript core reads a list of texts among a list of booleans, or of booleans
-among one of maths, as one blank), #4719 (both cores read an entry's property from the tag written,
-not the list's type: a rectangle's `width` in a list of polygons), #4717 (the cells core refuses a
-`<sort>` of a referenced list of objects).
+cells core: the `styleNumber` of an entry written as text is a blank), #4509 (the JavaScript core
+reads a list of texts among a list of booleans, or of booleans among one of maths, as one blank),
+#4719 (both cores read an entry's property from the tag written, not the list's type: a rectangle's
+`width` in a list of polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of
+objects).
 
 **Cases.**
 
@@ -10889,10 +10887,10 @@ property, and `<m>`, `<me>`, `<md>`.
 
 **Related.** LISTS-1.7, LISTS-1.1, VALUES-1.2, VALUES-2.7.
 
-**Status.** Known violations: #4315 (the cells core refuses a vector with a list among its
-coordinates whose count follows a value), #4718 (the JavaScript core: an empty list among an
-interval's endpoints gives no info, and brackets holding only an empty list are read away inside
-other brackets).
+**Status.** Known violations: #4705 (the cells core doesn't read a `{}` written in round brackets,
+`({},1)`), #4315 (the cells core refuses a vector with a list among its coordinates whose count
+follows a value), #4718 (the JavaScript core: an empty list among an interval's endpoints gives no
+info, and brackets holding only an empty list are read away inside other brackets).
 
 **Cases.**
 
@@ -11565,13 +11563,11 @@ as one item would decide a question not decided yet. As errors, nothing relies o
 **Status.** Known violations: #4305 (the JavaScript core spreads a `<conditionalContent>` with a
 case of several into entries of a typed list), #2847 (these forms are joined, with no error, in a
 `<list>`, a `<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as
-separate entries, also through a list that holds it), #3163 (the cells core: a group holding a
-collection, a group of several in a list with a value type, a list holding a group of several in a
-list with a value type, and a reference to a group, a repeat or a selection of several in a list,
-are an error for another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not
-at each item; a group of text that would split is joined, and a repeat of repeats written in a list
-is one item, with no error; an index into, a repeat over, or a shuffle of a list holding a group of
-several is an error). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one item).
+separate entries, also through a list that holds it), #3163 (the cells core: a reference to a group,
+a repeat or a selection of several, in a list with no `type`, is an error, not a content item; and a
+`<group>` holding a `<sequence>` or a `<selectFromSequence>`, beside other items, is an error at the
+list, as items of two types, not at the group). Open: #2846 (two-dimensional lists: a `<group>` kept
+whole as one item).
 
 **Cases.**
 
@@ -13307,8 +13303,8 @@ digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` 
 settings), #4658 (the cells core: a list's usual default digits win over what an entry's value
 brings, an extend written in a list keeps its source's settings over the list's, and a sort's or
 shuffle's settings win over an item written in it), #4283 (the JavaScript core: an extend's display
-settings override an entry's own), #4278 (the cells core: a hidden list shows through a reference in
-another list, and an extend of a list shows its hidden entry).
+settings override an entry's own), #4278 (the cells core: what a `<group hide>` hides in a typed
+list is drawn, or refused, and counts in a choice's text).
 
 **Cases.**
 
