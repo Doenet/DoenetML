@@ -4144,6 +4144,10 @@ value. Comparing two texts ignores the spaces at their ends.
 | `<text name="t">Total:   </text><number name="n">3</number><p>$t$n</p>` | the paragraph shows `Total: 3` |
 | `<text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>` | shows ` a b a b true` |
 
+A text of only spaces is one space, a text in a list keeps its end spaces as one each, and so do an
+input's `prefill` and what a `<textInput>` bound to a `<text>` holds. An attribute that takes one word
+from a text (`labelPosition="$t"`) ignores the spaces at the text's ends.
+
 **Exceptions.** This is of what an author writes: the spaces a reader types into a `<textInput>` are
 kept in its value, since they are what was typed (#3624). The entries of a list written as text are
 split, and the spaces around them dropped, by LISTS-1.6, and those of `$t.list` by `text.list`.
@@ -4245,6 +4249,44 @@ expectedFailures:
         reason: "both spaces are kept"
         fails:
             - 'after the load: $u is'
+```
+
+```yaml case
+name: a text of only spaces, a text in a list, a prefill and a text input bound to a text keep one space at an end that has any
+doenetML: |
+    <text name="s">   </text><list name="l" type="text"><text>  a  </text><text>b</text></list><textInput name="ti" prefill="  a  b "/><text name="t">  c  </text><textInput name="tj" bindValueTo="$t"/>
+    <p name="p">[$s][$l[1]][$ti][$tj]</p>
+expect: { references: [{ ref: $s, value: " " }, { ref: "$l[1]", value: " a " }, { ref: $ti, value: " a b " }, { ref: $tj, value: " c " }] }
+expectedFailures:
+    js:
+        ref: "#21"
+        reason: "every space is kept"
+        fails:
+            - 'after the load: $s is'
+            - 'after the load: $l[1] is'
+            - 'after the load: $ti is'
+            - 'after the load: $tj is'
+    cells:
+        ref: "#21"
+        reason: "every space is kept, and a text of only spaces is empty"
+        fails:
+            - 'after the load: $s is'
+            - 'after the load: $l[1] is'
+            - 'after the load: $ti is'
+            - 'after the load: $tj is'
+```
+
+```yaml case
+name: an attribute that takes one word from a text ignores the spaces at its ends
+doenetML: |
+    <text name="t"> upperLeft </text><graph><point name="P" labelPosition="$t">(1,2)<label>a</label></point></graph>
+expect: { renders: { P: { labelPosition: upperleft } } }
+expectedFailures:
+    cells:
+        ref: "#21"
+        reason: "the spaces are part of the word, so the position isn't read"
+        fails:
+            - 'after the load: renders P: labelPosition'
 ```
 
 ## Math operators
