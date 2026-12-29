@@ -215,16 +215,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
-    knownFailure(
-        "CORE-REQUESTS row 254",
-        "the view sends a legend no selectedStyle, so its box ignores the style's backgroundColor (and the renderer reads none yet)",
-        "boxed legend takes its background from a style definition",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("boxed legend takes its background from a style definition", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f">x^2</function>
         <legend boxed styleNumber="10"><label forObject="$f">f</label></legend>
@@ -234,17 +230,16 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         <styleDefinition styleNumber="10" backgroundColor="#ffff00" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            cy.get(".jxgbox svg [fill='#ffff00'][fill-opacity='1']").should(
-                "have.length",
-                1,
+                },
+                "*",
             );
-        },
-    );
+        });
+
+        cy.get(".jxgbox svg [fill='#ffff00'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+    });
 
     it("marker and rectangle swatches honor the layer attribute", () => {
         cy.window().then(async (win) => {
@@ -349,8 +344,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     });
 
     knownFailure(
-        "CORE-REQUESTS row 254",
-        "the view sends a legend no selectedStyle, so its box ignores the style's backgroundColor (and the renderer reads none yet)",
+        "CORE-REQUESTS row 256",
+        "an unstyled legend is sent style 1's selectedStyle, so its labels are drawn #92b4ff in dark mode, not the page's white (the JavaScript core gives it style 0; spec question #5306)",
         "a boxed legend follows the dark-mode background",
         () => {
             cy.window().then(async (win) => {
