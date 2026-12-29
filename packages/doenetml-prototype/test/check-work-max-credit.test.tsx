@@ -96,4 +96,27 @@ describe("a check-work button of an answer whose credit falls by attempt", () =>
             "(Max credit available: 60%; 2 attempts remaining)",
         );
     });
+
+    it("says its partial credit as credit, not as correctness", () => {
+        const host = document.createElement("div");
+        host.innerHTML = renderToString(
+            <CheckWorkButton
+                state="partialcorrect"
+                creditAchieved={0.6}
+                label="Check Work"
+                showText={true}
+                numAttemptsLeft={null}
+                creditByAttempt={{
+                    creditIsReducedByAttempt: true,
+                    numIncorrectSubmissions: 1,
+                    creditFactorUsed: 0.6,
+                    nextCreditFactor: 0.4,
+                }}
+                pending={false}
+                onSubmit={() => {}}
+            />,
+        );
+        expect(host.textContent).toContain("60% Credit");
+        expect(host.textContent).not.toContain("60% Correct");
+    });
 });

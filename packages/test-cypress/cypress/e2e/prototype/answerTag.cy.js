@@ -459,12 +459,8 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         }
     });
 
-    knownFailure(
-        "CORE-REQUESTS row 252",
-        'no "Max credit available": the core computes creditIsReducedByAttempt, numIncorrectSubmissions, creditFactorUsed and nextCreditFactor, but its view leaves them out (view/inputs.rs answer_check_props); the renderer reads them',
-        "credit factor by attempt and disable wrong choices",
-        () => {
-            loadPrototype(`
+    it("credit factor by attempt and disable wrong choices", () => {
+        loadPrototype(`
   <p><answer name="answer1" inline creditByAttempt="1 0.6 0.4" disableWrongChoices>
     <choiceInput name="choiceInput1">
       <choice credit="1">A</choice>
@@ -483,83 +479,77 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
   </answer></p>
   `);
 
-            const buttons = [
-                "#choiceInput1_button",
-                "#answer2 button.check-work",
-            ];
-            const submit = (choice) => {
-                for (const n of [1, 2]) {
-                    cy.get(`#choiceInput${n}`).click();
+        const buttons = ["#choiceInput1_button", "#answer2 button.check-work"];
+        const submit = (choice) => {
+            for (const n of [1, 2]) {
+                cy.get(`#choiceInput${n}`).click();
+                openInlineChoiceMenu().contains(choice).click({ force: true });
+            }
+            for (const button of buttons) {
+                cy.get(button).click();
+            }
+        };
+        const maxCredit = (percent) => {
+            for (const n of [1, 2]) {
+                cy.get(`#answer${n}`).should(
+                    "contain.text",
+                    `Max credit available: ${percent}%`,
+                );
+            }
+        };
+        const disabled = (choices) => {
+            for (const n of [1, 2]) {
+                cy.get(`#choiceInput${n}`).click();
+                for (const choice of choices) {
                     openInlineChoiceMenu()
                         .contains(choice)
-                        .click({ force: true });
+                        .closest('[role="option"]')
+                        .should("have.attr", "aria-disabled", "true");
                 }
-                for (const button of buttons) {
-                    cy.get(button).click();
-                }
-            };
-            const maxCredit = (percent) => {
-                for (const n of [1, 2]) {
-                    cy.get(`#answer${n}`).should(
-                        "contain.text",
-                        `Max credit available: ${percent}%`,
-                    );
-                }
-            };
-            const disabled = (choices) => {
-                for (const n of [1, 2]) {
-                    cy.get(`#choiceInput${n}`).click();
-                    for (const choice of choices) {
-                        openInlineChoiceMenu()
-                            .contains(choice)
-                            .closest('[role="option"]')
-                            .should("have.attr", "aria-disabled", "true");
-                    }
-                    cy.get(`#choiceInput${n}`).click();
-                }
-            };
+                cy.get(`#choiceInput${n}`).click();
+            }
+        };
 
-            maxCredit(100);
+        maxCredit(100);
 
-            cy.log("Submit correct answers");
-            submit("A");
-            buttons.forEach((button) => shows(button, "correct"));
-            maxCredit(100);
+        cy.log("Submit correct answers");
+        submit("A");
+        buttons.forEach((button) => shows(button, "correct"));
+        maxCredit(100);
 
-            cy.log("Submit incorrect answers");
-            submit("B");
-            buttons.forEach((button) => shows(button, "incorrect"));
-            maxCredit(60);
-            disabled(["B"]);
+        cy.log("Submit incorrect answers");
+        submit("B");
+        buttons.forEach((button) => shows(button, "incorrect"));
+        maxCredit(60);
+        disabled(["B"]);
 
-            cy.log("Submit correct answers for reduced credit");
-            submit("A");
-            buttons.forEach((button) =>
-                cy.get(button).should("contain.text", "60% Credit"),
-            );
-            maxCredit(60);
-            disabled(["B"]);
+        cy.log("Submit correct answers for reduced credit");
+        submit("A");
+        buttons.forEach((button) =>
+            cy.get(button).should("contain.text", "60% Credit"),
+        );
+        maxCredit(60);
+        disabled(["B"]);
 
-            cy.log("Submit second incorrect answers");
-            submit("D");
-            buttons.forEach((button) => shows(button, "incorrect"));
-            maxCredit(40);
-            disabled(["B", "D"]);
+        cy.log("Submit second incorrect answers");
+        submit("D");
+        buttons.forEach((button) => shows(button, "incorrect"));
+        maxCredit(40);
+        disabled(["B", "D"]);
 
-            cy.log("Submit correct answers for further reduced credit");
-            submit("A");
-            buttons.forEach((button) =>
-                cy.get(button).should("contain.text", "40% Credit"),
-            );
-            maxCredit(40);
+        cy.log("Submit correct answers for further reduced credit");
+        submit("A");
+        buttons.forEach((button) =>
+            cy.get(button).should("contain.text", "40% Credit"),
+        );
+        maxCredit(40);
 
-            cy.log("Submit third incorrect answers: credit can't fall further");
-            submit("C");
-            buttons.forEach((button) => shows(button, "incorrect"));
-            maxCredit(40);
-            disabled(["B", "C", "D"]);
-        },
-    );
+        cy.log("Submit third incorrect answers: credit can't fall further");
+        submit("C");
+        buttons.forEach((button) => shows(button, "incorrect"));
+        maxCredit(40);
+        disabled(["B", "C", "D"]);
+    });
 
     it("does nothing when clicking or pressing enter after validation", () => {
         loadPrototype(`
