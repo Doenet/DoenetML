@@ -119,6 +119,8 @@
     "doenet-e0109": "component-size-past-all-the-space-unusable",
     "doenet-e0110": "component-size-percentage-height-unusable",
     "doenet-e0111": "credit-out-of-range",
+    "doenet-e0112": "graph-aspect-ratio-not-positive",
+    "doenet-e0113": "references-are-responses-names-nothing",
     "doenet-i0001": "line-segment-attributes-ignored-with-endpoints",
     "doenet-i0002": "line-segment-midpoint-offset-without-midpoint",
     "doenet-i0003": "line-segment-attributes-ignored-with-endpoint-and-midpoint",

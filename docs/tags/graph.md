@@ -1723,15 +1723,6 @@ expectedFailures:
             - 'no error at "aspectRatio=\"0\""'
             - 'no info at "aspectRatio=\"$a\""'
             - 'after step 1 (typeMath): renders h: aspectRatio'
-    cells:
-        ref: "#5234, #5180"
-        reason: "no diagnostic, and the graph is drawn with that aspect ratio"
-        fails:
-            - "after the load: renders g: aspectRatio"
-            - "after the load: renders z: aspectRatio"
-            - 'no error at "aspectRatio=\"-1\""'
-            - 'no error at "aspectRatio=\"0\""'
-            - "after step 1 (typeMath): renders h: aspectRatio"
 ```
 
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up

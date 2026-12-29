@@ -4014,6 +4014,34 @@ impl<'a> Planning<'a> {
         // (ADR 0098), which outlining made for it. A reference through an
         // index is one only where a when reads it by the same path, and is
         // no response, nor refused, where none does (#3679).
+        // Written as text alone, with no reference (`"n1 n2"`): it names
+        // nothing, an error at it, and the answer works as if it weren't
+        // written (DIAGNOSTICS-2.8, #5234).
+        let children = d.attr_children(a);
+        if !children.is_empty()
+            && children.iter().all(|&n| d.kind(n) == NodeKind::Text)
+            && children.iter().any(|&n| !d.str(n).trim().is_empty())
+        {
+            let text: String = children.iter().map(|&n| d.str(n)).collect();
+            let el = (form.attr_els().into_iter())
+                .find(|&el| d.attr_peek(el, "referencesAreResponses").is_some())
+                .unwrap_or(NodeId::NONE);
+            if el != NodeId::NONE {
+                let mut error = crate::diagnostics::Diagnostic::warning(
+                    "doenet-e0113",
+                    Some(el),
+                    format!(
+                        "`referencesAreResponses` is `{}`, which names nothing: write each response as a reference, such as `$mi`. It is read as not written.",
+                        text.trim()
+                    ),
+                );
+                error.kind = crate::diagnostics::Kind::Error;
+                error.attribute = Some("referencesAreResponses".to_string());
+                error.args = crate::diagnostics::texts(vec![("value", text.trim().to_string())]);
+                self.ar.report(error);
+            }
+            return Ok(());
+        }
         let values: Vec<ValueKey> = self
             .rd
             .value_responses_of(t, answer_e)

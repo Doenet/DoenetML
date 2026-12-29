@@ -3517,15 +3517,25 @@ award-content-several-inputs =
 # is the tag it names (`math`); it stays in English.
 for-answer-not-an-answer = `forAnswer` names a `<{ $componentType }>`, not an `<answer>`, so this input is for no answer. Name the `<answer>` it is for.
 
-# A `credit` written as text that is no number (`credit="abc"`), which
-# counts as 0. $value is what is written and $componentType the tag (`award`,
-# `choice`); both stay in English.
+# An award's `referencesAreResponses` written as text with no reference
+# (`"n1 n2"`), which names nothing and is read as not written. $value is
+# what is written.
+references-are-responses-names-nothing = `referencesAreResponses` is `{ $value }`, which names nothing: write each response as a reference, such as `$mi`. It is read as not written.
+
+# A `<graph>`'s `aspectRatio` written as a number that isn't above 0
+# (`aspectRatio="-1"`), which is read as not written. $value is what is
+# written.
+graph-aspect-ratio-not-positive = `aspectRatio` is { $value }, which isn't above 0, so it is read as not written.
+
 # A `credit` written as a number below 0 or above 1 (`credit="2"`), which
 # counts as the nearer of 0 and 1. $value is what is written,
 # $componentType the tag (`award`, `choice`), both in English, and $credit
 # the credit it counts as (0 or 1).
 credit-out-of-range = The `credit` `{ $value }` is not from 0 to 1, so this `<{ $componentType }>` gives credit { $credit }. Write a number from 0 to 1.
 
+# A `credit` written as text that is no number (`credit="abc"`), which
+# counts as 0. $value is what is written and $componentType the tag (`award`,
+# `choice`); both stay in English.
 credit-not-a-number = The `credit` `{ $value }` is not a number, so this `<{ $componentType }>` gives no credit. Write a number from 0 to 1.
 
 # `aggregateScores="false"` on a container with `sectionWideCheckWork`, which

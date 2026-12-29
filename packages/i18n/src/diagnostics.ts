@@ -480,6 +480,8 @@ const DOENET_DIAGNOSTIC_CODES = {
     "doenet-e0109": "component-size-past-all-the-space-unusable",
     "doenet-e0110": "component-size-percentage-height-unusable",
     "doenet-e0111": "credit-out-of-range",
+    "doenet-e0112": "graph-aspect-ratio-not-positive",
+    "doenet-e0113": "references-are-responses-names-nothing",
 
     "doenet-a0001": "accessibility-short-description-or-decorative",
     "doenet-a0002": "accessibility-video-short-description",

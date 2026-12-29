@@ -867,6 +867,8 @@ export type MessageKey =
     | "award-list-compared-with-one-value"
     | "award-content-several-inputs"
     | "for-answer-not-an-answer"
+    | "references-are-responses-names-nothing"
+    | "graph-aspect-ratio-not-positive"
     | "credit-out-of-range"
     | "credit-not-a-number"
     | "aggregate-scores-false-with-check-work"
@@ -1922,6 +1924,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "award-list-compared-with-one-value",
     "award-content-several-inputs",
     "for-answer-not-an-answer",
+    "references-are-responses-names-nothing",
+    "graph-aspect-ratio-not-positive",
     "credit-out-of-range",
     "credit-not-a-number",
     "aggregate-scores-false-with-check-work",

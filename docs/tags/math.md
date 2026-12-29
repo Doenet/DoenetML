@@ -330,14 +330,6 @@ expectedFailures:
             - 'after the load: no error at "format=\"new2\""'
             - 'after the load: unexpected info doenet-i0048 at "<math name=\"m\" format=\"new1\">sin(x)</math>"'
             - 'after the load: unexpected info doenet-i0048 at "<math extend=\"$m\" format=\"new2\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: r shows'
-            - 'after the load: no error at "format=\"new1\""'
-            - 'after the load: no error at "format=\"new2\""'
 ```
 
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`

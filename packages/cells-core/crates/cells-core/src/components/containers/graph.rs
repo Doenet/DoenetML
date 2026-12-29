@@ -133,12 +133,32 @@ component! {
 /// no `aspectRatio`. With both, a range not given follows from the
 /// others, `Graph.js`' `xMin` to `yMax`, until a request writes a value
 /// of its own.
+/// An `aspectRatio` written as a number that isn't above 0.
+const ASPECT_RATIO_NOT_POSITIVE: &str = "doenet-e0112";
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut a = Attrs::of(ctx.record());
     // A ratio written as text that is no number is an error at it, read
     // as not written (DIAGNOSTICS-2.8, #3072).
     if ctx.literal_not_a_number("aspectRatio") {
+        a.aspectRatio = None;
+    }
+    // One written as a number that isn't above 0, too (DIAGNOSTICS-2.8,
+    // #5234).
+    if let Some(text) = ctx.written_attr_text("aspectRatio")
+        && let Ok(r) = text.trim().parse::<f64>()
+        && !(r.is_finite() && r > 0.0)
+    {
+        ctx.error_at_attribute(
+            "aspectRatio",
+            ASPECT_RATIO_NOT_POSITIVE,
+            &format!(
+                "`aspectRatio` is {}, which isn't above 0, so it is read as not written.",
+                text.trim()
+            ),
+            &[("value", text.trim().to_string())],
+        );
         a.aspectRatio = None;
     }
     prefigure_warnings(ctx);
@@ -156,11 +176,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Meanwhile::Unwritten,
         "`width` is read from what a reader enters: while that is no width, the graph is drawn as if it weren't written",
     );
-    if let Some(ratio) = a.aspectRatio.as_ref()
-        && ctx
-            .input_may_leave_invalid(ratio, |r| r.is_finite() && r > 0.0)
+    let reader_decides = a.aspectRatio.as_ref().is_some_and(|ratio| {
+        ctx.input_may_leave_invalid(ratio, |r| r.is_finite() && r > 0.0)
             .is_some()
-    {
+    });
+    if reader_decides {
         ctx.info_at_attribute(
             Some("aspectRatio"),
             "cells-setting-default",
@@ -169,6 +189,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
     }
     let mut wiring = ElemWiring::of(ComponentType::Graph);
+    // One a reader's value decides is read as not written while it isn't a
+    // positive number (DIAGNOSTICS-2.9).
+    if reader_decides && let Some(ratio) = a.aspectRatio.take() {
+        let x = wiring.hidden(ratio);
+        let zero = wiring.hidden(Source::constant(0.0));
+        let positive = wiring.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
+        let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![x]));
+        let ok = wiring.hidden(Source::computed(OpSpec::Mul, vec![positive, finite]));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, ok, 1.0));
+        let one = wiring.hidden(Source::constant(1.0));
+        let chosen = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![pick, one, x]));
+        a.aspectRatio = Some(Source::own(chosen));
+    }
     let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, true)?;
     // A setting given, else shown: a value of its own where the document
     // reads a property of its name, which an input bound to it writes

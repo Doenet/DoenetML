@@ -4891,18 +4891,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no error at "referencesAreResponses=\"n1 n2\""'
             - 'unexpected warning doenet-w0077 at "referencesAreResponses=\"n1 n2\""'
-    cells:
-        ref: "#5234"
-        reason: "the answer is refused, an error box in its place"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after step 1 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after step 2 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied

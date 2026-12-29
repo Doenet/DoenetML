@@ -67,6 +67,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(rejected_values(dast, &shown));
+    list.extend(unknown_formats(dast, &shown));
     list.extend(modules_own_names(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
@@ -404,6 +405,44 @@ fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnost
         .filter(|(n, ..)| !shown.contains(n))
         .map(|&(n, a, why)| rejected_value(d, n, a, why))
         .collect()
+}
+
+/// An error at each `format` written as a literal that isn't one of the
+/// choices its element's `format` prop names (a `<math format="new1">`):
+/// read as not written, so the content is read as text (DIAGNOSTICS-2.8,
+/// #5234).
+fn unknown_formats(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "format") else {
+            continue;
+        };
+        let Some(choices) = crate::components::ComponentType::from_tag(d.str(n)).and_then(|ty| {
+            (ty.prop_defs().iter())
+                .find(|def| def.name == "format")
+                .and_then(|def| def.choices)
+        }) else {
+            continue;
+        };
+        let &[t] = d.attr_children(a) else { continue };
+        if d.kind(t) != NodeKind::Text {
+            continue;
+        }
+        let text = d.str(t).trim().to_string();
+        if text.is_empty() || choices.iter().any(|c| c.eq_ignore_ascii_case(&text)) {
+            continue;
+        }
+        let error = crate::error::Error::BadKeyword {
+            attr: "format".into(),
+            text,
+            allowed: choices.join(", "),
+        };
+        found.push(Diagnostic::error(Some(n), &error));
+    }
+    found
 }
 
 /// Whether a component declared in a `<moduleAttributes>` is named
