@@ -117,24 +117,3 @@ particular diagram independent of any [`<atom>{:dn}`](atom) source.
 The `labels` attribute is a list of text labels, one per row, with the bottom
 row first. Each label is rendered as the orbital text to the left of the
 corresponding row.
-
-
-
-## Property Examples
-
-### Property Example: value
-
-
-```doenet-editor-horiz
-<atom name="carbon" symbol="C"/>
-
-<orbitalDiagram name="cDiagram" extend="$carbon.orbitalDiagram"/>
-
-<p><c>value</c> = $cDiagram.value</p>
-```
-
-
-
-The `value` property returns the diagram as a list of rows; each row is an
-object with an `orbitalText` label and a `boxes` array containing strings like
-`"U"`, `"D"`, `"UD"`, or `""` for each box.
