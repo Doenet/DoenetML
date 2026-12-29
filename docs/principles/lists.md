@@ -701,8 +701,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#3837, #4689"
-        reason: "a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "the text of a paragraph that shows an iteration holding a repeat isn't known"
         fails:
             - 'after the load: $b.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\">$r|$r[1]|$rr[1]</p>"'
@@ -9289,7 +9289,7 @@ expect:
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#4971, #4541"
+        ref: "#4971"
         reason: "a value that is no pair makes the whole list an arity error"
         fails:
             - 'after the load: c shows'
@@ -9424,7 +9424,7 @@ expect:
         - { level: warning, marks: '$rBooleanInput', code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#4971, #4541"
+        ref: "#4971"
         reason: "a value that is no pair makes the whole list an arity error"
         fails:
             - 'after the load: c shows'
@@ -11579,8 +11579,8 @@ a component, so it has no label of its own (PROPERTIES-1.1).
 
 **Related.** LISTS-1.5, LISTS-2.6, LISTS-2.7, PROPERTIES-1.1.
 
-**Status.** Known violation: #4422 (the cells core refuses a tag made from an entry of a
-`<collect>`).
+**Status.** Known violations: #3844 (the cells core: a tag made from an entry isn't fixed as the
+entry's source is), #3949 (the JavaScript core: no info where an entry may not be there).
 
 **Cases.**
 
@@ -12366,7 +12366,7 @@ expectedFailures:
         fails:
             - 'no info at "$pl[3]"'
     cells:
-        ref: "#4697, #5180"
+        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$pl[3]"'

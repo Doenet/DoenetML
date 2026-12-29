@@ -3519,8 +3519,8 @@ expectedFailures:
             - "after the load: r6 shows"
             - "after the load: r8 shows"
     cells:
-        ref: "#4575, #4280, #4576"
-        reason: "the comma math's error marks the whole list, the error box of l6 and l8 takes the item's place, and a repeat over l3 or l8 is refused"
+        ref: "#4280, #4576, #5255"
+        reason: "the comma math's error marks the whole list, the error box of l6 stands among the items and that of l8 in place of the list, and a repeat over l3 or l8 is refused"
         fails:
             - "after the load: l3p shows"
             - "after the load: l6p shows"
@@ -3671,8 +3671,8 @@ steps:
     - { do: drag, name: R, to: [3.3, 4.4], expect: { renders: { R: { coords: [3, 4] } }, diagnostics: *e } }
 expectedFailures:
     cells:
-        ref: "#3295, #5077"
-        reason: "the removed <constraints> is taken for a tag, and an attractTo holding an unknown tag makes the whole point the error"
+        ref: "#5077"
+        reason: "an attractTo holding an unknown tag makes the whole point the error"
         fails:
             - 'after the load: renders R: it'
             - 'after the load: unexpected error cells-boxed-referent at "<attractTo><foo/></attractTo>"'

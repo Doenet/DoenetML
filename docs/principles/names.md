@@ -5383,14 +5383,12 @@ expect:
     diagnostics: [{ level: error, marks: $m }, { level: error, marks: $b }, { level: error, marks: "$l[1]" }]
 expectedFailures:
     cells:
-        ref: "#3010, #3535, #4284"
-        reason: "simplify from a reference and a maxNumber from a value are refused, and symbolicEquality isn't read"
+        ref: "#3010, #3535"
+        reason: "simplify from a reference is refused, and symbolicEquality isn't read"
         fails:
             - 'after the load: no error at "$m"'
             - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$l[1]"'
             - 'after the load: unexpected error doenet-e0090 at "simplify=\"$m\""'
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" maxNumber=\"$l[1]\">1 2</list>"'
 ```
 
 ```yaml case

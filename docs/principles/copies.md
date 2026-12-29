@@ -4385,8 +4385,8 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$k\""'
     cells:
-        ref: "#4419, #4418, #3494"
-        reason: "the point's displayDigits from a reference is ignored, and the copy follows the rounding; no info at load where a reader could cause it"
+        ref: "#5241, #3494"
+        reason: "the copy of the collected number has the default rounding; no info at load where a reader could cause it"
         fails:
             - 'after the load: p shows'
             - 'after step 1 (typeMath): p shows'

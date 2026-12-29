@@ -2999,8 +2999,8 @@ steps:
               - { name: q, shows: "(1, 2), (4, 5), (5, 7) | (3, 3), (1, 2, 3)" }
 expectedFailures:
     cells:
-        ref: "#4098, #4857, #4850, #2989"
-        reason: "a reference to a point or a vector in a newValue is an error; arithmetic typed or in a newValue is refused, or left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
+        ref: "#4857, #4850, #2989"
+        reason: "arithmetic typed is refused, and in a newValue left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
         fails:
             - 'after step 6 (typeMath): p shows'
             - 'after step 7 (typeMath): p shows'

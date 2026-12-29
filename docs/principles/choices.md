@@ -8197,8 +8197,8 @@ steps:
     - { do: load, variant: 4, expect: { variant: 1, showsOf: [{ name: p, shows: "«a»" }] } }
 expectedFailures:
     cells:
-        ref: "#3921, #5049"
-        reason: "a numToSelect below 0 is an error at it, shown in place of each selection (#3921); a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't (#5049)"
+        ref: "#5049"
+        reason: "a selection of nothing stops the count, so there are 100 variants, not 3: variant 3 shows what an earlier one shows, and variant 4 is loaded, not 1, and shows what variant 1 doesn't; and an info says that variants may repeat"
         fails:
             - "after the load: the variants are named"
             - "after step 2 (load): p shows"
