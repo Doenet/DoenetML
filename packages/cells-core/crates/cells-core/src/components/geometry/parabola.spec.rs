@@ -137,16 +137,17 @@ spec! {
         expect { "p0.a" = 1, "p0.c" = 0, "p1.vertex" = (3, 4), "p1.b" = -6, "p3.vertex" = (-5, -2) }
     }
 
-    case "too many points: a warning" {
-        doenet r#"<graph><parabola name="p" through="(1,2) (3,4) (5,6) (7,8)"/></graph>"#;
-        diagnostics["doenet-w0050"]
-        expect { "p.a" = f64::NAN }
+    // The first three are used, the rest a warning at `through` (#5247).
+    case "too many points: the first three, and a warning" {
+        doenet r#"<graph><parabola name="p" through="(1,2) (3,4) (5,6) (7,9)"/></graph>"#;
+        diagnostics["cells-parabola-too-many-points"]
+        expect { "p.a" = 0, "p.b" = 1, "p.c" = 1 }
     }
 
-    case "a vertex and two points: a warning" {
+    case "a vertex and two points: the vertex and the first, and a warning" {
         doenet r#"<graph><parabola name="p" vertex="(1,2)" through="(3,4) (5,6)"/></graph>"#;
-        diagnostics["doenet-w0049"]
-        expect { "p.b" = f64::NAN }
+        diagnostics["cells-parabola-too-many-points"]
+        expect { "p.a" = 0.5, "p.b" = -1, "p.c" = 2.5 }
     }
 
     // Sampled past each side by a tenth of the graph's width, as the

@@ -75,15 +75,6 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,2) (5,5)\""'
             - 'after the load: unexpected warning doenet-w0050 at "<parabola name=\"q\" through=\"(0,0) (1,1) (2,4) (3,0)\"/>"'
             - 'after the load: unexpected warning doenet-w0049 at "<parabola name=\"r\" vertex=\"(0,0)\" through=\"(1,2) (5,5)\"/>"'
-    cells:
-        ref: "#5247"
-        reason: "the coefficients are NaN, with a warning at the parabola"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "through=\"(0,0) (1,1) (2,4) (3,0)\""'
-            - 'after the load: no warning at "through=\"(1,2) (5,5)\""'
-            - 'after the load: unexpected warning doenet-w0050 at "<parabola name=\"q\" through=\"(0,0) (1,1) (2,4) (3,0)\"/>"'
-            - 'after the load: unexpected warning doenet-w0049 at "<parabola name=\"r\" vertex=\"(0,0)\" through=\"(1,2) (5,5)\"/>"'
 ```
 
 ```yaml case
@@ -389,11 +380,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <parabola name=\"q\" through=\"(1,2)\"/> b $q c $q.equation</p>"'
-    cells:
-        ref: "#5247"
-        reason: "nothing is shown for it"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Changing it

@@ -1209,7 +1209,23 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("derivative", curve()),
         ("clampFunction", curve()),
         ("wrapFunctionPeriodic", curve()),
-        ("parabola", curve()),
+        (
+            "parabola",
+            // Drawn in a graph as a curve through points; elsewhere its
+            // equation, as a line's is (REFERENCES-1.3, #5247).
+            Contract {
+                name_of: Some(|_, _, in_graph| Some(if in_graph { "polyline" } else { "line" })),
+                props: Some(|r, c| {
+                    if r.in_graph {
+                        curve_props(r, c)
+                    } else {
+                        line_props(r, c)
+                    }
+                }),
+                no_children: true,
+                ..Contract::default()
+            },
+        ),
         ("piecewiseFunction", curve()),
         (
             "curve",

@@ -2336,6 +2336,9 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         "circle",
         "triangle",
         "regionHalfPlane",
+        // Drawn only in a graph: in a paragraph, a warning at each (#5247).
+        "regionBetweenCurves",
+        "regionBetweenCurveXAxis",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
     let watched = |t: &str| {
@@ -2376,6 +2379,7 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     }
     let text = |c: NodeId| d.kind(c) == NodeKind::Text && !d.str(c).trim().is_empty();
     let mut found = Vec::new();
+    let mut extra = Vec::new();
     // With the values of the code's entry: the tag whose children are
     // refused, and those children, as the current core lists them (text
     // as `string`).
@@ -2444,6 +2448,26 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             );
         }
         match t {
+            // Between its first two functions: each one past those is
+            // ignored, a warning at it (DIAGNOSTICS-2.1, #5247).
+            "regionBetweenCurves" => {
+                let mut kids = Vec::new();
+                flat(d, n, &structure, &mut kids);
+                let presents = |c: NodeId| {
+                    el(c).is_some_and(|k| matches!(k, "label" | "shortDescription" | "description"))
+                };
+                let functions = kids
+                    .iter()
+                    .copied()
+                    .filter(|&c| (el(c).is_some() && !presents(c)) || d.kind(c) == NodeKind::Macro);
+                for c in functions.skip(2) {
+                    extra.push(Diagnostic::warning(
+                        "cells-region-extra-function",
+                        Some(c),
+                        "A `<regionBetweenCurves>` is between its first two functions, so this one is ignored.".to_string(),
+                    ));
+                }
+            }
             "polygon" | "polyline" => {
                 let mut kids = Vec::new();
                 flat(d, n, &structure, &mut kids);
@@ -2544,6 +2568,7 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             _ => {}
         }
     }
+    found.extend(extra);
     found
 }
 

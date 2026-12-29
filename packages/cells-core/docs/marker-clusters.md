@@ -1089,6 +1089,29 @@ Three groups in the answers and inputs lane, done in this order:
 
 **Estimate:** M.
 
+## 27. A parabola or region given too much, or written outside a graph; displayDigits and displayDecimals neither a number (#5247, #3494)
+
+**Owner:** C5.
+
+**#5247, decided on #3250** (fourth group).
+
+- A parabola given more than three points, or a vertex and more than one, uses the first ones,
+  with a warning at `through`.
+- Outside a graph, a parabola shows its equation, as a line does.
+- A region in a paragraph has a warning at the region; at the top level it is silent.
+- A third function of a `<regionBetweenCurves>` is ignored, with a warning at it.
+- `boundaryValues=""` is read as not written (0, 1), with a warning at it.
+- A point with a coordinate that isn't a number, constrained to a region, keeps its coordinates.
+
+The cases are on tags/parabola.md, regionBetweenCurves.md and regionBetweenCurveXAxis.md. The
+wrong-count `boundaryValues` errors in the last one are #5234's.
+
+**#3494, decided December 17:** where neither `displayDigits` nor `displayDecimals` is a
+number, the math uses the default rounding, as if neither were written, with a warning at each
+attribute written as a non-number (DIAGNOSTICS-2.8, DIAGNOSTICS-2.4).
+
+**Status:** in progress.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones

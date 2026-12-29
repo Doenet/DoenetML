@@ -2716,6 +2716,7 @@ mod arity {
             OpSpec::Vec(VecOp::PolygonMeasures { n: 3 }),
             OpSpec::Vec(VecOp::Turn),
             OpSpec::Vec(VecOp::Attract),
+            OpSpec::Vec(VecOp::HeldIn),
             OpSpec::Vec(VecOp::SegmentPolar {
                 slope_written: true,
             }),
@@ -3109,6 +3110,7 @@ mod arity {
                 // After the symbolic operators to 66.
                 VecOp::Turn => 67,
                 VecOp::Attract => 68,
+                VecOp::HeldIn => 194,
                 VecOp::SegmentPolar { .. } => 69,
                 VecOp::SegmentMirror => 70,
                 VecOp::SegmentMeasures => 71,
@@ -3285,7 +3287,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 194;
+    const N_TAGS: usize = 195;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

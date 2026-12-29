@@ -6111,7 +6111,15 @@ fn a_region_with_fewer_than_two_functions_has_none() {
         .filter(|d| !d.code.starts_with("doenet-a"))
         .map(|d| d.code)
         .collect();
-    assert_eq!(codes, ["cells-region-needs-two-functions"; 2]);
+    // c's third function is ignored, a warning at it (#5247).
+    assert_eq!(
+        codes,
+        [
+            "cells-region-needs-two-functions",
+            "cells-region-needs-two-functions",
+            "cells-region-extra-function"
+        ]
+    );
     let (view, root) = view(&doc, DisplayFlags::default());
     for (name, have, defs) in [("a", false, 0), ("b", false, 0), ("c", true, 2)] {
         let p = props(element(&root, &view, &doc, name));

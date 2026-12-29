@@ -514,6 +514,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-bad-size": "attribute-value-not-a-size",
     "cells-bad-style-value": "style-value-not-taken",
     "cells-banned": "not-allowed-here",
+    "cells-boundary-values-empty": "region-boundary-values-written-empty",
     "cells-boxed-referent": "reference-to-component-in-error",
     "cells-choice-domain": "random-numbers-range-empty",
     "cells-choice-not-constant": "choice-parameter-may-change",
@@ -548,10 +549,12 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-parabola-above": "parabola-through-points-above-one-another",
     "cells-parabola-may-be-above":
         "parabola-through-points-may-stand-above-one-another",
+    "cells-parabola-too-many-points": "parabola-given-too-many-points",
     "cells-path-too-deep": "reference-goes-too-far",
     "cells-preselect-no-choice": "choice-input-preselect-names-none",
     "cells-quotes-compared": "text-compared-with-quotes",
     "cells-ref-no-text": "ref-no-text",
+    "cells-region-extra-function": "region-between-curves-function-ignored",
     "cells-region-needs-two-functions":
         "region-between-curves-needs-two-functions",
     "cells-renamed-prop": "reference-renamed-property",

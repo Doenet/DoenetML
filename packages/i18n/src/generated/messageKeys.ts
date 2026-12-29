@@ -970,6 +970,9 @@ export type MessageKey =
     | "attribute-needed-missing"
     | "region-between-curves-needs-two-functions"
     | "operator-items-may-be-none"
+    | "region-boundary-values-written-empty"
+    | "parabola-given-too-many-points"
+    | "region-between-curves-function-ignored"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -2021,6 +2024,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attribute-needed-missing",
     "region-between-curves-needs-two-functions",
     "operator-items-may-be-none",
+    "region-boundary-values-written-empty",
+    "parabola-given-too-many-points",
+    "region-between-curves-function-ignored",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

@@ -4418,3 +4418,17 @@ region-between-curves-needs-two-functions =
 # $component is a tag name, such as `mean`; it stays in English.
 operator-items-may-be-none =
     what `<{ $component }>` computes from is read from what a reader enters: while it holds no items, `<{ $component }>` is a blank
+
+region-boundary-values-written-empty =
+    `boundaryValues` is written empty, so the region is from 0 to 1, as if it weren't written.
+
+# $count is how many points the parabola is given; $withVertex is `true`
+# when it is also given a vertex, so it uses only the first point.
+parabola-given-too-many-points =
+    { $withVertex ->
+        [true] A `<parabola>` with a vertex goes through one more point, and this one is given { $count }: only the first is used.
+       *[false] A `<parabola>` goes through at most three points, and this one is given { $count }: only the first three are used.
+    }
+
+region-between-curves-function-ignored =
+    A `<regionBetweenCurves>` is between its first two functions, so this one is ignored.

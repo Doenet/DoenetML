@@ -915,7 +915,7 @@ impl Op {
                 Some(i) => cells[operands[i].index()],
                 None if v.picks() => *x,
                 // A coordinate no constraint holds, as it is.
-                None if x.is_nan() && k < 2 && v.constrains() => cells[operands[k].index()],
+                None if x.is_nan() && k < 2 && v.keeps_unheld() => cells[operands[k].index()],
                 None => unsymbolic(*x),
             };
         }

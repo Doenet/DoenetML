@@ -189,13 +189,6 @@ doenetML: |
     <graph><function name="f">x^2</function><function name="g">4</function><regionBetweenCurves name="r">$f $g</regionBetweenCurves><regionBetweenCurveXAxis name="s" function="$f"/>
     <point name="A">(a,9)<constrainTo>$r</constrainTo></point><point name="B">(2,b)<constrainTo>$s</constrainTo></point></graph>
 expect: { references: [{ ref: $A, value: "(a,9)" }, { ref: $B, value: "(2,b)" }] }
-expectedFailures:
-    cells:
-        ref: "#5247"
-        reason: "the coordinate is NaN"
-        fails:
-            - "after the load: $A is"
-            - "after the load: $B is"
 ```
 
 ```yaml case
@@ -304,12 +297,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<function name=\"f3\">-10</function>"'
             - 'after the load: no warning at "<function>-20</function>"'
-    cells:
-        ref: "#5247"
-        reason: "no warning at a function that is ignored"
-        fails:
-            - 'after the load: no warning at "<function name=\"f3\">-10</function>"'
-            - 'after the load: no warning at "<function>-20</function>"'
 ```
 
 ```yaml case
@@ -332,12 +319,6 @@ expectedFailures:
             - 'after the load: no warning at "<regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/>"'
             - 'after the load: no warning at "<regionBetweenCurves>$f <function>1</function></regionBetweenCurves>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/> b <regionBetweenCurves>$f <function>1</function></regionBetweenCurves> c</p>"'
-    cells:
-        ref: "#5247"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<regionBetweenCurveXAxis name=\"reg\" function=\"$f\"/>"'
-            - 'after the load: no warning at "<regionBetweenCurves>$f <function>1</function></regionBetweenCurves>"'
 ```
 
 ## Open items
