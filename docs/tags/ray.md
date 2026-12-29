@@ -268,6 +268,39 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0006 at "<ray name=\"c\" endpoint=\"(1,2)\" direction=\"(3,4,5)\"/>"'
 ```
 
+```yaml case
+name: a direction entered with another number of coordinates gives no value, with an info from load that stays
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="d" prefill="(3,4)"/><graph><ray name="r" endpoint="(1,2)" direction="$d"/></graph>
+expect:
+    renders: { r: { endpoint: [1, 2], through: [4, 6] } }
+    diagnostics: [{ level: info, marks: 'direction="$d"' }]
+steps:
+    - do: typeMath
+      name: d
+      value: "(1,2,3)"
+      expect: { renders: { r: { endpoint: [], through: [] } } }
+    - do: typeMath
+      name: d
+      value: "(2,1)"
+      expect: { renders: { r: { endpoint: [1, 2], through: [3, 3] } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it, and one at the ray once the numbers differ"
+        fails:
+            - 'no info at "direction=\"$d\""'
+            - 'after step 1 (typeMath): unexpected info doenet-w0006 at "<ray name=\"r\" endpoint=\"(1,2)\" direction=\"$d\"/>"'
+    cells:
+        ref: "#5458, #5180"
+        reason: "it is still drawn in the plane, and there is no info at load where a reader could cause it"
+        fails:
+            - 'no info at "direction=\"$d\""'
+            - "after step 1 (typeMath): renders r: endpoint"
+            - "after step 1 (typeMath): renders r: through"
+```
+
 ### ray.not-numbers: a ray whose parts aren't numbers keeps their math and isn't drawn
 
 **Statement.** A ray's endpoint, through point or direction may be math that isn't numbers
