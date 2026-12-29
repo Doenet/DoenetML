@@ -1987,6 +1987,13 @@ function validateAttributeValue({
 }): { value: any; diagnostics: any[] } {
     let diagnostics: any[] = [];
 
+    // The words a boolean attribute takes besides `true` and `false`
+    // (`displayXAxis="positiveOnly"`) are for the component to read; its value
+    // is a boolean all the same.
+    if (typeof value === "boolean") {
+        return { value, diagnostics };
+    }
+
     const valueOrig = value;
 
     if (
@@ -2024,7 +2031,7 @@ function validateAttributeValue({
     // `valueForTrue`/`valueForFalse`. Literal `"true"`/`"false"` authored
     // strings are already mapped during DAST conversion (see
     // `createInitialComponentFromAttribute`), but a value bound to a boolean
-    // component (e.g. `displayXAxis="$someBooleanInput"`) arrives here as the
+    // component (e.g. `simplify="$someBooleanInput"`) arrives here as the
     // adapted text `"true"`/`"false"` and would otherwise be rejected by the
     // `validValues` check below and fall back to the default.
     if (

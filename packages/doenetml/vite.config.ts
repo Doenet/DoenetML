@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { normalizePath, defineConfig } from "vite";
+import { defineConfig } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 import * as path from "node:path";
 import { createRequire } from "module";
@@ -66,11 +66,9 @@ export default defineConfig(({ mode }) => {
                     {
                         // Copy everything from the same directory as `index.js`. This will include
                         // `index.js.map`
-                        src: normalizePath(
-                            path.join(
-                                require.resolve("@doenet/doenetml-worker/index.js"),
-                                "../*",
-                            ),
+                        src: path.join(
+                            require.resolve("@doenet/doenetml-worker/index.js"),
+                            "../*",
                         ),
                         dest: "doenetml-worker/",
                     },

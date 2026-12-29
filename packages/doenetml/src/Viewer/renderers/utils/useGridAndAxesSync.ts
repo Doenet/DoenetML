@@ -28,12 +28,8 @@ export default function useGridAndAxesSync({
     previousXaxisWithLabelRef,
     previousYaxisWithLabelRef,
 }: UseGridAndAxesSyncParams) {
-    const previousDisplayXAxisRef = useRef<string | undefined>(
-        SVs.displayXAxis,
-    );
-    const previousDisplayYAxisRef = useRef<string | undefined>(
-        SVs.displayYAxis,
-    );
+    const previousXAxisPortionRef = useRef(SVs.xAxisPortion);
+    const previousYAxisPortionRef = useRef(SVs.yAxisPortion);
 
     useEffect(() => {
         if (!enabled || !board) {
@@ -73,55 +69,46 @@ export default function useGridAndAxesSync({
             displayYAxisTicks: SVs.displayYAxisTicks,
         });
 
-        const showXAxis = SVs.displayXAxis !== "none";
-        const showYAxis = SVs.displayYAxis !== "none";
-
-        const displayXAxisModeChanged =
-            SVs.displayXAxis !== previousDisplayXAxisRef.current;
-        const displayYAxisModeChanged =
-            SVs.displayYAxis !== previousDisplayYAxisRef.current;
-
-        const displayXAxisVisibilityChanged = showXAxis
+        const displayXAxisChanged = SVs.displayXAxis
             ? !Boolean(xaxisRef.current)
             : Boolean(xaxisRef.current);
-        const displayYAxisVisibilityChanged = showYAxis
+        const displayYAxisChanged = SVs.displayYAxis
             ? !Boolean(yaxisRef.current)
             : Boolean(yaxisRef.current);
 
-        if (displayXAxisModeChanged && xaxisRef.current) {
+        if (displayYAxisChanged && !displayXAxisChanged && SVs.displayXAxis) {
             board.removeObject(xaxisRef.current);
             xaxisRef.current = null;
         }
 
-        if (displayYAxisModeChanged && yaxisRef.current) {
+        if (displayXAxisChanged && !displayYAxisChanged && SVs.displayYAxis) {
             board.removeObject(yaxisRef.current);
             yaxisRef.current = null;
         }
 
-        // If one axis changed visibility (shown <-> hidden), the other axis's
-        // `drawZero` tick configuration may have changed and needs recreation.
+        // Which half is drawn is part of how an axis is made, so an axis whose
+        // portion changed is removed here and made again below. This comes
+        // after whether each axis is shown is compared with what is drawn, so
+        // it doesn't count as a change of that.
         if (
-            displayYAxisVisibilityChanged &&
-            !displayXAxisVisibilityChanged &&
-            showXAxis &&
+            SVs.xAxisPortion !== previousXAxisPortionRef.current &&
             xaxisRef.current
         ) {
             board.removeObject(xaxisRef.current);
             xaxisRef.current = null;
         }
-
         if (
-            displayXAxisVisibilityChanged &&
-            !displayYAxisVisibilityChanged &&
-            showYAxis &&
+            SVs.yAxisPortion !== previousYAxisPortionRef.current &&
             yaxisRef.current
         ) {
             board.removeObject(yaxisRef.current);
             yaxisRef.current = null;
         }
+        previousXAxisPortionRef.current = SVs.xAxisPortion;
+        previousYAxisPortionRef.current = SVs.yAxisPortion;
 
         // Reconcile x-axis existence and label/tick presentation.
-        if (showXAxis) {
+        if (SVs.displayXAxis) {
             if (xaxisRef.current) {
                 const xaxisWithLabel = Boolean(SVs.xLabel);
 
@@ -139,11 +126,14 @@ export default function useGridAndAxesSync({
                 // so the second clause only narrows the type — it never gates
                 // out a state that should be reachable.
                 if (xaxisRef.current.hasLabel && xaxisRef.current.label) {
-                    const isNegativeOnly = SVs.displayXAxis === "negativeonly";
-                    const isLeft = SVs.xLabelPosition === "left";
-                    const position = isLeft === isNegativeOnly ? "rt" : "lft";
-                    let offset = isLeft ? [-5, 10] : [5, 10];
-                    let anchorx = isLeft ? "left" : "right";
+                    let position = "rt";
+                    let offset = [5, 10];
+                    let anchorx = "right";
+                    if (SVs.xLabelPosition === "left") {
+                        position = "lft";
+                        anchorx = "left";
+                        offset = [-5, 10];
+                    }
                     xaxisRef.current.label.visProp.position = position;
                     xaxisRef.current.label.visProp.anchorx = anchorx;
                     xaxisRef.current.label.visProp.offset = offset;
@@ -164,7 +154,7 @@ export default function useGridAndAxesSync({
         }
 
         // Reconcile y-axis existence and label/tick presentation.
-        if (showYAxis) {
+        if (SVs.displayYAxis) {
             if (yaxisRef.current) {
                 const yaxisWithLabel = Boolean(SVs.yLabel);
 
@@ -180,7 +170,8 @@ export default function useGridAndAxesSync({
                 });
                 // Invariant: see x-axis above — `hasLabel` ⇒ `label` defined.
                 if (yaxisRef.current.hasLabel && yaxisRef.current.label) {
-                    const isNegativeOnly = SVs.displayYAxis === "negativeonly";
+                    // See `createYAxis` for why a negative-only axis differs.
+                    const isNegativeOnly = SVs.yAxisPortion === "negativeOnly";
                     const isBottom = SVs.yLabelPosition === "bottom";
                     const position = isBottom === isNegativeOnly ? "rt" : "lft";
                     const offset = isBottom ? [-10, 5] : [-10, -5];
@@ -207,8 +198,5 @@ export default function useGridAndAxesSync({
             board.removeObject(yaxisRef.current);
             yaxisRef.current = null;
         }
-
-        previousDisplayXAxisRef.current = SVs.displayXAxis;
-        previousDisplayYAxisRef.current = SVs.displayYAxis;
     });
 }

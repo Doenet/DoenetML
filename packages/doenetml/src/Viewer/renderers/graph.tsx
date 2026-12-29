@@ -13,6 +13,9 @@ import { ErrorMessage, ErrorMessageBox } from "./_error";
 
 export const BoardContext = createContext<JXGBoard | null>(null);
 
+/** Which part of an axis is drawn. */
+export type AxisPortion = "full" | "positiveOnly" | "negativeOnly";
+
 /**
  * State variables read by the Graph renderer trio (graph.tsx, GraphFrame.tsx,
  * JSXGraphRenderer.tsx) plus the inline children (Prefigure,
@@ -39,8 +42,12 @@ export interface GraphSVs extends GraphFrameSVs {
     xMax: number;
     yMin: number;
     grid?: unknown;
-    displayXAxis?: string;
-    displayYAxis?: string;
+    displayXAxis?: boolean;
+    displayYAxis?: boolean;
+    /** Which part of the axis is drawn, when `displayXAxis` is true. */
+    xAxisPortion?: AxisPortion;
+    /** Which part of the axis is drawn, when `displayYAxis` is true. */
+    yAxisPortion?: AxisPortion;
     prefigureXML: string | null;
     hasAuthorAnnotations: boolean;
 }

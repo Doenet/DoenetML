@@ -98988,24 +98988,32 @@
                 },
                 {
                     "name": "displayXAxis",
-                    "description": "Whether to display the x axis.",
-                    "defaultValue": "full",
+                    "description": "Whether to display the x axis, or which half of it to display.",
+                    "defaultValue": true,
                     "values": [
+                        "true",
+                        "false",
                         "full",
                         "none",
                         "positiveOnly",
-                        "negativeOnly",
-                        "true",
-                        "false"
+                        "negativeOnly"
                     ],
                     "autocompleteValues": [
                         {
+                            "value": "true",
+                            "description": "Display the x axis."
+                        },
+                        {
+                            "value": "false",
+                            "description": "Hide the x axis."
+                        },
+                        {
                             "value": "full",
-                            "description": "Display the full x axis."
+                            "description": "Display the full x axis. The same as `true`."
                         },
                         {
                             "value": "none",
-                            "description": "Hide the x axis."
+                            "description": "Hide the x axis. The same as `false`."
                         },
                         {
                             "value": "positiveOnly",
@@ -99020,24 +99028,32 @@
                 },
                 {
                     "name": "displayYAxis",
-                    "description": "Whether to display the y axis.",
-                    "defaultValue": "full",
+                    "description": "Whether to display the y axis, or which half of it to display.",
+                    "defaultValue": true,
                     "values": [
+                        "true",
+                        "false",
                         "full",
                         "none",
                         "positiveOnly",
-                        "negativeOnly",
-                        "true",
-                        "false"
+                        "negativeOnly"
                     ],
                     "autocompleteValues": [
                         {
+                            "value": "true",
+                            "description": "Display the y axis."
+                        },
+                        {
+                            "value": "false",
+                            "description": "Hide the y axis."
+                        },
+                        {
                             "value": "full",
-                            "description": "Display the full y axis."
+                            "description": "Display the full y axis. The same as `true`."
                         },
                         {
                             "value": "none",
-                            "description": "Hide the y axis."
+                            "description": "Hide the y axis. The same as `false`."
                         },
                         {
                             "value": "positiveOnly",
@@ -99410,20 +99426,6 @@
                     "fromAttribute": true
                 },
                 {
-                    "name": "displayXAxis",
-                    "type": "text",
-                    "isArray": false,
-                    "description": "Whether to display the x axis.",
-                    "fromAttribute": true
-                },
-                {
-                    "name": "displayYAxis",
-                    "type": "text",
-                    "isArray": false,
-                    "description": "Whether to display the y axis.",
-                    "fromAttribute": true
-                },
-                {
                     "name": "addControls",
                     "type": "text",
                     "isArray": false,
@@ -99640,6 +99642,18 @@
                     "type": "text",
                     "isArray": false,
                     "description": "The renderer actually used after resolving fallbacks."
+                },
+                {
+                    "name": "displayXAxis",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether any of the x axis is displayed."
+                },
+                {
+                    "name": "displayYAxis",
+                    "type": "boolean",
+                    "isArray": false,
+                    "description": "Whether any of the y axis is displayed."
                 },
                 {
                     "name": "displayXAxisTickLabels",

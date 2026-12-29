@@ -108,7 +108,7 @@ export default function JSXGraphRenderer({
 
         setBoard(newBoard);
 
-        if (SVs.displayXAxis !== "none") {
+        if (SVs.displayXAxis) {
             createXAxis({
                 theBoard: newBoard,
                 SVs,
@@ -117,7 +117,7 @@ export default function JSXGraphRenderer({
             });
         }
 
-        if (SVs.displayYAxis !== "none") {
+        if (SVs.displayYAxis) {
             createYAxis({
                 theBoard: newBoard,
                 SVs,

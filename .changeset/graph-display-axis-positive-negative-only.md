@@ -6,8 +6,6 @@
 "doenet-vscode-extension": patch
 ---
 
-Graph: add `positiveOnly` and `negativeOnly` options to `displayXAxis` and `displayYAxis`.
+A `<graph>` can display only half of an axis: `displayXAxis` and `displayYAxis` now accept `positiveOnly` and `negativeOnly`, along with `full` and `none`, which mean the same as `true` and `false`. With `renderer="prefigure"`, half of an axis is still drawn as the full axis.
 
-`displayXAxis` and `displayYAxis` on `<graph>` now accept four values — `full`, `none`, `positiveOnly`, and `negativeOnly` — so an axis can be drawn as only its positive or only its negative half. The attributes changed from boolean to text; the legacy boolean values still work (`true` maps to `full`, `false` maps to `none`), including when the attribute is bound to a `<booleanInput>` (e.g. `displayXAxis="$b"`). A negative-only axis is defined toward the negative direction so its arrow head is drawn on the negative side (staying inside the graph border), and its tick labels keep the correct (negative) sign. The generated schema recognizes the new values in editor diagnostics and autocomplete.
-
-Closes #355.
+An attribute that takes both a boolean and other words, such as `simplify` on `<math>`, now follows a `<booleanInput>` it refers to: `simplify="$b"`.

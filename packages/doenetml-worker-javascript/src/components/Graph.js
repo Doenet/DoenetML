@@ -11,6 +11,10 @@ import {
     returnAxisLabelStateVariableDefinitions,
 } from "../utils/axisLabel";
 import {
+    returnAxisDisplayAttributes,
+    returnAxisDisplayStateVariableDefinitions,
+} from "../utils/axisDisplay";
+import {
     returnNumberDisplayAttributeComponentShadowing,
     returnNumberDisplayAttributes,
     returnNumberDisplayStateVariableDefinitions,
@@ -210,56 +214,7 @@ export default class Graph extends BlockComponent {
             defaultValue: false,
             public: true,
         };
-        attributes.displayXAxis = {
-            description: "Whether to display the x axis.",
-            createComponentOfType: "text",
-            createStateVariable: "displayXAxis",
-            defaultValue: "full",
-            public: true,
-            toLowerCase: true,
-            validValues: [
-                { value: "full", description: "Display the full x axis." },
-                { value: "none", description: "Hide the x axis." },
-                {
-                    value: "positiveOnly",
-                    description:
-                        "Display only the positive half of the x axis.",
-                },
-                {
-                    value: "negativeOnly",
-                    description:
-                        "Display only the negative half of the x axis.",
-                },
-            ],
-            valueForTrue: "full",
-            valueForFalse: "none",
-            forRenderer: true,
-        };
-        attributes.displayYAxis = {
-            description: "Whether to display the y axis.",
-            createComponentOfType: "text",
-            createStateVariable: "displayYAxis",
-            defaultValue: "full",
-            public: true,
-            toLowerCase: true,
-            validValues: [
-                { value: "full", description: "Display the full y axis." },
-                { value: "none", description: "Hide the y axis." },
-                {
-                    value: "positiveOnly",
-                    description:
-                        "Display only the positive half of the y axis.",
-                },
-                {
-                    value: "negativeOnly",
-                    description:
-                        "Display only the negative half of the y axis.",
-                },
-            ],
-            valueForTrue: "full",
-            valueForFalse: "none",
-            forRenderer: true,
-        };
+        Object.assign(attributes, returnAxisDisplayAttributes());
         attributes.addControls = {
             description: "Whether to render interactive zoom/pan controls.",
             createComponentOfType: "text",
@@ -988,6 +943,11 @@ export default class Graph extends BlockComponent {
                 };
             },
         };
+
+        Object.assign(
+            stateVariableDefinitions,
+            returnAxisDisplayStateVariableDefinitions(),
+        );
 
         stateVariableDefinitions.displayXAxisTickLabels = {
             description: "Whether x-axis tick labels are displayed.",

@@ -246,7 +246,9 @@ export function createYAxis({
 }): void {
     const yaxisOptions: Record<string, any> = { highlight: false, fixed: true };
     if (SVs.yLabel) {
-        const isNegativeOnly = SVs.displayYAxis === "negativeonly";
+        // This axis is vertical, so JSXGraph takes `lft` to be its first point
+        // and `rt` its second, and a negative-only axis points down.
+        const isNegativeOnly = SVs.yAxisPortion === "negativeOnly";
         const isBottom = SVs.yLabelPosition === "bottom";
         const position = isBottom === isNegativeOnly ? "rt" : "lft";
         const offset = isBottom ? [-10, 5] : [-10, -5];
@@ -301,7 +303,6 @@ export function createYAxis({
             yaxisOptions.ticks.scaleSymbol = scaleSymbol;
         }
     }
-
     // Only control real ticks (height != -1), not grid lines (height = -1)
     if (SVs.grid === "dense") {
         yaxisOptions.ticks.majorHeight = -1;
@@ -314,7 +315,7 @@ export function createYAxis({
         yaxisOptions.ticks.minorHeight = SVs.displayYAxisTicks ? 10 : 0;
     }
 
-    if (SVs.displayXAxis === "none") {
+    if (!SVs.displayXAxis) {
         yaxisOptions.ticks.drawZero = true;
     }
 
@@ -326,9 +327,9 @@ export function createYAxis({
     // JSXGraph signs tick labels by the point1->point2 direction, so the
     // labels must have their sign restored afterward (see reverseTickLabelSigns).
     let secondPoint = [0, 1];
-    if (SVs.displayYAxis === "positiveonly") {
+    if (SVs.yAxisPortion === "positiveOnly") {
         yaxisOptions.straightFirst = false;
-    } else if (SVs.displayYAxis === "negativeonly") {
+    } else if (SVs.yAxisPortion === "negativeOnly") {
         yaxisOptions.straightFirst = false;
         secondPoint = [0, -1];
     }
@@ -341,7 +342,7 @@ export function createYAxis({
         yaxisOptions,
     ) as AxisJXG;
 
-    if (SVs.displayYAxis === "negativeonly") {
+    if (SVs.yAxisPortion === "negativeOnly") {
         reverseTickLabelSigns(yaxisRef.current, 2);
     }
 
@@ -363,11 +364,17 @@ export function createXAxis({
 }): void {
     const xaxisOptions: Record<string, any> = { highlight: false, fixed: true };
     if (SVs.xLabel) {
-        const isNegativeOnly = SVs.displayXAxis === "negativeonly";
-        const isLeft = SVs.xLabelPosition === "left";
-        const position = isLeft === isNegativeOnly ? "rt" : "lft";
-        let offset = isLeft ? [-5, 10] : [5, 10];
-        let anchorx = isLeft ? "left" : "right";
+        // Unlike for the y axis, this doesn't depend on which way the axis
+        // points: JSXGraph takes `lft` and `rt` to be the leftmost and the
+        // rightmost end.
+        let position = "rt";
+        let offset = [5, 10];
+        let anchorx = "right";
+        if (SVs.xLabelPosition === "left") {
+            position = "lft";
+            anchorx = "left";
+            offset = [-5, 10];
+        }
         xaxisOptions.name = SVs.xLabel;
         xaxisOptions.withLabel = true;
         xaxisOptions.label = {
@@ -382,9 +389,6 @@ export function createXAxis({
         }
     }
     previousXaxisWithLabelRef.current = Boolean(SVs.xLabel);
-
-    xaxisOptions.strokeColor = "var(--canvasText)";
-    xaxisOptions.highlight = false;
 
     xaxisOptions.ticks = {
         ticksDistance: 2,
@@ -414,6 +418,8 @@ export function createXAxis({
             xaxisOptions.ticks.scaleSymbol = scaleSymbol;
         }
     }
+    xaxisOptions.strokeColor = "var(--canvasText)";
+    xaxisOptions.highlight = false;
 
     // Only control real ticks (height != -1), not grid lines (height = -1)
     if (SVs.grid === "dense") {
@@ -427,7 +433,7 @@ export function createXAxis({
         xaxisOptions.ticks.minorHeight = SVs.displayXAxisTicks ? 10 : 0;
     }
 
-    if (SVs.displayYAxis === "none") {
+    if (!SVs.displayYAxis) {
         xaxisOptions.ticks.drawZero = true;
     }
 
@@ -439,9 +445,9 @@ export function createXAxis({
     // JSXGraph signs tick labels by the point1->point2 direction, so the
     // labels must have their sign restored afterward (see reverseTickLabelSigns).
     let secondPoint = [1, 0];
-    if (SVs.displayXAxis === "positiveonly") {
+    if (SVs.xAxisPortion === "positiveOnly") {
         xaxisOptions.straightFirst = false;
-    } else if (SVs.displayXAxis === "negativeonly") {
+    } else if (SVs.xAxisPortion === "negativeOnly") {
         xaxisOptions.straightFirst = false;
         secondPoint = [-1, 0];
     }
@@ -454,7 +460,7 @@ export function createXAxis({
         xaxisOptions,
     ) as AxisJXG;
 
-    if (SVs.displayXAxis === "negativeonly") {
+    if (SVs.xAxisPortion === "negativeOnly") {
         reverseTickLabelSigns(xaxisRef.current, 1);
     }
 

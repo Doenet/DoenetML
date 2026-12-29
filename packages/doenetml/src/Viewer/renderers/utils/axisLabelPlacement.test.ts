@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createXAxis, createYAxis, type AxisJXG } from "./jsxgraph";
+import { createXAxis, createYAxis } from "./jsxgraph";
 
 function createMockBoard() {
     let lastCreated: { type: string; points: number[][]; options: any } | null =
@@ -36,8 +36,10 @@ describe("createYAxis label positioning", () => {
             theBoard: mockBoard,
             SVs: {
                 yLabel: "y",
-                displayYAxis: "full",
-                displayXAxis: "full",
+                displayYAxis: true,
+                yAxisPortion: "full",
+                displayXAxis: true,
+                xAxisPortion: "full",
                 yTickScaleFactor: null,
                 grid: null,
                 displayYAxisTicks: true,
@@ -66,8 +68,10 @@ describe("createYAxis label positioning", () => {
             SVs: {
                 yLabel: "y",
                 yLabelPosition: "bottom",
-                displayYAxis: "positiveonly",
-                displayXAxis: "full",
+                displayYAxis: true,
+                yAxisPortion: "positiveOnly",
+                displayXAxis: true,
+                xAxisPortion: "full",
                 yTickScaleFactor: null,
                 grid: null,
                 displayYAxisTicks: true,
@@ -96,8 +100,10 @@ describe("createYAxis label positioning", () => {
             SVs: {
                 yLabel: "y",
                 yLabelPosition: "bottom",
-                displayYAxis: "negativeonly",
-                displayXAxis: "negativeonly",
+                displayYAxis: true,
+                yAxisPortion: "negativeOnly",
+                displayXAxis: true,
+                xAxisPortion: "negativeOnly",
                 yTickScaleFactor: null,
                 grid: null,
                 displayYAxisTicks: true,
@@ -126,8 +132,10 @@ describe("createYAxis label positioning", () => {
             theBoard: mockBoard,
             SVs: {
                 yLabel: "y",
-                displayYAxis: "negativeonly",
-                displayXAxis: "full",
+                displayYAxis: true,
+                yAxisPortion: "negativeOnly",
+                displayXAxis: true,
+                xAxisPortion: "full",
                 yTickScaleFactor: null,
                 grid: null,
                 displayYAxisTicks: true,
@@ -158,8 +166,10 @@ describe("createXAxis label positioning", () => {
             theBoard: mockBoard,
             SVs: {
                 xLabel: "x",
-                displayXAxis: "full",
-                displayYAxis: "full",
+                displayXAxis: true,
+                xAxisPortion: "full",
+                displayYAxis: true,
+                yAxisPortion: "full",
                 xTickScaleFactor: null,
                 grid: null,
                 displayXAxisTicks: true,
@@ -189,8 +199,10 @@ describe("createXAxis label positioning", () => {
             SVs: {
                 xLabel: "x",
                 xLabelPosition: "left",
-                displayXAxis: "positiveonly",
-                displayYAxis: "full",
+                displayXAxis: true,
+                xAxisPortion: "positiveOnly",
+                displayYAxis: true,
+                yAxisPortion: "full",
                 xTickScaleFactor: null,
                 grid: null,
                 displayXAxisTicks: true,
@@ -210,7 +222,7 @@ describe("createXAxis label positioning", () => {
         expect(created.options.label.anchorx).toBe("left");
     });
 
-    it("inverts position for negativeOnly axis: left label maps to 'rt' (towards [-1, 0])", () => {
+    it("keeps the left label at 'lft' for a negativeOnly axis, though it points left", () => {
         const { mockBoard, getLastCreated } = createMockBoard();
         const xaxisRef = { current: null };
         const previousXaxisWithLabelRef = { current: false };
@@ -220,8 +232,10 @@ describe("createXAxis label positioning", () => {
             SVs: {
                 xLabel: "x",
                 xLabelPosition: "left",
-                displayXAxis: "negativeonly",
-                displayYAxis: "full",
+                displayXAxis: true,
+                xAxisPortion: "negativeOnly",
+                displayYAxis: true,
+                yAxisPortion: "full",
                 xTickScaleFactor: null,
                 grid: null,
                 displayXAxisTicks: true,
@@ -236,13 +250,13 @@ describe("createXAxis label positioning", () => {
             [0, 0],
             [-1, 0],
         ]);
-        // On negative-only axis, [-1, 0] is the left arrow head, so "rt" lands on the left
-        expect(created.options.label.position).toBe("rt");
+        // JSXGraph resolves "lft" by position on the screen, not point order
+        expect(created.options.label.position).toBe("lft");
         expect(created.options.label.offset).toEqual([-5, 10]);
         expect(created.options.label.anchorx).toBe("left");
     });
 
-    it("inverts position for negativeOnly axis: default (right) label maps to 'lft' (towards [0, 0])", () => {
+    it("keeps the default (right) label at 'rt' for a negativeOnly axis", () => {
         const { mockBoard, getLastCreated } = createMockBoard();
         const xaxisRef = { current: null };
         const previousXaxisWithLabelRef = { current: false };
@@ -251,8 +265,10 @@ describe("createXAxis label positioning", () => {
             theBoard: mockBoard,
             SVs: {
                 xLabel: "x",
-                displayXAxis: "negativeonly",
-                displayYAxis: "full",
+                displayXAxis: true,
+                xAxisPortion: "negativeOnly",
+                displayYAxis: true,
+                yAxisPortion: "full",
                 xTickScaleFactor: null,
                 grid: null,
                 displayXAxisTicks: true,
@@ -267,8 +283,8 @@ describe("createXAxis label positioning", () => {
             [0, 0],
             [-1, 0],
         ]);
-        // On negative-only axis, [0, 0] is the right end (origin), so "lft" lands on the right
-        expect(created.options.label.position).toBe("lft");
+        // The right end of a negative-only axis is the origin
+        expect(created.options.label.position).toBe("rt");
         expect(created.options.label.offset).toEqual([5, 10]);
         expect(created.options.label.anchorx).toBe("right");
     });
