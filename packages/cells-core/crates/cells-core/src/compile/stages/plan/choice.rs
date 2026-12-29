@@ -123,9 +123,60 @@ impl<'a> Planning<'a> {
         // of a repeat over content (ADR 0144): its case is the iteration's
         // position.
         let by_iteration = self.rd.choice(cid).by_iteration;
-        if by_iteration || (self.rd.choice(cid).follows.is_some() && self.rd.choice(cid).reactive) {
+        let by_index = self.rd.choice(cid).by_index.clone();
+        if by_iteration
+            || by_index.is_some()
+            || (self.rd.choice(cid).follows.is_some() && self.rd.choice(cid).reactive)
+        {
+            let mut wiring = ElemWiring::of(own_type);
             let choice = match self.rd.choice(cid).follows {
                 _ if by_iteration => Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)),
+                // The iteration the index names, or the blank, the last
+                // case, while it names none (#3811).
+                _ if let Some(by) = by_index => {
+                    let mut sum: Option<Port> = None;
+                    for term in &by.index.terms {
+                        let (value, neg) = match *term {
+                            IndexTerm::Const(k) => (Source::constant(k as f64), false),
+                            IndexTerm::Cell(q, neg) => (
+                                Source::op(
+                                    OpSpec::Sym(crate::program::SymKind::Evaluate),
+                                    vec![Arg::Ref(q, Sel::Whole)],
+                                ),
+                                neg,
+                            ),
+                            IndexTerm::Iter(_) => {
+                                return Err(Error::Unsupported(
+                                    "an iteration picked by a value and its own position".into(),
+                                ));
+                            }
+                        };
+                        let v = wiring.hidden(value);
+                        sum = Some(match sum {
+                            None if neg => wiring.hidden(Source::computed(OpSpec::Negate, vec![v])),
+                            None => v,
+                            Some(a) => wiring.hidden(Source::computed(
+                                if neg { OpSpec::Sub } else { OpSpec::Add },
+                                vec![a, v],
+                            )),
+                        });
+                    }
+                    let sum = sum.expect("an index has a term");
+                    let count = wiring.hidden(Source::constant(f64::from(by.count)));
+                    let picked =
+                        wiring.hidden(Source::computed(OpSpec::ChoiceIndex, vec![sum, count]));
+                    let (zero, one) = (
+                        wiring.hidden(Source::constant(0.0)),
+                        wiring.hidden(Source::constant(1.0)),
+                    );
+                    if by.blank {
+                        // 1 while it names none: what it picks is missing.
+                        let none = wiring.hidden(Source::computed(OpSpec::Mul, vec![picked, zero]));
+                        Source::computed(OpSpec::NanTo, vec![none, one])
+                    } else {
+                        Source::computed(OpSpec::NanTo, vec![picked, zero])
+                    }
+                }
                 Some(f) => {
                     let held = self.rd.choice(cid).follow_held;
                     let prop = self
@@ -143,7 +194,6 @@ impl<'a> Planning<'a> {
                 }
                 None => unreachable!("a follower follows"),
             };
-            let mut wiring = ElemWiring::of(own_type);
             // The item of a repeat over content is never drawn itself
             // (ADR 0144).
             // Another is hidden as the one it follows is (INHERITANCE-2.4).
@@ -212,6 +262,27 @@ impl<'a> Planning<'a> {
                     }
                     None => Source::constant(1.0),
                 },
+            };
+            // A clone in a `copyWithState` keeps its source's picks, so
+            // their count too, whatever a module copy passes it (COPIES-1.3).
+            let written = self.made_again_written(t, e);
+            let num = match self
+                .rd
+                .held_module_attrs(&self.ar, t, e, written)
+                .is_empty()
+            {
+                false => {
+                    self.warn_held_module_attrs(t, e, written);
+                    let port = num_to_select_port(own_type);
+                    match self
+                        .clone_source_ports(t, e)
+                        .and_then(|port_of| port_of(port))
+                    {
+                        Some(arg) => Source::alias(arg),
+                        None => num,
+                    }
+                }
+                true => num,
             };
             let mut props = prop::select::Props {
                 hide,

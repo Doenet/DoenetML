@@ -149,8 +149,10 @@ spec! {
         expect { "p.b" = f64::NAN }
     }
 
+    // Sampled past each side by a tenth of the graph's width, as the
+    // current core's curve (CORE-REQUESTS row 29).
     case "its curve spans the graph" {
         doenet r#"<graph xMin="-4" xMax="6"><parabola name="p"/></graph>"#;
-        expect { "p.xmin" = -4, "p.xmax" = 6, "p.curve" = 1, "p.samples" = 16 }
+        expect { "p.xmin" = -5, "p.xmax" = 7, "p.curve" = 1, "p.samples" = 25 }
     }
 }

@@ -1070,11 +1070,18 @@ impl<'a> Planning<'a> {
             .cloned()
             .collect();
         if let Some(q) = row.extend {
-            // A linked extend of a whole list, with no content of its own.
-            if row.copy != CopyKind::Extend || !content.is_empty() || !whole(self, q) {
+            // An extend or a copy of a whole list, with no content of its
+            // own: a copy takes what is written on its source too
+            // (COPIES-1.9).
+            // What a copy clones of its source's content is no content of
+            // its own.
+            let cloned = |c: &Child| matches!(*c, Child::Elem(x) if self.rd.own_row(ht, x).node == NodeId::NONE);
+            let own = content.iter().any(|c| !(row.copy.unlinked() && cloned(c)));
+            if own || !whole(self, q) {
                 return None;
             }
-            return self.written_entry_ref(ht, q, k, depth + 1);
+            let own = self.written_entry_ref(ht, q, k, depth + 1)?;
+            return self.rehome(own, t, ht);
         }
         // The references its content is: its `$ref` children, or, for a
         // typed list, which reads its content as its value, the ones
@@ -1102,15 +1109,38 @@ impl<'a> Planning<'a> {
         }
         match refs[..] {
             // One reference to a whole list: its entries.
-            [q] if whole(self, q) => self.written_entry_ref(ht, q, k, depth + 1),
+            [q] if whole(self, q) => {
+                let own = self.written_entry_ref(ht, q, k, depth + 1)?;
+                self.rehome(own, t, ht)
+            }
             // References each to one entry, by a literal index.
             _ if !refs.is_empty() => {
                 let q = *refs.get(usize::try_from(k).ok()?.checked_sub(1)?)?;
                 let (list, k) = self.entry_by_literal(q)?;
-                self.written_entry_ref(ht, list, k, depth + 1)
+                let own = self.written_entry_ref(ht, list, k, depth + 1)?;
+                self.rehome(own, t, ht)
             }
             _ => None,
         }
+    }
+
+    /// Reference `p`, planned in template `from`, read from template `t`
+    /// instead: `from` is `t` or an ancestor of it, which `p` then climbs
+    /// to first. None where `from` is neither (a repeat's body read from
+    /// outside it).
+    fn rehome(&mut self, p: RefId, t: TemplateId, from: TemplateId) -> Option<RefId> {
+        let mut at = t;
+        let mut up = 0;
+        while at != from {
+            at = self.rd.template_parent(at)?.0;
+            up += 1;
+        }
+        if up == 0 {
+            return Some(p);
+        }
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.hops += up;
+        Some(self.ar.push_ref(plan))
     }
 
     /// Reference `p` as entry `k`, a literal index, of the list the

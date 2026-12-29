@@ -61,3 +61,20 @@ fn a_written_entrys_function_symbols_are_the_default() {
         "f, g|f|g"
     );
 }
+
+/// A property after a literal index into a list of values written in
+/// place: an entry a reference gives is that component, with its property;
+/// a hold flag the list writes true fills in its entries'; an entry of the
+/// list's own text has the list's (LISTS-1.4, INHERITANCE-1.6, #3508).
+#[test]
+fn an_entry_by_a_reference_has_its_components_property() {
+    assert_eq!(
+        shows(
+            r#"<list name="nl" type="number"><number fixed>5</number> 3 $m</list>
+            <number name="n" anchor="(3,4)">5</number><number name="m" fixed>6</number>
+            <list name="nf" type="number" fixed>$n 3</list>
+            <p name="t">$nl[2].fixed $nl[3].fixed $nf[1].anchor $nf[1].fixed $nf[2].fixed $n.fixed</p>"#
+        ),
+        "false true (3, 4) true true false"
+    );
+}

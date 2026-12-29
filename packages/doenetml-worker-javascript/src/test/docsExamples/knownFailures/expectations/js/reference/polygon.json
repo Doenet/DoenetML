@@ -5,5 +5,12 @@
         "fails": [
             "after step 1 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence "
         ]
+    },
+    "reference/polygon.mdx#482335b312": {
+        "ref": "#4139",
+        "reason": "a click refused while allowReflection is false gives no info",
+        "fails": [
+            "after step 1 (click): no info at \"<callAction target=\\\"$poly2\\\""
+        ]
     }
 }

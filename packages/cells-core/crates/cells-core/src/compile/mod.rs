@@ -41,7 +41,7 @@ use std::sync::{Arc, OnceLock};
 
 use crate::components::{
     AggOp, ChildrenKind, Collection, ComponentType, EntryKind, ExtendValue, ListShape, Machinery,
-    PropAt, PropFrom, PropSel, ResponseKind, Role, Settle, StructureKind, prop,
+    PropAt, PropFrom, PropSel, ResponseKind, Role, Settle, StructureKind, VariantDecl, prop,
 };
 use crate::dast::{AttrId, CopyKind, Dast, NodeId, NodeKind, StrId};
 use crate::diagnostics::{Diagnostic, Kind};
@@ -898,6 +898,35 @@ fn plan_and_check<T>(
             errors: boxed_here,
             mut warnings,
         } = planned;
+        // A selection boxed as it was planned adds no variants, as one
+        // boxed before does (CHOICES-2.10, #5060, #5061): the variants,
+        // found before planning, are found again with it boxed, its
+        // errors kept.
+        let selections: HashSet<NodeId> = boxed_here
+            .iter()
+            .filter_map(|d| d.node)
+            .filter(|&n| {
+                !boxed.contains(&n)
+                    && dast.kind(n) == NodeKind::Element
+                    && matches!(
+                        ComponentType::from_tag(dast.str(n))
+                            .and_then(ComponentType::creates_variants),
+                        Some(
+                            VariantDecl::Sequence | VariantDecl::Primes | VariantDecl::Uncounted(_)
+                        )
+                    )
+            })
+            .collect();
+        if !selections.is_empty() {
+            errors.extend(
+                boxed_here
+                    .iter()
+                    .filter(|d| d.node.is_some_and(|n| selections.contains(&n)))
+                    .cloned(),
+            );
+            boxed.extend(selections);
+            continue;
+        }
         let refused: HashSet<NodeId> = boxed_here.iter().filter_map(|d| d.node).collect();
         warnings.retain(|d| {
             !variants::is_variant_stop(d.code)

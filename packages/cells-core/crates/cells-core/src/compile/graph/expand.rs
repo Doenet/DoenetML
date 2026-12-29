@@ -1008,7 +1008,7 @@ impl<'c> Stamp<'c> {
             }
             At::Iter(s) => {
                 for root in self.root_children(s) {
-                    if self.component_type(root) == component_type {
+                    if self.component_type(root).gathered_by(component_type) {
                         found.push(root);
                     } else {
                         self.descendants(root, component_type, &mut found, &mut gates);
@@ -1041,17 +1041,21 @@ impl<'c> Stamp<'c> {
         self.check_gathered_count(t, e, &found, !gates.is_empty());
         let copies: Vec<Comp> = found
             .iter()
-            .map(|&f| match self.component_type(f) == component_type {
-                true => {
-                    let copy = self.copy_of(f, t);
-                    // One of a list has rows of its own over its entries.
-                    let rows = self.rows_of(copy, t, &[], &[]);
-                    if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
-                        self.g.made[m as usize].children = rows;
+            .map(|&f| {
+                match self.component_type(f) == component_type
+                    || self.component_type(f).built_on(component_type)
+                {
+                    true => {
+                        let copy = self.copy_of(f, t);
+                        // One of a list has rows of its own over its entries.
+                        let rows = self.rows_of(copy, t, &[], &[]);
+                        if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
+                            self.g.made[m as usize].children = rows;
+                        }
+                        copy
                     }
-                    copy
+                    false => self.math_of_row(f, t, component_type),
                 }
-                false => self.math_of_row(f, t, component_type),
             })
             .collect();
         for (&copy, &f) in copies.iter().zip(&found) {
@@ -1186,7 +1190,7 @@ impl<'c> Stamp<'c> {
         let first = out.len();
         for k in self.children(c) {
             let ty = self.component_type(k);
-            if ty == component_type || ty.gathered_as_math(component_type) {
+            if ty.gathered_by(component_type) {
                 out.push(k);
             } else if ty.collected_through() {
                 let before = out.len();

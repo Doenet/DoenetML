@@ -564,14 +564,14 @@ doenetML: |
 expect:
     diagnostics:
         - { level: error, marks: '<vector name="a">1, 2</vector>', code: doenet-e0098 }
-        - { level: error, marks: '<vector name="b" head="1, 2"/>', code: doenet-e0098 }
+        - { level: error, marks: 'head="1, 2"', code: doenet-e0098 }
 expectedFailures:
-    cells:
+    js:
         ref: "#4797"
-        reason: "the error is at the attribute, as LISTS-1.7 puts it, not at the vector"
+        reason: "the error in `head` is marked at the vector, not at the attribute"
         fails:
-            - 'after the load: no error at "<vector name=\"b\" head=\"1, 2\"/>"'
-            - 'after the load: unexpected error doenet-e0098 at "head=\"1, 2\""'
+            - 'after the load: no error at "head=\"1, 2\""'
+            - 'after the load: unexpected error doenet-e0098 at "<vector name=\"b\" head=\"1, 2\"/>"'
 ```
 
 ```yaml case
@@ -1776,7 +1776,9 @@ every change does (INTERACTION-1.2): a tail or a head written from a point moves
 displacement written as content passes the change back to it. A whole vector moves rigidly, or
 not at all (INTERACTION-1.4). A whole vector one of whose ends is constrained (written from a
 point constrained to a grid, say) moves rigidly by where that end lands: both ends move by the
-amount the constrained end moved, so the vector keeps its displacement. Which parts a reader may
+amount the constrained end moved, so the vector keeps its displacement. A whole vector whose tail
+and displacement read one value can't keep both: the tail's write is the first (INTERACTION-2.4), so
+the tail lands where it is dragged, and the head follows. Which parts a reader may
 drag: vector.drag-parts.
 
 A vector one of whose ends is written from its own displacement (`head="$(v.displacement)"` or
@@ -2302,6 +2304,17 @@ expectedFailures:
             - 'after step 8 (drag): p4 shows'
 ```
 
+```yaml case
+name: a whole vector whose tail and displacement read one value lands by its tail
+principle: [INTERACTION-1.4, INTERACTION-2.4]
+doenetML: |
+    <math name="m">(1,2)</math>
+    <graph><vector name="v" tail="$m" displacement="$m"/></graph>
+    <p name="p">$m; $v.tail; $v.head</p>
+expect: { showsOf: [{ name: p, shows: "(1,2); (1,2); (2,4)" }] }
+steps:
+    - { do: drag, name: v, part: whole, to: [[4, 1], [5, 3]], expect: { showsOf: [{ name: p, shows: "(4,1); (4,1); (8,2)" }] } }
+```
 
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end
 

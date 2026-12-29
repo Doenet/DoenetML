@@ -578,3 +578,27 @@ fn a_selection_of_primes_is_counted() {
         16
     );
 }
+
+#[test]
+fn a_selection_in_error_adds_no_variants() {
+    // #5060, #5061: also one found in error as it is planned.
+    let count = |src: &str| {
+        load_variant(src, 1.0)
+            .session
+            .variant
+            .as_ref()
+            .unwrap()
+            .all_possible
+            .len()
+    };
+    for bad in [
+        r#"<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>"#,
+        r#"<selectRandomNumbers numToSelect="0"/>"#,
+    ] {
+        assert_eq!(
+            count(&format!("{bad}<p><select>u v w</select></p>")),
+            3,
+            "{bad}"
+        );
+    }
+}

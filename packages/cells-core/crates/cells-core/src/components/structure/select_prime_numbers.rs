@@ -51,7 +51,7 @@ component! {
         to: Scalar,
         exclude: Scalars,
         numToSelect: Literal(1.0),
-        withReplacement: Bool(false),
+        withReplacement: Flag(false),
         sort: Text,
         excludeCombinations: Entries,
     }
@@ -177,8 +177,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         children: false,
         resample: None,
     };
-    let replace = attrs.withReplacement;
+    let replace = super::select_random_numbers::replacement(ctx, &attrs.withReplacement)?;
     let mut wiring = plan_primes(ctx, n, range, replace, order, combos, on, live)?;
+    super::select_random_numbers::written_over_if_fixed(ctx, &mut wiring);
     wiring.set_planned(Planned {});
     Ok(wiring)
 }

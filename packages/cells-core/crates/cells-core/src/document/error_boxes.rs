@@ -94,6 +94,7 @@ impl Document {
                 self.components.dast_node[c.index()] == node
                     && self.component_type(c).plays(Role::Refused)
                     && rendered[c.index()]
+                    && !self.made_blank(c)
             })
         };
         // A box drawn with no node of its own (a reference on a cycle boxed
@@ -232,6 +233,15 @@ impl Document {
             }
         }
         out
+    }
+
+    /// Whether component `c` is a box made for a tag made from a reference
+    /// in error, which shows the blank (DIAGNOSTICS-2.7, #4900).
+    pub(crate) fn made_blank(&self, c: CompIdx) -> bool {
+        self.component_type(c).plays(Role::Refused)
+            && (self.loaded.made_from_error)
+                .binary_search(&self.components.dast_node[c.index()])
+                .is_ok()
     }
 
     /// Where the error box of a rebuild refused at `input`, the input whose
@@ -451,6 +461,45 @@ pub(crate) fn error_chains(
                 Cause::Other
             };
             Some((i, chain, cause))
+        })
+        .collect()
+}
+
+/// The element nodes made blank for a reference that names nothing
+/// (`doenet-e0104` to `e0106`): a container whose `extend` or `copy` is
+/// such a reference, with content of its own, which planning boxes
+/// without an error of its own (DIAGNOSTICS-2.7, #4900), in node order
+/// ([`Loaded::made_from_error`]).
+pub(crate) fn made_from_error(
+    dast: &Dast,
+    diagnostics: &[crate::Diagnostic],
+) -> std::sync::Arc<[NodeId]> {
+    const NAMES_NOTHING: [&str; 3] = ["doenet-e0104", "doenet-e0105", "doenet-e0106"];
+    let naming_nothing: crate::fx::HashSet<NodeId> = diagnostics
+        .iter()
+        .filter(|d| d.kind == Kind::Error && NAMES_NOTHING.contains(&d.code))
+        .filter_map(|d| d.node)
+        .collect();
+    if naming_nothing.is_empty() {
+        return std::sync::Arc::default();
+    }
+    let writes_content = |n: NodeId| {
+        dast.children(n).iter().any(|&c| match dast.kind(c) {
+            NodeKind::Element => true,
+            NodeKind::Text => !dast.str(c).trim().is_empty(),
+            _ => false,
+        })
+    };
+    NodeId::below(dast.len())
+        .filter(|&n| {
+            dast.kind(n) == NodeKind::Element
+                && crate::components::ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.container())
+                && writes_content(n)
+                && dast.attrs(n).any(|a| {
+                    crate::dast::is_extend_attr(dast.attr_name(a))
+                        && (dast.attr_children(a).iter()).any(|m| naming_nothing.contains(m))
+                })
         })
         .collect()
 }

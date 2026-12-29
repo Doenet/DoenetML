@@ -45,7 +45,7 @@ text, when they clear it and enter that), starting from its `prefill`, which it 
 reader enters a value (INTERACTION-1.1), or the empty text when it has none (VALUES-2.4). `$ti` and `$ti.value` are that
 text (REFERENCES-1.3). What the reader types is held as a text, so characters DoenetML would read
 as markup (`<`, `&`) are only characters. The spaces the reader types are kept, at its ends and in
-runs: they are what was typed, and a `<text>`'s trimming is of what an author writes (VALUES-2.10,
+runs: they are what was typed, and the one space a `<text>` has for a run is of what an author writes (VALUES-2.10,
 #3624). A reload keeps what was entered (SAVING-2.1). A text input bound to a value shows that value instead
 (INTERACTION-1.1, textInput.bound). A `<math>` or a `<number>` reading it reads what it holds as
 text written there: a `<number>` is `NaN` while that isn't a number, with no diagnostic
@@ -758,7 +758,7 @@ expectedFailures:
 name: a size that can't be read is an error at the attribute, and the input is drawn as if it weren't written
 doenetML: <textInput name="t" width="-20px"/><textInput name="u" width="abc"/><textInput name="v" expanded height="abc"/>
 expect:
-    shows: "[] [] []"
+    shows: "[] ⟦⟧ [] ⟦⟧ [] ⟦⟧"
     renders:
         t: { width: "100px" }
         u: { width: "100px" }
@@ -769,15 +769,21 @@ expect:
         - { level: error, marks: height="abc" }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "a size that can't be read is a warning, not an error; the input is drawn at its default"
+        ref: "#3072, #2825"
+        reason: "a size that can't be read is a warning, not an error; the input is drawn at its default; so no error box"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "width=\"-20px\""'
             - 'after the load: no error at "width=\"abc\""'
             - 'after the load: no error at "height=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -871,13 +877,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0218 at "width=\"wide\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"300 furlongs\""'
-    cells:
-        ref: "#5092"
-        reason: "each is drawn at the default width, not the source's"
-        fails:
-            - 'after the load: renders t1: width'
-            - 'after the load: renders t2: width'
-            - 'after the load: renders t3: width'
 ```
 
 ```yaml case

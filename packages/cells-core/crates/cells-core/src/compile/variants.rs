@@ -1062,6 +1062,37 @@ impl<'a> Analysis<'a> {
                 ));
             }
         }
+        // A `numVariants` that is no number is an error at it, and one
+        // that is empty a warning; each is read as not written
+        // (ATTRIBUTES-1.1, DIAGNOSTICS-2.8, #5053, #5055, #5065). Written
+        // with no value, it is `true`, no number.
+        if let Some(a) = d.attr_peek(n, "numVariants")
+            && let Some(text) = self.beside_refs(a)
+        {
+            let name = d.attr_name(a);
+            let value = text.trim();
+            if value.is_empty() {
+                // A reference alone has its error.
+                if self.rd.attr_text(a).is_some() {
+                    out.push(crate::Diagnostic {
+                        kind: crate::DiagnosticKind::Warning,
+                        ..error(
+                            name,
+                            "doenet-w0277",
+                            format!("The `{name}` attribute is empty, so it is read as not written. Write a value, or remove the attribute."),
+                            &[("attribute", name.to_string())],
+                        )
+                    });
+                }
+            } else if num_variants_number(value).is_none() {
+                out.push(error(
+                    name,
+                    "doenet-e0089",
+                    format!("The `{name}` attribute needs a number, and `{value}` isn't one, so the attribute is ignored. Write a number, or remove the attribute."),
+                    &[("attribute", name.to_string()), ("value", value.to_string())],
+                ));
+            }
+        }
         if let Some(a) = d.attr_peek(n, "variantsToInclude")
             && self.rd.attr_text(a).is_some_and(|t| t.trim().is_empty())
         {
@@ -1304,13 +1335,7 @@ impl<'a> Analysis<'a> {
         let num_variants = d
             .attr(n, "numVariants")
             .and_then(|a| self.beside_refs(a))
-            .and_then(|t| {
-                // Read as any number is (ATTRIBUTES-1.1): `2+2` is 4.
-                let t = t.trim();
-                t.parse::<f64>()
-                    .ok()
-                    .or_else(|| crate::components::operators::sort::real_number(t))
-            });
+            .and_then(|t| num_variants_number(&t));
         let unique = d.attr(n, "uniqueVariants").map(|a| {
             let text = self.rd.attr_text(a).unwrap_or_default();
             let text = text.trim();
@@ -2319,6 +2344,16 @@ impl<'a> Analysis<'a> {
             count,
         }))
     }
+}
+
+/// A `numVariants` read as any number is (ATTRIBUTES-1.1): `2+2` is 4; None
+/// for one that is no finite number.
+fn num_variants_number(text: &str) -> Option<f64> {
+    let t = text.trim();
+    t.parse::<f64>()
+        .ok()
+        .or_else(|| crate::components::operators::sort::real_number(t))
+        .filter(|v| v.is_finite())
 }
 
 /// `determineVariantsForSection` from a control's attributes and the

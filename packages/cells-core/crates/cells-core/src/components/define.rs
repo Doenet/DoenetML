@@ -579,6 +579,7 @@ pub(super) const fn definition(
             warns_at_blank_content: false,
             shows_rounded_digits: false,
             own_display_settings: false,
+            math_in_math: false,
             compares_nothing: false,
             evaluated_numerically: false,
             center_in_numbers: false,
@@ -950,6 +951,11 @@ impl ComponentDef {
     /// child's ([`super::Flags::own_display_settings`]).
     pub(super) const fn own_display_settings(mut self) -> Self {
         self.flags.own_display_settings = true;
+        self
+    }
+    /// A math reads it whole as its `math` ([`super::Flags::math_in_math`]).
+    pub(super) const fn math_in_math(mut self) -> Self {
+        self.flags.math_in_math = true;
         self
     }
     /// It takes the compare attributes and compares nothing by them

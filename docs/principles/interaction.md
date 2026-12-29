@@ -64,6 +64,9 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   be written: a `<textInput>` bound to a number takes `2/4` as `0.5`, and refuses an entry that
   doesn't parse, and one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>` bound
   to a type mix (a `<number>`, VALUES-1.4) can't write it, so checking it snaps back (#3623).
+- **A math takes any math.** A `<math>` holding a number takes `x` typed into an input bound to it.
+  A point's coordinate is a math, so it takes an entry that isn't a number as that math: `b` typed
+  into an input bound to `$P.x` makes the point `(b, 2)`.
 - A blank coordinate (an array given as a point's coordinates) takes no write: a drag leaves it, and
   what it comes from, as it was.
 
@@ -78,6 +81,7 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
 | `<number name="n">3</number><mathInput name="mi" prefill="7">$n</mathInput>` | shows `3 [3]` |
 | `<textInput name="ti">hello</textInput><p>$ti</p>` | shows `[hello] hello`. Type `bye` in `ti`: `[bye] bye`. A reload: the same |
 | `<number name="n">3</number><mathInput name="mi">$n</mathInput>` | type `x` in `mi`: `3 [3]`. Clear `mi` and enter the blank: `3 [3]` |
+| `<math name="a">1</math><mathInput name="mi">$a</mathInput>` | type `x` in `mi`: `x [x]` |
 | `<integer name="n">5</integer><mathInput name="mi">$n</mathInput>` | type `31.5` in `mi`: `32 [32]`. Type `31`: `31 [31]`. Type `-6.5`: `-6 [-6]`. Type `x`: `-6 [-6]` |
 | `<mathInput name="mi" prefill="2"/><p>$mi</p>` | shows `[2] 2`. Type `5` in `mi`: `[5] 5`. A reload: the same |
 | `<mathInput name="a" prefill="1"/><mathInput name="b" prefill="$a"/>` | shows `[1] [1]`. Type `2` in `a`: `[2] [2]`. Type `5` in `b`: `[2] [5]`. Type `3` in `a`: `[3] [5]`. A reload, then type `4` in `a`: `[4] [5]` |
@@ -711,6 +715,29 @@ steps:
     - { do: typeMath, name: mi, value: "8", expect: { showsOf: [{ name: p, shows: "8|8, 2" }, { name: q, shows: "4, 2|4" }] } }
     - { do: typeMath, name: mi2, value: "x", expect: { showsOf: [{ name: q, shows: "4, 2|4" }] } }
     - { do: typeMath, name: mi2, value: "9", expect: { showsOf: [{ name: p, shows: "8|8, 2" }, { name: q, shows: "9, 2|9" }] } }
+```
+
+```yaml case
+name: an input bound to a point's coordinate writes an entry that isn't a number as its math
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <mathInput name="mi" bindValueTo="$P.x"/>
+    <p name="p">$P</p>
+expect: { showsOf: [{ name: p, shows: "(1,2)" }] }
+steps:
+    - { do: typeMath, name: mi, value: b, expect: { showsOf: [{ name: p, shows: "(b,2)" }] } }
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(3,2)" }] } }
+```
+
+```yaml case
+name: an input bound to a math that holds a number takes an entry that isn't one
+doenetML: |
+    <math name="a">1</math><mathInput name="m">$a</mathInput> <math name="b">2</math><mathInput name="n" bindValueTo="$b"/>
+expect: { shows: "1 [1] 2 [2]" }
+steps:
+    - { do: typeMath, name: m, value: x, expect: { shows: "x [x] 2 [2]" } }
+    - { do: typeMath, name: m, value: z, expect: { shows: "z [z] 2 [2]" } }
+    - { do: typeMath, name: n, value: y, expect: { shows: "z [z] y [y]" } }
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
@@ -1739,46 +1766,28 @@ doenetML: |
     <list name="g1" type="math"><group/></list><mathInput list name="ig1">$g1</mathInput>
     <list name="g2" type="math"><group/><group/></list><mathInput list name="ig2">$g2</mathInput>
     <boolean name="b">false</boolean><list name="cc" type="math"><conditionalContent><case condition="$b"><list type="math">1 2</list></case></conditionalContent></list><mathInput list name="icc">$cc</mathInput>
-    <list name="se" type="math"><select/></list><mathInput list name="ise">$se</mathInput>
     <list name="t" type="math">1 2</list><mathInput list name="it">$t</mathInput>
     <list name="e" type="math"/><mathInput list name="ie">$e</mathInput>
-expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" }
+expect: { shows: "[] [] false[] 1, 2[1, 2] []" }
 steps:
-    - { do: typeMath, name: ig1, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: ig2, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: icc, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: ise, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 1, 2[1, 2] []" } }
-    - { do: typeMath, name: it, value: "7, 8, 9", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] []" } }
-    - { do: typeMath, name: ie, value: "4, 5", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: reload, expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ig1, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ig2, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: icc, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ise, value: "1", expect: { shows: "[] [] false[] [] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
-    - { do: typeMath, name: it, value: "1", expect: { shows: "[] [] false[] [] 1[1] 4, 5[4, 5]" } }
-    - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] [] 1[1] 1, 2, 3[1, 2, 3]" } }
+    - { do: typeMath, name: ig1, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: ig2, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: icc, value: "7, 8, 9", expect: { shows: "[] [] false[] 1, 2[1, 2] []" } }
+    - { do: typeMath, name: it, value: "7, 8, 9", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] []" } }
+    - { do: typeMath, name: ie, value: "4, 5", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: reload, expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ig1, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ig2, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: icc, value: "1", expect: { shows: "[] [] false[] 7, 8, 9[7, 8, 9] 4, 5[4, 5]" } }
+    - { do: typeMath, name: it, value: "1", expect: { shows: "[] [] false[] 1[1] 4, 5[4, 5]" } }
+    - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
     cells:
-        ref: "#4531, #3903, #4802"
-        reason: "one bound to a list of empty groups, which no entry can change, has a warning; a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
+        ref: "#4805"
+        reason: "one bound to a list of empty groups, which no entry can change, has a warning"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig1\">$g1</mathInput>"'
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig2\">$g2</mathInput>"'
-            - 'after the load: unexpected error cells-unsupported at "<select/>"'
-            - 'after step 1 (typeMath)'
-            - 'after step 2 (typeMath)'
-            - 'after step 3 (typeMath)'
-            - 'after step 4 (typeMath)'
-            - 'after step 5 (typeMath)'
-            - 'after step 6 (typeMath)'
-            - 'after step 7 (reload)'
-            - 'after step 8 (typeMath)'
-            - 'after step 9 (typeMath)'
-            - 'after step 10 (typeMath)'
-            - 'after step 11 (typeMath)'
-            - 'after step 12 (typeMath)'
-            - 'after step 13 (typeMath)'
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig1\">$g1</mathInput>"'
+            - 'unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig2\">$g2</mathInput>"'
 ```
 
 ```yaml case
@@ -2903,16 +2912,6 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'after step 2 (click): no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
-    cells:
-        ref: "#4106"
-        reason: "a click refused for an entry's dimension says only that the target can't take it, naming no entry"
-        fails:
-            - 'after step 1 (click): no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
-            - 'after step 2 (click): no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (click): no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>"'
 ```
 
 ```yaml case
@@ -3086,12 +3085,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(2, 2), (3, 4, 5) | (3, 3), (3, 4, 5)" }
-expectedFailures:
-    cells:
-        ref: "#4850"
-        reason: "the tail of an entry never takes a change"
-        fails:
-            - 'after step 2 (typeMath): t shows'
 ```
 
 ```yaml case
@@ -3340,11 +3333,6 @@ expectedFailures:
         reason: "the case runner's reference to an entry of the list names nothing in the headless adapter"
         fails:
             - 'after step 1 (drag): Error: "vl[1]" does not resolve: notFound'
-    cells:
-        ref: "#4856"
-        reason: "the drag does nothing"
-        fails:
-            - 'after step 1 (drag): p shows'
 ```
 
 ```yaml case
@@ -3834,16 +3822,6 @@ expectedFailures:
         fails:
             - 'after step 2 (click): p shows'
             - 'after step 3 (typeMath): p shows'
-    cells:
-        ref: "#4850"
-        reason: "the tail of an entry never takes a change"
-        fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 2 (click): p shows'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 3 (typeMath): p shows'
-            - 'after step 3 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"t\" target=\"$l[1].tail\" newValue=\"(1,1)\"/>"'
 ```
 
 ```yaml case
@@ -4321,36 +4299,6 @@ expectedFailures:
             - 'after step 13 (click): no error at "<updateValue name=\"b4\" target=\"$l4\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 13 (click): no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after step 13 (click): no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
-    cells:
-        ref: "#4106"
-        reason: "a click refused for an entry's dimension says only that the target can't take it, naming no entry"
-        fails:
-            - 'after step 1 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 2 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 2 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 3 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 4 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 4 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 5 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 5 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 6 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 6 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 7 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 7 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 8 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 8 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 9 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 9 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 10 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 10 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 11 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 11 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 12 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 12 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
-            - 'after step 13 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'after step 13 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
 ```
 
 ```yaml case
@@ -4909,31 +4857,13 @@ expectedFailures:
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
     cells:
         ref: "#4850"
-        reason: "the tail of an entry never takes a change"
+        reason: "the tail of an entry that is a reference to a vector isn't that vector's tail"
         fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (click): p shows'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): p shows'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 3 (click): p shows'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 4 (typeMath): p shows'
-            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 4 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
             - 'after step 5 (typeMath): p shows'
-            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u1\" target=\"$vl[1].tail\" newValue=\"(1,2)\"/>"'
-            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$vl[3].tail\" newValue=\"(1,1)\"/>"'
-            - 'after step 5 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$vl[2].tail\" newValue=\"(1,1,1)\"/>"'
 ```
 
 ```yaml case
@@ -5328,12 +5258,6 @@ expectedFailures:
             - 'after step 2 (click): b shows'
             - 'after step 2 (click): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"uRefs\" target=\"$r\" newValue=\"(1,1) (2,2,2) 3\"/>"'
-    cells:
-        ref: "#4856"
-        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
-        fails:
-            - 'after step 1 (drag): p shows'
-            - 'after step 2 (click): p shows'
 ```
 
 ```yaml case
@@ -5382,11 +5306,6 @@ expectedFailures:
             - 'after step 1 (drag): no error at "<updateValue name=\"uOne\" target=\"$l[2]\" newValue=\"(1,1,1)\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uRefs\" target=\"$l\" newValue=\"(1,1) (2,2,2) 3\"/>"'
             - 'after step 1 (drag): no error at "<updateValue name=\"uWhole\" target=\"$l\" newValue=\"(1,2) (3,4,5)\"/>"'
-    cells:
-        ref: "#4856"
-        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
-        fails:
-            - 'after step 1 (drag): p shows'
 ```
 
 ```yaml case
@@ -5440,12 +5359,6 @@ expectedFailures:
             - 'after the load: renders l1[2]: it does not resolve'
             - 'after the load: renders l3[2]: it does not resolve'
             - 'after step 1 (drag): Error: "l1[2]" does not resolve: notFound'
-    cells:
-        ref: "#4856"
-        reason: "the drag of a vector's head, an entry of a list over a value, does nothing"
-        fails:
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (drag): p shows'
 ```
 
 ```yaml case
@@ -6936,7 +6849,7 @@ binding to one of these is a warning (INTERACTION-1.1).
 | `<boolean name="b">false</boolean><boolean name="nb">not $b</boolean><booleanInput name="bi">$nb</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
 | `<boolean name="b">false</boolean><boolean name="x">$b xor true</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
 | `<boolean name="a">false</boolean><boolean name="b">false</boolean><boolean name="x">$a xor $b</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false false false [false]`, a warning at the `<booleanInput>` quoting `$x`. Check `bi`: `false false false [false]` |
-| `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`. Type `(6,8)` in `mi`: the same |
+| `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`, a warning at the `<mathInput>` quoting `$t`. Type `(6,8)` in `mi`: the same |
 | `<math name="u">1</math><math name="c" fixed>-2</math><graph><point name="P" x="$u+$c" y="0"/></graph>` | shows `1 -2 [graph]`, `P` at (-1, 0). Drag `P` to (5, 0): `7 -2 [graph]`, `P` at (5, 0): `c` is fixed, so `u` is the one changeable value |
 
 **Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3.
@@ -7180,7 +7093,7 @@ steps:
 ```
 
 ```yaml case
-name: a number times a tuple snaps back; a number times a number runs backward
+name: a number times a tuple snaps back, with a warning at the binding; a number times a number runs backward
 doenetML: |
     <math name="n">3</math>
     <math name="t" simplify>$n(3,4)</math>
@@ -7188,24 +7101,24 @@ doenetML: |
     <math name="n2">3</math>
     <math name="t2" simplify>$n2*4</math>
     <mathInput name="i2" bindValueTo="$t2"/>
-expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]" }
+expect:
+    shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]"
+    diagnostics: &d [{ level: warning, marks: '<mathInput name="i" bindValueTo="$t"/>', quotes: [$t] }]
 steps:
     - do: typeMath
       name: i
       value: "(6,8)"
-      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]" }
+      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]", diagnostics: *d }
     - do: typeMath
       name: i2
       value: "8"
-      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
+      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]", diagnostics: *d }
 expectedFailures:
-    cells:
-        ref: "#4805"
-        reason: "the case expects no diagnostic where its rule has a warning at the binding, which is given"
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding"
         fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
+            - 'no warning at "<mathInput name=\"i\" bindValueTo=\"$t\"/>" quoting ["$t"]'
 ```
 
 ```yaml case
@@ -7886,7 +7799,8 @@ it was.
   reference moves the point, and so the polygon deforms; the polygon is then a new rigid polygon,
   as editing its `vertices` would make one.
 - **A drag never leaves a value that isn't a number**, whoever calls it: a move that would is
-  refused.
+  refused. So a point with a coordinate that isn't a number, `(a, 2)`, stays where it is, its other
+  coordinate too.
 
 **Examples.**
 | Written | Result |
@@ -7896,6 +7810,7 @@ it was.
 | `<number name="x">1</number><graph><lineSegment name="s" endpoints="($x,1) (2$x,3)"/></graph>` | drag `s` to (2, 1) (3, 3): `2 [graph]` |
 | `<number name="x">1</number><graph><polygon name="pg" rigid vertices="($x,0) (2$x,0) (0,1)"/></graph>` | drag `pg` to (2, 0) (3, 0) (1, 1): `1 [graph]` |
 | `<graph><point name="A" fixed>(x,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph><p>$B</p>` | drag `s` to (1, 0) (2, 1): `[graph] (1,1)` |
+| `<graph><point name="P">(a,2)</point></graph><p>$P</p>` | drag `P` to (2, 3): `[graph] (a,2)` |
 
 **Exceptions.** What blocks a drag: INTERACTION-1.5.
 
@@ -7906,7 +7821,8 @@ directly.
 
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
-**Status.** Known violations: #2832 (writes that disagree within one point).
+**Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
+drag moves a point with a coordinate that isn't a number, and the coordinate is lost).
 
 **Cases.**
 
@@ -9548,6 +9464,27 @@ expectedFailures:
             - 'after the load: renders pg: it is'
             - "after the load: unexpected error cells-arity-mismatch at \"<polygon name=\\\"pg\\\" rigid vertices=\\\"($n,5) (0,6) $r\\\"/>\": prop 'coords' of <polygon> expects 2 cell(s) but the reference supplies 1"
             - 'after step 1 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
+name: a point with a coordinate that isn't a number isn't moved by a drag
+doenetML: |
+    <graph><point name="P">(a,2)</point><point name="free">(0,0)</point></graph><p name="p">$P</p>
+expect: { showsOf: [{ name: p, shows: "(a,2)" }] }
+steps:
+    - { do: drag, name: P, to: [2, 3], expect: { showsOf: [{ name: p, shows: "(a,2)" }] } }
+    - { do: drag, name: free, to: [2, 3], expect: { renders: { free: { coords: [2, 3] } } } }
+expectedFailures:
+    js:
+        ref: "#4775"
+        reason: "a drag moves the point, losing its coordinate that isn't a number"
+        fails:
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#4775"
+        reason: "a drag moves the point, losing its coordinate that isn't a number"
+        fails:
+            - "after step 1 (drag): p shows"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

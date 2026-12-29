@@ -596,6 +596,13 @@ export class CellsDocument implements DoenetDocument {
                 };
             }
             if ("act" in write) {
+                if (write.refused) {
+                    refusedChanges.push({
+                        component: change.component,
+                        prop: change.prop,
+                        reason: write.refused,
+                    });
+                }
                 acts.push({ component: change.component, ...write.act });
                 continue;
             }
@@ -1307,7 +1314,10 @@ export class CellsDocument implements DoenetDocument {
         alone: boolean,
     ):
         | { pairs: [number, number][]; points: boolean }
-        | { act: { action: string; args: () => number[] } }
+        | {
+              act: { action: string; args: () => number[] };
+              refused?: RefusalReason;
+          }
         | {
               actions: string[];
               arg: () => number;
@@ -1380,7 +1390,27 @@ export class CellsDocument implements DoenetDocument {
             return { reason: "notWritable" };
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
-        if (refusedByHold(core, c, target, cells)) {
+        // An edit typed into an input is held until it is entered, whatever
+        // holds the value it is bound to: only the entry snaps back
+        // (INTERACTION-1.1, #4329). An input fixed itself takes none.
+        const ownFixed = this._isFixed(bridge, c);
+        const edit = prop === "immediateValue" && !ownFixed;
+        const held = !edit && refusedByHold(core, c, target, cells);
+        // Its entry is refused, and the edit dropped: the core's own entry
+        // (`updateValue`) snaps the input back to the value it holds.
+        if (
+            held &&
+            prop === "value" &&
+            !ownFixed &&
+            index === undefined &&
+            (core.prop_cells(c, "immediateValue") as Uint32Array).length > 0
+        ) {
+            return {
+                act: { action: "updateValue", args: () => [] },
+                refused: "fixed",
+            };
+        }
+        if (held) {
             // Held where it is: a location (a point's, a shape's) by a
             // fixLocation, unless the component itself is fixed; any other
             // value (an input's, bound to a fixed component) by a fixed.

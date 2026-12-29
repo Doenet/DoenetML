@@ -6,7 +6,6 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::components::prop::graph;
 use crate::error::Result;
 use crate::limits::byte;
 use crate::program::{Post, SimplifyLevel, SymKind, VecOp};
@@ -182,13 +181,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         ElemWiring::vector([at.a, at.b, at.c, at.vertexX, at.vertexY], op, args)
     };
-    let [xmin, xmax] = match (
-        ctx.enclosing_graph_prop(graph::Props::PORTS.xmin),
-        ctx.enclosing_graph_prop(graph::Props::PORTS.xmax),
-    ) {
-        (Some(xmin), Some(xmax)) => [xmin.into(), xmax.into()],
-        _ => [Wire::constant(-10.0), Wire::constant(10.0)],
-    };
+    // As a function's curve is sampled (CORE-REQUESTS row 29).
+    let [xmin, xmax] = crate::components::values::curve::graph_range(ctx);
     let draggable = Wire::scalar(
         ctx.draggable(attrs.draggable)?,
         GivenId::Attr(attr::draggable, 0),

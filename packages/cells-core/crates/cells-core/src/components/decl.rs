@@ -728,6 +728,9 @@ pub enum Role {
     /// An equation of an `<odeSystem>` (a `<rightHandSide>`, ADR 0118):
     /// the system reads each one's expression.
     RightHandSide,
+    /// A reactive choice: what the core makes to show one copy of what an
+    /// index a value gives names, among several (#3811).
+    Conditional,
 }
 
 impl Role {
@@ -781,6 +784,7 @@ impl Role {
         Role::ModuleAttributes,
         // inputs-ode group
         Role::RightHandSide,
+        Role::Conditional,
     ];
 }
 
@@ -1708,6 +1712,10 @@ pub struct Flags {
     /// `<eigenDecomposition>` of a matrix input shows 3 digits, not the
     /// input's 10.
     pub own_display_settings: bool,
+    /// A math reads it, named whole, as its `math`, though it stands in as
+    /// a text elsewhere: an atom or an ion is its symbol in a math
+    /// (REFERENCES-2.2, #4654).
+    pub math_in_math: bool,
     /// It compares nothing by the compare attributes (`symbolicEquality`,
     /// ..., [`super::COMPARE_ATTRS`]), which it takes all the same, as
     /// the current core's boolean operators do (an `<and>`, an
@@ -2017,7 +2025,7 @@ pub struct Lit(u8);
 
 /// The literals a computed prop's inputs name. A declaration naming any
 /// other fails to compile: add it here.
-const LITS: [f64; 11] = [
+const LITS: [f64; 12] = [
     0.0,
     1.0,
     2.0,
@@ -2029,6 +2037,7 @@ const LITS: [f64; 11] = [
     std::f64::consts::TAU,
     f64::INFINITY,
     f64::NEG_INFINITY,
+    0.1,
 ];
 
 impl Lit {

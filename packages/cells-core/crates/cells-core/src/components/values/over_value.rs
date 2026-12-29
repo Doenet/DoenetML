@@ -507,6 +507,7 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
 /// A vector list's entry: entry `k` of the value, drawn from the origin,
 /// its coordinates the entry's, as many as it holds.
 fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Planned {
+    use crate::program::{PairBy, VecOp};
     let e = entry(ctx, vector_list::VALUE);
     let mut coord = |j: f64| {
         let k = ctx.constant(j);
@@ -515,29 +516,36 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
     };
     let (x, y, z) = (coord(1.0), coord(2.0), coord(3.0));
     let dims = ctx.computed(OpSpec::Sym(SymKind::Count), vec![e]);
-    // The tail's third coordinate: 0 for a vector of three, else the blank.
+    // Its tail its own, from the origin, which a write sets and a reload
+    // keeps; its head the entry, its displacement, from the tail, so a drag
+    // of the head writes the entry and one of the tail moves it alone
+    // (#4850, #4856).
+    let mut pair = |j: u32, offset: Port| {
+        let start = ctx.given(GivenId::Children(j), 0.0);
+        let by = PairBy::Offset;
+        let ends = ctx.vector(VecOp::Pair { by, dim: 1 }, vec![start, offset]);
+        [ends[0], ends[1]]
+    };
+    let ([tx, hx], [ty, hy], [tz, hz]) = (pair(0, x), pair(1, y), pair(2, z));
+    // The tail's third coordinate: its own for a vector of three, else the
+    // blank.
     let three = ctx.constant(3.0);
     let spatial = ctx.computed(OpSpec::Eq, vec![dims, three]);
-    let zero = ctx.constant(0.0);
-    let tail_z = ctx.computed(
-        OpSpec::Vec(crate::program::VecOp::Choose { n: 1 }),
-        vec![spatial, zero],
-    );
+    let tail_z = ctx.computed(OpSpec::Vec(VecOp::Choose { n: 1 }), vec![spatial, tz]);
     crate::components::geometry::vector::Planned {
-        tailX: Wire::constant(0.0),
-        tailY: Wire::constant(0.0),
-        headX: Wire::own(x),
-        headY: Wire::own(y),
+        tailX: Wire::own(tx),
+        tailY: Wire::own(ty),
+        headX: Wire::own(hx),
+        headY: Wire::own(hy),
         x: Wire::own(x),
         y: Wire::own(y),
         // No magnitude computed for an entry of such a list yet.
         magnitude: Wire::missing(),
-        // As an entry made from text, not draggable.
-        draggable: Wire::constant(0.0),
-        headDraggable: Wire::constant(0.0),
-        tailDraggable: Wire::constant(0.0),
+        draggable: Wire::constant(1.0),
+        headDraggable: Wire::constant(1.0),
+        tailDraggable: Wire::constant(1.0),
         tailZ: Wire::own(tail_z),
-        headZ: Wire::own(z),
+        headZ: Wire::own(hz),
         z: Wire::own(z),
         numDimensions: Wire::own(dims),
         displayWithAngleBrackets: Wire::constant(0.0),

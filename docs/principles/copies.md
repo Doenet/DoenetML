@@ -766,13 +766,6 @@ expect: &again
         - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="4"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *again }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a module attribute reaching a select is no warning on a copyWithState"
-        fails:
-            - 'after the load: no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
 ```
 
 ```yaml case
@@ -1738,13 +1731,6 @@ expect: { shows: "[true] (5, 6) (5, 6)" }
 steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] (7, 8) (5, 6)" } }
     - { do: reload, expect: { shows: "[false] (7, 8) (5, 6)" } }
-expectedFailures:
-    cells:
-        ref: "#4957"
-        reason: "a point copied from a conditional is missing, with an info, though the case shown holds a tuple"
-        fails:
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (reload): shows'
 ```
 
 ```yaml case
@@ -2260,19 +2246,6 @@ expect: &kept
         - { level: warning, marks: '<module name="dw" copyWithState="$d1" k="3"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *kept }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a module attribute reaching a select is no warning on a copyWithState, and the select's numItems is the written count"
-        fails:
-            - 'after the load: aw.q shows'
-            - 'after the load: bw.q shows'
-            - 'after the load: no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"4\"/>"'
-            - 'after the load: no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"3\"/>"'
-            - 'after step 1 (reload): aw.q shows'
-            - 'after step 1 (reload): bw.q shows'
-            - 'after step 1 (reload): no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"4\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"3\"/>"'
 ```
 
 ```yaml case
@@ -2296,23 +2269,6 @@ expect: &kept
         - { level: warning, marks: '<module name="cw" copyWithState="$c1" k="2"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *kept }
-expectedFailures:
-    cells:
-        ref: "#4945"
-        reason: "the document doesn't load: an index into a list, reached by an attribute of a copyWithState of a module, is taken for a list a reader can change"
-        fails:
-            - "after the load: showsOf cw.p: it does not resolve (notFound)"
-            - "after the load: showsOf cw.q: it does not resolve (notFound)"
-            - "after the load: showsOf cd.p: it does not resolve (notFound)"
-            - "after the load: showsOf cd.q: it does not resolve (notFound)"
-            - "after the load: no warning at \"<module name=\\\"cw\\\" copyWithState=\\\"$c1\\\" k=\\\"2\\\"/>\" quoting [\"`k`\"]"
-            - "after the load: unexpected error doenet-e0070 at \"<module name=\\\"cw\\\" copyWithState=\\\"$c1\\\" k=\\\"2\\\"/>\""
-            - "after step 1 (reload): showsOf cw.p: it does not resolve (notFound)"
-            - "after step 1 (reload): showsOf cw.q: it does not resolve (notFound)"
-            - "after step 1 (reload): showsOf cd.p: it does not resolve (notFound)"
-            - "after step 1 (reload): showsOf cd.q: it does not resolve (notFound)"
-            - "after step 1 (reload): no warning at \"<module name=\\\"cw\\\" copyWithState=\\\"$c1\\\" k=\\\"2\\\"/>\" quoting ["
-            - "after step 1 (reload): unexpected error doenet-e0070 at \"<module name=\\\"cw\\\" copyWithState=\\\"$c1\\\" k=\\\"2\\\"/>\""
 ```
 
 ```yaml case
@@ -2438,15 +2394,6 @@ expect: &rep
         - { level: warning, marks: '<module name="bw" copyWithState="$b1" k="2"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *rep }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a module attribute reaching a select is no warning on a copyWithState"
-        fails:
-            - 'after the load: no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"2\"/>"'
-            - 'after the load: no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"2\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"aw\" copyWithState=\"$a1\" k=\"2\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"bw\" copyWithState=\"$b1\" k=\"2\"/>"'
 ```
 
 ```yaml case
@@ -2595,13 +2542,6 @@ expect: &pick
         - { level: warning, marks: '<module name="mw" copyWithState="$m1" k="4"/>', quotes: ["`k`"] }
 steps:
     - { do: reload, expect: *pick }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a module attribute reaching a select is no warning on a copyWithState"
-        fails:
-            - 'after the load: no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
-            - 'after step 1 (reload): no warning at "<module name=\"mw\" copyWithState=\"$m1\" k=\"4\"/>"'
 ```
 
 ```yaml case
@@ -3404,13 +3344,6 @@ expect: { shows: "[3] 1.23|[3] 1.23|[3] 1.23" }
 steps:
     - { do: typeMath, name: g.k, value: "5", expect: { shows: "[5] 1.2346|[5] 1.2346|[3] 1.23" } }
     - { do: typeMath, name: g3.k, value: "2", expect: { shows: "[5] 1.2346|[5] 1.2346|[2] 1.2" } }
-expectedFailures:
-    cells:
-        ref: "#4419"
-        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -4735,12 +4668,6 @@ name: content written in a copy of a property replaces the value it held
 principle: COPIES-1.5
 doenetML: <setup><line name="l" through="(0,0) (1,2)"/></setup><p><number copy="$l.slope"/>|<number copy="$l.slope">5</number>|$l.slope</p>
 expect: { shows: "2|5|2" }
-expectedFailures:
-    cells:
-        ref: "#4521"
-        reason: "the content written is ignored: 2"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4782,12 +4709,6 @@ expect: { showsOf: [{ name: p, shows: '(3,4)|y = 2 x|\frac{\pi}{3}' }, { name: q
 name: content written in a copy of a sum, a product, a mean or a max replaces the source's
 doenetML: <p><sum name="s">1 2</sum>|<sum copy="$s">3</sum>|<product name="t">2 3</product>|<product copy="$t">4</product>|<mean name="a">1 3</mean>|<mean copy="$a">8</mean>|<max name="m">1 2</max>|<max copy="$m">1</max></p>
 expect: { shows: "3|3|6|4|2|8|2|1" }
-expectedFailures:
-    cells:
-        ref: "#4948"
-        reason: "content written in a copy of a sum, a product, a mean or a max is added to the source's"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -4803,9 +4724,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4951"
-        reason: "math written in a copy of a math input with a prefill is ignored: the copy shows the source's prefill, and typing in it writes nothing"
+        reason: "typing 5 into an input bound to $x+1 writes x = 4, but each input bound to it shows the 5 typed, not 4+1, the input written alone too"
         fails:
-            - 'after the load: p shows'
             - 'after step 1 (typeMath): p shows'
 ```
 
@@ -5008,28 +4928,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4968"
-        reason: "what the tag doesn't take replaces its value or is an error, with no warning at the copy, and a label in a number is dropped with none"
+        reason: "a reference to a label in a copy of a text is read as its text, with no warning at the copy"
         fails:
-            - 'after the load: q shows'
             - 'after the load: r shows'
-            - 'after the load: s shows'
-            - 'after the load: no warning at "<number copy=\"$n\"><circle/></number>"'
-            - 'after the load: no warning at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after the load: no warning at "<text copy=\"$t\"><label>L</label></text>"'
             - 'after the load: no warning at "<text copy=\"$t\">$lab</text>"'
-            - 'after the load: no warning at "<point copy=\"$P\"><circle/></point>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): q shows'
             - 'after step 1 (reload): r shows'
-            - 'after step 1 (reload): s shows'
-            - 'after step 1 (reload): no warning at "<number copy=\"$n\"><circle/></number>"'
-            - 'after step 1 (reload): no warning at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after step 1 (reload): no warning at "<text copy=\"$t\"><label>L</label></text>"'
             - 'after step 1 (reload): no warning at "<text copy=\"$t\">$lab</text>"'
-            - 'after step 1 (reload): no warning at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
 ```
 
 ```yaml case
@@ -5042,11 +4946,10 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "(5, 4)|y = 2 x|5 x" }, { name: q, shows: "3|(5, 6)" }, { name: r, shows: "( 3, 4 )" }] }
 expectedFailures:
     cells:
-        ref: "#4969, #4966"
-        reason: "a point holding a number or a text is refused, and what is written in a copy of an m is added to the source's"
+        ref: "#4969"
+        reason: "a point holding a number or a text is refused, written alone too"
         fails:
             - 'after the load: q shows'
-            - 'after the load: r shows'
             - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><number>3</number></point>"'
             - 'after the load: unexpected error cells-bad-math at "<point copy=\"$P\"><text>(5,6)</text></point>"'
 ```
@@ -5454,26 +5357,15 @@ expectedFailures:
             - 'after the load: v shows'
             - 'after the load: unexpected error cells-list-of-lists at "$g"'
             - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
             - 'after step 1 (setBoolean): v shows'
             - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
             - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 4 (setBoolean): u shows'
             - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
 ```
 
 ```yaml case
@@ -5633,12 +5525,6 @@ doenetML: |
     <setup><math name="m" displayDigits="2">1.2345</math><math name="r" extend="$m"/><math name="c" copy="$r"/><math name="r2" extend="$m" displayDigits="4"/><math name="c2" copy="$r2"/><p name="p"><math name="i" extend="$m"/></p><p name="cp" copy="$p"/></setup>
     <p name="q">$c.displayDigits|$c2.displayDigits|$cp.i.displayDigits</p>
 expect: { shows: "2|4|2" }
-expectedFailures:
-    cells:
-        ref: "#5030"
-        reason: "the displayDigits read from a copy is the default 3 whatever its source writes"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5699,16 +5585,6 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: &e { showsOf: [{ name: p, shows: "＿|＿" }, { name: q, shows: "(3,4)" }], references: [{ ref: $m, value: "(7,8)" }], diagnostics: *d } }
     - { do: reload, expect: *e }
 expectedFailures:
-    cells:
-        ref: "#4957"
-        reason: "a point copied with state from a conditional follows the case shown, with no info"
-        fails:
-            - 'after the load: no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 1 (typeMath): no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): p shows "＿|( 3, 4 )", expected "＿|＿"'
-            - 'after step 2 (setBoolean): no info at "<point copyWithState=\"$cc\"/>"'
-            - 'after step 3 (reload): p shows "＿|( 3, 4 )", expected "＿|＿"'
-            - 'after step 3 (reload): no info at "<point copyWithState=\"$cc\"/>"'
     js:
         ref: "#3235"
         reason: "a missing point's text is that of an empty point, (0, 0)"
@@ -5898,7 +5774,7 @@ presented as one.
 **Related.** COPIES-2.2, REFERENCES-1.9, CHOICES-1.5.
 
 **Status.** Known violations: #2686 (missed through a copy of a section, or an index into what a
-case shows, `$cc[1].r`).
+case shows, `$cc[1].r`), #2825 (the JavaScript core: no error box in a case that isn't shown).
 
 **Cases.**
 
@@ -5930,7 +5806,7 @@ doenetML: |
     </setup>
     <p name="q"><repeat extend="$n"/>|<repeat extend="$r[1]"/>|<repeat copy="$h"/>|<select extend="$n"/>|<collect copy="$n"/>|<sort extend="$r"/>|<repeat copyWithState="$n.value"/>|<sequence extend="$n"/>|<selectFromSequence copy="$n"/>|<sequence extend="$sfs"/>|<sampleRandomNumbers name="e" extend="$srn"/>|<sampleRandomNumbers copy="$srn1"/>|<selectRandomNumbers extend="$sarn"/>|<conditionalContent><case condition="$b"><repeat extend="$n"/></case></conditionalContent>|$e|after</p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧||＿|after" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿|after" }]
     diagnostics: &d5
         - { level: error, marks: <repeat extend="$n"/>, quotes: [$n, <repeat>] }
         - { level: error, marks: '<repeat extend="$r[1]"/>', quotes: ['$r[1]', <repeat>] }
@@ -5968,12 +5844,16 @@ steps:
       expect:
           showsOf: [{ name: q, shows: "1, 2|1|1, 2, 3|3 3" }]
 expectedFailures:
-    cells:
-        ref: "#4795, #3250"
-        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (doenet-e0106)"
+    js:
+        ref: "#2825"
+        reason: "no error box in the case that isn't shown"
         fails:
-            - 'after the load: q shows'
-            - 'after step 3 (load): q shows'
+            - "after the load: q shows"
+    cells:
+        ref: "#5176"
+        reason: "a `<selectRandomNumbers>` made from one has no numItems (e0106)"
+        fails:
+            - "after step 3 (load): q shows"
             - 'after step 3 (load): unexpected error doenet-e0106 at "$c.numItems"'
 ```
 

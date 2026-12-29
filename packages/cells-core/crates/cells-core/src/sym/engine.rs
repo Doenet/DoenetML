@@ -3225,6 +3225,19 @@ impl Engine {
     /// (`<abs>`, `<sign>`, `<floor>`, `<ceil>`), as the current core's
     /// computes one.
     pub fn apply_numeric(&mut self, h: Handle, name: &str, f: fn(f64) -> f64) -> Handle {
+        // A list, each item (LISTS-1.9).
+        if let Some(xs) = Self::list_items(&self.exprs[h.index()]) {
+            let xs = xs.to_vec();
+            let items: Vec<Expr> = xs
+                .into_iter()
+                .map(|x| {
+                    let x = self.push(x);
+                    let y = self.apply_numeric(x, name, f);
+                    self.exprs[y.index()].clone()
+                })
+                .collect();
+            return self.push(Expr::Seq(me::expr::SeqKind::List, items));
+        }
         match real(evaluate_to_constant(&self.exprs[h.index()])) {
             v if v.is_finite() => self.num(f(v)),
             _ => {

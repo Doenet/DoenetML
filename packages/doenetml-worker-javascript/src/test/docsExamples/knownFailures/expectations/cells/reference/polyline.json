@@ -1,9 +1,9 @@
 {
-    "reference/polyline.mdx#36459f8186": {
-        "ref": "#4120",
-        "reason": "reflecting a shape with allowReflection=\"false\" written can never act: an error at load; the page shows it as a click that does nothing",
+    "reference/polyline.mdx#cc7b9041ad": {
+        "ref": "#3949",
+        "reason": "the info at a refused click stays once the click is allowed, where the expectation has it go",
         "fails": [
-            "unexpected error cells-action-never-acts at \"<callAction target=\\\"$poly2\\\""
+            "unexpected info cells-action-refused at \"<callAction target=\\\"$poly2\\\""
         ]
     }
 }

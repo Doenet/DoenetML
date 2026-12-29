@@ -560,6 +560,23 @@ impl View {
         if hidden_by_hide(r, k) {
             return;
         }
+        // A tag made from a reference in error is a blank; a group or a
+        // list holds nothing (DIAGNOSTICS-2.7, #4900).
+        if doc.made_blank(k) {
+            let holds = doc
+                .written_tag(k)
+                .and_then(crate::components::ComponentType::from_tag)
+                .is_some_and(|ty| {
+                    ty.plays(crate::components::Role::Group)
+                        || ty.plays(crate::components::Role::ItemList)
+                        || ty.list_entry().is_some()
+                            && ty.def().children.kind == crate::components::ChildrenKind::List
+                });
+            if !holds && !child_in_graph(doc, owner, r.in_graph) {
+                out.push(FlatDastContent::Text(super::read::BLANK.into()));
+            }
+            return;
+        }
         if doc.extends_none(k) {
             for cell in doc.setting_reads(k) {
                 r.follow(cell);

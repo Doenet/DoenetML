@@ -9,10 +9,10 @@ no domain: the whole line, open at its infinite ends: cells 12 · essential 0 ·
 a domain that is not one interval is an error at domain, and ignored: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
 a variable of its own: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
 a derivative keeps its function's domain: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
-the curve is cut to the domain: cells 432 · essential 4 · constant 24 · instrs 4 · components 4
-a point constrained to it is held in a closed domain: cells 234 · essential 6 · constant 24 · instrs 3 · components 4
+the curve is cut to the domain: cells 437 · essential 4 · constant 25 · instrs 8 · components 4
+a point constrained to it is held in a closed domain: cells 239 · essential 6 · constant 25 · instrs 7 · components 4
 a domain given as references to intervals: cells 94 · essential 7 · constant 52 · instrs 22 · components 21
-a point constrained to it stays a step inside an open domain: cells 233 · essential 6 · constant 23 · instrs 3 · components 4
+a point constrained to it stays a step inside an open domain: cells 238 · essential 6 · constant 24 · instrs 7 · components 4
 its extrema, searched as the current core searches them (ADR 0061): cells 36 · essential 0 · constant 36 · instrs 0 · components 11
 extrema that follow an input, on a domain: cells 8 · essential 1 · constant 6 · instrs 1 · components 3
 an evaluation is symbolic: its input substituted, then simplified (ADR 0081): cells 19 · essential 0 · constant 19 · instrs 0 · components 5

@@ -174,6 +174,33 @@ pub(super) fn picks(
     }
 }
 
+/// Whether a selection draws with replacement, from its `withReplacement`:
+/// as written, or one reference to a boolean whose text is known at load
+/// (`withReplacement="$b"`, `<boolean name="b">true</boolean>`, #3004).
+/// What it draws is planned by it, so one a build alone knows is an error
+/// at it, as before.
+pub(super) fn replacement(ctx: &PlanCtx<'_, '_>, written: &Source) -> Result<bool> {
+    let known = match written {
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v != 0.0),
+        Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
+            ctx.known_text(*p).and_then(|t| {
+                let t = t.trim();
+                if t.eq_ignore_ascii_case("true") {
+                    Some(true)
+                } else if t.eq_ignore_ascii_case("false") {
+                    Some(false)
+                } else {
+                    None
+                }
+            })
+        }
+        _ => None,
+    };
+    known.ok_or_else(|| Error::AttributeWrittenAsReference {
+        attr: "withReplacement".into(),
+    })
+}
+
 /// How many values a sampler draws, from its literal count attribute
 /// `attr`, up to `most`: one a reference gives is rounded as one written is (`Dast::round_counts`).
 pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usize> {
@@ -795,6 +822,18 @@ fn moments(wiring: &mut ElemWiring, dist: Dist, inputs: Vec<Port>) -> [Port; 3] 
     [ports[0], ports[1], ports[2]]
 }
 
+/// With `fixed` written (`fixed="false"`, `fixed="$f"`), each number a
+/// sampler draws takes a write, which its hold decides, as a
+/// `<selectFromSequence>`'s does (INHERITANCE-2.3, #3892, #4848).
+pub(crate) fn written_over_if_fixed(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
+    if ctx.fixed_written() {
+        wiring.written_over_entries(Leaf::Given(
+            crate::compile::api::NO_VALUE,
+            crate::dast::StrId::NONE,
+        ));
+    }
+}
+
 /// A random-number sampler's planner after its count `n`: its record's
 /// parameters ([`RandomParams`]), every one deciding its draw with the
 /// count attribute `$count`, planned by [`plan_random`], and its table's
@@ -862,6 +901,7 @@ macro_rules! plan_random_sampler {
             live: $live,
         };
         let (mut wiring, p) = plan_random($ctx, $n, params)?;
+        $crate::components::structure::select_random_numbers::written_over_if_fixed($ctx, &mut wiring);
         let [means, standard_deviations, variances, weights] =
             $crate::components::structure::distributions::mixture_lists($ctx, &mut wiring, written);
         wiring.set_planned(Planned {

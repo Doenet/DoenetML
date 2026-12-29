@@ -3012,7 +3012,7 @@ impl<'c> Builder<'c> {
         let live = self.live_length_key(c);
         for e in self.child_comps(c) {
             let ty = self.components.component_type[e.index()];
-            if ty == component_type || ty.gathered_as_math(component_type) {
+            if ty.gathered_by(component_type) {
                 out.push(e);
             } else if ty.collected_through() {
                 let before = out.len();

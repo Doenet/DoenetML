@@ -497,6 +497,31 @@ impl Planning<'_> {
     /// one for one. One in another template is read through the path that
     /// names it.
     fn seed_from_source(&self, t: TemplateId, to: ElemId, plan: &mut ElemPlan) {
+        let Some(port_of) = self.clone_source_ports(t, to) else {
+            return;
+        };
+        let texts = self.text_ports(self.rd.own_row(t, to).component_type, plan);
+        for (k, source) in plan.props.iter_mut().enumerate() {
+            let Some(arg) = port_of(k) else {
+                continue;
+            };
+            if super::attrs::is_seeded_leaf(source) || texts.contains(&k) {
+                *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+            } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
+                *source = Source::alias(arg);
+            }
+        }
+    }
+
+    /// Port `k` of the source of clone `to` of a copy with state, as an
+    /// argument ([`Self::seed_from_source`]): the source followed through
+    /// the clones of extends of its template; one in another template
+    /// read through the path that names it. None when it has no source.
+    pub(super) fn clone_source_ports(
+        &self,
+        t: TemplateId,
+        to: ElemId,
+    ) -> Option<impl Fn(usize) -> Option<Arg> + use<>> {
         // A copy written in the source is of what its path names.
         let (mut ft, mut from) = match self.clones.of.get(&(t, to)) {
             Some(&(of, _)) => of,
@@ -504,7 +529,7 @@ impl Planning<'_> {
                 .and_then(|p| self.rd.static_target(&self.ar, t, p))
             {
                 Some(of) => of,
-                None => return,
+                None => self.made_again_source(t, to)?,
             },
         };
         while ft == t {
@@ -517,19 +542,65 @@ impl Planning<'_> {
             }
         }
         let path = self.rd.own_row(t, to).extend;
-        let texts = self.text_ports(self.rd.own_row(t, to).component_type, plan);
-        for (k, source) in plan.props.iter_mut().enumerate() {
-            let arg = match path {
-                _ if ft == t => Arg::Elem(from, Port::table(k)),
-                Some(p) => Arg::Ref(p, Sel::Port(k as u16)),
-                None => continue,
-            };
-            if super::attrs::is_seeded_leaf(source) || texts.contains(&k) {
-                *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
-            } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
-                *source = Source::alias(arg);
+        let same = ft == t;
+        Some(move |k: usize| match path {
+            _ if same => Some(Arg::Elem(from, Port::table(k))),
+            Some(p) => Some(Arg::Ref(p, Sel::Port(k as u16))),
+            None => None,
+        })
+    }
+
+    /// The source of element `e`, a choice made again in a copied container
+    /// (#3839): the element at its place among the children of what its
+    /// parent, a clone, was cloned from.
+    pub(super) fn made_again_source(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let parent = self.rd.own_row(t, e).name_scope;
+        let &((pt, pe), _) = self.clones.of.get(&(t, parent))?;
+        let at = (self.rd.elem_children(t, parent).iter()).position(|&x| x == e)?;
+        let from = *self.rd.elem_children(pt, pe).get(at)?;
+        (self.rd.own_row(pt, from).component_type == self.rd.own_row(t, e).component_type)
+            .then_some((pt, from))
+    }
+
+    /// The node written for element `e`, a choice made again in a copied
+    /// container: [`Self::made_again_source`] followed to one written.
+    pub(super) fn made_again_written(&self, t: TemplateId, e: ElemId) -> Option<NodeId> {
+        let mut at = (t, e);
+        for _ in 0..64 {
+            at = self.made_again_source(at.0, at.1)?;
+            let node = self.rd.own_row(at.0, at.1).node;
+            if node != NodeId::NONE {
+                return Some(node);
             }
         }
+        None
+    }
+
+    /// Warns `doenet-w0186` at each module copy that passes what clone `ne`
+    /// of a `copyWithState` reads (COPIES-1.3): the clone keeps its
+    /// source's choice. False when nothing passed reaches it.
+    pub(super) fn warn_held_module_attrs(
+        &mut self,
+        t: TemplateId,
+        ne: ElemId,
+        written: Option<NodeId>,
+    ) -> bool {
+        let held = self.rd.held_module_attrs(&self.ar, t, ne, written);
+        for &(mt, module, a) in &held {
+            let attribute = self.rd.dast.attr_name(a).to_string();
+            let node = self.rd.own_row(mt, module).node;
+            self.ar.warn_with(
+                node,
+                "doenet-w0186",
+                &format!("`{attribute}` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again."),
+                [("attribute", attribute.clone())].into_iter().collect(),
+            );
+        }
+        !held.is_empty()
     }
 
     /// The props of `plan`, a `<math>`'s, that hold its text where the text
@@ -570,19 +641,8 @@ impl Planning<'_> {
     /// (a bare copy), and `doenet-w0186` at the module copy for each
     /// attribute passed (COPIES-1.3). False when nothing passed reaches it.
     fn hold_choice(&mut self, t: TemplateId, ne: ElemId) -> bool {
-        let held = self.rd.held_module_attrs(&self.ar, t, ne);
-        if held.is_empty() {
+        if !self.warn_held_module_attrs(t, ne, None) {
             return false;
-        }
-        for (module, a) in held {
-            let attribute = self.rd.dast.attr_name(a).to_string();
-            let node = self.rd.own_row(t, module).node;
-            self.ar.warn_with(
-                node,
-                "doenet-w0186",
-                &format!("`{attribute}` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again."),
-                [("attribute", attribute.clone())].into_iter().collect(),
-            );
         }
         self.tables[t.index()].plans[ne.index()].extend = self.rd.own_row(t, ne).extend;
         self.plan_bare_copy(t, ne);

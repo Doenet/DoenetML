@@ -1,13 +1,11 @@
 # Renderers draw a vocabulary of what is shown, not the author's components
 
-Status: proposed 2026-12-28. Nothing is implemented yet. Three of its
-choices are the maintainer's, made 2026-12-28 in the core-API discussion:
-an element type describes meaning, not pixels; specialized widgets stay
-types of their own; a renderer does not see the author's component type.
-Decision 10 (styles are sent once and referenced by id) and Decision 11
-(a boolean is sent with the document's word for it) are the
-maintainer's, 2026-12-28. The rest is proposed for the maintainer's
-decision. It refines ADR 0120's
+Status: accepted 2026-12-28 for implementation. Nothing is implemented
+yet. Every decision is the maintainer's, made 2026-12-28 in the core-API
+discussion: the three principles (an element type describes meaning, not
+pixels; specialized widgets stay types of their own; a renderer does not
+see the author's component type), Decisions 5 to 7 as drafted, and
+Decisions 8 to 13 as each was settled. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
 2026-12-28 amendment, and supersedes ADR 0020's decision that a
 component's props are "whatever its prototype component renderer
@@ -123,7 +121,7 @@ interface PointElement {
         labelPosition: LabelPosition;
         layer: number;
     };
-    writableProperties: Record<string, WritableProperty>;
+    editableProperties: Record<string, EditableProperty>;
     children: Child[];
 }
 ```
@@ -133,20 +131,42 @@ dropped property fails to compile in the core and in every TypeScript
 consumer. A JSON Schema is generated from the same structs, for consumers
 not in TypeScript and for the docs. With a type's properties fixed by its
 struct, ADR 0120 amendment A9 (a change never adds or removes a property)
-holds by construction; a value that may be withheld (credit, when
-`showCorrectness` is false) is an optional field, and its withholding
+holds by construction: an optional field that appears or disappears
 sends the element whole.
+
+**Which fields are optional** (decided by the maintainer, 2026-12-28). In
+the inventory, 310 of the 1,390 (type, property) pairs were sent on only
+some elements of their type: an attribute the author did not write sent
+as nothing (`fixed`, `layer`, `labelTextStyle`), a thing that is not there
+(`labelElementId`), what applies only in some places (a section's
+`submitLabel`, `numSubmissions` and `justSubmitted`, sent only where it
+has check work), and what the flags withhold (`creditAchieved`). A
+renderer had to guess what a missing property meant. In the structs:
+
+1. **A field is required unless its struct marks it optional.** A
+   required field is always present with a value: where the author wrote
+   nothing, the core sends the default (`layer: 0`), never nothing.
+2. **A field is optional only where its absence means something**, and
+   the struct says which of two meanings it has:
+   - **nothing is there**: `label?` (no label), `number?` (the math is not
+     a number), `checkWorkWith?` (no input answers for it);
+   - **withheld by the flags**: credit when `showCorrectness` is false.
+3. **Fields that are there or not together are one optional object**, not
+   several optional fields: a section's check work is
+   `checkWork?: { submitLabel, numSubmissions, justSubmitted, ... }`, and
+   its absence says the section has no check work.
+4. **No field is absent for "use your own default".** A renderer keeps no
+   defaults of the core's.
+
+So a `?` in the generated TypeScript always means "may truly not be
+there", and a missing value is never a guess.
 
 ### 6. Shared parts, defined once
 
 What many types share is one type in the API, not a set of loose
 properties repeated per contract:
 
-- **`MathValue`**: `{ latex: string; text: string; number?: number }`. The
-  LaTeX to typeset, the engine's text for a text-only or spoken renderer,
-  and the number when the value is one. It replaces `latex`,
-  `renderMode`, the `{ "math_object": ... }` encoding of the old Rust
-  core, and the `numerical…` duplicates.
+- **`MathValue`**: `{ latex: string; number?: number }` (Decision 12).
 - **`BooleanValue`**: `{ value: boolean | null; text: string }`
   (Decision 11).
 - **A label is an element.** An object's label is `label?: ComponentIdx`,
@@ -156,7 +176,7 @@ properties repeated per contract:
 - **Styles are referenced, not repeated** (Decision 10).
 - **What may move is what may be written.** `draggable`, `movable`,
   `verticesDraggable`, `endpointsDraggable` and the like leave the
-  properties: ADR 0120 amendment A8's `writableProperties` says what a
+  properties: ADR 0120 amendment A8's `editableProperties` says what a
   consumer may write, whole and by item.
 - **Placement in a graph.** A value or label placed in a graph has
   `anchor: number[]` and `positionFromAnchor`, one shape for every type
@@ -168,23 +188,102 @@ properties repeated per contract:
 ### 7. Requests use the vocabulary's names
 
 A property a consumer may write is named as the element's property, and
-`writableProperties` names those (ADR 0120 amendment, A8). The core maps a
+`editableProperties` names those (ADR 0120 amendment, A8). The core maps a
 request onto the component's own public properties. So a renderer speaks
 one vocabulary for what it reads and what it writes; the author's
 property names are for hosts and graders (`readProperties`,
 `keyOf`), not renderers.
 
-### 8. An unknown type draws its children
+Decided by the maintainer, 2026-12-28:
 
-A renderer that meets a type it does not know (from a newer core) draws
-the element's children, so text and math inside a new container still
-show. Each type puts in its children whatever of its content is text or
-other elements, not only in properties, where that is its meaning.
+1. **Which properties are editable is checked in the core, not typed
+   per type.** Whether a property may be written now is the core's answer
+   (the document's wiring, the author's `draggable`, `fixed` and the like,
+   the read-only flag), so a type that names the properties its type may
+   ever write would sit beside a run-time answer that decides everything.
+   `editableProperties` stays keyed by property name. What is checked is
+   that the core never offers a property a renderer cannot name: every key
+   of an element's `editableProperties` is a property of the element's
+   type (Migration, step 5).
+2. **Typed request values are decided with the input and graph families.**
+   A request's `value` is `unknown` today, in the encoding
+   `readProperties` returns, so a renderer that sends a number where the
+   core expects `{ latex }` finds out only from a refusal. A request typed
+   by element type and property (`value: number[]` for a point's
+   `coordinates`) would catch that when the renderer is built, and falls
+   out of the same structs. Whether to type requests so, and how, is
+   settled when the input and graph families are written (Migration, step
+   2), where the editable properties are.
+
+### 8. A renderer and its core are the same release, so every type is known
+
+Decided by the maintainer, 2026-12-28: renderers and the core are never
+run at different versions; they ship and are deployed together.
+
+1. **The list of types is closed for a release.** A renderer suite handles
+   every type of the release it is built with. There is no fallback for a
+   type a renderer does not know, because one never arrives: a core that
+   adds a type ships with the renderers that draw it.
+2. **The compiler checks it.** The element union is generated from the
+   core's types (Decision 5), so a renderer that switches on `type` is
+   checked to be exhaustive (TypeScript's `never` in the default branch),
+   and a type added in the core fails the renderer's build until it is
+   drawn. The prototype's registry is typed as a record over every type,
+   with the same effect.
+3. **An unknown type at run time is a bug.** If one reaches a renderer
+   (a build mixing releases by mistake), it shows an error in that
+   element's place, naming the type, and draws nothing of it: it does not
+   guess. A consumer that wants to check can compare `core.release` (ADR
+   0120 amendment, A13) with the release it was built for.
+4. **Renderers outside the viewer follow the same rule.** PreTeXt and
+   print, a screen reader view or a native viewer are built against a
+   release's generated types and shipped with that release's core.
 
 ### 9. The vocabulary
 
-The types, from the inventory's draft, with its merges. The names are
-proposed; each type's struct is written in the migration.
+The rules for merging and naming are decided by the maintainer,
+2026-12-28. The list is provisional: each family's migration settles its
+own types under the rules and updates the table (see "When the list is
+settled" below).
+
+**When two things are one type.** Two things are one type when they carry
+the same properties and every difference between them is a value of one
+(a `kind`, an `extent`) that a renderer may show. They are two types when
+they carry different properties, or when a renderer has to lay them out
+differently in kind, not in a detail. How a thing looks is never a reason
+for a type of its own; a difference in what it is may be. Applied to the
+cases the inventory left open:
+
+- **`line`, `segment` and `ray` are one type, `line`**, with
+  `extent: "line" | "ray" | "segment"`: each is two points and which ends
+  go on. (The prototype already draws a ray as a JSXGraph line with
+  `straightFirst: false`.)
+- **`vector` stays its own**: its head and tail move apart from each
+  other, and its value is a displacement, a math value.
+- **`polygon` and `polyline` stay apart**: a polygon is closed and has an
+  inside (it is filled, and is a region), which is a difference in what it
+  is, not a flag.
+- **`cobweb` stays its own**, a specialized widget (Decision 3): it
+  carries its curve and labels its steps.
+- **`curve` stays apart from `polyline`**: it carries its definition and
+  domain (Decision 2), not vertices.
+- **A checkbox and a toggle button are one type, `toggle`.** Whether it
+  shows as a button is a property: the author asked for it, so it is
+  meaning, but it is not a different thing.
+
+**How a type is named.** A type is named for what a reader sees or does,
+as an English noun in camel case. Where the author's tag already says
+that (`point`, `circle`, `slider`, `answer`, `paragraph`), the type keeps
+it; where the tag is DoenetML's own jargon (`subsetOfRealsInput`,
+`callAction`, `cobwebPolyline`), the type is named for its meaning
+(`numberLineInput`, `button`, `cobweb`). A name says what the thing is,
+never how one renderer draws it (`emphasis`, not `italic`; `disclosure`,
+not `collapsible`). The draft names still to be checked under this rule
+include `inline` and `block` (containers that only hold their children),
+`disclosure`, `feedbackBox`, `numberLineInput`, `animationControl`,
+`matchingItem`, `angleMark`, `field` and `pegboard`.
+
+The provisional list:
 
 | Family | Types |
 | --- | --- |
@@ -193,18 +292,33 @@ proposed; each type's struct is written in the migration.
 | Inline meaning | `inline`, `emphasis`, `strong`, `code`, `quote`, `inserted`, `deleted`, `link` |
 | Lists and layout | `list`, `listItem`, `table`, `tableRow`, `tableCell`, `sideBySide` |
 | Revealable | `disclosure` (hint, solution, given answer), `feedbackBox` |
-| Graph | `graph`, `point`, `line`, `segment`, `ray`, `vector`, `circle`, `polygon`, `polyline`, `curve`, `region`, `angleMark`, `field`, `cobweb`, `pegboard`, `legend`, `label` |
+| Graph | `graph`, `point`, `line`, `vector`, `circle`, `polygon`, `polyline`, `curve`, `region`, `angleMark`, `field`, `cobweb`, `pegboard`, `legend`, `label` |
 | Inputs and controls | `textInput`, `mathInput`, `toggle`, `choiceInput`, `choice`, `slider`, `matrixInput`, `fractionInput`, `numberLineInput`, `codeEditor`, `button`, `answer`, `animationControl`, `paginator` |
 | Media | `image`, `video`, `chart` |
 | Specialized widgets | `matching`, `matchingItem`, `parsons`, `pretzel`, `spreadsheet`, `orbitalDiagram`, `orbitalDiagramInput` |
 
-That is 73 types, from the inventory's 78 after its merges. The inventory's merges: an image in a graph is an
+That is 71 types: the inventory's 78 after its merges and the merge of
+`segment` and `ray` into `line`. The inventory's merges: an image in a graph is an
 `image` with a placement; a value placed in a graph is its value type
 (`math`, `text`) with a placement, and a label in a graph a `label`; a
 `<table>` with a title is a `figure` holding a `table`; a stack is a
 `sideBySide` of one column; a paginator's controls are part of the
 `paginator`. Characters the core sends as elements today (`nbsp`,
 `mdash`, `ndash`, the quote marks) are text.
+
+**When the list is settled.** Writing a family's structs is what shows
+which merges hold, so each family's migration PR (Migration, step 2)
+settles that family's types under the two rules: its names, its merges,
+and a home for each component of the family that has none yet. It
+updates this table in the same PR. Those to place include four kinds of
+element the inventory could not classify (`block`, `statement`, `option`,
+`tagc`) and schema elements the corpus never sent (likely homes:
+`xLabel` and `yLabel` as a graph's axis labels, `label` elements;
+`regionHalfPlane` a `region`; a graph's `annotations` its `description`;
+`definition` and `objectives` kinds of `section`; to check: `pile`,
+`series`, `bezierControls`, `controlVectors`, `periodicSet`,
+`eigenDecomposition`, `solveEquations`, `match`, `response`). The list is
+final when the last family lands.
 
 Two examples of meaning over today's shape:
 
@@ -310,7 +424,7 @@ in the document's language, and its value isn't", `docs/tags/boolean.md`),
 while the same boolean shown on its own shows "true"; and a toggle button's
 label takes a third set of words, the renderer's own (`tContent`).
 
-1. **A boolean is a `BooleanValue`**, a shared part like `MathValue`:
+1. **A boolean is a `BooleanValue`**, a shared part:
 
    ```ts
    interface BooleanValue {
@@ -339,6 +453,93 @@ label takes a third set of words, the renderer's own (`tContent`).
 This replaces the `value` that is a boolean or the blank's string, and the
 renderer's words for a boolean.
 
+### 12. A math value is its LaTeX and its number
+
+Decided by the maintainer, 2026-12-28.
+
+```ts
+interface MathValue {
+    latex: string;   // the math as the document shows it
+    number?: number; // its value, when it is a number
+}
+```
+
+1. **`latex` is the content.** It is the LaTeX `$m.latex` gives, with the
+   document's display settings applied (digits, padding, ...): the core
+   decides how the math is written, and every renderer that shows math
+   (the viewer, PreTeXt and print, a graph's labels) typesets it.
+2. **`number` is there for what needs a value**: a position in a graph, a
+   slider, a chart. It replaces the `numerical…` duplicates.
+3. **No text form.** A text notation of the math (what `$m.text` gives) is
+   not sent. No renderer reads one: the viewer's speech for screen readers
+   comes from its math engine (MathJax builds it from the LaTeX), PreTeXt
+   and print use the LaTeX, and consumers that are not renderers (grading,
+   analytics, the editor) read the math itself with `readProperties`, not
+   the tree. A text would send every math twice, computed again on every
+   change that moves it.
+4. **Speech is the renderer's.** How math is spoken (ClearSpeak or
+   MathSpeak, terse or verbose, how a reader steps through an expression)
+   is the reader's preference and the platform's, as light or dark is, so
+   the renderer builds it from the content.
+5. **What could be added.** If a consumer comes to need the core's exact
+   text, it is an optional `text`, sent by the core: a renderer does not
+   derive one from the LaTeX, because the LaTeX is a presentation form
+   (`\frac`, `\,`, `\text{…}`), and parsing it back gives something near
+   `$m.text`, not the same, in each renderer that tries. If one comes to
+   need the expression's structure (speech a reader can step through
+   without MathJax, a native accessible view), it is MathML made by the
+   core, not a spoken string. Neither is needed now.
+
+This replaces `latex` and `renderMode` as loose properties, the
+`{ "math_object": ... }` encoding of the old Rust core, and the
+`numerical…` duplicates.
+
+### 13. A list item's layout is the renderer's
+
+Decided by the maintainer, 2026-12-28.
+
+A list item's number lines up with what leads the item: on its first line
+when that is text or a paragraph (which then loses its top margin), beside
+its top when it is a graph, a table or a side-by-side; a wrapper (a
+`<div>`, an `<answer>`, a `<sideBySide>`) passes the question to its own
+first child, and a hidden child is passed over. ADR 0084 (item 6) ported
+the current core's chain (`listItemChild.ts`) as roles each author type
+declares (`ListItemRole`) and functions the document reads
+(`document/list_items.rs`), and the view sends the results as CSS words:
+`firstChildListItemAlignment` on a list item or a section,
+`renderInlineForListItem` and `listItemInlineAlignment` on the child that
+leads it (on about 24 element types), and `isListItem` and
+`firstVisibleChildAdjustedForListItem` on a section.
+
+1. **The layout is not sent.** Where an item's number sits beside a graph
+   is visual layout, not meaning (Decision 2): PreTeXt and print lay out
+   their own lists, and a screen reader has no use for it. The properties
+   above leave the elements.
+2. **The renderer's rule is short, because the tree is already in the
+   vocabulary.** The chain is long in the core because it runs over the
+   author's components: hundreds of tags, groups, repeats and gates to look
+   through, hidden children to pass over. The tree has done that: a hidden
+   element is not in it (`view/tree.rs`, `hidden_by_hide`), what stands as
+   its children is flattened or an `inline`, and every element is of a
+   vocabulary type. A visual renderer's rule is a table over types: take
+   the item's first child; for a `block`, an `answer`, a `sideBySide` or an
+   `inline`, take its first child in turn; text and the types drawn as text
+   (`paragraph`, `text`, `math`, `boolean`, ...) put the number on the first
+   line, every other type beside the top. The table is the renderer's to
+   keep; this ADR does not fix it.
+3. **It follows `hide` with no rule of its own.** A child that hides or
+   shows changes its parent's `children`, and the renderer lays the item
+   out again.
+4. **What the rule needs is in the tree.** Where the lead turns on
+   something other than type and order (a `choiceInput` written inline
+   does not lead an item; a section shown as an item of a list), that is a
+   property of the element's meaning, written into its type's struct
+   (`inline` on a `choiceInput`), never a list-item property. Each family's
+   migration checks its cases.
+
+The roles and functions of `document/list_items.rs` stop being part of the
+API. They may stay in the core for an exporter that wants them.
+
 ## Considered options
 
 - **Keep the author's tags, and type each component's properties.** One
@@ -361,6 +562,12 @@ renderer's words for a boolean.
   taking the next number, derived words and dark-mode colors), which about
   33 principle cases test in the core today. Rejected by the maintainer:
   it is logic every consumer has to understand.
+- **A math value with a text form**, the core's text notation or a spoken
+  form. The text notation has no reader among the renderers; a spoken form
+  would need a speech engine in the core (none exists in Rust, and the
+  Speech Rule Engine is a large JavaScript library with rules per
+  language), and would fix speech that is the reader's preference.
+  Rejected by the maintainer.
 - **A boolean's value only, worded by each renderer.** The meaning alone,
   but every renderer (viewer, PreTeXt, print, a screen reader) would need
   words of its own that match the core's, and today's split shows they
@@ -369,6 +576,12 @@ renderer's words for a boolean.
 - **A boolean as its word only**, a `text`. A renderer could not tell it
   is a boolean, to draw a mark or give an accessible state. Rejected by
   Decision 2.
+- **The core decides a list item's layout and sends it as meaning**
+  (`marker: "firstLine" | "top"` on the item, `leadsListItem` on its
+  lead). No logic in a renderer, and the chain stays tested in one place,
+  but it is visual layout in the elements, on about 24 types. Rejected by
+  the maintainer: over the vocabulary's types the renderer's rule is a few
+  lines.
 - **Send the component type beside the vocabulary type**, for renderers
   that want it. Rejected by Decision 4: a renderer that branches on the
   author's component ties itself to the author's language again, which is
@@ -376,7 +589,7 @@ renderer's words for a boolean.
 
 ## Consequences
 
-- A renderer suite implements 73 types, not hundreds of tags, and a new
+- A renderer suite implements about 70 types, not hundreds of tags, and a new
   author component that draws as an existing type needs no renderer.
 - Other renderers become practical: PreTeXt and print, a screen reader, a
   text-only viewer and a native viewer each implement a closed,
@@ -411,11 +624,14 @@ working.
    structure, inline, lists, revealable, graph, inputs, media, widgets):
    declare its types' structs, make the view's contracts map components
    onto them and return the structs, and move the prototype's renderers
-   for the family onto them in the same PR. The leaks the inventory lists
+   for the family onto them in the same PR, settling the family's types
+   under Decision 9's rules and updating its table. The leaks the inventory lists
    go with their family: `componentType`, the renderer switches, the
-   `numerical…` duplicates, `labelHasLatex`, `selectedStyle`.
+   `numerical…` duplicates, `labelHasLatex`, `selectedStyle`, the
+   list-item properties (Decision 13, with the family's renderers laying
+   out a list item by the rule).
 3. **The prototype's registry.** With every family moved, the prototype
-   maps the vocabulary's 73 types to renderers, and its table of author
+   maps the vocabulary's types to renderers, and its table of author
    tags is removed.
 4. **Characters and gaps.** The characters sent as elements become text;
    the inventory's gaps (a `<clampFunction>` in text sent with no
@@ -423,14 +639,10 @@ working.
    or recorded.
 5. **The inventory as a check.** The inventory's run becomes a test: every
    element the corpus sends is of a vocabulary type and matches its
-   struct.
+   struct, and every key of its `editableProperties` is a property of its
+   type (Decision 7).
 
 ## Open questions
 
-1. **The list and the names** in Decision 9: which merges hold (whether
-   `segment` and `ray` stay apart from `line`), and the names themselves.
-2. **`MathValue`'s `text`**: the engine's text form, or a spoken form for
-   screen readers, or both.
-3. **List-item layout** (`listItemInlineAlignment`,
-   `renderInlineForListItem`): whether "this block leads a list item" is a
-   property of meaning the core decides, or the renderer's own layout.
+None. The names and merges not settled above are settled family by
+family in the migration, under Decision 9's rules.

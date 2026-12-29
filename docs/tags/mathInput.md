@@ -408,7 +408,7 @@ principle: TYPES-2.5
 name: a reading setting written with a reference is read without it
 doenetML: <boolean name="t">true</boolean><mathInput name="mi" unionFromU="$t"/><p name="p">$mi</p>
 expect:
-    shows: "true [] ＿"
+    shows: "true [] ⟦⟧ ＿"
     diagnostics:
         - { level: error, marks: unionFromU="$t", code: doenet-e0090 }
 steps:
@@ -425,14 +425,9 @@ expectedFailures:
         ref: "#3629"
         reason: "no error: unionFromU follows the boolean, and A U B is a union"
         fails:
-            - 'after the load: no error at "unionFromU=\"$t\""'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): no error at "unionFromU=\"$t\""'
-    cells:
-        ref: "#4773"
-        reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has none"
-        fails:
             - "after the load: shows"
+            - 'no error at "unionFromU=\"$t\""'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -790,11 +785,11 @@ steps:
     - do: typeMath
       name: mi
       value: xyz
-      expect: { shows: "[xyz] 1; x y z; ＿; x y z; x y z" }
+      expect: { shows: "[xyz] 1; ＿; ＿; x y z; x y z" }
 expectedFailures:
-    cells:
-        ref: "#4823"
-        reason: "x of a scalar names nothing, as LISTS-1.3 says, where the case expects the scalar"
+    js:
+        ref: "#3241"
+        reason: "`.x` of a scalar is the whole scalar"
         fails:
             - "after step 2 (typeMath): shows"
 ```
@@ -951,18 +946,6 @@ expectedFailures:
             - 'after step 5 (editMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mf\">$f</mathInput>" quoting ["$f"]'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mg\" bindValueTo=\"$f\"/>" quoting ["$f"]'
-    cells:
-        ref: "#4329, #3627"
-        reason: "the immediate value is a blank; the core API's edit of an input bound to a fixed math doesn't reach the core (the bridge's side: the core holds and draws an edit it is sent), so the box shows the value"
-        fails:
-            - "after step 1 (editMath): mf shows"
-            - "after step 1 (editMath): mx shows"
-            - "after step 1 (editMath): p shows"
-            - "after step 3 (editMath): mf shows"
-            - "after step 3 (editMath): mx shows"
-            - "after step 3 (editMath): p shows"
-            - "after step 5 (editMath): mg shows"
-            - "after step 5 (editMath): p shows"
 ```
 
 ```yaml case
@@ -1232,7 +1215,8 @@ keeps what was typed, in the reader's notation, except that a number the input's
 round is shown rounded (`345.15389319x` with `displayDigits="5"` is shown `345.15 x`;
 `0.0000000007` stays as typed). When the value changes from elsewhere (a drag, another input, a
 constraint that adjusts what was entered), the box shows the new value, rounded by the input's
-display settings (mathInput.display). `rawRendererValue` is the LaTeX the box holds, as typed;
+display settings (mathInput.display). A blank in the value is an empty place in the box, for the
+reader to fill, and in `latex`; `text` writes it `＿`. `rawRendererValue` is the LaTeX the box holds, as typed;
 `text` and `latex` are the value as text and as LaTeX, rounded by the input's display settings.
 
 ```yaml case
@@ -1355,6 +1339,14 @@ expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }] }
 steps:
     - { do: typeMath, name: mj, value: "0.0000000007", expect: { showsOf: [{ name: mj, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|＿" }] } }
     - { do: typeMath, name: mi, value: "0.0000000007", expect: { showsOf: [{ name: mi, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|7 * 10^(-10)" }] } }
+```
+
+```yaml case
+name: a blank in the value is an empty place in the box and in the latex, and ＿ in the text
+doenetML: <math name="m">2+()</math><mathInput name="mi">$m</mathInput><p name="p">$mi.text|$mi.latex|</p>
+expect: { shows: "2 + ＿ [2 +] 2 + ＿|2 + |" }
+steps:
+    - { do: typeMath, name: mi, value: "2+3", expect: { shows: "2 + 3 [2 + 3] 2 + 3|2 + 3|" } }
 ```
 
 ### mathInput.hide-nan: a value that is `NaN` shows an empty box, unless `hideNaN="false"`
@@ -2023,7 +2015,7 @@ expectedFailures:
 name: a minWidth that can't be read is an error at the attribute, and the box is drawn as if it weren't written
 doenetML: <mathInput name="a" minWidth="abc"/><mathInput name="b" minWidth="-5"/>
 expect:
-    shows: "[] []"
+    shows: "[] ⟦⟧ [] ⟦⟧"
     renders:
         a: { minWidth: "50px" }
         b: { minWidth: "50px" }
@@ -2032,12 +2024,18 @@ expect:
         - { level: error, marks: minWidth="-5" }
 expectedFailures:
     js:
-        ref: "#3072, #4005"
-        reason: "minWidth is an integer: abc is silently the default (#3072), and -5 silently clamped to 0 (#4005)"
+        ref: "#3072, #4005, #2825"
+        reason: "minWidth is an integer: abc is silently the default (#3072), and -5 silently clamped to 0 (#4005); so no error box"
         fails:
+            - "after the load: shows"
             - "after the load: renders b: minWidth"
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
+    cells:
+        ref: "#2825"
+        reason: "no error box after a tag with an attribute in error"
+        fails:
+            - "after the load: shows"
 ```
 
 ### mathInput.label-position: `labelPosition` places the label before or after the box, before it by default

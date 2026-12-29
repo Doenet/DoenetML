@@ -37,7 +37,9 @@ as `[graph: ` the kinds it draws `]`, and an input its value in brackets. A coll
 ### collect.component-type: a collect gathers every component of its `componentType` inside `from`, in document order
 
 **Statement.** `<collect from="$x" componentType="t"/>` gathers every component of the tag `t`, or of
-a tag built on it (a `<triangle>` is a `<polygon>`), inside `x` at any depth, in document order. It
+a tag built on it, inside `x` at any depth, in document order: a collect of polygons gathers each
+`<triangle>`, `<rectangle>`, `<regularPolygon>` and other tag built on `<polygon>`, as a polygon, so
+an entry's properties are a polygon's (LISTS-2.8). It
 finds what the tags inside `x` make as well as what is written there: an extend, the iterations of
 a repeat, and the entries of another collect. When `x` is itself a list or a list operator, the
 collect gathers its entries of the type (a list operator's results, VALUES-1.5), never the list or
@@ -46,7 +48,9 @@ doesn't gather what is inside a `<setup>` in `x`, which isn't shown. A component
 collected: values, graphical objects, inputs, buttons and content such as a `<p>`, which is shown as
 its source is, with what is hidden in it hidden. The type is the one a list's items have
 (LISTS-2.5): an `<interval>` is a type of its own, not a math, so `componentType="math"` doesn't
-gather it.
+gather it. Lists can't be gathered, as a collect of them would be a list of lists (LISTS-2.11):
+`componentType="list"`, or one of the typed list tags (`mathList`, `numberList`, …), is an error at
+the attribute. To gather the entries of the lists in `x`, name their type (`componentType="math"`).
 
 ```yaml case
 name: points from two graphs, an extend among them, in document order
@@ -70,12 +74,6 @@ doenetML: |
     <graph><collect from="$g" componentType="polygon"/></graph>
 expect:
     shows: "[graph: triangle, polygon, point] [graph: triangle, polygon]"
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "a tag built on componentType (a triangle for polygon) isn't collected"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -140,6 +138,72 @@ doenetML: |
     <p><collect componentType="point" from="$g2"/></p>
 expect:
     shows: "[graph: point, point] [graph: point, point] (1, 0), (2, 0)"
+```
+
+```yaml case
+name: a collect of polygons gathers a triangle, a rectangle and a regular polygon as polygons
+principle: LISTS-2.8
+doenetML: |
+    <graph name="g"><triangle vertices="(0,0) (1,0) (0,1)"/><rectangle width="4" height="2"/><regularPolygon numSides="5"/><polygon vertices="(1,2) (3,4) (5,0) (7,7)"/><point>(1,1)</point></graph>
+    <graph><collect name="c" from="$g" componentType="polygon"/></graph>
+    <p name="p">$c.numItems|$c[1].numVertices|$c[2].numVertices|$c[3].numVertices|$c[4].numVertices|$c[2].area|$c[4].vertices[1]</p>
+expect: { showsOf: [{ name: p, shows: "4|3|4|5|4|8|(1,2)" }] }
+```
+
+```yaml case
+name: a collect of lists is an error at its componentType
+principle: LISTS-2.11
+doenetML: |
+    <section name="s"><list>4 5</list><list type="number">6 7</list></section>
+    <p name="p">a<collect componentType="list" from="$s"/>b<collect componentType="numberList" from="$s"/>c</p>
+expect:
+    showsOf: [{ name: p, shows: "a⟦⟧b⟦⟧c" }]
+    diagnostics:
+        - { level: error, marks: componentType="list" }
+        - { level: error, marks: componentType="numberList" }
+expectedFailures:
+    js:
+        ref: "#4804"
+        reason: "no error: a collect of `list` gathers nothing, and one of `numberList` the list of numbers"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "componentType=\"list\""'
+            - 'after the load: no error at "componentType=\"numberList\""'
+    cells:
+        ref: "#4804"
+        reason: "no error for `numberList`, which gathers the list of numbers"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "componentType=\"numberList\""'
+```
+
+### collect.inside-source: a collect written inside what it gathers from is an error at its `from`
+
+**Statement.** A `<collect>` written inside the component its `from` names would gather from what
+holds it: it is a cycle, an error at the reference in the `from` (NAMES-1.7), alone or in an operator
+such as `<count>`. To gather from a section inside it, give what is gathered from a name of its own,
+as a `<group>` that doesn't hold the collect.
+
+```yaml case
+name: a collect inside the graph or the section it gathers from is an error, and one beside a group there gathers from it
+principle: NAMES-1.7
+doenetML: |
+    <graph name="g"><point>(1,2)</point><collect from="$g" componentType="point"/></graph>
+    <section name="s"><answer>x</answer><p name="p"><count><collect from="$s" componentType="answer"/></count></p></section>
+    <section><group name="h"><math>1</math><math>2</math></group><p name="q"><count><collect from="$h" componentType="math"/></count></p></section>
+expect:
+    showsOf: [{ name: q, shows: "2" }]
+    diagnostics:
+        - { level: error, marks: $g }
+        - { level: error, marks: $s }
+expectedFailures:
+    js:
+        ref: "#4815"
+        reason: "a circular dependency, marked at the whole `<collect>`"
+        fails:
+            - 'after the load: no error at "$s"'
+            - 'after the load: unexpected error doenet-e0005 at "<collect from=\"$s\" componentType=\"answer\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<count><collect from=\"$s\" componentType=\"answer\"/></count>"'
 ```
 
 ### collect.follows: what a collect gathers follows its source as the document runs

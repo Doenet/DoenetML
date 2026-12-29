@@ -13,7 +13,7 @@ spec! {
                     <curve name="c"><function domain="[-1, 5]">x^2</function></curve>
                   </graph>"#;
         expect {
-            "c.curveType" = "function", "c.xmin" = -1, "c.xmax" = 2, "c.parMin" = -1,
+            "c.curveType" = "function", "c.xmin" = -1, "c.xmax" = 2.4, "c.parMin" = -1,
             "c.samples" = 1, "c.parametric" = 0,
         }
     }
@@ -24,7 +24,7 @@ spec! {
                   </graph>"#;
         expect {
             "c.curveType" = "function", "c.flipFunction" = 1, "c.parametric" = 1,
-            "c.parMin" = -2.5, "c.parMax" = 3.5, "c.samplesX" = 4, "c.samples" = -2,
+            "c.parMin" = -2.5, "c.parMax" = 3.5, "c.samplesX" = 6.25, "c.samples" = -2.5,
         }
     }
 

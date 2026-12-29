@@ -126,7 +126,10 @@ export type MessageKey =
     | "accessibility-heading-level-2"
     | "something-went-wrong"
     | "renderer-load-failed"
+    | "renderer-failed"
+    | "renderer-failed-unshowable"
     | "core-start-failed"
+    | "document-load-failed"
     | "core-start-failed-busy"
     | "core-start-failed-retry"
     | "core-start-failed-busy-retry"
@@ -715,6 +718,7 @@ export type MessageKey =
     | "type-change-property-not-one-value"
     | "type-change-value-not-convertible"
     | "attribute-empty"
+    | "attribute-empty-ignored"
     | "attribute-not-a-number"
     | "children-invalid-attribute-format"
     | "children-invalid"
@@ -1162,7 +1166,10 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "accessibility-heading-level-2",
     "something-went-wrong",
     "renderer-load-failed",
+    "renderer-failed",
+    "renderer-failed-unshowable",
     "core-start-failed",
+    "document-load-failed",
     "core-start-failed-busy",
     "core-start-failed-retry",
     "core-start-failed-busy-retry",
@@ -1751,6 +1758,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "type-change-property-not-one-value",
     "type-change-value-not-convertible",
     "attribute-empty",
+    "attribute-empty-ignored",
     "attribute-not-a-number",
     "children-invalid-attribute-format",
     "children-invalid",

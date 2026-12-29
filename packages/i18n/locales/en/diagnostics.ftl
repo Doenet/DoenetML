@@ -2269,6 +2269,12 @@ type-change-value-not-convertible =
 # DoenetML and stays in English.
 attribute-empty = The `{ $attribute }` attribute is empty, and it needs a value. Write one, as `{ $attribute }="…"`, or remove the attribute.
 
+# An attribute read before anything else in the document (such as
+# `numVariants` on a `<variantControl>`), written empty: `numVariants=""`. It
+# is read as though it weren't written. $attribute is its name, DoenetML, which
+# stays in English.
+attribute-empty-ignored = The `{ $attribute }` attribute is empty, so it is read as not written. Write a value, or remove the attribute.
+
 # An attribute that needs a number, read before anything else in the
 # document (such as `numVariants` on a `<variantControl>`), written as text
 # that isn't one: `numVariants="abc"`. The attribute is ignored. $attribute
@@ -4008,6 +4014,7 @@ list-of-lists-unsupported =
         [repeat] `{ $reference }` would make a list of lists, which is not supported yet: each of its iterations holds a list. Write the values without the inner list.
         [collect] `{ $reference }` would make a list of lists, which is not supported yet: each component it gathers is a list. Name one by its index, as `{ $suggestion }`, or gather the values by their own type.
         [select] `{ $reference }` would make a list of lists, which is not supported yet: each option it picks holds a list. Name one pick by its index for that list's items.
+        [iteration] This iteration holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the iteration's values in a `<list>`, or name one of them.
         [case] A case of this `<conditionalContent>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the case's values in a `<list>`.
        *[group] This `<group>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the list, or the values, without the `<group>`.
     }

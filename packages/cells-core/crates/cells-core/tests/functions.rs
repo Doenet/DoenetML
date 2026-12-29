@@ -414,10 +414,13 @@ fn an_extend_into_a_graph_is_sampled_over_the_graph() {
            <graph xMin="1" xMax="3"><function name="h" extend="$g"/></graph>"#,
     )
     .unwrap();
+    // Each graph's range and a tenth of it past each side (CORE-REQUESTS
+    // row 29).
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
     let g = samples(&doc, "g");
-    assert_eq!((g[0], g[g.len() - 1]), (-2.0, 20.0));
+    assert!(near(g[0], -4.2) && near(g[g.len() - 1], 22.2), "{g:?}");
     let h = samples(&doc, "h");
-    assert_eq!((h[0], h[h.len() - 1]), (1.0, 3.0));
+    assert!(near(h[0], 0.8) && near(h[h.len() - 1], 3.2), "{h:?}");
 }
 
 /// An `<odeSystem>`'s solution drawn in a graph over [-2, 20] has a value
@@ -434,10 +437,13 @@ fn an_ode_solution_in_a_graph_is_sampled_over_the_graph() {
            <graph xMin="-2" xMax="20"><function extend="$f" name="curve"/></graph>"#,
     )
     .unwrap();
+    // Over the graph's range and a tenth of it past each side
+    // (CORE-REQUESTS row 29).
     let ys = samples(&doc, "curve");
-    let dx = 22.0 / (ys.len() - 1) as f64;
+    let (lo, hi) = (-2.0 - 2.2, 20.0 + 2.2);
+    let dx = (hi - lo) / (ys.len() - 1) as f64;
     for (k, y) in ys.iter().enumerate() {
-        let t = -2.0 + k as f64 * dx;
+        let t = lo + k as f64 * dx;
         assert_eq!(y.is_nan(), t < 0.0, "at t = {t}: {y}");
     }
     assert!(
@@ -457,5 +463,9 @@ fn a_parabola_extended_into_a_graph_is_sampled_over_the_graph() {
     )
     .unwrap();
     let q = samples(&doc, "q");
-    assert_eq!((q[0], q[q.len() - 1]), (4.0, 400.0));
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(
+        near(q[0], 4.2 * 4.2) && near(q[q.len() - 1], 22.2 * 22.2),
+        "{q:?}"
+    );
 }

@@ -65,6 +65,12 @@ impl<'a> Rows<'a> {
     }
 
     /// The collect `e`, written as a copy or an extend of another with no
+    /// What list `e` of template `t`, reading what its `extend` or `copy`
+    /// names as its content, reads, as outlining settled it.
+    pub(super) fn content_extend(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.whole.settled().content_extends.get(&(t, e)).copied()
+    }
+
     /// `componentType`, collects as (#4755), as outlining settled it.
     pub(super) fn collect_copy_of(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
         self.whole.settled().collect_copies.get(&(t, e)).copied()
@@ -136,8 +142,9 @@ impl<'a> Rows<'a> {
         ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-    ) -> Vec<(ElemId, AttrId)> {
-        self.whole.held_module_attrs(ar, t, e)
+        written: Option<NodeId>,
+    ) -> Vec<(TemplateId, ElemId, AttrId)> {
+        self.whole.held_module_attrs(ar, t, e, written)
     }
 
     /// The row of element `e` of template `t`, the element being planned.

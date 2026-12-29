@@ -1010,6 +1010,7 @@ impl Outlining<'_> {
             follow_pick: None,
             follow_held: false,
             by_iteration: true,
+            by_index: None,
         });
         let cid = ChoiceId::from_index(id);
         self.set_choice(sub, it, cid);

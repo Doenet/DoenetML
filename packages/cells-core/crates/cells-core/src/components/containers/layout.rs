@@ -518,9 +518,18 @@ pub(crate) mod axis_label {
     /// when one has no value to join (as a `<title>`'s).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let value = match ctx.children_shown(&mut wiring)? {
-            Some(source) => Wire::from(source),
-            None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+        // Literal text alone is state, as a `<text>`'s: what an input
+        // bound to its graph's `xLabel` writes is kept (#3000).
+        let nodes = ctx.content_nodes();
+        let literal = (!nodes.is_empty())
+            .then(|| ctx.literal_text(&nodes))
+            .flatten();
+        let value = match literal {
+            Some(text) => Wire::given_text(GivenId::Children(0), ctx.intern(text.trim())),
+            None => match ctx.children_shown(&mut wiring)? {
+                Some(source) => Wire::from(source),
+                None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+            },
         };
         let latex = match ctx.reads_prop("latex") {
             false => Wire::absent(),

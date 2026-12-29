@@ -309,10 +309,9 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no error at "length=\"4\""'
     cells:
-        ref: "#3862"
-        reason: "a length from a value that no whole step can honor gives no info, and the sequence shows blanks instead of nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a length from a value that no whole step can honor gives no info: diagnostics are of the compile stage only"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "length=\"$n\""'
 ```
 

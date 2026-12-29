@@ -31,7 +31,7 @@ spec! {
                   </graph>"#;
         expect {
             "f.domainMin" = f64::NEG_INFINITY, "f.domainMax" = f64::INFINITY,
-            "f.xmin" = -2, "f.xmax" = 2, "f.samples" = 0,
+            "f.xmin" = -2.4, "f.xmax" = 2.4, "f.samples" = 0,
         }
     }
 
@@ -76,7 +76,7 @@ spec! {
                       <function variables="u">u^2</function>
                     </piecewiseFunction>
                   </graph>"#;
-        expect { "f.samples" = 4 }
+        expect { "f.samples" = 1.44 }
     }
 
     case "its formula is its pieces as cases, in its variable (ADR 0104)" {

@@ -4,7 +4,7 @@ with no prefill the fraction is blank: cells 15 · essential 4 · constant 9 · 
 one blank box shows in the fraction: cells 15 · essential 4 · constant 9 · instrs 2 · components 4
 typing into its boxes makes the fraction: cells 18 · essential 4 · constant 10 · instrs 4 · components 6
 the prefills start each box: cells 15 · essential 4 · constant 9 · instrs 2 · components 4
-it is an answer's input: cells 39 · essential 9 · constant 17 · instrs 12 · components 7
+it is an answer's input: cells 44 · essential 12 · constant 17 · instrs 14 · components 7
 bound to a value, its boxes split it: cells 45 · essential 15 · constant 12 · instrs 18 · components 13
 bound to a number, it shows it over 1: cells 18 · essential 2 · constant 16 · instrs 0 · components 5
 a math child binds it as a reference does: cells 16 · essential 3 · constant 9 · instrs 4 · components 5

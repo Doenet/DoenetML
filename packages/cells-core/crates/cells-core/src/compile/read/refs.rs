@@ -2818,6 +2818,7 @@ impl<'a> SourceReader<'a> {
                 .or_else(|| self.walk_entry_coordinate(ar, t, scope, m))
                 .or_else(|| self.walk_entry_hide(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_words(ar, t, scope, m).map(Ok))
+                .or_else(|| self.walk_entry_prop(ar, t, scope, m).map(Ok))
                 .unwrap_or(Err(e)),
             Ok(r) if self.entry_reads_itself(ar, t, r, m) => Err(Error::CycleAt {
                 label: format!("${}", self.dast.macro_written(m)),
@@ -3625,6 +3626,176 @@ impl<'a> SourceReader<'a> {
             }
         }
         false
+    }
+
+    /// A path too deep that ends on a property after an entry, by a
+    /// literal index, of a list of values written in place
+    /// (`$nl[2].fixed`, `$nlFixed[1].anchor`, LISTS-1.4, #3508): an entry
+    /// a reference among the list's content gives is that component, its
+    /// property that one's, but for a hold flag (`fixed`, `fixLocation`)
+    /// the list writes true, which fills in its entries'; an entry of the
+    /// list's own text has the list's hold flags. None for anything else.
+    fn walk_entry_prop(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        let mut parts = d.macro_parts(m).rev();
+        let (last_part, before) = (parts.next()?, parts.next()?);
+        let name = d.strings.get(*names.last()?).trim();
+        // An index, and then the property alone, after the list's name.
+        if names.len() != 2
+            || d.part_indices(last_part).next().is_some()
+            || d.part_indices(before).count() != 1
+        {
+            return None;
+        }
+        let r = self
+            .walk_ref_upto(ar, t, scope, m, Some(names.len() - 1))
+            .ok()?;
+        let plan = ar.refs[r.index()].clone();
+        let ([only], None, Some(&Step::Elem(e))) =
+            (&plan.entries[..], plan.then.as_ref(), plan.steps.last())
+        else {
+            return None;
+        };
+        if !matches!(
+            plan.prop,
+            Some(RefProp {
+                sel: PropSel::At(PropAt::List),
+                ..
+            })
+        ) || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let k = usize::try_from(only.index.constant_value()?)
+            .ok()?
+            .checked_sub(1)?;
+        let rt = self.template_up(t, plan.hops);
+        let row = &self.outlined(rt).elems[e.index()];
+        if row.extend.is_some()
+            || row.cloned
+            || row.node == NodeId::NONE
+            || row.source() != NodeId::NONE
+            || !crate::components::values::list::holds_sources(row.component_type)
+        {
+            return None;
+        }
+        let list_ty = row.component_type;
+        let hold = ["fixed", "fixLocation"]
+            .iter()
+            .any(|h| h.eq_ignore_ascii_case(name));
+        // What the list writes of a hold flag: literally true fills in its
+        // entries'; anything else is not read here.
+        let list_writes = match d.attr_peek(row.node, name) {
+            None => Some(false),
+            Some(a) => match self.attr_text(a) {
+                Some(text)
+                    if text.trim().is_empty() || text.trim().eq_ignore_ascii_case("true") =>
+                {
+                    Some(true)
+                }
+                Some(text) if text.trim().eq_ignore_ascii_case("false") => Some(false),
+                _ => None,
+            },
+        };
+        // The list's own prop, from the entry's plan.
+        let list_prop = |ar: &mut Arenas| {
+            let prop = RefProp::named(list_ty, name)?;
+            let plan = &mut ar.refs[r.index()];
+            plan.entries.clear();
+            plan.prop = Some(prop);
+            plan.node = m;
+            Some(r)
+        };
+        // The pieces of its content in order, each one entry: a reference
+        // to one component, or a word of its text.
+        enum Piece {
+            Ref(NodeId),
+            Text,
+            Written,
+        }
+        let mut pieces = Vec::new();
+        for &c in d.children(row.node) {
+            match d.kind(c) {
+                NodeKind::Text => {
+                    let text = d.str(c);
+                    if text.contains(['(', ')', '[', ']', '{', '}']) {
+                        return None;
+                    }
+                    let words = text
+                        .split(|ch: char| ch.is_whitespace() || ch == ',')
+                        .filter(|w| !w.is_empty())
+                        .count();
+                    pieces.extend((0..words).map(|_| Piece::Text));
+                }
+                NodeKind::Macro => pieces.push(Piece::Ref(c)),
+                // A value written as a component is one entry, read where
+                // the path is walked in full.
+                NodeKind::Element
+                    if ["number", "math", "text", "boolean"]
+                        .iter()
+                        .any(|tag| d.str(c).eq_ignore_ascii_case(tag)) =>
+                {
+                    pieces.push(Piece::Written)
+                }
+                _ => return None,
+            }
+        }
+        match pieces.get(k)? {
+            Piece::Written => None,
+            Piece::Text if hold => list_prop(ar),
+            Piece::Text => None,
+            Piece::Ref(_) if hold && list_writes? => list_prop(ar),
+            &Piece::Ref(n) => {
+                // Each piece before must be one entry: a reference to one
+                // component that is no list.
+                for piece in &pieces[..k] {
+                    if let &Piece::Ref(b) = piece {
+                        let q = self.plan_ref_naming(ar, rt, row.name_scope, b).ok()?;
+                        self.one_component(ar, rt, q)?;
+                    }
+                }
+                let q = self.plan_ref_naming(ar, rt, row.name_scope, n).ok()?;
+                let ty = self.one_component(ar, rt, q)?;
+                let prop = RefProp::named(ty, name)?;
+                // A plan of its own: the content's is kept as walked.
+                let mut plan = ar.refs[q.index()].clone();
+                // Read from this reference's template.
+                if plan.hops != 0 || rt != t {
+                    return None;
+                }
+                plan.prop = Some(prop);
+                plan.node = m;
+                Some(ar.push_ref(plan))
+            }
+        }
+    }
+
+    /// The type of the one component plan `q` of template `t` names whole,
+    /// where that is no list, group or collection: one entry of a list.
+    fn one_component(&self, ar: &Arenas, t: TemplateId, q: RefId) -> Option<ComponentType> {
+        let plan = &ar.refs[q.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || plan.then.is_some()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let ty = self.ref_type_of_plan(ar, t, q)?;
+        (!(crate::components::values::list::holds_sources(ty)
+            || ty.reads_literals_as_math()
+            || ty.live_len().is_some()
+            || ty.plays(Role::Group)
+            || ty.lists_items()
+            || ty.lists_entries()))
+        .then_some(ty)
     }
 
     /// A path too deep that ends on a coordinate's name after an entry
@@ -6858,6 +7029,18 @@ impl<'a> SourceReader<'a> {
                             self.at_reference(ar, m, Err(error))?;
                             return Ok(self.nothing(ar, m));
                         }
+                        // An index that an iteration's position gives,
+                        // past them in an iteration the DoenetML fixes:
+                        // an error at the reference, at the load
+                        // (DIAGNOSTICS-2.7, #3853).
+                        if let Some(n) = self.written_iterations(cur_t, e)
+                            && let Some(k) = self.largest_index(t, &ip)
+                            && k > n
+                        {
+                            let has =
+                                crate::error::Holds::Iterations(usize::try_from(n).unwrap_or(0));
+                            ar.error_at(m, &self.past_made(m, cur_t, e, k, has));
+                        }
                         steps.push(Step::Iter(ip));
                         cur_t = template;
                         at = At::Iteration;
@@ -6923,6 +7106,15 @@ impl<'a> SourceReader<'a> {
                             let error = self.past_made(m, cur_t, e, k, has);
                             self.at_reference(ar, m, Err(error))?;
                             return Ok(self.nothing(ar, m));
+                        }
+                        // Likewise past them in an iteration whose
+                        // position gives the index (#3853).
+                        if let Some(n) = def.num_to_select.filter(|&n| n >= 2)
+                            && let Some(k) = self.largest_index(t, &ip)
+                            && k > i64::from(n)
+                        {
+                            let has = crate::error::Holds::Picks(n as usize);
+                            ar.error_at(m, &self.past_made(m, cur_t, e, k, has));
                         }
                         steps.push(Step::Item(Collection::Picks, ip));
                         at = At::SelectPick(cid);
@@ -7688,6 +7880,11 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
         && text
             .chars()
             .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
+        // Text alone that isn't math (`$l[)]`) is no expression: the index
+        // is refused where it is read, not a number that fails to load
+        // (#5082).
+        && (nodes.iter().any(|&n| d.kind(n) != NodeKind::Text)
+            || crate::compile::ir::lower::engine_parse(&text).is_ok())
         // A part of a whole beside a reference (`$i+0.5`).
         || text.contains('.') && nodes.iter().any(|&n| d.kind(n) == NodeKind::Macro)
         // An entry (`$r[$l[2]]`) may hold a math, whose number the index is.
@@ -11524,6 +11721,27 @@ impl<'a> SourceReader<'a> {
 
     /// The error of index `k` written at `m` past what collection `e` of
     /// template `t` makes, which is `has`.
+    /// The largest index `ip`, planned in template `t`, takes where it is
+    /// not one literal: literals and the positions of iterations of
+    /// repeats whose count the DoenetML fixes. None where a cell gives
+    /// one of its terms, or it is a literal (checked as one).
+    pub(in crate::compile) fn largest_index(&self, t: TemplateId, ip: &IndexPlan) -> Option<i64> {
+        if ip.constant_value().is_some() {
+            return None;
+        }
+        ip.terms.iter().try_fold(0i64, |sum, term| {
+            let k = match *term {
+                IndexTerm::Const(k) => k,
+                IndexTerm::Iter(hops) => {
+                    let (pt, re) = self.outlined(self.template_up(t, hops)).parent?;
+                    self.written_iterations(pt, re)?
+                }
+                IndexTerm::Cell(..) => return None,
+            };
+            sum.checked_add(k)
+        })
+    }
+
     pub(in crate::compile) fn past_made(
         &self,
         m: NodeId,

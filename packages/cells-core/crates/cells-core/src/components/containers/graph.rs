@@ -29,6 +29,15 @@ component! {
         // and is refused for a scale that is not finite and positive.
         xScale: computed(OpSpec::Vec(VecOp::Span), [xmin, xmax]),
         yScale: computed(OpSpec::Vec(VecOp::Span), [ymin, ymax]),
+        // What a function's curve is sampled over: past each side by a
+        // tenth of the width, as the current core's curve (its `curve.tsx`,
+        // CORE-REQUESTS row 29); a flipped one's, of the height.
+        xPast: computed(OpSpec::Mul, [xScale, (0.1)]) { private },
+        yPast: computed(OpSpec::Mul, [yScale, (0.1)]) { private },
+        curveXmin: computed(OpSpec::Sub, [xmin, xPast]) { private },
+        curveXmax: computed(OpSpec::Add, [xmax, xPast]) { private },
+        curveYmin: computed(OpSpec::Sub, [ymin, yPast]) { private },
+        curveYmax: computed(OpSpec::Add, [ymax, yPast]) { private },
         // Width over height.
         aspectRatio: by_planner { rendered },
         // Its layout, as an image's (ADR 0078, ADR 0100): a size preset,

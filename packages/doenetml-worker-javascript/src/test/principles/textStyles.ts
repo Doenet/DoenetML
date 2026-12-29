@@ -312,9 +312,19 @@ const RENDERER_BY_NAME = new Map<string, string>(
     ),
 );
 
+/**
+ * The element names the cells core sends that no JavaScript component has,
+ * each with the renderer that draws it: a `<section>` is sent as a
+ * `division` (cells-core `view/elements.rs`), drawn as the JavaScript
+ * core's `section` (#4227).
+ */
+const CELLS_ELEMENT_NAMES: Record<string, string> = {
+    division: "section",
+};
+
 /** The renderer that draws an element named `name`. */
 export function rendererOf(name: string): string {
-    return RENDERER_BY_NAME.get(name) ?? name;
+    return RENDERER_BY_NAME.get(name) ?? CELLS_ELEMENT_NAMES[name] ?? name;
 }
 
 /** The page's text, `var(--canvasText)`: style 0's colors. */

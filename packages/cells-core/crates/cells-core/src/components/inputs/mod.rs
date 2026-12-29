@@ -1045,7 +1045,12 @@ pub(crate) mod slider {
         let preliminary = match (attrs.bindValueTo, expression) {
             (Some(p), _) => super::item_slider::bound(ctx, &mut wiring, p).into(),
             (None, Some(id)) => Source::math(id).into(),
-            (None, None) => starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
+            (None, None) => {
+                // One that reads the slider itself is a cycle, and the
+                // slider starts as with none (NAMES-1.7, #5175).
+                let initial = attrs.initialValue.filter(|s| !ctx.reads_itself(s));
+                starts_at(&mut wiring, attr::initialValue, initial)
+            }
         };
         wiring.set_planned(Planned {
             writtenFrom: given(attr::from, attrs.from, 0.0),

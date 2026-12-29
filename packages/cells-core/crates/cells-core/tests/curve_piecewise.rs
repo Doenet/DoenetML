@@ -60,9 +60,9 @@ fn one_piecewise_function_is_its_graph() {
     );
     assert!(p.starts_with("function "), "{p}");
     assert!(p.contains("[piecewise((-x, x ≤ 0), (x, x > 0))]"), "{p}");
-    // |x| over the graph's x-range, -10 to 10: sampled, where its samples
-    // were NaN.
+    // |x| over the graph's x-range, -10 to 10, and a tenth of it past each
+    // side (CORE-REQUESTS row 29): sampled, where its samples were NaN.
     let ys = samples(&d, "c", "samples");
-    assert_eq!((ys[0], ys[SAMPLES - 1]), (10.0, 10.0));
+    assert_eq!((ys[0], ys[SAMPLES - 1]), (12.0, 12.0));
     assert!(ys.iter().all(|y| y.is_finite()));
 }

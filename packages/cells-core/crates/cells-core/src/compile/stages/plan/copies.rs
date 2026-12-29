@@ -201,6 +201,9 @@ impl<'a> Planning<'a> {
                 Some(crate::components::TextKind::Coords(..))
             )
             && plan.node != NodeId::NONE
+            // Not of the case a copy holds (COPIES-1.1): its `$cc` written
+            // again would name the conditional, which follows its case.
+            && !matches!(plan.steps.last(), Some(Step::Iface(cid, _)) if self.rd.choice(*cid).follow_held)
             && (plan.entries.is_empty()
                 && (plan
                     .prop
@@ -1083,7 +1086,12 @@ impl<'a> Planning<'a> {
     /// [`Self::plan_extend_prop_as_children`], giving the references to
     /// the parts of a combined prop it made its entries (none for one
     /// reference child).
-    fn plan_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<RefId>> {
+    pub(super) fn plan_prop_as_children(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Result<Vec<RefId>> {
         let component_type = self.rd.own_row(t, e).component_type;
         let kind = component_type.def().children.kind;
         let record = self.parsed.record(t, e)?;
@@ -1130,7 +1138,7 @@ impl<'a> Planning<'a> {
 
     /// Plans element `e` from `record` by its type's planner, as an element
     /// that extends nothing, `math` what it reads where it writes none.
-    fn plan_record(
+    pub(super) fn plan_record(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -2551,6 +2559,12 @@ impl<'a> Planning<'a> {
                     }
                     _ => theirs.without(ty, ty.def().value_attributes),
                 };
+                // An input's content is what it is bound to, before what
+                // its source starts as or is bound to (INTERACTION-1.2,
+                // #4951).
+                if copy.unlinked() {
+                    theirs = theirs.without(ty, &["prefill", "prefillLatex", "bindValueTo"]);
+                }
             }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
@@ -2559,6 +2573,15 @@ impl<'a> Planning<'a> {
                 record.replacing_over(&theirs)
             } else if copy.unlinked() && crate::components::is_choice_input(ty) {
                 record.adding_to(&theirs)
+            } else if copy.unlinked()
+                && ty.def().children.kind == ChildrenKind::List
+                && !ty.lists_entries()
+            {
+                // Children written in a copy of a value made of a list
+                // (a sum's terms) make its value: they replace the
+                // source's, where a list's come after them (COPIES-1.10,
+                // #4948).
+                record.replacing_over(&theirs)
             } else {
                 record.merged_over(&theirs)
             };

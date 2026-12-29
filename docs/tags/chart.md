@@ -200,7 +200,8 @@ a keyword read in any letter case (ATTRIBUTES-1.1). `$c.type` is the type, in lo
 be one reference, which it follows (TYPES-2.5, ATTRIBUTES-1.2). A chart with no `type` has no type:
 nothing is drawn, with a warning at the chart (DIAGNOSTICS-2.1), and `$c.type` is a blank
 (VALUES-2.3). Its data and the rest of its properties are what they would be with a type. An extend
-of a chart has its source's type and data (REFERENCES-1.9). A `type` that names no chart is
+of a chart has its source's type and data, and can't change the type: a `type` on it is an error at
+the attribute, as on an extend of a list (REFERENCES-1.9). A `copy` can. A `type` that names no chart is
 DIAGNOSTICS-2.8's: an error at the attribute, and the chart made as if it weren't written.
 
 ```yaml case
@@ -266,6 +267,24 @@ expectedFailures:
         fails:
             - 'after the load: no error at "type=\"donut\""'
             - 'after the load: unexpected info doenet-i0051 at "<chart name=\"c\" type=\"donut\"><shortDescription>S</shortDescription>4</chart>"'
+```
+
+```yaml case
+name: a type on an extend of a chart is an error, and a copy takes another type
+principle: REFERENCES-1.9
+doenetML: |
+    <chart name="c" type="bar"><shortDescription>A</shortDescription>4 5</chart>
+    <chart extend="$c" type="line"/>
+    <chart name="k" copy="$c" type="line"/><p name="p">$k.type|$k.values</p>
+expect:
+    showsOf: [{ name: p, shows: "line|4, 5" }]
+    diagnostics: [{ level: error, marks: type="line" }]
+expectedFailures:
+    js:
+        ref: "#5157"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "type=\"line\""'
 ```
 
 ## Settings and the legend
@@ -440,10 +459,6 @@ expect:
 - **A `type` written empty**: not stated. DIAGNOSTICS-2.8 reads an attribute written empty as not
   written, with a warning at it, and neither core warns at the attribute: the JavaScript core gives
   an info at the chart and the warning of no type, the cells core the warning of no type alone.
-- **A `type` written on an extend** (`<chart extend="$c" type="pie"/>`): not stated. The
-  JavaScript core draws the extend as a pie and leaves `$c` a bar chart; the cells core gives error
-  `e0056`, an extend can't change what a tag makes (REFERENCES-1.9). Whether a chart's type is what
-  it makes or how it looks isn't decided.
 - **A value that isn't a number**: not stated. In a bar chart, a series holding `<math>x</math>`
   is warning `w0144` on the JavaScript core, and nothing on the cells core.
 - **`barWidth` outside (0, 1]**: not stated. Both cores warn at the chart (`w0143`) and draw the

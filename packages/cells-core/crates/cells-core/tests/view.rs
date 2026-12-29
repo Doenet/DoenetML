@@ -5913,6 +5913,25 @@ fn a_fields_function_of_two_inputs_sends_its_domain() {
     );
 }
 
+/// A curve's function has its domain, too, where a written `parMin` and
+/// `parMax` are drawn in its place and nothing else reads it: a load that
+/// leaves out what nothing reads keeps it.
+#[test]
+fn a_curve_s_function_has_its_domain_beside_a_written_range() {
+    for tag in ["curve", "equilibriumCurve"] {
+        let doc = load(&format!(
+        r#"<graph><{tag} name="c" parMin="-10" parMax="10"><function domain="(-1,1)">x^2</function></{tag}></graph>"#
+    ))
+    .unwrap();
+        let (view, root) = view(&doc, DisplayFlags::default());
+        assert_eq!(
+            props(element(&root, &view, &doc, "c"))["fDefinitions"][0]["domain"],
+            serde_json::json!([["interval", ["tuple", -1.0, 1.0], ["tuple", false, false]]]),
+            "{tag}"
+        );
+    }
+}
+
 /// A field's function that is no formula sends its kind, as the current
 /// core's `definitionType`, which no renderer evaluates; its outputs
 /// written are its own (CORE-REQUESTS row 194).
@@ -7449,4 +7468,36 @@ fn an_error_box_for_a_named_element_has_its_html_id() {
         .collect();
     assert_eq!(named, ["a1", "text1"]);
     assert!(ids.iter().all(Option::is_some), "{ids:?}");
+}
+
+/// A container made from a reference that names nothing, with content of
+/// its own, is sent as the blank with the reference's error box after it,
+/// and what is written in it is not sent (DIAGNOSTICS-2.7, #4900).
+#[test]
+fn a_container_made_from_a_reference_that_names_nothing_is_a_blank_and_its_box() {
+    let doc =
+        load(r#"<p name="p">Hello</p><p extend="$p.badProp"> there<math name="m">1</math></p>"#)
+            .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let FlatDastContent::Element(d) = &root.children[0] else {
+        panic!("{:?}", root.children)
+    };
+    let FlatDastElement::Element { children, .. } = &root.elements[&d.id] else {
+        panic!("the document is an element")
+    };
+    let after_hello: Vec<String> = children
+        .iter()
+        .skip_while(|c| !matches!(c, FlatDastContent::Element(_)))
+        .skip(1)
+        .map(|c| match c {
+            FlatDastContent::Text(t) => t.trim().to_string(),
+            FlatDastContent::Element(e) => match &root.elements[&e.id] {
+                FlatDastElement::Element { name, .. } => name.clone(),
+                FlatDastElement::Error { .. } => "error".into(),
+            },
+        })
+        .filter(|s| !s.is_empty())
+        .collect();
+    assert_eq!(after_hello, ["＿", "error"], "{children:?}");
+    assert!(!shown(&root).iter().any(|n| n == "math"));
 }

@@ -1,4 +1,8 @@
 {
+    "reference/curve.mdx#0eafa2ba1f": {
+        "first": "<image>",
+        "cause": "PreFigure converter: a spline's extrapolations aren't drawn (#5167); numbers differ only in rounding"
+    },
     "reference/curve.mdx#3fab32715d": {
         "first": "<image>"
     },
@@ -35,15 +39,13 @@
     "reference/curve.mdx#b17b44c96b": {
         "first": "<image>"
     },
-    "reference/curve.mdx#b459bbc9c7": {
-        "first": "<p>"
+    "reference/curve.mdx#b60c9257a0": {
+        "first": "<image>",
+        "cause": "PreFigure converter: a spline's extrapolations aren't drawn (#5167); numbers differ only in rounding"
     },
     "reference/curve.mdx#bd3eeda750": {
         "first": "<image>",
         "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
-    },
-    "reference/curve.mdx#bdd0bba1ef": {
-        "first": "<p>"
     },
     "reference/curve.mdx#c78832cfa9": {
         "first": "<image>",

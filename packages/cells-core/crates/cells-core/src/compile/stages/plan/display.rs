@@ -978,16 +978,14 @@ impl Planning<'_> {
     }
 
     /// Setting `name` of the component element `e` extends whole, a
-    /// reference to it: what `$y.displayDigits` of the extend reads.
+    /// reference to it: what `$y.displayDigits` of the extend reads, or of
+    /// a copy, which shows by its source's too (COPIES-1.9, #5030).
     fn extended_setting(
         &mut self,
         t: TemplateId,
         e: ElemId,
         name: &'static str,
     ) -> Result<Option<Source>> {
-        if self.rd.own_row(t, e).copy.unlinked() {
-            return Ok(None);
-        }
         let Some(p) = self.tables[t.index()].plans[e.index()].extend else {
             return Ok(None);
         };
@@ -1238,6 +1236,44 @@ impl Planning<'_> {
     /// source writes: a reference stays live (COPIES-1.6); a literal, or
     /// nothing, is a value of its own, which one with state starts at its
     /// source's (COPIES-1.2).
+    /// A list that reads what its `extend` or `copy` names as its content
+    /// (`<list extend="$m"/>`, of a group of one too) and writes no `hide`
+    /// has that source's own (INHERITANCE-2.4): the source's, linked, or
+    /// as written when copied.
+    pub(super) fn hide_of_content_extend(&mut self, t: TemplateId, e: ElemId) {
+        if !self.hide_written {
+            return;
+        }
+        let Some(p) = self.rd.content_extend(t, e) else {
+            return;
+        };
+        let row = self.rd.own_row(t, e);
+        let (node, component_type, copy) = (row.node, row.component_type, row.copy);
+        if node == NodeId::NONE || self.rd.dast.attr_peek(node, "hide").is_some() {
+            return;
+        }
+        let Some(pi) = component_type.prop_index("hide") else {
+            return;
+        };
+        if !self.tables[t.index()].plans[e.index()]
+            .props
+            .get(pi)
+            .is_some_and(is_absent)
+        {
+            return;
+        }
+        let Some(q) = self.rd.own_hide_of(&mut self.ar, t, p) else {
+            return;
+        };
+        let source = match self.written_hide(t, q) {
+            // One that writes none is never hidden by its own.
+            None => return,
+            Some(WrittenHide::Literal(on)) if copy.unlinked() => Source::constant(on),
+            _ => Source::reference(q),
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
     pub(super) fn hide_as_copied(&mut self, t: TemplateId, e: ElemId) {
         if !self.hide_written && !self.hide_named {
             return;

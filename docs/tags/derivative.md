@@ -22,8 +22,9 @@ variable (function.variables), and of a math or a text with respect to `x`, unle
 another (derivative.variables). `$d.formula` is its formula, and it is computed again when its
 content changes (VALUES-1.1). A derivative of a derivative is the second derivative. A `<label>`
 child labels it (INHERITANCE-1.9). A derivative whose content is a reference that names nothing is
-made without it (DIAGNOSTICS-2.7); what a derivative with nothing to differentiate is, is not stated
-(#4825).
+made without it (DIAGNOSTICS-2.7). A derivative with nothing to differentiate is a blank: one with no
+content, or whose content has no value, such as an empty math, an empty input or an empty
+`<number/>`. A `<function/>` has a formula, 0 (function.formula), so its derivative is 0.
 
 ```yaml case
 name: of a function, a math, a reference to a math and a text
@@ -155,6 +156,30 @@ expectedFailures:
         reason: "0 in place of the blank, after the error box"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a derivative with nothing to differentiate is a blank
+principle: VALUES-2.3
+doenetML: |
+    <setup><math name="m"/><number name="n"/></setup><mathInput name="mi"/>
+    <p name="p"><derivative/>|<derivative>$m</derivative>|<derivative>$mi</derivative>|<derivative>$n</derivative>|<derivative><function/></derivative></p>
+expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|0" }] }
+steps:
+    - { do: typeMath, name: mi, value: x^2, expect: { showsOf: [{ name: p, shows: "＿|＿|2 x|＿|0" }] } }
+expectedFailures:
+    js:
+        ref: "#4825"
+        reason: "0, not a blank"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#4825"
+        reason: "0, not a blank"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (typeMath): p shows"
 ```
 
 ## Variables
@@ -390,8 +415,6 @@ steps:
 
 ## Open items
 
-- **A derivative with nothing to differentiate** (`<derivative/>`, a math with no value): not
-  stated (#4825). The JavaScript core shows `＿`, and an evaluation is `NaN`.
 - **The variables of a derivative of a math with `derivVariables`** (`<derivative
   derivVariables="x y">$m</derivative>`, which the JavaScript core makes a function of `x` and `y`):
   not stated.

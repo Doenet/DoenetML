@@ -276,8 +276,10 @@ fn a_function_graph_is_drawn_over_its_written_parameter_range() {
             (-1.0, 3.0),
         ),
         (
+            // To the graph's edge and a tenth of its width past it
+            // (CORE-REQUESTS row 29).
             r#"<curve name="c" parMin="2"><function>x^2</function></curve>"#,
-            (2.0, 10.0),
+            (2.0, 12.0),
         ),
         (
             r#"<curve name="c" parMin="-10" parMax="$b"><function domain="(-1,5)">x^2</function></curve>"#,
@@ -293,7 +295,7 @@ fn a_function_graph_is_drawn_over_its_written_parameter_range() {
         ),
         (
             r#"<curve name="c" flipFunction parMax="1"><function>x^2</function></curve>"#,
-            (-10.0, 1.0),
+            (-12.0, 1.0),
         ),
     ] {
         let d = load(&format!(

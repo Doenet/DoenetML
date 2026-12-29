@@ -840,7 +840,7 @@ doenetML: |
 expect:
     shows: "[graph: polyline, polyline] flip c ⟦⟧"
     diagnostics:
-        - { level: error, marks: '<callAction name="flipD"' }
+        - { level: error, marks: '<callAction name="flipD" target="$d" actionName="reflectPolyline"><label>flip d</label></callAction>' }
 steps:
     - do: click
       name: flipC
@@ -854,12 +854,10 @@ expectedFailures:
         reason: "the callAction is a button whose click changes nothing, with no diagnostic"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<callAction name=\"flipD\""'
+            - 'after the load: no error at "<callAction name=\"flipD\" target=\"$d\" actionName=\"reflectPolyline\"><label>flip d</label></callAction>"'
     cells:
-        ref: "#4120"
-        reason: "the diagnostics are given, at the whole tag: `marks` here is only its start, which the runner compares whole"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the error stays after the click, whose step leaves it out"
         fails:
-            - 'after the load: no error at "<callAction name=\"flipD\""'
-            - 'after the load: unexpected error cells-action-never-acts at "<callAction name=\"flipD\"'
-            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipD\"'
+            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipD\" target=\"$d\" actionName=\"reflectPolyline\"><label>flip d</label></callAction>"'
 ```

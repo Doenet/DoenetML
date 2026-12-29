@@ -1048,8 +1048,12 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A label of one literal text holds it as a value a write through the
     // label changes (`<textInput>$P.label</textInput>`, #3398): drawn as
-    // its value, which the view follows.
-    if is_tag(doc, c, "label")
+    // its value, which the view follows. So does a graph's axis label, of
+    // one literal text, which an input bound to the graph's `xLabel`
+    // writes (#3000).
+    if ["label", "xLabel", "yLabel"]
+        .iter()
+        .any(|&tag| is_tag(doc, c, tag))
         && let [Child::Text(text)] = &doc.children(c).collect::<Vec<_>>()[..]
         && let Some(cell) = prop_cell(doc, c, "value")
     {

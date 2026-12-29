@@ -403,7 +403,7 @@ impl<'c> Builder<'c> {
             }
             Resolved::Iter(repeat, s) => {
                 for c in self.iteration_components(repeat, s) {
-                    if self.components.component_type[c.index()] == component_type {
+                    if self.components.component_type[c.index()].gathered_by(component_type) {
                         found.push(c);
                     } else {
                         self.collect_descendants(c, component_type, &mut found);
@@ -431,7 +431,8 @@ impl<'c> Builder<'c> {
                 inst.scope,
                 0,
             );
-            if self.components.component_type[c.index()] == component_type {
+            let found_type = self.components.component_type[c.index()];
+            if found_type == component_type || found_type.built_on(component_type) {
                 self.copy_into(copy, c);
                 // One of a list has rows of its own over its entries.
                 self.rows_of(copy, &[], &[]);

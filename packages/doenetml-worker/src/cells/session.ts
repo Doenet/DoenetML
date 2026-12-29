@@ -17,7 +17,7 @@ import type {
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
 import type { FlatDastRootWithErrors } from "../CoreWorker";
-import type { DiagnosticRecord } from "@doenet/utils";
+import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
 import type {
     CallResult,
     FlatDastElementUpdate,
@@ -157,6 +157,9 @@ export class CellsSession {
     _display: DisplayFlags = SHOW_EVERYTHING;
     /** The host's locale and catalogs, from `initialize`. */
     _localeData: LocaleData | undefined = undefined;
+    /** The reader's style overrides (`DoenetML`'s `styleOverrides`), from
+     * `initialize` or `setStyleOverrides`, set on every load. */
+    _styleOverrides: ReaderStyleOverrides | null = null;
 
     /**
      * Load as variant `variant` (ADR 0085) and restore `state`, a state
@@ -167,6 +170,7 @@ export class CellsSession {
         display = SHOW_EVERYTHING,
         force = {},
         localeData,
+        styleOverrides = null,
         ...options
     }: Omit<CellsLoadOptions, "seed" | "words"> & {
         readOnly?: boolean;
@@ -174,12 +178,14 @@ export class CellsSession {
         /** The JavaScript viewer's `force*` props (`ForceFlags`). */
         force?: ForceFlags;
         localeData?: LocaleData;
+        styleOverrides?: ReaderStyleOverrides | null;
     }) {
         this._load = options;
         this._readOnly = readOnly;
         this._display = display;
         this._force = force;
         this._localeData = localeData;
+        this._styleOverrides = styleOverrides;
     }
 
     /** The JavaScript viewer's `force*` props the document draws by. */
@@ -237,6 +243,8 @@ export class CellsSession {
         this._checkInstance();
         const doc = new CellsDocument(handle, true);
         doc.setForceFlags(this._force);
+        // Set before the load, which draws with them.
+        if (this._styleOverrides) doc.setStyleOverrides(this._styleOverrides);
         this.unrestorable = null;
         const result = doc._loadDast(
             dast,
@@ -523,6 +531,22 @@ export class CellsSession {
         const bridge = this.bridge;
         if (!bridge) return null;
         return JSON.parse(bridge.core.variant_json());
+    }
+
+    /**
+     * The reader's style overrides changed (`null` for none): the loaded
+     * document draws with them at once, as `DoenetViewer`'s core takes its
+     * `setStyleOverrides`, and every later load does too. The updates are
+     * an action's.
+     */
+    setStyleOverrides(overrides: ReaderStyleOverrides | null): ActionResponse {
+        this._styleOverrides = overrides;
+        if (!this.doc) return { payload: {} };
+        const result = this._loaded(
+            "set the style overrides",
+        ).setStyleOverrides(overrides);
+        this._throwIfFailed(result, { load: false });
+        return actionResponse(result);
     }
 
     /** Submit every answer, one tick each. */

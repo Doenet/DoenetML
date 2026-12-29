@@ -493,3 +493,37 @@ fn an_entry_equal_to_the_value_saves_the_same_after_a_reload() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(fresh.save_state(), saved);
 }
+
+/// LaTeX typed after a submit that parses to what was submitted (a space
+/// after `x+y`) makes the answer not just submitted too, as the current
+/// core's comparison of the raw value does (CORE-REQUESTS row 41, #5165).
+#[test]
+fn latex_typed_that_parses_the_same_makes_an_answer_not_just_submitted() {
+    let mut doc = load(
+        r#"<p><answer name="a"><award><math>x+y</math></award><award credit="0.3215"><math>x+z</math></award></answer></p>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    let mi = doc
+        .children(a)
+        .find_map(|c| match c {
+            cells_core::Child::Component(k) if doc.component_type(k).tag() == "mathInput" => {
+                Some(k)
+            }
+            _ => None,
+        })
+        .unwrap();
+    let typed = |doc: &mut Document, latex: &str| {
+        let h = doc.parse_math("x+y").unwrap();
+        let id = doc.typed_text(latex);
+        doc.act(mi, "updateImmediateValue", &[h, id]);
+    };
+    typed(&mut doc, "x+y");
+    doc.act(mi, "updateValue", &[]);
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a", "justSubmitted"), 1.0);
+    assert_eq!(v(&doc, "a", "credit"), 1.0);
+    typed(&mut doc, "x+y\\ ");
+    assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+    assert_eq!(v(&doc, "a", "credit"), 1.0);
+}

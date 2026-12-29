@@ -1583,7 +1583,8 @@ expect:
         - { ref: $t.cellB4.text, value: D2 }
         - { ref: $u.numColumns, value: 6 }
         - { ref: $u.cellA3.text, value: A2 }
-        - { ref: $u.cellA4.text, value: A1 }
+        - { ref: $u.cellA4.text, value: "" }
+        - { ref: $u.cellA5.text, value: A1 }
         - { ref: $u.cellE2.text, value: C2 }
         - { ref: $u.cellF4.text, value: B4 }
         - { ref: $u.cellA1.text, value: "" }
@@ -1591,11 +1592,12 @@ expect:
         - { ref: $v.cellB3.text, value: A1 }
         - { ref: $v.cellE6.text, value: D4 }
 expectedFailures:
-    cells:
+    js:
         ref: "#4146"
-        reason: "a row without a rowNum goes after the lowest row that has a cell (#4146), so $s.rowA lands below the column's cells, at row 5; this case expects the current core's row 4"
+        reason: "the copied row goes after the row written last, at row 4, not after the lowest row that has a cell"
         fails:
             - "after the load: $u.cellA4.text is"
+            - "after the load: $u.cellA5.text is"
 ```
 
 ```yaml case

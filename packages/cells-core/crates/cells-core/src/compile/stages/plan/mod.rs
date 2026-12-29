@@ -233,6 +233,9 @@ enum ElemShape {
     Cloned,
     Synthetic,
     ExtendProp(RefId),
+    /// A bare extend of a value of what holds only text, read as the
+    /// reference written in it (`<text>$g</text>`).
+    ContentOf(RefId),
     ContainerCopy(RefId),
     /// Planned as its type's entry in `planner` says.
     ByType(Option<RefId>),
@@ -1068,6 +1071,26 @@ impl<'a> Planning<'a> {
                 *self.ar.ref_mut(p) = RefPlan::nothing(node);
             }
         }
+        // A container made from a reference that names nothing, with
+        // content of its own, is made without it: a blank, what is written
+        // in it not made, and the error only at the reference
+        // (DIAGNOSTICS-2.7, #4900; ADR 0073 as amended). A value's tag keeps
+        // its content, and a bare one is a copy of nothing, a blank too.
+        if self.made_blank(t, e) {
+            let p = self.rd.own_row(t, e).extend.expect("made from a reference");
+            let shown = self.ar.ref_display(self.rd.dast, p);
+            self.box_in_place(t, e, Error::BoxedReferent(shown));
+            return;
+        }
+        // A tag made from what such a container holds, which isn't made, is
+        // made from nothing (#4900).
+        if let Some(p) = self.rd.own_row(t, e).extend
+            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, p)
+            && self.within_made_blank(rt, re)
+        {
+            let node = self.ar.refs[p.index()].node;
+            *self.ar.ref_mut(p) = RefPlan::nothing(node);
+        }
         let mut r = self
             .plan_elem_body(t, e)
             .and_then(|()| self.check_ports(t, e));
@@ -1096,6 +1119,34 @@ impl<'a> Planning<'a> {
         if let Err(error) = r {
             self.box_in_place(t, e, error);
         }
+    }
+
+    /// Whether element `e` of template `t` is a container made from a
+    /// reference that names nothing, with content of its own: made without
+    /// it, a blank, what is written in it not made (DIAGNOSTICS-2.7,
+    /// #4900).
+    fn made_blank(&self, t: TemplateId, e: ElemId) -> bool {
+        let row = self.rd.own_row(t, e);
+        row.extend
+            .is_some_and(|p| self.ar.refs[p.index()].names_nothing())
+            && !row.cloned
+            && row.node != NodeId::NONE
+            && self.rd.dast.kind(row.node) == NodeKind::Element
+            && row.component_type.container()
+            && self.writes_content(row.node)
+    }
+
+    /// Whether element `e` of template `t` is written in a container
+    /// [`Self::made_blank`], which doesn't make it.
+    fn within_made_blank(&self, t: TemplateId, e: ElemId) -> bool {
+        let mut at = self.rd.own_row(t, e).name_scope;
+        while at != ROOT_SCOPE {
+            if self.made_blank(t, at) {
+                return true;
+            }
+            at = self.rd.own_row(t, at).name_scope;
+        }
+        false
     }
 
     /// The list element `e` of template `t` is written to copy, writing
@@ -1345,6 +1396,7 @@ impl<'a> Planning<'a> {
         self.plan_anchor(t, e)?;
         self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
+        self.hide_of_content_extend(t, e);
         self.hide_while_withheld(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
@@ -1839,6 +1891,7 @@ impl<'a> Planning<'a> {
             // The synthesized root; the other synthesized elements are
             // planned by what owns them and never reach here.
             ElemShape::Synthetic => self.plan_synthetic(t, e),
+            ElemShape::ContentOf(p) => self.plan_content_of(t, e, p),
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
                 self.extended_on_blank(t, e, p)?;
@@ -2512,7 +2565,8 @@ impl<'a> Planning<'a> {
             // interface name (#3840): planned by type, its case that one's.
             if let Body::Choice(c) = row.body
                 && ((self.rd.choice(c).follows.is_some() && self.rd.choice(c).reactive)
-                    || self.rd.choice(c).by_iteration)
+                    || self.rd.choice(c).by_iteration
+                    || self.rd.choice(c).by_index.is_some())
             {
                 return Ok(ElemShape::ByType(None));
             }
@@ -2634,7 +2688,23 @@ impl<'a> Planning<'a> {
                 // types names the referent's default prop already
                 // (`plan_extend`).
                 if self.ar.refs[p.index()].prop.is_some() {
+                    // Content written in a copy of a property makes the
+                    // value, replacing the one it held (COPIES-1.5,
+                    // COPIES-1.10, #4521): planned as written alone.
+                    if self.rd.own_row(t, e).copy.unlinked()
+                        && matches!(
+                            component_type.def().extend_value,
+                            Some(ExtendValue::Scalar(_) | ExtendValue::Expr(_))
+                        )
+                        && self.writes_content(el)
+                    {
+                        self.tables[t.index()].plans[e.index()].extend = None;
+                        return Ok(ElemShape::ByType(None));
+                    }
                     return Ok(ElemShape::ExtendProp(p));
+                }
+                if self.extends_bare_text(t, e, p) {
+                    return Ok(ElemShape::ContentOf(p));
                 }
                 Some(p)
             }
@@ -2642,6 +2712,70 @@ impl<'a> Planning<'a> {
         };
         self.tables[t.index()].plans[e.index()].extend = extend;
         Ok(ElemShape::ByType(extend))
+    }
+
+    /// Whether element `e` of template `t` is a bare extend of a text
+    /// (`<text extend="$g"/>`, linked, writing nothing of its own) of a
+    /// group that holds one text, or of a conditional each of whose cases
+    /// holds only text: what it holds is no component, so it is read as the
+    /// reference written in it, the text shown (CHOICES-1.8, LISTS-2.4,
+    /// #5015).
+    fn extends_bare_text(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let row = self.rd.own_row(t, e);
+        let ty = row.component_type;
+        let text = match ty.def().extend_value {
+            Some(ExtendValue::Scalar(v)) => ty.prop_defs().get(v).is_some_and(|d| d.text),
+            _ => false,
+        };
+        if !text
+            || ty.def().children.kind != ChildrenKind::Value
+            || row.copy.unlinked()
+            || row.node == NodeId::NONE
+            || self.writes_own(row.node)
+        {
+            return false;
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return false;
+        };
+        let only_text = |children: &[Child]| {
+            !children.is_empty() && children.iter().all(|c| matches!(c, Child::Text(_)))
+        };
+        let referent = self.rd.referent_row(rt, re);
+        match referent.body {
+            Body::Plain if referent.component_type.plays(Role::Group) => {
+                matches!(referent.children[..], [Child::Text(_)])
+            }
+            Body::Choice(c) if self.rd.choice(c).reactive => {
+                let choice = self.rd.choice(c);
+                !choice.branches.is_empty()
+                    && (choice.branches.iter()).all(|&b| only_text(self.rd.template_children(b)))
+            }
+            _ => false,
+        }
+    }
+
+    /// Element `e` of template `t`, a bare extend of what holds only text
+    /// (`extends_bare_text`): a group's text, which is written once, as
+    /// its own; a conditional's, the reference as its one child, which
+    /// shows the case's.
+    fn plan_content_of(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let group = self.rd.static_target(&self.ar, t, p).and_then(|(rt, re)| {
+            let row = self.rd.referent_row(rt, re);
+            matches!(row.body, Body::Plain).then_some(row)
+        });
+        let Some(group) = group else {
+            return self.plan_prop_as_children(t, e, p).map(|_| ());
+        };
+        let [Child::Text(id)] = group.children[..] else {
+            return Err(Error::Unsupported(
+                "a text extending a group of more than one text".into(),
+            ));
+        };
+        let text = self.rd.dast.strings.get(id).to_string();
+        let component_type = self.rd.own_row(t, e).component_type;
+        let record = self.parsed.record(t, e)?.given_child_text(text, id);
+        self.plan_record(t, e, component_type, record, None)
     }
 
     /// A `<cell>` that extends a place of a spreadsheet's grid holds the
