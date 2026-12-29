@@ -2606,6 +2606,11 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after the load: r shows"
+    cells:
+        ref: "#5492 (decided 2026-12-29)"
+        reason: "the case omits point.attribute-order's info at a coords a changeable value decides, which x and y override entirely"
+        fails:
+            - 'unexpected info cells-coords-overridden-now at "coords=\"$l[1]\""'
 ```
 
 ```yaml case

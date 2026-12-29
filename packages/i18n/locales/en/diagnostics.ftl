@@ -4180,6 +4180,9 @@ position-from-input =
        *[other] `{ $attribute }` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` isn't drawn.
     }
 
+# $componentType is the tag, such as `point`.
+coords-overridden-now = `x` and `y` give every coordinate of this `<{ $componentType }>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates.
+
 # $reference is the reference as written, such as `$mi`.
 chart-value-from-input =
     `{ $reference }` is read from what a reader enters: while that isn't a number, it has no place on this chart.

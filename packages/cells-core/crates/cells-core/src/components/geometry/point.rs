@@ -197,9 +197,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .any(|c| c.component_type == ComponentType::ConstrainTo);
         // Where `x` and `y` are written they place it: `coords` or the
-        // content gives no coordinate it is drawn by (values.md).
+        // content gives no coordinate it is drawn by (values.md). A
+        // `coords` they override entirely now is an info at it instead,
+        // since a value that can change decides it (point.attribute-order,
+        // DIAGNOSTICS-2.2).
         let xy_written = attrs.x.is_some() && attrs.y.is_some();
         let overridden = |attr: Option<&str>| xy_written && matches!(attr, Some("coords") | None);
+        if xy_written && !placed && reading.contains(&Some("coords")) {
+            let tag = ctx.component_type().tag();
+            ctx.info_at_attribute(
+                Some("coords"),
+                "cells-coords-overridden-now",
+                &format!(
+                    "`x` and `y` give every coordinate of this `<{tag}>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates."
+                ),
+                &[("componentType", tag.to_string())],
+            );
+        }
         for attr in reading.into_iter().filter(|&a| !placed && !overridden(a)) {
             // A coordinate read whole from a slider that gives only
             // numbers is always one.

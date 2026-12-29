@@ -819,12 +819,6 @@ expectedFailures:
             - 'no info at "equation=\"y = $a x + 1\""'
             - 'no info at "parMin=\"$a - 4\""'
             - 'no info at "parMax=\"2 $a\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "parMin=\"$a - 4\""'
-            - 'no info at "parMax=\"2 $a\""'
 ```
 
 ```yaml case
