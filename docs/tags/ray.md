@@ -100,6 +100,25 @@ expectedFailures:
 ```
 
 ```yaml case
+name: with a direction that is an entry not there now, the endpoint is still the origin
+doenetML: |
+    <setup><list type="vector" name="pl">(1,2)</list></setup><mathInput name="i" prefill="1"/>
+    <graph><ray name="t" direction="$pl[$i]"/></graph><p name="p">$t.endpoint.x</p>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: [{ level: info, marks: "$pl[$i]" }]
+steps:
+    - { do: typeMath, name: i, value: "3", expect: { showsOf: [{ name: p, shows: "0" }] } }
+expectedFailures:
+    js:
+        ref: "#5487, #3949"
+        reason: "the endpoint is a blank while the entry is missing, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$pl[$i]"'
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
 name: a direction from an input has an info at load, and the ray follows it
 principle: DIAGNOSTICS-2.9
 doenetML: |
@@ -317,7 +336,35 @@ expectedFailures:
 **Statement.** A ray's endpoint, through point or direction may be math that isn't numbers
 (`through="A"`, `through="(a,2)"`). Such a ray is still a ray, with no diagnostic: its parts are
 properties as for any ray, worked out as math, and in a graph it isn't drawn, as a vector whose parts
-aren't numbers isn't (vector.not-numbers).
+aren't numbers isn't (vector.not-numbers). An endpoint or a through point written with a blank coordinate
+(`through="(,3)"`) has a warning at it (DIAGNOSTICS-2.1), as in every shape (line.point-not-a-point),
+and the ray isn't drawn.
+
+```yaml case
+name: an endpoint or a through point written with a blank coordinate is blank there, with a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: <graph><ray name="a" endpoint="(1,2)" through="(,3)"/><ray name="b" endpoint="(1,)" through="(3,4)"/></graph>
+expect:
+    renders:
+        a: { endpoint: [1, 2], through: [null, 3] }
+        b: { endpoint: [1, null], through: [3, 4] }
+    diagnostics:
+        - { level: warning, marks: 'through="(,3)"' }
+        - { level: warning, marks: 'endpoint="(1,)"' }
+expectedFailures:
+    js:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "through=\"(,3)\""'
+            - 'after the load: no warning at "endpoint=\"(1,)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "through=\"(,3)\""'
+            - 'after the load: no warning at "endpoint=\"(1,)\""'
+```
 
 ```yaml case
 name: parts with coordinates that aren't numbers keep their math, and the ray isn't drawn

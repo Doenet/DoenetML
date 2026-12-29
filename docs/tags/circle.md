@@ -21,7 +21,10 @@ a reference's exact `value`, written at the end of the document without changing
 
 **Statement.** `center` is a circle's center, a point, and `radius` its radius. Unwritten, the
 center is the origin and the radius 1. A comma outside brackets in `center`, as in `center="1, 2"`,
-is an error at the circle (LISTS-1.7). A negative radius is 0. A point may be a reference to a
+is an error at the circle (LISTS-1.7). A negative `radius` is a value it can't use, read as not written:
+written, it is an error at `radius` (DIAGNOSTICS-2.8); from a value nothing can change, a warning there
+(DIAGNOSTICS-2.2); from one a reader can change, an info there at load, and it is read as not written while
+the value is negative (DIAGNOSTICS-2.9). A point may be a reference to a
 point, which it then is (ATTRIBUTES-1.2: a drag of the circle moves the point, INTERACTION-1.2).
 With nothing else written, a circle isn't filled, has no label, and a reader can drag it. Outside a
 graph a circle draws nothing, and its properties can still be read: at the document's top level
@@ -66,15 +69,47 @@ expect:
 ```
 
 ```yaml case
-# Pinning: no principle decides what a negative radius gives; both cores make it 0.
-name: a negative radius is 0
-doenetML: <graph><circle name="c" radius="-2"/></graph>
+name: a negative radius is read as not written, with an error at it, or a warning at one from a fixed value
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><number name="r">-2</number></setup>
+    <graph><circle name="c" radius="-2"/><circle name="d" center="(1,2)" radius="$r"/><circle name="e" through="(2,-3)" radius="-pi"/></graph>
 expect:
     renders:
-        c: { center: [0, 0], radius: 0 }
+        c: { center: [0, 0], radius: 1 }
+        d: { center: [1, 2], radius: 1 }
+        e: { center: [2, -4], radius: 1 }
     references:
-        - { ref: $c.radius, value: 0 }
-        - { ref: $c.area, value: 0 }
+        - { ref: $c.radius, value: 1 }
+    diagnostics:
+        - { level: error, marks: 'radius="-2"' }
+        - { level: warning, marks: 'radius="$r"' }
+        - { level: error, marks: 'radius="-pi"' }
+expectedFailures:
+    js:
+        ref: "#5486"
+        reason: "the radius is 0, with no diagnostic"
+        fails:
+            - "after the load: renders c: radius"
+            - "after the load: renders d: radius"
+            - "after the load: renders e: center"
+            - "after the load: renders e: radius"
+            - "after the load: $c.radius is"
+            - 'after the load: no error at "radius=\"-2\""'
+            - 'after the load: no warning at "radius=\"$r\""'
+            - 'after the load: no error at "radius=\"-pi\""'
+    cells:
+        ref: "#5486"
+        reason: "the radius is 0, with no diagnostic"
+        fails:
+            - "after the load: renders c: radius"
+            - "after the load: renders d: radius"
+            - "after the load: renders e: center"
+            - "after the load: renders e: radius"
+            - "after the load: $c.radius is"
+            - 'after the load: no error at "radius=\"-2\""'
+            - 'after the load: no warning at "radius=\"$r\""'
+            - 'after the load: no error at "radius=\"-pi\""'
 ```
 
 ```yaml case
@@ -588,7 +623,8 @@ isn't drawn (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5), as a polygon's vertex (polygon.v
 One written as a symbol or another math that isn't a point (`center="A"`) keeps its math, isn't
 drawn, and has no diagnostic. A point with a coordinate that isn't a number (`(a,2)`) keeps it. A
 point written from a reference that names nothing is blank, with the error at the reference
-(DIAGNOSTICS-2.7), and a point written blank (`( , )`) is blank: the circle isn't drawn.
+(DIAGNOSTICS-2.7), and a point written with a blank coordinate (`( , )`, `(,1)`) is blank there, with a
+warning at the attribute (DIAGNOSTICS-2.1): the circle isn't drawn.
 
 ```yaml case
 name: a center or a through point written as a number is an error at it, and the point is blank
@@ -646,11 +682,11 @@ expect:
 ```
 
 ```yaml case
-name: a center from a reference that names nothing, and a center written blank, are blank
+name: a center from a reference that names nothing, and a center or a through point written blank, with a warning, are blank
 doenetML: |
     <graph>
       <circle name="c" center="$P" radius="1"/>
-      <circle name="d" center="( , )" radius="1"/>
+      <circle name="d" center="( , )" radius="1"/><circle name="e" through="(,1)"/>
     </graph>
     <p name="p">$c.center</p>
 expect:
@@ -661,6 +697,21 @@ expect:
         d: { center: [null, null], radius: 1 }
     diagnostics:
         - { level: error, marks: $P }
+        - { level: warning, marks: 'center="( , )"' }
+        - { level: warning, marks: 'through="(,1)"' }
+expectedFailures:
+    js:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "center=\"( , )\""'
+            - 'after the load: no warning at "through=\"(,1)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "center=\"( , )\""'
+            - 'after the load: no warning at "through=\"(,1)\""'
 ```
 
 ```yaml case
@@ -727,7 +778,7 @@ an index reaching one point and a second index one coordinate (`$c.throughPoints
 to it (PROPERTIES-1.2), through an input bound to it, scales the circle about its center, moving
 the points it passes through, and the points they are written from; a circle through a single
 point with no `center` written keeps the point instead, its center moving. A negative radius
-written is 0, as a negative `radius` attribute is. A center written to a circle whose center isn't
+written to it is refused, and the entry snaps back (INTERACTION-2.2). A center written to a circle whose center isn't
 written (through a point extending its `center`) moves it as a drag does (circle.drag): the points
 it passes through, and the points they are written from, move by the same amount, and the radius
 stays. Where one of those points is constrained to a grid, the circle moves whole, by where that
@@ -775,10 +826,9 @@ expect:
 ```
 
 ```yaml case
-# Pinning: no principle decides what a negative radius written to a circle gives (as for the
-# attribute, above), nor whether a circle through one point with no center keeps the point or its
-# center when its radius is written; both cores make the radius 0, and keep the point.
-name: a radius written through an input scales the circle about its center, a negative one is 0, and a circle through one point keeps the point
+# Pinning: no principle decides whether a circle through one point with no center keeps the point or its
+# center when its radius is written; both cores keep the point.
+name: a radius written through an input scales the circle about its center, a negative one is refused, and a circle through one point keeps the point
 doenetML: |
     <graph>
       <point name="Q">(3,4)</point>
@@ -810,9 +860,9 @@ steps:
       value: "-4"
       expect:
           renders:
-              a: { center: [1, 2], radius: 0 }
+              a: { center: [1, 2], radius: 5 }
           references:
-              - { ref: $ra, value: 0 }
+              - { ref: $ra, value: 5 }
     - do: typeMath
       name: rb
       value: "5"
@@ -836,6 +886,19 @@ steps:
               e: { center: [0, 0], radius: 4 }
               A: { coords: [-4, 0] }
               B: { coords: [4, 0] }
+expectedFailures:
+    js:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders a: radius"
+            - "after step 2 (typeMath): $ra is"
+    cells:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders a: radius"
+            - "after step 2 (typeMath): $ra is"
 ```
 
 ### circle.attribute-properties: `filled` and `draggable` are properties
@@ -1342,7 +1405,7 @@ steps:
 ```
 
 ```yaml case
-name: a radius from an input, kept by the drags, and a negative typed into it or into an input bound to the radius is 0
+name: a radius from an input, kept by the drags, a negative typed into it read as not written, and one typed into an input bound to the radius refused
 principle: [REFERENCES-1.4, circle.properties, circle.definition]
 doenetML: |
     <mathInput name="ri">$c.radius</mathInput>
@@ -1383,14 +1446,14 @@ steps:
       value: "-4"
       expect:
           renders:
-              c: { center: [2, 3], radius: 0 }
-              g2.e: { center: [2, 3], radius: 0 }
-              g3.e: { center: [2, 3], radius: 0 }
+              c: { center: [2, 3], radius: 2 }
+              g2.e: { center: [2, 3], radius: 2 }
+              g3.e: { center: [2, 3], radius: 2 }
               C: { coords: [2, 3] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
-              - { ref: $dr, value: 0 }
+              - { ref: $ri, value: 2 }
+              - { ref: $rn, value: 2 }
+              - { ref: $dr, value: 2 }
     - do: typeMath
       name: ri
       value: "5"
@@ -1409,13 +1472,13 @@ steps:
       value: "-3"
       expect:
           renders:
-              c: { center: [2, 3], radius: 0 }
-              g2.e: { center: [2, 3], radius: 0 }
-              g3.e: { center: [2, 3], radius: 0 }
+              c: { center: [2, 3], radius: 1 }
+              g2.e: { center: [2, 3], radius: 1 }
+              g3.e: { center: [2, 3], radius: 1 }
               C: { coords: [2, 3] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
               - { ref: $dr, value: -3 }
     - do: typeMath
       name: dr
@@ -1471,15 +1534,37 @@ steps:
               - { ref: $dr, value: 7 }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#5486, #3949"
+        reason: "a negative radius is 0, and no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$dr\""'
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+            - "after step 2 (typeMath): $dr is"
+            - "after step 4 (typeMath): renders c: radius"
+            - "after step 4 (typeMath): renders g2.e: radius"
+            - "after step 4 (typeMath): renders g3.e: radius"
+            - "after step 4 (typeMath): $ri is"
+            - "after step 4 (typeMath): $rn is"
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5486, #5180"
+        reason: "a negative radius is 0, and no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$dr\""'
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+            - "after step 2 (typeMath): $dr is"
+            - "after step 4 (typeMath): renders c: radius"
+            - "after step 4 (typeMath): renders g2.e: radius"
+            - "after step 4 (typeMath): renders g3.e: radius"
+            - "after step 4 (typeMath): $ri is"
+            - "after step 4 (typeMath): $rn is"
 ```
 
 ```yaml case
@@ -1882,7 +1967,7 @@ steps:
 ```
 
 ```yaml case
-name: a circle through one point with a radius from an input, a radius written keeping the point, and a negative one 0
+name: a circle through one point with a radius from an input, a radius written keeping the point, and a negative one refused, or read as not written
 principle: [REFERENCES-1.4, circle.properties, circle.through, circle.definition]
 doenetML: |
     <mathInput name="ri">$c.radius</mathInput>
@@ -1925,15 +2010,15 @@ steps:
       value: "-4"
       expect:
           renders:
-              c: { center: [2, 16], radius: 0 }
-              g2.e: { center: [2, 16], radius: 0 }
-              g3.e: { center: [2, 16], radius: 0 }
+              c: { center: [2, 3], radius: 13 }
+              g2.e: { center: [2, 3], radius: 13 }
+              g3.e: { center: [2, 3], radius: 13 }
               T: { coords: [2, 16] }
-              C: { coords: [2, 16] }
+              C: { coords: [2, 3] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
-              - { ref: $dr, value: 0 }
+              - { ref: $ri, value: 13 }
+              - { ref: $rn, value: 13 }
+              - { ref: $dr, value: 13 }
     - do: typeMath
       name: ri
       value: "5"
@@ -1967,14 +2052,14 @@ steps:
       value: "-3"
       expect:
           renders:
-              c: { center: [11, -9], radius: 0 }
-              g2.e: { center: [11, -9], radius: 0 }
-              g3.e: { center: [11, -9], radius: 0 }
+              c: { center: [11, -10], radius: 1 }
+              g2.e: { center: [11, -10], radius: 1 }
+              g3.e: { center: [11, -10], radius: 1 }
               T: { coords: [11, -9] }
-              C: { coords: [11, -9] }
+              C: { coords: [11, -10] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
               - { ref: $dr, value: -3 }
     - do: typeMath
       name: dr
@@ -2034,15 +2119,53 @@ steps:
               - { ref: $dr, value: 7 }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#5486, #3949"
+        reason: "a negative radius is 0, and no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$dr\""'
+            - "after step 2 (typeMath): renders c: center"
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: center"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: center"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): renders C: coords"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+            - "after step 2 (typeMath): $dr is"
+            - "after step 5 (typeMath): renders c: center"
+            - "after step 5 (typeMath): renders c: radius"
+            - "after step 5 (typeMath): renders g2.e: center"
+            - "after step 5 (typeMath): renders g2.e: radius"
+            - "after step 5 (typeMath): renders g3.e: center"
+            - "after step 5 (typeMath): renders g3.e: radius"
+            - "after step 5 (typeMath): renders C: coords"
+            - "after step 5 (typeMath): $ri is"
+            - "after step 5 (typeMath): $rn is"
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5486, #5180"
+        reason: "a negative radius is 0, and no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$dr\""'
+            - "after step 2 (typeMath): renders c: center"
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: center"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: center"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): renders C: coords"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+            - "after step 2 (typeMath): $dr is"
+            - "after step 5 (typeMath): renders c: center"
+            - "after step 5 (typeMath): renders c: radius"
+            - "after step 5 (typeMath): renders g2.e: center"
+            - "after step 5 (typeMath): renders g2.e: radius"
+            - "after step 5 (typeMath): renders g3.e: center"
+            - "after step 5 (typeMath): renders g3.e: radius"
+            - "after step 5 (typeMath): renders C: coords"
+            - "after step 5 (typeMath): $ri is"
+            - "after step 5 (typeMath): $rn is"
 ```
 
 ```yaml case
