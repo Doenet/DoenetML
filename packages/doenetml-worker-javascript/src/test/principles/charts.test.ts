@@ -126,7 +126,7 @@ describe("what a diagram draws", () => {
     it("has a line by its points, in its stroke's color, and points in their fill's", () => {
         const d = describeDiagram(
             diagram(
-                `${AXES}<group at="series-1"><polygon at="l" points="[(1,2),(2,-4.5)]" stroke="red" /><point at="p" p="(1,2)" fill="blue" stroke="red" /></group>`,
+                `${AXES}<group at="series-1"><polygon at="l" points="[(1,2),(2,-4.5)]" closed="no" cliptobbox="yes" stroke="red" /><point at="p" p="(1,2)" fill="blue" stroke="red" /></group>`,
             ),
         );
         expect(d.lines).toEqual([
@@ -142,7 +142,7 @@ describe("what a diagram draws", () => {
     });
 
     it("has a pie's slices clockwise from the top, and no axes, and refuses a pie that isn't round", () => {
-        const slices = `<arc at="s" range="(90,0)" fill="red" /><arc at="t" range="(0,-270)" fill="blue" />`;
+        const slices = `<arc at="s" range="(90,0)" sector="yes" fill="red" /><arc at="t" range="(0,-270)" sector="yes" fill="blue" />`;
         const d = describeDiagram(diagram(slices, "", "(-3,-1,3,1)"));
         expect(d).toMatchObject({
             xRange: null,
@@ -178,7 +178,7 @@ describe("what a diagram draws", () => {
         const legend = (anchor: string, alignment: string) =>
             describeDiagram(
                 diagram(
-                    `${AXES}${bar("(0,0)", "(1,1)")}<polygon at="l" points="[(1,2)]" stroke="red" /><legend anchor="${anchor}" alignment="${alignment}"><item ref="b(0,0)">a <m>b</m></item><item ref="l">c</item></legend>`,
+                    `${AXES}${bar("(0,0)", "(1,1)")}<polygon at="l" points="[(1,2)]" closed="no" cliptobbox="yes" stroke="red" /><legend anchor="${anchor}" alignment="${alignment}"><item ref="b(0,0)">a <m>b</m></item><item ref="l">c</item></legend>`,
                 ),
             ).legend;
         expect(legend("(3,10)", "se")).toEqual({
@@ -192,6 +192,7 @@ describe("what a diagram draws", () => {
             ["(1.5,-3)", "s", "outsidebottom"],
             // Pulled back into the plot, in a chart too small for it.
             ["(1.2,12)", "se", "outsideright"],
+            ["(-0.1,12)", "se", "outsideright"],
             ["(0,10)", "se", "upperleft"],
             ["(3,10)", "sw", "upperright"],
             ["(3,0)", "nw", "lowerright"],
@@ -214,9 +215,22 @@ describe("what a diagram draws", () => {
                 /no mark/,
             ],
             [bar("(0,0)", "(1,1)").replace("cliptobbox", "x"), /cut off/],
+            [`<point p="(1,1)" cliptobbox="yes" />`, /point .* is cut off/],
+            [`<polygon points="[(1,2)]" closed="no" />`, /line isn't cut off/],
+            [`<polygon points="[(1,2)]" cliptobbox="yes" />`, /closed/],
+            [
+                `<polygon points="[(1,2)]" closed="no" fill="red" />`,
+                /filled shape/,
+            ],
+            [`<arc range="(90,0)" />`, /its rim alone/],
         ] as [string, RegExp][]) {
             expect(() => describeDiagram(diagram(AXES + drawing))).toThrow(
                 message,
+            );
+        }
+        for (const bbox of ["(0,1,3,1)", "(2,0,2,1)"]) {
+            expect(() => describeDiagram(diagram(AXES, "", bbox))).toThrow(
+                /no length/,
             );
         }
     });

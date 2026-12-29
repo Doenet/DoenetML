@@ -261,6 +261,9 @@ export function describeDiagram(
     const x: Pair = [xMin, xMax];
     const y: Pair = [yMin, yMax];
     const axes = childNamed(drawing, "axes");
+    if (!(xMin < xMax && yMin < yMax)) {
+        throw Error(`an axis of no length: ${drawing.attributes.bbox}`);
+    }
 
     const bars: ChartBar[] = [];
     const points: ChartPoint[] = [];
@@ -299,14 +302,27 @@ export function describeDiagram(
                     !within([at[1], at[1]], up),
             );
         } else if (name === "point") {
+            // The converter leaves out one past an edge.
+            if (attributes.cliptobbox === "yes") {
+                throw Error("a point near an edge of its chart is cut off");
+            }
             points.push({ at: pairIn(attributes.p), color });
         } else if (name === "polygon") {
+            if (attributes.closed !== "no" || attributes.fill !== undefined) {
+                throw Error("a line is drawn as a closed or a filled shape");
+            }
+            if (attributes.cliptobbox !== "yes") {
+                throw Error("a line isn't cut off at the edges of its chart");
+            }
             const all = numbersIn(attributes.points);
             const through = all.flatMap((n, i) =>
                 i % 2 ? [] : [[n, all[i + 1]] as Pair],
             );
             lines.push({ through, color });
         } else if (name === "arc") {
+            if (attributes.sector !== "yes") {
+                throw Error("a slice is drawn as its rim alone");
+            }
             // Measured the other way round, from the right.
             const [from, to] = numbersIn(attributes.range);
             slices.push({ from: 90 - from, to: 90 - to, color });
@@ -380,9 +396,10 @@ function legendOf(
         position:
             alignment === "s"
                 ? "outsidebottom"
-                : // Both hang to the lower right of where they are anchored:
-                  // the plot's upper left corner, or its right edge.
-                  alignment === "se" && x > left
+                : // Both hang to the lower right of where they are anchored: the
+                  // plot's upper left corner itself, or its right edge, from
+                  // where a wide one is pulled back, even past the left edge.
+                  alignment === "se" && x !== left
                   ? "outsideright"
                   : LEGEND_CORNERS[alignment],
         entries: tagsOf(legend).map((item) => {
