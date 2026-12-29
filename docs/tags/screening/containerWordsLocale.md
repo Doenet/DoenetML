@@ -18,7 +18,8 @@ tags don't follow its category here.
 
 The tests are screened against `document.language` and the specs of [`<table>`](../table.md) and
 [`<figure>`](../figure.md). Several read the `tableNamePrefix` and `figureNamePrefix` the core sends
-the renderer; a case reads the name drawn. `<paginatorControls>` has no spec yet.
+the renderer; a case reads the name drawn. The controls'
+"Page 1 of 3" is sent to the renderer, and `renders` has no field for it.
 
 ## [`containerWordsLocale.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/containerWordsLocale.test.ts)
 
@@ -36,12 +37,12 @@ the renderer; a case reads the name drawn. `<paginatorControls>` has no spec yet
 | 152 | ends the renderer's prefix with it when a caption follows | tag spec case | `figure.caption: a figure draws its content and then its caption` | A colon and a space between the name drawn and a caption, and none without one. | internal |
 | 166 | comes from the document's catalog, not from the renderer | tag spec case | `figure.name: the name is in the document's language, and the number isn't` | The name drawn before a caption in Spanish. | internal |
 | 181 | stays out of the name an author and a cross-reference read | tag spec case | `figure.name: the name is in the document's language, and the number isn't` | `$f.figureName` has no colon, though the name drawn has. |  |
-| 219 | renders English by default | open: another spec | `<paginatorControls>` | The controls' three labels, and "Page 1 of 3", which the core sends the renderer, in English. | internal |
-| 228 | renders the document's words when it declares a language | open: another spec | `<paginatorControls>` | The same in Spanish. | internal |
-| 241 | passes authored labels through verbatim, in every language | open: another spec | `<paginatorControls>` | The controls' labels as written, in English and in Spanish. |  |
-| 262 | passes an authored label through even when it is the English default | open: another spec | `<paginatorControls>` | A label written as "Next" stays so in Spanish. |  |
-| 275 | keeps the whole page status in one language, around the author's own word | open: another spec | `<paginatorControls>` | "Page 1 of 2" with a `pageLabel` written, in Spanish: the author's word in a Spanish sentence, sent to the renderer. | internal |
-| 297 | keeps the pre-localization value out of an author's reach, an error at load (DIAGNOSTICS-2.1) | open: another spec | `<paginatorControls>`, `DIAGNOSTICS-2.7: a property the component doesn't have is an error on a tag, as it is bare` | `$pc.nextLabel` is the label written, which is the controls' spec's. `nextLabelPreLocalize`, a name of the core's own, is a property the tag doesn't have: an error at the reference, as in the case. The message's words aren't specified. | DIAGNOSTICS-2.1, DIAGNOSTICS-2.7, changed |
+| 219 | renders English by default | open: needs a format feature | `a renders field`, `paginatorControls.labels: the labels read back as written, and by default` | The controls' three labels in English, which the case has, and "Page 1 of 3". | internal |
+| 228 | renders the document's words when it declares a language | open: needs a format feature | `a renders field`, `paginatorControls.labels: labels not written are in the document's language, and those written stay as they are` | The same in Spanish. | internal |
+| 241 | passes authored labels through verbatim, in every language | tag spec case | `paginatorControls.labels: labels not written are in the document's language, and those written stay as they are`, `paginatorControls.labels: the labels read back as written, and by default` | The controls' labels as written, in English and in Spanish. |  |
+| 262 | passes an authored label through even when it is the English default | tag spec case | `paginatorControls.labels: labels not written are in the document's language, and those written stay as they are` | A label written as "Next" stays so in Spanish. |  |
+| 275 | keeps the whole page status in one language, around the author's own word | open: needs a format feature | `a renders field`, `paginatorControls.labels: labels not written are in the document's language, and those written stay as they are` | "Hoja 1 de 2": the `pageLabel` written, in a Spanish sentence. | internal |
+| 297 | keeps the pre-localization value out of an author's reach, an error at load (DIAGNOSTICS-2.1) | principle case | `DIAGNOSTICS-2.7: a property the component doesn't have is an error on a tag, as it is bare`, `paginatorControls.labels: the labels read back as written, and by default` | `$pc.nextLabel` is the label written, as in the second case. `nextLabelPreLocalize`, a name of the core's own, is a property the tag doesn't have: an error at the reference, as in the first. The message's words aren't specified. | DIAGNOSTICS-2.1, DIAGNOSTICS-2.7, changed |
 | 345 | names a table in the language the root declares | tag spec case | `table.number: the name is in the document's language, and the number isn't` | The same document. |  |
 | 354 | names a figure in the language the root declares | tag spec case | `figure.name: the name is in the document's language, and the number isn't` | A figure in a document that writes its `lang`: the case's second document, in French. |  |
-| 363 | writes the paginator's status in the language the root declares | open: another spec | `<paginatorControls>` | The controls' words in a `<document lang="es">`. | internal |
+| 363 | writes the paginator's status in the language the root declares | open: needs a format feature | `a renders field`, `paginatorControls.labels: labels not written are in the document's language, and those written stay as they are` | The controls' label in a `<document lang="es">`, which the case has, and "Página 1 de 1". | internal |

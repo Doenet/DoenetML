@@ -4114,6 +4114,77 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the descriptions are in the page's language, a region's or a script's in its language, and in English where there are no words for it; a document's own lang comes first
+principle: document.language
+locale: es
+doenetML: <setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph>
+expect: { references: [{ ref: $l.styleDescription, value: "discontinua gruesa roja" }, { ref: $l.styleDescriptionWithNoun, value: "línea discontinua gruesa roja" }, { ref: $p.styleDescriptionWithNoun, value: "cuadrado verde" }, { ref: $c.styleDescriptionWithNoun, value: "círculo azul relleno con puntos y un borde discontinuo grueso rojo" }, { ref: $c.borderStyleDescription, value: "discontinuo grueso rojo" }, { ref: $c.fillStyleDescription, value: "puntos de color azul" }] }
+steps:
+    - { do: load, doenetML: '<document lang="es-MX"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "línea discontinua gruesa roja" }] } }
+    - { do: load, doenetML: '<document lang="zh-TW"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "紅色粗虛線直線" }] } }
+    - { do: load, doenetML: '<document lang="qaa"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescriptionWithNoun, value: "thick dashed red line" }] } }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the descriptions are made in English: the host gives the core no words for them yet"
+        fails:
+            - 'after the load: $l.styleDescription is'
+            - 'after the load: $l.styleDescriptionWithNoun is'
+            - 'after the load: $p.styleDescriptionWithNoun is'
+            - 'after the load: $c.styleDescriptionWithNoun is'
+            - 'after the load: $c.borderStyleDescription is'
+            - 'after the load: $c.fillStyleDescription is'
+            - 'after step 1 (load): $l.styleDescriptionWithNoun is'
+            - 'after step 2 (load): $l.styleDescriptionWithNoun is'
+```
+
+```yaml case
+name: a description's words agree with what they describe, and change with their place in it, as the language has it
+doenetML: <document lang="mr"><setup><styleDefinition styleNumber="1" lineColor="black" lineWidth="6" fillColor="blue"/></setup><graph><circle name="c" filled/></graph></document>
+expect: { references: [{ ref: $c.styleDescriptionWithNoun, value: "भरलेले निळे वर्तुळ जाड काळ्या किनारीसह" }, { ref: $c.borderStyleDescription, value: "जाड काळी" }] }
+steps:
+    - { do: load, doenetML: '<document lang="ka"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textColor, value: "წითელი" }, { ref: $t.backgroundColor, value: "ყვითელი" }, { ref: $t.textStyleDescription, value: "ყვითელ ფონზე წითელი" }] } }
+    - { do: load, doenetML: '<document lang="de"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textColor, value: "roter" }, { ref: $t.backgroundColor, value: "gelber" }, { ref: $t.textStyleDescription, value: "rot auf gelbem Hintergrund" }] } }
+    - { do: load, doenetML: '<document lang="sw"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6" lineStyle="dashed" fillColor="blue" fillStyle="dots" markerColor="green" markerStyle="square"/></setup><graph><line through="(0,0) (1,1)" name="l"/><point name="p"/><circle name="c" filled/></graph></document>', expect: { references: [{ ref: $l.styleDescription, value: "mnene mwekundu kwa vipande" }, { ref: $l.styleDescriptionWithNoun, value: "mstari mnene mwekundu kwa vipande" }, { ref: $p.styleDescriptionWithNoun, value: "mraba kijani" }, { ref: $c.styleDescriptionWithNoun, value: "duara lililojazwa buluu na vitone na mpaka mnene mwekundu kwa vipande" }, { ref: $c.borderStyleDescription, value: "mnene mwekundu kwa vipande" }, { ref: $c.fillStyleDescription, value: "vitone buluu" }] } }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the descriptions are made in English: the host gives the core no words for them yet"
+        fails:
+            - 'after the load: $c.styleDescriptionWithNoun is'
+            - 'after the load: $c.borderStyleDescription is'
+            - 'after step 1 (load): $t.textColor is'
+            - 'after step 1 (load): $t.backgroundColor is'
+            - 'after step 1 (load): $t.textStyleDescription is'
+            - 'after step 2 (load): $t.textColor is'
+            - 'after step 2 (load): $t.backgroundColor is'
+            - 'after step 2 (load): $t.textStyleDescription is'
+            - 'after step 3 (load): $l.styleDescription is'
+            - 'after step 3 (load): $l.styleDescriptionWithNoun is'
+            - 'after step 3 (load): $p.styleDescriptionWithNoun is'
+            - 'after step 3 (load): $c.styleDescriptionWithNoun is'
+            - 'after step 3 (load): $c.borderStyleDescription is'
+            - 'after step 3 (load): $c.fillStyleDescription is'
+```
+
+```yaml case
+name: a regular polygon is named by its number of sides, and a text by its color and its background, in the document's language too
+doenetML: <setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6"/></setup><graph><regularPolygon name="r" numSides="5"/></graph>
+expect: { references: [{ ref: $r.styleDescriptionWithNoun, value: "thick red 5-sided regular polygon" }] }
+steps:
+    - { do: load, doenetML: '<document lang="es"><setup><styleDefinition styleNumber="1" lineColor="red" lineWidth="6"/></setup><graph><regularPolygon name="r" numSides="5"/></graph></document>', expect: { references: [{ ref: $r.styleDescriptionWithNoun, value: "polígono regular grueso rojo de 5 lados" }] } }
+    - { do: load, doenetML: '<document lang="en"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textStyleDescription, value: "red with a yellow background" }] } }
+    - { do: load, doenetML: '<document lang="es"><setup><styleDefinition styleNumber="1" textColor="red" backgroundColor="yellow"/></setup><text name="t" styleNumber="1">x</text></document>', expect: { references: [{ ref: $t.textStyleDescription, value: "rojo con un fondo amarillo" }] } }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "the descriptions are made in English: the host gives the core no words for them yet"
+        fails:
+            - 'after step 1 (load): $r.styleDescriptionWithNoun is'
+            - 'after step 3 (load): $t.textStyleDescription is'
+```
+
+```yaml case
 name: a style attribute written on an object changes its description, its word made from the value
 doenetML: |
     <setup><styleDefinition styleNumber="7" lineWidth="10" lineWidthWord="hairline"/></setup>
