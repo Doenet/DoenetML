@@ -17,12 +17,12 @@ What is on a page not shown is in the document all the same: a reference reads i
 it is kept (SAVING-1.1), and its answers count in the score (ANSWERS-1.5).
 
 ```yaml case
-name: a paginator shows its first page, or the one initialPage numbers, held to its pages
+name: a paginator shows its first page, or the one initialPage numbers, held to its pages, and a reference reads what is on a page not shown
 doenetML: |
-    <paginator name="p"><p>a</p><section><title>T</title><p>b $m</p></section></paginator><paginator name="q" initialPage="2"><p>c</p><p>d <math name="m">x</math></p></paginator>
+    <paginator name="p"><p>a</p><section><title>T</title><p>b $m <math name="k">y</math></p></section></paginator><paginator name="q" initialPage="2"><p>c</p><p>d <math name="m">x</math></p></paginator>
     <paginator name="r" initialPage="7"><p>e</p><p>f</p></paginator><paginator name="s" initialPage="0"><p>g</p><p>h</p></paginator>
-    <p name="n">$p.currentPage of $p.numPages|$q.currentPage|$r.currentPage|$s.currentPage|$m</p>
-expect: { shows: a d x f g 1 of 2|2|2|1|x }
+    <p name="n">$p.currentPage of $p.numPages|$q.currentPage|$r.currentPage|$s.currentPage|$m $k</p>
+expect: { shows: a d x f g 1 of 2|2|2|1|x y }
 ```
 
 ```yaml case

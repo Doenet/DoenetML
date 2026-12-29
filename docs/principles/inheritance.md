@@ -1865,8 +1865,8 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violation: #3947 (on the JavaScript core, a hidden container's `text` leaves out
-what is hidden only through it).
+**Status.** Known violations: #3947 (on the JavaScript core, a hidden container's `text` leaves out
+what is hidden only through it), #4771 (the cells core: a button that changes `hidden` is an error).
 
 **Cases.**
 

@@ -20,14 +20,14 @@ each value in it as LaTeX, a math, an `<m>` or a math input's value, and a `<tex
 name: a latex is its text and the LaTeX of the values in it, and shows it as characters
 doenetML: |
     <math name="e">x^2/2</math><mathInput name="mi" prefill="y^2"/>
-    <p name="p"><latex name="a">\alpha</latex>|<latex name="b">$e.latex</latex>|<latex>a <math>z^3</math> b <m>\beta</m></latex>|<latex><text>foo</text></latex>|<latex>$mi.latex</latex>|<latex/>|</p>
+    <p name="p"><latex name="a">\alpha</latex>|<latex name="b">$e.latex</latex>|<latex>a <math>z^3</math> b <m>\beta</m></latex>|<latex><text>foo</text></latex>|<latex>$mi.latex</latex>|<latex>$mi</latex>|<latex/>|</p>
     <p name="q">$b|$b.value|$b.text|$b.latex</p>
 expect:
     showsOf:
-        - { name: p, shows: "\\alpha|\\frac{x^{2}}{2}|a z^{3} b \\beta|foo|y^{2}||" }
+        - { name: p, shows: "\\alpha|\\frac{x^{2}}{2}|a z^{3} b \\beta|foo|y^{2}|y^{2}||" }
         - { name: q, shows: "\\frac{x^{2}}{2}|\\frac{x^{2}}{2}|\\frac{x^{2}}{2}|\\frac{x^{2}}{2}" }
 steps:
-    - { do: typeMath, name: mi, value: w, expect: { showsOf: [{ name: p, shows: "\\alpha|\\frac{x^{2}}{2}|a z^{3} b \\beta|foo|w||" }] } }
+    - { do: typeMath, name: mi, value: w, expect: { showsOf: [{ name: p, shows: "\\alpha|\\frac{x^{2}}{2}|a z^{3} b \\beta|foo|w|w||" }] } }
 ```
 
 ```yaml case

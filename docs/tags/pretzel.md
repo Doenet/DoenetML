@@ -176,11 +176,12 @@ steps:
 ```
 
 ```yaml case
-name: a circuit's orders keep the first problem first, and choices in a statement, an answer and a distractor are counted
+name: three problems have six orders, a circuit's two, which keep the first problem first, and choices in a statement, an answer and a distractor are counted
 principle: CHOICES-2.10
 doenetML: <pretzel mode="circuit"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>P3</statement><answer>A3</answer></problem></pretzel>
 expect: { numVariants: 2 }
 steps:
+    - { do: load, doenetML: '<pretzel><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>P3</statement><answer>A3</answer></problem></pretzel>', expect: { numVariants: 6 } }
     - { do: load, doenetML: '<pretzel mode="circuit"><problem><statement>P1 <selectFromSequence to="2"/></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer><selectFromSequence to="3"/></answer></problem><problem isDistractor><statement>P3 <selectFromSequence to="2"/></statement><answer>A3</answer></problem></pretzel>', expect: { numVariants: 24 } }
 ```
 
@@ -351,7 +352,21 @@ of them left (ANSWERS-1.4): with none left, the pretzel is disabled, and takes n
 submission. A reload keeps what was typed and the credit (SAVING-2.1).
 
 ```yaml case
-name: the responses are read in the order drawn, and those submitted stay as they were until the next submission, through a reload
+name: the responses are read in the order drawn, whatever it is
+variants: [1, 2, 3]
+doenetML: |
+    <pretzel name="p" mode="circuit"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>P3</statement><answer>A3</answer></problem></pretzel>
+    <p name="r">$p.currentResponses</p><p name="s">$p.submittedResponses[2] $p.submittedResponses[3]</p>
+expect: { showsOf: [{ name: r, shows: "1, , " }] }
+steps:
+    - { do: typeText, name: p, beside: P2, value: u, expect: {} }
+    # the boxes as drawn: 1, then those of P2 and P3 in the variant's order
+    - { do: typeText, name: p, beside: P3, value: v, expect: { showsOf: [{ name: p, shows: "«a» [1] «b» [«second»] «c» [«third»] «d»" }, { name: r, shows: "1, «second», «third»" }] } }
+    - { do: submit, name: p, expect: { showsOf: [{ name: s, shows: "«second» «third»" }] } }
+```
+
+```yaml case
+name: the responses submitted stay as they were until the next submission, through a reload
 principle: SAVING-2.1
 doenetML: |
     <pretzel name="p" mode="circuit"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>

@@ -10,8 +10,9 @@ cells core. What a paginator does is in [paginator.md](paginator.md).
 ### paginatorControls.paginator: `paginator` names the paginator its buttons turn
 
 **Statement.** The buttons run `setPage` on the `<paginator>` that `paginator` names, and between
-them is that paginator's page and how many it has. Controls that name no paginator turn nothing: they
-show one page of one, and the document renders.
+them is that paginator's page and how many it has. Controls that name no paginator can't turn a page,
+so they are an error at the tag (DIAGNOSTICS-2.1), and a `paginator` that names something else is an
+error at the attribute (DIAGNOSTICS-2.8). The rest of the document renders.
 
 ```yaml case
 name: controls before or after their paginator leave it as it is
