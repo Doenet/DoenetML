@@ -135,8 +135,10 @@ impl Document {
             // An error inside an element shown as a box (a reference on a
             // cycle the element's box stands for, NAMES-1.7) is shown by
             // that box; an award or a choice made by reference is boxed
-            // before its owner instead.
-            if *cause != Cause::MadeChild && chain.iter().any(|&a| shown_box(a)) {
+            // before its owner instead, unless its owner is a box too
+            // (#4943).
+            let inside = if *cause == Cause::MadeChild { 1 } else { 0 };
+            if chain.iter().skip(inside).any(|&a| shown_box(a)) {
                 continue;
             }
             // The component made for the cause, else for the nearest

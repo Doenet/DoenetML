@@ -2178,12 +2178,6 @@ expect:
         - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice copy="$c"/></choiceInput>' }
         - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice extend="$c"/></choiceInput>' }
         - { level: error, marks: '<choice extend="$c"/>' }
-expectedFailures:
-    cells:
-        ref: "#4943"
-        reason: "both errors are reported, but the choice made with extend draws a box of its own before the input's box, two boxes where one is expected"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
