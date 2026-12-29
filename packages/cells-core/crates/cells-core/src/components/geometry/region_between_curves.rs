@@ -136,12 +136,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // it has none, and nothing is drawn: content it needs, a warning at it
     // (DIAGNOSTICS-2.1, #5235).
     let &[p1, p2, ..] = &refs[..] else {
-        ctx.warn(
+        ctx.warn_with(
             "cells-region-needs-two-functions",
             &format!(
                 "a `<regionBetweenCurves>` is between two functions, and this one has {}: nothing is drawn",
                 refs.len()
             ),
+            &[("count", refs.len().to_string())],
         );
         wiring.set_planned(Planned {
             boundaryValue1: b1,
