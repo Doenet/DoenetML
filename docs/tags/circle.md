@@ -258,7 +258,8 @@ no circle: the circle isn't drawn, and its center, radius and the measures from 
 circle (DIAGNOSTICS-2.9). Three points that make a circle at load are an info only where a reader
 can set their coordinates exactly, as for a line (line.degenerate): only an exact coincidence of
 free drags would put them in a line. Two points a reader can drag, beside a written radius, are an
-info wherever they start: dragging them too far apart takes no exact coincidence.
+info wherever they start: dragging them too far apart takes no exact coincidence. A `radius` from a value that can
+change, which may be too small for two points, is an info at `radius` instead, at load.
 
 ```yaml case
 name: three points written in a line make no circle, with a warning
@@ -408,6 +409,38 @@ expectedFailures:
         fails:
             - "after the load: renders c: center"
             - 'no info at "through=\"$A $B\""'
+```
+
+```yaml case
+name: a radius from an input too small for the two points written makes no circle, with an info at load
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="r" prefill="1"/><graph><circle name="c" through="(0,0) (10,0)" radius="$r"/></graph>
+    <p name="p">$c.center</p><p name="q">$c.area</p>
+expect:
+    showsOf: [{ name: p, shows: "( ＿, ＿ )" }, { name: q, shows: "＿" }]
+    diagnostics:
+        - { level: info, marks: 'radius="$r"' }
+steps:
+    - { do: typeMath, name: r, value: "13", expect: { references: [{ ref: $c.center, value: "(5,12)" }] } }
+    - { do: typeMath, name: r, value: "2", expect: { showsOf: [{ name: p, shows: "( ＿, ＿ )" }, { name: q, shows: "＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load, only one at the circle while the radius is too small, and a circle that isn't made has an area"
+        fails:
+            - 'after the load: q shows'
+            - 'after step 2 (typeMath): q shows'
+            - 'no info at "radius=\"$r\""'
+            - 'after the load: unexpected info doenet-w0031 at "<circle name=\"c\" through=\"(0,0) (10,0)\" radius=\"$r\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0031 at "<circle name=\"c\" through=\"(0,0) (10,0)\" radius=\"$r\"/>"'
+    cells:
+        ref: "#5180, #4168"
+        reason: "no info at load where a reader could cause it, and a circle that isn't made has an area"
+        fails:
+            - 'after the load: q shows'
+            - 'after step 2 (typeMath): q shows'
+            - 'no info at "radius=\"$r\""'
 ```
 
 ### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points
@@ -628,6 +661,36 @@ expect:
         d: { center: [null, null], radius: 1 }
     diagnostics:
         - { level: error, marks: $P }
+```
+
+```yaml case
+name: a through point with a letter as a coordinate has no diagnostic, beside a radius too, and one whose coordinate an input gives is an info at load
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="a"/>
+    <graph><circle through="(x,1) (2,3) (4,1)"/><circle name="c" through="($a,1) (2,3) (4,1)"/><circle through="(x,0) (10,0)" radius="6"/></graph><p name="p">$c.radius</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics:
+        - { level: info, marks: 'through="($a,1) (2,3) (4,1)"' }
+steps:
+    - { do: typeMath, name: a, value: "0", expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: typeMath, name: a, value: "", expect: { showsOf: [{ name: p, shows: "＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5297"
+        reason: "a warning at each circle with a letter, and no info at load at the other, only one at the circle while the coordinate isn't a number"
+        fails:
+            - 'no info at "through=\"($a,1) (2,3) (4,1)\""'
+            - 'unexpected warning doenet-w0027 at "<circle through=\"(x,1) (2,3) (4,1)\"/>"'
+            - 'unexpected warning doenet-w0036 at "<circle through=\"(x,0) (10,0)\" radius=\"6\"/>"'
+            - 'after the load: unexpected info doenet-w0027 at "<circle name=\"c\" through=\"($a,1) (2,3) (4,1)\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0027 at "<circle name=\"c\" through=\"($a,1) (2,3) (4,1)\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"($a,1) (2,3) (4,1)\""'
 ```
 
 ### circle.dimensions: a circle is in the plane: a third coordinate is dropped, with a warning

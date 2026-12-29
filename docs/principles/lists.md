@@ -5009,6 +5009,58 @@ expectedFailures:
             - 'after the load: unexpected error cells-not-indexable at "$D[1]"'
 ```
 
+```yaml case
+name: a property after a group of several is one error and a blank in a paragraph, a text, a math, a list, a number, a coordinate, a line's points, a binding and an extend
+principle: [DIAGNOSTICS-2.5, DIAGNOSTICS-2.7]
+doenetML: |
+    <setup><group name="g"><point>(1,2)</point><point>(3,4)</point></group></setup>
+    <p name="p">$g.x</p><p name="t"><text>$g.x</text></p><p name="m"><math>$g.x+1</math></p><p name="l"><list>$g.x</list></p><p name="n"><number>$g.x</number></p>
+    <p name="c"><point x="$g.x" y="3"/></p><p name="k"><line through="$g.x (5,6)"/></p><p name="b"><mathInput bindValueTo="$g.x"/></p><p name="e"><math extend="$g.x"/></p><p name="f"><number extend="$g.x"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "⟦⟧" }
+        - { name: t, shows: "＿ ⟦⟧" }
+        - { name: m, shows: "＿ + 1 ⟦⟧" }
+        - { name: l, shows: "＿ ⟦⟧" }
+        - { name: n, shows: "＿ ⟦⟧" }
+        - { name: c, shows: "(＿, 3) ⟦⟧" }
+        - { name: k, shows: "＿ ⟦⟧" }
+        - { name: b, shows: "[] ⟦⟧" }
+        - { name: e, shows: "＿ ⟦⟧" }
+        - { name: f, shows: "＿ ⟦⟧" }
+    diagnostics:
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+        - { level: error, marks: $g.x }
+expectedFailures:
+    js:
+        ref: "#2674, #3886, #3210, #4064"
+        reason: "a warning, or on a tag one at the tag, with no box; a number with none is NaN, and a line's point is (0, 0)"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: t shows'
+            - 'after the load: m shows'
+            - 'after the load: l shows'
+            - 'after the load: n shows'
+            - 'after the load: c shows'
+            - 'after the load: k shows'
+            - 'after the load: b shows'
+            - 'after the load: e shows'
+            - 'after the load: f shows'
+            - 'after the load: no error at "$g.x"'
+            - 'after the load: unexpected warning doenet-w0213 at "$g.x"'
+            - 'after the load: unexpected warning doenet-w0193 at "$g.x"'
+            - 'after the load: unexpected warning doenet-w0193 at "<math extend=\"$g.x\"/>"'
+            - 'after the load: unexpected warning doenet-w0193 at "<number extend=\"$g.x\"/>"'
+```
+
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
 **Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and of every tag that computes

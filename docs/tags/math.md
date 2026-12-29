@@ -301,6 +301,45 @@ expect:
     shows: '\lnot a|a \implies b|a \impliedby b|a \iff b|a \rightarrow b|a \leftarrow b|a \leftrightarrow b \begin{bmatrix} a & b \ c & d \end{bmatrix}|true'
 ```
 
+```yaml case
+name: a format written on an extend is the extend's own, and reads the source's content again
+principle: REFERENCES-1.5
+doenetML: |
+    <p name="p"><math name="m">sin(x)</math>|<math extend="$m" format="latex"/>|<math extend="$m"/></p>
+expect: { showsOf: [{ name: p, shows: '\sin(x)|s i n x|\sin(x)' }] }
+```
+
+```yaml case
+name: a format it doesn't take is an error at it, on an extend too, and the content is read as text; an extend of that math reports nothing more
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.8]
+doenetML: |
+    <p name="p"><math name="m" format="new1">sin(x)</math></p><p name="q"><math extend="$m"/></p><p name="r"><math extend="$m" format="new2"/></p>
+expect:
+    showsOf: [{ name: p, shows: '\sin(x) ⟦⟧' }, { name: q, shows: '\sin(x)' }, { name: r, shows: '\sin(x) ⟦⟧' }]
+    diagnostics:
+        - { level: error, marks: 'format="new1"' }
+        - { level: error, marks: 'format="new2"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the tag, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'after the load: no error at "format=\"new1\""'
+            - 'after the load: no error at "format=\"new2\""'
+            - 'after the load: unexpected info doenet-i0048 at "<math name=\"m\" format=\"new1\">sin(x)</math>"'
+            - 'after the load: unexpected info doenet-i0048 at "<math extend=\"$m\" format=\"new2\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'after the load: no error at "format=\"new1\""'
+            - 'after the load: no error at "format=\"new2\""'
+```
+
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`
 
 **Statement.** In text notation, a word of letters is the product of its letters (`xyz` is
