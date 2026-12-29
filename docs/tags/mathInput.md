@@ -1208,7 +1208,7 @@ principle: INTERACTION-1.1
 doenetML: |
     <p name="q"><math name="b" displayDigits="10">5</math></p><mathInput name="b2" bindValueTo="$b" displayDigits="3"/><mathInput name="b3" bindValueTo="$b" displayDecimals="4"/><p name="p">$b2|$b3</p><graph><point name="P">($b2, 1)</point></graph>
     <math name="s" displaySmallAsZero="false">x</math><mathInput name="s2" bindValueTo="$s" displaySmallAsZero displayDigits="3"/><p name="r">$s|$s2</p>
-expect: { showsOf: [{ name: q, shows: "5" }, { name: p, shows: "5|5" }] }
+expect: { showsOf: [{ name: q, shows: "5" }, { name: p, shows: "5|5" }], diagnostics: [{ level: info, marks: '<point name="P">($b2, 1)</point>' }] }
 steps:
     - do: typeMath
       name: b2
@@ -1227,15 +1227,37 @@ steps:
       name: s2
       value: "0.0000000000000004x+2"
       expect: { showsOf: [{ name: s2, shows: "[0 x + 2]" }, { name: r, shows: '4 10^{-16} x + 2|0 x + 2' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($b2, 1)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($b2, 1)</point>"'
 ```
 
 ```yaml case
 name: displayDecimals on an input rounds its box and its value, which keeps every digit
 doenetML: <mathInput name="a" displayDecimals="2" prefill="3"/><p name="p">$a|$a.immediateValue</p><graph><point name="P">($a, 1)</point></graph>
-expect: { showsOf: [{ name: p, shows: "3|3" }] }
+expect: { showsOf: [{ name: p, shows: "3|3" }], diagnostics: [{ level: info, marks: '<point name="P">($a, 1)</point>' }] }
 steps:
     - { do: typeMath, name: a, value: "345.15389319", expect: { showsOf: [{ name: a, shows: "[345.15]" }, { name: p, shows: "345.15|345.15" }], references: [{ ref: $a, value: 345.15389319 }] } }
     - { do: drag, name: P, to: [7.936497798143, 1], expect: { showsOf: [{ name: a, shows: "[7.94]" }, { name: p, shows: "7.94|7.94" }], references: [{ ref: $a, value: 7.936497798143 }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($a, 1)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($a, 1)</point>"'
 ```
 
 ```yaml case
@@ -1349,7 +1371,7 @@ name: a value written from elsewhere is shown rounded by the input's settings
 doenetML: |
     <mathInput name="a" displayDigits="5" prefill="3"/>
     <graph><point name="P">($a, 1)</point></graph>
-expect: { shows: "[3] [graph]" }
+expect: { shows: "[3] [graph]", diagnostics: [{ level: info, marks: '<point name="P">($a, 1)</point>' }] }
 steps:
     - do: drag
       name: P
@@ -1358,6 +1380,17 @@ steps:
           shows: "[7.9365] [graph]"
           references:
               - { ref: $a, value: 7.936497798143 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($a, 1)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($a, 1)</point>"'
 ```
 
 ```yaml case

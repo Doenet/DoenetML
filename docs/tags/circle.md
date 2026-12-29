@@ -363,6 +363,7 @@ expect:
         - { name: p, shows: "(1, 1)" }
     diagnostics:
         - { level: info, marks: 'through="(0,0) (2,0) $D"' }
+        - { level: info, marks: '<point name="D">(4,$y)</point>' }
 steps:
     - { do: typeMath, name: y, value: "0", expect: { showsOf: [{ name: q, shows: ＿ }] } }
     - { do: drag, name: C, to: [0, 4], expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
@@ -372,11 +373,13 @@ expectedFailures:
         reason: "no info at load where a reader could put the points in a line, and the radius is NaN when they are"
         fails:
             - 'no info at "through=\"(0,0) (2,0) $D\""'
+            - 'no info at "<point name=\"D\">(4,$y)</point>"'
     cells:
-        ref: "#4168"
+        ref: "#4168, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"(0,0) (2,0) $D\""'
+            - 'no info at "<point name=\"D\">(4,$y)</point>"'
 ```
 
 ```yaml case
@@ -448,8 +451,8 @@ empty `through` (`through=""`) is a list of no points, a value a circle takes, w
 what it lacks comes from the defaults, as for any list too short to make the circle, so it is the
 circle written with no points, and a `center` and `radius` written beside it are used as written. A
 `center` or `radius` written as a reference that is blank for now (an empty input) is blank until it
-has a value: the circle isn't drawn, and once the value is there, it is drawn from it. A `radius` a
-reader can clear has an info at it, at load (DIAGNOSTICS-2.9).
+has a value: the circle isn't drawn, and once the value is there, it is drawn from it. A `center` or
+a `radius` a reader can clear has an info at it, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: an empty center and an empty radius are as if not written, with a warning
@@ -507,6 +510,7 @@ expect:
         e: { center: [null, null], radius: 2 }
     diagnostics:
         - { level: info, marks: 'radius="$mr"' }
+        - { level: info, marks: 'center="$mc"' }
 steps:
     - do: typeMath
       name: mc
@@ -567,11 +571,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "radius=\"$mr\""'
+            - 'no info at "center=\"$mc\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$mr\""'
+            - 'no info at "center=\"$mc\""'
 ```
 
 ### circle.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math

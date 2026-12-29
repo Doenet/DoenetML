@@ -652,8 +652,8 @@ the one the rest of what is written makes. An empty `through` (`through=""`) is 
 a value a line takes, with no diagnostic: the points it lacks come from line.defaults, as for any
 list too short to make a line, so it is the line written with no points. A `slope` or `equation`
 written as a reference that is blank for now (an empty input) is blank until it has a value: the
-line isn't drawn, and once the value is there, the line is drawn from it. A `slope` a reader can
-clear has an info at it, at load (DIAGNOSTICS-2.9).
+line isn't drawn, and once the value is there, the line is drawn from it. A `slope` or an `equation`
+a reader can clear has an info at it, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: an empty slope beside a point, and an empty equation beside two points, are as if not written, with a warning
@@ -710,6 +710,7 @@ expect:
         m: { points: [[null, null], [null, null]] }
     diagnostics:
         - { level: info, marks: 'slope="$ms"' }
+        - { level: info, marks: 'equation="$me"' }
 steps:
     - do: typeMath
       name: ms
@@ -729,11 +730,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "slope=\"$ms\""'
+            - 'no info at "equation=\"$me\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "slope=\"$ms\""'
+            - 'no info at "equation=\"$me\""'
 ```
 
 ### line.degenerate: a line through one point twice is no line, with a warning or an info
@@ -832,6 +835,7 @@ expect:
         - { name: p, shows: "1|0" }
     diagnostics:
         - { level: info, marks: 'through="$A $C"' }
+        - { level: info, marks: '<point name="C">($x,2)</point>' }
 steps:
     - { do: typeMath, name: x, value: "1", expect: { showsOf: [{ name: p, shows: "1|＿" }] } }
     - { do: typeMath, name: x, value: "5", expect: { showsOf: [{ name: p, shows: "1|0" }] } }
@@ -841,12 +845,14 @@ expectedFailures:
         reason: "no info at load where a reader could put both points at one place, and the slope is NaN when they are"
         fails:
             - 'no info at "through=\"$A $C\""'
-            - 'after step 1 (typeMath): p shows'
+            - 'no info at "<point name=\"C\">($x,2)</point>"'
+            - "after step 1 (typeMath): p shows"
     cells:
-        ref: "#4168"
+        ref: "#4168, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$A $C\""'
+            - 'no info at "<point name=\"C\">($x,2)</point>"'
 ```
 
 ```yaml case
@@ -1349,14 +1355,16 @@ sets it after the drag; a line written as an equation takes the equation of the 
 dropped, and an equation written from an input is written back to it. Since the line doesn't turn,
 only the equation's constant changes, never the coefficients of its variables, whether or not they
 could: dragging `<line equation="$a x + $b y = $c"/>` changes `c` alone, and `<line>y=$n</line>`
-changes `n` (INTERACTION-1.2). Where the constant can't take the change, as when `c` is fixed, the
-line stays where it was. A line through points that share a value can turn (INTERACTION-1.4), and so
-can one whose own point is dragged through a reference to it. A point written from a point
-constrained to a grid moves the whole line by where that point lands (point.drag-constrained). A line whose point is a
-symbol, or blank, can't move as a whole, so it doesn't move (INTERACTION-1.4). `fixed`,
-`fixLocation` and `draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3),
-and a reload restores it where the drag left it (SAVING-2.1). The cases of INTERACTION-1.4,
-INHERITANCE-1.2, INHERITANCE-1.3 and REFERENCES-1.4 have lines among them.
+changes `n` (INTERACTION-1.2). An equation written with no constant gains one: `y = 2x` dragged up
+by 1 is `y = 2x + 1`, and so is `y = $a x` with `a` 2, whose `a` doesn't change and which still
+follows `a`. Where the constant can't take the change, as when `c` is fixed, the line stays where it
+was. A line through points that share a value can turn (INTERACTION-1.4), and so can one whose own
+point is dragged through a reference to it. A point written from a point constrained to a grid moves
+the whole line by where that point lands (point.drag-constrained). A line whose point is a symbol,
+or blank, can't move as a whole, so it doesn't move (INTERACTION-1.4). `fixed`, `fixLocation` and
+`draggable="false"` hold it (INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload
+restores it where the drag left it (SAVING-2.1). The cases of INTERACTION-1.4, INHERITANCE-1.2,
+INHERITANCE-1.3 and REFERENCES-1.4 have lines among them.
 
 ```yaml case
 name: dragged whole, and restored after a reload
@@ -1478,6 +1486,9 @@ expect:
         - { ref: $g1.l.slope, value: 2 }
         - { ref: $g3.k.slope, value: 2 }
         - { ref: $g3.k.variables, value: [u, v] }
+    diagnostics:
+        - { level: info, marks: 'equation="$mi"' }
+        - { level: info, marks: '<line name="k" variables="u v">$mu</line>' }
 steps:
     - do: drag
       name: g3.l
@@ -1517,6 +1528,19 @@ steps:
               - { ref: $mi, value: "y = -x + 3" }
               - { ref: $mu, value: "v = 3u - 2" }
               - { ref: $g3.l.slope, value: -1 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "equation=\"$mi\""'
+            - 'no info at "<line name=\"k\" variables=\"u v\">$mu</line>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "equation=\"$mi\""'
+            - 'no info at "<line name=\"k\" variables=\"u v\">$mu</line>"'
 ```
 
 ```yaml case
@@ -1630,4 +1654,33 @@ expectedFailures:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 3 (drag): p shows"
+```
+
+```yaml case
+name: a line written with no constant gains one when it is dragged, and still follows its slope's reference, after a reload too
+doenetML: |
+    <mathInput name="a" prefill="2"/>
+    <graph><line name="l">y = $a x</line><line name="k">y = 2x</line></graph>
+    <p name="p">$a|$l.slope|$l.yIntercept|$k.slope|$k.yIntercept</p>
+expect: { showsOf: [{ name: p, shows: "2|2|0|2|0" }], diagnostics: [{ level: info, marks: '<line name="l">y = $a x</line>' }] }
+steps:
+    - { do: drag, name: l, to: [[0.6, -0.8], [0.8, -0.4]], expect: { showsOf: [{ name: p, shows: "2|2|-2|2|0" }] } }
+    - { do: drag, name: k, to: [[-0.4, 0.2], [-0.2, 0.6]], expect: { showsOf: [{ name: p, shows: "2|2|-2|2|1" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "2|2|-2|2|1" }] } }
+    - { do: typeMath, name: a, value: "3", expect: { showsOf: [{ name: p, shows: "3|3|-2|2|1" }] } }
+expectedFailures:
+    js:
+        ref: "#5240, #3949"
+        reason: "the line written with a reference returns to its place; no info at load"
+        fails:
+            - 'no info at "<line name=\"l\">y = $a x</line>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (reload): p shows"
+            - "after step 4 (typeMath): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<line name=\"l\">y = $a x</line>"'
 ```
