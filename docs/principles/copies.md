@@ -4679,12 +4679,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "1|7|1+1|1+1|1+1|y" }] }
 steps:
     - { do: typeMath, name: child, value: "5", expect: { showsOf: [{ name: p, shows: "4|7|4+1|4+1|4+1|y" }] } }
-expectedFailures:
-    cells:
-        ref: "#4951"
-        reason: "typing 5 into an input bound to $x+1 writes x = 4, but each input bound to it shows the 5 typed, not 4+1, the input written alone too"
-        fails:
-            - 'after step 1 (typeMath): p shows'
 ```
 
 ```yaml case
