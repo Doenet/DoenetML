@@ -147,6 +147,94 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("switches an equilibrium object that is switchable alone, and drags an equilibrium point, an equilibrium line and a cobweb's vertex", async () => {
+        const core = await factory.create({
+            doenetML: `<setup><function name="f">x/2</function></setup><graph>
+<equilibriumPoint name="p" switchable>(1,2)</equilibriumPoint><equilibriumPoint name="p0">(1,3)</equilibriumPoint>
+<equilibriumLine name="l" switchable through="(0,0) (1,2)"/><equilibriumLine name="l0" draggable="false" through="(0,0) (1,2)"/>
+<equilibriumCurve name="c" switchable through="(0,0) (1,2)"/><equilibriumCurve name="c0" through="(0,0) (1,2)"/>
+<cobwebPolyline name="cw" function="$f" numPoints="2" initialPoint="(4,0)"/></graph>
+<p><number name="v" extend="$cw.vertices[2][1]"/></p>`,
+        });
+        const act = async (
+            name: string,
+            actionName: string,
+            args: Record<string, unknown> = {},
+        ) =>
+            core.dispatchAction({
+                componentIdx: await componentIdx(core, name),
+                actionName,
+                args,
+            });
+        const read = async (name: string, property: string) =>
+            (
+                await core.readProperties(await componentIdx(core, name), [
+                    property,
+                ])
+            )[property];
+        for (const [name, action] of [
+            ["p", "switchPoint"],
+            ["l", "switchLine"],
+            ["c", "switchCurve"],
+        ]) {
+            await act(name, action);
+            await act(`${name}0`, action);
+            expect(await read(name, "stable")).toBe(false);
+            expect(await read(`${name}0`, "stable")).toBe(true);
+        }
+        await act("p", "move", { x: 5, y: 6 });
+        expect(await read("p", "coords")).toEqual([5, 6]);
+        const to = { point1coords: [1, 1], point2coords: [2, 3] };
+        await act("l", "moveLine", to);
+        await act("l0", "moveLine", to);
+        expect(await read("l", "points")).toEqual([1, 1, 2, 3]);
+        expect(await read("l0", "points")).toEqual([0, 0, 1, 2]);
+        await act("cw", "movePolyline", { pointCoords: { 1: [7, 7] } });
+        expect(await read("v", "value")).toBe(7);
+        await core.terminate();
+    });
+
+    it("says what refuses a switch or a drag of an equilibrium object, or a cobweb's drag, that is fixed, and nothing of one that isn't switchable", async () => {
+        const core = await factory.create({
+            doenetML: `<setup><function name="f">x/2</function></setup><booleanInput name="b" fixed/><graph>
+<cobwebPolyline name="cw" function="$f" fixed/>
+<equilibriumPoint name="p" switchable fixed>(1,2)</equilibriumPoint><equilibriumPoint name="p0" fixed>(1,3)</equilibriumPoint>
+<equilibriumPoint name="pb" switchable stable="$b">(1,4)</equilibriumPoint><equilibriumPoint name="pl" fixLocation>(1,5)</equilibriumPoint>
+<equilibriumLine name="l" switchable fixed through="(0,0) (1,2)"/><equilibriumCurve name="c" switchable fixed through="(0,0) (1,2)"/></graph>`,
+        });
+        const refused = async (
+            name: string,
+            actionName: string,
+            args: Record<string, unknown> = {},
+        ) =>
+            (
+                await core.dispatchAction({
+                    componentIdx: await componentIdx(core, name),
+                    actionName,
+                    args,
+                })
+            ).refusedChanges.map(
+                ({ stateVariable, reason }) => `${stateVariable} ${reason}`,
+            );
+        const line = { point1coords: [1, 1], point2coords: [2, 3] };
+        expect(await refused("p", "switchPoint")).toEqual(["stable fixed"]);
+        expect(await refused("p0", "switchPoint")).toEqual([]);
+        expect(await refused("pb", "switchPoint")).toEqual(["stable fixed"]);
+        expect(await refused("l", "switchLine")).toEqual(["stable fixed"]);
+        expect(await refused("c", "switchCurve")).toEqual(["stable fixed"]);
+        expect(await refused("p", "move", { x: 5, y: 6 })).toEqual([
+            "coords fixed",
+        ]);
+        expect(await refused("pl", "move", { x: 5, y: 6 })).toEqual([
+            "coords fixLocation",
+        ]);
+        expect(await refused("l", "moveLine", line)).toEqual(["points fixed"]);
+        expect(
+            await refused("cw", "movePolyline", { pointCoords: { 0: [7, 7] } }),
+        ).toEqual(["vertices fixed"]);
+        await core.terminate();
+    });
+
     it("gives a matrix input's boxes as its children, row by row, typed into as its renderer types", async () => {
         const core = await factory.create({
             doenetML: `<matrixInput name="m" numRows="2" numColumns="2"/><math name="v">$m</math>`,

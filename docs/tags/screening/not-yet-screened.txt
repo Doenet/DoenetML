@@ -7,17 +7,8 @@
 baseComponent/arrayFreshness.test.ts
 baseComponent/blockerLedger.test.ts
 baseComponent/lazyStateVariables.test.ts
-chemistry/atom.test.ts
 chemistry/chemistryWordsLocale.test.ts
-chemistry/ion.test.ts
-chemistry/ionicCompound.test.ts
-chemistry/orbitalDiagram.test.ts
 copying/external_references.test.ts
-dynamicalsystem/cobwebpolyline.test.ts
-dynamicalsystem/equilibriumcurve.test.ts
-dynamicalsystem/equilibriumline.test.ts
-dynamicalsystem/equilibriumpoint.test.ts
-dynamicalsystem/odesystem.test.ts
 math/appliedFunctionSymbols.test.ts
 math/mathExpressionsEquality.test.ts
 math/normalizeLatexString.test.ts
