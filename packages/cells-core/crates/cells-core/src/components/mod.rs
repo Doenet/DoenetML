@@ -2207,8 +2207,11 @@ impl ComponentType {
     /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
     /// object, or a button. Its default style is 1, and style 0, the
     /// page's text, which draws no graphics, is read on it as not written.
+    /// A `<legend>` is text: its labels are the page's, style 0, as the
+    /// current core's (CORE-REQUESTS row 256, spec question #5306); its
+    /// swatches are in the styles of what they label.
     pub fn draws_in_style_colors(self) -> bool {
-        self.is_graphical() || self.is_button()
+        (self.is_graphical() && self != ComponentType::Legend) || self.is_button()
     }
 
     /// Whether the type is a button: a reader presses it, and it acts.
