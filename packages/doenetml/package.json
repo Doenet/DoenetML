@@ -93,7 +93,7 @@
     "dependencies": {
         "@doenet/lsp-tools": "*",
         "@doenet/static-assets": "*",
-        "dompurify": "^3.4.11"
+        "dompurify": "^3.5.2"
     },
     "prettier": {
         "tabWidth": 4
