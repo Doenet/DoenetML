@@ -407,8 +407,19 @@ impl View {
             if let Some(node) = self.diagnostics[b.diagnostic].node {
                 self.boxed_elsewhere.insert(node);
             }
-            let at = self.boxes.entry(b.at).or_default();
-            match b.place {
+            // Inside a tag the view draws with no children (an operator
+            // drawn as its value, a matrix as its math): after the
+            // outermost, where it is seen (DIAGNOSTICS-1.2, #5380).
+            let (mut at_comp, mut place) = (b.at, b.place);
+            let mut up = doc.parent(b.at);
+            while let Some(p) = up {
+                if elements::contract(doc.component_type(p)).is_some_and(|k| k.no_children) {
+                    (at_comp, place) = (p, BoxPlace::After);
+                }
+                up = doc.parent(p);
+            }
+            let at = self.boxes.entry(at_comp).or_default();
+            match place {
                 BoxPlace::Instead => at.instead.push(b.diagnostic),
                 BoxPlace::Before => at.before.push(b.diagnostic),
                 BoxPlace::After => at.after.push(b.diagnostic),

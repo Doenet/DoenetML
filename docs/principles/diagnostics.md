@@ -4791,12 +4791,6 @@ expectedFailures:
             - 'after the load: p4 shows'
             - 'after the load: p5 shows'
             - 'after the load: unexpected warning doenet-w0203 at "$i"'
-    cells:
-        ref: "#5380"
-        reason: "no error box after the index and the matrix"
-        fails:
-            - 'after the load: p2 shows'
-            - 'after the load: p3 shows'
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
