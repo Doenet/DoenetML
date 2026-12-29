@@ -3300,10 +3300,11 @@ it), #4671 (the cells core reports a name a branch declares as a `<collect>` wit
 again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
 that collect is a warning, and a reference to it shows nothing), #5138 (the cells core: an index
 after a select in error is a second error), #5354 (the cells core: no warning at a function's
-`variables` that is a reference to a text that isn't a symbol), #5404 (the JavaScript core: a copy of a selection
-that can't be made as written has the error again, and an extend of one has no error box), #5398 (the
-cells core: a selection that reads one in error is an error too). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
-blank does to it).
+`variables` that is a reference to a text that isn't a symbol), #5404 (the JavaScript core: a copy of a
+selection that can't be made as written has the error again, and an extend of one has no error box),
+#5398 (the cells core: a selection that reads one in error is an error too, and the error of a reference
+that names nothing in a selection's parameter is at the parameter or the tag). Open: #2857 (whether a
+tag made with a blank for a reference in error also reports what the blank does to it).
 
 **Cases.**
 
@@ -6419,8 +6420,9 @@ JavaScript core and silent on the cells core), #5104, #5105 (`displayDigits=""` 
 isn't read as not written), #5099, #5100 (nor have `withReplacement=""` and `hide=""`, which the
 cells core reads as true), #5234 (both cores: more values that are errors now are a warning, or
 silent), #5253 (the cells core: an attribute written twice on an unknown tag gives a warning beside
-the tag's error), #5400, #5401 (both cores: an empty number
-parameter of a selection is an error, and the error of one that is no number is at the whole tag),
+the tag's error), #5400, #5401 (both cores: an empty number parameter of a selection is an error, and
+the error of one that is no number is at the whole tag, on the cells core for some), #5226 (the
+JavaScript core: an entry of a selection's `exclude` that is no number is ignored with no error),
 #5292 (the cells core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>`
 without `symbolicEquality` has no warning), #5293 (the cells core: a `type` that names no
 distribution refuses the sampler), #5344 (the cells core: a second `name` on a `<division>` whose
@@ -7365,17 +7367,14 @@ doenetML: |
         <selectFromSequence name="a3" from="1" to="3"/>
         <selectFromSequence name="a4" from="1" to="3"/>
     </setup>
-    <p name="p1"><selectFromSequence from="1" to="$a1*"/></p>
-    <p name="p2"><selectFromSequence from="1" to="($a2"/></p>
-    <p name="p3"><select numToSelect="$a3+"><option>x</option><option>y</option></select></p>
+    <p><selectFromSequence from="1" to="$a1*"/></p>
+    <p><selectFromSequence from="1" to="($a2"/></p>
+    <p><select numToSelect="$a3+"><option>x</option><option>y</option></select></p>
     <p><selectFromSequence from="1" to="4" exclude="$a4+"/></p>
-    <p><selectFromSequence from="1" to="3+"/></p>
+    <p><selectFromSequence from="1" to="3+"/></p><p name="z">A</p>
 variants: [1, 2]
 expect:
-    showsOf:
-        - { name: p1, shows: "⟦⟧" }
-        - { name: p2, shows: "⟦⟧" }
-        - { name: p3, shows: "⟦⟧" }
+    showsOf: [{ name: z, shows: A }]
     diagnostics:
         - { level: error, marks: 'to="$a1*"' }
         - { level: error, marks: 'to="($a2"' }

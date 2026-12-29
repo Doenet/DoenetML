@@ -1456,9 +1456,9 @@ at load (CHOICES-2.5).
 
 **Related.** CHOICES-1.2, CHOICES-2.5.
 
-**Status.** Known violations: #4635 (the JavaScript core: an error where `excludeCombinations` leave out
-over 70% of the combinations, though one remains), #4638 (the cells core refuses a selection that leaves out
-more than 60 values).
+**Status.** Known violations: #4635 (the JavaScript core: an error where `excludeCombinations` leave
+out over 70% of the combinations, though one remains), #4638 (the cells core refuses a selection that
+leaves out more than 60 values).
 
 **Cases.**
 
@@ -1603,9 +1603,9 @@ rounded up ends at `to` exactly.
 selection whose parameters read nothing from the variant, or a `copy` with parameters of its own,
 fails when it is made, in some variants only; false errors), #5296 (the cells core: no error
 for a `<selectRandomNumbers>` that another selection makes impossible), #5393, #5394, #5395 (the cells
-core: a computed count that isn't whole picks nothing, no error for a selection that `coprime`,
-`excludeCombinations` or its options for variants make impossible, and an error on many that can
-always be made).
+core: a computed count that isn't whole picks nothing, except on a `<select>`; no error for a selection
+that `coprime`, `excludeCombinations` or its options for variants make impossible; and an error on many
+that can always be made).
 
 **Cases.**
 
@@ -2580,12 +2580,12 @@ as `selectWeight`, isn't held to this rule. The list of forms may grow.
 
 **Related.** CHOICES-2.1, CHOICES-2.5.
 
-**Status.** Holds. Known violation: #5347 (the cells core: `coprime` or `withReplacement` from another
+**Status.** Known violations: #5347 (the cells core: `coprime` or `withReplacement` from another
 selection is an error), #5402 (both cores: a parameter that reads a constant with `valueOnNaN` or
-`simplify` is an error, and on the JavaScript core one holding a power of a constant beside another
-selection), #5396, #5397, #5403 (the cells core: a letters or math sequence whose range reads a value
-is refused, the error of a form the load can't check is at the whole tag or doesn't name the part, and
-a `<select>` can't copy an option by an index).
+`simplify`, or holds a function of a constant, is an error, and on the JavaScript core one holding a
+power of a constant beside another selection), #5396, #5397, #5403 (the cells core: a letters or math
+sequence whose range reads a value is refused, the error of a form the load can't check is at the whole
+tag or doesn't name the part, and a `<select>` can't copy an option by an index).
 
 **Cases.**
 
