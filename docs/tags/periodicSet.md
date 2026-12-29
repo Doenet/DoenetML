@@ -135,7 +135,8 @@ principle: ANSWERS-1.1
 doenetML: |
     <setup><periodicSet name="right" offsets="0" period="3"/></setup>
     <mathInput list name="o"/>
-    <answer name="a" matchPartial><award><when><list>$o</list> = $right</when></award></answer><answer name="b" matchPartial><award><when><periodicSet offsets="$o" period="3"/> = $right</when></award></answer><p name="c">$a.creditAchieved $b.creditAchieved</p>
+    <answer name="a" matchPartial><award><when><list>$o</list> = $right</when></award></answer><answer name="b" matchPartial><award><when><periodicSet offsets="$o" period="3"/> = $right</when></award></answer><answer name="d"><award><when><list>$o</list> = $right</when></award></answer>
+    <p name="c">$a.creditAchieved $b.creditAchieved</p><p name="e">$d.creditAchieved</p>
 expect: { showsOf: [{ name: c, shows: 0 0 }] }
 steps:
     - { do: typeMath, name: o, value: "0,3,6", expect: {} }
@@ -144,6 +145,7 @@ steps:
     - { do: typeMath, name: o, value: "y,z,w", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0 1 }] } }
     - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
+    - { do: submit, name: d, expect: { showsOf: [{ name: e, shows: "0" }] } }
     - { do: typeMath, name: o, value: "x-x,z,w", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: c, shows: 0 0 }] } }
     - { do: typeMath, name: o, value: "0,y,6", expect: {} }

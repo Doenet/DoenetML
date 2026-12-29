@@ -15,7 +15,8 @@ by `\\` and each unnumbered row marked `\notag`.
 
 **Statement.** An `<md>` draws each `<mrow>` as a line, aligned at the `&` written in each, with no
 numbers. `\amp` written in a row is the same as `&`: the row is aligned there, the LaTeX keeps it as
-written, and the text leaves it out, as it leaves out `&`. `$d.latex` is its LaTeX, and `$d.text`
+written, and the text leaves it out, as it leaves out `&`. A `\\` written in a row starts another line,
+aligned at an `&` of its own. `$d.latex` is its LaTeX, and `$d.text`
 its text, the rows' texts joined by `\\` and a line break, a numbered row's number after it.
 
 ```yaml case
@@ -28,6 +29,14 @@ expect: { shows: "\\notag x & = 1\\\\\\notag y & = 2 {\\notag x & = 1\\\\\\notag
 name: a row aligned with \amp is drawn as one aligned with &, and its text leaves both out
 doenetML: <md name="d"><mrow>q \amp = \sin(x)</mrow><mrow>y &= 2</mrow></md><p>{$d.latex}</p><p>{$d.text}</p>
 expect: { shows: "\\notag q \\amp = \\sin(x)\\\\\\notag y & = 2 {\\notag q \\amp = \\sin(x)\\\\\\notag y & = 2} {q = sin(x)\\\\\ny = 2}" }
+```
+
+```yaml case
+name: a line break written in a row ends it, an & after it aligns the next one, and amp there is letters
+doenetML: |
+    <md name="a"><mrow>x &= y\\&= z</mrow></md><md name="b"><mrow>x = y\\amp</mrow></md>
+    <p name="p">{$a.text}</p><p name="q">{$b.text}</p>
+expect: { showsOf: [{ name: p, shows: "{x = y\\\\\n＿ = z}" }, { name: q, shows: "{x = y\\\\\na m p}" }] }
 ```
 
 ```yaml case

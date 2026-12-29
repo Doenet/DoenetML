@@ -851,8 +851,9 @@ expect:
 name: the determinant and the trace of a matrix are numbers, equal to their value
 doenetML: |
     <p name="p"><number><math format="latex">\det\begin{pmatrix}1&2\\3&4\end{pmatrix}</math></number>|<number><math format="latex">\operatorname{trace}\begin{pmatrix}1&2\\3&4\end{pmatrix}</math></number>|<boolean><math format="latex">\det\begin{pmatrix}5&2\\3&4\end{pmatrix}</math> = 14</boolean>|<boolean><math format="latex">\operatorname{trace}\begin{pmatrix}1&2\\3&4\end{pmatrix}</math> = 5</boolean>|<boolean><math format="latex">\det\begin{pmatrix}5&2\\3&4\end{pmatrix}</math> = 15</boolean>|<number>det(3)</number>|<number>trace(3)</number></p>
-    <function name="f"><math format="latex">\det\begin{pmatrix}x&2\\3&4\end{pmatrix}</math></function><p name="q">$$f(1) $$f(5)</p>
-expect: { showsOf: [{ name: p, shows: "-2|5|true|true|false|3|3" }, { name: q, shows: "-2 14" }] }
+    <function name="f"><math format="latex">\det\begin{pmatrix}x&2\\3&4\end{pmatrix}</math></function><function name="g"><math format="latex">\operatorname{trace}\begin{pmatrix}x&2\\3&4\end{pmatrix}</math></function>
+    <p name="q">$$f(1) $$f(5) $$g(1)</p><p name="r"><boolean><math format="latex">\operatorname{trace}\begin{pmatrix}1&2\\3&4\end{pmatrix}</math> = 6</boolean></p>
+expect: { showsOf: [{ name: p, shows: "-2|5|true|true|false|3|3" }, { name: q, shows: "-2 14 5" }, { name: r, shows: "false" }] }
 ```
 
 ```yaml case

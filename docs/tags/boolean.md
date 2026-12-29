@@ -670,7 +670,6 @@ doenetML: |
     <p name="p97"><boolean>int x^2 dx = int x^3 dx</boolean> <boolean symbolicEquality>int x^2 dx = int x^3 dx</boolean> <boolean symbolicEquality simplifyOnCompare>int x^2 dx = int x^3 dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int x^2 dx = int x^3 dx</boolean></p>
     <p name="p98"><boolean>int_a^b f(x) dx = int_c^d f(x) dx</boolean> <boolean symbolicEquality>int_a^b f(x) dx = int_c^d f(x) dx</boolean> <boolean symbolicEquality simplifyOnCompare>int_a^b f(x) dx = int_c^d f(x) dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_a^b f(x) dx = int_c^d f(x) dx</boolean></p>
     <p name="p99"><boolean>int_a^b x^2 dx = int_a^b x^3 dx</boolean> <boolean symbolicEquality>int_a^b x^2 dx = int_a^b x^3 dx</boolean> <boolean symbolicEquality simplifyOnCompare>int_a^b x^2 dx = int_a^b x^3 dx</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int_a^b x^2 dx = int_a^b x^3 dx</boolean></p>
-    <p name="p108"><boolean><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean></p>
 expect:
     # each line: equal; as written; simplified first; and expanded too
     showsOf:
@@ -696,7 +695,6 @@ expect:
         - { name: p97, shows: "false false false false" }
         - { name: p98, shows: "false false false false" }
         - { name: p99, shows: "false false false false" }
-        - { name: p108, shows: "true false true true" }
 ```
 
 ```yaml case
@@ -927,6 +925,7 @@ doenetML: |
     <p name="p104"><boolean>vec(2x) = 2vec(x)</boolean> <boolean symbolicEquality>vec(2x) = 2vec(x)</boolean> <boolean symbolicEquality simplifyOnCompare>vec(2x) = 2vec(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(2x) = 2vec(x)</boolean></p>
     <p name="p106"><boolean><math>exists x elementof A union B</math> = <math>exists x elementof B union A</math></boolean> <boolean symbolicEquality><math>exists x elementof A union B</math> = <math>exists x elementof B union A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>exists x elementof A union B</math> = <math>exists x elementof B union A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>exists x elementof A union B</math> = <math>exists x elementof B union A</math></boolean></p>
     <p name="p107"><boolean><math format="latex">\exists x \in A \cup B</math> = <math format="latex">\exists x \in B \cup A</math></boolean> <boolean symbolicEquality><math format="latex">\exists x \in A \cup B</math> = <math format="latex">\exists x \in B \cup A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\exists x \in A \cup B</math> = <math format="latex">\exists x \in B \cup A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\exists x \in A \cup B</math> = <math format="latex">\exists x \in B \cup A</math></boolean></p>
+    <p name="p108"><boolean><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>forall x elementof A intersect B</math> = <math>forall x elementof B intersect A</math></boolean></p>
     <p name="p109"><boolean><math format="latex">\forall x \in A \cap B</math> = <math format="latex">\forall x \in B \cap A</math></boolean> <boolean symbolicEquality><math format="latex">\forall x \in A \cap B</math> = <math format="latex">\forall x \in B \cap A</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\forall x \in A \cap B</math> = <math format="latex">\forall x \in B \cap A</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\forall x \in A \cap B</math> = <math format="latex">\forall x \in B \cap A</math></boolean></p>
     <p name="p118"><boolean><math>not a = b</math> = <math>not (a = b)</math></boolean> <boolean symbolicEquality><math>not a = b</math> = <math>not (a = b)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>not a = b</math> = <math>not (a = b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>not a = b</math> = <math>not (a = b)</math></boolean></p>
     <p name="p119"><boolean><math>not a = b</math> = <math>(not a) = b</math></boolean> <boolean symbolicEquality><math>not a = b</math> = <math>(not a) = b</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>not a = b</math> = <math>(not a) = b</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>not a = b</math> = <math>(not a) = b</math></boolean></p>
@@ -942,6 +941,7 @@ expect:
         - { name: p104, shows: "false false false false" }
         - { name: p106, shows: "true false true true" }
         - { name: p107, shows: "true false true true" }
+        - { name: p108, shows: "true false true true" }
         - { name: p109, shows: "true false true true" }
         - { name: p118, shows: "true true true true" }
         - { name: p119, shows: "false false false false" }

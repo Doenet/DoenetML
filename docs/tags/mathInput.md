@@ -223,6 +223,7 @@ steps:
     - { do: typeMath, name: a, value: "x^{^{\\sqrt{\\frac{a}{b}}}}", expect: { showsOf: [{ name: p, shows: "x^{\\sqrt{\\frac{a}{b}}}" }] } }
     - { do: typeMath, name: a, value: "x^{^{^{2}}}", expect: { showsOf: [{ name: p, shows: "x^{2}" }] } }
     - { do: typeMath, name: a, value: "x_{_{_{5}}}", expect: { showsOf: [{ name: p, shows: "x_{5}" }] } }
+    - { do: typeMath, name: a, value: "x^{2}", expect: { showsOf: [{ name: p, shows: "x^{2}" }] } }
     - { do: typeMath, name: a, value: "x^{_{5}}", expect: { showsOf: [{ name: p, shows: "x^{＿_{5}}" }] } }
 ```
 

@@ -772,6 +772,8 @@ steps:
       expect:
           renders: { a: { arc: null }, p: { arc: null }, d: { arc: [0, 30] }, b: { arc: null } }
           references: [{ ref: $p.radians, value: x }]
+    - { do: typeMath, name: mi, value: "", expect: {} }
+    - { do: submit, name: ans, expect: { renders: { a: { arc: null }, p: { arc: null }, d: { arc: [0, 30] }, b: { arc: null } } } }
 expectedFailures:
     js:
         ref: "#3949"
@@ -971,6 +973,32 @@ expectedFailures:
             - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
             - 'no warning at "betweenLines=\"$l1 $l2\""'
             - 'no warning at "through=\"(1,0) (0,0) (-1,1)\""'
+```
+
+```yaml case
+name: three points on an extend of a submitted angle leave its measure, in a copy of the extend that a condition shows too
+principle: REFERENCES-1.5
+doenetML: |
+    <setup><angle name="A">pi/3</angle></setup>
+    <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
+    <graph><angle name="C" extend="$ans.submittedResponse" through="(1,1) (0,0) (-1,1)"/><conditionalContent name="cc" condition="$ans.creditAchieved = 1"><angle name="D" copy="$C"/></conditionalContent></graph>
+expect: { diagnostics: [{ level: warning, marks: 'through="(1,1) (0,0) (-1,1)"' }] }
+steps:
+    - { do: submit, name: ans, expect: { renders: { C: { arc: [45, 105] }, cc.D: { arc: [45, 105] } }, references: [{ ref: $C.radians, value: pi/3 }] } }
+expectedFailures:
+    js:
+        ref: "#5544"
+        reason: "drawn as the points give it, with no warning"
+        fails:
+            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
+            - 'after step 1 (submit): renders C: arc'
+            - 'after step 1 (submit): renders cc.D: arc'
+            - 'after step 1 (submit): $C.radians is'
+    cells:
+        ref: "#5544"
+        reason: "no warning at what isn't used"
+        fails:
+            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""' 
 ```
 
 ### angle.point-not-a-point: a point that isn't one, or isn't numbers, gives no measure

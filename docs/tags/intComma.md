@@ -102,8 +102,8 @@ expect: { shows: "25.236.501|1.000,50|999|007|not a number" }
 ```yaml case
 name: the digits stay 0 to 9 in a language that has its own, and a regional tag groups as its language does
 locale: bn
-doenetML: <p><intComma>25236501</intComma>|<intComma>1000.50</intComma>|<intComma>999</intComma></p>
-expect: { shows: "2,52,36,501|1,000.50|999" }
+doenetML: <p><intComma>25236501</intComma>|<intComma>25236501.35</intComma>|<intComma>1000.50</intComma>|<intComma>999</intComma>|<intComma>007</intComma>|<intComma>not a number</intComma></p>
+expect: { shows: "2,52,36,501|2,52,36,501.35|1,000.50|999|007|not a number" }
 steps:
     - { do: load, doenetML: '<document lang="hi-IN"><p><intComma>1234567</intComma></p></document>', expect: { shows: "12,34,567" } }
 ```

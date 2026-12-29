@@ -6515,17 +6515,20 @@ expectedFailures:
 name: a copy, in the label of a point, of a text or a math that reads the container of the point is a blank, as a reference to it is, with one warning at the text's reference
 principle: VALUES-1.4
 doenetML: |
-    <div name="q">Q<point name="A">(1,2)<label>a <text copy="$t"/></label></point><point name="B">(3,4)<label>b $t</label></point></div><setup><text name="t">$q</text></setup>
-    <div name="r">R<point name="C">(1,2)<label>c <math copy="$m"/></label></point></div><setup><math name="m">$r</math></setup>
+    <div name="q">Q<graph><point name="A">(1,2)<label>a <text copy="$t"/></label></point><point name="B">(3,4)<label>b $t</label></point></graph></div><setup><text name="t">$q</text></setup>
+    <div name="r">R<graph><point name="C">(1,2)<label>c <math copy="$m"/></label></point></graph></div><setup><math name="m">$r</math></setup>
     <p name="end">end</p>
 expect:
     showsOf: [{ name: end, shows: end }]
+    renders: { A: { label: "a ＿" }, B: { label: "b ＿" }, C: { label: "c \\(＿\\)" } }
     diagnostics: [{ level: warning, marks: $q }, { level: warning, marks: $r }]
 expectedFailures:
     js:
         ref: "#5511"
         reason: "the copy is a cycle"
         fails:
+            - 'renders A: label'
+            - 'renders C: label'
             - 'no warning at "$q"'
             - 'no warning at "$r"'
             - 'unexpected error doenet-e0005 at "<text copy=\"$t\"/>"'

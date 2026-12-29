@@ -28,8 +28,7 @@ a case reads the heading with `renders`. The `title`, which agrees on both cores
 PROPERTIES-1.4 states; many check only that a document whose composites read a section's number
 loads with no cycle, which NAMES-1.7 states ("a section's number reads what decides how many
 sections come before it") and only one case checks, the cycle itself. Third, a test that sets the
-host's language (`documentLocale`) needs a format feature, and one that sets the host's initial
-counters (`initializeCounters`) another: a case can set neither.
+host's initial counters (`initializeCounters`) needs a format feature: a case can't set them.
 
 ## [`sectioning.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/sectioning.test.ts)
 
@@ -183,8 +182,7 @@ stated by the `<answer>` spec (`answer.hand-graded`), which has one case of it.
 
 The words a block calls itself, in the host's language or the document's. Most tests read only
 the internal `sectionName`, or the title prefix, which is the heading's words (`section.heading`);
-those that read a heading, a `title` or a `sectionNumber` in the host's language need the format
-feature, and the headings of a `<proof>` and a `<problems>` are those tags' own.
+those that read a heading, a `title` or a `sectionNumber` are sorted by that, and the headings of a `<proof>` and a `<problems>` are those tags' own.
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
@@ -201,7 +199,7 @@ feature, and the headings of a `<proof>` and a `<problems>` are those tags' own.
 | 334 | hands the catalog its number as text | JavaScript internals |  | It calls the core's `composeTitlePrefix` directly and checks the number reaches the translator as text: no document is loaded. | internal |
 | 362 | keeps the section number out of the catalog's hands | tag spec case | `section.heading: the name in a heading is in the document's language, and a title and a number aren't` | A subsection's `sectionNumber` is "1.1" in a page's Spanish, not reformatted as a number. |  |
 | 383 | renders English by default | open: another spec | `<givenAnswer>`, `solution.open: a solution opens and closes, and a reload keeps it open` | The word a solution and a given answer are headed by, "Solution" and "Answer": the solution's is the case's; a given answer has no spec. | internal |
-| 390 | renders the document's words when it declares a language | open: another spec | `<givenAnswer>`, `section.heading: the name in a heading is in the document's language, and a title and a number aren't` | The word a solution and a given answer are headed by, in a page's Spanish. A given answer has no spec. | internal |
+| 390 | renders the document's words when it declares a language | open: another spec | `<givenAnswer>`, `solution.open: the heading is in the document's language` | The word a solution and a given answer are headed by, in a page's Spanish: the solution's is the case's; a given answer has no spec. | internal |
 | 405 | renders English by default | tag spec case | `hint.open: a hint is headed by its title, else Hint` | A hint with no title is titled "Hint", which the case checks as its heading. |  |
 | 412 | renders the document's word when it declares a language | tag spec case | `hint.open: a hint with no title is headed in the document's language, and a title stays as written` | A hint with no title is titled "Pista" in a page's Spanish. |  |
 | 425 | passes an authored title through verbatim, in every language | tag spec case | `hint.open: a hint with no title is headed in the document's language, and a title stays as written`, `hint.open: a hint is headed by its title, else Hint` | A hint's `<title>` is its title in English and in a page's Spanish. |  |

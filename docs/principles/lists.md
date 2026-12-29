@@ -1827,6 +1827,20 @@ expectedFailures:
             - "after step 3 (drag): p shows"
 ```
 
+```yaml case
+name: a polyline through points a repeat makes from a value, and a spreadsheet's cells, follow the value as a drag or an input changes it
+principle: [INTERACTION-1.2, VALUES-1.1]
+doenetML: |
+    <setup><math name="a">1</math><repeatForSequence name="r" from="1" to="3" valueName="i"><point>($i, $a $i)</point></repeatForSequence></setup>
+    <graph><polyline name="pl" vertices="$r"/><point name="A" x="0" y="$a"/></graph>
+    <spreadsheet name="s"><row><cell><number>$a</number></cell><cell><number>$a+1</number></cell></row><row><cell><number>2$a</number></cell></row></spreadsheet><mathInput name="ai" bindValueTo="$a"/>
+    <p name="p">$s.cells[1][1] $s.cells[1][2] $s.cells[2][1]</p>
+expect: { renders: { pl: { vertices: [[1, 1], [2, 2], [3, 3]] } }, showsOf: [{ name: p, shows: 1 2 2 }] }
+steps:
+    - { do: drag, name: A, to: [0, 3], expect: { renders: { pl: { vertices: [[1, 3], [2, 6], [3, 9]] } }, showsOf: [{ name: p, shows: 3 4 6 }] } }
+    - { do: typeMath, name: ai, value: "-2", expect: { renders: { pl: { vertices: [[1, -2], [2, -4], [3, -6]] } }, showsOf: [{ name: p, shows: -2 -1 -4 }] } }
+```
+
 ### LISTS-1.3: one thing or many things
 
 **Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to

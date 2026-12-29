@@ -58,6 +58,14 @@ steps:
     - { do: close, name: sol, expect: { shows: "[false]", renders: { sol: { open: false } } } }
 ```
 
+```yaml case
+name: the heading is in the document's language
+principle: document.language
+locale: es
+doenetML: <solution name="sol"><p>s</p></solution>
+expect: { renders: { sol: { heading: Solución } } }
+```
+
 ### solution.display-mode: the host's display mode opens every solution, or draws none
 
 **Statement.** How a host lets a reader open a solution is the host's `solutionDisplayMode`

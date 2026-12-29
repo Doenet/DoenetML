@@ -23,6 +23,6 @@ which the case checks.
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 28 | awards nothing for offsets that are not constants | tag spec case | `periodicSet.value: numbers that aren't numbers, or aren't real, earn nothing, and those before them their part` | Numbers of the set earn credit, letters nothing, one that would cancel (`x-x`) too. | internal |
+| 28 | awards nothing for offsets that are not constants | tag spec case | `periodicSet.value: numbers that aren't numbers, or aren't real, earn nothing, and those before them their part` | Numbers of the set earn credit, letters nothing, one that would cancel (`x-x`) too. Letters earn nothing without `matchPartial` either. | internal |
 | 50 | declines a covering piece whose offset has no real value | tag spec case | `periodicSet.value: numbers that aren't numbers, or aren't real, earn nothing, and those before them their part` | A set whose offset is the root of -4 earns nothing. | internal |
 | 73 | still credits the constant prefix of a partly symbolic answer | tag spec case | `periodicSet.value: numbers that aren't numbers, or aren't real, earn nothing, and those before them their part` | A letter after a number of the set leaves the credit of the number. | internal |

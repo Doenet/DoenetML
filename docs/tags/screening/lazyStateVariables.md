@@ -17,13 +17,13 @@ whatever it is sorted as, and `internal` for a test that reads private state
 tags don't follow its category here.
 
 The JavaScript core works out what a value depends on only when the value is first read. The first test
-checks that; the others that a reader sees no difference, which holds of both cores.
+checks that, and a value it reads; the others that a reader sees no difference, which holds of both cores.
 
 ## [`lazyStateVariables.test.ts`](../../../packages/doenetml-worker-javascript/src/test/baseComponent/lazyStateVariables.test.ts)
 
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 15 | undemanded state variables have no dependency structures until first read | JavaScript internals |  | No dependencies are recorded for a value until it is read. | internal |
+| 15 | undemanded state variables have no dependency structures until first read | tag spec case | `function.extrema: extrema in order, their locations and their values`, `function.extrema: the extrema of a formula and of a function through points` | The number of maxima of a function given two. That no dependencies are recorded for a value until it is read is the core's own. | internal |
 | 62 | inverse-setting a never-read variable of a never-rendered component works | principle case | `SAVING-2.1: a number in a setup takes what an updateValue writes, read by nothing or in a paragraph, and a reload keeps it` | The case's `n`. |  |
 | 81 | saved state restores into variables of a never-rendered component | principle case | `SAVING-2.1: a number in a setup takes what an updateValue writes, read by nothing or in a paragraph, and a reload keeps it` | The case's `m`. |  |
 | 123 | array entry of a never-rendered shadow list materializes on demand | principle case | `LISTS-1.2: an index into an extend of a list, both in a setup, is its entry` | The same document, with `<list>` for the deprecated `<mathList>`. |  |
