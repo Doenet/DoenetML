@@ -391,7 +391,7 @@ describe("Spec-file cases", () => {
         }
     });
 
-    it("takes a drag's part as a vector's part or a vertex's number, from 1", () => {
+    it("takes a drag's part as a vector's part, a vertex's number, from 1, or a curve's control", () => {
         const drag = (part: unknown, step: string = "drag") =>
             caseProblems({
                 name: "x",
@@ -399,12 +399,23 @@ describe("Spec-file cases", () => {
                 expect: {},
                 steps: [{ do: step, name: "v", to: [1, 2], part, expect: {} }],
             });
-        for (const part of ["head", "tail", "whole", 1, 2, 7]) {
+        for (const part of ["head", "tail", "whole", 1, 2, 7, [1, 1], [3, 2]]) {
             expect(drag(part)).eqls([]);
         }
-        for (const part of [0, -1, 1.5, "2", "vertex", [1]]) {
+        for (const part of [
+            0,
+            -1,
+            1.5,
+            "2",
+            "vertex",
+            [1],
+            [0, 1],
+            [1, 0],
+            [1, 3],
+            [1, 2, 1],
+        ]) {
             expect(drag(part)).eqls([
-                "step 1: part is not one of head, tail, whole or a vertex's number, from 1",
+                "step 1: part is not one of head, tail, whole, a vertex's number, from 1, or a curve's control, [point, 1 or 2]",
             ]);
         }
         expect(drag(2, "click")).eqls(["step 1: only a drag has a part"]);
@@ -985,6 +996,14 @@ describe("Spec-file cases", () => {
             "expect: renders f: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)",
             "expect: renders f: passesThrough is not a list of points [x, y] (y null where it isn't drawn)",
         ]);
+        expect(
+            problems({ c: { handles: ["next", "both", "none", "previous"] } }),
+        ).eqls([]);
+        for (const handles of ["both", ["next", "all"]]) {
+            expect(problems({ c: { handles } })).eqls([
+                "expect: renders c: handles is not a list of none, previous, next, both, one per point the curve goes through",
+            ]);
+        }
         expect(
             problems({
                 t: { expanded: true, width: "50%", height: "120.5px" },

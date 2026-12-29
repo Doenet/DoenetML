@@ -1657,6 +1657,15 @@ describe("elementInGraph", () => {
     });
 });
 
+/** The height at `x` of a curve described by its heights, a function's. */
+function heightAt(
+    { passesThrough }: ReturnType<typeof describeCurve>,
+    x: number,
+) {
+    if (typeof passesThrough !== "function") throw Error("it has no heights");
+    return passesThrough(x);
+}
+
 describe("describeCurve", () => {
     const style2 = {
         lineColor: "#D4042D",
@@ -1745,9 +1754,9 @@ describe("describeCurve", () => {
             fDefinitions: [interpolated],
             parMax: 5,
         });
-        expect(line.passesThrough(3)).toBe(4);
-        expect(line.passesThrough(3.5)).toBe(4.5);
-        expect(line.passesThrough(6)).toBe(null);
+        expect(heightAt(line, 3)).toBe(4);
+        expect(heightAt(line, 3.5)).toBe(4.5);
+        expect(heightAt(line, 6)).toBe(null);
         // A piecewise function: that line on (3, 4), 1 at 4 and past it.
         const pieces = describeCurve({
             ...jsProps,
@@ -1778,9 +1787,9 @@ describe("describeCurve", () => {
             ],
             parMax: 5,
         });
-        expect(pieces.passesThrough(3.5)).toBe(4.5);
-        expect(pieces.passesThrough(4)).toBe(1);
-        expect(pieces.passesThrough(2)).toBe(null);
+        expect(heightAt(pieces, 3.5)).toBe(4.5);
+        expect(heightAt(pieces, 4)).toBe(1);
+        expect(heightAt(pieces, 2)).toBe(null);
         // One made of points at one x is no number anywhere.
         expect(
             describeCurve({
@@ -1802,9 +1811,9 @@ describe("describeCurve", () => {
                 },
             ],
         });
-        expect(open.passesThrough(0)).toBe(null);
-        expect(open.passesThrough(1)).toBe(2);
-        expect(open.passesThrough(2)).toBe(5);
+        expect(heightAt(open, 0)).toBe(null);
+        expect(heightAt(open, 1)).toBe(2);
+        expect(heightAt(open, 2)).toBe(5);
         // A definition of another kind can't be read, nor one no function
         // can be made from.
         expect(
@@ -1903,7 +1912,7 @@ describe("describeCurve", () => {
             parMax: 1,
         });
         expect(drawn.extent).toBe(undefined);
-        expect(drawn.passesThrough(0.5)).toBe(undefined);
+        expect(heightAt(drawn, 0.5)).toBe(undefined);
     });
 
     it("reads no height next to a sample that isn't a number, and none of a cells core's empty curve", () => {
@@ -1917,11 +1926,11 @@ describe("describeCurve", () => {
             },
             {},
         );
-        expect(drawn.passesThrough(0.5)).toBe(null);
-        expect(drawn.passesThrough(2)).toBe(2);
+        expect(heightAt(drawn, 0.5)).toBe(null);
+        expect(heightAt(drawn, 2)).toBe(2);
         const empty = describeCurve({ numericalVertices: [] }, {});
         expect(empty.extent).toBe(undefined);
-        expect(empty.passesThrough(0)).toBe(null);
+        expect(heightAt(empty, 0)).toBe(null);
     });
 
     it("compares the points a curve passes through within a tolerance", () => {
@@ -1967,6 +1976,188 @@ describe("describeCurve", () => {
             "extent is not sent, expected [0,2]",
             "passesThrough: its height at x = 0.5 can't be read from what is sent",
         ]);
+    });
+
+    // The unit circle, as each core sends it: a parametrized curve.
+    const formula = (f: unknown) => ({
+        functionType: "formula",
+        formula: f,
+        variables: ["t"],
+        numInputs: 1,
+    });
+    const jsCircle = {
+        curveType: "parameterization",
+        fDefinitions: [
+            formula(["apply", "cos", "t"]),
+            formula(["apply", "sin", "t"]),
+        ],
+        parMin: 0,
+        parMax: 7,
+    };
+    const cellsCircle = {
+        curveType: "parameterization",
+        numericalVertices: Array.from({ length: 201 }, (_, i) => [
+            Math.cos(i / 30),
+            Math.sin(i / 30),
+        ]),
+    };
+
+    it("compares the points of a parametrized curve in any direction, from either core's props", () => {
+        for (const props of [jsCircle, cellsCircle]) {
+            const drawn = describeCurve(props, { xMin: -10, xMax: 10 });
+            expect(drawn.extent).toBe(undefined);
+            expect(
+                rendersDifferences(
+                    {
+                        passesThrough: [
+                            [1, 0],
+                            [-1, 0],
+                            [0, 1],
+                            [0, -1],
+                            [0.6, 0.8],
+                            [0.6, -0.8],
+                            [1.1, null],
+                        ],
+                    },
+                    drawn,
+                ),
+            ).toEqual([]);
+            const wrong = rendersDifferences(
+                {
+                    passesThrough: [
+                        [2, 0],
+                        [0.5, null],
+                    ],
+                },
+                drawn,
+            );
+            expect(wrong[0]).toMatch(
+                /^passesThrough: it isn't drawn at \(2, 0\), only as near as \((1|0\.9999\d*), /,
+            );
+            expect(wrong[1]).toMatch(
+                /^passesThrough: it is drawn at \(0\.5, 0\.86\d*\), expected none at x = 0\.5$/,
+            );
+        }
+    });
+
+    it("reads a flipped function's curve by its points, from either core's props", () => {
+        // x = y^2 + 1 for y from 0 to 2.
+        for (const props of [
+            { ...jsProps, flipFunction: true },
+            {
+                ...cellsProps,
+                curveType: "function",
+                flipFunction: true,
+                numericalVertices: samples.map(([x, y]) => [y, x]),
+            },
+        ]) {
+            expect(
+                rendersDifferences(
+                    {
+                        passesThrough: [
+                            [1, 0],
+                            [2, 1],
+                            [5, 2],
+                            [0, null],
+                            [6, null],
+                        ],
+                    },
+                    describeCurve(props, { xMin: -10, xMax: 10 }),
+                ),
+            ).toEqual([]);
+        }
+    });
+
+    it("breaks a path where a coordinate isn't a number, and finds nothing drawn of one with none", () => {
+        const drawn = describeCurve({
+            curveType: "bezier",
+            numericalVertices: [
+                [0, 0],
+                [1, 1],
+                [null, 2],
+                [3, 3],
+                [4, 4],
+            ],
+        });
+        expect(
+            rendersDifferences(
+                {
+                    passesThrough: [
+                        [0.5, 0.5],
+                        [2, null],
+                        [3.5, 3.5],
+                    ],
+                },
+                drawn,
+            ),
+        ).toEqual([]);
+        for (const props of [
+            { curveType: "bezier", numericalVertices: [] },
+            { ...jsCircle, parMin: 3, parMax: 2 },
+        ]) {
+            expect(
+                rendersDifferences(
+                    {
+                        passesThrough: [
+                            [0, null],
+                            [1, 1],
+                        ],
+                    },
+                    describeCurve(props),
+                ),
+            ).toEqual([
+                "passesThrough: nothing of it is drawn, expected (1, 1)",
+            ]);
+        }
+    });
+
+    it("reads which controls of a spline have a handle", () => {
+        const spline = {
+            curveType: "bezier",
+            vectorControlDirections: [
+                "symmetric",
+                "previous",
+                "next",
+                "both",
+                "none",
+                "both",
+            ],
+            parMin: 0,
+            parMax: 5,
+        };
+        const handles = (props: Record<string, any>) =>
+            describeCurve({ ...spline, ...props }).handles;
+        expect(handles({})).toEqual([
+            "next",
+            "previous",
+            "next",
+            "both",
+            "none",
+            "previous",
+        ]);
+        // Extrapolated at each end.
+        expect(handles({ parMin: -5, parMax: 10 })).toEqual([
+            "both",
+            "previous",
+            "next",
+            "both",
+            "none",
+            "both",
+        ]);
+        expect(
+            handles({
+                hiddenControls: [true, false, false, true, false, false],
+            }),
+        ).toEqual(["none", "previous", "next", "none", "none", "previous"]);
+        for (const held of [
+            { draggable: false },
+            { fixed: true },
+            { fixLocation: true },
+            { movable: false },
+        ]) {
+            expect(handles(held)).toEqual(Array(6).fill("none"));
+        }
+        expect(describeCurve(jsProps).handles).toBe(undefined);
     });
 
     it("describes the cells core's sampled polyline as a curve, with its graph's bounds", () => {

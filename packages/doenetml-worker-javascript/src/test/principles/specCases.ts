@@ -43,6 +43,7 @@ import {
     BOOLEAN_LIST_FIELDS,
     CHECK_WORK_FIELDS,
     COORDINATE_FIELDS,
+    CURVE_HANDLES,
     LEGEND_ENTRY_FIELDS,
     LEGEND_STYLE_FIELDS,
     POINT_LIST_FIELDS,
@@ -166,8 +167,12 @@ export type Step = (
            * a polygon (a triangle, a rectangle, a regular polygon), a
            * polyline or a line segment, a number, from 1: that vertex or
            * endpoint alone, to `to`, `[x, y]`; without one, the whole
-           * shape. */
-          part?: DragPart | number;
+           * shape. For a curve through points, always needed: a number is
+           * the point of that number it goes through, dragged to `to`, and
+           * a pair, `[2, 1]`, is a control of that point, on the side toward
+           * the previous point (1) or the next (2), whose handle is dragged
+           * until its control vector is `to`. */
+          part?: DragPart | number | [number, number];
           /** For a point, the places one drag passes through, in order,
            * before it is let go at `to`: `[[x1, y1], [x2, y2], …]`. */
           path?: number[][];
@@ -501,10 +506,17 @@ export function caseProblems(c: any): string[] {
                 problems.push(`step ${i + 1}: only a drag has a part`);
             } else if (
                 !(DRAG_PARTS as readonly unknown[]).includes(step.part) &&
-                !(Number.isInteger(step.part) && step.part >= 1)
+                !(Number.isInteger(step.part) && step.part >= 1) &&
+                !(
+                    Array.isArray(step.part) &&
+                    step.part.length === 2 &&
+                    Number.isInteger(step.part[0]) &&
+                    step.part[0] >= 1 &&
+                    (step.part[1] === 1 || step.part[1] === 2)
+                )
             ) {
                 problems.push(
-                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")} or a vertex's number, from 1`,
+                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")}, a vertex's number, from 1, or a curve's control, [point, 1 or 2]`,
                 );
             }
         }
@@ -1067,6 +1079,18 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: passesThrough is not a list of points [x, y] (y null where it isn't drawn)`,
+                );
+            } else if (
+                field === "handles" &&
+                !(
+                    Array.isArray(value) &&
+                    value.every((h) =>
+                        (CURVE_HANDLES as readonly unknown[]).includes(h),
+                    )
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: handles is not a list of ${CURVE_HANDLES.join(", ")}, one per point the curve goes through`,
                 );
             } else if (
                 field === "radius" &&
