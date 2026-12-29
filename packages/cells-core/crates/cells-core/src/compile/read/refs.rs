@@ -3548,7 +3548,11 @@ impl<'a> SourceReader<'a> {
         if !children.is_empty() {
             return children.iter().all(|c| match c {
                 Child::Text(_) => true,
-                Child::Elem(k) => self.plain_operand(t, *k, 0) || self.typed_list_known(t, *k),
+                Child::Elem(k) => {
+                    self.plain_operand(t, *k, 0)
+                        || self.typed_list_known(t, *k)
+                        || self.repeat_operand(t, *k)
+                }
                 Child::Macro(_) => false,
             });
         }
@@ -3568,6 +3572,26 @@ impl<'a> SourceReader<'a> {
             }
         }
         any
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations
+    /// each hold components that hide by their own `hide` alone
+    /// ([`Self::plain_operand`]), each one operand hidden also where the
+    /// repeat is, as an ordered list reads them (`path_hides`, #4178).
+    fn repeat_operand(&self, t: TemplateId, k: ElemId) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        let Body::Repeat { template } = el.body else {
+            return false;
+        };
+        let kids = &self.outlined(template).children;
+        !el.cloned
+            && el.extend.is_none()
+            && kids.iter().any(|c| matches!(c, Child::Elem(_)))
+            && kids.iter().all(|c| match c {
+                Child::Elem(x) => self.plain_operand(template, *x, 0),
+                Child::Text(s) => self.dast.strings.get(*s).trim().is_empty(),
+                Child::Macro(_) => false,
+            })
     }
 
     /// Whether element `k` of template `t` hides by its own `hide` alone,

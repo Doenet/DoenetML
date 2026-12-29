@@ -13388,13 +13388,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect in a list"
+        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a group holding a list are refused: the sort doesn't read its entries' own hides, as are those of an entry of a collect in a list"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch3.text is'
             - 'after the load: $ch14.text is'
-            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
             - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
@@ -13435,12 +13433,10 @@ expect:
         - { ref: $ch12.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178, #4502"
-        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
+        ref: "ADR 0037, ADR 0085"
+        reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hide"'
-            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hidden"'
 ```
 
 ```yaml case

@@ -102,7 +102,7 @@ DIAGNOSTICS-1.2 (see the spec-conflict cluster, later), not a build gap.
 (`plan_extend_prop`). **Estimate:** L for all of it. Split along the three groups
 above to route it in parts.
 
-## 2. A property or name after an index, or a path three deep (4 markers)
+## 2. A property or name after an index, or a path three deep (3 markers)
 
 **Owner:** C8.
 
@@ -134,7 +134,6 @@ step one level down. So is the case where the target is the source of an
 - `principles/copies.md#where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload` (#4378) — needs made rows with state: a sorted row has no essential key, so a dragged anchor has nowhere to live (`build/expand/rows.rs` `rows_of`) and saving it touches the saved state
 - `principles/lists.md#a property after an index into a list operator's results is the result's, and after the operator its own` (#4176, #4378, #3822)
 - `principles/lists.md#hidden content between an entry and its list hides the entry there and in a reference to the list, while a reference to the entry shows it` (#2982, #4178, #4278, #4502)
-- `principles/lists.md#in a shuffle, a hidden repeat around an item hides it, while a reference to the item shows it` (#4178, #4502)
 
 **Touches:** `compile/read/refs.rs` (`walk_ref`, `walk_ref_upto`, `point_part`, the
 `walk_entry_*` family), and the matching `build/expand/resolve.rs` (`resolve_one`).
