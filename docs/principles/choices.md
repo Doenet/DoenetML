@@ -586,7 +586,7 @@ doenetML: |
     <p><selectRandomNumbers type="binomial" numTrials="$m" probability="0.5" numToSelect="2"/></p>
     <p><selectRandomNumbers type="logNormal" logMean="$m" logStandardDeviation="$sd" numToSelect="2"/></p>
 expect:
-    shows: "[10] [0.5] ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧"
+    shows: "[10] [0.5] ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧⟦e0070⟧⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧⟦e0070⟧"
     diagnostics:
         - { level: error, marks: mean="$m", code: doenet-e0070 }
         - { level: error, marks: standardDeviation="$sd", code: doenet-e0070 }
@@ -601,11 +601,17 @@ expect:
 expectedFailures:
     js:
         ref: "#3919"
-        reason: "only the first parameter that reads an input is an error"
+        reason: "only the first parameter that reads an input is an error, with the one box"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "standardDeviations=\"0 $m\""'
             - 'after the load: no error at "weights=\"1 $m\""'
             - 'after the load: no error at "logStandardDeviation=\"$sd\""'
+    cells:
+        ref: "#3075"
+        reason: "one error box for the errors of a selection that isn't made, however many they are"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -645,7 +651,7 @@ doenetML: |
     <p>a<selectFromSequence withReplacement length="$m" numToSelect="$n"/>b</p>
     <p>c<selectPrimeNumbers to="$m" numToSelect="$n"/>d</p>
 expect:
-    shows: "[2] [3] a⟦e0070⟧b c⟦e0070⟧d"
+    shows: "[2] [3] a⟦e0070⟧⟦e0070⟧b c⟦e0070⟧⟦e0070⟧d"
     diagnostics:
         - { level: error, marks: length="$m", code: doenet-e0070 }
         - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
@@ -654,9 +660,15 @@ expect:
 expectedFailures:
     js:
         ref: "#3919"
-        reason: "an error at length and at to, none at numToSelect"
+        reason: "an error at length and at to, none at numToSelect, so one box for each selection"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "numToSelect=\"$n\""'
+    cells:
+        ref: "#3075"
+        reason: "one error box for the two errors of a selection that isn't made"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

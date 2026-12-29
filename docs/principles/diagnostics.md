@@ -653,8 +653,9 @@ does when the tag still works.
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an
-error in a hidden component or a case not shown. #5073 (the JavaScript core shows the text inside an
-unknown tag after its box).
+error in a hidden component or a case not shown. A tag that isn't made, with several errors, shows one
+box (also the cells core, #3075). #5073 (the JavaScript core shows the text inside an unknown tag
+after its box).
 
 **Cases.**
 
@@ -5114,7 +5115,8 @@ expectedFailures:
 reference, decided at load, bare or on a tag. That covers a name with no referent (a typo), an
 ambiguous name, a property the component doesn't have, a literal index below 1 or past an end the
 DoenetML fixes (a coordinate past the dimension of a point written in two, `$P.z`, `$P[3]` or
-`$P.xs[3]`, INTERACTION-1.6), an index into a group of several, a name or property after a collection, and a
+`$P.xs[3]`, INTERACTION-1.6; a list that is always empty has a fixed length, so any index into it is
+past its end), an index into a group of several, a name or property after a collection, and a
 name or index whose meaning depends on the branch shown (CHOICES-1.5). A tag made from such a
 reference is made without it: a tag of one component shows `＿`, then the error box; a `<group>`
 or `<list>` holds nothing, so only its error box shows, and a list's `numItems` is 0. A reference
@@ -5167,7 +5169,8 @@ after it, and a `<list>` made from `$nothing` has `numItems` `＿`, not 0. #3075
 change is a silent `＿`, with no info. #5057 (the cells core: `$vc.hide` and `$vc.hidden` of a
 `<variantControl>` show `false`, with no error), #5295 (the cells core: a collect whose `from` only
 one option holds is an error), #5378 (the cells core: an index into a math made from a text or a
-coordinate that is one number is a silent `＿`).
+coordinate that is one number is a silent `＿`). On the cells core an index into the categories of a
+tally that is always empty is a silent `＿`.
 
 **Cases.**
 
@@ -5294,6 +5297,32 @@ expectedFailures:
         reason: "a literal index past a fixed end is a silent `＿`"
         fails:
             - 'after the load: no error at "$l[5]"'
+```
+
+```yaml case
+name: a list that is always empty has a fixed length, so an index into it, or into the categories of a tally of it, is an error
+doenetML: |
+    <setup><list name="l" type="math"/><tally name="t">$l</tally></setup><p name="p">$l[1]</p><p name="q">$t.categories[1]</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: "$l[1]" }
+        - { level: error, marks: "$t.categories[1]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a literal index past a fixed end is a silent `＿`"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "$l[1]"'
+            - 'after the load: no error at "$t.categories[1]"'
+    cells:
+        ref: "#3075"
+        reason: "an index into the categories of an always empty tally is a silent `＿`"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$t.categories[1]"'
 ```
 
 ```yaml case
