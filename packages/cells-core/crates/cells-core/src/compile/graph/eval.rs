@@ -1474,6 +1474,64 @@ fn check_sequence(
             ));
         }
     }
+    // A gaussian's parameters another selection gives: one value that
+    // describes no distribution is an error at its attribute in every
+    // variant, as a literal one is, boxing nothing (DIAGNOSTICS-2.6,
+    // #5296).
+    let literal = |i: usize| match args.get(i) {
+        Some(Arg::Own(p)) => matches!(
+            tpl.plan(e).props.get(p.index()),
+            Some(Source::Leaf(Leaf::Given(..) | Leaf::Const(_)))
+        ),
+        _ => false,
+    };
+    if let VecOp::Draws {
+        dist: Dist::Gaussian,
+        ..
+    } = op
+        && !(literal(1) && literal(2))
+    {
+        let (mean, sd) = (k.range(ports[1]), k.range(ports[2]));
+        // Only where the load knows every value it can take: a bounded
+        // span, some value of which describes nothing.
+        let mean_fails = matches!(mean, Range::Span(lo, hi) if lo == hi && !lo.is_finite());
+        let sd_fails =
+            matches!(sd, Range::Span(lo, hi) if lo.is_finite() && hi.is_finite() && lo < 0.0);
+        let spread = if !node.is_none() && c.dast.attr_peek(node, "variance").is_some() {
+            "variance"
+        } else {
+            "standardDeviation"
+        };
+        let at = if mean_fails {
+            Some("mean")
+        } else if sd_fails {
+            Some(spread)
+        } else {
+            None
+        };
+        if let Some(at) = at {
+            let written = |name: &str, otherwise: &str| {
+                Some(attr_text(c, node, name))
+                    .filter(|t| !t.trim().is_empty())
+                    .unwrap_or_else(|| otherwise.to_string())
+            };
+            let (m, d) = (written("mean", "0"), written(spread, "1"));
+            let writes = !node.is_none() && c.dast.attr_peek(node, at).is_some();
+            // What it draws is already a blank then: an error boxing
+            // nothing, as a literal's is.
+            let error = Error::UnusableParameters {
+                code: "doenet-w0126",
+                attr: writes.then(|| at.to_string()),
+                message: format!(
+                    "Invalid mean ({m}) or standardDeviation ({d}) for a gaussian random variable. The mean must be a finite number, and the standardDeviation (or the variance it is derived from) must be finite and non-negative. No numbers can be sampled."
+                ),
+                args: vec![("mean", m), ("standardDeviation", d)],
+            };
+            if !node.is_none() {
+                k.warnings.push(Diagnostic::error(Some(node), &error));
+            }
+        }
+    }
     if need == 0.0 {
         return Ok(());
     }

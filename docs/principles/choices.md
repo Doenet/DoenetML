@@ -1707,13 +1707,6 @@ expectedFailures:
             - 'after step 2 (reload): p shows'
             - 'no error at "standardDeviation=\"$sd\""'
             - 'unexpected error doenet-w0126 at "<selectRandomNumbers type=\"gaussian\" standardDeviation=\"$sd\"/>"'
-    cells:
-        ref: "#5296"
-        reason: "no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 2 (reload): p shows'
-            - 'no error at "standardDeviation=\"$sd\""'
 ```
 
 ```yaml case
