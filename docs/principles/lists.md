@@ -3094,11 +3094,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no error at "$c.Q" quoting ["$c.Q","$c[1].Q"]'
             - 'after the load: unexpected warning doenet-w0200 at "$c.Q"'
-    cells:
-        ref: "#4716"
-        reason: "a collect of groups is refused"
-        fails:
-            - 'after the load: unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -4615,11 +4610,6 @@ expectedFailures:
             - 'after step 9 (load): p shows'
             - 'after step 9 (load): no error at "$g[$i]"'
             - 'after step 9 (load): unexpected warning doenet-w0188 at "$g[$i]"'
-    cells:
-        ref: "#4716, #4714"
-        reason: "a collect of groups is refused"
-        fails:
-            - 'after step 3 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -4772,10 +4762,9 @@ expectedFailures:
             - 'after step 9 (load): unexpected warning doenet-w0181 at "$h[5]"'
     cells:
         ref: "#3853"
-        reason: "a collect of groups is refused"
+        reason: "an index after an entry of a collect is refused"
         fails:
             - "after step 4 (load): p shows"
-            - 'after step 4 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
 ```
