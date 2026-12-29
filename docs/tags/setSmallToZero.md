@@ -14,9 +14,10 @@ a value follows it (ATTRIBUTES-1.2).
 
 **Statement.** Each number in its math whose size is below `threshold` (`10^(-14)` by default) is
 made `0`, a negative one too; a number at the threshold or above is kept, so
-`<setSmallToZero>10^(-14)</setSmallToZero>` is `10^(-14)` and `10^(-15)` is `0`. In a tuple each
-entry is treated alike, and a `<number>` inside is treated as its value. Its value follows its
-content, and `threshold` is as written.
+`<setSmallToZero>10^(-14)</setSmallToZero>` is `10^(-14)` and `10^(-15)` is `0`. A term that becomes 0 is dropped from its sum:
+`0.05 x + 0.2` with `threshold="0.1"` is `0.2`. In a tuple each entry is treated alike, and a `<number>` inside is treated as its value. Its value
+follows its content, and `threshold` is as written. An input bound to one writes what is typed to its
+content, and shows it with its small numbers made `0` (INTERACTION-2.3).
 
 ```yaml case
 name: below the threshold is 0, at it is kept
@@ -37,6 +38,38 @@ steps:
       name: mi
       value: "0.5"
       expect: { shows: "[0.5] 0.5" }
+```
+
+```yaml case
+name: a term that becomes 0 is dropped
+doenetML: |
+    <p><setSmallToZero threshold="0.1">0.05 x + 0.2</setSmallToZero>; <setSmallToZero>x + 10^(-20) y + 3</setSmallToZero></p>
+expect: { shows: "0.2; x + 3" }
+expectedFailures:
+    cells:
+        ref: "#5248"
+        reason: "the term stays, as 0 x"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an input bound to a setSmallToZero writes to what it is written from
+principle: INTERACTION-2.3
+doenetML: |
+    <math name="m">5</math><setSmallToZero name="s" threshold="0.01">$m</setSmallToZero><mathInput name="mi" bindValueTo="$s"/><p name="p">$m $s</p>
+expect: { showsOf: [{ name: p, shows: "5 5" }] }
+steps:
+    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "7 7" }] } }
+    - { do: typeMath, name: mi, value: "0.002", expect: { showsOf: [{ name: p, shows: "0.002 0" }, { name: mi, shows: "[0]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "0.002 0" }, { name: mi, shows: "[0]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5248"
+        reason: "an entry below the threshold writes 0"
+        fails:
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (reload): p shows"
 ```
 
 ### setSmallToZero.blank: with no content, or of a blank, it is a blank
@@ -72,14 +105,3 @@ expectedFailures:
             - 'after the load: unexpected error cells-arity-mismatch at "<setSmallToZero>$l</setSmallToZero>"'
             - 'after the load: unexpected error cells-unsupported at "<setSmallToZero><list>0.000000000000001 3</list></setSmallToZero>"'
 ```
-
-## Open items
-
-- **A term that becomes 0**: not stated. `<setSmallToZero threshold="0.1">0.05 x + 0.2</setSmallToZero>`
-  is `0.2` on the JavaScript core, the zero term dropped, and `0 x + 0.2` on the cells core. Each
-  core does the same in any expression: `x + 10^(-20) y + 3` is `x + 3` on the JavaScript core and
-  `x + 0 y + 3` on the cells core.
-- **Writing back**: not stated. An input bound to a setSmallToZero, typed `0.002` with threshold
-  `0.01`, writes `0.002` to its source on the JavaScript core, so the setSmallToZero and the input
-  show `0`; the cells core refuses the change. Applied twice it gives what it gave once, as the
-  operators of INTERACTION-2.3 do, but that principle doesn't name it.

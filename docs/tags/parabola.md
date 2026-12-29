@@ -23,8 +23,11 @@ differently among a graph's kinds (Open items), so the cases read its values, no
 no point (nothing written, or `through=""`) it is `y = x²`. Through one point, that point is its
 vertex and `a` is 1. Through two points, `a` is 1 and the parabola passes through both. Through
 three points, it is the one parabola through the three; through three on a line, it is that line,
-with `a` 0. Two points at the same place, written so or dragged there, count as one. A point may be
-a reference to a point, which it then is (ATTRIBUTES-1.2; parabola.changes).
+with `a` 0. Two points at the same place, written so or dragged there, count as one. A point may be a
+reference to a point, which it then is (ATTRIBUTES-1.2; parabola.changes). With more than three points,
+or more than one beside a `vertex`, those past the third, or past the first, are ignored, with a
+warning at `through` (DIAGNOSTICS-2.1). A `through` or a `vertex` that isn't a point (`3`) is an error
+at the attribute (DIAGNOSTICS-2.8), as for a line (line.point-not-a-point).
 
 ```yaml case
 # Pinning: the reference page states y = x² and three points; one and two points are as both cores
@@ -54,6 +57,54 @@ expect:
         - { ref: $p3.c, value: 1.375 }
         - { ref: $p3.vertex, value: "(-2,0.875)" }
         - { ref: $l.a, value: 0 }
+```
+
+```yaml case
+name: too many points, the first three are used, or the vertex and the first, with a warning at through
+principle: [parabola.vertex, DIAGNOSTICS-2.1]
+doenetML: |
+    <graph><parabola name="q" through="(0,0) (1,1) (2,4) (3,0)"/><parabola name="r" vertex="(0,0)" through="(1,2) (5,5)"/></graph><p name="p">$q.a $q.b $q.c; $r.a $r.b $r.c</p>
+expect: { showsOf: [{ name: p, shows: "1 0 0; 2 0 0" }], diagnostics: [{ level: warning, marks: 'through="(0,0) (1,1) (2,4) (3,0)"' }, { level: warning, marks: 'through="(1,2) (5,5)"' }] }
+expectedFailures:
+    js:
+        ref: "#5247"
+        reason: "the coefficients are NaN, with a warning at the parabola"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "through=\"(0,0) (1,1) (2,4) (3,0)\""'
+            - 'after the load: no warning at "through=\"(1,2) (5,5)\""'
+            - 'after the load: unexpected warning doenet-w0050 at "<parabola name=\"q\" through=\"(0,0) (1,1) (2,4) (3,0)\"/>"'
+            - 'after the load: unexpected warning doenet-w0049 at "<parabola name=\"r\" vertex=\"(0,0)\" through=\"(1,2) (5,5)\"/>"'
+    cells:
+        ref: "#5247"
+        reason: "the coefficients are NaN, with a warning at the parabola"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "through=\"(0,0) (1,1) (2,4) (3,0)\""'
+            - 'after the load: no warning at "through=\"(1,2) (5,5)\""'
+            - 'after the load: unexpected warning doenet-w0050 at "<parabola name=\"q\" through=\"(0,0) (1,1) (2,4) (3,0)\"/>"'
+            - 'after the load: unexpected warning doenet-w0049 at "<parabola name=\"r\" vertex=\"(0,0)\" through=\"(1,2) (5,5)\"/>"'
+```
+
+```yaml case
+name: a point that isn't a point is an error at the attribute
+principle: [parabola.vertex, DIAGNOSTICS-2.8]
+doenetML: |
+    <graph><parabola name="q" through="3"/><parabola name="r" vertex="3"/></graph>
+expect: { diagnostics: [{ level: error, marks: 'through="3"' }, { level: error, marks: 'vertex="3"' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "through=\"3\""'
+            - 'after the load: no error at "vertex=\"3\""'
+    cells:
+        ref: "#5234"
+        reason: "the error for vertex is at the parabola"
+        fails:
+            - 'after the load: no error at "vertex=\"3\""'
+            - 'after the load: unexpected error cells-bad-math at "<parabola name=\"r\" vertex=\"3\"/>"'
 ```
 
 ### parabola.vertex: a vertex alone, or a vertex and one point
@@ -330,6 +381,31 @@ expect:
               name: o,
               shows: "y = x^{2}|y = x^{2} - 6 x + 13|y = -2 x^{2} + 12 x - 14|y = x^{2} + 10 x + 23|y = -8 x^{2} - 96 x - 282",
           }
+```
+
+### parabola.outside-graph: outside a graph a parabola shows its equation
+
+**Statement.** Outside a graph a parabola, or a reference to one, shows its equation, as a line does
+(line.outside-graph).
+
+```yaml case
+name: outside a graph a parabola shows its equation
+principle: REFERENCES-1.3
+doenetML: |
+    <p name="p">a <parabola name="q" through="(1,2)"/> b $q c $q.equation</p>
+expect: { showsOf: [{ name: p, shows: "a y = x^{2} - 2 x + 3 b y = x^{2} - 2 x + 3 c y = x^{2} - 2 x + 3" }] }
+expectedFailures:
+    js:
+        ref: "#5247"
+        reason: "nothing is shown for it, with a warning at the paragraph"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <parabola name=\"q\" through=\"(1,2)\"/> b $q c $q.equation</p>"'
+    cells:
+        ref: "#5247"
+        reason: "nothing is shown for it"
+        fails:
+            - "after the load: p shows"
 ```
 
 ## Changing it
@@ -705,8 +781,8 @@ expectedFailures:
 ### parabola.constraint: a point constrained to a parabola goes to its nearest point
 
 **Statement.** A parabola is an object a point can be constrained to: `<constrainTo>` puts the
-point at the parabola's nearest point, as point.constraints states for every object, and a drag
-rests where the constraint puts the drop point (point.drag-constrained).
+point at the parabola's nearest point, as point.constraints states for every object (a point with a
+coordinate that isn't a number keeps its coordinates), and a drag rests where the constraint puts the drop point (point.drag-constrained).
 
 ```yaml case
 name: a point goes to the nearest point of y = x², and a drag rests on it
@@ -725,6 +801,13 @@ steps:
       expect:
           references:
               - { ref: $A, value: "(-1,1)" }
+```
+
+```yaml case
+name: a point with a coordinate that isn't a number, constrained to a parabola, keeps its coordinates
+doenetML: |
+    <graph><parabola name="q"/><point name="A">(a,9)<constrainTo>$q</constrainTo></point></graph>
+expect: { references: [{ ref: $A, value: "(a,9)" }] }
 ```
 
 ## Errors
@@ -760,22 +843,8 @@ expectedFailures:
 
 ## Open items
 
-- **Too many points**: not stated. A parabola through more than three points, or with a `vertex`
-  and more than one point, is no parabola on both cores (`a`, `b` and `c` `NaN`), with a warning at
-  the whole tag (`doenet-w0050`, `doenet-w0049`). For `<circle>` and `<line>` the maintainer decided
-  that what can't be used is ignored, with a warning at `through` (#4167, #4071); the same here
-  would be the first three points, or the vertex and the first point.
-- **The vertex and the equation where `a` is 0, or with too many points**: not stated. Where `a`
-  is 0 (three points on a line) or there are too many points (the item above), the JavaScript core
-  gives the vertex `(＿, ＿)`, the cells core `(NaN, NaN)`; both give the equation
-  `y = NaN x^{2} + NaN x + NaN` with too many points, and from a blank point the cells core
-  `y = ＿ x^{2} + ＿ x + ＿`. Points no parabola passes through are decided (parabola.no-parabola).
+- **The vertex and the equation where `a` is 0, or from a blank point**: not stated. Where `a` is 0 (three points on a line),
+  the JavaScript core gives the vertex `(＿, ＿)`, the cells core `(NaN, NaN)`; from a blank point the
+  cells core gives the equation `y = ＿ x^{2} + ＿ x + ＿`. Points no parabola passes through are decided (parabola.no-parabola).
 - **What a graph lists it as**: not stated. In `shows`, the JavaScript core lists a parabola among
   a graph's kinds as `parabola`, the cells core as `curve`.
-- **A point that isn't a point**: not stated. `through="3"` or `vertex="3"` is an error at the
-  attribute on the cells core, and on the JavaScript core no parabola, with no diagnostic. `<line>`
-  decided an error (line.point-not-a-point).
-- **Outside a graph**: not stated. A parabola in a `<p>` (or `$p` there) shows nothing on both cores;
-  the JavaScript core warns that it is an invalid child, the cells core doesn't.
-- **A point constrained to it with a coordinate that isn't a number**: not stated (point.constraints
-  doesn't say). The JavaScript core leaves `(a, 9)` where it is, the cells core gives `(NaN, 9)`.

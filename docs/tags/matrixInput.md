@@ -27,8 +27,8 @@ is stated by the principles; a statement here names the principle:
 No step of a case types into a matrix input's box yet (the format feature
 `a step for <matrixInput>`), so the cases fill its boxes by `prefill`, by what it is bound to, and
 by `numRows`, `numColumns` and `defaultEntry`. The size controls, the buttons that add or remove a
-row or a column, set `numRows` or `numColumns`, as an `<updateValue>` of `$mi.numRows` does
-(whether they also mark `valueChanged` is an open item), and the cases resize the input that way.
+row or a column, set `numRows` or `numColumns`, as an `<updateValue>` of `$mi.numRows` does, and also
+mark `valueChanged` (matrixInput.properties), and the cases resize the input that way.
 A result reads as the principle cases do: `shows` is what the document shows, where a matrix input
 is `[]`, since it draws nothing `shows` reads, and its value is shown as a matrix,
 `\begin{bmatrix} a & b \end{bmatrix}`, a blank as `＿`.
@@ -81,7 +81,8 @@ as LaTeX with `format="latex"`. A matrix fills the grid row by row; a tuple or a
 `⟨a,b⟩`, is a column; its transpose, `(a,b)^T` or `(a,b)'`, is a row; any other math is one box.
 The grid is the prefill's size unless `numRows` or `numColumns` is written: a larger size adds boxes
 holding `defaultEntry`, empty when it isn't written; a smaller one shows the first rows and columns
-of the prefill. A prefill may be a reference to a value, as `prefill="$M"` of a `<matrix>`. A
+of the prefill. A prefill may be a reference to a value, as `prefill="$M"` of a `<matrix>`. One that can't
+be read (`(1,2`) is an error at the attribute, read as not written (DIAGNOSTICS-2.8). A
 reload keeps what the boxes hold (SAVING-2.1).
 
 ```yaml case
@@ -136,6 +137,26 @@ expect:
                 },
             ],
     }
+```
+
+```yaml case
+name: a prefill that can't be read is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <matrixInput name="m" prefill="(1,2"/><p name="p">$m</p>
+expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} ＿ \end{bmatrix}' }], diagnostics: [{ level: error, marks: 'prefill="(1,2"' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "no error at the attribute"
+        fails:
+            - 'after the load: no error at "prefill=\"(1,2\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the attribute, with no error box"
+        fails:
+            - 'after the load: no error at "prefill=\"(1,2\""'
+            - 'after the load: unexpected warning cells-bad-math at "prefill=\"(1,2\""'
 ```
 
 ## Its size
@@ -378,7 +399,8 @@ vector as a column, its transpose as a row, anything else in one box. Its size i
 `numRows`, `numColumns` and `prefill` aren't used. It follows the math as it changes. Adding or
 removing a row or a column changes the math's size, as a math takes a value of another size
 (INTERACTION-1.6): a tuple stays a tuple while it has one column, its transpose while it has one
-row, and becomes a matrix otherwise, a new entry blank when `defaultEntry` isn't written. A matrix
+row, and becomes a matrix otherwise, a new entry holding `defaultEntry`, a blank when it isn't
+written. A matrix
 input bound to another one resizes that one.
 
 ```yaml case
@@ -651,12 +673,63 @@ expectedFailures:
             - 'after step 2 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
 
-### matrixInput.bound-fixed-size: bound to a vector or a matrix, a resize changes nothing
+```yaml case
+name: a row added to one bound to a math holds defaultEntry
+doenetML: |
+    <mathInput name="y" prefill="(a,b)"/><matrixInput name="m" bindValueTo="$y" defaultEntry="0"/><updateValue name="u" target="$m.numRows" newValue="3"/><p name="p">$y</p>
+    <mathInput name="y2" prefill="(a,b)"/><matrixInput name="m2" bindValueTo="$y2"/><updateValue name="u2" target="$m2.numRows" newValue="3"/><p name="p2">$y2</p>
+expect: { showsOf: [{ name: p, shows: "(a,b)" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(a,b,0)" }] } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p2, shows: "(a,b,＿)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5249"
+        reason: "the new entry is a blank"
+        fails:
+            - "after step 1 (click): p shows"
+```
 
-**Statement.** A `<vector>` keeps its dimension (INTERACTION-1.6) and a `<matrix>` its size: a
-matrix input bound to one shows its entries, and adding or removing a row or a column leaves the
-input and what it is bound to as they were. No case checks it yet: whether the resize is reported
-is open (see "Open items").
+### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
+
+**Statement.** A `<vector>` keeps its dimension (INTERACTION-1.6) and a `<matrix>` its size, and
+nothing bound to one can change it, so a matrix input bound to one shows its entries and doesn't draw its size
+controls. Unless `showSizeControls="false"` is written, an info at the input, at load, says why. An action
+that sets its size can never work: an error at load, at the action (ACTIONS-1.4). No case checks that the
+controls aren't drawn, which no `renders` field describes.
+
+```yaml case
+name: bound to a vector or a matrix, there is an info that its size controls aren't drawn, unless showSizeControls is written false, and an action that sets its size is an error at load
+principle: ACTIONS-1.4
+doenetML: |
+    <vector name="v">(5,6)</vector><matrix name="M"><row>1 2</row></matrix>
+    <matrixInput name="mv" bindValueTo="$v"/><matrixInput name="mm" bindValueTo="$M"/><matrixInput name="mq" bindValueTo="$v" showSizeControls="false"/><matrixInput name="free" prefill="1"/>
+    <updateValue name="u" target="$mv.numRows" newValue="3"/><updateValue name="w" target="$free.numRows" newValue="3"/>
+    <p name="p">$mv.numRows $free.numRows</p>
+expect:
+    showsOf: [{ name: p, shows: "2 1" }]
+    diagnostics:
+        - { level: info, marks: '<matrixInput name="mv" bindValueTo="$v"/>' }
+        - { level: info, marks: '<matrixInput name="mm" bindValueTo="$M"/>' }
+        - { level: error, marks: '<updateValue name="u" target="$mv.numRows" newValue="3"/>' }
+steps:
+    - { do: click, name: w, expect: { showsOf: [{ name: p, shows: "2 3" }] } }
+expectedFailures:
+    js:
+        ref: "#5249"
+        reason: "no diagnostic at load"
+        fails:
+            - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
+            - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
+    cells:
+        ref: "#5249"
+        reason: "no diagnostic at load"
+        fails:
+            - 'no info at "<matrixInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'no info at "<matrixInput name=\"mm\" bindValueTo=\"$M\"/>"'
+            - 'no error at "<updateValue name=\"u\" target=\"$mv.numRows\" newValue=\"3\"/>"'
+```
 
 ## Reading what is typed
 
@@ -698,7 +771,9 @@ its value (matrixInput.value). `$mi.immediateValue` is the value while nothing i
 `$mi.functionSymbols` and `$mi.parseScientificNotation` are what those attributes say
 (PROPERTIES-2.1), and `$mi.label` its label. `valueChanged` and `immediateValueChanged` are `false`
 before the reader changes anything, and a change from elsewhere, an `<updateValue>` of its
-size or what it is bound to, marks neither (INTERACTION-1.8).
+size or what it is bound to, marks neither (INTERACTION-1.8). A resize by the reader, with the size
+controls, counts as an entry, and marks both; no step of a case uses the controls yet (`a step for
+<matrixInput>`).
 
 ```yaml case
 name: the properties of a matrix input
@@ -878,9 +953,11 @@ computes with as any matrix (REFERENCES-1.3). `<matrixInput extend="$mi"/>` is t
 again, with the same boxes and size (REFERENCES-1.3); a `copy` is a new one made from the same
 DoenetML, unlinked (COPIES-1.1). An `<updateValue>` whose target is `$mi` and whose new value is a
 matrix of its size sets the boxes (ACTIONS-1.2). One whose new value is a matrix of another size
-resizes the input to that size and sets its boxes, unless its size controls are turned off
-(`showSizeControls="false"`): then the change isn't made, with a warning at the `<updateValue>`
-(DIAGNOSTICS-2.4), while an `<updateValue>` of `$mi.numRows` or `$mi.numColumns` still sets the
+resizes the input to that size and sets its boxes, a tuple being a column, as when the input is bound to
+one; so does a matrix typed into a math input bound to the matrix input. With its size controls turned off
+(`showSizeControls="false"`) neither is made, and the diagnostic is at load: an error at an action the
+DoenetML shows can never work (ACTIONS-1.4), else an info at the action or the input
+(DIAGNOSTICS-2.9), while an `<updateValue>` of `$mi.numRows` or `$mi.numColumns` still sets the
 size (matrixInput.size). An input made from a math is an error at the tag: an input isn't its value
 (REFERENCES-2.2).
 
@@ -1051,6 +1128,69 @@ expect:
         - { level: error, marks: <matrixInput extend="$m"/> }
 ```
 
+```yaml case
+name: a tuple as the newValue is a column
+doenetML: |
+    <matrixInput name="m" prefill="1"/><updateValue name="u" target="$m" newValue="(9,8,7)"/><p name="p">$m.numRows $m.numColumns</p>
+expect: { showsOf: [{ name: p, shows: "1 1" }], diagnostics: [] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "3 1" }] } }
+expectedFailures:
+    js:
+        ref: "#5249"
+        reason: "the update changes nothing"
+        fails:
+            - "after step 1 (click): p shows"
+    cells:
+        ref: "#5249"
+        reason: "the update changes nothing"
+        fails:
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,8,7)\"/>"'
+```
+
+```yaml case
+name: a matrix of another size typed into a math input bound to it resizes it
+doenetML: |
+    <matrixInput name="m" prefill="(1,2)"/><mathInput name="mi" bindValueTo="$m"/><p name="p">$m.numRows $m.numColumns</p>
+expect: { showsOf: [{ name: p, shows: "2 1" }] }
+steps:
+    - { do: typeMath, name: mi, value: '\begin{bmatrix}3 & 4 & 5\end{bmatrix}', expect: { showsOf: [{ name: p, shows: "1 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#5249"
+        reason: "the entry changes nothing"
+        fails:
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
+name: with showSizeControls false, a matrix of another size is refused, an error at load at an updateValue that can never work, and an info at an input bound to it
+principle: ACTIONS-1.4
+doenetML: |
+    <matrixInput name="m" prefill="(1,2)" showSizeControls="false"/><updateValue name="u" target="$m" newValue="(9,9,9)"/>
+    <matrixInput name="m2" prefill="(1,2)" showSizeControls="false"/><mathInput name="mi" bindValueTo="$m2"/><p name="p">$m2.numRows $m2.numColumns</p>
+expect: { showsOf: [{ name: p, shows: "2 1" }], diagnostics: [{ level: error, marks: '<updateValue name="u" target="$m" newValue="(9,9,9)"/>' }, { level: info, marks: '<mathInput name="mi" bindValueTo="$m2"/>' }] }
+steps:
+    - { do: typeMath, name: mi, value: '\begin{bmatrix}3 & 4 & 5\end{bmatrix}', expect: { showsOf: [{ name: p, shows: "2 1" }] } }
+    - { do: typeMath, name: mi, value: '(7,8)', expect: { showsOf: [{ name: p, shows: "2 1" }] } }
+expectedFailures:
+    js:
+        ref: "#5249, #5122"
+        reason: "the input is resized, with no diagnostic"
+        fails:
+            - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
+            - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$m2\"/>"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+    cells:
+        ref: "#5249, #4939"
+        reason: "no error at the action and no info at the input, at load"
+        fails:
+            - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
+            - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$m2\"/>"'
+```
+
 ## Errors
 
 ### matrixInput.size-attribute: a size that is no number, or negative, is an error at the attribute; one that isn't whole is rounded
@@ -1158,38 +1298,11 @@ expectedFailures:
 
 - **Typing into a box**, its `immediateValue` before the entry and `valueChanged` after it: not
   checked; no step types into a matrix input's box (`a step for <matrixInput>`).
-- **Whether the reader's own resize marks `valueChanged`**: not stated. The size controls set
-  `numRows` or `numColumns`, which is not typing in a box. Both cores mark `valueChanged` and
-  `immediateValueChanged` when the size controls add a row or a column. At an `<updateValue>` of
-  its size the JavaScript core marks both too, and the cells core neither, as
-  matrixInput.properties states (#3631). No step of a case uses the size controls.
-- **Whether a resize of a matrix input bound to a `<vector>` or a `<matrix>` is reported**: not
-  stated. What it shows is stated (matrixInput.bound-fixed-size). With
-  `<vector name="v">(5,6)</vector><matrixInput name="mv" bindValueTo="$v"/>`, setting
-  `$mv.numRows` to `3` changes nothing on both cores; the cells core gives an info
-  (`doenet-w0223`) at the `<updateValue>`, the JavaScript core nothing.
-- **An `<updateValue>` of the input with a tuple**: not stated. Whether `newValue="(9,9,9)"` is a
-  matrix, and of which shape, isn't said; on a 2×2 input the JavaScript core keeps the input as it
-  was, with no diagnostic, and the cells core gives a warning at load at any `<updateValue>` of the
-  input. A matrix of another size is decided (matrixInput.references).
-- **When the warning comes for a matrix of another size with the size controls off**: not stated,
-  so no case has such an `<updateValue>`. The DoenetML fixes both sizes, so the action can never
-  act, which for a list of another count ACTIONS-1.4 makes an error at load, at the action. The
-  JavaScript core makes the change, with no warning (#5122); the cells core gives a warning
-  (`doenet-w0223`) at load at any `<updateValue>` of the input, whatever its size (#4939).
-- **A math input bound to the matrix input, given a matrix of another size**: not stated. Typing
-  `\begin{bmatrix}3 & 4 & 5\end{bmatrix}` into `<mathInput bindValueTo="$mi"/>` of a 2×1 input
-  makes the input 1×3 on the JavaScript core; the cells core changes nothing.
 - **A prefill that follows a reference after a resize**: not stated. With
   `<matrixInput prefill="$x"/>` of a math input `x`, the JavaScript core follows `x` after a resize
   as before it; the cells core refuses a prefill written as a reference (#4936).
-- **`defaultEntry` on a bound matrix input**: not stated. With
-  `<matrixInput bindValueTo="$y" defaultEntry="0"/>` of a math input holding `(a,b)`, adding a row
-  makes `y` `(a, b, 0)` on the JavaScript core and `(a, b, ＿)` on the cells core.
 - **`$mi.defaultEntry`**: not stated. The cells core gives the attribute; the JavaScript core has
   no such property, an error at the reference.
-- **A prefill that can't be read** (`prefill="(1,2"`): not stated. The JavaScript core gives one
-  empty box with no diagnostic; the cells core an error at the tag.
 - **`padZeros` and `avoidScientificNotation`** on its value: not stated. With
   `prefill="0.0000000007"`, the JavaScript core shows `0.0000000007000000000`, the cells core
   `0.000000000700`.

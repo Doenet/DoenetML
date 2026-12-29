@@ -24,7 +24,10 @@ unless written, in either order. `boundaryValues` is a property, the attribute's
 (PROPERTIES-2.1), and an attribute written on an extend replaces the source's (REFERENCES-1.5). Its
 style is described as a `region` (INHERITANCE-1.14). In a graph it is listed among the kinds as
 `regionBetweenCurveXAxis`. A reference to one, `$r`, is another such region (REFERENCES-1.2); in a
-graph it is drawn there too.
+graph it is drawn there too. A region can't be without a `function`: one with none written is an
+error at the region, with an error box in its place (DIAGNOSTICS-2.1), and a point constrained to it stays
+where it is. `boundaryValues` that aren't two numbers, and a region outside a graph, are as
+regionBetweenCurves.diagnostics states.
 
 ```yaml case
 name: the default interval, one written, and an extend
@@ -64,6 +67,57 @@ expectedFailures:
             - 'after the load: unexpected error cells-uncopyable-type at "$r"'
 ```
 
+```yaml case
+name: no function is an error at the region
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <graph><regionBetweenCurveXAxis name="r"/><point name="P">(3,4)</point></graph>
+expect: { shows: "[graph: point] ⟦⟧", diagnostics: [{ level: error, marks: '<regionBetweenCurveXAxis name="r"/>' }] }
+expectedFailures:
+    js:
+        ref: "#5235"
+        reason: "no region, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<regionBetweenCurveXAxis name=\"r\"/>"'
+    cells:
+        ref: "#5235"
+        reason: "no region, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<regionBetweenCurveXAxis name=\"r\"/>"'
+```
+
+```yaml case
+name: boundaryValues that isn't two numbers is an error at it, and one written empty is read as not written, with a warning
+principle: [regionBetweenCurves.diagnostics, DIAGNOSTICS-2.8]
+doenetML: |
+    <setup><function name="f">x</function></setup>
+    <graph><regionBetweenCurveXAxis name="a" function="$f" boundaryValues="3"/><regionBetweenCurveXAxis name="b" function="$f" boundaryValues="1 2 3"/><regionBetweenCurveXAxis name="c" function="$f" boundaryValues="a 2"/><regionBetweenCurveXAxis name="d" function="$f" boundaryValues=""/></graph>
+    <p name="p">$a.boundaryValues; $b.boundaryValues; $c.boundaryValues; $d.boundaryValues</p>
+expect: { showsOf: [{ name: p, shows: "0, 1; 0, 1; 0, 1; 0, 1" }], diagnostics: [{ level: error, marks: 'boundaryValues="3"' }, { level: error, marks: 'boundaryValues="1 2 3"' }, { level: error, marks: 'boundaryValues="a 2"' }, { level: warning, marks: 'boundaryValues=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234, #5247"
+        reason: "read as written, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "boundaryValues=\"3\""'
+            - 'after the load: no error at "boundaryValues=\"1 2 3\""'
+            - 'after the load: no error at "boundaryValues=\"a 2\""'
+            - 'after the load: no warning at "boundaryValues=\"\""'
+    cells:
+        ref: "#5234, #5247"
+        reason: "an error at the region for another count, which has no boundaryValues then, and no diagnostic for an empty one"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "boundaryValues=\"3\""'
+            - 'after the load: no error at "boundaryValues=\"1 2 3\""'
+            - 'after the load: no warning at "boundaryValues=\"\""'
+            - 'after the load: unexpected error cells-unsupported at "<regionBetweenCurveXAxis name=\"a\" function=\"$f\" boundaryValues=\"3\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<regionBetweenCurveXAxis name=\"b\" function=\"$f\" boundaryValues=\"1 2 3\"/>"'
+```
+
 ## Constraining a point
 
 ### regionBetweenCurveXAxis.constraint: a point constrained to the region is held in it
@@ -71,8 +125,8 @@ expectedFailures:
 **Statement.** The region is an object a point can be constrained to, and `<constrainTo>` holds the
 point in it as regionBetweenCurves.constraint states, with the x-axis as the second function: its
 `x` is put into the interval, then its `y` between the function's value at that `x` and 0. A point
-inside stays where it is. A point with a blank coordinate isn't constrained until the coordinate
-has a value. The constraint follows what the region is written from, and an extend of the region
+inside stays where it is. A point with a coordinate that is a blank, or isn't a number, keeps its
+coordinates: it isn't constrained until the coordinate is a number. The constraint follows what the region is written from, and an extend of the region
 holds a point as the region it is.
 
 ```yaml case
@@ -115,9 +169,6 @@ steps:
 
 ## Open items
 
-- **No `function`**: not stated. Without `function`, both cores make no region and leave a point
-  constrained to it where it is, with no diagnostic; whether that is an error is undecided.
 - **`function` as a property**: not stated. `$r.function` names nothing on both cores (an error);
   the reference page lists `function` as an attribute only.
-- **`boundaryValues` not two numbers, outside a graph, how it is drawn, and a point with a
-  coordinate that isn't a number**: not stated, as for `<regionBetweenCurves>` (its Open items).
+- **How it is drawn**: not stated, as for `<regionBetweenCurves>` (its Open items).
