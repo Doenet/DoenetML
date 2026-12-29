@@ -711,9 +711,7 @@ of the attribute's type would be, and is recomputed whenever a reference changes
 
 **Related.** ATTRIBUTES-1.2, ATTRIBUTES-2.3, VALUES-1.1.
 
-**Status.** Known violations: #3010 (the cells core refuses an expression in a point's `hide`, and
-a reference in a sideBySide's `widths`, an error with a box), #5356 (the cells core: a `hide`
-compares an unordered math in order).
+**Status.** Known violation: #5356 (the cells core: a `hide` compares an unordered math in order).
 
 **Cases.**
 

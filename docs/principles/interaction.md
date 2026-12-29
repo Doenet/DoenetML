@@ -1992,9 +1992,10 @@ point turned 3D by a reader would leave its graph.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.7, ACTIONS-1.4, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #4120 (the JavaScript core: an `<updateValue>` that would change a
-dimension both written is a warning when clicked, not an error at load), #5322 (the cells core: a
-list of vectors written with `<vector>` tags drops their third components).
+**Status.** Known violations: #4120 (an `<updateValue>` that would change a dimension both written
+is refused when clicked, not an error at load: on the JavaScript core, and on the cells core where
+the target is an `xs`, a circle's `center`, a point given by `x` and `y`, or a point of a line or a
+polygon), #5322 (the cells core: a symbol such as `π` in a vector is a number in its head).
 
 **Cases.**
 
@@ -2874,8 +2875,8 @@ expectedFailures:
             - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
             - 'no info at "coords=\"$mi\""'
     cells:
-        ref: "#4120, #5179"
-        reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
+        ref: "#5179, #5180"
+        reason: "no info at load where an input decides the dimension"
         fails:
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
@@ -7807,11 +7808,11 @@ directly.
 
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
-**Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
-drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886 (the
-cells core refuses a drag of a shape with a coordinate that can't move), #5407 (the JavaScript
-core: a vector whose third coordinate is a symbol stays where it was when it is dragged
-whole), #5415 (the cells core: so does one that extends an entry of a list).
+**Status.** Known violations: #2832 (writes that disagree within one point), #4775 (the JavaScript
+core: a drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886
+(the cells core refuses a drag of a shape with a coordinate that can't move), #5407 (the JavaScript
+core: a vector whose third coordinate is a symbol stays where it was when it is dragged whole),
+#5415 (the cells core: so does one that extends an entry of a list).
 
 **Cases.**
 

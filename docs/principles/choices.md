@@ -2714,15 +2714,15 @@ as `selectWeight`, isn't held to this rule. The list of forms may grow.
 **Related.** CHOICES-2.1, CHOICES-2.5.
 
 **Status.** Known violations: #5347 (the cells core: `coprime` or `withReplacement` from another
-selection, or from most constants, is an error, and an expression there is read as false), #5402
-(both cores: a parameter that reads a constant with `valueOnNaN` or `simplify`, or holds a function
-of a constant, is an error, and on the JavaScript core one holding a power of a constant beside
-another selection), #5426 (the cells core: a `<text>` that is a number is refused in most number
-parameters, and a boolean counts as 1 in `numToSelect`), #5424 (the JavaScript core: `sort` takes a
-value a reader can change), #5446 (both cores: a selection of `<group>`s of one boolean isn't read
-as one of booleans), #5396, #5397, #5403 (the cells core: a letters or math sequence whose range
-reads a value is refused, the error of a form the load can't check is at the whole tag or doesn't
-name the part, and a `<select>` can't copy an option by an index).
+selection, or from most constants, is an error, and an expression with no reference there is read as
+false), #5402 (both cores: a parameter that reads a constant with `valueOnNaN` or `simplify`, or
+holds a function of a constant, is an error, and on the JavaScript core one holding a power of a
+constant beside another selection), #5426 (the cells core: a `<text>` that is a number is refused in
+most number parameters, and a boolean counts as 1 in `numToSelect`), #5424 (the JavaScript core:
+`sort` takes a value a reader can change), #5446 (both cores: a selection of `<group>`s of one
+boolean isn't read as one of booleans), #5396, #5397, #5403 (the cells core: a letters or math
+sequence whose range reads a value is refused, the error of a form the load can't check is at the
+whole tag or doesn't name the part, and a `<select>` can't copy an option by an index).
 
 **Cases.**
 
@@ -2946,7 +2946,7 @@ expect: { showsOf: [{ name: ps, shows: "u, u, u|u, u, u|u, u, u|u, u, u|u, u, u"
 expectedFailures:
     cells:
         ref: "#5347"
-        reason: "every constant but a boolean written `true` is refused, or read as false"
+        reason: "`withReplacement` takes only a boolean written `true` or `false`, `coprime` no reference, and an expression with no reference is read as false"
         fails:
             - "after the load: ps shows"
             - "after the load: q shows"
@@ -10283,8 +10283,7 @@ section's variants can rely on what each of them is, wherever the section is use
 
 **Related.** CHOICES-1.6, CHOICES-1.7, CHOICES-2.10.
 
-**Status.** Holds on the JavaScript core. Known violation: #3894 (the cells core refuses an extend
-of what a select picks). What `<variantControl>` itself does is in [its own
+**Status.** Holds. What `<variantControl>` itself does is in [its own
 page](../tags/variantControl.md).
 
 **Cases.**

@@ -84,11 +84,11 @@ INTERACTION-1.8.
 fires when a boolean input is set to the value it has); #3726 (and when a choice input is given the
 choice it has); #3940 (the JavaScript core doesn't run what is chained to an action whose target
 isn't shown); #3942 (the JavaScript core fires an action in a repeat iteration that isn't shown, and
-what is chained to it); #4120 (the JavaScript core: an action whose target the DoenetML never shows
-is a button, not an error at load); #4017 (the cells core: a name declared in a case is an unknown
-reference outside it), #3202 (the JavaScript core: a number takes an entry it can't hold as `NaN`),
-#5291 (the cells core: an `<updateValue>` of a conditional that shows nothing changes the math in
-the case not shown).
+what is chained to it); #4120 (an action whose target the DoenetML never shows is a button, not an
+error at load: on the JavaScript core, and on the cells core where the target is named in the case);
+#4017 (the cells core: a name declared in a case is an unknown reference outside it), #3202 (the
+JavaScript core: a number takes an entry it can't hold as `NaN`), #5291 (the cells core: an
+`<updateValue>` of a conditional that shows nothing changes the math in the case not shown).
 
 **Cases.**
 
@@ -1004,9 +1004,9 @@ SAVING-2.1.
 
 **Status.** Known violations: #4120 (an `<updateValue>` whose target can never take a change is a
 button, not an error at load: the JavaScript core's click changes nothing, and the cells core warns,
-`w0223`, at load, where the target is a `<sum>`), #4139 (the JavaScript core gives no info where a
-`fixed` a value decides could refuse a click), #4101 (the cells core's info names neither the target
-nor why it takes no change, DIAGNOSTICS-2.3).
+`w0223`, at load, where the target is an operator such as a `<sum>` or a `<min>`), #4139 (the
+JavaScript core gives no info where a `fixed` a value decides could refuse a click), #4101 (the
+cells core's info names neither the target nor why it takes no change, DIAGNOSTICS-2.3).
 
 **Cases.**
 
@@ -3459,8 +3459,9 @@ author to the component they meant.
 
 **Status.** Known violations: #4120 (the JavaScript core: a wrapper of several is a warning,
 `w0195`, with no error box, and an `<updateValue>` with no `target` isn't reported); #3045 (the
-cells core's error at a wrapper of several doesn't quote the target); #4571 (the JavaScript core: a
-`<callAction>` target that names a property is a warning, `w0211`, with no error box).
+cells core's error at a `<conditionalContent>` that shows several doesn't quote the target); #4571
+(the JavaScript core: a `<callAction>` target that names a property is a warning, `w0211`, with no
+error box).
 
 **Cases.**
 

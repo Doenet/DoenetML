@@ -5550,17 +5550,16 @@ content doesn't parse is a blank with no diagnostic), #2857 (the JavaScript core
 as an item shows its error box in the item's place, not `＿` with the box after the list), #3312 (a
 list of groups of several shows no commas between its items), #4391 (the JavaScript core: a `type`
 written on a `<sort>`, `<shuffle>`, `<sortIndices>`, `<indexOf>`, `<tally>` or `<argMin>` doesn't
-convert an item of another type), #4234 (the cells core: a boolean among a `<sum>`'s items gives
-`NaN`), #4397 (the JavaScript core, in an `<indexOf>`, `<searchSorted>`, `<argMin>` or `<argMax>`:
-items of two types with no `type` written are no error), #4617 and #4618 (two lists of different
-types reading each other's entries: the JavaScript core reports only the first, the cells core
-neither), #4619 (the JavaScript core: a list holding an item in error, beside a text, is no type
-mix), #4719 (both cores read an entry's property from the tag written, not the list's type: a
-rectangle's `width` beside a `<polygon>` or a `<triangle>`), #4717 (the cells core refuses a
-`<sort>` of a referenced list of objects), #5150 (the cells core: a reference to a `<matrixInput>`
-in a list or a sort is an error), #5151 (the cells core: a `<matrix>` beside a number or a math is
-no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the JavaScript core finds one
-by its first coordinate, and the cells core refuses the `<indexOf>`).
+convert an item of another type), #4397 (the JavaScript core, in an `<indexOf>`, `<searchSorted>`,
+`<argMin>` or `<argMax>`: items of two types with no `type` written are no error), #4617 and #4618
+(two lists of different types reading each other's entries: the JavaScript core reports only the
+first, the cells core neither), #4619 (the JavaScript core: a list holding an item in error, beside
+a text, is no type mix), #4719 (both cores read an entry's property from the tag written, not the
+list's type: a rectangle's `width` beside a `<polygon>` or a `<triangle>`), #4717 (the cells core
+refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a reference to a
+`<matrixInput>` in a list or a sort is an error), #5151 (the cells core: a `<matrix>` beside a
+number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
+JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`).
 
 **Cases.**
 
@@ -8836,14 +8835,15 @@ REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
 **Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3263
 (`<point>`, `<vector>` and `<interval>` read an `<atom>`, an `<m>` or a line as one coordinate, so
 their lists refuse one, `e0076`, where it is to be a blank with a warning), #3075 (the cells core:
-`type` on an extend is no error), #3254 (the JavaScript core leaves a vector, and a point written in
-the list, out of a list of texts, as out of a `<text>`), #3163 (the cells core: a point from a math
-input or a text, an entry's `styleNumber`, a group in a list of values, a property after an index, a `<label>` written
-among texts, a `<line>` or an `<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans,
-an extend that shows only its own entries), #4509 (the JavaScript core reads a list of texts among a
-list of booleans, or of booleans among one of maths, as one blank), #4719 (both cores read an
-entry's property from the tag written, not the list's type: a rectangle's `width` in a list of
-polygons), #4717 (the cells core refuses a `<sort>` of a referenced list of objects).
+`type="math"` on an extend of a list of numbers is no error), #3254 (the JavaScript core leaves a
+vector, and a point written in the list, out of a list of texts, as out of a `<text>`), #3163 (the
+cells core: a point from a math input or a text, an entry's `styleNumber`, a group in a list of
+values, a property after an index, a `<label>` written among texts, a `<line>` or an `<m>` among
+maths, an `<atom>`, a `<line>` or an `<m>` among booleans, an extend that shows only its own
+entries), #4509 (the JavaScript core reads a list of texts among a list of booleans, or of booleans
+among one of maths, as one blank), #4719 (both cores read an entry's property from the tag written,
+not the list's type: a rectangle's `width` in a list of polygons), #4717 (the cells core refuses a
+`<sort>` of a referenced list of objects).
 
 **Cases.**
 
@@ -10889,10 +10889,10 @@ property, and `<m>`, `<me>`, `<md>`.
 
 **Related.** LISTS-1.7, LISTS-1.1, VALUES-1.2, VALUES-2.7.
 
-**Status.** Known violations: #4315 (the cells core refuses a vector with a list among its coordinates
-whose count follows a value), #4705 (the cells core reads a written `{}` as a set holding a blank), #4718 (the
-JavaScript core: an empty list among an interval's endpoints gives no info, and brackets holding
-only an empty list are read away inside other brackets).
+**Status.** Known violations: #4315 (the cells core refuses a vector with a list among its
+coordinates whose count follows a value), #4718 (the JavaScript core: an empty list among an
+interval's endpoints gives no info, and brackets holding only an empty list are read away inside
+other brackets).
 
 **Cases.**
 
@@ -11571,9 +11571,7 @@ list with a value type, and a reference to a group, a repeat or a selection of s
 are an error for another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not
 at each item; a group of text that would split is joined, and a repeat of repeats written in a list
 is one item, with no error; an index into, a repeat over, or a shuffle of a list holding a group of
-several is an error), #3309 (the cells core: the items after a group that expands to several values
-are dropped, with no diagnostic). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one
-item).
+several is an error). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one item).
 
 **Cases.**
 
@@ -12140,8 +12138,8 @@ having no place follows from that one cause (DIAGNOSTICS-2.4).
 
 **Related.** LISTS-2.5, LISTS-1.2.
 
-**Status.** Known violations: #1965 (`<searchSorted>` gives such a target a place, with no warning:
-past the end on the JavaScript core, `1` on the cells core).
+**Status.** Known violation: #1965 (the JavaScript core: `<searchSorted>` gives such a target a
+place, past the end, with no warning).
 
 **Cases.**
 

@@ -1470,7 +1470,7 @@ blank input or entry, for a number list's blank entry and `<sum>`, and for `<num
 extend="$P.z"/>`), #3949 and #5180 (no info at load at `$P.z` of a point whose dimension can
 change), #4448 (the JavaScript core gives an empty text for the value of a text choice no longer
 shown), #3235 (the JavaScript core's flat document shows a missing tag as the tag written empty),
-#3202 (the cells core: clearing an input bound to a number property makes it a blank).
+#3202 (both cores: clearing an input bound to a number property makes it a blank).
 
 **Cases.**
 

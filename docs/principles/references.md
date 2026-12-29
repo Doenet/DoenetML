@@ -831,15 +831,12 @@ for `$g` where it should read its value; a wrapper of one isn't typed at load as
 a wrapper of several is read, not a mismatch, in an attribute that takes one value, and also as an
 item of a list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`,
 #4190); what a wrapper holds is counted as the document runs; a wrapper of one input in a `<sort>`
-is sorted as a linked input), #3015 (the cells core: a bare reference to a group is an error, and an
-extend of one in a math or a number is nothing, in a text or a boolean an error), #3163 (the cells
-core: a list holding a group of several, read where a value is read, and a wrapper of one input in a
-list or a sort, are an error for another reason, at the tag that reads it), #5338 (both cores: a
-label holding a reference to a group of one input shows the input), #5342 (the cells core: a number
-made from a group of one text or text input is a wrong number), #5350 (the cells core: a group
-holding a conditional gives no value in a text, one with a `<setup>` gives none or shows the setup's
-content too, and an extend of a group of one input is the input in a list), #5377 (the JavaScript
-core: a text reading a group of several leaves out an input in it).
+is sorted as a linked input), #5338 (both cores: a label holding a reference to a group of one input
+shows the input), #5342 (the cells core: a number made from a group of one text or text input is a
+wrong number), #5350 (the cells core: a group holding a conditional gives no value in a text, one
+with a `<setup>` gives none or shows the setup's content too, and an extend of a group of one input
+is the input in a list), #5377 (the JavaScript core: a text reading a group of several leaves out an
+input in it).
 
 **Cases.**
 
@@ -2649,9 +2646,8 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Related.** REFERENCES-2.5, REFERENCES-1.9, COPIES-1.9, INHERITANCE-1.9, INHERITANCE-2.4.
 
-**Status.** Known violations: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
-extend of a repeat can't write it), #3369 (the cells core: a drag of one end of a vector not
-written with both ends keeps the displacement, not the other end).
+**Status.** Known violation: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
+extend of a repeat can't write it).
 
 **Cases.**
 
@@ -3686,14 +3682,14 @@ thing again: that is a `copy`.
 PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
 **Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
-makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
-on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written inside a
-`<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
-JavaScript core: an extended solution or collapsible section shares its source's `open`), #5425 (the
-JavaScript core: a `sortByProp` written with a reference on a `<sort>`'s extend has its error at the
-attribute), #4827 (the JavaScript core takes a slider's and a choice input's starting value written
-on an extend, and gives no warning at one on any input), #2825 (the JavaScript core: no error box in
-a case that isn't shown).
+makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
+`type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
+written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
+source's), #4132 (the JavaScript core: an extended solution or collapsible section shares its
+source's `open`), #5425 (the JavaScript core: a `sortByProp` written with a reference on a
+`<sort>`'s extend has its error at the attribute), #4827 (the JavaScript core takes a slider's and a
+choice input's starting value written on an extend, and gives no warning at one on any input), #2825
+(the JavaScript core: no error box in a case that isn't shown).
 
 **Cases.**
 

@@ -1194,8 +1194,7 @@ with the reader's answers.
 
 **Status.** Known violations: #2485 (a source made by a composite inside a case, `$cc.r[2].p`, is
 made after a reload from what the reference names then), #3243 (the reader's `fixed`, and a value
-written as text in a repeat iteration such as `xMin`, aren't carried), #3803 (the cells core
-refuses a change to a `copyWithState` of a generated value).
+written as text in a repeat iteration such as `xMin`, aren't carried).
 
 **Cases.**
 
@@ -4067,8 +4066,8 @@ the component gathered: a copy of it keeps everything its source wrote, `styleNu
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
-**Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #5241 (the cells core: a copy of an entry of a `<collect>` loses what its source wrote).
+**Status.** Known violation: #5241 (the cells core: a copy of an entry of a `<collect>` loses what
+its source wrote).
 
 **Cases.**
 

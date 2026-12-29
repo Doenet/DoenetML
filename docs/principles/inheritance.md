@@ -3176,8 +3176,7 @@ colored: INHERITANCE-1.5.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4.
 
 **Status.** Known violations: #3314 (a negative `styleNumber` is no error, and the object is drawn
-in the default style, not the one it would have with none written), #3080 (on the cells core, a
-color or an opacity written on an object is an error at the whole tag, not at the attribute).
+in the default style, not the one it would have with none written).
 
 **Cases.**
 
@@ -6693,9 +6692,9 @@ takes that value's settings: VALUES-2.1.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
 `<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
-`functionSymbols` don't apply to a text it reads); #4657 and #4658 (in a list, the usual default digits win
-over what a value brings: a tag's own digits on both cores, and its source's written setting on
-the cells core, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
+`functionSymbols` don't apply to a text it reads); #4657 and #4658 (in a list, the usual default
+digits win over what a value brings: a tag's own digits on both cores, and its source's written
+setting on the cells core, LISTS-1.5); #4283 (the JavaScript core: an extend of a list overrides an
 entry's own display settings, LISTS-1.5).
 
 **Cases.**

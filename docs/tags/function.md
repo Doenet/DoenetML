@@ -451,7 +451,8 @@ intervals, those added come after them, and those left out are constants. `domai
 intervals, one per input in order, and an evaluation at numbers is a blank when any of them is
 outside its interval; with a symbol for any input it is the formula (function.domain). A list with
 fewer intervals than inputs, or with an entry that isn't an interval, is an error at `domain`, and
-the function is defined everywhere (function.domain-invalid).
+the function is defined everywhere (function.domain-invalid); where a reader can change
+`numInputs`, so that there are too few, it is an info there, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the variables of one to four inputs, named or not
@@ -580,6 +581,38 @@ doenetML: |
     </setup>
     <p name="p">$$f(-4,2) $$f(3,2) $$f(0,3) $$f(2,1) $$f(-3,2) $$f(-4,w)|$$g(5,3,-3) $$g(4,3,-3) $$g(3,2,-1) $$g(3,2,-2)</p>
 expect: { showsOf: [{ name: p, shows: "＿ ＿ ＿ 3 -1 w - 4|＿ 4 ＿ 3" }] }
+```
+
+```yaml case
+name: a domain with too few intervals for a numInputs a reader can change is an info at it, at load, and the function is defined everywhere while there are too few
+principle: [function.domain-invalid, DIAGNOSTICS-2.9]
+doenetML: |
+    <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/><setup><function name="f" numInputs="$n" domain="(0,1)">x+y</function></setup>
+    <p name="p">$f.numInputs|$$f(9,9)|$$f(0.5)</p>
+expect: { showsOf: [{ name: p, shows: "2|18|＿" }], diagnostics: [{ level: info, marks: 'numInputs="$n"' }, { level: info, marks: 'domain="(0,1)"' }, { level: info, marks: "$$f(9,9)" }, { level: info, marks: "$$f(0.5)" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "1|＿|y + 0.5" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "2|18|＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'after step 1 (typeMath): no info at "domain=\"(0,1)\""'
+            - 'after the load: no info at "$$f(9,9)"'
+            - 'after step 2 (typeMath): no info at "$$f(9,9)"'
+            - 'after step 1 (typeMath): no info at "$$f(0.5)"'
+    cells:
+        ref: "#5383, #5180"
+        reason: "numInputs keeps its first value, so the domain is an error; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'no info at "domain=\"(0,1)\""'
+            - 'no info at "$$f(9,9)"'
+            - 'no info at "$$f(0.5)"'
+            - 'unexpected error doenet-w0039 at "domain=\"(0,1)\""'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

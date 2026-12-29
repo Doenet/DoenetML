@@ -1298,13 +1298,12 @@ is never such a mix.
 
 **Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, LISTS-1.8, LISTS-2.12, REPEATS-2.1, ANSWERS-1.3.
 
-**Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core reads the pieces
-in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<indexOf>` of them shows
-nothing; a number beside a text in a `<tally>` is counted, not an error), #2581 (the JavaScript core
-gives no warning for a piece that doesn't parse), #4616 (the cells core: no warning for a piece that
-doesn't parse in a `<tally>` or a `<sort>`, and a warning for `＿` in an `<indexOf>` or a
-`<searchSorted>`), #1965 (both cores place a `<searchSorted>`'s blank target), #5234 (both cores: a
-warning, or nothing, where the diagnostic is an error at the attribute).
+**Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core: a number beside a
+text in a `<tally>` is counted, not an error), #2581 (the JavaScript core gives no warning for a
+piece that doesn't parse), #4616 (the cells core: no warning for a piece that doesn't parse in a
+`<tally>` or a `<sort>`, and a warning for `＿` in an `<indexOf>` or a `<searchSorted>`), #1965 (the
+JavaScript core places a `<searchSorted>`'s blank target), #5234 (both cores: a warning, or nothing,
+where the diagnostic is an error at the attribute).
 
 **Cases.**
 
