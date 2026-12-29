@@ -458,8 +458,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
-    // A `tail` or `head` written as an array (`tail="[1,2]"`) isn't
-    // coordinates: it gives nothing, with `doenet-i0053` at it (#3327).
+    // A `tail` or `head` written as an array or a set (`tail="[1,2]"`)
+    // isn't coordinates: it gives nothing, and the record's error at it is
+    // the one diagnostic (#5234); an interval, `doenet-i0053` at it (#3327).
     let mut piece =
         |name: &'static str, p: Option<PointAttr>, a: Attr| -> Result<Option<Vec<Wire>>> {
             if let Some(text) = ctx
@@ -467,14 +468,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .and_then(|n| ctx.written_text(&n))
                 && let Some((kind, suggestion)) = super::point::not_coordinates(&text)
             {
-                super::point::warn_not_coordinates(
-                    ctx,
-                    ComponentType::Vector,
-                    Some(name),
-                    &text,
-                    kind,
-                    suggestion,
-                );
+                if !matches!(kind, "array" | "set") {
+                    super::point::warn_not_coordinates(
+                        ctx,
+                        ComponentType::Vector,
+                        Some(name),
+                        &text,
+                        kind,
+                        suggestion,
+                    );
+                }
                 not_coords = true;
                 return Ok(None);
             }

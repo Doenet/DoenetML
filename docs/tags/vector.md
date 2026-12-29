@@ -146,14 +146,6 @@ expectedFailures:
             - 'after the load: no error at "tail=\"[1,2]\""'
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
             - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the vector, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
-            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
-            - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
 ```
 
 ```yaml case
@@ -229,13 +221,6 @@ expectedFailures:
         reason: "a warning at the vector, with no error box"
         fails:
             - 'after the load: no error at "tail=\"[1,2]\""'
-            - 'after the load: no error at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
-            - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
-            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the vector, with no error box"
-        fails:
             - 'after the load: no error at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
             - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
             - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'

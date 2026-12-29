@@ -451,7 +451,15 @@ fn given_math(
     let read = super::literal_math(&text, opts)
         .map(Some)
         .map_err(|reason| Error::BadMath { text, reason });
-    super::blank_on_bad_math(ctx, name, opts, read, None)
+    // Math it can't read is an error at the attribute, which is read as not
+    // written (DIAGNOSTICS-2.8, #5234).
+    match read {
+        Err(error @ Error::BadMath { .. }) => {
+            ctx.error_at_attribute(name, error.code(), &error.to_string(), &error.args());
+            Ok(None)
+        }
+        read => read,
+    }
 }
 
 /// A row of an unbound grid: its count of columns, and what its boxes

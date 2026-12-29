@@ -151,12 +151,6 @@ expectedFailures:
         reason: "no error at the attribute"
         fails:
             - 'after the load: no error at "prefill=\"(1,2\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the attribute, with no error box"
-        fails:
-            - 'after the load: no error at "prefill=\"(1,2\""'
-            - 'after the load: unexpected warning cells-bad-math at "prefill=\"(1,2\""'
 ```
 
 ## Its size
