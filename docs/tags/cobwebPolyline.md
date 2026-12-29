@@ -262,7 +262,7 @@ expect:
 **Statement.** A reader drags a cobweb by its last vertex alone, wherever they like; the others stay.
 A drag of the first vertex, while it is the only one, goes to what `initialPoint` is written from: a
 point, constrained or attracted as it is, or an input (INTERACTION-1.2). `draggable="false"`,
-`fixed` and `verticesDraggable="false"` each stop the drag. A reload keeps where each vertex is.
+`fixed`, `fixLocation` and `verticesDraggable="false"` each stop the drag. A reload keeps where each vertex is.
 
 ```yaml case
 principle: INTERACTION-1.2
@@ -362,6 +362,28 @@ expectedFailures:
         reason: "the vertex verticesDraggable holds has a handle that looks draggable"
         fails:
             - "after the load: renders c: lastVertexMovable"
+```
+
+```yaml case
+principle: INHERITANCE-1.2
+name: fixLocation stops the drag
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <graph>
+      <cobwebPolyline name="a" function="$f" numPoints="2" fixLocation/>
+      <cobwebPolyline name="free" function="$f" numPoints="2"/>
+    </graph>
+expect:
+    renders: { a: { lastVertexMovable: false } }
+steps:
+    - { do: drag, name: a, part: 2, to: [3, 7], expect: { renders: { a: { vertices: [[0, 0], [0, 0]] } } } }
+    - { do: drag, name: free, part: 2, to: [3, 7], expect: { renders: { free: { vertices: [[0, 0], [3, 7]] } } } }
+expectedFailures:
+    cells:
+        ref: "#5562"
+        reason: "the vertex moves"
+        fails:
+            - "after step 1 (drag): renders a: vertices"
 ```
 
 ### cobwebPolyline.attraction: a vertex near where it belongs goes there

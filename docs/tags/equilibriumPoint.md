@@ -184,6 +184,39 @@ expectedFailures:
             - "after step 3 (click): p shows"
 ```
 
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a stable or a switchable that is no boolean is an error, read as not written
+doenetML: |
+    <graph>
+      <equilibriumPoint name="A" stable="maybe">(4,0)</equilibriumPoint>
+      <equilibriumPoint name="B" switchable="maybe">(7,0)</equilibriumPoint>
+      <equilibriumPoint name="free" switchable>(9,0)</equilibriumPoint>
+    </graph>
+expect:
+    renders: { A: { style: { filled: true } }, B: { style: { filled: true } } }
+    diagnostics:
+        - { level: error, marks: stable="maybe" }
+        - { level: error, marks: switchable="maybe" }
+steps:
+    - { do: click, name: B, expect: { renders: { B: { style: { filled: true } } } } }
+    - { do: click, name: free, expect: { renders: { free: { style: { filled: false } } } } }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "no error; maybe is read as false, so A is not stable"
+        fails:
+            - "after the load: renders A: style.filled"
+            - 'no error at "stable=\"maybe\""'
+            - 'no error at "switchable=\"maybe\""'
+    cells:
+        ref: "#5536"
+        reason: "no error at switchable, and the click switches"
+        fails:
+            - 'no error at "switchable=\"maybe\""'
+            - "after step 1 (click): renders B: style.filled"
+```
+
 ### equilibriumPoint.point: in everything else it is a point
 
 **Statement.** An `<equilibriumPoint>` takes what a `<point>` does (`x`, `y`, `coords`, content, a
@@ -221,6 +254,23 @@ steps:
     - do: reload
       expect:
           renders: { g.A: { coords: [1, 2] }, g.B: { coords: [2, 3] } }
+```
+
+```yaml case
+name: with three coordinates
+doenetML: |
+    <graph><equilibriumPoint name="A">(1,2,3)</equilibriumPoint><equilibriumPoint name="B" x="1" y="2" z="3"/></graph>
+    <p name="p">$A | $B</p>
+expect:
+    showsOf: [{ name: p, shows: "(1,2,3) | (1,2,3)" }]
+expectedFailures:
+    cells:
+        ref: "#5563"
+        reason: "a third coordinate is refused"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-bad-math at "<equilibriumPoint name=\"A\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "z=\"3\""'
 ```
 
 ```yaml case
