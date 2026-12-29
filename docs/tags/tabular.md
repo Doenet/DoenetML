@@ -1450,7 +1450,5 @@ expect:
 
 - **Size properties.** A size property (`$t.width`) shows nothing on the JavaScript core (#4006),
   and is presentation on the cells core (ADR 0089), no property; `tabular.size` is checked through what is drawn.
-- **`addChildren` and `deleteChildren`**, the actions that add rows to a tabular and remove them:
-  no statement yet.
 - The meta properties every tag has (`hidden`, `disabled`, `fixed`, `fixLocation`, `styleNumber`,
   `isResponse`, `doenetML`) are the principles'.

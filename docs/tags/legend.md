@@ -19,10 +19,11 @@ it is `boxed`, and its `entries`, one per label drawn, in order, each with its `
 **Statement.** A legend's `<label>`s are drawn in the order written, each beside a swatch in the
 style of an object in its graph. The objects are taken in the order they are written (wherever the
 legend is written in the graph), each standing for its style, and each label takes the next style
-that no earlier label has taken: objects of one style share one entry. Points are paired apart
-from the other objects: a point's style is a style of its own, drawn as a marker swatch in its
-marker's shape and color, and another object's as a line swatch in its line's color, width, dash
-and opacity. A label may hold math, drawn typeset, and references, which it follows.
+that no earlier label has taken: objects of one style share one entry. Points are paired apart from
+the other objects: a point's style is a style of its own, drawn as a marker swatch in its marker's
+shape and color (the entries of a list of points are points, taken one by one), and another object's
+as a line swatch in its line's color, width, dash and opacity. A label may hold math, drawn typeset,
+and references, which it follows.
 
 ```yaml case
 name: a line and a point, each its own entry
@@ -179,6 +180,15 @@ expect:
                 - swatch: rectangle
                   label: circle
                   style: { lineColor: "#1f5dff", lineColorDarkMode: "#ffcc00", fillColor: "#c0d0ff", fillColorDarkMode: "#553300" }
+```
+
+```yaml case
+name: a legend's labels go to the entries of a list of points one by one, as to points
+doenetML: |
+    <graph><list name="pl" type="point" styleNumber="2">(1,2) <point styleNumber="3">(3,4)</point></list><point>(5,6)</point>
+      <legend name="lg"><label>A</label><label>B</label><label>C</label></legend></graph>
+expect:
+    renders: { lg: { entries: [{ swatch: marker, label: A, style: { markerStyle: square } }, { swatch: marker, label: B, style: { markerStyle: triangle } }, { swatch: marker, label: C, style: { markerStyle: circle } }] } }
 ```
 
 ### legend.hidden-objects: a hidden object keeps its label, and its entry isn't drawn

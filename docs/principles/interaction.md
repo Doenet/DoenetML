@@ -1958,7 +1958,8 @@ point turned 3D by a reader would leave its graph.
 **Related.** INTERACTION-1.1, INTERACTION-1.7, ACTIONS-1.4, DIAGNOSTICS-2.2.
 
 **Status.** Known violations: #4120 (on both cores, an `<updateValue>` that would change a
-dimension both written is a warning when clicked, not an error at load).
+dimension both written is a warning when clicked, not an error at load), #5322 (the cells core: a
+list of vectors written with `<vector>` tags drops their third components).
 
 **Cases.**
 
@@ -5587,6 +5588,78 @@ expectedFailures:
             - 'after step 1 (drag): Error: a <_error> has no part head to drag'
 ```
 
+```yaml case
+name: a vector of three components with a symbol for its third keeps it when it is dragged, alone or written in a list
+doenetML: |
+    <graph><vector name="w">(1,2,pi)</vector><vector name="u" tail="(0,0,a)" head="(1,2,pi)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="v">(1,2,pi)</vector> <vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="T" extend="$vl[2]"/></graph>
+    <p name="p">$w.tail $w.head | $v.tail $v.head</p><p name="q">$u.tail $u.head | $t.tail $t.head</p>
+expect:
+    showsOf: [{ name: p, shows: "(0, 0, 0) (1, 2, \\pi) | (0, 0, 0) (1, 2, \\pi)" }, { name: q, shows: "(0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }]
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (1, 2, \\pi)" }] } }
+    - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (5, 6, \\pi)" }] } }
+    - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }] } }
+    - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (1, 1, a) (1, 2, \\pi)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5322"
+        reason: "the symbol is a number in the head, and a warning that the list drops the third component"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(1,2,pi)</vector> <vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+```
+
+```yaml case
+name: a vector of three components with symbols among them, written with its displacement, keeps them when an end is dragged, alone or written in a list
+principle: vector.drag
+doenetML: |
+    <graph><vector name="w" head="(1,2,pi)" displacement="(1,1,a)"/><vector name="u" tail="(0,0,a)" displacement="(1,2,pi)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="v" head="(1,2,pi)" displacement="(1,1,a)"/> <vector name="t" tail="(0,0,a)" displacement="(1,2,pi)"/></list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="T" extend="$vl[2]"/></graph>
+    <p name="p">$w.tail $w.head | $v.tail $v.head</p><p name="q">$u.tail $u.head | $t.tail $t.head</p>
+expect:
+    showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (1, 2, \\pi) | (0, 1, -a + \\pi) (1, 2, \\pi)" }, { name: q, shows: "(0, 0, a) (1, 2, a + \\pi) | (0, 0, a) (1, 2, a + \\pi)" }]
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (5, 6, \\pi) | (0, 1, -a + \\pi) (1, 2, \\pi)" }] } }
+    - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (5, 6, \\pi) | (0, 1, -a + \\pi) (5, 6, \\pi)" }] } }
+    - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (0, 0, a) (1, 2, a + \\pi)" }] } }
+    - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (1, 1, a) (1, 2, a + \\pi)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5322, #5326"
+        reason: "a symbol is a number in the head, with a warning that the list drops the third component, and the end not dragged follows the other"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\" head=\"(1,2,pi)\" displacement=\"(1,1,a)\"/> <vector name=\"t\" tail=\"(0,0,a)\" displacement=\"(1,2,pi)\"/></list>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): q shows"
+            - "after step 4 (drag): q shows"
+```
+
+```yaml case
+name: a vector of three components extending an entry written as text of a list of vectors keeps the third of each end, dragged by its tail, its head or whole
+doenetML: |
+    <graph><list name="vl" type="vector">(1,2,3) (4,5,6)</list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="W" extend="$vl[2]"/></graph>
+    <p name="p">$vl | $vl[1].tail $vl[1].head | $vl[2].tail $vl[2].head</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2, 3), (4, 5, 6) | (0, 0, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] }
+steps:
+    - { do: drag, name: V, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (4, 5, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] } }
+    - { do: drag, name: W, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (7, 8, 6)" }] } }
+    - { do: drag, name: V, part: whole, to: [[2, 2], [2, 3]], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (2, 2, 0) (2, 3, 3) | (0, 0, 0) (7, 8, 6)" }] } }
+expectedFailures:
+    cells:
+        ref: "#4856"
+        reason: "a drag of a vector extending an entry written as text does nothing"
+        fails:
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
+```
+
 ### INTERACTION-1.2: a change travels back to what the author or reader set
 
 **Rule.** A change to a value computed from others is passed back, through each formula and
@@ -8072,7 +8145,8 @@ directly.
 
 **Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
 drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886 (the
-cells core refuses a drag of a shape with a coordinate that can't move).
+cells core refuses a drag of a shape with a coordinate that can't move), #5330 (the cells core: a
+vector of three components with a symbol in an end moves when it is dragged whole).
 
 **Cases.**
 
@@ -9833,6 +9907,28 @@ expectedFailures:
             - "after step 2 (drag): renders p: vertices"
             - "after step 3 (drag): renders c: center"
             - "after step 4 (drag): renders t: vertices"
+```
+
+```yaml case
+name: a whole vector with a symbol for a component of an end doesn't move, in two components or three, alone or written in a list
+doenetML: |
+    <graph><vector name="u" tail="(0,a)" head="(1,2)"/><vector name="v" tail="(0,0,a)" head="(1,2,pi)"/><vector name="free" tail="(0,0,1)" head="(1,2,3)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="T" extend="$vl[1]"/></graph>
+    <p name="p">$u.tail $u.head | $v.tail $v.head | $t.tail $t.head | $free.tail $free.head</p>
+expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] }
+steps:
+    - { do: drag, name: v, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: T, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: free, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (2, 2, 1) (3, 4, 3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5330, #5322"
+        reason: "a vector of three components moves, and the list warns that it drops the third"
+        fails:
+            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
