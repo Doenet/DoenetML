@@ -1097,6 +1097,23 @@ impl<'a> Planning<'a> {
         // A literal list in `for` (`for="1 2 3"`): an anonymous static
         // list (ADR 0074).
         if let Some(kind) = super::literal_for(&self.rd, &row) {
+            // Of maths or numbers, brackets that don't all match leave an
+            // entry no valid value: an error at the `for`, and the repeat is
+            // made as if it weren't written, making nothing (DIAGNOSTICS-2.8,
+            // #5234). Of texts, where such a bracket is text, the parser's
+            // info explains the reading.
+            if !matches!(
+                kind,
+                crate::components::EntryKind::Text | crate::components::EntryKind::Boolean
+            ) && super::for_brackets_unmatched(self.rd.dast, &row)
+            {
+                return Err(Error::UnusableParameters {
+                    code: "cells-bad-attribute-value",
+                    attr: Some("for".into()),
+                    message: "the brackets in the `for` of `<repeat>` don't all match, so it gives no values to repeat over: balance the brackets".into(),
+                    args: crate::diagnostics::unbalanced("for").to_vec(),
+                });
+            }
             return self.plan_repeat_for_literal(t, e, kind);
         }
         // Several references (`for="$l $m8 $m7"`): their items, as a

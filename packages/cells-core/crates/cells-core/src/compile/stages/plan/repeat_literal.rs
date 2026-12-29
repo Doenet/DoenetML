@@ -75,6 +75,50 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, row: &Elem) -> Opti
     )
 }
 
+/// Whether the parser says the brackets in the `for` of the `<repeat>` at
+/// `row` don't all match (`doenet-i0058`), so it split it ignoring them.
+/// The parser's node for it is written inside the repeat; nodes are
+/// written after what they hold, so it is among the repeat's nodes and not
+/// among those of a repeat inside it.
+pub(in crate::compile) fn for_brackets_unmatched(d: &crate::dast::Dast, row: &Elem) -> bool {
+    let n = row.node;
+    if n == NodeId::NONE || d.kind(n) != NodeKind::Element {
+        return false;
+    }
+    let holds = |m: NodeId, e: NodeId| first_node(d, m) <= e && e < m;
+    let Some(said) = d
+        .parse_errors()
+        .iter()
+        .find(|e| repeat_for_brackets_warning(e) && holds(n, e.node))
+    else {
+        return false;
+    };
+    let inner = |m: NodeId| {
+        d.kind(m) == NodeKind::Element
+            && d.str(m).eq_ignore_ascii_case("repeat")
+            && holds(m, said.node)
+    };
+    !(said.node.index() + 1..n.index()).any(|k| inner(NodeId::new(k as u32)))
+}
+
+/// Whether parser's node `e` says the brackets in the `for` of a
+/// `<repeat>` of maths don't all match: a warning, which the error at
+/// that `for` replaces ([`for_brackets_unmatched`]).
+pub(in crate::compile) fn repeat_for_brackets_warning(e: &crate::dast::ParseError) -> bool {
+    e.code.as_deref() == Some("doenet-i0058")
+        && e.severity == crate::dast::Severity::Warning
+        && e.args
+            .iter()
+            .any(|(k, v)| k == "componentType" && v.eq_ignore_ascii_case("repeat"))
+}
+
+/// The first node of the subtree at `n`, its attributes' included.
+fn first_node(d: &crate::dast::Dast, n: NodeId) -> NodeId {
+    let attrs = d.attrs(n).flat_map(|a| d.attr_children(a).iter().copied());
+    let kids = d.children(n).iter().copied().chain(attrs);
+    kids.min().map_or(n, |k| first_node(d, k).min(k))
+}
+
 /// The references of a `<repeat>`'s `for` when it is references and
 /// nothing else, one or several.
 pub(in crate::compile) fn refs_of_for(d: &crate::dast::Dast, el: NodeId) -> Option<Vec<NodeId>> {

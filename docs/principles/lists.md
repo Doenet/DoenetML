@@ -5146,8 +5146,8 @@ expectedFailures:
             - 'after the load: no error at "for=\"\""'
             - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\"><math>3</math></repeat>"'
     cells:
-        ref: "#5009, #5234"
-        reason: "a component in error is counted, so the point is an error too, and the error is at the whole repeat"
+        ref: "#5009"
+        reason: "a component in error is counted, so the point is an error too"
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
@@ -6813,13 +6813,6 @@ expect:
         - { level: error, marks: 'for="(1, 2"', quotes: ["<repeat>"] }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning at the for, and the repeat is made"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "for=\"(1, 2\"" quoting ["<repeat>"]'
-            - 'after the load: unexpected warning doenet-i0058 at "for=\"(1, 2\""'
-    cells:
         ref: "#5234"
         reason: "a warning at the for, and the repeat is made"
         fails:

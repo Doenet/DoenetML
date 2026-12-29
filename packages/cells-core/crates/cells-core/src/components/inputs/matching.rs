@@ -340,16 +340,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 None => unknown = true,
             }
         }
+        // At the premise's `matches`: one naming no response can't be
+        // used, an error (DIAGNOSTICS-2.8, #5234); several without
+        // `allowMultipleMatches`, a warning (#4909).
         if unknown {
-            ctx.warn(
+            ctx.error_at_child_attribute(
+                &p.inner,
+                "matches",
                 "doenet-w0229",
                 "A `<premise>`'s `matches` names something that is no `<response>` of its `<matching>`.",
             );
         }
         if mask.count_ones() > 1 && !attrs.allowMultipleMatches {
-            ctx.warn(
+            let _ = ctx.warn_at_child_attribute(
+                &p.inner,
+                "matches",
                 "doenet-w0230",
                 "A `<premise>` has more than one correct response, but `allowMultipleMatches` is not set: only the first is correct.",
+                &[],
             );
             mask &= mask.wrapping_neg();
         }

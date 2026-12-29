@@ -8425,6 +8425,25 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
+    /// [`Self::error_at_attribute`], about attribute `attr` of the
+    /// element's child `child` (a `<premise>`'s `matches`).
+    pub(crate) fn error_at_child_attribute(
+        &mut self,
+        child: &Inner,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+    ) {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        if node == NodeId::NONE {
+            return;
+        }
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.kind = crate::diagnostics::Kind::Error;
+        d.attribute = Some(attr.to_string());
+        self.p.ar.report(d);
+    }
+
     /// Says the math text planned from here on binds `names` (a
     /// `<function>`'s variables; `None` for names given by reference), or
     /// with `None` nothing; returns what it bound before. An evaluation

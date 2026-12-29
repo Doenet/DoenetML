@@ -44,7 +44,10 @@ use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
 pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy, WrittenText};
 pub(crate) use planner::Planner;
-pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_of_for};
+pub(in crate::compile) use repeat_literal::{
+    for_brackets_unmatched, item_type, literal_for, one_value_kind, refs_of_for,
+    repeat_for_brackets_warning,
+};
 use rows::Rows;
 
 /// A clone planned as its original is where that sits

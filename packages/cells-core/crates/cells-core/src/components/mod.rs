@@ -3756,7 +3756,9 @@ mod tests {
         // `written_attr_source`: an attribute's references as written,
         // for a square's sizes (#5285).
         // `warn_at_attribute_of`: a warning at a member's attribute (#5193).
-        const PLAN_CTX_METHODS: usize = 348;
+        // `error_at_child_attribute`: a premise's `matches` naming no response
+        // is an error at it (#5234).
+        const PLAN_CTX_METHODS: usize = 349;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

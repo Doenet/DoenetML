@@ -25,6 +25,10 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         .parse_errors()
         .iter()
         .filter(|e| !in_source.contains(&e.node))
+        // Unmatched brackets in a repeat's `for` of maths: an error at the
+        // `for`, which planning gives, in place of the parser's warning
+        // (DIAGNOSTICS-2.8, #5234).
+        .filter(|e| !crate::compile::stages::plan::repeat_for_brackets_warning(e))
         // An attribute written twice on a tag that is no component type:
         // that tag's error is the one diagnostic (#5253), as the JS core
         // drops the parser's warning there.
