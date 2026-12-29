@@ -78,12 +78,13 @@ expect:
 
 ### angle.extend: an extend can't write its measure; a copy can
 
-**Statement.** An extend of an angle is the same angle again, so `radians` or `degrees` on it is an error
-at the attribute, whatever its value, even the source's, with the error box in place of the angle
-(REFERENCES-1.9). The message names the source, and suggests `inDegrees`, which says how the measure is
-shown, or a `copy`, for an angle with a measure of its own. `inDegrees`, the display settings, a style
-and a label may be written on an extend. A measure written on a copy, in `radians`, in `degrees` or as
-content, replaces its source's, whichever way that is written (COPIES-1.10, COPIES-2.3).
+**Statement.** An extend of an angle is the same angle again, so `radians` or `degrees` on it is an
+error at the attribute, whatever its value, even the source's, with the error box in place of the
+angle (REFERENCES-1.9). The message names the source, and suggests `inDegrees`, which says how the
+measure is shown, or a `copy`, for an angle with a measure of its own. `inDegrees`, the display
+settings, a style and a label may be written on an extend. A measure written on a copy, in
+`radians`, in `degrees` or as content, replaces one its source is written with, in whichever way,
+with no warning (COPIES-1.10, COPIES-2.3).
 
 ```yaml case
 name: a measure written on an extend is an error at it, in either unit, over a source written in radians, in degrees, as content or by points
@@ -199,13 +200,13 @@ expectedFailures:
 ```
 
 ```yaml case
-name: inDegrees, digits, a radius, a style and a label on an extend are its own, and its measure its source's
+name: inDegrees, digits, a radius and a label on an extend are its own, and its measure its source's
 principle: REFERENCES-1.9
 doenetML: |
-    <mathInput name="mi" prefill="pi/3"/><graph><angle name="a" radians="$mi"/><angle name="e" extend="$a" radius="2" styleNumber="2"><label>L</label></angle></graph>
-    <angle name="d" extend="$a" inDegrees/> <angle name="f" extend="$a" inDegrees displayDigits="2"/>
+    <mathInput name="mi" prefill="pi/3"/><graph><angle name="a" radians="$mi"/><angle name="e" extend="$a" radius="2"><label>L</label></angle></graph>
+    <angle name="d" extend="$a" inDegrees/> <setup><angle name="b">1.2345</angle></setup><angle name="f" extend="$b" displayDigits="2"/>
 expect:
-    showsOf: [{ name: d, shows: '60^\circ' }, { name: f, shows: '60^\circ' }]
+    showsOf: [{ name: d, shows: '60^\circ' }, { name: f, shows: '1.2' }]
     renders: { a: { arc: [0, 60], radius: 1, label: "" }, e: { arc: [0, 60], radius: 2, label: L } }
     diagnostics: [{ level: info, marks: 'radians="$mi"' }]
 steps:
@@ -213,7 +214,7 @@ steps:
       name: mi
       value: \pi/4
       expect:
-          showsOf: [{ name: d, shows: '45^\circ' }, { name: f, shows: '45^\circ' }]
+          showsOf: [{ name: d, shows: '45^\circ' }]
           renders: { e: { arc: [0, 45], radius: 2, label: L } }
 expectedFailures:
     js:
@@ -988,13 +989,14 @@ steps:
 
 **Statement.** Points in `through` past the third, and lines in `betweenLines` past the second, are
 ignored, with a warning at the attribute (DIAGNOSTICS-2.1), as a triangle's fourth vertex is
-(triangle.overspecified). Of what gives the measure, an angle uses `radians`, then `degrees`; a measure
-written comes before what the points or the lines give, and places the second side: its first side is
-the one they give (angle.partly-placed). `betweenLines` comes before `through`. What isn't used is
-ignored, with a warning at it (DIAGNOSTICS-2.8). A measure in `radians` or `degrees` comes before one that
-is the angle's content, which is ignored, with a warning at the angle, as a point's content is
-(point.attribute-order). An extend keeps the measure its source is written
-with (angle.extend), beside three points or two lines of its own too: they place its first side, with a warning at them, as on one tag.
+(triangle.overspecified). Of what gives the measure, an angle uses `radians`, then `degrees`; a
+measure written comes before what the points or the lines give, and places the second side: its
+first side is the one they give (angle.partly-placed). `betweenLines` comes before `through`. What
+isn't used is ignored, with a warning at it (DIAGNOSTICS-2.8). A measure in `radians` or `degrees`
+comes before one that is the angle's content, which is ignored, with a warning at the angle, as a
+point's content is (point.attribute-order). An extend keeps the measure its source is written with
+(angle.extend), beside three points or two lines of its own too: they place its first side, with a
+warning at them, as on one tag.
 
 ```yaml case
 name: a measure in radians or degrees is used before the content, with a warning at the angle
@@ -1826,3 +1828,7 @@ expectedFailures:
 - **A measure on an angle that extends something else** (`<angle extend="$m" degrees="30"/>` of a
   `<math>`): whether it is an error too isn't stated. The JavaScript core ignores it, and the cells core
   uses it, with no diagnostic on either.
+- **A measure on a copy of an angle made by points or lines**: both cores use the measure. Whether what the
+  copy then leaves unused (a third point, a second line) has a warning (angle.overspecified) isn't stated.
+- **An empty `radians` or `degrees` on an extend** is read as not written elsewhere, with a warning
+  (angle.empty-attribute). Whether it is the error on an extend isn't stated.

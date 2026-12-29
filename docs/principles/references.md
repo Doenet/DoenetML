@@ -3763,12 +3763,12 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
 `type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
 written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
-source's), #5635 (both cores: a measure on an
-extend of an `<angle>` is no error), #4132 (the JavaScript core: an extended solution or collapsible section shares its
-source's `open`), #5425 (the JavaScript core: a `sortByProp` written with a reference on a
-`<sort>`'s extend has its error at the attribute), #4827 (the JavaScript core takes a slider's and a
-choice input's starting value written on an extend, and gives no warning at one on any input), #2825
-(the JavaScript core: no error box in a case that isn't shown).
+source's), #5635 (both cores: a measure on an extend of an `<angle>` is no error), #4132 (the
+JavaScript core: an extended solution or collapsible section shares its source's `open`), #5425 (the
+JavaScript core: a `sortByProp` written with a reference on a `<sort>`'s extend has its error at the
+attribute), #4827 (the JavaScript core takes a slider's and a choice input's starting value written
+on an extend, and gives no warning at one on any input), #2825 (the JavaScript core: no error box in
+a case that isn't shown).
 
 **Cases.**
 
