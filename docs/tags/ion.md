@@ -15,10 +15,10 @@ exact `value`.
 
 ### ion.element: `symbol`, `atomicNumber`, or an `<atom>` in it or that it is made from, names the element
 
-**Statement.** An `<ion>` is of the element its `symbol`, in any case, or its `atomicNumber` names,
-as an atom is (atom.element), or of the element of the `<atom>` written in it, there or by
-reference, or of the one it is made from (`<ion extend="$a"/>`). A reference to a text input or a
-math input is followed.
+**Statement.** An `<ion>` is of the element its `symbol`, in any case and with any spaces around it,
+or its `atomicNumber` names, as an atom is (atom.element), or of the element of the `<atom>` written
+in it, there or by reference, or of the one it is made from (`<ion extend="$a"/>`). A reference to a
+text input or a math input is followed.
 
 ```yaml case
 name: by symbol, by atomic number, by an atom in it, and made from an atom
@@ -28,6 +28,18 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\text{Cl}^- \\text{Cl}^- \\text{Cl}^- \\text{Cl}^- \\text{Cl}^- \\text{Cl}^-" }
+```
+
+```yaml case
+name: spaces around its symbol are ignored
+doenetML: <p name="p"><ion symbol=" na "/></p>
+expect: { showsOf: [{ name: p, shows: "\\text{Na}^+" }] }
+expectedFailures:
+    js:
+        ref: "#5586"
+        reason: "a symbol with spaces around it names no element"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -156,9 +168,9 @@ expectedFailures:
 ### ion.no-element: with no element named it is no ion
 
 **Statement.** An `<ion>` that nothing names an element of is an error at the tag, and one whose
-attribute, as written, names none an error at the attribute, as an atom's (atom.no-element). While
-what its attribute reads names none, it shows `[Invalid Chemical Symbol]`, and its `name`, `symbol`
-and `math` are blanks.
+attribute, as written, names none an error at the attribute, as an atom's, and its error box is all
+that is shown for it (atom.no-element). While what its attribute reads names none, it shows
+`[Invalid Chemical Symbol]`, and its `name`, `symbol` and `math` are blanks.
 
 ```yaml case
 name: no element, and a symbol of no element, are errors
@@ -182,6 +194,30 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<ion name=\"i\"/>"'
             - 'after the load: no error at "symbol=\"Xx\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-1.2
+name: one in error shows its error box alone
+doenetML: <p name="p">a <ion/> b <ion atomicNumber="0"/> c</p>
+expect:
+    showsOf: [{ name: p, shows: "a ⟦⟧ b ⟦⟧ c" }]
+    diagnostics: [{ level: error, marks: <ion/> }, { level: error, marks: 'atomicNumber="0"' }]
+expectedFailures:
+    js:
+        ref: "#5521"
+        reason: "it has no error, and says it is invalid"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<ion/>"'
+            - 'after the load: no error at "atomicNumber=\"0\""'
+    cells:
+        ref: "#5521"
+        reason: "it has no error, and says it is invalid"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "<ion/>"'
+            - 'after the load: no error at "atomicNumber=\"0\""'
 ```
 
 ```yaml case
