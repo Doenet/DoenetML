@@ -460,8 +460,8 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
     });
 
     knownFailure(
-        "#3760",
-        "creditByAttempt and disableWrongChoices are unsupported on the cells core",
+        "CORE-REQUESTS row 252",
+        'no "Max credit available": the core computes creditIsReducedByAttempt, numIncorrectSubmissions, creditFactorUsed and nextCreditFactor, but its view leaves them out (view/inputs.rs answer_check_props); the renderer reads them',
         "credit factor by attempt and disable wrong choices",
         () => {
             loadPrototype(`
@@ -607,12 +607,10 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         cy.get(enterButton).should("not.have.attr", "aria-disabled");
     });
 
-    knownFailure(
-        "#2991",
-        "a keystroke in the math input doesn't turn the button back to Check Work (CORE-REQUESTS row 41)",
-        "integrated submit buttons",
-        () => {
-            loadPrototype(`
+    // CORE-REQUESTS row 41: passes since the core clears justSubmitted on
+    // any change to the raw value.
+    it("integrated submit buttons", () => {
+        loadPrototype(`
   <text name="a">a</text>
   <p><answer name="answer1">
     <award><math>x+y</math></award>
@@ -620,164 +618,163 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
   </answer></p>
   `);
 
-            cy.get("#a").should("have.text", "a"); // loaded
-            // The answer's own math input, found inside it.
-            const input = "#answer1 textarea";
-            const button = "#answer1 button.check-work";
-            const editable = "#answer1 .mq-editable-field";
+        cy.get("#a").should("have.text", "a"); // loaded
+        // The answer's own math input, found inside it.
+        const input = "#answer1 textarea";
+        const button = "#answer1 button.check-work";
+        const editable = "#answer1 .mq-editable-field";
 
-            shows(button, "unvalidated");
+        shows(button, "unvalidated");
 
-            cy.log("Type correct answer in");
-            cy.get(input).type(`x+y`, { force: true });
-            cy.get(editable).should("contain.text", "x+y");
-            shows(button, "unvalidated");
+        cy.log("Type correct answer in");
+        cy.get(input).type(`x+y`, { force: true });
+        cy.get(editable).should("contain.text", "x+y");
+        shows(button, "unvalidated");
 
-            cy.log("Press enter");
-            cy.get(input).type(`{enter}`, { force: true });
-            shows(button, "correct");
+        cy.log("Press enter");
+        cy.get(input).type(`{enter}`, { force: true });
+        shows(button, "correct");
 
-            cy.log("Add space");
-            cy.get(input).type(`{end} `, { force: true });
-            shows(button, "unvalidated");
+        cy.log("Add space");
+        cy.get(input).type(`{end} `, { force: true });
+        shows(button, "unvalidated");
 
-            cy.log("Press enter");
-            cy.get(input).type(`{enter}`, { force: true });
-            shows(button, "correct");
+        cy.log("Press enter");
+        cy.get(input).type(`{enter}`, { force: true });
+        shows(button, "correct");
 
-            cy.log("Delete space");
-            cy.get(input).type(`{end}{backspace}`, { force: true });
-            shows(button, "unvalidated");
+        cy.log("Delete space");
+        cy.get(input).type(`{end}{backspace}`, { force: true });
+        shows(button, "unvalidated");
 
-            cy.log("Press enter");
-            cy.get(input).type(`{enter}`, { force: true });
-            shows(button, "correct");
+        cy.log("Press enter");
+        cy.get(input).type(`{enter}`, { force: true });
+        shows(button, "correct");
 
-            cy.log("Add letter");
-            cy.get(input).type(`{end}z`, { force: true });
-            cy.get(editable).should("contain.text", "x+yz");
-            shows(button, "unvalidated");
+        cy.log("Add letter");
+        cy.get(input).type(`{end}z`, { force: true });
+        cy.get(editable).should("contain.text", "x+yz");
+        shows(button, "unvalidated");
 
-            cy.log("Delete letter (no longer goes back to saying correct)");
-            cy.get(input).type(`{end}{backspace}`, { force: true });
-            cy.get(editable).should("not.contain.text", "x+yz");
-            shows(button, "unvalidated");
+        cy.log("Delete letter (no longer goes back to saying correct)");
+        cy.get(input).type(`{end}{backspace}`, { force: true });
+        cy.get(editable).should("not.contain.text", "x+yz");
+        shows(button, "unvalidated");
 
-            cy.log("Delete more");
-            cy.get(input).type(`{end}{backspace}{backspace}`, {
-                force: true,
-            });
-            cy.get(editable).should("not.contain.text", "x+");
-            cy.get(editable).should("contain.text", "x");
-            shows(button, "unvalidated");
+        cy.log("Delete more");
+        cy.get(input).type(`{end}{backspace}{backspace}`, {
+            force: true,
+        });
+        cy.get(editable).should("not.contain.text", "x+");
+        cy.get(editable).should("contain.text", "x");
+        shows(button, "unvalidated");
 
-            cy.log("Back to correct (no longer goes back to saying correct)");
-            cy.get(input).type(`{end}+y`, { force: true });
-            cy.get(editable).should("contain.text", "x+y");
-            shows(button, "unvalidated");
+        cy.log("Back to correct (no longer goes back to saying correct)");
+        cy.get(input).type(`{end}+y`, { force: true });
+        cy.get(editable).should("contain.text", "x+y");
+        shows(button, "unvalidated");
 
-            cy.log("Press enter");
-            cy.get(input).type(`{enter}`, { force: true });
-            shows(button, "correct");
+        cy.log("Press enter");
+        cy.get(input).type(`{enter}`, { force: true });
+        shows(button, "correct");
 
-            cy.log("Delete again");
-            cy.get(input).type(`{end}{backspace}{backspace}`, {
-                force: true,
-            });
-            cy.get(editable).should("not.contain.text", "x+");
-            cy.get(editable).should("contain.text", "x");
-            shows(button, "unvalidated");
+        cy.log("Delete again");
+        cy.get(input).type(`{end}{backspace}{backspace}`, {
+            force: true,
+        });
+        cy.get(editable).should("not.contain.text", "x+");
+        cy.get(editable).should("contain.text", "x");
+        shows(button, "unvalidated");
 
-            cy.log("Press enter on submit button");
-            cy.get(button).type(`{enter}`, { force: true });
-            shows(button, "incorrect");
+        cy.log("Press enter on submit button");
+        cy.get(button).type(`{enter}`, { force: true });
+        shows(button, "incorrect");
 
-            cy.log("Add letter");
-            cy.get(input).type(`{end}a`, { force: true });
-            cy.get(editable).should("contain.text", "xa");
-            shows(button, "unvalidated");
+        cy.log("Add letter");
+        cy.get(input).type(`{end}a`, { force: true });
+        cy.get(editable).should("contain.text", "xa");
+        shows(button, "unvalidated");
 
-            cy.log("Delete letter (no longer goes back to saying incorrect)");
-            cy.get(input).type(`{end}{backspace}`, { force: true });
-            cy.get(editable).should("not.contain.text", "xa");
-            cy.get(editable).should("contain.text", "x");
-            shows(button, "unvalidated");
+        cy.log("Delete letter (no longer goes back to saying incorrect)");
+        cy.get(input).type(`{end}{backspace}`, { force: true });
+        cy.get(editable).should("not.contain.text", "xa");
+        cy.get(editable).should("contain.text", "x");
+        shows(button, "unvalidated");
 
-            cy.log("Delete all");
-            cy.get(input).type(`{end}{backspace}`, { force: true });
-            shows(button, "unvalidated");
+        cy.log("Delete all");
+        cy.get(input).type(`{end}{backspace}`, { force: true });
+        shows(button, "unvalidated");
 
-            cy.log(
-                "Restore incorrect submitted answer (no longer goes back to saying incorrect)",
-            );
-            cy.get(input).type(`x`, { force: true });
-            cy.get(editable).should("contain.text", "x");
-            shows(button, "unvalidated");
+        cy.log(
+            "Restore incorrect submitted answer (no longer goes back to saying incorrect)",
+        );
+        cy.get(input).type(`x`, { force: true });
+        cy.get(editable).should("contain.text", "x");
+        shows(button, "unvalidated");
 
-            cy.log("Click submit button");
-            cy.get(button).click();
-            shows(button, "incorrect");
+        cy.log("Click submit button");
+        cy.get(button).click();
+        shows(button, "incorrect");
 
-            cy.log("Enter partially correct answer");
-            cy.get(input).type(`{end}+z`, { force: true });
-            cy.get(editable).should("contain.text", "x+z");
-            shows(button, "unvalidated");
+        cy.log("Enter partially correct answer");
+        cy.get(input).type(`{end}+z`, { force: true });
+        cy.get(editable).should("contain.text", "x+z");
+        shows(button, "unvalidated");
 
-            cy.log("Click submit button");
-            cy.get(button).click();
-            shows(button, "partialcorrect");
-            cy.get(button).should("contain.text", "32% Correct");
+        cy.log("Click submit button");
+        cy.get(button).click();
+        shows(button, "partialcorrect");
+        cy.get(button).should("contain.text", "32% Correct");
 
-            cy.log("Add letter");
-            cy.get(input).type(`{end}z`, { force: true });
-            cy.get(editable).should("contain.text", "x+zz");
-            shows(button, "unvalidated");
+        cy.log("Add letter");
+        cy.get(input).type(`{end}z`, { force: true });
+        cy.get(editable).should("contain.text", "x+zz");
+        shows(button, "unvalidated");
 
-            cy.log(
-                "Delete letter (no longer goes back to saying partially correct)",
-            );
-            cy.get(input).type(`{end}{backspace}`, { force: true });
-            cy.get(editable).should("not.contain.text", "x+zz");
-            cy.get(editable).should("contain.text", "x+z");
-            shows(button, "unvalidated");
+        cy.log(
+            "Delete letter (no longer goes back to saying partially correct)",
+        );
+        cy.get(input).type(`{end}{backspace}`, { force: true });
+        cy.get(editable).should("not.contain.text", "x+zz");
+        cy.get(editable).should("contain.text", "x+z");
+        shows(button, "unvalidated");
 
-            cy.log("Delete more");
-            cy.get(input).type(`{end}{backspace}{backspace}`, {
-                force: true,
-            });
-            cy.get(editable).should("not.contain.text", "x+");
-            cy.get(editable).should("contain.text", "x");
-            shows(button, "unvalidated");
+        cy.log("Delete more");
+        cy.get(input).type(`{end}{backspace}{backspace}`, {
+            force: true,
+        });
+        cy.get(editable).should("not.contain.text", "x+");
+        cy.get(editable).should("contain.text", "x");
+        shows(button, "unvalidated");
 
-            cy.log(
-                "Back to partial (no longer goes back to saying partially correct)",
-            );
-            cy.get(input).type(`{end}+z`, { force: true });
-            cy.get(editable).should("contain.text", "x+z");
-            shows(button, "unvalidated");
+        cy.log(
+            "Back to partial (no longer goes back to saying partially correct)",
+        );
+        cy.get(input).type(`{end}+z`, { force: true });
+        cy.get(editable).should("contain.text", "x+z");
+        shows(button, "unvalidated");
 
-            cy.log("Click submit button");
-            cy.get(button).click();
-            shows(button, "partialcorrect");
-            cy.get(button).should("contain.text", "32% Correct");
+        cy.log("Click submit button");
+        cy.get(button).click();
+        shows(button, "partialcorrect");
+        cy.get(button).should("contain.text", "32% Correct");
 
-            cy.log("Enter invalid answer");
-            cy.get(input).type(`{end}/`, { force: true });
-            shows(button, "unvalidated");
+        cy.log("Enter invalid answer");
+        cy.get(input).type(`{end}/`, { force: true });
+        shows(button, "unvalidated");
 
-            cy.log("Click submit button");
-            cy.get(button).click();
-            shows(button, "incorrect");
+        cy.log("Click submit button");
+        cy.get(button).click();
+        shows(button, "incorrect");
 
-            cy.log("Another invalid answer shows submit button again");
-            cy.get(input).type(`{end}^`, { force: true });
-            shows(button, "unvalidated");
+        cy.log("Another invalid answer shows submit button again");
+        cy.get(input).type(`{end}^`, { force: true });
+        shows(button, "unvalidated");
 
-            cy.log("Click submit button");
-            cy.get(button).click();
-            shows(button, "incorrect");
-        },
-    );
+        cy.log("Click submit button");
+        cy.get(button).click();
+        shows(button, "incorrect");
+    });
 
     knownFailure(
         "#2934",
