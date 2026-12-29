@@ -734,6 +734,10 @@ impl Error {
                 Vec::from([("reason", kind.to_string()), ("text", text)])
             }
             Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
+            // Its reason stays out of the entry, which says what is missing.
+            Error::MissingAttribute { tag, attr, .. } => {
+                Vec::from([("componentType", tag.clone()), ("attribute", attr.clone())])
+            }
             Error::UnsupportedFor { reason, .. } | Error::BannedFor { reason, .. } => {
                 Vec::from([("reason", reason.to_string())])
             }

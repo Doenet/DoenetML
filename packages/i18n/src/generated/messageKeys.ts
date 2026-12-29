@@ -967,6 +967,9 @@ export type MessageKey =
     | "not-supported-yet"
     | "not-allowed-here"
     | "larger-than-can-be-built"
+    | "attribute-needed-missing"
+    | "region-between-curves-needs-two-functions"
+    | "operator-items-may-be-none"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -2015,6 +2018,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "not-supported-yet",
     "not-allowed-here",
     "larger-than-can-be-built",
+    "attribute-needed-missing",
+    "region-between-curves-needs-two-functions",
+    "operator-items-may-be-none",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

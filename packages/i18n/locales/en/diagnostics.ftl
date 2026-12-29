@@ -4405,3 +4405,16 @@ larger-than-can-be-built =
         [change] This change would make the document larger than can be built, so nothing was changed.
        *[load] This makes the document larger than can be built. Use fewer iterations, items or cases.
     }
+
+# $componentType is a tag name and $attribute one of its attributes; both
+# stay in English.
+attribute-needed-missing =
+    `<{ $componentType }>` can't work without `{ $attribute }`, so it is an error. Write the attribute.
+
+# $count is how many functions the region is given: 0 or 1.
+region-between-curves-needs-two-functions =
+    a `<regionBetweenCurves>` is between two functions, and this one has { $count }: nothing is drawn
+
+# $component is a tag name, such as `mean`; it stays in English.
+operator-items-may-be-none =
+    what `<{ $component }>` computes from is read from what a reader enters: while it holds no items, `<{ $component }>` is a blank
