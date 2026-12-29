@@ -81,6 +81,38 @@ pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::{constant_condition, constant_math};
 pub(crate) use stages::seal::keys;
 
+/// The reference element `n` is made from (`extend="$x"`, `copy="$x"`)
+/// where it is the attribute's one reference, else `n`: where a cycle
+/// through the element is marked (DIAGNOSTICS-2.5, #5233).
+fn extend_reference(dast: &crate::dast::Dast, n: NodeId) -> NodeId {
+    use crate::dast::NodeKind;
+    if dast.kind(n) != NodeKind::Element {
+        return n;
+    }
+    let one = |a| {
+        let mut refs = dast
+            .attr_children(a)
+            .iter()
+            .copied()
+            .filter(|&k| match dast.kind(k) {
+                NodeKind::Text => !dast.str(k).trim().is_empty(),
+                _ => true,
+            });
+        match (refs.next(), refs.next()) {
+            (Some(m), None) if dast.kind(m) == NodeKind::Macro => Some(m),
+            _ => None,
+        }
+    };
+    dast.attrs(n)
+        .find(|&a| {
+            ["extend", "copy"]
+                .iter()
+                .any(|k| dast.attr_name(a).eq_ignore_ascii_case(k))
+        })
+        .and_then(one)
+        .unwrap_or(n)
+}
+
 /// A failed compile, check or first build: the error, and the node of the
 /// element it is about when there is one. `compile` boxes that element and
 /// compiles again; an error with no element fails the compile.
@@ -282,6 +314,7 @@ pub(crate) fn compile(
     extend_with_checks(&mut list, warnings);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     tell_at_originals(&dast, &mut list);
+    cycles_at_references(&dast, &mut list);
     quote_references(&dast, &mut list);
     say_what_is_refused(&dast, &mut list);
     crate::diagnostics::sort(&mut list);
@@ -468,6 +501,19 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
     }
 }
 
+/// A cycle through an element made from a reference is marked at that
+/// reference, not at the element (DIAGNOSTICS-2.5, #5233), once.
+fn cycles_at_references(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    let is_cycle = |d: &Diagnostic| d.kind == Kind::Error && d.code == "doenet-e0005";
+    for d in list.iter_mut().filter(|d| is_cycle(d)) {
+        if let Some(n) = d.node.filter(|&n| n != NodeId::NONE) {
+            d.node = Some(extend_reference(dast, n));
+        }
+    }
+    let mut seen = HashSet::default();
+    list.retain(|d| !is_cycle(d) || d.node.is_none() || seen.insert((d.node, d.message.clone())));
+}
+
 /// An error or a warning at a reference names it as written, so an author
 /// finds it (#3045): one whose message quotes only part of it (`$cc` for
 /// `$cc[1]`, `$x.value` for `$cc.x.value`) is told where it is.
@@ -629,6 +675,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
     tell_at_originals(dast, &mut list);
+    cycles_at_references(dast, &mut list);
     quote_references(dast, &mut list);
     say_what_is_refused(dast, &mut list);
     crate::diagnostics::sort(&mut list);
