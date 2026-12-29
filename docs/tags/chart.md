@@ -991,6 +991,18 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$b.yMax"'
 ```
 
+```yaml case
+name: large values close together have an axis that holds them
+principle: chart.boxes
+doenetML: |
+    <chart name="a" type="scatter">1000000000000001 1000000000000002 1000000000000003</chart>
+    <chart name="b" type="box">1000000000000001 1000000000000002 1000000000000003</chart>
+expect: { renders: { a: { kind: chart, points: [{}, {}, {}] }, b: { kind: chart, boxes: [{}] } } }
+expectedFailures:
+    js: { ref: "#5623", reason: "both ends of the axis are the same number", fails: ['after the load: renders a', 'after the load: renders b'] }
+    cells: { ref: "#5623", reason: "both ends of the axis are the same number", fails: ['after the load: renders a', 'after the load: renders b'] }
+```
+
 ### chart.slices: a pie draws the values of its one series as shares of a circle, clockwise from the top
 
 **Statement.** A pie draws each value as a slice, the value's share of their total: the first starts
@@ -1136,6 +1148,8 @@ doenetML: |
     <chart name="a" type="box">1 2 3 4 5 6</chart>
     <chart name="b" type="box">44 55 58 60 62 65 66 70 72 96</chart>
     <chart name="d" type="box">0.1 0.2 0.3 0.4</chart>
+    <chart name="e" type="box">1 2 3 4 7</chart>
+    <chart name="f" type="box">-4 2 3 4 5</chart>
 expect:
     renders:
         a: { kind: chart, xRange: [0, 2], yRange: [0, 8], boxes: [{ over: 1, box: [2.25, 4.75], median: 3.5, whiskers: [1, 6], outliers: [] }] }
@@ -1144,6 +1158,8 @@ expect:
             kind: chart
             boxes: [{ box: [0.175, 0.325], median: 0.25, whiskers: [0.1, 0.4] }]
             spoken: ["1: minimum 0.1, first quartile 0.175, median 0.25, third quartile 0.325, maximum 0.4"]
+        e: { kind: chart, boxes: [{ box: [2, 4], median: 3, whiskers: [1, 7], outliers: [] }] }
+        f: { kind: chart, boxes: [{ box: [2, 4], median: 3, whiskers: [2, 5], outliers: [-4] }] }
 ```
 
 ```yaml case
@@ -1380,8 +1396,9 @@ name: a series' outliers are the values a box plot draws as points
 principle: chart.boxes
 doenetML: |
     <chart type="box"><series name="s">44 55 58 60 62 65 66 70 72 96</series><series name="u">1 2 3 4 5 6</series></chart>
-    <p name="p">$s.outliers|$s.outliers[1]|[$u.outliers]</p>
-expect: { showsOf: [{ name: p, shows: "96|96|[]" }] }
+    <chart type="bar"><series name="v">1 1 1 100</series></chart>
+    <p name="p">$s.outliers|$s.outliers[1]|[$u.outliers]|$v.outliers</p>
+expect: { showsOf: [{ name: p, shows: "96|96|[]|100" }] }
 expectedFailures:
     cells:
         ref: "#5617"
@@ -1391,27 +1408,29 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0106 at "$s.outliers"'
             - 'after the load: unexpected error doenet-e0106 at "$s.outliers[1]"'
             - 'after the load: unexpected error doenet-e0106 at "$u.outliers"'
+            - 'after the load: unexpected error doenet-e0106 at "$v.outliers"'
 ```
 
 ### chart.bins: a histogram draws a bar for each bin, as tall as the number of values in it
 
 **Statement.** A `histogram` divides the range of its values into bins, and draws a bar over each,
 standing on 0 and as tall as the number of values in it, with no gap between a bar and the next. A
-bin with no values has a bar of no height. `bins` says what the bins are: two numbers or more are
-the points it cuts the range at, none smaller than the one before it; one is how many bins of the same
-width to cut the range of the values into (a range between round numbers that holds the value, when
-they are all the same), a whole
-number from 1 to 1000; with no `bins`, the chart
-picks round numbers to cut it at. Unless `bins` says the cut points, every value is in a bin, however
-close the values are to each other. A value on a cut point is in the bin
-that starts there, and with `closed="right"` in the one that ends there; the first and the last cut
-point are in the first and the last bin either way.
+bin with no values has a bar of no height.
 
-The vertical axis starts at 0, unless `yMin` is written, and counts in whole numbers. The horizontal one runs from the first
-cut point to the last, or around them when they are all the same, unless `xMin` or `xMax` is written.
-When the bins are all as wide, it is numbered at cut points, every one of them or, with many, every
-second, third, and so on, and past the bins at the same step; when they aren't, or that would be too
-many numbers for a bound far past the bins, at a round step (chart.axes).
+`bins` says what the bins are. Two numbers or more are the cut points the bins run between, none
+smaller than the one before it. One, a whole number from 1 to 1000, is how many bins of the same width to
+cut the range of the values into, or, when they are all the same, a range between round numbers that
+holds the value. With no `bins`, the chart picks round numbers to cut at. Unless `bins` says the cut
+points, every value is in a bin, however close the values are to each other. A value on a cut point
+is in the bin that starts there, and with `closed="right"` in the one that ends there; the first and
+the last cut point are in the first and the last bin either way.
+
+The vertical axis starts at 0, unless `yMin` is written, and counts in whole numbers. The horizontal
+one runs from the first cut point to the last, or around them when they are all the same, unless
+`xMin` or `xMax` is written. When the bins all have the same width, it is numbered at cut points,
+every one of them or, with many, every second, third, and so on, and past the bins at the same step.
+When they don't, or when that would be too many numbers for a bound far past the bins, it is
+numbered at a round step (chart.axes).
 
 `$c.binEdges` is the list of the cut points and `$c.binCounts` that of the counts, both empty in a
 chart of another type.
@@ -1441,7 +1460,7 @@ expect:
             legend: null
             spoken: ["2 to 4, count 3", "4 to 6, count 5", "6 to 8, count 1", "8 to 10, count 1"]
         d: { kind: chart, xRange: [6, 8], bars: [{ x: [6, 8], y: [0, 3] }] }
-        e: { kind: chart, xRange: [1, 2], bars: [{ x: [1, 2], y: [0, 1] }] }
+        e: { kind: chart, xRange: [1, 2], yNumbers: [0, 1, 2], bars: [{ x: [1, 2], y: [0, 1] }] }
 ```
 
 ```yaml case
@@ -1615,14 +1634,14 @@ expectedFailures:
 name: a histogram's values are printed above its bars, its legend names its series, and a screen reader says each bin and its count
 principle: [chart.printed-values, chart.legend, chart.spoken]
 doenetML: |
-    <chart name="c" type="histogram" bins="0 5 10" displayValues><series><label>heights</label>1 2 3 4 5 6</series></chart>
+    <chart name="c" type="histogram" bins="0 5 10 15" displayValues><series><label>heights</label>1 2 3 4 5 6</series></chart>
 expect:
     renders:
         c:
             kind: chart
-            printed: [{ text: "4", at: [2.5, 4], side: top }, { text: "2", at: [7.5, 2], side: top }]
+            printed: [{ text: "4", at: [2.5, 4], side: top }, { text: "2", at: [7.5, 2], side: top }, { text: "0", at: [12.5, 0], side: top }]
             legend: { entries: [{ swatch: rectangle, label: heights, color: "#1F5DFF" }] }
-            spoken: ["0 to 5, count 4", "5 to 10, count 2"]
+            spoken: ["0 to 5, count 4", "5 to 10, count 2", "10 to 15, count 0"]
 ```
 
 ```yaml case
@@ -1750,8 +1769,8 @@ expectedFailures:
 **Statement.** With `displayValues`, each value is printed beside its mark (one of a bar that lies
 past a bound aside: open items): above a bar, below a
 negative one, above a point, whether or not a line chart draws its points, and at the rim of a
-pie's slice, outside it. A histogram prints the count of each bin above its bar, and a box plot
-prints nothing (chart.boxes). In a stacked chart each is at the end of its own part of the bar, over
+pie's slice, outside it. A histogram prints the count of each bin above its bar, 0 for
+a bin with no values, and a box plot prints nothing (chart.boxes). In a stacked chart each is at the end of its own part of the bar, over
 whatever is drawn there. Without it, a chart prints no values.
 
 A pie's slices are named by its `categories`, or by their numbers, in its legend; with no legend,
@@ -1824,8 +1843,8 @@ and point over a position by the position's name and its value (`North: 41`), an
 `x` by its two numbers (`1, 4`); a bar that lies past a bound aside (open items). A chart that draws several series has them as a level of its own, each by
 its label, or by its place, as `series 2`, when it has none or one with no text in it
 (DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
-line, its series' label or place. A box is said by its label and its five-number summary, and an
-outlier by its label and its value; a histogram's bar by its bin and its count.
+line, its series' label or place. A box is said by its label, or its number with none, and its five-number
+summary, and an outlier by the same name and its value; a histogram's bar by its bin and its count.
 
 ```yaml case
 name: each mark is said by its name and its value, or by its two numbers
