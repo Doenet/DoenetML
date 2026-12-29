@@ -122,7 +122,9 @@ steps:
 charge and one of negative, is no compound: it shows `[Invalid Ionic Compound]`, its `text` and
 `latex` say the same, and its `math` is a blank. As written, that is a warning at the tag
 (DIAGNOSTICS-2.1); where a charge can change, there is an info at the tag at load, and it stays
-(DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). Text in it is ignored, with a warning at the tag.
+(DIAGNOSTICS-2.2, DIAGNOSTICS-2.9). An ion that names no element is no ion (ion.no-element), so
+there is no compound with one either; where it is an error, that error is the one diagnostic
+(DIAGNOSTICS-2.4). Text in it is ignored, with a warning at the tag.
 
 ```yaml case
 name: three ions, one, or none

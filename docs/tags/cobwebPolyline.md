@@ -487,10 +487,10 @@ steps:
 ### cobwebPolyline.lock: with `lockToSolution` every vertex is where it belongs
 
 **Statement.** With `lockToSolution` each vertex after the first is where it belongs, wherever a
-reader drags it, and follows the initial point. `lockToSolution` may be
-read from a boolean input, and follows it (ATTRIBUTES-1.2). `initialPoint` may be a number, the `x`
-of a point on the horizontal axis, as an input that holds `0.9` gives: it is `(0.9, 0)`. While it is
-a blank, every vertex is blank but for a `y` of 0 on the first (VALUES-2.3).
+reader drags it, and follows the initial point. `lockToSolution` may be read from a boolean input,
+and follows it (ATTRIBUTES-1.2). `initialPoint` may be a number, the `x` of a point on the
+horizontal axis, as an input that holds `0.9` gives: it is `(0.9, 0)`. While it is a blank, every
+vertex is blank but for a `y` of 0 on the first (VALUES-2.3).
 
 ```yaml case
 principle: [VALUES-2.3, DIAGNOSTICS-2.9]
