@@ -229,7 +229,8 @@ pub(crate) mod bezier_controls_tag {
             alwaysVisible: by_planner { boolean },
         }
         attributes { alwaysVisible: LiteralFlag }
-        children: Math { entries: [ControlVectors] },
+        // A `<point>` it doesn't take, a warning (`given_controls`).
+        children: Math { entries: [ControlVectors], vectors: [Vector, Math, Point] },
         owner: Curve,
         planner: Plan(plan),
     }
@@ -606,12 +607,73 @@ fn given_controls(
         return Ok(out);
     };
     let controls_attrs = bezier_controls_tag::Attrs::of(&controls.record);
-    // Written as vectors: each symmetric.
+    // Written as vectors, in text, as a `<vector>` or as a `<math>`, in
+    // the order written: each symmetric.
     let mut written: Vec<Written> = Vec::new();
-    if let Some(nodes) = controls_attrs.children.as_deref() {
-        let (toks, _) = ctx.math_tokens(nodes)?;
-        for v in vectors_in(&toks) {
-            written.push((None, None, vec![vector(&v)?], None));
+    if controls_attrs.vectors.is_empty() {
+        if let Some(nodes) = controls_attrs.children.as_deref() {
+            let (toks, _) = ctx.math_tokens(nodes)?;
+            for v in vectors_in(&toks) {
+                written.push((None, None, vec![vector(&v)?], None));
+            }
+        }
+    } else {
+        let member = |n: NodeId| controls_attrs.vectors.iter().find(|m| m.node == n);
+        let entry = |n: NodeId| controls_attrs.entries.iter().any(|m| m.node == n);
+        let mut run: Vec<NodeId> = Vec::new();
+        let mut stray = false;
+        // Siblings are numbered in the order written.
+        let mut kids: Vec<NodeId> = controls_attrs
+            .children
+            .as_deref()
+            .unwrap_or_default()
+            .to_vec();
+        kids.extend(controls_attrs.vectors.iter().map(|m| m.node));
+        kids.extend(controls_attrs.entries.iter().map(|m| m.node));
+        kids.order();
+        for n in kids.into_iter().map(Some).chain([None]) {
+            let m = n.and_then(member);
+            if n.is_some_and(|n| m.is_none() && !entry(n)) {
+                run.push(n.expect("a node"));
+                continue;
+            }
+            if !run.is_empty() {
+                let (toks, _) = ctx.math_tokens(&run)?;
+                for v in vectors_in(&toks) {
+                    written.push((None, None, vec![vector(&v)?], None));
+                }
+                run.clear();
+            }
+            let Some(m) = m else { continue };
+            // A point does nothing, a warning at the controls, as the
+            // current core gives (DIAGNOSTICS-2.1, #4967).
+            if m.component_type == ComponentType::Point {
+                stray = true;
+                continue;
+            }
+            let v = if m.component_type == ComponentType::Vector {
+                vector_element(ctx, &m.record)?
+            } else {
+                let math = crate::components::values::math::Attrs::of(&m.record);
+                ctx.tuple(math.children.as_deref().unwrap_or_default())?
+            };
+            written.push((None, None, vec![v], None));
+        }
+        if stray {
+            let children = "`<point>`".to_string();
+            ctx.warn_listing(
+                Some(controls),
+                "doenet-w0107",
+                &format!(
+                    "Invalid children for `<bezierControls>`: Found invalid children: {children}"
+                ),
+                &[
+                    ("componentType", "bezierControls".into()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".into()),
+                ],
+                Vec::new(),
+            );
         }
     }
     for member in &controls_attrs.entries {

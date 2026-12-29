@@ -4754,17 +4754,6 @@ expect:
         - { name: q, shows: "(2, 2) (-2, -2) (-0.536, 0.0531) (0.536, -0.0531) (-0.533, 0.8) (0.533, -0.8)" }
         - { name: r, shows: "(3, 4) (-3, -4) (5, 6) (-5, -6)|(3, 4) (-3, -4) (5, 6) (-5, -6)" }
         - { name: s, shows: "(7, 8) (-7, -8)" }
-expectedFailures:
-    cells:
-        ref: "#4967"
-        reason: "a copy of controlVectors, a name on bezierControls, and a vector or a math among the controls are refused"
-        fails:
-            - 'after the load: r shows'
-            - 'after the load: s shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "copy=\"$cv\""'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"e\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><vector>(3,4)</vector> $v</bezierControls></curve>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"f\" through=\"(0,0) (2,2)\"><bezierControls><vector>(3,4)</vector> $v</bezierControls></curve>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math></bezierControls></curve>"'
 ```
 
 ```yaml case
@@ -4778,14 +4767,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "(7, 8)|(-7, -8)" }]
     diagnostics: [{ level: warning, marks: "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>", code: doenet-w0107 }]
-expectedFailures:
-    cells:
-        ref: "#4967"
-        reason: "a name on bezierControls and a math among the controls are refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
-            - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>"'
 ```
 
 ```yaml case
