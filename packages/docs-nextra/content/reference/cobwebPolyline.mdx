@@ -8,8 +8,8 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 <ComponentDisplay name='cobwebPolyline'/>
 
 `<cobwebPolyline>{:dn}` visualizes the iteration $x_{n+1} = f(x_n)$ of a one-variable function.
-When placed inside a [`<graph>{:dn}`](graph), the user clicks to add successive vertices
-that should alternate between the curve $y = f(x)$ and the diagonal $y = x$. Each vertex is graded for
+When placed inside a [`<graph>{:dn}`](graph), the user drags successive vertices into place,
+which should alternate between the curve $y = f(x)$ and the diagonal $y = x$. Each vertex is graded for
 correctness against the true iteration, so the component can drive both interactive exploration and answer checking.
 
 <AttrPropDisplay name='cobwebPolyline'/>
@@ -52,8 +52,8 @@ correctness against the true iteration, so the component can drive both interact
 
 
 
-A `<cobwebPolyline>{:dn}` is added to a graph that already shows the function curve and the diagonal. The
-`function` attribute identifies the iterated function, `initialPoint` sets the starting point on the diagonal,
+A `<cobwebPolyline>{:dn}` draws the function curve and the diagonal as well as the path through its vertices. The
+`function` attribute identifies the iterated function, `initialPoint` sets the starting point, normally on the horizontal axis,
 and `numPoints` controls how many vertices are currently displayed. As the user drags successive vertices, each
 one snaps to either the curve or the diagonal when within `attractThreshold` of the correct position.
 

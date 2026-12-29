@@ -87,8 +87,8 @@ compounds from main-group elements with predictable oxidation states.
 </ionicCompound>
 
 <answer>
-  <mathInput name="userFormula">
-    <label>Chemical formula</label>
+  <mathInput name="userFormula" splitSymbols="false">
+    <label>Chemical formula, with a space between the elements</label>
   </mathInput>
   <award>
     <when>$userFormula = $correct.math</when>
@@ -104,7 +104,10 @@ The balanced formula is $correct.
 
 The `math` property is the most convenient way to use an `<ionicCompound>{:dn}`
 as the reference answer in an `<answer>{:dn}` block, since the student's
-`<mathInput/>{:dn}` value can be compared directly.
+`<mathInput/>{:dn}` value can be compared directly. Set `splitSymbols="false"` on
+the input, so that `Mg` is read as one symbol and not as $M$ times $g$. Two
+elements written with no space between them, such as `NaCl`, would then be one
+symbol, so ask for a space.
 
 
 
@@ -127,6 +130,7 @@ as the reference answer in an `<answer>{:dn}` block, since the student's
 
 
 
-`math` is a math expression that can be used in computations, `latex` is a
-LaTeX string suitable for rendering, and `text` is a plain-text fallback.
+`math` is a math expression that can be compared with an answer; it has no
+numeric value. `latex` is a LaTeX string suitable for rendering, and `text` is a
+plain-text fallback.
 Subscripted ion counts appear as `_{n}` in the LaTeX form.
