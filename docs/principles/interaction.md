@@ -11263,7 +11263,7 @@ steps:
     - { do: typeMath, name: ms, value: "-0.125", expect: { showsOf: [{ name: p, shows: "0.25 0.25" }, { name: ms, shows: "[0.25]" }] } }
 expectedFailures:
     js:
-        ref: "#5624"
+        ref: "#5624, #5605"
         reason: "the entry is an internal error"
         fails:
             - 'after step 1 (typeMath): Error: The core refused the action "updateValue": Invalid inverse definition of threshold'
