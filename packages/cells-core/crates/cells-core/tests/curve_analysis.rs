@@ -178,7 +178,7 @@ fn a_curves_kind_is_the_current_cores_word() {
 /// (CORE-REQUESTS row 189): written first, else the domain cut to the
 /// graph's range widened by a tenth at each end.
 #[test]
-fn a_function_graphs_parameter_range_is_the_current_cores() {
+fn a_function_graphs_parameter_range_is_the_domain_cut_to_the_graphs() {
     let inf = f64::INFINITY;
     for (src, want) in [
         (
@@ -191,15 +191,15 @@ fn a_function_graphs_parameter_range_is_the_current_cores() {
         ),
         (
             r#"<graph><curve name="c"><function>x^2</function></curve></graph>"#,
-            (-12.0, 12.0),
+            (-10.0, 10.0),
         ),
         (
             r#"<graph xmin="-2" xmax="8"><curve name="c"><function domain="(-5,30)">x^2</function></curve></graph>"#,
-            (-3.0, 9.0),
+            (-2.0, 8.0),
         ),
         (
             r#"<graph ymin="-4" ymax="6"><curve name="c" flipFunction><function>x^2</function></curve></graph>"#,
-            (-5.0, 7.0),
+            (-4.0, 6.0),
         ),
         (
             r#"<curve name="c"><function domain="(0,3)">x^2</function></curve>"#,
@@ -266,8 +266,8 @@ fn close_points(d: &Document) {
 }
 
 /// A written `parMin` or `parMax` is where a function's graph is drawn from
-/// or to, past the function's domain too, as the current core draws it
-/// (CORE-REQUESTS row 189, #4778).
+/// or to, but never past the function's domain (curve.function-domain,
+/// #4778).
 #[test]
 fn a_function_graph_is_drawn_over_its_written_parameter_range() {
     for (src, want) in [
@@ -283,15 +283,15 @@ fn a_function_graph_is_drawn_over_its_written_parameter_range() {
         ),
         (
             r#"<curve name="c" parMin="-10" parMax="$b"><function domain="(-1,5)">x^2</function></curve>"#,
-            (-10.0, 4.0),
+            (-1.0, 4.0),
         ),
         (
             r#"<curve name="c" parMax="7"><function domain="(-1,5)">x^2</function></curve>"#,
-            (-1.0, 7.0),
+            (-1.0, 5.0),
         ),
         (
             r#"<curve name="c" flipFunction parMin="-8" parMax="8"><function domain="(-1,1)">x^2</function></curve>"#,
-            (-8.0, 8.0),
+            (-1.0, 1.0),
         ),
         (
             r#"<curve name="c" flipFunction parMax="1"><function>x^2</function></curve>"#,
@@ -304,13 +304,11 @@ fn a_function_graph_is_drawn_over_its_written_parameter_range() {
         .unwrap();
         let got = (common::v(&d, "c", "xmin"), common::v(&d, "c", "xmax"));
         assert_eq!(got, want, "{src}");
-        // Each sample has its value, past the domain too, but for one at
-        // the domain's open end.
+        // Each sample has its value, but for one at an open end of the
+        // domain, which is where a range past it is cut.
         let i = d.cell("c", "samples").unwrap().index();
         let samples = &d.cells[i..i + cells_core::program::SAMPLES];
-        assert!(
-            samples[1..].iter().all(|v| v.is_finite()),
-            "{src} {samples:?}"
-        );
+        let inner = &samples[1..samples.len() - 1];
+        assert!(inner.iter().all(|v| v.is_finite()), "{src} {samples:?}");
     }
 }

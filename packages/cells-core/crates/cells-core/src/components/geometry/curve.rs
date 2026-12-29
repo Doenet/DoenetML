@@ -907,11 +907,11 @@ fn extrapolate_flags(attrs: &Attrs, wiring: &mut ElemWiring) -> Option<[Port; 2]
     ])
 }
 
-/// A function's graph's `parMin` and `parMax`, as the current core's
-/// (CORE-REQUESTS row 189): the written attribute; else the function's
-/// domain cut to the graph's x-range (y-range when flipped) widened by a
-/// tenth of its width at each end; outside a graph, the domain. Only a
-/// written one changes what is drawn.
+/// A function's graph's `parMin` and `parMax` (curve.function-range,
+/// CORE-REQUESTS row 189): the written attribute; else the function's
+/// domain cut to the graph's x-range (y-range when flipped), with nothing
+/// added to it (#4778); outside a graph, the domain. Only a written one
+/// changes what is drawn.
 fn function_par_range(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -933,18 +933,7 @@ fn function_par_range(
         ctx.enclosing_graph_prop(graph),
         ctx.enclosing_graph_prop(graph_max),
     ) {
-        (Some(lo), Some(hi)) => {
-            let lo = wiring.hidden(lo);
-            let hi = wiring.hidden(hi);
-            // As the current core rounds them: `min + 0.1 (min - max)`
-            // and `max + 0.1 (max - min)`.
-            let widened = |wiring: &mut ElemWiring, a: Port, b: Port| {
-                let d = wiring.hidden(Source::computed(OpSpec::Sub, vec![a, b]));
-                let t = wiring.hidden(Source::computed_k(OpSpec::Mul, d, 0.1));
-                wiring.hidden(Source::computed(OpSpec::Add, vec![a, t]))
-            };
-            Some([widened(wiring, lo, hi), widened(wiring, hi, lo)])
-        }
+        (Some(lo), Some(hi)) => Some([wiring.hidden(lo), wiring.hidden(hi)]),
         _ => None,
     };
     let written = [
@@ -1230,15 +1219,25 @@ pub(crate) fn plan_curve(
                 Wire::own(hi_closed),
             ];
             // What is drawn: the domain, a written `parMin` or `parMax` in
-            // place of its end, even past it, as the current core's (#4778).
+            // place of its end, cut to the domain (curve.function-domain,
+            // #4778): a curve stops where its function is defined. An end
+            // written inside the domain is drawn closed; one at or past it
+            // is the domain's.
             let mut drawn = domain;
             for (j, written, port) in [
                 (0, attrs.parMin.is_some(), at.parMin),
                 (1, attrs.parMax.is_some(), at.parMax),
             ] {
                 if written {
-                    drawn[j] = port;
-                    drawn[j + 2] = wiring.hidden(Source::constant(1.0));
+                    let (cut, inside) = if j == 0 {
+                        (OpSpec::Max, vec![domain[0], port])
+                    } else {
+                        (OpSpec::Min, vec![port, domain[1]])
+                    };
+                    drawn[j] = wiring.hidden(Source::computed(cut, vec![domain[j], port]));
+                    let inside = wiring.hidden(Source::computed(OpSpec::Lt, inside));
+                    drawn[j + 2] =
+                        wiring.hidden(Source::computed(OpSpec::Max, vec![domain[j + 2], inside]));
                 }
             }
             let first = if flip {

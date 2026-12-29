@@ -49,16 +49,6 @@ expectedFailures:
             - "after the load: $d.parMax is"
             - "after the load: $e.parMin is"
             - "after the load: $e.parMax is"
-    cells:
-        ref: "#4778"
-        reason: "a tenth of the graph's width, or its height, is added at each end"
-        fails:
-            - "after the load: $c.parMin is"
-            - "after the load: $c.parMax is"
-            - "after the load: $d.parMin is"
-            - "after the load: $d.parMax is"
-            - "after the load: $e.parMin is"
-            - "after the load: $e.parMax is"
 ```
 
 ### curve.function-domain: a function's curve is drawn only where the function is defined
@@ -78,12 +68,6 @@ expectedFailures:
     js:
         ref: "#4778"
         reason: "the curve isn't kept to the function's domain"
-        fails:
-            - "after the load: renders c: extent"
-            - "after the load: renders c: passesThrough"
-    cells:
-        ref: "#4778"
-        reason: "the curve is drawn over the range written, past the function's domain"
         fails:
             - "after the load: renders c: extent"
             - "after the load: renders c: passesThrough"

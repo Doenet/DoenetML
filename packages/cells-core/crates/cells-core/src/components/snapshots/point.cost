@@ -43,10 +43,10 @@ an interior holds the point inside: cells 34 · essential 9 · constant 21 · in
 a polygon's edges and interior, and a polyline's edges: cells 61 · essential 24 · constant 24 · instrs 5 · components 7
 constrained to a function, a point rides its graph: cells 235 · essential 6 · constant 23 · instrs 6 · components 4
 over no point of a function's graph, a point goes to the nearest: cells 649 · essential 10 · constant 29 · instrs 10 · components 8
-a curve that is a function's graph is ridden as the function's: cells 456 · essential 8 · constant 26 · instrs 20 · components 6
+a curve that is a function's graph is ridden as the function's: cells 450 · essential 8 · constant 26 · instrs 14 · components 6
 attracted to a function's graph, then to a point on it (CORE-REQUESTS row 228): cells 262 · essential 6 · constant 47 · instrs 7 · components 5
 a function's graph among a constraint's targets, and after another constraint: cells 260 · essential 9 · constant 27 · instrs 12 · components 6
-riding a curve, a point stays in its function's domain: cells 246 · essential 6 · constant 24 · instrs 15 · components 4
+riding a curve, a point stays in its function's domain: cells 240 · essential 6 · constant 24 · instrs 9 · components 4
 a circle's center and a line's point in a point's arithmetic: cells 54 · essential 16 · constant 26 · instrs 11 · components 10
 refused: constrained to a parametric curve: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
 refused: constrained to a parametric curve given by a function: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
