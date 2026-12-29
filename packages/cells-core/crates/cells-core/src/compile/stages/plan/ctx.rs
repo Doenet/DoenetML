@@ -9421,6 +9421,26 @@ impl<'a> PlanCtx<'_, 'a> {
         Source::sym_expr(id, crate::program::Post::None)
     }
 
+    /// A leaf of math text reading the element's own port `port`, which a
+    /// change to the expression writes through (a matrix's filled entry,
+    /// #5363).
+    pub(crate) fn own_port_leaf(&mut self, port: Port) -> ExprId {
+        let ty = self.elem().component_type;
+        let plan = RefPlan::made(
+            0,
+            vec![Step::Elem(self.e)],
+            Some(RefProp::of(
+                ty,
+                crate::components::PropSel::At(crate::components::PropAt::Position(port.index())),
+            )),
+            RefDisplay::Spelled(format!("(own <{}>)", ty.tag()).into()),
+        );
+        let r = self.p.ar.push_ref(plan);
+        let id = self.p.ar.arena.push(Expr::Cell(r));
+        self.p.ar.sym_text.insert(id, SymText::Leaf(r));
+        id
+    }
+
     /// A math cell of the expression `spell` writes over the element's own
     /// ports `ports`, each a leaf of it written as the engine reads one
     /// (`cellN<plan>`), then `post`: a parabola's equation over its

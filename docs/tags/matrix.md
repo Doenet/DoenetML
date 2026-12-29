@@ -240,14 +240,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "defaultEntry=\"$e\""'
-    cells:
-        ref: "#5362, #5180"
-        reason: "defaultEntry can't be written with a reference; no info at load where a reader could cause it"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "defaultEntry=\"$e\""'
-            - 'unexpected error doenet-e0090 at "defaultEntry=\"$e\""'
-            - "after step 1 (typeMath): p shows"
 ```
 
 ### matrix.reading-settings: its entries are read with the settings of what holds them
@@ -458,13 +450,6 @@ expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 0 & 0 \\ 0 & 0 \\end{bma
 steps:
     - { do: typeMath, name: i, value: "5x", expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 0 & 5 x \\ 0 & 0 \\end{bmatrix}|\\begin{bmatrix} 0 & 5 x \\ 0 & 0 \\end{bmatrix}" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "\\begin{bmatrix} 0 & 5 x \\ 0 & 0 \\end{bmatrix}|\\begin{bmatrix} 0 & 5 x \\ 0 & 0 \\end{bmatrix}" }] } }
-expectedFailures:
-    cells:
-        ref: "#5363"
-        reason: "the change isn't made"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (reload): p shows"
 ```
 
 ```yaml case
@@ -486,18 +471,6 @@ expectedFailures:
         reason: "the entries filled in keep what they were when another was changed; no info at load where a reader could cause it"
         fails:
             - 'no info at "defaultEntry=\"$e\""'
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 5 (reload): p shows"
-    cells:
-        ref: "#5362, #5180"
-        reason: "defaultEntry can't be written with a reference; no info at load where a reader could cause it"
-        fails:
-            - "after the load: p shows"
-            - 'no info at "defaultEntry=\"$e\""'
-            - 'unexpected error doenet-e0090 at "defaultEntry=\"$e\""'
-            - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
             - "after step 4 (typeMath): p shows"

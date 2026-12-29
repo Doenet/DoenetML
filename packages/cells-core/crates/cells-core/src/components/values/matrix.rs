@@ -71,7 +71,9 @@ component! {
     attributes {
         numRows: Value,
         numColumns: Value,
-        defaultEntry: Text,
+        // Math, a reference in it followed by each entry filled in with
+        // it (#5362).
+        defaultEntry: Math,
         simplify: Text,
         expand: On,
         createVectors: On,
@@ -88,6 +90,9 @@ component! {
         functionSymbols: Text,
         parseScientificNotation: Bool(false),
     }
+    // Each entry filled in: what was written to it, and whether one was
+    // (#5363).
+    params { FILLED, FILL_ENTERED }
     children: List,
     planner: Plan(plan),
 }
@@ -169,7 +174,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let num_rows = size(ctx, "numRows", attrs.numRows)?;
     let num_columns = size(ctx, "numColumns", attrs.numColumns)?;
-    let default = attrs.defaultEntry.unwrap_or_else(|| "0".into());
     let mut rows: Vec<Vec<ExprId>> = Vec::new();
     let mut columns: Vec<Vec<ExprId>> = Vec::new();
     let mut others = Vec::new();
@@ -361,20 +365,65 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
              builds: more than {MAX_MATRIX_ENTRIES} entries"
         )));
     }
-    let fill = ctx
-        .entry_math(&ListEntry::Text(0, default.clone()))
-        .ok_or_else(|| Error::BadValue {
-            attr: "defaultEntry".into(),
-            text: default,
-        })?;
+    // `defaultEntry`, 0 where not written.
+    // Literal text is read as an entry is, and is an error where it is
+    // none; with a reference, as math.
+    let written = attrs.defaultEntry.as_deref();
+    let fill = match written.map(|nodes| (nodes, ctx.literal_text(nodes))) {
+        Some((nodes, None)) => {
+            let opts = ctx.list_read_opts().unwrap_or_default();
+            ctx.math_read_with(nodes, opts)?
+        }
+        Some((_, Some(text))) => ctx
+            .entry_math(&ListEntry::Text(0, text.clone()))
+            .ok_or_else(|| Error::BadValue {
+                attr: "defaultEntry".into(),
+                text,
+            })?,
+        None => ctx
+            .entry_math(&ListEntry::Text(0, "0".into()))
+            .expect("0 is math"),
+    };
+    // Each entry filled in follows `defaultEntry` until a change is written
+    // to it, then holds that, saved (SAVING-2.1, #5363): an entry of its
+    // own, not the one all of them share.
+    let mut followed = None;
+    let mut filled = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, k: usize| {
+        let followed =
+            *followed.get_or_insert_with(|| wiring.hidden(Source::sym_expr(fill, Post::None)));
+        let k = k as u32;
+        let entered =
+            wiring.hidden_wire(Wire::given(GivenId::ParamAt(param::FILL_ENTERED, k), 0.0));
+        let held = wiring.hidden_wire(Wire::given_math(GivenId::ParamAt(param::FILLED, k), None));
+        let port = wiring.hidden(Source::vector(
+            crate::program::VecOp::Follow,
+            vec![entered, followed, held],
+        ));
+        ctx.own_port_leaf(port)
+    };
     grid.resize(n_rows, Vec::new());
     let mut entries = Vec::with_capacity(n_rows * n_cols);
     for mut row in grid {
-        row.resize(n_cols, fill);
+        row.truncate(n_cols);
+        while row.len() < n_cols {
+            let k = entries.len() + row.len();
+            row.push(filled(ctx, &mut wiring, k));
+        }
         entries.extend(row);
     }
     if entries.is_empty() {
-        entries.push(fill);
+        entries.push(filled(ctx, &mut wiring, 0));
+    }
+    // A `defaultEntry` a reader sets, some entry filled with it: what they
+    // enter, a blank or a value of several entries included, is that
+    // entry's until a change is written to it (DIAGNOSTICS-2.9, #5180).
+    if followed.is_some() && ctx.attr_reads_an_input("defaultEntry") {
+        ctx.info_at_attribute(
+            Some("defaultEntry"),
+            "cells-default-entry-from-a-reader",
+            "A reader can set this `<matrix>`'s `defaultEntry`: the entries filled in with it show what they enter, a blank while it is blank.",
+            &[],
+        );
     }
     let id = ctx.operator_expr(&entries, |texts| texts.join(", "));
     let opts = crate::sym::ParseOpts {

@@ -3783,7 +3783,9 @@ mod tests {
         // isn't a number, is a warning at it (#5250).
         // `attr_emptied`: a chart's `type` written empty is the one
         // warning at it (#5250).
-        const PLAN_CTX_METHODS: usize = 356;
+        // `own_port_leaf`: a matrix's filled entry, its own port, is a leaf
+        // of its expression a change writes through (#5363).
+        const PLAN_CTX_METHODS: usize = 357;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
