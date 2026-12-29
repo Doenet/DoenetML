@@ -902,7 +902,7 @@ impl<'a> Planning<'a> {
         };
         // One `=` or `!=`, or one membership or containment: in a text, one
         // entry, `within` asks whether the left side occurs in it.
-        let relation = match split_equality(spelled) {
+        let relation = match split_equality(spelled).or_else(|| equals_sign_compared(spelled)) {
             Some((l, r, negate)) => Some((l, r, negate, TextMatch::Whole)),
             None => split_set_relation(spelled).map(|(l, rel, r)| {
                 let matching = match rel.ends_with("elementof") {
@@ -2901,6 +2901,20 @@ fn split_equality(s: &str) -> Option<(String, String, bool)> {
     let rhs: String = chars[after..].iter().collect();
     (!lhs.trim().is_empty() && !rhs.trim().is_empty())
         .then(|| (lhs.trim().to_string(), rhs.trim().to_string(), negate))
+}
+
+/// `s` a text compared with the sign `=` itself (`$op = =`, `$op != =`):
+/// the side before the comparison, `"="`, and whether it is `!=`; `None`
+/// otherwise.
+fn equals_sign_compared(s: &str) -> Option<(String, String, bool)> {
+    let rest = s.trim().strip_suffix('=')?.trim_end();
+    let (lhs, negate) = match rest.strip_suffix("!=") {
+        Some(l) => (l, true),
+        None => (rest.strip_suffix('=')?, false),
+    };
+    let lhs = lhs.trim();
+    (!lhs.is_empty() && !lhs.contains(['=', '<', '>']))
+        .then(|| (lhs.to_string(), "=".to_string(), negate))
 }
 
 /// `s` split at its one set relation outside parentheses, written as a

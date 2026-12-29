@@ -304,3 +304,20 @@ fn an_angle_reading_an_input_is_an_info() {
     );
     assert!(codes_of(r#"<graph><angle degrees="60" radius="2"/></graph>"#).is_empty());
 }
+
+/// A text compared with the sign `=` itself, `$op = =`, is that comparison,
+/// as extractMathOperator's docs example writes it.
+#[test]
+fn a_text_compared_with_the_equals_sign() {
+    for (prefill, shows) in [("x = 1", "eq"), ("x + 1", "sum"), ("x y", "neither")] {
+        let doc = load(&format!(r#"<mathInput name="u" prefill="{prefill}"/><setup><extractMathOperator name="op">$u</extractMathOperator></setup><conditionalContent name="c"><case condition="$op = +"><p>sum</p></case><case condition="$op = ="><p>eq</p></case><case condition="$op != ="><p>neither</p></case></conditionalContent><p name="p">$c</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(common::text(&doc, "p"), shows);
+    }
+}
