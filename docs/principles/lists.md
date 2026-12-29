@@ -10177,11 +10177,6 @@ expectedFailures:
         fails:
             - 'no info at "<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#3796, #5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
 ```
 
 ```yaml case
@@ -10226,11 +10221,6 @@ expectedFailures:
             - 'unexpected info doenet-i0013 at "<repeatForSequence from=\"2\" length=\"$k\" step=\"$st\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
             - 'unexpected info doenet-i0064 at "<repeatForSequence from=\"2\" length=\"$k\" step=\"$st\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
             - 'no info at "<repeat for=\"$s\" valueName=\"n\"><point>($n, 2$n)</point></repeat>"'
-    cells:
-        ref: "#3798, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the infos at the sequence's parameters are decided at the load and kept, so they stay while the parameters are valid; the repeats over the sequence give none"
-        fails:
-            - 'no info at'
 ```
 
 ```yaml case
@@ -10355,11 +10345,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "<sequence length=\"$n\"/>"'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<sequence length=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -10398,12 +10383,13 @@ expectedFailures:
             - 'no info at "$e"'
             - 'no info at "<sequence length=\"$n\"/>"'
     cells:
-        ref: "#4315, #5180, #3798"
-        reason: "a point of four coordinates is blank, with an info at the sequence; no info for the empty list"
+        ref: "#4315, #5180"
+        reason: "a point of four coordinates is blank, with an info at the sequence beside the info that the list may have no items; no info for the empty list"
         fails:
-            - 'no info at "$e"'
-            - 'unexpected info cells-unsupported at "$l"'
-            - 'unexpected info cells-unsupported at "<sequence length=\"$n\"/>"'
+            - "unexpected info cells-unsupported at \"$l\": how many items `$l` has is read from `$n`, which a reader enters: while there are more than 4 coordinates, which this core does not support, each shows a blank"
+            - "unexpected info doenet-i0064 at \"$l\": `$l` has no items while what a reader enters makes it none: in brackets it then gives no entries there"
+            - "unexpected info cells-unsupported at \"<sequence length=\\\"$n\\\"/>\": how many items `<sequence>` has is read from `$n`, which a reader enters: while there are more than 4 coordinates, which this core does not support, each shows a blank"
+            - "unexpected info doenet-i0064 at \"<sequence length=\\\"$n\\\"/>\": `<sequence>` has no items while what a reader enters makes it none: in brackets it then gives no entries there"
 ```
 
 ```yaml case
@@ -10490,12 +10476,6 @@ expectedFailures:
             - 'no info at "$l"'
             - 'no info at "$c"'
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l"'
-            - 'no info at "$c"'
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points

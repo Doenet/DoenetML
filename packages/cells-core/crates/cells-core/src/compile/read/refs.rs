@@ -2632,7 +2632,10 @@ impl<'a> SourceReader<'a> {
     /// The attributes that say how many items an element of type `ty` has:
     /// a repeat's, or what a type whose count is structural declares (a
     /// sequence's).
-    fn count_attrs(&self, ty: ComponentType) -> Option<&'static [&'static str]> {
+    pub(in crate::compile) fn count_attrs(
+        &self,
+        ty: ComponentType,
+    ) -> Option<&'static [&'static str]> {
         match ty.structure_kind() {
             Some(crate::components::StructureKind::Repeat { .. }) => Some(REPEAT_COUNT_ATTRS),
             _ => Some(ty.def().structural?.when),
@@ -2697,7 +2700,12 @@ impl<'a> SourceReader<'a> {
         false
     }
 
-    fn length_from_input(&self, t: TemplateId, x: ElemId, count: &[&str]) -> Option<String> {
+    pub(in crate::compile) fn length_from_input(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        count: &[&str],
+    ) -> Option<String> {
         self.length_from_input_within(t, x, count, 0)
     }
 

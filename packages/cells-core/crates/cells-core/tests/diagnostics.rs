@@ -1547,3 +1547,22 @@ fn an_index_past_a_lists_fixed_entries_beside_a_sequence_from_an_input_is_an_inf
         .collect();
     assert_eq!(marked, ["$s[3]"]);
 }
+
+/// A list a reader can empty, alone in round, square or angle brackets,
+/// is the i0064 info at load: a sequence whose length is an input's, and a
+/// collect of a repeat over one; in braces, or beside another entry, none
+/// (LISTS-2.9, DIAGNOSTICS-2.9, #3798).
+#[test]
+fn a_list_a_reader_can_empty_alone_in_brackets_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><setup><sequence name="l" length="$n"/><group name="g"><repeat for="$l" valueName="v"><math>2$v</math></repeat></group><collect name="c" from="$g" componentType="math"/></setup><p><math>($l)</math><math>{$l}</math><math>($l, 7)</math><math>[$c]</math></p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0064")
+        .map(|d| d.message.split('`').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$l", "$c"]);
+}

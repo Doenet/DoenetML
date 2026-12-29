@@ -385,6 +385,7 @@ impl SourceReader<'_> {
         let mut pieces: Vec<Vec<Token>> = Vec::with_capacity(macros.len());
         // The placeholders that name a list written with nothing in it.
         let mut empty: Vec<usize> = Vec::new();
+        let mut may_empty: Vec<usize> = Vec::new();
         for (k, &m) in macros.iter().enumerate() {
             // In a copied award's `<when>` (ADR 0130), a plain `<math>` is
             // its content, in parentheses, its references read under the
@@ -688,10 +689,13 @@ impl SourceReader<'_> {
                 // counts: one is the endpoint.
                 ar.list_brackets.insert(p, Bracketed::Entry);
             }
-            if matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
-                && self.names_empty_list(ar, t, p)
-            {
-                empty.push(k);
+            if matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element) {
+                if self.names_empty_list(ar, t, p) {
+                    empty.push(k);
+                } else if self.names_list_an_input_may_empty(ar, t, p) {
+                    empty.push(k);
+                    may_empty.push(k);
+                }
             }
             plans.push(p);
             pieces.push(vec![Token::Cell(p)]);
@@ -702,13 +706,22 @@ impl SourceReader<'_> {
         for &k in &empty {
             if around.holds_only(k, &empty) {
                 let display = self.dast.macro_display(macros[k]);
-                ar.warn_with(
-                    macros[k],
-                    "doenet-i0064",
-                    &format!(
+                // One whose count a reader enters is an info at load,
+                // whatever it holds then (DIAGNOSTICS-2.9, #3798).
+                let message = match may_empty.contains(&k) {
+                    true => format!(
+                        "`{}` has no items while what a reader enters makes it none: in brackets it then gives no entries there",
+                        written(&display)
+                    ),
+                    false => format!(
                         "`{}` is an empty list: in brackets it gives no entries there",
                         written(&display)
                     ),
+                };
+                ar.warn_with(
+                    macros[k],
+                    "doenet-i0064",
+                    &message,
                     Vec::from([
                         ("hasReference", "yes".to_string()),
                         ("reference", written(&display).to_string()),
@@ -2198,6 +2211,54 @@ impl SourceReader<'_> {
 
     /// Whether element `x` of template `rt` is a list sure to have no
     /// items ([`Self::names_empty_list`]), `depth` lists read from.
+    /// Whether `p` names, whole, a list whose count a reader can make 0:
+    /// a sequence whose count reads an input, a repeat for one, or a
+    /// collect from a group holding only such repeats (DIAGNOSTICS-2.9,
+    /// #3798).
+    fn names_list_an_input_may_empty(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        self.static_target(ar, t, p)
+            .is_some_and(|(rt, x)| self.may_be_empty_list(rt, x, 0))
+    }
+
+    fn may_be_empty_list(&self, rt: TemplateId, x: ElemId, depth: u32) -> bool {
+        let el = &self.outlined(rt).elems[x.index()];
+        if el.node == NodeId::NONE || el.extend.is_some() || depth > 32 {
+            return false;
+        }
+        let named = |attr: &str| {
+            let kids = self.dast.attr_children(self.dast.attr_peek(el.node, attr)?);
+            let [m] = kids else { return None };
+            let [name] = (self.dast.kind(*m) == NodeKind::Macro && !self.dast.macro_has_index(*m))
+                .then(|| self.dast.macro_path(*m))?
+            else {
+                return None;
+            };
+            let (hops, e) = self
+                .lookup_in_doc(rt, el.name_scope, *name, 0, *m)
+                .ok()
+                .flatten()?;
+            Some((self.template_up(rt, hops), e))
+        };
+        match self.dast.str(el.node) {
+            "repeat" => named("for").is_some_and(|(t, e)| self.may_be_empty_list(t, e, depth + 1)),
+            "collect" => named("from").is_some_and(|(t, e)| {
+                let kids = self.elem_children(t, e);
+                self.dast.str(self.outlined(t).elems[e.index()].node) == "group"
+                    && !kids.is_empty()
+                    && kids
+                        .iter()
+                        .all(|&k| self.may_be_empty_list(t, k, depth + 1))
+            }),
+            _ => self
+                .count_attrs(el.component_type)
+                .is_some_and(|count| self.length_from_input(rt, x, count).is_some()),
+        }
+    }
+
     fn is_empty_list(&self, rt: TemplateId, x: ElemId, depth: u32) -> bool {
         let el = &self.outlined(rt).elems[x.index()];
         if el.node == NodeId::NONE || depth > 32 {
