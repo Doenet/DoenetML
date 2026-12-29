@@ -23,13 +23,14 @@ its evaluations are computed as the reference changes).
 variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)` gives
 (function.evaluate). A list in `input`, or as the one argument of `$$f(…)`, gives its items, one
 input each, and a tuple is one input (LISTS-1.7). An evaluation given more or fewer inputs than the
-function has variables is a blank (LISTS-1.7): written in `input`, that is an error at the attribute
-(DIAGNOSTICS-2.8), and in `$$f(…)`, which is content, a warning, whether or not what is in an
-argument can change, since that changes no count. Outside the function's domain it is a blank, and
-at a symbol it is the formula (function.domain). An input, a variable or a formula written as a
-reference is computed again when it changes (VALUES-1.1), and a reload shows what was shown before
-(SAVING-2.1); an input that is a blank is held as a part of a symbolic evaluation (VALUES-2.3). An
-extend of an evaluate, and a reference to it, are the same value (REFERENCES-1.2).
+function has variables is a blank (LISTS-1.7): written in `input` (`input="(2,3)"`), that is an
+error at the attribute (DIAGNOSTICS-2.8), and given by a reference there (`input="$t"`) a warning at
+the evaluate, as in `$$f(…)`, which is content, whether or not what is in an argument can change,
+since that changes no count. Outside the function's domain it is a blank, and at a symbol it is the
+formula (function.domain). An input, a variable or a formula written as a reference is computed
+again when it changes (VALUES-1.1), and a reload shows what was shown before (SAVING-2.1); an input
+that is a blank is held as a part of a symbolic evaluation (VALUES-2.3). An extend of an evaluate,
+and a reference to it, are the same value (REFERENCES-1.2).
 
 ```yaml case
 name: at a number, at a symbol and at two inputs, as $$f gives, and an extend and a reference are the same value
@@ -102,9 +103,9 @@ doenetML: |
     <mathInput name="t" prefill="(2,3)"/><mathInput name="a" prefill="2"/><mathInput name="b" prefill="3"/>
     <p name="q"><evaluate function="$f" input="$t"/>|$$f($t)|<evaluate function="$f" input="($a, $b)"/>|$$f(($a, $b))|<evaluate function="$f" input="(2, 3)"/>|$$f((2, 3))|$$g((2, 1))|<evaluate function="$g" input="(2, 1)"/></p>
 expect:
-    showsOf: [{ name: q, shows: "＿⟦⟧|＿|＿⟦⟧|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
+    showsOf: [{ name: q, shows: "＿|＿|＿⟦⟧|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
     diagnostics:
-        - { level: error, marks: 'input="$t"' }
+        - { level: warning, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
         - { level: warning, marks: "$$f($t)", code: doenet-w0249 }
         - { level: error, marks: 'input="($a, $b)"' }
         - { level: warning, marks: "$$f(($a, $b))", code: doenet-w0249 }
@@ -115,9 +116,9 @@ steps:
       name: t
       value: "\\langle -3,5\\rangle"
       expect:
-          showsOf: [{ name: q, shows: "＿⟦⟧|＿|＿⟦⟧|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
+          showsOf: [{ name: q, shows: "＿|＿|＿⟦⟧|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
           diagnostics:
-              - { level: error, marks: 'input="$t"' }
+              - { level: warning, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
               - { level: warning, marks: "$$f($t)", code: doenet-w0249 }
               - { level: error, marks: 'input="($a, $b)"' }
               - { level: warning, marks: "$$f(($a, $b))", code: doenet-w0249 }
@@ -129,7 +130,7 @@ expectedFailures:
         reason: "a warning or an info at the tag, with no error box, and an info at the reference"
         fails:
             - "after the load: q shows"
-            - 'no error at "input=\"$t\""'
+            - 'no warning at "<evaluate function=\"$f\" input=\"$t\"/>"'
             - 'no warning at "$$f($t)"'
             - 'no error at "input=\"($a, $b)\""'
             - 'no warning at "$$f(($a, $b))"'
@@ -145,7 +146,7 @@ expectedFailures:
         reason: "a warning or an info at the tag, with no error box, and an info at the reference"
         fails:
             - "after the load: q shows"
-            - 'no error at "input=\"$t\""'
+            - 'no warning at "<evaluate function=\"$f\" input=\"$t\"/>"'
             - 'no warning at "$$f($t)"'
             - 'no error at "input=\"($a, $b)\""'
             - 'no warning at "$$f(($a, $b))"'
