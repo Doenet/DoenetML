@@ -12,7 +12,9 @@ fn told(source: &str) -> Vec<(String, String)> {
         .unwrap()
         .diagnostics()
         .iter()
-        .filter(|d| !d.code.starts_with("doenet-a"))
+        // A position read from an input is an info of its own
+        // (DIAGNOSTICS-2.9), not the action's.
+        .filter(|d| !d.code.starts_with("doenet-a") && d.code != "cells-position-from-input")
         .map(|d| (d.code.to_string(), d.message.clone()))
         .collect()
 }

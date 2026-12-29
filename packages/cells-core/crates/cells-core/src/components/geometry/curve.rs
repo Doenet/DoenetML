@@ -1376,6 +1376,9 @@ pub(crate) fn plan_curve(
 
 /// Plans a curve.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("through"));
+
     let always = match Attrs::of(ctx.record()).controls.first() {
         Some(controls) => match bezier_controls_tag::Attrs::of(&controls.record).alwaysVisible {
             None => false,

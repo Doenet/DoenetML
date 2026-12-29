@@ -25,6 +25,8 @@ spec! {
                   <math name="f">x^2 + $a</math>
                   <evaluate name="e" function="$f" input="$t"/>
                   <graph><point name="p" x="$t" y="$e"/></graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input", "cells-position-from-input"]
         expect { "e.value" = 11 }
         request { "t.value" = 4 }
         expect { "e.value" = 18 }

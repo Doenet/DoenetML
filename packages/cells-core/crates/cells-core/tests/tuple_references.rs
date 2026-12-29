@@ -24,8 +24,13 @@ fn enter_math(doc: &mut Document, name: &str, s: &str) {
 /// What `<p name="p">$m</p>` shows of `body`, which reports no error.
 fn of(body: &str) -> String {
     let doc = load(&format!(r#"{body}<p name="p">$m</p>"#)).unwrap();
+    // A position read from an input is an info at load (DIAGNOSTICS-2.9).
     for d in doc.diagnostics() {
-        assert!(!d.code.starts_with("cells"), "{body}: {}", d.message);
+        assert!(
+            !d.code.starts_with("cells") || d.code == "cells-position-from-input",
+            "{body}: {}",
+            d.message
+        );
     }
     shown(&doc, "p")
 }

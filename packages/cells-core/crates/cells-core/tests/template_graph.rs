@@ -271,7 +271,9 @@ fn the_check_over_the_template_graph_finds_what_it_found() {
         let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
         let found: Vec<String> = cells_core::diagnose(&dast)
             .into_iter()
-            .filter(|d| !d.code.starts_with("doenet-a"))
+            // A position read from an input is an info of its own
+            // (DIAGNOSTICS-2.9), not the check's.
+            .filter(|d| !d.code.starts_with("doenet-a") && d.code != "cells-position-from-input")
             .map(|d| d.message)
             .collect();
         (found != expected).then(|| format!("{name}: found {found:?}, expected {expected:?}"))

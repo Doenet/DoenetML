@@ -30,10 +30,16 @@ fn it_is_missing_while_the_value_is_no_tuple() {
         <p name="p">$P|$P.x|<math>$P.x+1</math>|$v|$v.x|$M|$M.x|$Q|$Q.x</p>"#;
     for mut doc in both(src) {
         // One at `P`, `v` and `M` each: `M` is made from a math that is
-        // the input's value, so it starts as no tuple too (#4957).
+        // the input's value, so it starts as no tuple too (#4957); and
+        // `Q`'s position is read from the input (DIAGNOSTICS-2.9).
         assert_eq!(
             codes(&doc),
-            ["doenet-i0053", "doenet-i0053", "doenet-i0053"]
+            [
+                "doenet-i0053",
+                "doenet-i0053",
+                "doenet-i0053",
+                "cells-position-from-input"
+            ]
         );
         assert_eq!(text(&doc, "p"), "＿|＿|＿ + 1|＿|＿|＿|＿|x|x");
         type_into(&mut doc, "mi", "(1,2,3)");

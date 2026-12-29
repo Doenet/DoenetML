@@ -229,11 +229,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$cs\""'
-    cells:
-        ref: "#3444, #5180"
-        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$cs\""'
 ```
 
 ```yaml case

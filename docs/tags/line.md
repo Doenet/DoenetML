@@ -427,12 +427,6 @@ expectedFailures:
             - 'after step 3 (typeMath): p shows'
             - 'no info at "through=\"$a $b\""'
             - 'no info at "through=\"($c,1) (2,3)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$a $b\""'
-            - 'no info at "through=\"($c,1) (2,3)\""'
 ```
 
 ### line.dimensions: a line's points may have three coordinates
@@ -614,11 +608,6 @@ expectedFailures:
             - 'no info at "equation=\"y=$a x\""'
             - 'after the load: unexpected info doenet-w0004 at "<line name=\"l\" equation=\"y=$a x\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-w0004 at "<line name=\"l\" equation=\"y=$a x\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "equation=\"y=$a x\""'
 ```
 
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
@@ -707,11 +696,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "slope=\"$ms\""'
-            - 'no info at "equation=\"$me\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "equation=\"$me\""'
 ```
 
@@ -823,12 +807,6 @@ expectedFailures:
             - 'no info at "through=\"$A $C\""'
             - 'no info at "<point name=\"C\">($x,2)</point>"'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#4168, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $C\""'
-            - 'no info at "<point name=\"C\">($x,2)</point>"'
 ```
 
 ```yaml case
@@ -1501,12 +1479,6 @@ expectedFailures:
         fails:
             - 'no info at "equation=\"$mi\""'
             - 'no info at "<line name=\"k\" variables=\"u v\">$mu</line>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "equation=\"$mi\""'
-            - 'no info at "<line name=\"k\" variables=\"u v\">$mu</line>"'
 ```
 
 ```yaml case
@@ -1644,9 +1616,4 @@ expectedFailures:
             - "after step 2 (drag): p shows"
             - "after step 3 (reload): p shows"
             - "after step 4 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<line name=\"l\">y = $a x</line>"'
 ```

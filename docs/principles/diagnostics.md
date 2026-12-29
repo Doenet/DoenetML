@@ -6250,11 +6250,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($mi, 2)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($mi, 2)</point>"'
 ```
 
 ---

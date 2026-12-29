@@ -1205,11 +1205,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">($b2, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($b2, 1)</point>"'
 ```
 
 ```yaml case
@@ -1223,11 +1218,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($a, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($a, 1)</point>"'
 ```
@@ -1356,11 +1346,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($a, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($a, 1)</point>"'
 ```

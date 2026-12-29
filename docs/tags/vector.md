@@ -2824,12 +2824,6 @@ expectedFailures:
         fails:
             - 'no info at "tail=\"(3,$b)\""'
             - 'no info at "head=\"($a,4)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "tail=\"(3,$b)\""'
-            - 'no info at "head=\"($a,4)\""'
 ```
 
 ```yaml case

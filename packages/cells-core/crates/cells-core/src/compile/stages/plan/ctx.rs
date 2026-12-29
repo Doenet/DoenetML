@@ -7950,6 +7950,40 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.reads_an_input(self.t, scope, rd.dast.children(node))
     }
 
+    /// Whether a position written at the element's attribute `attr`, or
+    /// in its content with none, reads an input by any chain of
+    /// references (`<point>($x,2)</point>`, `through="$A $C"`), a value a
+    /// repeat or a sequence gives not followed (DIAGNOSTICS-2.9, #5180).
+    pub(crate) fn position_reads_an_input(&self, attr: Option<&str>) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let d = rd.dast;
+        let nodes: Vec<NodeId> = match attr {
+            Some(name) => match d.attr(node, name) {
+                Some(a) => d.attr_children(a).to_vec(),
+                None => return false,
+            },
+            // Its value's text and references, not the tags beside it (a
+            // `<label>`, a constraint, a case of them).
+            None => d
+                .children(node)
+                .iter()
+                .copied()
+                .filter(|&n| {
+                    matches!(
+                        d.kind(n),
+                        crate::dast::NodeKind::Text | crate::dast::NodeKind::Macro
+                    )
+                })
+                .collect(),
+        };
+        rd.values_read_an_input(self.t, scope, &nodes)
+    }
+
     /// [`Self::info_at_attribute`] at attribute `name` where what a reader
     /// enters decides it ([`Self::attr_reads_an_input`]): an info at load,
     /// there for good, of what is used while it is no value the attribute

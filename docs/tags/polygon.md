@@ -285,11 +285,6 @@ expectedFailures:
             - "after the load: renders g2.pg: vertices"
             - "after the load: renders g3.pg: vertices"
             - 'no info at "vertices=\"(1,2) ($mi,7) (3,-5)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "vertices=\"(1,2) ($mi,7) (3,-5)\""'
 ```
 
 ```yaml case

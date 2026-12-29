@@ -998,6 +998,9 @@ fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Resul
 /// they would capture (ADR 0088).
 fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    // A point it goes through read from what a reader enters
+    // (DIAGNOSTICS-2.9, #5180).
+    crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
     // A derivative's attributes are no `<function>`'s: made without them,
     // as ones nothing reads (`types::ONE_TAGS_ATTRS`, which keeps them
     // out of its export).

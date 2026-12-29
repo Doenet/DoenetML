@@ -834,11 +834,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">$mi</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">$mi</point>"'
 ```
 
 ```yaml case
@@ -1607,14 +1602,6 @@ expectedFailures:
             - 'no info at "<point name=\"M\">$l[1]</point>"'
             - 'no info at "<point name=\"Q\">$l[1]</point>"'
             - 'no info at "<vector name=\"w\">$l[1]</vector>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "vertices=\"(1,0) (0,0) $M\""'
-            - 'no info at "<point name=\"M\">$l[1]</point>"'
-            - 'no info at "<point name=\"Q\">$l[1]</point>"'
-            - 'no info at "<vector name=\"w\">$l[1]</vector>"'
 ```
 
 ```yaml case
@@ -1835,17 +1822,6 @@ expectedFailures:
             - 'no info at "center=\"$M\""'
             - 'no info at "center=\"$c.center\""'
             - 'no info at "<point name=\"M\">$l[1]</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "tail=\"$M\""'
-            - 'no info at "head=\"$M\""'
-            - 'no info at "coords=\"$M\""'
-            - 'no info at "displacement=\"$M\""'
-            - 'no info at "center=\"$M\""'
-            - 'no info at "center=\"$c.center\""'
-            - 'no info at "<point name=\"M\">$l[1]</point>"'
 ```
 
 ```yaml case
@@ -1861,11 +1837,6 @@ expectedFailures:
         reason: "a point beside a blank it uses has only the coordinates written; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: r[2].q shows"
-            - 'after the load: no info at "<point name=\"S\">($v, $mi)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'after the load: no info at "<point name=\"S\">($v, $mi)</point>"'
 ```
 
@@ -2685,14 +2656,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'after the load: no info at "coords=\"($mi, 2)\""'
-            - 'after the load: no info at "displacement=\"(1, $mi)\""'
-            - 'after the load: no info at "<point name=\"C\">($mi, 2)</point>"'
-            - 'after the load: no info at "<point name=\"D\">(1, $mi + 2)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "coords=\"($mi, 2)\""'
             - 'after the load: no info at "displacement=\"(1, $mi)\""'

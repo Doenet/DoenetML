@@ -182,6 +182,30 @@ pub(super) fn warn_valueless_content(
 }
 
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180),
+    // unless a `<constrainTo>` places it: a blank coordinate is then where
+    // the point is on what it is constrained to (function.md).
+    let attrs = Attrs::of(ctx.record());
+    let placed = attrs
+        .constraints
+        .iter()
+        .any(|c| c.component_type == ComponentType::ConstrainTo);
+    if !placed {
+        super::info_if_position_from_input(ctx, Some("coords"));
+        // A coordinate read whole from a slider that gives only numbers
+        // is always one.
+        for (name, source) in [("x", &attrs.x), ("y", &attrs.y), ("z", &attrs.z)] {
+            let always_a_number = source.as_ref().is_some_and(|s| {
+                ctx.input_read_by(s).is_some()
+                    && ctx.input_may_leave_invalid(s, f64::is_finite).is_none()
+            });
+            if !always_a_number {
+                super::info_if_position_from_input(ctx, Some(name));
+            }
+        }
+        super::info_if_position_from_input(ctx, None);
+    }
+
     plan_as(ctx, ComponentType::Point, Vec::new())
 }
 

@@ -2099,11 +2099,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$m\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$m\""'
 ```
 
 ```yaml case
@@ -2820,11 +2815,6 @@ expectedFailures:
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
             - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
-            - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#4120, #5179"
-        reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
-        fails:
             - 'no info at "coords=\"$mi\""'
 ```
 
@@ -5244,11 +5234,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">($x,$y)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($x,$y)</point>"'
 ```
 
 ```yaml case
@@ -5271,12 +5256,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "coords=\"$c\""'
-            - 'no info at "coords=\"$d.immediateValue\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "coords=\"$c\""'
             - 'no info at "coords=\"$d.immediateValue\""'
@@ -5628,11 +5607,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
@@ -5687,13 +5661,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "x=\"$a^2\""'
-            - 'no info at "x=\"$a\""'
-            - 'no info at "y=\"$a*3\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "x=\"$a^2\""'
             - 'no info at "x=\"$a\""'
@@ -6184,11 +6151,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
 ```
 
 ```yaml case
@@ -6252,12 +6214,6 @@ expectedFailures:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 2 (drag): c shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "x=\"2$c\""'
-            - 'no info at "<point name=\"P\">($a<math extend=\"$b\" fixed/>, -7)</point>"'
 ```
 
 ```yaml case
@@ -6306,11 +6262,6 @@ expectedFailures:
         fails:
             - 'no info at "x=\"2$f\""'
             - "after step 4 (drag): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "x=\"2$f\""'
 ```
 
 ```yaml case
@@ -6890,12 +6841,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
-            - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
             - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
@@ -9281,12 +9226,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "head=\"$mi\""'
-            - 'no info at "displacement=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "head=\"$mi\""'
             - 'no info at "displacement=\"$mi\""'
