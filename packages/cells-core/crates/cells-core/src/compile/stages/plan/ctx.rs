@@ -7648,6 +7648,19 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|a| rd.reads_an_input(self.t, scope, rd.dast.attr_children(a)))
     }
 
+    /// Whether the element's own content, as written, reads an input by
+    /// any chain of references (`<mean><sequence length="$n"/></mean>`):
+    /// what a reader enters decides it (DIAGNOSTICS-2.2, #4235).
+    pub(crate) fn content_reads_an_input(&self) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        rd.reads_an_input(self.t, scope, rd.dast.children(node))
+    }
+
     /// [`Self::info_at_attribute`] at attribute `name` where what a reader
     /// enters decides it ([`Self::attr_reads_an_input`]): an info at load,
     /// there for good, of what is used while it is no value the attribute

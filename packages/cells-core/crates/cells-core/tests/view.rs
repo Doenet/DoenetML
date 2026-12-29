@@ -4992,9 +4992,9 @@ fn a_sequence_whose_length_a_value_gives_is_its_values() {
     )
     .unwrap();
     assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| d.code == "doenet-a0003" || d.code == "cells-parameter-may-empty"),
+        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"
+            || d.code == "cells-parameter-may-empty"
+            || d.code == "cells-items-may-be-none"),
         "{:?}",
         doc.diagnostics()
     );
@@ -5103,9 +5103,9 @@ fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
         ))
         .unwrap();
         assert!(
-            doc.diagnostics()
-                .iter()
-                .all(|d| d.code == "doenet-a0003" || d.code == "cells-parameter-may-empty"),
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"
+                || d.code == "cells-parameter-may-empty"
+                || d.code == "cells-items-may-be-none"),
             "{:?}",
             doc.diagnostics()
         );
@@ -5294,9 +5294,9 @@ fn a_sort_by_the_component_an_input_names_follows_it() {
         ))
         .unwrap();
         assert!(
-            doc.diagnostics()
-                .iter()
-                .all(|d| d.code == "doenet-a0003" || d.code == "cells-parameter-may-empty"),
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"
+                || d.code == "cells-parameter-may-empty"
+                || d.code == "cells-items-may-be-none"),
             "{:?}",
             doc.diagnostics()
         );

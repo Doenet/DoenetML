@@ -3718,7 +3718,9 @@ mod tests {
         // `content_joined_by`, `writes_only_spaces`: a `<text>`'s runs of
         // spaces are one space, where its pieces meet and when it is only
         // spaces (VALUES-2.10, #21).
-        const PLAN_CTX_METHODS: usize = 335;
+        // `content_reads_an_input`: an operator over items a reader can
+        // leave none is an info at load (#4235).
+        const PLAN_CTX_METHODS: usize = 336;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
