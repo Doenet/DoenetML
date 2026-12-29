@@ -2049,8 +2049,8 @@ expectedFailures:
   `<bezierControls>` beside a `<function>`. Neither gives a diagnostic, but the JavaScript core does
   when they are written in a copy.
 - **One index into `$c.controlVectors`** (`$c.controlVectors[2]`): the JavaScript core shows both
-  vectors of the point, and the cells core gives an error. `$c.controlPoints[2]` is an error
-  (curve.control-points).
+  vectors of the point, and the cells core gives an error: #5280. `$c.controlPoints[2]` is an
+  error (curve.control-points).
 - **What is drawn and what a point is held to while `parMin` is past `parMax`, or either isn't a
   number**: not stated.
 - **What a point is held to on a curve drawn over less than its functions' whole range**: not
