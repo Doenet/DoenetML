@@ -818,7 +818,7 @@ doenetML: |
     <p><repeatForSequence length="$n" name="r"><mathInput name="mi"/></repeatForSequence></p>
     <p><collect name="col" componentType="mathInput" from="$r"/></p>
     <p><mathInput name="e" extend="$col[1]"/></p>
-expect: { shows: "[1] [] [] []", diagnostics: [{ level: info, marks: 'length="$n"' }] }
+expect: { shows: "[1] [] [] []", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: '<mathInput name="e" extend="$col[1]"/>' }] }
 steps:
     - {
           do: typeMath,
@@ -850,11 +850,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
+            - 'no info at "<mathInput name=\"e\" extend=\"$col[1]\"/>"'
     cells:
-        ref: "#3798"
+        ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
+            - 'no info at "<mathInput name=\"e\" extend=\"$col[1]\"/>"'
 ```
 
 ```yaml case
@@ -2610,8 +2612,8 @@ steps:
           shows: "[1] [3] [1] ＿|＿|＿|＿|＿|＿ ＿ ＿ ＿ ＿ ＿ ＿ ＿|＿|＿ + 1|＿|＿ 1|1|⟦⟧ ⟦⟧|false|true ＿|⟦⟧|⟦⟧ 1|＿ ＿ 1|＿"
 expectedFailures:
     js:
-        ref: "#2674, #1499, #3210, #4499"
-        reason: "a name after the operator is a warning with no box, and its displayDigits and styleNumber are read, each entry's; an index past an end that can change has no info; a number of a blank is NaN"
+        ref: "#2674, #1499, #3210, #4499, #3949"
+        reason: "a name after the operator is a warning with no box, and its displayDigits and styleNumber are read, each entry's; an index past an end that can change has no info; a number of a blank is NaN; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
@@ -2643,8 +2645,8 @@ expectedFailures:
             - 'unexpected warning doenet-w0200 at "$c.value"'
             - 'unexpected warning doenet-w0200 at "$c.text"'
     cells:
-        ref: "#4176, #4378, #3822, #5180"
-        reason: "a property after an index other than value, text, latex, number, hide or hidden is refused (displayDigits, fixed, anchor, and math on sortIndices), a repeat over the operator's results has no number on its values, a property of the operator itself is not an error, and an index past an end that can change has no info"
+        ref: "#4176, #4378, #3822, #5180, #3798, #3494"
+        reason: "a property after an index other than value, text, latex, number, hide or hidden is refused (displayDigits, fixed, anchor, and math on sortIndices), a repeat over the operator's results has no number on its values, a property of the operator itself is not an error, and an index past an end that can change has no info; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
@@ -10289,8 +10291,8 @@ steps:
           shows: "[2] ＿"
 expectedFailures:
     js:
-        ref: "#4718"
-        reason: "an empty list among an interval's endpoints gives no info"
+        ref: "#4718, #3949"
+        reason: "an empty list among an interval's endpoints gives no info; no info at load where a reader could cause it"
         fails:
             - 'no info at "<math>[$l, 7)</math>"'
             - 'no info at "$l"'
@@ -10334,7 +10336,7 @@ name: a repeat of points in brackets is a tuple of them, and an empty one a blan
 doenetML: |
     <mathInput name="k" prefill="3"/>
     <math>(<repeatForSequence from="2" length="$k" valueName="n"><point>($n, 2$n)</point></repeatForSequence>)</math>
-expect: { shows: "[3] ((2, 4), (3, 6), (4, 8))", diagnostics: [{ level: info, marks: '<repeatForSequence from="2" length="$k" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }] }
+expect: { shows: "[3] ((2, 4), (3, 6), (4, 8))", diagnostics: [{ level: info, marks: '<repeatForSequence from="2" length="$k" valueName="n"><point>($n, 2$n)</point></repeatForSequence>' }, { level: info, marks: 'length="$k"' }] }
 steps:
     - do: typeMath
       name: k
@@ -10351,11 +10353,13 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
+            - 'no info at "length=\"$k\""'
     cells:
-        ref: "#3796, #5180"
+        ref: "#3796, #5180, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<repeatForSequence from=\"2\" length=\"$k\" valueName=\"n\"><point>($n, 2$n)</point></repeatForSequence>"'
+            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -10521,7 +10525,7 @@ doenetML: |
     <mathInput name="n" prefill="2"/>
     <p><math>(<sequence length="$n"/>)</math>|<math>[<sequence length="$n"/>]</math>|<math>{<sequence length="$n"/>}</math>|<math>(<sequence length="$n"/>, 7)</math>|<math>{<sequence length="$n"/>, 7}</math>|<math>⟨<sequence length="$n"/>⟩</math>|<math>⟨<sequence length="$n"/>, 7⟩</math>|<math format="latex">\left\{<sequence length="$n"/>\right\}</math></p>
     <p><math>{<list/>}</math>|<math>(1, <list/>, 2)</math></p>
-expect: { shows: "[2] ( 1, 2 )|[ 1, 2 ]|\\{ 1, 2 \\}|( 1, 2, 7 )|\\{ 1, 2, 7 \\}|\\langle 1, 2 \\rangle|\\langle 1, 2, 7 \\rangle|\\{ 1, 2 \\} \\{ \\}|( 1, 2 )", diagnostics: [{ level: info, marks: '<sequence length="$n"/>' }, { level: info, marks: '<sequence length="$n"/>' }, { level: info, marks: '<sequence length="$n"/>' }] }
+expect: { shows: "[2] ( 1, 2 )|[ 1, 2 ]|\\{ 1, 2 \\}|( 1, 2, 7 )|\\{ 1, 2, 7 \\}|\\langle 1, 2 \\rangle|\\langle 1, 2, 7 \\rangle|\\{ 1, 2 \\} \\{ \\}|( 1, 2 )", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: '<sequence length="$n"/>' }, { level: info, marks: '<sequence length="$n"/>' }, { level: info, marks: '<sequence length="$n"/>' }] }
 steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7|\\{ \\} \\{ \\}|( 1, 2 )" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1|1|\\{ 1 \\}|( 1, 7 )|\\{ 1, 7 \\}|1|\\langle 1, 7 \\rangle|\\{ 1 \\} \\{ \\}|( 1, 2 )" } }
@@ -10533,11 +10537,13 @@ expectedFailures:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
+            - 'no info at "length=\"$n\""'
             - 'no info at "<sequence length=\"$n\"/>"'
     cells:
-        ref: "#5180"
+        ref: "#5180, #3798"
         reason: "no info at load where a reader could cause it"
         fails:
+            - 'no info at "length=\"$n\""'
             - 'no info at "<sequence length=\"$n\"/>"'
 ```
 
@@ -10565,7 +10571,7 @@ doenetML: |
     <mathInput name="n" prefill="2"/><setup><sequence name="l" length="$n"/><list name="e" type="math"/></setup>
     <p><point name="P">($l, 7)</point>|<vector>($l, 7)</vector>|<point>($l)</point>|<point>($l, $e)</point>|<point>(1, $l, $e, 2)</point>|<math>$P</math>|<math>$P.x</math>|<math>($P.xs)</math>|<number>$P.numDimensions</number></p>
     <p><point name="W">(<sequence length="$n"/>, 7)</point>|<vector>(<sequence length="$n"/>, 7)</vector>|<point>(<sequence length="$n"/>)</point>|<point>(<sequence length="$n"/>, $e)</point>|<point>(1, <sequence length="$n"/>, $e, 2)</point>|<math>$W</math>|<math>$W.x</math>|<math>($W.xs)</math>|<number>$W.numDimensions</number></p>
-expect: { shows: "[2] ( 1, 2, 7 )|( 1, 2, 7 )|( 1, 2 )|( 1, 2 )|( 1, 1, 2, 2 )|( 1, 2, 7 )|1|( 1, 2, 7 )|3 ( 1, 2, 7 )|( 1, 2, 7 )|( 1, 2 )|( 1, 2 )|( 1, 1, 2, 2 )|( 1, 2, 7 )|1|( 1, 2, 7 )|3", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$e' }, { level: info, marks: '<sequence length="$n"/>' }, { level: info, marks: '<sequence length="$n"/>' }, { level: info, marks: '$e' }] }
+expect: { shows: "[2] ( 1, 2, 7 )|( 1, 2, 7 )|( 1, 2 )|( 1, 2 )|( 1, 1, 2, 2 )|( 1, 2, 7 )|1|( 1, 2, 7 )|3 ( 1, 2, 7 )|( 1, 2, 7 )|( 1, 2 )|( 1, 2 )|( 1, 1, 2, 2 )|( 1, 2, 7 )|1|( 1, 2, 7 )|3", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$e' }, { level: info, marks: '<sequence length="$n"/>' }, { level: info, marks: '<sequence length="$n"/>' }, { level: info, marks: '$e' }] }
 steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] 7|7|＿|＿|( 1, 2 )|7|7|7|1 7|7|＿|＿|( 1, 2 )|7|7|7|1" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] ( 1, 7 )|( 1, 7 )|1|1|( 1, 1, 2 )|( 1, 7 )|1|( 1, 7 )|2 ( 1, 7 )|( 1, 7 )|1|1|( 1, 1, 2 )|( 1, 7 )|1|( 1, 7 )|2" } }
@@ -10579,15 +10585,17 @@ expectedFailures:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
+            - 'no info at "length=\"$n\""'
             - 'no info at "$l"'
             - 'no info at "$e"'
             - 'no info at "<sequence length=\"$n\"/>"'
     cells:
-        ref: "#4315, #5180"
+        ref: "#4315, #5180, #3798"
         reason: "a point of four coordinates is blank, with an info at the sequence; no info for the empty list"
         fails:
             - 'after the load: shows'
             - 'after step 4 (typeMath): shows'
+            - 'no info at "length=\"$n\""'
             - 'no info at "$e"'
             - 'unexpected info cells-unsupported at "$l"'
             - 'unexpected info cells-unsupported at "<sequence length=\"$n\"/>"'

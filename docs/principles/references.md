@@ -49,11 +49,11 @@ info while a value decides it (DIAGNOSTICS-2.2).
 | Written | Result |
 |---|---|
 | `<p><math extend="$nothing"/></p><p>a</p>` | shows `＿`, then an error box, then `a`; an error at `$nothing` (today `e0104`) |
-| `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and no info |
+| `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and the info stays |
 | `<list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<number>` |
 | `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>` | shows `1 2 [3] ＿ end`, with an info at the `<p>`. Type `1` in `i`: `1 2 [1] 1note end` |
 | `<repeat name="r" for="1 2"><mathInput name="mi"/></repeat><mathInput name="i" prefill="3"/><p><mathInput extend="$r[$i].mi"/></p>` | shows `[], [] [3] ＿`, with an info at the extend. Type `2` in `i`: `[], [] [2] []` |
-| `<mathInput name="mi" prefill="(1,2)"/><graph><point name="P" extend="$mi"/></graph><p>$P.x</p>` | shows `[(1, 2)] [graph] 1`. Type `x` in `mi`: `[x] [graph] ＿`, P not drawn, with an info at the `<point>` (today `i0053`) |
+| `<mathInput name="mi" prefill="(1,2)"/><graph><point name="P" extend="$mi"/></graph><p>$P.x</p>` | shows `[(1, 2)] [graph] 1`, with an info at the `<point>` (today `i0053`). Type `x` in `mi`: `[x] [graph] ＿`, P not drawn |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case></conditionalContent><p><math extend="$cc"/></p>` | shows `[false] ＿`, with an info at the `<math>` (today `i0055`). Check `b`: `[true] 1 1` |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math name="m" extend="$l[$i]"/> $m.value</p>` | shows `1, 2 [3] ＿ ＿`, with an info at the `<math>` |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]" hide/>a</p>` | shows `1, 2 [3] a`, with an info at the `<math>` |
@@ -3339,8 +3339,8 @@ steps:
               - { ref: "$c2[3].P", value: "(5,-15)" }
 expectedFailures:
     js:
-        ref: "#1499"
-        reason: "no info: an index past an end that can change is silent"
+        ref: "#1499, #3949"
+        reason: "no info: an index past an end that can change is silent; no info at load where a reader could cause it"
         fails:
             - 'no info at "$r2[1].P.x"'
             - 'no info at "$r1[1].P.x"'
@@ -6902,8 +6902,8 @@ steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|0" }] } }
 expectedFailures:
     js:
-        ref: "#4522, #4741"
-        reason: "a tag made from a list of one is made from its entry, with no error, and while the list holds another count is a blank with an info (e0064)"
+        ref: "#4522, #4741, #4306"
+        reason: "a tag made from a list of one is made from its entry, with no error, and while the list holds another count is a blank with an info (e0064); no info at load where a reader could cause it"
         fails:
             - 'after the load: p shows'
             - 'after step 1 (typeMath): p shows'

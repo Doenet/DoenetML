@@ -264,7 +264,7 @@ doenetML: |
     <section name="sec3" copy="$sec1" />
     <section name="sec4" copy="$sec2" />
     <p>$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
-expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0", diagnostics: [{ level: info, marks: 'length="$n"' }] }
+expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 0 0 0 0", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: '$sec1.r[1].ans.creditAchieved' }, { level: info, marks: '$sec2.r[1].ans.creditAchieved' }, { level: info, marks: '$sec3.r[1].ans.creditAchieved' }, { level: info, marks: '$sec4.r[1].ans.creditAchieved' }] }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
     - { do: submit, name: "sec1.r[1].ans", expect: { shows: "[1] [answer] [answer] [1] [answer] [answer] 1 0 0 0" } }
@@ -305,11 +305,19 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
+            - 'no info at "$sec1.r[1].ans.creditAchieved"'
+            - 'no info at "$sec2.r[1].ans.creditAchieved"'
+            - 'no info at "$sec3.r[1].ans.creditAchieved"'
+            - 'no info at "$sec4.r[1].ans.creditAchieved"'
     cells:
-        ref: "#3798"
+        ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
+            - 'no info at "$sec1.r[1].ans.creditAchieved"'
+            - 'no info at "$sec2.r[1].ans.creditAchieved"'
+            - 'no info at "$sec3.r[1].ans.creditAchieved"'
+            - 'no info at "$sec4.r[1].ans.creditAchieved"'
 ```
 
 ```yaml case
@@ -376,7 +384,7 @@ doenetML: |
     <section name="sec3" copy="$sec1"/>
     <section name="sec4" copy="$sec2"/>
     <p name="c">$sec1.r[1].ans.creditAchieved $sec2.r[1].ans.creditAchieved $sec3.r[1].ans.creditAchieved $sec4.r[1].ans.creditAchieved</p>
-expect: { showsOf: [{ name: c, shows: "0 0 0 0" }], diagnostics: [{ level: info, marks: 'length="$n"' }] }
+expect: { showsOf: [{ name: c, shows: "0 0 0 0" }], diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: '$sec1.r[1].ans.creditAchieved' }, { level: info, marks: '$sec2.r[1].ans.creditAchieved' }, { level: info, marks: '$sec3.r[1].ans.creditAchieved' }, { level: info, marks: '$sec4.r[1].ans.creditAchieved' }] }
 steps:
     - { do: typeMath, name: "sec1.r[1].ans", value: "2", expect: {} }
     - { do: submit, name: "sec1.r[1].ans", expect: { showsOf: [{ name: c, shows: "1 0 0 0" }] } }
@@ -403,11 +411,19 @@ expectedFailures:
         fails:
             - 'after step 12 (reload): $sec4.r[1].ans.submittedResponse is'
             - 'no info at "length=\"$n\""'
+            - 'no info at "$sec1.r[1].ans.creditAchieved"'
+            - 'no info at "$sec2.r[1].ans.creditAchieved"'
+            - 'no info at "$sec3.r[1].ans.creditAchieved"'
+            - 'no info at "$sec4.r[1].ans.creditAchieved"'
     cells:
-        ref: "#3798"
+        ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
+            - 'no info at "$sec1.r[1].ans.creditAchieved"'
+            - 'no info at "$sec2.r[1].ans.creditAchieved"'
+            - 'no info at "$sec3.r[1].ans.creditAchieved"'
+            - 'no info at "$sec4.r[1].ans.creditAchieved"'
 ```
 
 ```yaml case
@@ -3512,24 +3528,27 @@ doenetML: |
     <group name="g"><textInput name="sim" prefill="full"/><p><math name="m">x+x</math>|<math extend="$m" simplify="$sim" name="e"/>|<math name="t" simplify="$sim">x+x+x</math></p></group>
     <group name="g2" copy="$g"/>
     <group name="g3" copy="$g2"/>
-expect: { shows: "[full] x+x|2x|3x [full] x+x|2x|3x [full] x+x|2x|3x" }
+expect: { shows: "[full] x+x|2x|3x [full] x+x|2x|3x [full] x+x|2x|3x", diagnostics: [{ level: info, marks: 'simplify="$sim"' }, { level: info, marks: 'simplify="$sim"' }] }
 steps:
     - { do: typeText, name: g.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [full] x+x|2x|3x [full] x+x|2x|3x" } }
     - { do: typeText, name: g2.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x [full] x+x|2x|3x" } }
     - { do: typeText, name: g3.sim, value: "none", expect: { shows: "[none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x [none] x+x|x+x|x+x+x" } }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "simplify=\"$sim\""'
     cells:
-        ref: "#3010"
-        reason: "simplify written as a reference is an error on a math, so those maths show an error box"
+        ref: "#3010, #5180"
+        reason: "simplify written as a reference is an error on a math, so those maths show an error box; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$sim\""'
             - 'after step 1 (typeText): shows'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
             - 'after step 2 (typeText): shows'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
             - 'after step 3 (typeText): shows'
-            - 'after step 3 (typeText): unexpected error doenet-e0090 at "simplify=\"$sim\""'
+            - 'no info at "simplify=\"$sim\""'
+            - 'unexpected error doenet-e0090 at "simplify=\"$sim\""'
 ```
 
 ```yaml case
@@ -4273,7 +4292,7 @@ expect:
 principle: INHERITANCE-2.3
 name: a copy of a sequence's entry isn't fixed, takes what is typed, and no longer follows the sequence
 doenetML: <mathInput name="from" prefill="1"/><p><sequence name="s" from="$from" to="7" step="2"/></p><mathInput name="a"><number copy="$s[1]"/></mathInput>
-expect: { shows: "[1] 1, 3, 5, 7 [1]", diagnostics: [{ level: info, marks: '<number copy="$s[1]"/>' }, { level: info, marks: 'from="$from"' }] }
+expect: { shows: "[1] 1, 3, 5, 7 [1]", diagnostics: [{ level: info, marks: 'from="$from"' }] }
 steps:
     - do: typeMath
       name: a
@@ -4300,13 +4319,13 @@ expectedFailures:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'no info at "<number copy=\"$s[1]\"/>"'
             - 'no info at "from=\"$from\""'
     cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
+        ref: "#3949, #3798"
+        reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing; and none at a from a reader can make invalid"
         fails:
             - 'no info at "from=\"$from\""'
+            - 'unexpected info doenet-i0054 at "<number copy=\"$s[1]\"/>"'
 ```
 
 ```yaml case
@@ -4639,7 +4658,7 @@ doenetML: |
     <p name="s"><textInput name="s1" prefill="full"/><textInput name="s2" prefill="none"/></p>
     <p name="p"><math name="m" simplify="$s1">x+x</math>|<math name="c" copy="$m" simplify="$s2"/>|<math name="e" extend="$m" simplify="$s2"/></p>
     <updateValue name="um" target="$m" newValue="2$m"/><updateValue name="uc" target="$c" newValue="2$c"/><updateValue name="ue" target="$e" newValue="2$e"/>
-expect: { showsOf: [{ name: p, shows: "2 x|x + x|x + x" }] }
+expect: { showsOf: [{ name: p, shows: "2 x|x + x|x + x" }], diagnostics: [{ level: info, marks: 'simplify="$s1"' }, { level: info, marks: 'simplify="$s2"' }, { level: info, marks: 'simplify="$s2"' }] }
 steps:
     - { do: typeText, name: s2, value: "full", expect: { showsOf: [{ name: p, shows: "2 x|2 x|2 x" }] } }
     - { do: typeText, name: s1, value: "none", expect: { showsOf: [{ name: p, shows: "x + x|2 x|2 x" }] } }
@@ -4648,31 +4667,27 @@ steps:
     - { do: click, name: ue, expect: { showsOf: [{ name: p, shows: "2 4 x|4 x|8 x" }] } }
     - { do: typeText, name: s2, value: "none", expect: { showsOf: [{ name: p, shows: "2 4 x|2 2 x|2 4 x" }] } }
 expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "simplify=\"$s1\""'
+            - 'no info at "simplify=\"$s2\""'
     cells:
-        ref: "#3010"
-        reason: "simplify written as a reference is an error on a math, so the three show an error box"
+        ref: "#3010, #5180"
+        reason: "simplify written as a reference is an error on a math, so the three show an error box; no info at load where a reader could cause it"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$s2\""'
             - 'after step 1 (typeText): p shows'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 1 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
             - 'after step 2 (typeText): p shows'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 2 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
             - 'after step 3 (click): p shows'
-            - 'after step 3 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 3 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
             - 'after step 4 (click): p shows'
-            - 'after step 4 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 4 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
             - 'after step 5 (click): p shows'
-            - 'after step 5 (click): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 5 (click): unexpected error doenet-e0090 at "simplify=\"$s2\""'
             - 'after step 6 (typeText): p shows'
-            - 'after step 6 (typeText): unexpected error doenet-e0090 at "simplify=\"$s1\""'
-            - 'after step 6 (typeText): unexpected error doenet-e0090 at "simplify=\"$s2\""'
+            - 'no info at "simplify=\"$s1\""'
+            - 'no info at "simplify=\"$s2\""'
+            - 'unexpected error doenet-e0090 at "simplify=\"$s1\""'
+            - 'unexpected error doenet-e0090 at "simplify=\"$s2\""'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's

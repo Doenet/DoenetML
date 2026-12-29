@@ -336,7 +336,7 @@ doenetML: |
     <repeatForSequence from="5" to="7" valueName="v" indexName="i" name="r"><number>$v+$i</number></repeatForSequence>
     <setup><group extend="$r[3]" name="g"/><group extend="$r[$k]" name="h"/></setup>
     <p>$g.v $g.i, $h.v $h.i</p>
-expect: { shows: "[2] 6, 8, 10 7 3, 6 2", diagnostics: [{ level: info, marks: '<group extend="$r[$k]" name="h"/>' }, { level: info, marks: $h.v }, { level: info, marks: $h.i }] }
+expect: { shows: "[2] 6, 8, 10 7 3, 6 2", diagnostics: [{ level: info, marks: '<group extend="$r[$k]" name="h"/>' }] }
 steps:
     - do: typeMath
       name: k
@@ -348,8 +348,12 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<group extend=\"$r[$k]\" name=\"h\"/>"'
-            - 'no info at "$h.v"'
-            - 'no info at "$h.i"'
+    cells:
+        ref: "#3949"
+        reason: "an info also at each value read through the tag that may be missing, beside the one at the tag"
+        fails:
+            - 'unexpected info doenet-i0054 at "$h.v"'
+            - 'unexpected info doenet-i0054 at "$h.i"'
 ```
 
 ```yaml case

@@ -888,8 +888,8 @@ steps:
       expect: { shows: "[3] 10, 20, 30 11, 21, 31" }
 expectedFailures:
     js:
-        ref: "#1499"
-        reason: "an index past an end that can change has no info"
+        ref: "#1499, #3949"
+        reason: "an index past an end that can change has no info; no info at load where a reader could cause it"
         fails:
             - 'no info at "$l[$i]"'
             - 'no info at "length=\"$m\""'
@@ -1856,8 +1856,8 @@ steps:
           showsOf: [ { name: p1, shows: "7, 1, 9 3" } ]
 expectedFailures:
     js:
-        ref: "#2674, #4466"
-        reason: "an index past an end the DoenetML fixes is a silent ＿, and an index from an input past the end a maxNumber leaves reports no info"
+        ref: "#2674, #4466, #4306"
+        reason: "an index past an end the DoenetML fixes is a silent ＿, and an index from an input past the end a maxNumber leaves reports no info; no info at load where a reader could cause it"
         fails:
             - 'no error at "$m[1]"'
             - 'no error at "$m[2]"'
@@ -2332,7 +2332,7 @@ coordinate it uses is one. A vector takes the same order, with `displacement` in
 | `<point x="3">(5,6)</point>` | shows `(3, 6)` |
 | `<point x="3" y="4">(5,6)</point>` | shows `(3, 4)`, a warning at the `<point>` |
 | `<point coords="(3,4)">(5,6)</point>` | shows `(3, 4)`, a warning at the `<point>` |
-| `<list name="l" type="math">(1,2) (5,6)</list><mathInput name="i" prefill="2"/><point x="3">$l[$i]</point>` | shows `(1, 2), (5, 6) [2] (3, 6)`. Type `0` in `i`: `(1, 2), (5, 6) [0] ＿`, an info at `$l[$i]` |
+| `<list name="l" type="math">(1,2) (5,6)</list><mathInput name="i" prefill="2"/><point x="3">$l[$i]</point>` | shows `(1, 2), (5, 6) [2] (3, 6)`, with an info at `$l[$i]`. Type `0` in `i`: `(1, 2), (5, 6) [0] ＿` |
 | `<vector x="3">(5,6)</vector><vector x="3"/>` | shows `(3, 6) (3, 0)` |
 
 **Exceptions.** An array given as coordinates (`<point>[5,6]</point>`) is a blank coordinate with a
@@ -4132,9 +4132,10 @@ expectedFailures:
 
 **Rule.** The value of a `<text>` is what it shows: each run of spaces and line breaks written in it
 is one space, a run at its start or its end included, where the space is part of the value. A text
-written with no space at an end has none there. Spaces that meet where a text holds another are one
-space too: with `<text name="t">hello </text>`, `<text>$t there</text>` is `hello there`. Its properties and a reference to it read that
-value. Comparing two texts ignores the spaces at their ends.
+written with no space at an end has none there. Its properties and a reference to it read that
+value. Spaces that meet where a text holds another are one space too: with
+`<text name="t">hello </text>`, `<text>$t there</text>` is `hello there`. Comparing two texts ignores
+the spaces at their ends.
 
 **Examples.**
 

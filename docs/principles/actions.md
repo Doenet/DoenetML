@@ -1181,8 +1181,8 @@ holds, and a property has its type. Authors don't write `type`.
   the choices, with an error box in its place (ACTIONS-1.2). When the choices, a choice's text or
   `newValue` can change, it is an info at load, naming the choices (DIAGNOSTICS-2.9). With
   `selectMultiple`, `newValue` is a list of texts.
-- An update that can't be applied, or that a value could make so, is reported at load, never silent,
-  and never stops the document.
+- An update that can't be applied, or that some value would keep from being applied, is reported at
+  load, never silent, and never stops the document.
 
 **Examples.**
 | Written | Result |

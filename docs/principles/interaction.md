@@ -2840,7 +2840,7 @@ expectedFailures:
             - 'no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
     cells:
         ref: "#4106, #5179"
-        reason: "a list whose entries come from elsewhere is an arity error as a target"
+        reason: "a list whose entries come from elsewhere is an arity error as a target; no info at load where a reader could cause it"
         fails:
             - 'after the load: b shows'
             - 'after step 1 (click): b shows'
@@ -4075,7 +4075,7 @@ expectedFailures:
             - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
     cells:
         ref: "#4106, #5179"
-        reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input"
+        reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input; no info at load where a reader could cause it"
         fails:
             - 'after the load: b shows'
             - 'after step 1 (click): b shows'

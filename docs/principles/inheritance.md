@@ -2351,6 +2351,7 @@ expect:
     shows: "[0] [graph] [graph] 1 1"
     diagnostics:
         - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
+        - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
 steps:
     - do: typeMath
       name: n
@@ -2367,7 +2368,7 @@ expectedFailures:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$n\""'
+            - 'no info at "styleNumber=\"$n\""'
     cells:
         ref: "#2983"
         reason: "no info at load where a reader could cause it"
@@ -2402,6 +2403,7 @@ expect:
     diagnostics:
         - { level: info, marks: styleNumber="$n" }
         - { level: info, marks: styleNumber="$n" }
+        - { level: info, marks: styleNumber="$n" }
 steps:
     - do: typeMath
       name: n
@@ -2426,7 +2428,7 @@ expectedFailures:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): no info at "styleNumber=\"$n\""'
+            - 'no info at "styleNumber=\"$n\""'
     cells:
         ref: "#2983"
         reason: "no info at load where a reader could cause it"

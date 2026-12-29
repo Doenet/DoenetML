@@ -589,7 +589,7 @@ expectedFailures:
 ```yaml case
 name: an index that is an expression is read as a number as the document runs, and rounded
 doenetML: <list name="l">10 20 30 40 50</list><mathInput name="s" prefill="0"/><p>$l[round($s+3)] $l[2*$s+1]</p>
-expect: { shows: "10, 20, 30, 40, 50 [0] 30 10" }
+expect: { shows: "10, 20, 30, 40, 50 [0] 30 10", diagnostics: [{ level: info, marks: '$l[round($s+3)]' }, { level: info, marks: '$l[2*$s+1]' }] }
 steps:
     - do: typeMath
       name: s
@@ -599,6 +599,19 @@ steps:
       name: s
       value: "0.6"
       expect: { shows: "10, 20, 30, 40, 50 [0.6] 40 20" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$l[round($s+3)]"'
+            - 'no info at "$l[2*$s+1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$l[round($s+3)]"'
+            - 'no info at "$l[2*$s+1]"'
 ```
 
 ```yaml case
@@ -869,8 +882,8 @@ expectedFailures:
             - 'no info at "$r[$tn].l.points[$pn].xs[$cn]"'
             - 'no info at "to=\"$n\""'
     cells:
-        ref: "#4592"
-        reason: "a point of the line in an iteration that isn't there is a point of two blanks"
+        ref: "#4592, #3798"
+        reason: "a point of the line in an iteration that isn't there is a point of two blanks; no info at load where a reader could cause it"
         fails:
             - 'after step 2 (typeMath): p shows'
             - 'after step 9 (typeMath): p shows'
@@ -907,8 +920,8 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: v, shows: "2" }, { name: w, shows: "2" }] } }
 expectedFailures:
     js:
-        ref: "#1499"
-        reason: "no info: an index past an end that can change is silent"
+        ref: "#1499, #3949"
+        reason: "no info: an index past an end that can change is silent; no info at load where a reader could cause it"
         fails:
             - 'no info at "$r[1][2]"'
             - 'no info at "length=\"$n\""'
@@ -1827,7 +1840,7 @@ name: an index from an input picks a list's entry in a number and a math, direct
 doenetML: |
     <setup><list name="l" type="number">10 20 30 40</list></setup><mathInput name="mi" prefill="2.6"/><number name="i">$mi</number>
     <p name="p"><number>$l[$mi]</number>|<number>$l[$i]</number></p><p name="q"><math>$l[$i-1]</math></p>
-expect: { showsOf: [{ name: p, shows: "30|30" }, { name: q, shows: "20" }], diagnostics: [{ level: info, marks: '$l[$mi]' }] }
+expect: { showsOf: [{ name: p, shows: "30|30" }, { name: q, shows: "20" }], diagnostics: [{ level: info, marks: '$l[$mi]' }, { level: info, marks: '$l[$i]' }, { level: info, marks: '$l[$i-1]' }] }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "30|30" }, { name: q, shows: "20" }] } }
     - { do: typeMath, name: mi, value: "1.5", expect: { showsOf: [{ name: p, shows: "20|20" }, { name: q, shows: "10" }] } }
@@ -1838,6 +1851,14 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$l[$mi]"'
+            - 'no info at "$l[$i]"'
+            - 'no info at "$l[$i-1]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$l[$i]"'
+            - 'no info at "$l[$i-1]"'
 ```
 
 ```yaml case
@@ -2932,8 +2953,8 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
 - a property reads what it is made from, so `$n.hide` in the content of `n` reads `n`'s `hide`, not
   its content, and is no cycle, nor is a display setting there (`$x.displayDigits`); and an input
   reads its starting value (`prefill`, `bindValueTo`);
-- a tag's `hide`, `fixed` or `fixLocation` reads what it names, and what is inside a tag takes the
-  tag's own, so one that reads that of something inside the tag is a cycle;
+- a tag's `hide`, `fixed` or `fixLocation` reads what it names, and what is inside the tag takes the
+  tag's, so one that reads the same setting of something inside its tag is a cycle;
 - an index into a list reads the entry it names, and, to find its place, the children before it
   whose count of entries can vary (a sequence, a list, a repeat); a child that is one entry whatever
   its value (a value tag, a reference to a property of one value or to an entry, an index from a
@@ -3382,8 +3403,8 @@ steps:
           shows: "[0] 1, 6 z, z 1, 2, 3, 8 1, 1, 2, 6 ＿ ＿ 8 6"
 expectedFailures:
     js:
-        ref: "#1499"
-        reason: "an index past the end, decided by a value, has no info"
+        ref: "#1499, #3949"
+        reason: "an index past the end, decided by a value, has no info; no info at load where a reader could cause it"
         fails:
             - 'no info at "$s[4]"'
             - 'no info at "$t[4]"'
@@ -3422,8 +3443,8 @@ steps:
           shows: "[0] 1, 2, ＿ a, a, ＿"
 expectedFailures:
     js:
-        ref: "#1499"
-        reason: "an index past the end, decided by a value, has no info"
+        ref: "#1499, #3949"
+        reason: "an index past the end, decided by a value, has no info; no info at load where a reader could cause it"
         fails:
             - 'no info at "$l[4]"'
             - 'no info at "$t[4]"'
@@ -5102,7 +5123,7 @@ expect: { shows: "[2] [3] [3] 1 t e x t", renders: { mi: { label: "now \\(2\\)" 
 ```
 
 ```yaml case
-name: a point's, a line's or a circle's label may read a paragraph or a section that shows an extend of the object
+name: a point's or a line's label may read a paragraph that shows an extend of the object
 principle: VALUES-1.4
 doenetML: |
     <graph><point name="a">(1,2)<label>$p.text</label></point><point name="c">(3,4)<label>at $q</label></point><line name="l" through="(0,0) (1,1)"><label>$r</label></line></graph>

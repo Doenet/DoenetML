@@ -2173,7 +2173,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: 'an array isn''t coordinates of a point or a vector: one warning, or an info while a value gives it'
+name: 'an array isn''t coordinates of a point or a vector: one warning, or an info where a value that can change gives it'
 doenetML: |
     <mathInput name="mi" prefill="[5,6]"/>
     <graph>
@@ -4046,7 +4046,7 @@ a case or iteration not made yet.
 | the same, with `<text name="x">no</text>` in the `<else>`                                                                                                                | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another"                                   |
 | `<math extend="$nothing"/><p>c</p>`                                                                                                                                      | the math is made without the reference and shows `＿`, then an error box, then `c`; `e0104` at `$nothing`               |
 | `<p>[<list name="L" extend="$nothing"/>]</p><p>$L.numItems</p>`                                                                                                          | the list is made without the reference and holds nothing: shows `[`, an error box, `]`, then `0`; `e0104` at `$nothing` |
-| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>`                                 | no error, since the length can change: shows `＿`, with an info at `$r[3]`, which stays when it no longer is past the end                     |
+| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>`                                 | no error, since the length can change: shows `＿`, with an info at `$r[3]`, which stays once the index is no longer past the end, and one at `length="$n"`                     |
 
 **Exceptions.**
 
@@ -4180,8 +4180,8 @@ expect:
         - { level: info, marks: 'length="$n"' }
 expectedFailures:
     js:
-        ref: "#1499"
-        reason: "no info: an index past an end that can change is silent"
+        ref: "#1499, #3949"
+        reason: "no info: an index past an end that can change is silent; no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$r[3]"'
             - 'after the load: no info at "length=\"$n\""'
@@ -4270,6 +4270,7 @@ expect:
         - { name: p, shows: ＿ }
     diagnostics:
         - { level: info, marks: $s.cellC1 }
+        - { level: info, marks: 'minNumColumns="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -4279,10 +4280,16 @@ steps:
               - { name: p, shows: "" }
 expectedFailures:
     js:
-        ref: "#1499"
-        reason: "no info: an address past an edge that can change is silent"
+        ref: "#1499, #3949"
+        reason: "no info: an address past an edge that can change is silent; no info at load where a reader could cause it"
         fails:
             - 'no info at "$s.cellC1"'
+            - 'no info at "minNumColumns=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "minNumColumns=\"$n\""'
 ```
 
 ```yaml case

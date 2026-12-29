@@ -597,7 +597,7 @@ doenetML: |
     <graph><line name="l" through="(7,8) (9,10)"/></graph><mathInput name="pn" prefill="1"/><mathInput name="cn" prefill="1"/>
     <p name="p">$l.points[$pn].xs[$cn]|$l.points[$pn].coords.latex|<math name="m" extend="$l.points[$pn].coords"/> $m.x|<math extend="$l.points[2].xs[$pn]"/>|<text extend="$l.points[$pn].coords.latex"/></p>
     <p name="q"><math copy="$l.points[$pn].coords"/></p>
-expect: { showsOf: [{ name: p, shows: "7|\\left( 7, 8 \\right)|(7, 8) 7|9|\\left( 7, 8 \\right)" }, { name: q, shows: "(7, 8)" }], diagnostics: [{ level: info, marks: '$l.points[$pn].xs[$cn]' }, { level: info, marks: '$l.points[$pn].coords.latex' }, { level: info, marks: '<math name="m" extend="$l.points[$pn].coords"/>' }, { level: info, marks: '<math extend="$l.points[2].xs[$pn]"/>' }, { level: info, marks: '<text extend="$l.points[$pn].coords.latex"/>' }, { level: info, marks: '<math copy="$l.points[$pn].coords"/>' }] }
+expect: { showsOf: [{ name: p, shows: "7|\\left( 7, 8 \\right)|(7, 8) 7|9|\\left( 7, 8 \\right)" }, { name: q, shows: "(7, 8)" }], diagnostics: [{ level: info, marks: '$l.points[$pn].xs[$cn]' }, { level: info, marks: '$l.points[$pn].coords.latex' }, { level: info, marks: '<math name="m" extend="$l.points[$pn].coords"/>' }, { level: info, marks: '<math extend="$l.points[2].xs[$pn]"/>' }, { level: info, marks: '<text extend="$l.points[$pn].coords.latex"/>' }] }
 steps:
     - { do: typeMath, name: cn, value: "2", expect: { showsOf: [{ name: p, shows: "8|\\left( 7, 8 \\right)|(7, 8) 7|9|\\left( 7, 8 \\right)" }] } }
     - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "10|\\left( 9, 10 \\right)|(9, 10) 9|10|\\left( 9, 10 \\right)" }, { name: q, shows: "(7, 8)" }] } }
@@ -611,7 +611,11 @@ expectedFailures:
             - 'no info at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'no info at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
             - 'no info at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-            - 'no info at "<math copy=\"$l.points[$pn].coords\"/>"'
+    cells:
+        ref: "#3949"
+        reason: "an info at a copy, which holds the value it was made with, so no reader can make it missing"
+        fails:
+            - 'unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
 ```
 
 ```yaml case
