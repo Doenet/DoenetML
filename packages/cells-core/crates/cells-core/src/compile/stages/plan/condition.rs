@@ -1268,10 +1268,15 @@ impl<'a> Planning<'a> {
     /// award's say, then its answer's.
     pub(super) fn compare_attrs(&mut self, els: &[NodeId]) -> Result<Compare> {
         self.warn_needs_symbolic(els);
+        // The nearest written decides; each further out is read too, as it
+        // passes down to the awards that don't write it again: an answer's
+        // that every award writes again is no attribute nothing reads
+        // (answer.compare-settings, #5219).
         let on = |name: &str| {
-            els.iter()
-                .find(|&&el| self.rd.dast.attr(el, name).is_some())
-                .is_some_and(|&el| self.rd.attr_on(el, name))
+            let written: Vec<_> = (els.iter().copied())
+                .filter(|&el| self.rd.dast.attr(el, name).is_some())
+                .collect();
+            written.first().is_some_and(|&el| self.rd.attr_on(el, name))
         };
         let syntactic = on("symbolicEquality");
         // Read either way: it does nothing but where the comparison is

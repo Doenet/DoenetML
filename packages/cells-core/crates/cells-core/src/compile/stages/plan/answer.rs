@@ -2660,6 +2660,9 @@ impl<'a> Planning<'a> {
             (ci_nodes.iter().flat_map(|&n| d.children(n))).any(|&k| d.choice_cases(k).is_some());
         let multiple = ci_record.is_some_and(choice_input::selects_multiple);
         if multiple {
+            // The answer's own `selectMultiple`, which its choice input
+            // writes again, is read: it says the same (#5219).
+            let _ = d.attr(el, "selectMultiple");
             // `matchPartial` its own, or the answer's (the current core's
             // `fallBackToParentStateVariable`).
             let partial = ci_record.is_some_and(choice_input::matches_partial)
