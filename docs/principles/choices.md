@@ -344,7 +344,6 @@ expectedFailures:
         ref: "#5180, #4235"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "numSamples=\"$n\""'
             - 'no info at "<min>$s</min>"'
             - 'no info at "<max>$s</max>"'
 ```

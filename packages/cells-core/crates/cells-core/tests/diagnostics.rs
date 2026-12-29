@@ -1784,3 +1784,20 @@ fn an_index_into_a_copy_of_a_repeat_counted_by_an_input_is_an_info() {
         .collect();
     assert_eq!(marked, ["$sec1.r[1].m", "$sec2.r[1].m", "$sec3.r[1].m"]);
 }
+
+/// A sampler's count read from what a reader enters is an info at
+/// `numSamples` (DIAGNOSTICS-2.9, #5180).
+#[test]
+fn a_samplers_count_from_an_input_is_an_info_at_it() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="2"/><mathInput name="m" prefill="10"/>
+        <p>|<sampleRandomNumbers name="s" to="$m" numSamples="$n"/>|</p>
+        <p>$s.numItems <boolean><min>$s</min> >= 0 and <max>$s</max> < $m</boolean></p>"#,
+    )
+    .unwrap();
+    let found: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| (d.code, d.attribute.clone()))
+        .collect();
+    assert!(found.contains(&("cells-parameter-may-empty", Some("numSamples".to_string()))));
+}
