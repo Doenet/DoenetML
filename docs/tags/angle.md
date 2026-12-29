@@ -998,7 +998,7 @@ expectedFailures:
         ref: "#5544"
         reason: "no warning at what isn't used"
         fails:
-            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""' 
+            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
 ```
 
 ### angle.point-not-a-point: a point that isn't one, or isn't numbers, gives no measure

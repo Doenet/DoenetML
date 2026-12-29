@@ -196,7 +196,9 @@ expect: { shows: "true|false|false|true|true|false|true" }
 expressions: `=` holds when they are equal as expressions, whatever the form they are written in
 (`xy = x*y`, `x+x = 2x`, `(x+1)^2 = x^2+2x+1`, a relation and an equivalent one), and `!=` when `=`
 doesn't. Functions in them are evaluated (`mod`, `floor`, `abs`, `cos`), and a symbol written with
-arguments is a function of them, so `(f(a)-g(b))(x)` equals `(g(b)-f(a))(-x)`. A percent and a
+arguments is a function of them, so `(f(a)-g(b))(x)` equals `(g(b)-f(a))(-x)`. `sin^(-1)(x)`
+is `arcsin(x)`, not `1/sin(x)`, and `sin^2(x)` is `sin(x)^2`, but with a letter for the function
+`f^2(x)` isn't `f(x)^2`. A vector with an arrow, `vec(x)`, isn't `x`. A percent and a
 number of degrees are the numbers they stand for (`50% = 0.5`, `90 deg = pi/2`), and an amount of
 dollars is no plain number (`$5 = $3+$2`, but `$5` isn't 5). A math or a number
 written in the content, or read by reference, is an operand (VALUES-1.5, VALUES-1.1), and a number
@@ -612,7 +614,10 @@ expectedFailures:
 ### boolean.symbolic-equality: `symbolicEquality` compares as written, and `simplifyOnCompare` and `expandOnCompare` say what is done first
 
 **Statement.** With `symbolicEquality`, two maths are equal only when they are written the same, so
-`x+x = 2x` and `y+x = x+y` don't hold; a reference read in one is its value written there
+`x+x = 2x` and `y+x = x+y` don't hold. Some ways to write one thing count as the same:
+`sin^(-1)(x)` and `arcsin(x)`, `sin^2(x)` and `sin(x)^2`, `nCr(m,n)` and `binom(m,n)`, an angle or a
+line segment named from either end, an integral with `dx` before or after its integrand, and a tuple
+and the vector or the interval it may be (math.simplify). A reference read in one is its value written there
 (VALUES-1.1), so `-$n` where `n` is `-5` is `-(-5)`, not `5`. `simplifyOnCompare` says what is
 simplified on both sides first: `full` (also written as the attribute alone, or `true`) simplifies
 them, `numbers` combines their numbers and puts their terms in order, `numbersPreserveOrder`
@@ -647,6 +652,7 @@ expect: { shows: "false|false|true|true|false|true" }
 
 ```yaml case
 name: integrals are equal with dx before or after the integrand, and not with another integrand or other limits
+principle: boolean.compare
 doenetML: |
     <p name="p78"><boolean>int f(x) dx = int dx f(x)</boolean> <boolean symbolicEquality>int f(x) dx = int dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare>int f(x) dx = int dx f(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>int f(x) dx = int dx f(x)</boolean></p>
     <p name="p79"><boolean><math>int f(x) dx</math> = <math>int dx f(x)</math></boolean> <boolean symbolicEquality><math>int f(x) dx</math> = <math>int dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>int f(x) dx</math> = <math>int dx f(x)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>int f(x) dx</math> = <math>int dx f(x)</math></boolean></p>
@@ -699,6 +705,7 @@ expect:
 
 ```yaml case
 name: a tuple equals a vector and an interval, sums and multiples of vectors are worked out, and a vector is no interval
+principle: boolean.compare
 doenetML: |
     <p name="p40"><boolean><math format="latex">\langle a,b\rangle</math> = (a,b)</boolean> <boolean symbolicEquality><math format="latex">\langle a,b\rangle</math> = (a,b)</boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle a,b\rangle</math> = (a,b)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle a,b\rangle</math> = (a,b)</boolean></p>
     <p name="p41"><boolean><math format="latex">\langle a,b\rangle</math> = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality><math format="latex">\langle a,b\rangle</math> = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare><math format="latex">\langle a,b\rangle</math> = <math createVectors>(a,b)</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math format="latex">\langle a,b\rangle</math> = <math createVectors>(a,b)</math></boolean></p>
@@ -733,6 +740,7 @@ expect:
 
 ```yaml case
 name: matrices are added and multiplied when they are simplified
+principle: boolean.compare
 doenetML: |
     <p name="p51"><boolean><math><matrix><row>a b</row><row>c d</row></matrix>n</math> = <math><matrix><row>an bn</row><row>cn dn</row></matrix></math></boolean> <boolean symbolicEquality><math><matrix><row>a b</row><row>c d</row></matrix>n</math> = <math><matrix><row>an bn</row><row>cn dn</row></matrix></math></boolean> <boolean symbolicEquality simplifyOnCompare><math><matrix><row>a b</row><row>c d</row></matrix>n</math> = <math><matrix><row>an bn</row><row>cn dn</row></matrix></math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math><matrix><row>a b</row><row>c d</row></matrix>n</math> = <math><matrix><row>an bn</row><row>cn dn</row></matrix></math></boolean></p>
     <p name="p52"><boolean><math><matrix><row>a b</row><row>c d</row></matrix> + <matrix><row>w x</row><row>y z</row></matrix></math> = <math><matrix><row>a+w b+x</row><row>c+y d+z</row></matrix></math></boolean> <boolean symbolicEquality><math><matrix><row>a b</row><row>c d</row></matrix> + <matrix><row>w x</row><row>y z</row></matrix></math> = <math><matrix><row>a+w b+x</row><row>c+y d+z</row></matrix></math></boolean> <boolean symbolicEquality simplifyOnCompare><math><matrix><row>a b</row><row>c d</row></matrix> + <matrix><row>w x</row><row>y z</row></matrix></math> = <math><matrix><row>a+w b+x</row><row>c+y d+z</row></matrix></math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math><matrix><row>a b</row><row>c d</row></matrix> + <matrix><row>w x</row><row>y z</row></matrix></math> = <math><matrix><row>a+w b+x</row><row>c+y d+z</row></matrix></math></boolean></p>
@@ -745,6 +753,7 @@ expect:
 
 ```yaml case
 name: angles and line segments are the same named from either end
+principle: boolean.compare
 doenetML: |
     <p name="p53"><boolean>angle ABC = angle CBA</boolean> <boolean symbolicEquality>angle ABC = angle CBA</boolean> <boolean symbolicEquality simplifyOnCompare>angle ABC = angle CBA</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle ABC = angle CBA</boolean></p>
     <p name="p54"><boolean>angle(A,B,C) = angle(C,B,A)</boolean> <boolean symbolicEquality>angle(A,B,C) = angle(C,B,A)</boolean> <boolean symbolicEquality simplifyOnCompare>angle(A,B,C) = angle(C,B,A)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>angle(A,B,C) = angle(C,B,A)</boolean></p>
@@ -777,6 +786,7 @@ expect:
 
 ```yaml case
 name: percents, degrees and dollars are what they stand for, and not the plain number
+principle: boolean.compare
 doenetML: |
     <p name="p64"><boolean>90 deg = pi/2</boolean> <boolean symbolicEquality>90 deg = pi/2</boolean> <boolean symbolicEquality simplifyOnCompare>90 deg = pi/2</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>90 deg = pi/2</boolean></p>
     <p name="p65"><boolean>50% = 0.5</boolean> <boolean symbolicEquality>50% = 0.5</boolean> <boolean symbolicEquality simplifyOnCompare>50% = 0.5</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>50% = 0.5</boolean></p>
@@ -819,6 +829,7 @@ expectedFailures:
 
 ```yaml case
 name: an inverse function by either of its names, and a power of a function written on its name
+principle: boolean.compare
 doenetML: |
     <p name="p0"><boolean>sin^(-1)(x) = arcsin(x)</boolean> <boolean symbolicEquality>sin^(-1)(x) = arcsin(x)</boolean> <boolean symbolicEquality simplifyOnCompare>sin^(-1)(x) = arcsin(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin^(-1)(x) = arcsin(x)</boolean></p>
     <p name="p1"><boolean>sin^(-1)(x) = asin(x)</boolean> <boolean symbolicEquality>sin^(-1)(x) = asin(x)</boolean> <boolean symbolicEquality simplifyOnCompare>sin^(-1)(x) = asin(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>sin^(-1)(x) = asin(x)</boolean></p>
@@ -887,6 +898,7 @@ expect:
 
 ```yaml case
 name: logarithms and counts of choices are worked out when they are simplified
+principle: boolean.compare
 doenetML: |
     <p name="p30"><boolean>log(e^3) = 3</boolean> <boolean symbolicEquality>log(e^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare>log(e^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>log(e^3) = 3</boolean></p>
     <p name="p31"><boolean>ln(e^3) = 3</boolean> <boolean symbolicEquality>ln(e^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare>ln(e^3) = 3</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>ln(e^3) = 3</boolean></p>
@@ -917,6 +929,7 @@ expect:
 
 ```yaml case
 name: vectors with an arrow, statements with exists, forall, union and intersect, and a not
+principle: boolean.compare
 doenetML: |
     <p name="p100"><boolean>vec(x) = vec x</boolean> <boolean symbolicEquality>vec(x) = vec x</boolean> <boolean symbolicEquality simplifyOnCompare>vec(x) = vec x</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(x) = vec x</boolean></p>
     <p name="p101"><boolean>vec(x) + vec(x) = 2vec(x)</boolean> <boolean symbolicEquality>vec(x) + vec(x) = 2vec(x)</boolean> <boolean symbolicEquality simplifyOnCompare>vec(x) + vec(x) = 2vec(x)</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>vec(x) + vec(x) = 2vec(x)</boolean></p>
@@ -951,6 +964,7 @@ expect:
 
 ```yaml case
 name: exponentials that differ by a constant, however small, are not equal, alone, in a tuple or in an equation
+principle: boolean.compare
 doenetML: |
     <p name="p110"><boolean>e^(10x) = e^(10x)+C</boolean> <boolean symbolicEquality>e^(10x) = e^(10x)+C</boolean> <boolean symbolicEquality simplifyOnCompare>e^(10x) = e^(10x)+C</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>e^(10x) = e^(10x)+C</boolean></p>
     <p name="p111"><boolean>e^(10x) = e^(10x)+0.0000001</boolean> <boolean symbolicEquality>e^(10x) = e^(10x)+0.0000001</boolean> <boolean symbolicEquality simplifyOnCompare>e^(10x) = e^(10x)+0.0000001</boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare>e^(10x) = e^(10x)+0.0000001</boolean></p>
@@ -971,6 +985,7 @@ expect:
 
 ```yaml case
 name: a product, a complex number and a plus or minus sign
+principle: boolean.compare
 doenetML: |
     <p name="p121"><boolean><math>pi((y+2)(y-1))^2</math> = <math>pi(y+2)^2(y-1)^2</math></boolean> <boolean symbolicEquality><math>pi((y+2)(y-1))^2</math> = <math>pi(y+2)^2(y-1)^2</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>pi((y+2)(y-1))^2</math> = <math>pi(y+2)^2(y-1)^2</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>pi((y+2)(y-1))^2</math> = <math>pi(y+2)^2(y-1)^2</math></boolean></p>
     <p name="p122"><boolean><math>3/4 - 1/2i</math> = <math>3/4 + (-1)/2i</math></boolean> <boolean symbolicEquality><math>3/4 - 1/2i</math> = <math>3/4 + (-1)/2i</math></boolean> <boolean symbolicEquality simplifyOnCompare><math>3/4 - 1/2i</math> = <math>3/4 + (-1)/2i</math></boolean> <boolean symbolicEquality simplifyOnCompare expandOnCompare><math>3/4 - 1/2i</math> = <math>3/4 + (-1)/2i</math></boolean></p>

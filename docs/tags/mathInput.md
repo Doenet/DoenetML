@@ -199,7 +199,7 @@ steps:
     - { do: typeMath, name: a, value: "a ⋅ b", expect: { references: [{ ref: $a, value: "a b" }] } }
     - { do: typeMath, name: a, value: "a · b", expect: { references: [{ ref: $a, value: "a b" }] } }
     - { do: typeMath, name: a, value: "a × b", expect: { references: [{ ref: $a, value: "a b" }] } }
-    - { do: typeMath, name: a, value: "A ∪ B ∩ C", expect: { references: [{ ref: $a, value: "(A union B) intersect C" }] } }
+    - { do: typeMath, name: a, value: "A ∪ B ∩ C", expect: { references: [{ ref: $a, value: "A union B intersect C" }] } }
     - { do: typeMath, name: a, value: "∞", expect: { references: [{ ref: $a, value: "Infinity" }] } }
     - { do: typeMath, name: a, value: "∅", expect: { references: [{ ref: $a, value: "emptyset" }] } }
     - { do: typeMath, name: a, value: "f′(x)", expect: { references: [{ ref: $a, value: "f'(x)" }] } }

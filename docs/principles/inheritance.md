@@ -3972,7 +3972,8 @@ code, `rgb(…)`) by the nearest basic color word (`red`, `blue`, `gray`, …). 
 `<styleDefinition>`'s word attributes (`markerColorWord`, `textColorWord`, `lineWidthWord`, …)
 give the word to use instead. A style attribute written on an object (`markerStyle`, `lineWidth`)
 changes its description too, with the word made from the value written, in place of one the style
-gave. The words are in the document's language.
+gave. The words are in the document's language (document.language), and agree with what they
+describe as that language has it.
 
 **Examples.**
 | Written | Result |

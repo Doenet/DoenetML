@@ -43,7 +43,8 @@ expect: { shows: "[]" }
 boolean's `text`, are in the language of the document they are in. That is the document's `lang`, a
 language tag; for a document with no `lang`, or a blank one, it is the language of the document
 around it, and for the outermost one the language the page gives, or English. A regional tag is
-served by its language where it has no words of its own (`es-MX` by Spanish). `$d.locale` is the
+served by its language where it has no words of its own (`es-MX` by Spanish, `zh-TW` by Traditional
+Chinese), and a language with no words by English. `$d.locale` is the
 language, its tag in the usual case (`es-MX` for `lang="ES-mx"`). What the author writes stays as
 written, a label that is the English default too. A few words are the same in every language, and the
 tag's spec says so: a boolean where it is shown (boolean.text), an atom's `groupName` (atom.properties).
