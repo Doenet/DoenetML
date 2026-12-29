@@ -135,6 +135,67 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// An answer's `currentResponses` and `submittedResponses` where its
+    /// responses are one per iteration of repeats whose counts are written
+    /// (`record`, [`iteration_record`](crate::compile::read::Reader::iteration_record)):
+    /// each iteration's values joined, iteration by iteration, the
+    /// submitted ones once it was submitted (`ever`), else the empty text
+    /// (#3680).
+    fn iteration_listed(
+        &mut self,
+        d: &crate::dast::Dast,
+        wiring: &mut ElemWiring,
+        record: &crate::compile::read::IterationRecord,
+        ever: Port,
+    ) -> (Source, Source) {
+        let mut live = Vec::new();
+        let mut sent = Vec::new();
+        for (rep, n, responses) in record {
+            for k in 1..=*n {
+                for &(r, boolean) in responses {
+                    for (port, into) in [
+                        (response::Props::AT.response, &mut live),
+                        (response::Props::AT.submitted, &mut sent),
+                    ] {
+                        let q = self.ar.push_ref(RefPlan::made(
+                            0,
+                            vec![
+                                Step::Elem(*rep),
+                                Step::Iter(IndexPlan {
+                                    terms: vec![IndexTerm::Const(k as i64)],
+                                }),
+                                Step::Elem(r),
+                            ],
+                            Some(RefProp::of(
+                                Role::Response.ty(),
+                                crate::components::PropSel::At(
+                                    crate::components::PropAt::Position(port),
+                                ),
+                            )),
+                            RefDisplay::Spelled("(an iteration's response)".into()),
+                        ));
+                        let one = wiring.hidden(Source::reference(q));
+                        // A boolean is `true` or `false` among them.
+                        into.push(if boolean {
+                            wiring.hidden(crate::components::values::join(vec![one], true))
+                        } else {
+                            one
+                        });
+                    }
+                }
+            }
+        }
+        let current = crate::components::values::join(live, false);
+        let sent = wiring.hidden(crate::components::values::join(sent, false));
+        let empty = self.ar.intern_literal(d, "");
+        let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+        let at = wiring.hidden(Source::computed_k(OpSpec::Add, ever, 1.0));
+        (
+            current,
+            Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![at, empty, sent]),
+        )
+    }
+
     /// The kind of value reference `p` gives a response to record: a list
     /// where it names what gathers one (#3668).
     fn recorded_kind(&self, t: TemplateId, p: RefId) -> Option<ValueKind> {
@@ -1369,7 +1430,9 @@ impl<'a> Planning<'a> {
         // empty text, as the current core's empty list shows.
         let listed = {
             let made = self.rd.responses_in_order(t, e);
-            if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
+            if let Some(record) = self.rd.iteration_record(t, e) {
+                self.iteration_listed(d, wiring, &record, ever)
+            } else if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
                 let mut ports = |port: Port| -> Vec<Port> {
                     made.iter()
                         .map(|&r| {

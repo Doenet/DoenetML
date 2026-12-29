@@ -1409,6 +1409,43 @@ impl SourceReader<'_> {
         .then_some((tb, x))
     }
 
+    /// The responses answer `e` of template `t` makes one per iteration of
+    /// a `<repeat>` among its children, where they are all it records and
+    /// each repeat's count is written (`for="1 2"`): by repeat, its count
+    /// and its inputs' responses, each with whether it is a boolean's, in
+    /// order (#3680). None where it records
+    /// any other, or a count only the run knows.
+    pub(in crate::compile) fn iteration_record(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<IterationRecord> {
+        if !self.answer_responses_of(t, e).is_empty()
+            || !self.value_responses_of(t, e).is_empty()
+            || !self.considered_repeats_of(t, e).is_empty()
+        {
+            return None;
+        }
+        let mut out: IterationRecord = Vec::new();
+        let mut total = 0;
+        for (tb, x, r) in self.iteration_responses_of(t, e) {
+            let boolean = matches!(
+                self.outlined(tb).elems[x.index()].component_type.response(),
+                Some(ResponseKind::Boolean(_))
+            );
+            let rep = self.elem_children(t, e).into_iter().find(
+                |&k| matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { template } if template == tb),
+            )?;
+            let n = usize::try_from(self.written_iterations(t, rep)?).ok()?;
+            match out.iter_mut().find(|(x, _, _)| *x == rep) {
+                Some((_, _, rs)) => rs.push((r, boolean)),
+                None => out.push((rep, n, vec![(r, boolean)])),
+            }
+            total += n;
+        }
+        (!out.is_empty() && total < crate::limits::MAX_VEC_IN).then_some(out)
+    }
+
     pub(in crate::compile) fn input_named(
         &self,
         ar: &Arenas,
@@ -1452,3 +1489,8 @@ impl SourceReader<'_> {
         .then_some(((r.hops, x), input_type))
     }
 }
+
+/// An answer's responses one per iteration of its repeats
+/// ([`Reader::iteration_record`]): by repeat, its count and its inputs'
+/// responses, each with whether it is a boolean's.
+pub(in crate::compile) type IterationRecord = Vec<(ElemId, usize, Vec<(ElemId, bool)>)>;

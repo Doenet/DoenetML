@@ -14090,7 +14090,32 @@ impl SourceReader<'_> {
             // A response per iteration of a repeat in it, as many as the
             // run counts: no field reads them whole yet, and the answer's
             // own response is none of them.
-            if self.iteration_responses_of(t, e).next().is_some() {
+            // All of them whole, of repeats whose counts are written: their
+            // values joined, as of several (#3680).
+            if plural && self.iteration_record(t, e).is_some() {
+                let ty = self.outlined(t).elems[e.index()].component_type;
+                let name = if submitted {
+                    "submittedResponses"
+                } else {
+                    "currentResponses"
+                };
+                return ty
+                    .prop_index(name)
+                    .map(|pi| (e, PropSel::At(PropAt::Position(pi))))
+                    .ok_or_else(|| Error::SeveralResponses(display.to_string()));
+            }
+            // With a `<considerAsResponses>`, the values it names are its
+            // responses, the inputs in the repeat none of them
+            // (answer.consider-as-responses, #3680).
+            let designated = !values.is_empty() && {
+                let node = self.outlined(t).elems[e.index()].written();
+                node != NodeId::NONE
+                    && self.dast.children(node).iter().any(|&c| {
+                        self.dast.kind(c) == NodeKind::Element
+                            && self.dast.str(c) == "considerAsResponses"
+                    })
+            };
+            if !designated && self.iteration_responses_of(t, e).next().is_some() {
                 return Err(if plural {
                     Error::Unsupported(format!(
                         "'${display}', all the responses of an <answer> with an input in a <repeat>: name one, as ${display}.r[1].mi"
