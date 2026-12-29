@@ -191,8 +191,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
     super::info_if_position_from_input(ctx, Some("head"));
     super::info_if_position_from_input(ctx, Some("tail"));
-    super::info_if_position_from_input(ctx, Some("displacement"));
-    super::info_if_position_from_input(ctx, None);
+    // Where `x` and `y` are written they give its components: neither
+    // `displacement` nor the content does (values.md).
+    let xy_written = ctx.written_attr_nodes("x").is_some() && ctx.written_attr_nodes("y").is_some();
+    if !xy_written {
+        super::info_if_position_from_input(ctx, Some("displacement"));
+        super::info_if_position_from_input(ctx, None);
+    }
 
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());

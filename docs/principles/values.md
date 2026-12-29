@@ -2621,12 +2621,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after the load: r shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<vector name=\"H\" head=\"(1,2)\" tail=\"(3,4)\">$l[1]</vector>"'
-            - 'after the load: unexpected info cells-position-from-input at "displacement=\"$l[1]\""'
 ```
 
 ```yaml case

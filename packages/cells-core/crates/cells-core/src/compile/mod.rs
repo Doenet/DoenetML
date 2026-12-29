@@ -821,12 +821,12 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
 }
 
 /// A position read from what a reader enters is said once at its place
-/// (DIAGNOSTICS-2.4): where another diagnostic is at the same element (an
-/// array that isn't coordinates, content `x` overrides, a tail of another
-/// dimension) or at a reference written there (an index past the end), it
-/// says what the reader could cause, and the position's info is left out
-/// (DIAGNOSTICS-2.9, #5180). An accessibility warning is about something
-/// else.
+/// (DIAGNOSTICS-2.4): where another diagnostic is at the element itself
+/// (an array that isn't coordinates, content `x` overrides, a tail of
+/// another dimension), at the same attribute, or at a reference written
+/// there (an index past the end), it says what the reader could cause,
+/// and the position's info is left out (DIAGNOSTICS-2.9, #5180). An
+/// accessibility warning is about something else.
 fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
     const POSITION: &str = "cells-position-from-input";
     if !list.iter().any(|d| d.code == POSITION) {
@@ -834,8 +834,12 @@ fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
     }
     let told =
         |d: &Diagnostic| d.code != POSITION && d.kind != crate::DiagnosticKind::Accessibility;
-    let elements: crate::fx::HashSet<Option<NodeId>> =
-        list.iter().filter(|d| told(d)).map(|d| d.node).collect();
+    // Another at the element itself, or at the same attribute.
+    let elements: crate::fx::HashSet<(Option<NodeId>, Option<String>)> = list
+        .iter()
+        .filter(|d| told(d))
+        .map(|d| (d.node, d.attribute.clone()))
+        .collect();
     let mut places: crate::fx::HashSet<(Option<NodeId>, Option<String>)> =
         crate::fx::HashSet::default();
     // One at a reference written there (`$l[$i]` in its content, `$cc.x`
@@ -849,7 +853,8 @@ fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
                 .unwrap_or_default(),
             None => dast.children(n).to_vec(),
         };
-        if elements.contains(&d.node)
+        if elements.contains(&(d.node, None))
+            || elements.contains(&(d.node, d.attribute.clone()))
             || list
                 .iter()
                 .any(|o| told(o) && o.node.is_some_and(|m| inside.contains(&m)))
