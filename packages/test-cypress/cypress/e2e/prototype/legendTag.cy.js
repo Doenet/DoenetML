@@ -174,16 +174,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         });
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "boxed legend is painted over what passes behind it",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("boxed legend is painted over what passes behind it", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f" styleNumber="10">x^2</function>
         <legend boxed><label forObject="$f">f</label></legend>
@@ -193,37 +189,35 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         <styleDefinition styleNumber="10" lineColor="#ff0000" lineOpacity="1" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
-
-            // With no background in its style definition, the box paints the
-            // canvas color, opaquely.
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").then(
-                ($box) => {
-                    cy.get(".jxgbox svg [stroke='#ff0000']").then(
-                        ($strokes) => {
-                            // The function's curve is drawn below the box; the
-                            // legend's swatch, in the same color, above it.
-                            expect($strokes.length).to.eq(2);
-                            assertPaintedAbove($box, $strokes.eq(0));
-                            assertPaintedAbove($strokes.eq(1), $box);
-                        },
-                    );
                 },
+                "*",
             );
-        },
-    );
+        });
+
+        // With no background in its style definition, the box paints the
+        // canvas color, opaquely.
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+
+        // The curve and the swatch are drawn a moment apart: wait for
+        // both before comparing how they are painted.
+        cy.get(".jxgbox svg [stroke='#ff0000']").should("have.length", 2);
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").then(($box) => {
+            cy.get(".jxgbox svg [stroke='#ff0000']").then(($strokes) => {
+                // The function's curve is drawn below the box; the
+                // legend's swatch, in the same color, above it.
+                expect($strokes.length).to.eq(2);
+                assertPaintedAbove($box, $strokes.eq(0));
+                assertPaintedAbove($strokes.eq(1), $box);
+            });
+        });
+    });
 
     knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
+        "CORE-REQUESTS row 254",
+        "the view sends a legend no selectedStyle, so its box ignores the style's backgroundColor (and the renderer reads none yet)",
         "boxed legend takes its background from a style definition",
         () => {
             cy.window().then(async (win) => {
@@ -355,8 +349,8 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
     });
 
     knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
+        "CORE-REQUESTS row 254",
+        "the view sends a legend no selectedStyle, so its box ignores the style's backgroundColor (and the renderer reads none yet)",
         "a boxed legend follows the dark-mode background",
         () => {
             cy.window().then(async (win) => {
