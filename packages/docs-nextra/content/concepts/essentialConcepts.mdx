@@ -109,7 +109,7 @@ of them separate the entries by the same rule:
   `⟨5, 6⟩ (1, 2)` are two entries each. Any closing bracket closes any opening
   one, so the half-open interval `(1, 2]` is one entry. If the brackets don't
   balance, they are ignored for the whole list, and Doenet explains this with
-  a warning, or, in a list of texts, where such a bracket is valid text, an
+  a warning (an error where the list is an attribute), or, in a list of texts, where such a bracket is valid text, an
   info.
   Less-than and greater-than signs `<` `>` and bars `|` are not brackets.
 * **Every comma separates two entries.** A trailing comma (`a, b,`) or two
@@ -204,20 +204,19 @@ whatever width it is given, and the line it sits in closes around it, so a
 percentage there would be a share of a box whose own width depends on the input.
 Give a word-sized input an absolute width.
 
-A percentage is a share of the space there is, so one past `100%` is read as
-`100%`, with a warning. (An entry of `widths` or `margins` is read as written.)
+A percentage is a share of the space there is, so one past `100%` is an error, and
+is read as if it weren't written: the input here is 100% wide. (An entry of `widths` or `margins` is read as written.)
 
-```doenet-example
+```doenet-example expect-error
 <p><textInput name="wide" expanded width="150%"/></p>
 ```
 
 ```yaml expect
 expect:
-    shows: "[]"
     renders:
         wide: { width: "100%" }
     diagnostics:
-        - { level: warning, marks: width="150%" }
+        - { level: error, marks: width="150%" }
 ```
 
 A size in `em` is a multiple of the font size, as in CSS, so it grows with the
@@ -235,16 +234,15 @@ expect:
 ```
 
 <Callout type="info">
-A size DoenetML can't read is an error at the attribute, and the component is
+A size DoenetML can't use is an error at the attribute, and the component is
 made as if the attribute weren't written, so it keeps its default size: a unit
 it does not recognize (`width="300 furlongs"`), a value that does not begin with
-a number (`width="wide"`), and a negative size. On a component written with
+a number (`width="wide"`), a negative size, and a percentage past `100%`. On a component written with
 `copy`, `copyWithState` or `extend`, such a size is read as if it weren't
 written, so the component keeps the size of what it is made from. A size that
 comes from a reference (`width="$w px"`, or `width="$m"` of a `<math>{:dn}`
 holding `150%`) is read as its value written there, as its value changes too:
-past `100%` it is `100%`, and one DoenetML can't read is read as if it weren't
-written. Each is a warning, not an error: an error comes only from what is
+one that can't be used is read as if it weren't written. Each is a warning, not an error: an error comes only from what is
 written, never from a value. Where the value is one that can change, such as
 what is typed in an input, each is an info instead.
 </Callout>
