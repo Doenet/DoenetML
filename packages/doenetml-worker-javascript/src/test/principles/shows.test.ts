@@ -559,6 +559,17 @@ describe("shows", () => {
         expect(showsOf(doc, 1)).toBe("P1");
     });
 
+    it("shows a displayDoenetML's DoenetML as its text", () => {
+        expect(
+            shows(
+                flat({
+                    name: "displayDoenetML",
+                    props: { text: "<math>1/3</math> $f" },
+                }),
+            ),
+        ).toBe("<math>1/3</math> $f");
+    });
+
     it("shows a feedback's feedbackText before its children, and only its children without one", () => {
         expect(
             shows(
