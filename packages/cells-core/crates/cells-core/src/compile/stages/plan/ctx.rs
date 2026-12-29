@@ -7784,7 +7784,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The text attribute `name` holds for good, through references to
-    /// elements that write literal text ([`Reader::fixed_text`]): known at
+    /// elements that write literal text ([`SourceReader::fixed_text`](crate::compile::read::SourceReader::fixed_text)): known at
     /// compile, as the DoenetML fixes it (DIAGNOSTICS-2.2).
     pub(crate) fn attr_fixed_text(&self, name: &str) -> Option<String> {
         let node = self.node();
