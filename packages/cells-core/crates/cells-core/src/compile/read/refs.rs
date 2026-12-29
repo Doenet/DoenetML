@@ -9586,6 +9586,17 @@ impl<'a> SourceReader<'a> {
                 if !plain || n == 0 {
                     return false;
                 }
+            } else if ty.tag() == "sequence"
+                && matches!(el.body, Body::Plain)
+                && el.extend.is_none()
+                && !el.cloned
+            {
+                // A sequence of literal parameters: its values, of no hide
+                // of their own and hidden with it, as a list's words are.
+                let Some(n) = self.literal_sequence_count(el) else {
+                    return false;
+                };
+                out.extend(std::iter::repeat_n(WrittenEntry::TextOf(x), n as usize));
             } else if group || list {
                 // What an extend brings is as many entries as this doesn't
                 // read.
