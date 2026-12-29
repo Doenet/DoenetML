@@ -5591,12 +5591,6 @@ principle: [COPIES-2.1, REFERENCES-2.5]
 doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="g" extend="$f" variable="t"/><function name="h" copy="$g"/></setup><p>$f.variables|$g.variables|$h.variables</p>
 expect: { shows: "x, y|t|t" }
-expectedFailures:
-    cells:
-        ref: "#5031"
-        reason: "the source's variables are kept where the copy or the extend writes the other spelling"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5606,12 +5600,6 @@ doenetML: |
     <setup><function name="f" variables="x y">x+y</function><function name="fe" extend="$f" variable="t"/><function name="fc" copy="$f" variable="t"/><function name="g" variable="t">t^2</function><function name="gc" copy="$g" variables="u v"/></setup>
     <p name="p">$f.variables|$fe.variables|$fc.variables|$g.variables|$gc.variables</p>
 expect: { showsOf: [{ name: p, shows: "x, y|t|t|t|u, v" }] }
-expectedFailures:
-    cells:
-        ref: "#5031"
-        reason: "the source's variables are kept where the copy or the extend writes the other spelling"
-        fails:
-            - 'after the load: p shows'
 ```
 
 ```yaml case
@@ -5621,13 +5609,6 @@ doenetML: |
     <setup><function name="f" variables="x y">x^2y^3</function></setup>
     <p name="p"><derivative name="d" derivVariables="x y">$f</derivative>|<derivative name="de" extend="$d" derivVariable="y"/>|<derivative name="dc" copy="$d" derivVariable="y"/></p><p name="q">$d.derivVariables|$de.derivVariables|$dc.derivVariables</p>
 expect: { showsOf: [{ name: p, shows: "6xy^{2}|3x^{2}y^{2}|3x^{2}y^{2}" }, { name: q, shows: "x, y|y|y" }] }
-expectedFailures:
-    cells:
-        ref: "#5031"
-        reason: "the source's variables are kept where the copy or the extend writes the other spelling"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ```yaml case
@@ -5636,12 +5617,6 @@ principle: REFERENCES-2.5
 doenetML: |
     <p name="p"><derivative name="d" variables="x y">x^2y</derivative>|<derivative name="de" extend="$d" variable="x"/>|<derivative name="dc" copy="$d" variable="x"/></p><p name="q">$d.variables|$de.variables|$dc.variables</p>
 expect: { showsOf: [{ name: q, shows: "x, y|x|x" }] }
-expectedFailures:
-    cells:
-        ref: "#5031"
-        reason: "the source's variables are kept where the copy or the extend writes the other spelling"
-        fails:
-            - 'after the load: q shows'
 ```
 
 ```yaml case

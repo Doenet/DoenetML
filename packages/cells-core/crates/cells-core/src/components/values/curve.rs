@@ -216,8 +216,11 @@ impl Variable {
 /// The variables `vars` as one math cell: the one's port `one`, or a
 /// tuple of them.
 fn variables_expr(ctx: &mut PlanCtx<'_, '_>, vars: &[Variable], one: Port) -> Wire {
-    if vars.len() <= 1 {
-        return Wire::own(one);
+    match vars {
+        [] => return Wire::own(one),
+        // The one written (`derivVariable="y"`), not the first variable.
+        [v] => return v.wire.clone(),
+        _ => {}
     }
     let ids: Vec<ExprId> = vars.iter().map(|v| v.id).collect();
     let id = ctx.operator_expr(&ids, |texts| format!("({})", texts.join(", ")));

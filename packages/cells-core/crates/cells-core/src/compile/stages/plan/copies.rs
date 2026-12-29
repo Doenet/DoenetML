@@ -2755,6 +2755,25 @@ impl<'a> Planning<'a> {
                     theirs = theirs.without(ty, &["prefill", "prefillLatex", "bindValueTo"]);
                 }
             }
+            // An attribute written in one spelling (`variable`) replaces
+            // the source's in the other (`variables`) too (REFERENCES-2.5,
+            // #5031).
+            const SPELLINGS: [[&str; 2]; 2] = [
+                ["variable", "variables"],
+                ["derivVariable", "derivVariables"],
+            ];
+            let decls = ty.def().attributes;
+            let gives = |name: &str| {
+                (decls.iter().position(|d| d.name == name)).is_some_and(|i| record.gives(i))
+            };
+            let other_spellings: Vec<&str> = (SPELLINGS.iter())
+                .flat_map(|&[a, b]| [(a, b), (b, a)])
+                .filter(|&(written, _)| gives(written))
+                .map(|(_, other)| other)
+                .collect();
+            if !other_spellings.is_empty() {
+                theirs = theirs.without(ty, &other_spellings);
+            }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
             // (#4206).
