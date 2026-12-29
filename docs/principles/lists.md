@@ -785,8 +785,9 @@ LISTS-1.3.
 neighbor, the rest of the drag moves the neighbor), #3178 (the JavaScript core: no warning at an
 input bound to a collected entry that is fixed), #5313 (both cores: a change to the tail of an entry
 that is a vector written with its head moves the vector whole, or does nothing), #4856, #4920 and
-#5307 (the cells core: a drag of an entry of a list of vectors does nothing, one given by reference
-has no tail, and one that is a repeat's value has no head, tail or magnitude).
+#5307 (the cells core: a drag of an entry of a list of vectors written as text or given by reference
+does nothing, one given by reference has no tail, one written as text has no magnitude, and one that
+is a repeat's value has no head, tail or magnitude).
 
 **Cases.**
 

@@ -2007,16 +2007,16 @@ steps:
 ```
 
 ```yaml case
-name: a point extending an entry of a list with a constraint is where the constraint puts the entry, and a drag of it is constrained
+name: an entry of a list with a constraint, by its index and extended, is where the constraint puts it, and a drag of the extend is constrained
 doenetML: |
-    <graph><list name="pl" type="point"><constrainToGrid/><point>(4.6,2.1)</point></list></graph><graph><point name="E" extend="$pl[1]"/></graph><p name="p">$pl | $E</p>
-expect: { showsOf: [{ name: p, shows: "(5, 2) | (5, 2)" }] }
+    <graph><list name="pl" type="point"><constrainToGrid/><point>(4.6,2.1)</point></list></graph><graph><point name="E" extend="$pl[1]"/></graph><p name="p">$pl | $pl[1] $pl[1].x | $E</p>
+expect: { showsOf: [{ name: p, shows: "(5, 2) | (5, 2) 5 | (5, 2)" }] }
 steps:
-    - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1)" }] } }
+    - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1) 7 | (7, -1)" }] } }
 expectedFailures:
     cells:
         ref: "#5332"
-        reason: "the extend isn't constrained"
+        reason: "neither the entry by its index nor the extend is constrained"
         fails:
             - "after the load: p shows"
             - "after step 1 (drag): p shows"
