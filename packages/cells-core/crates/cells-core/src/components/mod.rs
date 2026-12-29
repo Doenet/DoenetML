@@ -3593,7 +3593,9 @@ mod tests {
         // variables that writes none takes that function's (#2998).
         // `extend_attr_written`: a copy of a math's value with content of
         // its own keeps the math's simplify (COPIES-1.6).
-        const PLAN_CTX_METHODS: usize = 316;
+        // `input_start_text`: a sequence's parameter from an input that
+        // starts invalid is an info at load (#3798).
+        const PLAN_CTX_METHODS: usize = 317;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

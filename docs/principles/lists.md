@@ -10174,10 +10174,12 @@ expectedFailures:
             - "unexpected info doenet-i0013"
             - "unexpected info doenet-i0064"
     cells:
-        ref: "#3798"
-        reason: "a sequence's parameter invalid for now gives no info"
+        ref: "#3798, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the infos at the sequence's parameters are decided at the load and kept, so they stay while the parameters are valid; the repeats over the sequence give none"
         fails:
             - "no info at"
+            - "unexpected info doenet-i0012 at"
+            - "unexpected info doenet-i0013 at"
 ```
 
 ```yaml case

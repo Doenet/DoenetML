@@ -793,11 +793,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "to=\"$n\""'
             - 'after step 2 (typeMath): unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
     cells:
-        ref: "#3798"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at the load and kept, so it stays while the parameter is valid"
         fails:
-            - 'after the load: no info at "to=\"$n\""'
-            - 'after step 2 (typeMath): no info at "to=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info doenet-i0014 at "to=\"$n\""'
 ```
 
 ```yaml case

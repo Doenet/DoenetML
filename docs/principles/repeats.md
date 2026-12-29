@@ -119,11 +119,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected info doenet-i0014 at "<sequence name=\"s\" from=\"1\" to=\"$n\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "to=\"$n\""'
 ```
 
 ```yaml case

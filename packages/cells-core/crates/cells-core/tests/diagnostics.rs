@@ -1458,3 +1458,40 @@ fn a_copy_with_state_of_a_select_cannot_give_what_decides_its_picks() {
     assert_eq!(codes, ["doenet-e0068", "doenet-e0068"]);
     assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()).len(), 3);
 }
+
+/// A number sequence's parameter from an input that starts invalid (empty,
+/// or a prefill that is no number) is an info at it, said at the load
+/// (DIAGNOSTICS-2.2, ADR 0013, #3798); one from an input that starts
+/// valid, or in a copy, is none.
+#[test]
+fn a_sequence_parameter_from_an_input_that_starts_invalid_is_an_info() {
+    let infos = |src: &str| -> Vec<(&'static str, Option<String>)> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Info)
+            .map(|d| (d.code, d.attribute.clone()))
+            .collect()
+    };
+    assert_eq!(
+        infos(r#"<mathInput name="n"/><p><sequence from="2" to="$n"/></p>"#),
+        [("doenet-i0014", Some("to".to_string()))]
+    );
+    assert_eq!(
+        infos(
+            r#"<mathInput name="k"/><mathInput name="st" prefill="x"/><p><sequence from="2" length="$k" step="$st"/></p>"#
+        ),
+        [
+            ("doenet-i0012", Some("length".to_string())),
+            ("doenet-i0013", Some("step".to_string()))
+        ]
+    );
+    assert!(infos(r#"<mathInput name="n" prefill="3"/><p><sequence to="$n"/></p>"#).is_empty());
+    assert!(
+        infos(
+            r#"<section name="a"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n">$v</repeatForSequence></section><section copy="$a"/>"#
+        )
+        .is_empty()
+    );
+}

@@ -3705,6 +3705,26 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// The text the input that `p` names starts at: its `prefill`,
+    /// `prefillLatex` or `value` as written, empty when it writes none.
+    /// None where that is not known at compile: one bound to a value
+    /// (`bindValueTo`), one written nowhere, or one `p` doesn't name.
+    pub(crate) fn input_start_text(&self, p: RefId) -> Option<String> {
+        let rd = &self.p.rd;
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let node = rd.referent_row(t, e).node;
+        if node == NodeId::NONE || rd.dast.attr_peek(node, "bindValueTo").is_some() {
+            return None;
+        }
+        match ["prefill", "prefillLatex", "value"]
+            .iter()
+            .find_map(|name| rd.dast.attr_peek(node, name))
+        {
+            Some(a) => rd.attr_text(a),
+            None => Some(String::new()),
+        }
+    }
+
     /// The text the element that `p` names writes: an input's prefill,
     /// else its content, where that is text alone.
     pub(crate) fn text_written_at(&self, p: RefId) -> Option<String> {
