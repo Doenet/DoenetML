@@ -40,7 +40,6 @@ correctness against the true iteration, so the component can drive both interact
   <shortDescription>An interactive cobweb plot</shortDescription>
   <xLabel><m>x_n</m></xLabel>
   <yLabel><m>x_{n+1}</m></yLabel>
-  $f
   <cobwebPolyline name="cobweb"
     function="$f"
     initialPoint="$P0"
@@ -48,6 +47,12 @@ correctness against the true iteration, so the component can drive both interact
     attractThreshold="0.2"
     numIterationsRequired="3" />
 </graph>
+```
+
+```yaml expect
+expect:
+    renders:
+        cobweb: { passesThrough: [[0, 0], [1.5, 2.25], [3, 3]] }
 ```
 
 
@@ -73,7 +78,6 @@ one snaps to either the curve or the diagonal when within `attractThreshold` of 
 </mathInput>
 <graph xMin="-2" xMax="5" yMin="-2.2" yMax="4.5">
   <shortDescription>A cobweb plot showing the solution with initial condition <number>$x0</number></shortDescription>
-  $f
   <cobwebPolyline name="cobweb"
     function="$f"
     initialPoint="$x0"
@@ -102,7 +106,6 @@ divergence from different initial conditions without manual placement.
 </setup>
 <graph xMin="-2" xMax="5" yMin="-2.2" yMax="4.5" size="small">
   <shortDescription>A cobweb plot of the first iterates from x = 0.5</shortDescription>
-  $f
   <cobwebPolyline name="cobweb"
     function="$f"
     initialPoint="$P0"
@@ -143,7 +146,6 @@ render a numeric table of the iteration that stays in sync with the diagram.
 
 <graph xMin="-2" xMax="5" yMin="-2.2" yMax="4.5">
   <shortDescription>An interactive cobweb plot</shortDescription>
-  $f
   <cobwebPolyline name="cobweb"
     function="$f"
     initialPoint="$P0"
@@ -183,7 +185,6 @@ via `<considerAsResponses>{:dn}`.
 </setup>
 <graph xMin="-1.5" xMax="1.5" yMin="-1.5" yMax="1.5">
   <shortDescription>A cobweb plot using the variable z</shortDescription>
-  $f
   <cobwebPolyline name="cw" function="$f" initialPoint="$P0" numPoints="6" variable="z" lockToSolution />
 </graph>
 <p>Iterate values: $cw.iterateValues</p>
@@ -218,7 +219,6 @@ does not change the function being iterated.
 
 <graph xMin="-1" xMax="4" yMin="-1" yMax="4" size="small">
   <shortDescription>An interactive cobweb plot</shortDescription>
-  $f
   <cobwebPolyline name="cw" function="$f" initialPoint="$P0" numPoints="$numPoints" attractThreshold="0.3" />
 </graph>
 <p><c>numGradedVertices</c> = $cw.numGradedVertices</p>

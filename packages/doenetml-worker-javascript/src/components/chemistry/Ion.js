@@ -233,7 +233,8 @@ export default class Ion extends InlineComponent {
         };
 
         stateVariableDefinitions.name = {
-            description: 'The full name of the ion (e.g. "sodium ion").',
+            description:
+                'The full name of the ion (e.g. "Chloride" or "Iron (II)").',
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "text",

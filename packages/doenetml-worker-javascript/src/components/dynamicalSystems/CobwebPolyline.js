@@ -46,8 +46,7 @@ export default class CobwebPolyline extends Polyline {
             defaultValue: me.fromAst("x"),
             public: true,
             forRenderer: true,
-            description:
-                "Symbol used as the independent variable when displaying iterate values.",
+            description: "Symbol used in the label of the last vertex.",
         };
 
         attributes.numIterationsRequired = {
@@ -62,7 +61,7 @@ export default class CobwebPolyline extends Polyline {
         attributes.initialPoint = {
             createComponentOfType: "point",
             description:
-                "The starting point on the diagonal where iteration begins.",
+                "The point where iteration begins, normally on the horizontal axis.",
         };
 
         attributes.function = {
@@ -104,7 +103,7 @@ export default class CobwebPolyline extends Polyline {
 
         stateVariableDefinitions.initialPoint = {
             description:
-                "The starting point on the diagonal where iteration begins.",
+                "The point where iteration begins, normally on the horizontal axis.",
             isArray: true,
             public: true,
             shadowingInstructions: {
