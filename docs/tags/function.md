@@ -438,19 +438,20 @@ expectedFailures:
 
 ### function.several-inputs: `numInputs` counts its inputs, and `domain` has one interval for each
 
-**Statement.** `numInputs` gives a function several inputs. Its variables are those
-`variables` names, in order; the rest have names of their own: `x`, then `x` and `y`, then
-`x`, `y` and `z`, and from four on `x_1`, `x_2`, …. With fewer named than `numInputs`, each one left
-is what it would be with none named, `numInputs="4" variables="x y z"` having the variables `x`, `y`,
-`z` and `x_4`, but for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With no `numInputs`, there are as many as `variables` names. `$f.numInputs` and
-`$f.variables` are the count and the names. An extend that writes `numInputs` has that many
-(REFERENCES-1.5), and so has a function made from another (function.from-function): it keeps the
-other's variables and their intervals, those added come after them, and those left out are
-constants. `domain` is then a list of intervals, one per input in order, and an evaluation at
-numbers is a blank when any of them is outside its interval; with a symbol for any input it is the
-formula (function.domain). A list with fewer intervals than
-inputs, or with an entry that isn't an interval, is an error at `domain`, and the function is defined
-everywhere (function.domain-invalid).
+**Statement.** `numInputs` gives a function several inputs. Its variables are those `variables`
+names, in order; the rest have names of their own: `x`, then `x` and `y`, then `x`, `y` and `z`, and
+from four on `x_1`, `x_2`, …. With fewer named than `numInputs`, each one left is what it would be
+with none named, `numInputs="4" variables="x y z"` having the variables `x`, `y`, `z` and `x_4`, but
+for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With no `numInputs`,
+there are as many as `variables` names. `$f.numInputs` and `$f.variables` are the count and the
+names. A count written as anything but a whole number from 1 is an error at `numInputs`, read as not
+written (DIAGNOSTICS-2.8). An extend that writes `numInputs` has that many (REFERENCES-1.5), and so
+has a function made from another (function.from-function): it keeps the other's variables and their
+intervals, those added come after them, and those left out are constants. `domain` is then a list of
+intervals, one per input in order, and an evaluation at numbers is a blank when any of them is
+outside its interval; with a symbol for any input it is the formula (function.domain). A list with
+fewer intervals than inputs, or with an entry that isn't an interval, is an error at `domain`, and
+the function is defined everywhere (function.domain-invalid).
 
 ```yaml case
 name: the variables of one to four inputs, named or not
@@ -676,7 +677,9 @@ expectedFailures:
 **Statement.** A function whose formula is a tuple, `(x^2, x^3)`, or a vector, `⟨x^2, x^3⟩`, has an
 output for each of its entries, and `$f.numOutputs` counts them, whatever its number of inputs. Its
 value at an input is the tuple or the vector of the entries' values (function.evaluate). Writing
-`numOutputs` with that count changes nothing.
+`numOutputs` with that count changes nothing. Written as any other, it is an error at the attribute,
+read as not written (DIAGNOSTICS-2.8); from a value a reader can change, it is an info at load, and
+read as not written while it is another (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: two and three outputs, of one input and of two
@@ -705,26 +708,73 @@ expect:
 ```
 
 ```yaml case
-name: numOutputs from a number a reader can change follows it
-principle: ATTRIBUTES-1.2
+name: numOutputs from a number a reader can change is an info at load, and read as not written while it isn't the formula's count
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.9]
 doenetML: |
     <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/><setup><function name="f" numOutputs="$n">(x, x+1)</function></setup>
     <p name="p">$f.numOutputs</p>
 expect: { showsOf: [{ name: p, shows: "2" }], diagnostics: [{ level: info, marks: 'numOutputs="$n"' }] }
 steps:
-    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "3" }] } }
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "2" }] } }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "numOutputs=\"$n\""'
-    cells:
-        ref: "#5383, #5180"
-        reason: "numOutputs keeps its first value; no info at load where a reader could cause it"
+        ref: "#3949, #5422"
+        reason: "no info at load where a reader could cause it, and the count is taken as it is"
         fails:
             - 'no info at "numOutputs=\"$n\""'
             - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numOutputs=\"$n\""'
+```
+
+```yaml case
+name: a numInputs or a numOutputs the function can't have is an error at it, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup>
+      <function name="f" numInputs="0">x</function><function name="f1" numInputs="-1">x</function><function name="f2" numInputs="1.5">x</function>
+      <function name="g" numOutputs="3">(x,x^2)</function><function name="g1" numOutputs="1">(x,x^2)</function><function name="g2" numOutputs="2">x</function><function name="g0" numOutputs="0">x</function>
+      <function name="k" numInputs="1" numOutputs=" 2 ">(x,x^2)</function>
+    </setup>
+    <p name="p">$f.numInputs, $$f(2)|$f1.numInputs|$f2.numInputs|$k.numInputs</p><p name="q">$g.numOutputs|$$g(2)|$g1.numOutputs|$$g1(2)|$g2.numOutputs|$$g2(2)|$g0.numOutputs|$k.numOutputs</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2|1|1|1" }, { name: q, shows: "2|(2, 4)|2|(2, 4)|1|2|1|2" }]
+    diagnostics:
+        - { level: error, marks: 'numInputs="0"' }
+        - { level: error, marks: 'numInputs="-1"' }
+        - { level: error, marks: 'numInputs="1.5"' }
+        - { level: error, marks: 'numOutputs="3"' }
+        - { level: error, marks: 'numOutputs="1"' }
+        - { level: error, marks: 'numOutputs="2"' }
+        - { level: error, marks: 'numOutputs="0"' }
+expectedFailures:
+    js:
+        ref: "#5422"
+        reason: "each count is taken as written, with no error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "numInputs=\"0\""'
+            - 'after the load: no error at "numInputs=\"-1\""'
+            - 'after the load: no error at "numInputs=\"1.5\""'
+            - 'after the load: no error at "numOutputs=\"3\""'
+            - 'after the load: no error at "numOutputs=\"1\""'
+            - 'after the load: no error at "numOutputs=\"2\""'
+            - 'after the load: no error at "numOutputs=\"0\""'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(2)"'
+    cells:
+        ref: "#5422"
+        reason: "only a numInputs or a numOutputs below 1 is an error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "numInputs=\"1.5\""'
+            - 'after the load: no error at "numOutputs=\"3\""'
+            - 'after the load: no error at "numOutputs=\"1\""'
+            - 'after the load: no error at "numOutputs=\"2\""'
 ```
 
 ```yaml case
@@ -2781,9 +2831,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   The JavaScript core gives an info at the function meanwhile, the cells core none.
 - **An `xScale` or a `yScale` that isn't positive**: not stated. The JavaScript core computes with it
   (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
-- **What a `numOutputs` other than the formula's count of entries makes** (`numOutputs="3"` of a pair):
-  not stated, but for the property, which is the number written (ATTRIBUTES-1.2). The JavaScript core
-  adds blanks, or keeps the first entries; the cells core gives the formula's entries.
 - **Extrema that are hard to find by computing the function at many numbers**: which are given is not
   stated. Both cores give one of the two minima of `(x-0.5)^2(x-0.51)^2`, and neither gives the
   minimum at -7 of `$$f(x)`, `f` having `minima="(-7,7)" maxima="(120,9)"` (of `f` itself the
@@ -2800,10 +2847,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 - **A `domain` with more intervals than the function has inputs**: not stated. The JavaScript core uses
   the first ones, with no diagnostic; on the cells core it is an error at `domain`, and the function
   is defined everywhere.
-- **A `numInputs` that isn't a whole number from 1**: not stated. `1.5` is 2 on both cores, with no
-  diagnostic. `0` gives the JavaScript core a function of no inputs, and is an error at the attribute on
-  the cells core.
-- **`numInputs` smaller than the number of `variables`, and a `numOutputs` that isn't the formula's**:
-  not stated. With `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the
-  cells core warns at each evaluation; `numOutputs="3"` on `(x,x^2)` adds a blank on the JavaScript
-  core and nothing on the cells core.
+- **`numInputs` smaller than the number of `variables`**: not stated. With
+  `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the cells core warns at
+  each evaluation.

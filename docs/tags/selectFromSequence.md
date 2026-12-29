@@ -583,11 +583,12 @@ expectedFailures:
 
 ### selectFromSequence.sort: `sort` puts the picks in order
 
-**Statement.** `sort="increasing"` puts the values drawn in increasing order, `sort="decreasing"`
-in decreasing order, and `sort="unsorted"`, the default, leaves them in the order drawn. `sort`
-written with no value, or `true`, is `increasing`, and `false` is `unsorted`, in any case
-(ATTRIBUTES-1.1). Letters are ordered as their sequence counts them, so `z` comes before `aa`.
-A value drawn more than once, with `withReplacement`, appears that many times, side by side.
+**Statement.** `sort="increasing"` puts the values drawn in increasing order, `sort="decreasing"` in
+decreasing order, and `sort="unsorted"`, the default, leaves them in the order drawn. `sort` written
+with no value, or `true`, is `increasing`, and `false` is `unsorted`, in any case (ATTRIBUTES-1.1).
+From a value a reader can change it is an error at the attribute, as the selection's other
+parameters are (CHOICES-2.6). Letters are ordered as their sequence counts them, so `z` comes before
+`aa`. A value drawn more than once, with `withReplacement`, appears that many times, side by side.
 Maths have no order, so on a selection of maths `sort` does nothing, and is a warning at it
 (DIAGNOSTICS-2.8).
 
@@ -629,6 +630,31 @@ doenetML: |
 variants: [1, 2, 3]
 # ten values drawn in increasing order by chance is one in 10!, so false is certain but for that
 expect: { shows: "«s» true «u» false" }
+```
+
+```yaml case
+principle: [CHOICES-2.6, CHOICES-2.1]
+name: a sort from an input is an error at it, on a selectFromSequence and a selectPrimeNumbers
+doenetML: |
+    <booleanInput name="b"/><textInput name="t" prefill="increasing"/>
+    <p name="p">[<selectFromSequence to="3" numToSelect="3" sort="$b"/>|<selectFromSequence to="3" numToSelect="3" sort="$t"/>|<selectPrimeNumbers to="6" numToSelect="3" sort="$b"/>]</p><p>after</p>
+expect:
+    shows: "[false] [increasing] [⟦⟧|⟦⟧|⟦⟧] after"
+    diagnostics:
+        - { level: error, marks: 'sort="$b"' }
+        - { level: error, marks: 'sort="$t"' }
+        - { level: error, marks: 'sort="$b"' }
+expectedFailures:
+    js:
+        ref: "#5424"
+        reason: "the value is read, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "sort=\"$b\""'
+            - 'after the load: no error at "sort=\"$t\""'
+            - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence to=\"3\" numToSelect=\"3\" sort=\"$b\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<selectFromSequence to=\"3\" numToSelect=\"3\" sort=\"$b\"/>"'
+            - 'after the load: unexpected info doenet-i0048 at "<selectPrimeNumbers to=\"6\" numToSelect=\"3\" sort=\"$b\"/>"'
 ```
 
 ```yaml case

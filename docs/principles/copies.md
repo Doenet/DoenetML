@@ -1133,12 +1133,6 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
             - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point copy=\"$g\"/>"'
-            - 'no info at "<point extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -3394,8 +3388,8 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$k\""'
     cells:
-        ref: "#4419, #3494"
-        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346; no info at load where a reader could cause it"
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -4074,8 +4068,7 @@ the component gathered: a copy of it keeps everything its source wrote, `styleNu
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #4418 (the cells core: a copy of a tag made from a property keeps following it), #5241 (the
-cells core: a copy of an entry of a `<collect>` loses what its source wrote).
+value), #5241 (the cells core: a copy of an entry of a `<collect>` loses what its source wrote).
 
 **Cases.**
 
@@ -4191,8 +4184,8 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$k\""'
     cells:
-        ref: "#4418, #3494"
-        reason: "a copy of a math made from a property follows the source's rounding; no info at load where a reader could cause it"
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -5285,8 +5278,7 @@ tag it is, and the attributes on the copy reach its content as they would on m. 
 
 **Related.** COPIES-1.1, COPIES-1.5, REFERENCES-1.9, INHERITANCE-1.5.
 
-**Status.** Known violation: #4418 (the cells core: a copy of an `extend` of a property keeps
-following it).
+**Status.** Holds.
 
 **Cases.**
 

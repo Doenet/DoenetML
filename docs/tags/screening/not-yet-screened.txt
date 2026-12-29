@@ -15,10 +15,6 @@ chemistry/ion.test.ts
 chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
 copying/external_references.test.ts
-diagnostics/choiceFeasibility.test.ts
-diagnostics/choicesNeverBreak.test.ts
-diagnostics/choicesNeverFailByChance.test.ts
-diagnostics/compiledParameters.test.ts
 dynamicalsystem/cobwebpolyline.test.ts
 dynamicalsystem/equilibriumcurve.test.ts
 dynamicalsystem/equilibriumline.test.ts

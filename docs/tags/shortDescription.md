@@ -272,7 +272,7 @@ expect:
 ### shortDescription.last: of several short descriptions, the last is used
 
 **Statement.** A component uses one short description; when more than one is written, the last is
-used (REFERENCES-1.7).
+used, and each one before it has an info (REFERENCES-1.7).
 
 ```yaml case
 name: an image, an answer and a text input are named by their last short description
@@ -282,10 +282,22 @@ doenetML: |
     <answer name="a"><shortDescription>first</shortDescription><shortDescription>second</shortDescription>x</answer>
     <textInput name="ti"><shortDescription>first</shortDescription><shortDescription>second</shortDescription></textInput>
 expect:
+    diagnostics: [{ level: info, marks: "<shortDescription>first</shortDescription>" }, { level: info, marks: "<shortDescription>first</shortDescription>" }, { level: info, marks: "<shortDescription>first</shortDescription>" }]
     renders:
         i: { shortDescription: second }
         a: { shortDescription: second }
         ti: { shortDescription: second }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
 ```
 
 ```yaml case
@@ -293,8 +305,20 @@ name: a graph is named by its last short description
 principle: REFERENCES-1.7
 doenetML: <graph name="g"><shortDescription>first</shortDescription><shortDescription>second</shortDescription></graph>
 expect:
+    diagnostics: [{ level: info, marks: "<shortDescription>first</shortDescription>" }]
     renders:
         g: { shortDescription: second }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
 ```
 
 ### shortDescription.empty: an empty short description names nothing
@@ -313,20 +337,44 @@ doenetML: |
     <textInput name="ti"><shortDescription>full</shortDescription><shortDescription/></textInput>
     <textInput name="free"><shortDescription>full</shortDescription></textInput>
 expect:
+    diagnostics: [{ level: info, marks: "<shortDescription>full</shortDescription>" }, { level: info, marks: "<shortDescription>full</shortDescription>" }, { level: info, marks: "<shortDescription>full</shortDescription>" }]
     renders:
         i: { shortDescription: "" }
         j: { shortDescription: "" }
         a: { shortDescription: "" }
         ti: { shortDescription: "" }
         free: { shortDescription: full }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
 ```
 
 ```yaml case
 name: an empty short description written last leaves a graph named by nothing
 doenetML: <graph name="g"><shortDescription>full</shortDescription><shortDescription/></graph>
 expect:
+    diagnostics: [{ level: info, marks: "<shortDescription>full</shortDescription>" }]
     renders:
         g: { shortDescription: "" }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
 ```
 
 ## Copies

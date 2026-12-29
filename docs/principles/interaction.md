@@ -5243,12 +5243,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#5322"
-        reason: "the symbol is a number in the head, and a warning that the list drops the third component"
+        reason: "the symbol is a number in the head"
         fails:
             - "after the load: p shows"
-            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(1,2,pi)</vector> <vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
+            - "after step 3 (drag): q shows"
+            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case
@@ -5268,11 +5269,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#5322, #5326"
-        reason: "a symbol is a number in the head, with a warning that the list drops the third component, and the end not dragged follows the other"
+        reason: "a symbol is a number in the head, and the end not dragged follows the other"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\" head=\"(1,2,pi)\" displacement=\"(1,1,a)\"/> <vector name=\"t\" tail=\"(0,0,a)\" displacement=\"(1,2,pi)\"/></list>"'
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 3 (drag): q shows"
@@ -5289,14 +5289,6 @@ steps:
     - { do: drag, name: V, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (4, 5, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] } }
     - { do: drag, name: W, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (7, 8, 6)" }] } }
     - { do: drag, name: V, part: whole, to: [[2, 2], [2, 3]], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (2, 2, 0) (2, 3, 3) | (0, 0, 0) (7, 8, 6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4856"
-        reason: "a drag of a vector extending an entry written as text does nothing"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
 ```
 
 ```yaml case

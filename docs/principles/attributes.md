@@ -79,12 +79,12 @@ the entry left out (matchesPattern.parameter-warnings, mathInput.function-names)
 **Status.** Known violations: #3072 (text that isn't a valid value is read as `NaN` or the default,
 silently or with a warning or info at the whole tag), #2825 (no error box after a tag with an
 attribute in error), #5062 (`numVariants="2+2"` on a `<variantControl>` is ignored), #5074
-(`numToSelect="1+1"` is read, with an info that it isn't a whole number), #5114, #5115 (one bad
-entry of a list attribute is a warning: on the JavaScript core in `parameters`, `variables` and a
-math input's function names, on the cells core in the function names), #5065 (an attribute written
-with no value is read as one written empty: on the JavaScript core an error at the whole tag, unless
-it is a boolean or a keyword; on the cells core silently empty, or read as not written with a
-warning).
+(`numToSelect="1+1"` is read, with an info that it isn't a whole number), #5085 (the cells core
+refuses it), #5114, #5115 (one bad entry of a list attribute is a warning: on the JavaScript core in
+`parameters`, `variables` and a math input's function names, on the cells core in the function
+names), #5065 (an attribute written with no value is read as one written empty: on the JavaScript
+core an error at the whole tag, unless it is a boolean or a keyword; on the cells core silently
+empty, or read as not written with a warning).
 
 **Cases.**
 
@@ -92,6 +92,20 @@ warning).
 name: a number attribute written as text is read as math
 doenetML: <number displayDigits="2+2">1.23456</number>
 expect: { shows: "1.235" }
+```
+
+```yaml case
+name: a selection's numToSelect written as a sum is read as math
+doenetML: |
+    <variantControl uniqueVariants="false"/><p>[<selectFromSequence to="3" numToSelect="1+2" sort/>|<selectPrimeNumbers to="6" numToSelect="1+2" sort/>|<select numToSelect="1+1" type="text">u u</select>]</p>
+expect: { shows: "[1, 2, 3|2, 3, 5|u, u]" }
+expectedFailures:
+    cells:
+        ref: "#5085"
+        reason: "it is refused where the selection isn't a select"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"1+2\""'
 ```
 
 ```yaml case
@@ -1177,7 +1191,8 @@ and every reference that reads it agrees.
 
 **Related.** ATTRIBUTES-2.1, ATTRIBUTES-2.2, INHERITANCE-1.6, INHERITANCE-1.7, COPIES-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #4998 (the cells core: a `fixed` changed through a tag made from a
+list's entry written as a tag is taken).
 
 **Cases.**
 
@@ -1368,6 +1383,27 @@ steps:
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
     - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+```
+
+```yaml case
+name: a change to the fixed of a tag made from a list's entry written as a math is refused, there and at the entry
+doenetML: |
+    <list type="math" name="l"><math>1</math> <math>2</math></list> <math extend="$l[2]" name="e"/> <booleanInput name="i" bindValueTo="$e.fixed"/> <booleanInput name="j" bindValueTo="$l[2].fixed"/>
+    <p name="p">$l[2].fixed $e.fixed</p><booleanInput name="free"/>
+expect: { showsOf: [{ name: p, shows: "false false" }] }
+steps:
+    - { do: setBoolean, name: i, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: i, shows: "[false]" }] } }
+    - { do: setBoolean, name: j, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: j, shows: "[false]" }] } }
+    - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "the change is taken, at the entry too"
+        fails:
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): i shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 2 (setBoolean): j shows"
 ```
 
 ```yaml case

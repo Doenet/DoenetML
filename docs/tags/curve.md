@@ -2075,8 +2075,8 @@ steps:
               - { name: q, shows: "(3, 1), (-3, -1), (9, -9), (-3, 1), (-4, 3), (4, -3)" }
 expectedFailures:
     cells:
-        ref: "#5260, #5264"
-        reason: "each pair of brackets is read as a vector, and the controls dragged are lost by a reload"
+        ref: "#5260"
+        reason: "each pair of brackets is read as a vector"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'

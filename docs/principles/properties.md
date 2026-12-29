@@ -44,8 +44,7 @@ attributes: it is shown even when x is hidden, and it has no label and no style 
 INHERITANCE-1.6, LISTS-1.4.
 
 **Status.** Known violations: #3180 (a point made from `$P.coords` drops the display settings),
-#2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index), #4419
-(the cells core ignores the display settings of a point or a vector given by a reference), #4451
+#2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index), #4451
 (`$m.value` of an unordered math is compared in any order), #5242 (the cells core: a number made
 from a `value` keeps its source's `renderAsMath`).
 

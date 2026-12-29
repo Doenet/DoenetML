@@ -1005,7 +1005,8 @@ SAVING-2.1.
 **Status.** Known violations: #4120 (an `<updateValue>` whose target can never take a change is a
 button, not an error at load: the JavaScript core's click changes nothing, and the cells core warns,
 `w0223`, at load, where the target is a `<sum>`), #4139 (the JavaScript core gives no info where a
-`fixed` a value decides could refuse a click), #4101 (the cells core's is a warning, not an info).
+`fixed` a value decides could refuse a click), #4101 (the cells core's info names neither the target
+nor why it takes no change, DIAGNOSTICS-2.3).
 
 **Cases.**
 
@@ -1950,6 +1951,9 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
   error box in its place, naming the references and how to add entries. When a value decides either
   count, it is an info at load (DIAGNOSTICS-2.9). To add to such a list, write a list of its own in
   it, `<list name="l">$a $b <list name="l2"/></list>`, and set that one, `$l2`.
+- **The `xs` of a point or a vector** is such a list: `target="$P.xs" newValue="3 4"` moves the point
+  to (3, 4), and `newValue="(3,4)"`, one entry, a tuple, can't be applied to a list of two. A tuple
+  goes to `$P` or `$P.coords` (`updateValue.coordinates`).
 - **A list whose whole content is one list** (`<list>$l</list>`, an extend of `l`, or a wrapper
   showing one list) passes the write to that list, whose own rule decides.
 - **A `<sequence>`, `<collect>`, `<sort>`, `<shuffle>` or `fixed` list** takes no write: its entries
@@ -1990,10 +1994,11 @@ list. A point's or vector's dimension: INTERACTION-1.6. A list's own actions: AC
 **Related.** ACTIONS-1.2, ACTIONS-1.3, ACTIONS-1.5, LISTS-1.2, LISTS-1.6, LISTS-2.3, LISTS-2.5,
 SAVING-2.1.
 
-**Status.** Known violations: #4120 (the JavaScript core: a `<sort>`, `<sequence>`
-or fixed target is a warning when clicked, not an error at load), #4112 (the JavaScript core: a count or a
-`maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #2674 (a name after a
-collection in a target is a warning, `w0200`, with no error box).
+**Status.** Known violations: #4120 (the JavaScript core: a `<sort>`, `<sequence>` or fixed target
+is a warning when clicked, not an error at load), #4112 (the JavaScript core: a count or a
+`maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #5419 (both cores:
+a point's or a vector's `xs` takes a tuple, and refuses a list), #2674 (a name after a collection in
+a target is a warning, `w0200`, with no error box).
 
 **Cases.**
 

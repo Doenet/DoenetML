@@ -7048,8 +7048,9 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   (REFERENCES-2.2): given to a function, alone or in a list, each is a blank with a warning at the
   reference. Too many or too few arguments is a warning (an error at the attribute where they are
   written in an `<evaluate>`'s `input`, evaluate.value), or an info, at load, when a value that can
-  change decides the count: a list input given as all of them may be empty, too few, so there is an
-  info at the reference (DIAGNOSTICS-2.9).
+  change decides the count. An input that holds one value is one argument whatever is typed in it, so
+  `$$f($t)` of a function of two variables is a warning. A list input given as all of the arguments
+  may be empty, too few, so there is an info at the reference (DIAGNOSTICS-2.9).
 - **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
   plain `<mathInput>`, an entry with a comma outside brackets is a blank, and the box keeps what was
   typed; there is no diagnostic, as the reader's entry decided it (INTERACTION-1.1,
@@ -7080,8 +7081,9 @@ with special cases in every list, operator and answer.
 
 **Status.** Known violations: #2747 (the JavaScript core: a list where one value is read, a list
 input bound to a math), #2764 (`list` on an extend or copy of an input), #2825 (a math attribute in
-error shows no error box), #4702 (an empty list input given as all of a function's arguments gives
-no info), #4656 (the JavaScript core gives a function an atom's or an ion's symbol, a function or an
+error shows no error box), #5423 (both cores: too few arguments is an info where what is in an
+argument can change), #4702 (an empty list input given as all of a function's arguments gives no
+info), #4656 (the JavaScript core gives a function an atom's or an ion's symbol, a function or an
 interval as a value, with no warning), #3312 (the JavaScript core: no commas between the items of a
 list of labels, groups or `<m>`s), #2857 (the JavaScript core: the error box of an input's `list`
 written with a reference takes the input's place), #2851 (the JavaScript core: `$$f()` of a function
@@ -8613,14 +8615,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#5320"
-        reason: "an entry of a list of objects or content is refused in another list"
+        reason: "an entry of a list of objects or content is refused in another list, or a property of it is"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
             - "after the load: t shows"
-            - 'unexpected error cells-no-default-prop at "<list name=\"l1\">$a[2] $a[1]</list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"l2\" extend=\"$a[2]\"/>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"l8\">$c[2] $c[1]</list>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l2[1].name"'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l8\">$c[2] $c[1]</list>"'
 ```
 
 ```yaml case
@@ -10845,13 +10846,6 @@ doenetML: <p name="p"><list type="number"><atom symbol="H"/></list></p><p name="
 expect:
     showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: "Hydrogen" }]
     diagnostics: [{ level: error, marks: '<list type="number"><atom symbol="H"/></list>' }]
-expectedFailures:
-    cells:
-        ref: "#4970"
-        reason: "an atom in a list of texts is refused"
-        fails:
-            - "after the load: q shows"
-            - 'unexpected error doenet-e0076 at "<list type=\"text\"><atom symbol=\"H\"/></list>"'
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there
