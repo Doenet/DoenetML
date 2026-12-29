@@ -975,7 +975,7 @@ function fullTurn(degrees: number): number {
 }
 
 /** How near a right angle JSXGraph draws the square, in degrees: its default
- * `orthoSensitivity`, 1, and its rounding, `Math.eps`, so 89 and 91 degrees
+ * `orthoSensitivity`, 1, and its rounding, `Mat.eps`, so 89 and 91 degrees
  * have the square too. */
 const ORTHO_SENSITIVITY = 1 + 1e-6;
 
