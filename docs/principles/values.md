@@ -1573,13 +1573,6 @@ expectedFailures:
             - 'no info at "$cc.P"'
             - 'no info at "$cc.m"'
             - 'no info at "$cc.t"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.P"'
-            - 'no info at "$cc.m"'
-            - 'no info at "$cc.t"'
 ```
 
 ```yaml case
@@ -1627,11 +1620,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$cc.P"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.P"'
 ```
 
 ```yaml case
@@ -1648,11 +1636,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$cc.V"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.V"'
 ```
@@ -1756,11 +1739,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$cc.B"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.B"'
 ```

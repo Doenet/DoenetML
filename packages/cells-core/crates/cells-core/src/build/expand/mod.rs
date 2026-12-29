@@ -1186,19 +1186,22 @@ impl<'c> Builder<'c> {
     /// of type `of` gives, no coordinates while both are missing, so it is
     /// the blank (VALUES-1.3), as a point made of it is
     /// (`Reader::may_have_no_coords`). A shape's point always has two, and
-    /// so has one of a coordinate written.
+    /// so has one of a coordinate written; but not one of a shape an index
+    /// a value decides picks (`$r[$n].l.points[1]`, `chosen`), which names
+    /// nothing while the index names none (LISTS-1.2, #4592).
     fn count_coords(
         &mut self,
         pt: CompIdx,
         [x, y]: [SlotId; 2],
         of: ComponentType,
+        chosen: bool,
         scope: ScopeId,
     ) {
         let written = |s: SlotId| match self.sources[s.index()] {
             BuiltSource::Const(v) | BuiltSource::Given(v) => !crate::program::is_missing(v),
             _ => false,
         };
-        if of.gives_its_own_points() || written(x) || written(y) {
+        if (of.gives_its_own_points() && !chosen) || written(x) || written(y) {
             return;
         }
         let Some(n) = Role::ListPoint.ty().prop_index("numDimensions") else {
@@ -2400,24 +2403,26 @@ impl<'c> Builder<'c> {
                     && matches!(prop.sel, PropSel::At(PropAt::Item(_)))
                     && self.lists_points(&target, prop) =>
             {
+                let chosen = matches!(target, Resolved::Chosen { .. });
                 let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
                 if let &[x, y] = &targets[..] {
-                    self.count_coords(idx, [x, y], prop.of, scope);
+                    self.count_coords(idx, [x, y], prop.of, chosen, scope);
                 }
             }
             // An entry of a sort of points shows as that point (#4313).
             (target, Some(prop)) if point_entry => {
+                let chosen = matches!(target, Resolved::Chosen { .. });
                 let targets = self.port_targets(target, Some(prop), plan, Some(2), scope)?;
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
                 if let &[x, y] = &targets[..] {
-                    self.count_coords(idx, [x, y], prop.of, scope);
+                    self.count_coords(idx, [x, y], prop.of, chosen, scope);
                 }
             }
             // Two cells that are a point (a circle's `center`) show as one.
@@ -2426,6 +2431,7 @@ impl<'c> Builder<'c> {
                 // (#2989); shown as a point of their first two.
                 let expected = (!prop.is_coords()).then_some(2);
                 // Or as many as a value gives: every one, and that count.
+                let chosen = matches!(target, Resolved::Chosen { .. });
                 let (targets, live) = match self.live_coords(&target, prop, plan, scope)? {
                     Some((parts, live)) => (parts, Some(live)),
                     None => (
@@ -2440,7 +2446,7 @@ impl<'c> Builder<'c> {
                 if live.is_none()
                     && let &[x, y] = &targets[..]
                 {
-                    self.count_coords(idx, [x, y], prop.of, scope);
+                    self.count_coords(idx, [x, y], prop.of, chosen, scope);
                 }
                 if let (Some(live), Some(n)) = (live, ty.prop_index("numDimensions")) {
                     let s = self.slot(idx, n);
@@ -3078,7 +3084,7 @@ impl<'c> Builder<'c> {
                 for [x, y] in items {
                     let pt = self.listed_point(comp, [x, y], inst.scope);
                     if let Some(of) = of {
-                        self.count_coords(pt, [x, y], of, inst.scope);
+                        self.count_coords(pt, [x, y], of, false, inst.scope);
                     }
                     kids.push(ChildEntry::comp(pt));
                 }

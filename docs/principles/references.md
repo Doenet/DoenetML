@@ -284,15 +284,6 @@ expectedFailures:
             - 'no info at "$cc.t"'
             - 'no info at "$cc.B"'
             - 'no info at "$cc.P"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$cc.m"'
-            - 'no info at "$cc.n"'
-            - 'no info at "$cc.t"'
-            - 'no info at "$cc.B"'
-            - 'no info at "$cc.P"'
 ```
 
 ```yaml case

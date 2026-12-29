@@ -3735,7 +3735,9 @@ mod tests {
         // only where a graph draws them (#4378).
         // `content_count_read`: a constraint whose objects a repeat a
         // reader counts makes is an info at load (#3798).
-        const PLAN_CTX_METHODS: usize = 344;
+        // `entry_element`: a sort of a list of vectors by tail reads the
+        // vector written for each entry (#5315).
+        const PLAN_CTX_METHODS: usize = 345;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

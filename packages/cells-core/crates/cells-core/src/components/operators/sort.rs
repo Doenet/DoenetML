@@ -1284,8 +1284,13 @@ fn point_key(
 ) -> Option<Port> {
     // The reference names the vector's displacement; its tail is the
     // vector's `tail`.
+    // An entry of a list of vectors written in it: that vector's.
     let tail_of = tail
-        .then(|| ctx.ref_of_elem(p?))
+        .then(|| {
+            let p = p?;
+            ctx.ref_of_elem(p)
+                .or_else(|| ctx.entry_element(p, ComponentType::Vector))
+        })
         .flatten()
         .and_then(|v| ctx.ref_prop(v, "tail"));
     let mut coord = |j: usize| match tail_of {

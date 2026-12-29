@@ -536,6 +536,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-items-may-be-none": "operator-items-may-be-none",
     "cells-iterates-cannot": "function-iterates-none",
     "cells-label-labels-nothing": "label-labels-nothing",
+    "cells-legend-label-may-be-unpaired": "legend-label-may-not-be-drawn",
     "cells-legend-label-unpaired": "legend-label-not-drawn",
     "cells-limit-reached": "cells-limit-reached",
     "cells-line-one-point": "line-through-one-point-twice",

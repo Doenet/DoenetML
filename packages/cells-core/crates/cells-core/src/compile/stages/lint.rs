@@ -1136,6 +1136,9 @@ struct Drawn<'d> {
     objects: Vec<(NodeId, u8, StyleKey)>,
     /// Every element walked, with what a reference shown there names.
     met: crate::fx::HashSet<NodeId>,
+    /// Whether a repeat a reader counts draws some of its objects, which
+    /// are not walked: as many as a reader enters (#3798).
+    reader_counted: bool,
 }
 
 /// An object's style number: written as a whole number, or None for the
@@ -1155,6 +1158,43 @@ impl Drawn<'_> {
                 .map(Some),
             _ => None,
         }
+    }
+
+    /// Whether `n` is a repeat whose count reads an input, by references
+    /// written in its count's attributes.
+    fn counted_by_reader(&self, n: NodeId) -> bool {
+        let counts: &[&str] = match self.d.str(n) {
+            "repeatForSequence" => &["from", "to", "length", "step"],
+            "repeat" => &["for"],
+            _ => return false,
+        };
+        (counts.iter()).any(|&name| {
+            (self.d.attr_peek(n, name))
+                .is_some_and(|a| self.reads_input(self.d.attr_children(a), 0))
+        })
+    }
+
+    /// Whether what is written at `nodes` reads an input, by a bounded
+    /// chain of references.
+    fn reads_input(&self, nodes: &[NodeId], depth: u32) -> bool {
+        let d = self.d;
+        depth < 8
+            && nodes.iter().any(|&n| match d.kind(n) {
+                NodeKind::Macro => {
+                    let &[name] = d.macro_path(n) else {
+                        return false;
+                    };
+                    self.names
+                        .only(d, d.strings.get(name))
+                        .is_some_and(|of| self.reads_input(&[of], depth + 1))
+                }
+                NodeKind::Element => {
+                    ComponentType::from_tag(d.str(n)).is_some_and(|ty| ty.is_input())
+                        || self.reads_input(d.children(n), depth + 1)
+                        || (d.attrs(n)).any(|a| self.reads_input(d.attr_children(a), depth + 1))
+                }
+                _ => false,
+            })
     }
 
     /// Walk `n`, drawn where the style is `around`. None where the DoenetML
@@ -1206,6 +1246,12 @@ impl Drawn<'_> {
         }
         if d.copy_kind(n).is_some() {
             return None;
+        }
+        // A repeat whose count what a reader enters decides: its objects,
+        // however many, may be none (#3798).
+        if self.counted_by_reader(n) {
+            self.reader_counted = true;
+            return Some(());
         }
         let style = self.style(n, around)?;
         self.met.insert(n);
@@ -1293,6 +1339,7 @@ fn unpaired_legend_labels(
             names,
             objects: Vec::new(),
             met: Default::default(),
+            reader_counted: false,
         };
         let Some(around) = drawn.style(graph, None) else {
             continue;
@@ -1353,6 +1400,19 @@ fn unpaired_legend_labels(
                     )
                 });
             }
+        }
+        // Labels past the objects surely drawn, where a repeat a reader
+        // counts draws others: an info at load, there for good, as each
+        // may have none to pair with (DIAGNOSTICS-2.2, #3798).
+        if drawn.reader_counted {
+            for label in others.into_iter().skip(styles.len()) {
+                found.push(Diagnostic::info(
+                    "cells-legend-label-may-be-unpaired",
+                    Some(label),
+                    "How many objects this `<label>`'s graph draws is what a reader enters: while there are too few, this `<label>` isn't drawn.".to_string(),
+                ));
+            }
+            continue;
         }
         for label in others.into_iter().skip(styles.len()) {
             found.push(unpaired(

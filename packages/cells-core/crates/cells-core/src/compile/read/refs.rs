@@ -2562,8 +2562,20 @@ impl<'a> SourceReader<'a> {
                     // Past what a collect's group always holds (#3798).
                     ([Step::Elem(x), Step::Item(Collection::Gathered, ip)], true) => (|| {
                         let at = ip.constant_value()?;
-                        let (fixed, length) = self.list_counted_by_input(rt, *x)?;
-                        (at > fixed as i64).then_some(length)
+                        if let Some((fixed, length)) = self.list_counted_by_input(rt, *x) {
+                            return (at > fixed as i64).then_some(length);
+                        }
+                        // A collect from a repeat a reader counts: as few
+                        // as none (#3798).
+                        let el = self.elem(rt, *x);
+                        if el.node == NodeId::NONE
+                            || el.extend.is_some()
+                            || self.dast.str(el.node) != "collect"
+                        {
+                            return None;
+                        }
+                        let (st, r) = self.attr_named(rt, *x, "from")?;
+                        self.length_from_input(st, r, REPEAT_COUNT_ATTRS)
                     })(
                     ),
                     _ => None,
@@ -3515,7 +3527,21 @@ impl<'a> SourceReader<'a> {
             .ok()
             .filter(|p| ar.refs[p.index()].prop.is_none() && ar.refs[p.index()].entries.is_empty())
             .and_then(|p| self.static_target(ar, t, p))
-            .is_some_and(|(rt, x)| self.elem(rt, x).component_type.tag() == "conditionalContent");
+            .is_some_and(|(rt, x)| {
+                let row = self.elem(rt, x);
+                let ty = row.component_type;
+                ty.tag() == "conditionalContent"
+                    // One object with no entries (`for="$ti"` of a text
+                    // input, `for="$A"` of a point): one item, as among
+                    // several references (REPEATS-2.1, #3825).
+                    || (matches!(row.body, Body::Plain)
+                        && ty.def().list.is_none()
+                        && ty.handle_sel().is_none()
+                        && ty.structure_kind().is_none()
+                        && ty
+                            .typing()
+                            .is_some_and(|k| k.kind == crate::components::types::TypeKind::Object))
+            });
         ar.truncate_refs(n);
         conditional.then_some(macros)
     }

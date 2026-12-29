@@ -320,12 +320,6 @@ expect:
         - { name: a, shows: "(1, 2), (2, 0), (3, 1) | (2, 0), (3, 1), (1, 2) | (2, 0), (3, 1), (1, 2) | (0, 5), (1, 2), (2, 0), (2.5, 1), (3, 1) | 2, 3, 1" }
         - { name: b, shows: "(0, 5), (1, -1), (2, 3)" }
         - { name: c, shows: "(1, -1), (0, 5), (2, 3) | (0, 5), (1, -1), (2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#5315"
-        reason: "a list of vectors is sorted by displacement"
-        fails:
-            - "after the load: c shows"
 ```
 
 ## As the document runs

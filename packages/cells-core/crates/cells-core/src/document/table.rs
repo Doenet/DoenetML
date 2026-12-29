@@ -1138,9 +1138,15 @@ impl Document {
                 let n = value(n)
                     .filter(|n| *n > 0.0)
                     .map_or(2, |n| (n as usize).min(crate::limits::MAX_POINT_DIMS));
+                // A coordinate that is a math whose value is a list (a
+                // `<convertSetToList>`) is one, in its brackets among the
+                // others, as a math's tuple shows it (#4534, #4315).
                 let entries: Vec<String> = [x, y, z, x4][..n]
                     .iter()
                     .map(|&pi| match cells.get(pi) {
+                        Some(&cell) if n > 1 && self.holds_a_list(cell) => {
+                            format!("({})", self.held_display_text(cell, &display))
+                        }
                         Some(&cell) => self.held_display_text(cell, &display),
                         None => format_number(f64::NAN),
                     })
@@ -1213,6 +1219,21 @@ impl Document {
 
     /// The text of what `cell` holds, as [`Self::held_text`], a number or
     /// an expression rounded and written by `display`.
+    /// Whether `cell` holds a math whose value is a list (`1, 2`): a math
+    /// cell's, or a number cell's that holds a math that is no number.
+    fn holds_a_list(&self, cell: CellIdx) -> bool {
+        let v = self.shown_value(cell);
+        let h = match self.value_types[cell.index()] {
+            crate::program::ValueType::Math => v,
+            crate::program::ValueType::Number => match crate::program::symbolic_handle(v) {
+                Some(h) => f64::from(h),
+                None => return false,
+            },
+            _ => return false,
+        };
+        self.math.engine.is_list(h)
+    }
+
     fn held_display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
         let v = self.shown_value(cell);
         match self.value_types[cell.index()] {

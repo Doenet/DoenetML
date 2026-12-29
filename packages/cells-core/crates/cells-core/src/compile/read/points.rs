@@ -531,7 +531,15 @@ impl<'a> SourceReader<'a> {
     ) -> bool {
         let plan = &ar.refs[p.index()];
         if let Some(rp) = plan.prop {
-            return !rp.of.gives_its_own_points();
+            // A shape's point, reached through an index a value decides
+            // (`$r[$tn].l.points[1]`), names nothing while the index names
+            // no iteration or item: the blank, as the shape itself is
+            // (LISTS-1.2, #4592).
+            let dynamic = plan.steps.iter().any(|s| match s {
+                Step::Iter(i) | Step::Item(_, i) => i.constant_value().is_none(),
+                _ => false,
+            });
+            return dynamic || !rp.of.gives_its_own_points();
         }
         if !plan.entries.is_empty() {
             return true;
