@@ -836,7 +836,10 @@ still multiples of the step. One bound written at or past the end the axis would
 other end follows it, to where a scatter's axis ends for values that are all at that bound: `yMin="6"`
 over a bar of 4 gives an axis from 6 to 7. What lies past a bound isn't drawn: a bar and a line are cut off there,
 though a bar is still measured from 0; a point past it is left out whole, and one inside it is drawn
-whole, however near the edge.
+whole, however near the edge. A value whose bar lies wholly past a bound written, or whose point does,
+isn't seen: an info at it, or at the tag it is in for text, as for a value outside a histogram's cut
+points (chart.bins). It is there at load for a value a reader can change, whatever the value is then
+(DIAGNOSTICS-2.9). A bar only cut off has none.
 
 A bound that isn't a number, or is infinite, is an error at it, read as not written (DIAGNOSTICS-2.8).
 Two bounds that are reversed or equal are an error at the chart, as neither alone is wrong, and the
@@ -896,6 +899,22 @@ expect:
     renders:
         c: { kind: chart, yRange: [5, 8], xNames: ["1", "2", "3", "4"], bars: [{ x: [1.6, 2.4], y: [5, 8] }, { x: [3.6, 4.4], y: [5, 7] }] }
         d: { kind: chart, yRange: [5, 10], bars: [{ x: [1.6, 2.4], y: [5, 9] }] }
+    diagnostics:
+        - { level: info, marks: '<chart name="c" type="bar" yMin="5" yMax="8">4 9 2 7</chart>' }
+        - { level: info, marks: '<chart name="d" type="bar" yMin="5">4 9 2</chart>' }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<chart name=\"c\" type=\"bar\" yMin=\"5\" yMax=\"8\">4 9 2 7</chart>"'
+            - 'after the load: no info at "<chart name=\"d\" type=\"bar\" yMin=\"5\">4 9 2</chart>"'
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<chart name=\"c\" type=\"bar\" yMin=\"5\" yMax=\"8\">4 9 2 7</chart>"'
+            - 'after the load: no info at "<chart name=\"d\" type=\"bar\" yMin=\"5\">4 9 2</chart>"'
 ```
 
 ```yaml case
@@ -908,6 +927,22 @@ expect:
     renders:
         s: { kind: chart, yRange: [0, 5], points: [{ at: [1, 4] }, { at: [3, 2] }], printed: [{ text: "4", at: [1, 4] }, { text: "2", at: [3, 2] }], spoken: ["1, 4", "3, 2"] }
         l: { kind: chart, points: [{ at: [1, 4] }, { at: [3, 2] }], lines: [{ through: [[1, 4], [2, 99], [3, 2]] }] }
+    diagnostics:
+        - { level: info, marks: '<series x="1 2 3">4 99 2</series>' }
+        - { level: info, marks: '<series x="1 2 3">4 99 2</series>' }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<series x=\"1 2 3\">4 99 2</series>"'
+            - 'after the load: no info at "<series x=\"1 2 3\">4 99 2</series>"'
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<series x=\"1 2 3\">4 99 2</series>"'
+            - 'after the load: no info at "<series x=\"1 2 3\">4 99 2</series>"'
 ```
 
 ```yaml case
@@ -1051,6 +1086,12 @@ expect:
         d: { kind: chart, xRange: [9, 10], points: [] }
         e: { kind: chart, xRange: [-10, -9], points: [] }
         f: { kind: chart, yRange: [5, 6], bars: [] }
+    diagnostics:
+        - { level: info, marks: '<chart name="a" type="bar" yMin="6">4</chart>' }
+        - { level: info, marks: '<chart name="b" type="bar" yMax="-3">4</chart>' }
+        - { level: info, marks: '<series x="1 2 3">4 9 2</series>' }
+        - { level: info, marks: '<series x="1 2 3">4 9 2</series>' }
+        - { level: info, marks: '<chart name="f" type="bar" yMin="5">4</chart>' }
 expectedFailures:
     js:
         ref: "#5585"
@@ -1066,6 +1107,11 @@ expectedFailures:
             - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
             - 'after the load: renders f: yRange is [0,5], expected [5,6]'
             - 'after the load: renders f: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: no info at "<chart name=\"a\" type=\"bar\" yMin=\"6\">4</chart>"'
+            - 'after the load: no info at "<chart name=\"b\" type=\"bar\" yMax=\"-3\">4</chart>"'
+            - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
+            - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
+            - 'after the load: no info at "<chart name=\"f\" type=\"bar\" yMin=\"5\">4</chart>"'
     cells:
         ref: "#5585"
         reason: "the bound is ignored"
@@ -1080,6 +1126,11 @@ expectedFailures:
             - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
             - 'after the load: renders f: yRange is [0,5], expected [5,6]'
             - 'after the load: renders f: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: no info at "<chart name=\"a\" type=\"bar\" yMin=\"6\">4</chart>"'
+            - 'after the load: no info at "<chart name=\"b\" type=\"bar\" yMax=\"-3\">4</chart>"'
+            - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
+            - 'after the load: no info at "<series x=\"1 2 3\">4 9 2</series>"'
+            - 'after the load: no info at "<chart name=\"f\" type=\"bar\" yMin=\"5\">4</chart>"'
 ```
 
 ```yaml case
@@ -1157,23 +1208,76 @@ expect:
             legend: { entries: [{ label: a }] }
             spoken: [{ series: a, marks: ["B: 9"] }, { series: b, marks: [] }]
         d: { kind: chart, legend: null }
+    diagnostics:
+        - { level: info, marks: '<series><label>a</label>4 9</series>' }
+        - { level: info, marks: '<series><label>b</label>2 1</series>' }
+        - { level: info, marks: '<series><label>a</label>4 2</series>' }
 expectedFailures:
     js:
         ref: "#5585"
-        reason: "its value is printed and said, and its series has a legend entry"
+        reason: "its value is printed and said, its series has a legend entry, and there is no info"
         fails:
             - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
             - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
             - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
             - 'after the load: renders d: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
+            - 'after the load: no info at "<series><label>a</label>4 9</series>"'
+            - 'after the load: no info at "<series><label>b</label>2 1</series>"'
+            - 'after the load: no info at "<series><label>a</label>4 2</series>"'
     cells:
         ref: "#5585"
-        reason: "its value is printed and said, and its series has a legend entry"
+        reason: "its value is printed and said, its series has a legend entry, and there is no info"
         fails:
             - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
             - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
             - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
             - 'after the load: renders d: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
+            - 'after the load: no info at "<series><label>a</label>4 9</series>"'
+            - 'after the load: no info at "<series><label>b</label>2 1</series>"'
+            - 'after the load: no info at "<series><label>a</label>4 2</series>"'
+```
+
+```yaml case
+name: a value past a bound is an info at it, one from an input at load, whatever it is, and a bar cut off has none
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <chart name="a" type="bar" yMin="5"><number>4</number><number>9</number></chart>
+    <chart name="b" type="scatter" yMax="5"><series x="1 2 3"><number>4</number><number>99</number><number>2</number></series></chart>
+    <chart name="d" type="bar" yMax="5"><number>9</number></chart>
+    <mathInput name="m" prefill="4"/><chart name="e" type="scatter" yMax="5"><series x="1 2">$m 2</series></chart>
+expect:
+    renders:
+        a: { kind: chart, bars: [{ y: [5, 9] }] }
+        b: { kind: chart, points: [{ at: [1, 4] }, { at: [3, 2] }] }
+        d: { kind: chart, bars: [{ y: [0, 5] }] }
+        e: { kind: chart, points: [{ at: [1, 4] }, { at: [2, 2] }] }
+    diagnostics:
+        - { level: info, marks: "<number>4</number>" }
+        - { level: info, marks: "<number>99</number>" }
+        - { level: info, marks: "$m" }
+steps:
+    - { do: typeMath, name: m, value: "8", expect: { renders: { e: { kind: chart, points: [{ at: [2, 2] }] } } } }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<number>4</number>"'
+            - 'after the load: no info at "<number>99</number>"'
+            - 'after the load: no info at "$m"'
+            - 'after step 1 (typeMath): no info at "<number>4</number>"'
+            - 'after step 1 (typeMath): no info at "<number>99</number>"'
+            - 'after step 1 (typeMath): no info at "$m"'
+    cells:
+        ref: "#5585"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<number>4</number>"'
+            - 'after the load: no info at "<number>99</number>"'
+            - 'after the load: no info at "$m"'
+            - 'after step 1 (typeMath): no info at "<number>4</number>"'
+            - 'after step 1 (typeMath): no info at "<number>99</number>"'
+            - 'after step 1 (typeMath): no info at "$m"'
 ```
 
 ### chart.slices: a pie draws the values of its one series as shares of a circle, clockwise from the top
@@ -1984,7 +2088,8 @@ expect:
 ### chart.printed-values: `displayValues` prints each value beside what is drawn for it
 
 **Statement.** With `displayValues`, each value is printed beside its mark, unless the mark lies
-wholly past a bound (chart.axes): above a bar, below a
+wholly past a bound (chart.axes); a bar cut off at the bound it runs to has its value at that edge, inside
+the chart: above a bar, below a
 negative one, above a point, whether or not a line chart draws its points, and at the rim of a
 pie's slice, outside it. A histogram prints the count of each bin above its bar, 0 for
 a bin with no values, and a box plot prints nothing (chart.boxes). In a stacked chart each is at the end of its own part of the bar, over
@@ -2053,11 +2158,39 @@ expect:
                 - { text: H, side: upperleft }
 ```
 
+```yaml case
+name: the value of a bar cut off at the end it runs to is printed at that edge, inside the chart
+doenetML: |
+    <chart name="a" type="bar" yMax="5" displayValues>4 9</chart>
+    <chart name="b" type="bar" yMin="-5" displayValues>-8 3</chart>
+expect:
+    renders:
+        a: { kind: chart, printed: [{ text: "4", at: [1, 4], side: top }, { text: "9", at: [2, 5], side: bottom }] }
+        b: { kind: chart, printed: [{ text: "-8", at: [1, -5], side: top }, { text: "3", at: [2, 3], side: top }] }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "it is printed where the whole bar would end"
+        fails:
+            - 'after the load: renders a: printed[2].at is [2,9], expected [2,5]'
+            - 'after the load: renders a: printed[2].side is "top", expected "bottom"'
+            - 'after the load: renders b: printed[1].at is [1,-8], expected [1,-5]'
+            - 'after the load: renders b: printed[1].side is "bottom", expected "top"'
+    cells:
+        ref: "#5585"
+        reason: "it is printed where the whole bar would end"
+        fails:
+            - 'after the load: renders a: printed[2].at is [2,9], expected [2,5]'
+            - 'after the load: renders a: printed[2].side is "top", expected "bottom"'
+            - 'after the load: renders b: printed[1].at is [1,-8], expected [1,-5]'
+            - 'after the load: renders b: printed[1].side is "bottom", expected "top"'
+```
+
 ### chart.spoken: a screen reader steps through a chart's marks, each by its name and its value
 
 **Statement.** A reader with a screen reader can step through what a chart draws: each bar, slice,
 and point over a position by the position's name and its value (`North: 41`), and each point at an
-`x` by its two numbers (`1, 4`). A bar wholly past a bound, or a point past one, isn't said. A chart that draws several series has them as a level of its own, each by
+`x` by its two numbers (`1, 4`). A bar or a box plot's box wholly past a bound, or a point past one, isn't said. A chart that draws several series has them as a level of its own, each by
 its label, or by its place, as `series 2`, when it has none or one with no text in it
 (DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
 line, its series' label or place. A box is said by its label, or its number with none, and its five-number
@@ -2131,6 +2264,24 @@ expectedFailures:
         fails:
             - 'after the load: renders b: spoken'
             - 'after the load: renders l: spoken'
+```
+
+```yaml case
+name: a box wholly past a bound isn't said
+principle: chart.boxes
+doenetML: <chart name="c" type="box" yMin="0" yMax="10">44 55 58 60 62 65 66 70 72 96</chart>
+expect: { renders: { c: { kind: chart, boxes: [], spoken: [] } } }
+expectedFailures:
+    js:
+        ref: "#5585"
+        reason: "it is said"
+        fails:
+            - 'after the load: renders c: spoken is ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"], expected []'
+    cells:
+        ref: "#5585"
+        reason: "it is said"
+        fails:
+            - 'after the load: renders c: spoken is ["1: minimum 44, first quartile 58.5, median 63.5, third quartile 69, maximum 96"], expected []'
 ```
 
 ### chart.size: a chart is as wide as a graph of its `size`, and one and a half times as wide as tall
@@ -2793,10 +2944,9 @@ expectedFailures:
 - **An axis whose ends aren't among its numbers**: not stated. The ends of a bar chart of -4 and 4 are
   -5 and 5, and its numbers are -4, -2, 0, 2 and 4, on both cores: the round step its ends are
   multiples of is 5, and the one it is numbered with 2.
-- **A box past a bound**: a screen reader still says a box plot's box that lies wholly past a bound, on
-  both cores, where it doesn't say an outlier there.
-- **The value printed for a bar cut off at a bound**: both cores print it at the end the bar would have,
-  past the edge.
+- **A bound a reader can change**: where the info for a value past it goes isn't stated.
+- **The values of a box plot, or of a histogram's bar, that lie past a bound**: whether they have an
+  info isn't stated.
 - **A pie's shares**: whether a slice prints or says its percentage is #1892.
 - **A label's math in what a screen reader says**: it is said as its LaTeX (#1899).
 - **Whether a drawing fits its picture**: the room left for the numbers, the names, the title and a
