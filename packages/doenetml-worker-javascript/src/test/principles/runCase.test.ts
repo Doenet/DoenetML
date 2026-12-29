@@ -2760,11 +2760,12 @@ describe("the save and reload round trip, on elements a reload numbers anew", ()
         children,
         data: { props },
     });
-    /** A section titled `text`, its title's element with the id `id`. */
+    /** A section titled `text`, its title's element with the id `id`, which
+     * no core sends among the section's children. */
     const section = (id: number, text: string, title: number | null = id) => ({
         children: [{ id: 0 }],
         elements: {
-            0: element("division", { title }, [{ id }]),
+            0: element("division", { title }, ["x"]),
             [id]: element("title", {}, [text]),
         },
     });

@@ -153,7 +153,8 @@ expectedFailures:
 
 **Statement.** A number in `data` is an error at `data`, as a point of a line written as a number is
 (line.point-not-a-point), and the line is blank. A point's third coordinate is dropped, with a warning
-at `data`, as a circle's is (circle.dimensions). Whether a point with a coordinate that isn't a number
+at `data`, as a circle's is (circle.dimensions). A point that isn't there, as one past the end of a
+list (`$l[3]`), makes the line blank (VALUES-2.3). Whether a point with a coordinate that isn't a number
 is left out or makes the line blank is open (#5463).
 
 ```yaml case
