@@ -1845,7 +1845,7 @@ impl<'a> Outlining<'a> {
         let d = self.dast;
         let mut kids = Vec::with_capacity(nodes.len());
         // The tags left out here, as only their owner uses them.
-        let mut misplaced: Vec<&str> = Vec::new();
+        let mut misplaced: Vec<NodeId> = Vec::new();
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Element => {
@@ -1872,9 +1872,7 @@ impl<'a> Outlining<'a> {
                             mark_read(d, n);
                             continue;
                         }
-                        if !misplaced.contains(&tag) {
-                            misplaced.push(tag);
-                        }
+                        misplaced.push(n);
                         // Never made, so nothing of it is checked as made.
                         mark_read(d, n);
                         continue;
@@ -2003,7 +2001,7 @@ impl<'a> Outlining<'a> {
             }
         }
         if !misplaced.is_empty() {
-            self.warn_misplaced(t, owner, nodes, &misplaced);
+            self.warn_misplaced(t, owner, &misplaced);
         }
         kids
     }
@@ -2230,17 +2228,11 @@ impl<'a> Outlining<'a> {
             .is_some()
     }
 
-    /// `doenet-w0107` for children `tags` that only their owner uses, left
-    /// out of `owner`'s children: marked at the nearest parent that is not
-    /// looked through (a `<group>` puts its children in its parent's), or
-    /// at the first such child at the document's root.
-    fn warn_misplaced(
-        &mut self,
-        t: TemplateId,
-        owner: Option<ElemId>,
-        nodes: &[NodeId],
-        tags: &[&str],
-    ) {
+    /// `doenet-w0107` at each of children `misplaced`, tags only their
+    /// owner uses, left out of `owner`'s children: one at each tag, naming
+    /// the nearest parent that is not looked through (a `<group>` puts its
+    /// children in its parent's) (DIAGNOSTICS-2.1, #5232).
+    fn warn_misplaced(&mut self, t: TemplateId, owner: Option<ElemId>, misplaced: &[NodeId]) {
         let d = self.dast;
         let mut at = owner;
         while let Some(p) = at {
@@ -2253,34 +2245,24 @@ impl<'a> Outlining<'a> {
             }
             at = (el.name_scope != ROOT_SCOPE).then_some(el.name_scope);
         }
-        let node = at
+        let holder = at
             .map(|p| self.outlined(t).elems[p.index()].node)
-            .filter(|&n| n != NodeId::NONE)
-            .or_else(|| {
-                nodes
-                    .iter()
-                    .copied()
-                    .find(|&n| d.kind(n) == NodeKind::Element && tags.contains(&d.str(n)))
-            });
-        let Some(node) = node else {
-            return;
-        };
-        let parent = self.author_tag(node);
-        let children = tags
-            .iter()
-            .map(|t| format!("`<{t}>`"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        self.ar.warn_with(
-            node,
-            "doenet-w0107",
-            &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
-            Vec::from([
-                ("componentType", parent.to_string()),
-                ("children", children.clone()),
-                ("rowOfTabular", "false".to_string()),
-            ]),
-        );
+            .filter(|&n| n != NodeId::NONE);
+        for &node in misplaced {
+            let tag = d.str(node);
+            let parent = holder.map_or_else(|| self.author_tag(node), |h| self.author_tag(h));
+            let children = format!("`<{tag}>`");
+            self.ar.warn_with(
+                node,
+                "doenet-w0107",
+                &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
+                Vec::from([
+                    ("componentType", parent.to_string()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+            );
+        }
     }
 }
 

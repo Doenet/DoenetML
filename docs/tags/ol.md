@@ -138,12 +138,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<p>stray</p>"'
             - 'after the load: unexpected warning doenet-w0107 at "<ol><li>a</li><p>stray</p></ol>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<p>stray</p>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<ol><li>a</li><p>stray</p></ol>"'
 ```
 
 ```yaml case

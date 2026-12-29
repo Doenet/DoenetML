@@ -968,14 +968,16 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
             ));
             continue;
         }
-        let mut stray: Vec<String> = Vec::new();
+        // Each stray tag is marked itself, once for each (#5232); loose
+        // text has no tag, so its warning is at the tag it is in.
+        let mut stray: Vec<(String, NodeId)> = Vec::new();
         let mut todo: Vec<NodeId> = d.children(n).iter().rev().copied().collect();
         while let Some(c) = todo.pop() {
-            let name = match d.kind(c) {
+            let (name, at) = match d.kind(c) {
                 NodeKind::Text
                     if matches!(tag, "ol" | "ul" | "sideBySide") && !d.str(c).trim().is_empty() =>
                 {
-                    "string".to_string()
+                    ("string".to_string(), n)
                 }
                 NodeKind::Element if LOOKED_THROUGH.contains(&d.str(c)) => {
                     todo.extend(d.children(c).iter().rev().copied());
@@ -994,54 +996,61 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                     if !is_stray {
                         continue;
                     }
-                    format!("`<{t}>`")
+                    (format!("`<{t}>`"), c)
                 }
                 _ => continue,
             };
-            if !stray.contains(&name) {
-                stray.push(name);
+            if at != n || !stray.iter().any(|(s, a)| *s == name && *a == n) {
+                stray.push((name, at));
             }
         }
-        if stray.is_empty() {
-            continue;
+        // One diagnostic at each place: the loose text's together.
+        let mut places: Vec<(NodeId, Vec<String>)> = Vec::new();
+        for (name, at) in stray {
+            match places.iter_mut().find(|(a, _)| *a == at) {
+                Some((_, names)) => names.push(name),
+                None => places.push((at, vec![name])),
+            }
         }
-        let children = stray.join(", ");
-        found.push(if in_math {
-            Diagnostic {
-                args: crate::diagnostics::texts(vec![("componentType", tag.to_string())]),
-                ..Diagnostic::warning(
-                    "cells-answer-in-math",
-                    Some(n),
-                    format!(
-                        "an `<answer>` inside `<{tag}>` is not drawn: write an input in the math, and outside it an `<answer>` that the input names with `forAnswer`"
-                    ),
-                )
-            }
-        } else if tag == "sideBySide" {
-            Diagnostic {
-                args: crate::diagnostics::texts(vec![("children", children.clone())]),
-                ..Diagnostic::warning(
-                    "cells-side-by-side-not-a-block",
-                    Some(n),
-                    format!(
-                        "a `<sideBySide>` holds blocks, each a panel, and {children} is none: put it in a `<stack>`"
-                    ),
-                )
-            }
-        } else {
-            Diagnostic {
-                args: crate::diagnostics::texts(vec![
-                    ("componentType", tag.to_string()),
-                    ("children", children.clone()),
-                    ("rowOfTabular", "false".to_string()),
-                ]),
-                ..Diagnostic::warning(
-                    "doenet-w0107",
-                    Some(n),
-                    format!("Invalid children for `<{tag}>`: Found invalid children: {children}"),
-                )
-            }
-        });
+        for (at, names) in places {
+            let children = names.join(", ");
+            found.push(if in_math {
+                Diagnostic {
+                    args: crate::diagnostics::texts(vec![("componentType", tag.to_string())]),
+                    ..Diagnostic::warning(
+                        "cells-answer-in-math",
+                        Some(at),
+                        format!(
+                            "an `<answer>` inside `<{tag}>` is not drawn: write an input in the math, and outside it an `<answer>` that the input names with `forAnswer`"
+                        ),
+                    )
+                }
+            } else if tag == "sideBySide" {
+                Diagnostic {
+                    args: crate::diagnostics::texts(vec![("children", children.clone())]),
+                    ..Diagnostic::warning(
+                        "cells-side-by-side-not-a-block",
+                        Some(at),
+                        format!(
+                            "a `<sideBySide>` holds blocks, each a panel, and {children} is none: put it in a `<stack>`"
+                        ),
+                    )
+                }
+            } else {
+                Diagnostic {
+                    args: crate::diagnostics::texts(vec![
+                        ("componentType", tag.to_string()),
+                        ("children", children.clone()),
+                        ("rowOfTabular", "false".to_string()),
+                    ]),
+                    ..Diagnostic::warning(
+                        "doenet-w0107",
+                        Some(at),
+                        format!("Invalid children for `<{tag}>`: Found invalid children: {children}"),
+                    )
+                }
+            });
+        }
     }
     found
 }
@@ -2220,12 +2229,15 @@ fn misplaced_tables_and_descriptions(
                 if o_tag == Some("tabular")
                     && d.children(n).iter().any(|&c| el(c) == Some("cell")) =>
             {
-                others.push(Diagnostic::warning(
-                    "doenet-w0266",
-                    Some(n),
-                    "The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders."
-                        .to_string(),
-                ));
+                // At each cell, the tag that isn't drawn (#5232).
+                for &c in d.children(n).iter().filter(|&&c| el(c) == Some("cell")) {
+                    others.push(Diagnostic::warning(
+                        "doenet-w0266",
+                        Some(c),
+                        "The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders."
+                            .to_string(),
+                    ));
+                }
             }
             "label"
                 if matches!(o_tag, Some("p" | "div"))
@@ -2577,10 +2589,9 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         if step && name_of(o).is_some_and(|name| referenced.contains_key(&name)) {
             return;
         }
-        // A reference is warned of where it is written.
-        let at = if d.kind(n) == NodeKind::Macro { n } else { o };
+        // The message is marked itself, as a reference to one is (#5232).
         warn(
-            at,
+            n,
             "elsewhere",
             "A <cascadeMessage> here is not drawn: it is shown only directly in a cascade or in a step of one.",
         );

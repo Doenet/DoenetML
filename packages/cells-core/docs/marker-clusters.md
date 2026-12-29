@@ -1033,6 +1033,26 @@ and a `<callAction>` whose target may lack the action or refuse it (`allowReflec
 The cases are in principles/actions.md, diagnostics.md, interaction.md, inheritance.md and
 tags/choiceInput.md and polygon.md. Related: #4101 (what the info quotes), #3770.
 
+## 22. A misplaced tag's warning is at the tag that holds it (#5232, 39 markers)
+
+**Owner:** C5.
+
+**Decided on #3250** (first group). A tag placed where no parent uses it is marked at that tag,
+one warning for each (DIAGNOSTICS-2.1). A misplaced reference is marked itself. Loose text has
+no tag, so its warning stays at the tag it is in. The core marked the holder in four places,
+each now moved to the misplaced tag:
+
+- an owned type standing free (`plan_owned`, `doenet-w0107`);
+- children only their owner uses, left out at outline (`warn_misplaced`, `doenet-w0107`);
+- lint's strays: an `<answer>` in math, a non-block in a `<sideBySide>`, a block in a `<p>`
+  or a list (`cells-answer-in-math`, `cells-side-by-side-not-a-block`, `doenet-w0107`);
+- a `<cascadeMessage>` that isn't drawn (`cells-misplaced-cascade-message`), and the cells of
+  a `<column>` in a `<tabular>` (`doenet-w0266`).
+
+The cases are in principles/diagnostics.md, copies.md, answers.md, and 17 tag pages.
+
+**Estimate:** M.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones

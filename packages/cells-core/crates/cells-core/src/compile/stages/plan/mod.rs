@@ -2004,8 +2004,9 @@ impl<'a> Planning<'a> {
     /// An element of an owned type (`flags: [owned]`): planned already by
     /// what owns it (an award by its answer), or, standing free, placed
     /// where no parent uses it. That does nothing, so it is a warning
-    /// (`doenet-w0107`) at the parent that holds it, past the groups,
-    /// repeats and choices that put it there (DIAGNOSTICS-2.1). With no
+    /// (`doenet-w0107`) at it, naming the parent that holds it past the
+    /// groups, repeats and choices that put it there (DIAGNOSTICS-2.1,
+    /// #5232). With no
     /// parent but the document, it is refused.
     fn plan_owned(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         if !self.tables[t.index()].plans[e.index()].props.is_empty() {
@@ -2087,8 +2088,10 @@ impl<'a> Planning<'a> {
             None => "only what owns it makes it".to_string(),
         };
         if !held {
+            // Marked at the tag itself, once for each (#5232).
+            let own = self.rd.own_row(t, e).node;
             self.ar.warn_with(
-                row.node,
+                if own == NodeId::NONE { row.node } else { own },
                 "doenet-w0107",
                 &format!("`<{tag}>` does nothing inside `<{parent_tag}>`: {used_by}"),
                 Vec::from([

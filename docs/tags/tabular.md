@@ -673,12 +673,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<cell>X</cell>"'
             - 'after the load: unexpected warning doenet-w0266 at "<column hAlign=\"end\"><cell>X</cell></column>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cell>X</cell>"'
-            - 'after the load: unexpected warning doenet-w0266 at "<column hAlign=\"end\"><cell>X</cell></column>"'
 ```
 
 ```yaml case

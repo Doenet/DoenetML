@@ -1679,14 +1679,6 @@ expectedFailures:
             - 'after the load: no warning at "<constrainTo>$P</constrainTo>"'
             - 'after the load: unexpected warning doenet-w0107 at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
-            - 'after the load: no warning at "<constrainTo>$P</constrainTo>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
 ```
 
 ```yaml case

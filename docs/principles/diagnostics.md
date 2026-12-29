@@ -1582,12 +1582,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<constrainToGrid/>"'
             - 'after the load: unexpected warning doenet-w0107 at "<section><constrainToGrid/></section>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<section><constrainToGrid/></section>"'
 ```
 
 ```yaml case
@@ -1599,12 +1593,6 @@ expect:
         - { level: warning, marks: <constrainToGrid/> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<section><group><constrainToGrid/></group></section>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

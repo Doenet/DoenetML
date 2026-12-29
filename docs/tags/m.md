@@ -118,18 +118,6 @@ expectedFailures:
             - 'after the load: no warning at "<answer><mathInput/><award>5</award></answer>" quoting ["<answer>","forAnswer"]'
             - 'after the load: no warning at "<answer>1</answer>" quoting ["<answer>","forAnswer"]'
             - 'after the load: no warning at "<answer>2</answer>" quoting ["<answer>","forAnswer"]'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<answer>5</answer>" quoting ["<answer>","forAnswer"]'
-            - 'after the load: no warning at "<answer><mathInput/><award>5</award></answer>" quoting ["<answer>","forAnswer"]'
-            - 'after the load: no warning at "<answer>1</answer>" quoting ["<answer>","forAnswer"]'
-            - 'after the load: no warning at "<answer>2</answer>" quoting ["<answer>","forAnswer"]'
-            - 'after the load: unexpected warning cells-answer-in-math at "<m>x = <answer>5</answer></m>"'
-            - 'after the load: unexpected warning cells-answer-in-math at "<m>y = <answer><mathInput/><award>5</award></answer></m>"'
-            - 'after the load: unexpected warning cells-answer-in-math at "<me>z = <answer>1</answer></me>"'
-            - 'after the load: unexpected warning cells-answer-in-math at "<mrow>w = <answer>2</answer></mrow>"'
 ```
 
 ```yaml case
