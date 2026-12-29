@@ -519,7 +519,18 @@ impl SourceReader<'_> {
                 // A bare reference to an object is the object.
                 None => Some(PropType::Is(ty)),
             },
-            Some(rp) => rp.sel_on(ty).and_then(|sel| ty.sel_type(sel)),
+            Some(rp) => rp.sel_on(ty).and_then(|sel| {
+                ty.sel_type(sel).or_else(|| {
+                    // A private prop that holds a text (a choice input's
+                    // `submittedValue`, which `$a.submittedResponse` of a
+                    // choice answer reads, #4487): no author names it, but
+                    // a reference reaches it as its text.
+                    let pi = ty.prop_index(&ty.sel_name(sel))?;
+                    ty.prop_defs()[pi]
+                        .text
+                        .then(|| PropType::Is(Role::TextValue.ty()))
+                })
+            }),
         };
         // A list's entries a literal `type` names (ADR 0074).
         let read = match read {

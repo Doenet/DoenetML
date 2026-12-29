@@ -43,3 +43,29 @@ fn an_extend_of_a_choice_answer_is_the_answer() {
     choose_first(&mut doc);
     assert_eq!(common::text(&doc, "p"), "1");
 }
+
+/// A choice answer, bare or by its submitted response, compared with a
+/// text or a reference to one: equal once the text's choice is submitted
+/// (#4487).
+#[test]
+fn a_choice_answer_compares_with_a_text() {
+    for answer in [
+        r#"<answer name="a"><choice credit="1"><text name="t1">red</text></choice><choice><text>blue</text></choice></answer>"#,
+        r#"<text name="t1">red</text><answer name="a"><choiceInput name="ci"><choice credit="1">red</choice><choice>blue</choice></choiceInput></answer>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{answer}<p name="p"><boolean>$a.submittedResponse = $t1</boolean> <boolean>$a = $t1</boolean> <boolean>$a = <text>red</text></boolean></p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(common::text(&doc, "p"), "false false false", "{answer}");
+        choose_first(&mut doc);
+        assert_eq!(common::text(&doc, "p"), "true true true", "{answer}");
+    }
+}
