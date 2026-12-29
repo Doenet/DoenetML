@@ -1447,7 +1447,7 @@ What the author wrote decides the level:
 | Content inside a tag that can't be read, such as `<math>@</math>`                               | warning, with a blank there        |
 | A tag without content it needs                                                                  | warning, at the tag                |
 | Something valid that is ignored or does nothing, such as a fourth vertex of a triangle          | warning, at what is ignored        |
-| A child that a later one of its kind replaces, such as the first of two titles (REFERENCES-1.7) | info, at the child replaced        |
+| A child that a later one of its kind always replaces, as the first of two titles (REFERENCES-1.7) | info, at the child replaced       |
 | What depends on what a reader does                                                              | info, at load (DIAGNOSTICS-2.9)    |
 
 An attribute value and content that can't be read differ because of what the author sees. Content

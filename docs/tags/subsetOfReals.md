@@ -119,8 +119,10 @@ expect: { showsOf: [{ name: p, shows: "(-9,-6) \\cup (-1,8) | [-9,-6] \\cup (-1,
 **Statement.** An inequality, an equation or `!=` in the variable is the set of the numbers it holds
 for, and so is a membership of the variable: `x elementof (4,5)`, `(4,5) containselement x` and their
 negations. `and` and `or` combine them. `variable` names the variable, `x` when it isn't written; one
-in another variable is a blank. A `variable` a reader enters, which may not be a symbol, has an info
-at it, at load (DIAGNOSTICS-2.9). Set notation names its own variable: `{t | t > 4}`.
+in another variable is a blank. A `variable` that isn't a symbol is an error at it, read as not
+written, and an empty one is read as not written with a warning (DIAGNOSTICS-2.8); one a reader enters,
+which may not be a symbol, has an info at it, at load (DIAGNOSTICS-2.9). Set notation names its own
+variable: `{t | t > 4}`.
 
 ```yaml case
 name: inequalities and equations

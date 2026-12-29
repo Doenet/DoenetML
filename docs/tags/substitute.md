@@ -539,8 +539,6 @@ expectedFailures:
 
 ## Open items
 
-- **What a substitute shows while the value its `match` reads isn't one symbol**: not stated. Both cores
-  show its content, with nothing replaced.
 - **A substitute with nothing in it** (`<substitute match="x" replacement="y"/>`): not stated. Both cores
   show a blank, with no diagnostic.
 - **An index after a reference to a substitute** (`$s[1]`): not stated. The JavaScript core shows what the

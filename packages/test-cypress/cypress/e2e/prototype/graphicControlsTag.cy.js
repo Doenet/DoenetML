@@ -836,7 +836,7 @@ describe(
 
         knownFailure(
             "#5282",
-            "the control can't bring a regular polygon back from radius 0",
+            "a regular polygon's radius control doesn't set it to 0",
             "regular polygon radius slider dragged to zero and back recovers shape",
             () => {
                 loadGraphTest(`
