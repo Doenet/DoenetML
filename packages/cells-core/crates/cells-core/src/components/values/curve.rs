@@ -744,6 +744,19 @@ pub(crate) fn evaluated_as(
     Ok(evaluated_named(ctx, p)?.map(|(_, _, evaluated)| evaluated))
 }
 
+/// The variables of the function `nodes` names alone, where its DoenetML
+/// writes them ([`PlanCtx::referent_variables`]).
+fn inherited_variables(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+) -> Result<Option<Vec<String>>> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    let [Token::Cell(p)] = toks[..] else {
+        return Ok(None);
+    };
+    Ok(ctx.referent_variables(p))
+}
+
 /// The function `p` names, as [`referenced_function`] and
 /// [`evaluated_as`] give it.
 pub(crate) fn evaluated_named(
@@ -1058,7 +1071,22 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         at.domainMinClosed,
         at.domainMaxClosed,
     ];
-    let written = written_variables(ctx, &attrs)?;
+    let mut written = written_variables(ctx, &attrs)?;
+    // A derivative of a function of several variables that writes none
+    // takes that function's, in their order, and is its formula's
+    // derivative in them (#2998).
+    let inherited = !is_function
+        && written.is_empty()
+        && match inherited_variables(ctx, &nodes)? {
+            Some(names) if names.len() > 1 => {
+                written = names
+                    .iter()
+                    .map(|name| Some(Variable::symbol(ctx, name)))
+                    .collect();
+                true
+            }
+            _ => false,
+        };
     // Of a function (`<function>$f</function>`, its derivative), evaluated
     // as that one is; in a variable it writes itself, by its formula.
     let of_evaluated = if written.iter().any(Option::is_some) {
@@ -1095,7 +1123,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         deriv_variables(ctx, &attrs)?
     };
-    let of_function = if is_function {
+    let of_function = if is_function || inherited {
         None
     } else {
         referenced_function(ctx, &nodes)?

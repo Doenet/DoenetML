@@ -2294,14 +2294,6 @@ steps:
       expect:
           showsOf:
               - { name: p4, shows: "2 6 1" }
-expectedFailures:
-    cells:
-        ref: "#4851"
-        reason: "the head moves with the tail"
-        fails:
-            - 'after step 2 (drag): p2 shows'
-            - 'after step 5 (drag): p3 shows'
-            - 'after step 8 (drag): p4 shows'
 ```
 
 ```yaml case

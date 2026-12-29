@@ -8597,6 +8597,69 @@ impl<'a> SourceReader<'a> {
         Some(entries.len()).filter(|&n| crate::components::values::math::holds_entries(n))
     }
 
+    /// The variables of function element `e` of template `t`, by name,
+    /// where its DoenetML writes them (#2998): a `<function>`'s or a
+    /// `<derivative>`'s literal `variables`, else, where it writes none
+    /// and holds one name alone, that function's, followed. None where a
+    /// reference, a value or nothing written decides them.
+    pub(in crate::compile) fn written_function_variables(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<String>> {
+        let (mut t, mut e) = (t, e);
+        let d = self.dast;
+        // A chain longer than this is a cycle.
+        for _ in 0..16 {
+            let el = self.elem(t, e);
+            let node = el.node;
+            // A function of a formula, which holds its variables.
+            if node == NodeId::NONE
+                || el.cloned
+                || el.component_type.prop_index("variablesExpr").is_none()
+            {
+                return None;
+            }
+            let written = |name: &str| d.attr_peek(node, name);
+            if ["extend", "copy", "copyWithState"]
+                .iter()
+                .any(|a| written(a).is_some())
+            {
+                return None;
+            }
+            if let Some(a) = written("variables").or(written("variable")) {
+                let names: Vec<String> = self
+                    .attr_text(a)?
+                    .split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                return (!names.is_empty()).then_some(names);
+            }
+            if written("numInputs").is_some() {
+                return None;
+            }
+            let mut content = d
+                .children(node)
+                .iter()
+                .copied()
+                .filter(|&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty());
+            let (Some(m), None) = (content.next(), content.next()) else {
+                return None;
+            };
+            let &[name] = d.macro_path(m) else {
+                return None;
+            };
+            if d.macro_has_index(m) || d.is_function_macro(m) {
+                return None;
+            }
+            let (hops, x) = self.lookup(t, e, name).ok()??;
+            t = self.template_up(t, hops);
+            e = x;
+        }
+        None
+    }
+
     /// Whether element `e` of template `t` is a `<math>` written as a
     /// vector of two entries in angle brackets, `⟨1,2⟩`: one expression,
     /// its entries read inside it (#4400).

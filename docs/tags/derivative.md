@@ -253,12 +253,10 @@ expect:
         - { ref: $d5.formula, value: "sin(x_1+x_2^2)" }
 expectedFailures:
     cells:
-        ref: "#2998"
-        reason: "a derivative has one variable, the first, so an evaluation with more arguments is a blank"
+        ref: "#5184"
+        reason: "a function's variables and a derivative's derivVariables, read whole, are one math, not a list"
         fails:
-            - "after the load: p shows"
             - "after the load: $d1.variables is"
-            - "after the load: $d1.numInputs is"
             - "after the load: $d2.variables is"
             - "after the load: $d3.derivVariables is"
 ```

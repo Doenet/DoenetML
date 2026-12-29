@@ -3493,6 +3493,20 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// The variables of the function reference `p` names, by name, where
+    /// its DoenetML writes them (#2998): a `<function>` or a
+    /// `<derivative>`'s literal `variables`, else, where it writes none
+    /// and holds one reference alone, that referent's, followed. None
+    /// where a reference, a value or nothing written decides them.
+    pub(crate) fn referent_variables(&self, p: RefId) -> Option<Vec<String>> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        self.p.rd.written_function_variables(rt, re)
+    }
+
     /// How the number reference `p` names shows its digits, when the
     /// element it names writes `displayDecimals` or `displayDigits` as a
     /// literal (VALUES-2.1: a whole-content reference keeps its source's

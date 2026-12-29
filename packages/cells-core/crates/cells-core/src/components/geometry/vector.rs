@@ -100,7 +100,7 @@ component! {
     // One end dragged alone holds the other where it is, as the current
     // core's `moveVector` does, so the displacement follows (#3369); a
     // write through a reference to one end keeps the displacement.
-    drag { anchors { tail: [head], head: [tail] } }
+    drag { anchors { tail: [head], head: [tail] } rule: drag_one_end }
     attributes {
         tail: Point,
         head: Point,
@@ -141,6 +141,44 @@ fn angle_brackets(ctx: &mut PlanCtx<'_, '_>) -> Wire {
             None => Wire::given(id, 0.0),
         },
     }
+}
+
+/// A drag of one end alone holds the other where it is (`vector.drag`):
+/// its anchors, which a reader's point group holds in the plane, written
+/// with it for a vector of one or three coordinates, whose end is no
+/// point of the plane (#4851).
+fn drag_one_end(
+    prop: &dyn Fn(&str) -> Option<Vec<f64>>,
+    asked: &[crate::components::Asked],
+) -> Option<Vec<crate::components::Asked>> {
+    let [one] = asked else {
+        return None;
+    };
+    let other = match (one.prop.as_str(), one.index) {
+        ("tail", None) => "head",
+        ("head", None) => "tail",
+        _ => return None,
+    };
+    // In the plane the reader's point group holds it; an end that may
+    // not be dragged alone is refused by its own flag, as written.
+    let flag = if other == "head" {
+        "tailDraggable"
+    } else {
+        "headDraggable"
+    };
+    if prop(flag).is_some_and(|v| v.first() == Some(&0.0)) {
+        return None;
+    }
+    let held =
+        prop(other).filter(|v| v.len() != 2 && !v.is_empty() && v.iter().all(|x| x.is_finite()))?;
+    Some(vec![
+        one.clone(),
+        crate::components::Asked {
+            prop: other.to_string(),
+            index: None,
+            value: held,
+        },
+    ])
 }
 
 /// Plans a vector from any two of `tail`, `head` and `displacement` (or
