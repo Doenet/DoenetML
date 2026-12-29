@@ -6143,7 +6143,8 @@ variant names) is split the same way:
   `x + 1, y` is two entries, `x y z` three, and `x y, z` two: the product `x y`, and `z`;
 - **brackets** `( [ {` and `) ] }`, and `⟨ ⟩`, keep their contents together, any closer closing
   any opener: `(1, 2], [3, 4)` is two intervals. If they don't balance, they are ignored for the
-  whole list, with a warning at the list, or an info in a list of texts, where such text is valid
+  whole list, with a warning at the list (an error where the list is an attribute, whose value then
+  can't be used, DIAGNOSTICS-2.8), or an info in a list of texts, where such text is valid
   and often meant (`a) apple, b) banana`). That is the one diagnostic: a piece the ignored brackets
   leave unparsable (`f(a` of `f(a, b`) gets none of its own, and a value they leave unusable
   (`grid="(1 2"`) gets only the attribute's error (DIAGNOSTICS-2.8), which says why
@@ -6175,6 +6176,7 @@ angle comes from a value that can change).
 | `<list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems</p>`       | shows `(1, 2), (0, 3) 2`                                    |
 | `<list name="l" type="text">a,,b</list><p>$l.numItems</p>`                | shows `a, , b 3`                                            |
 | `<list name="l">(1, 2</list><p>$l.numItems</p>`                           | shows `＿, 2 2`, with a warning at the `<list>`             |
+| `<repeat for="(1, 2" valueName="v"><p>$v</p></repeat>`                    | shows an error box; an error at `for="(1, 2"`               |
 | `<list name="l" type="text">a) apple, b) banana</list><p>$l.numItems</p>` | shows `a) apple, b) banana 2`, with an info at the `<list>` |
 | `<math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>` | shows `2 2 2, 2, 2 3`                                       |
 | `<list name="l">3 / 4</list><p>$l.numItems</p>`                           | shows `3, \frac{＿}{＿}, 4 3`, with a warning at `/`      |
@@ -6446,12 +6448,27 @@ doenetML: |
     <p><select name="s" numToSelect="2" type="text">a) b, c</select>|<repeat for="(1, 2" valueName="v" type="text">[$v]</repeat></p>
     <p><select name="t" numToSelect="2">(a b</select>|<repeat for="(1, 2" valueName="v">[$v]</repeat></p>
 expect:
-    shows: "«a», «b»|[(1], [2] «c», «d»|[＿], [2]"
+    shows: "«a», «b»|[(1], [2] «c», «d»|⟦⟧"
     diagnostics:
         - { level: info, marks: '<select name="s" numToSelect="2" type="text">a) b, c</select>', quotes: ["<select>"], code: doenet-i0058 }
         - { level: info, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
         - { level: warning, marks: '<select name="t" numToSelect="2">(a b</select>', quotes: ["<select>"], code: doenet-i0058 }
-        - { level: warning, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
+        - { level: error, marks: 'for="(1, 2"', quotes: ["<repeat>"] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the for, and the repeat is made"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"(1, 2\"" quoting ["<repeat>"]'
+            - 'after the load: unexpected warning doenet-i0058 at "for=\"(1, 2\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the for, and the repeat is made"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"(1, 2\"" quoting ["<repeat>"]'
+            - 'after the load: unexpected warning doenet-i0058 at "for=\"(1, 2\""'
 ```
 
 ```yaml case
@@ -12286,7 +12303,7 @@ expectedFailures:
 
 ```yaml case
 principle: [legend.for-object, legend.unpaired-labels]
-name: a legend's label for an entry of a list drawn only in another graph isn't drawn, with a warning at the label
+name: a legend's label for an entry of a list drawn only in another graph isn't drawn, with an error at forObject
 doenetML: |
     <graph><list name="pl" type="point">(1,2) (3,4)</list></graph>
     <graph>
@@ -12296,13 +12313,19 @@ doenetML: |
 expect:
     renders: { lg: { entries: [] } }
     diagnostics:
-        - { level: warning, marks: '<label forObject="$pl[2]">elsewhere</label>' }
+        - { level: error, marks: 'forObject="$pl[2]"' }
 expectedFailures:
     js:
-        ref: "#4707"
-        reason: "the label isn't drawn, with no warning"
+        ref: "#5234, #4707"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
+            - 'after the load: no error at "forObject=\"$pl[2]\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the label"
+        fails:
+            - 'after the load: no error at "forObject=\"$pl[2]\""'
+            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$pl[2]\">elsewhere</label>"'
 ```
 
 ```yaml case

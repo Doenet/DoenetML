@@ -433,13 +433,12 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,2) (4,5,6)\""'
 ```
 
-### line.not-a-line: an equation that isn't a line is a blank line, with a warning
+### line.not-a-line: an equation that isn't a line is a blank line, with a warning, or an error at `equation`
 
 **Statement.** An equation that isn't linear in the line's variables (`y = x^2`), or that holds
 for every point or for none (`1 = 2`), gives no line: the line is blank, not drawn, and its
-measures are blank, with a warning at the line. An equation that doesn't parse (`/2`) is a blank,
-with a warning where it is written, at the line for its content and at `equation` for the
-attribute (VALUES-1.2).
+measures are blank. So does one that doesn't parse (`/2`). Written as the line's content it is a
+warning at the line, and as `equation` an error at the attribute (DIAGNOSTICS-2.1).
 
 ```yaml case
 # Pinning: no principle decides where an equation's warning goes; both cores put it at the line.
@@ -539,6 +538,42 @@ expect:
     diagnostics:
         - { level: error, marks: $nothing1 }
         - { level: error, marks: $nothing2 }
+```
+
+```yaml case
+name: an equation attribute that isn't linear, or that holds for no point or for every point, is an error at it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <graph><line name="a" equation="y=x^2"/><line name="b" equation="1=2"/><line name="c" equation="0=0"/></graph><p>after</p>
+expect:
+    shows: "[graph: line, line, line] ⟦⟧⟦⟧⟦⟧ after"
+    diagnostics:
+        - { level: error, marks: 'equation="y=x^2"' }
+        - { level: error, marks: 'equation="1=2"' }
+        - { level: error, marks: 'equation="0=0"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the line, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "equation=\"y=x^2\""'
+            - 'after the load: no error at "equation=\"1=2\""'
+            - 'after the load: no error at "equation=\"0=0\""'
+            - 'after the load: unexpected warning doenet-w0004 at "<line name=\"a\" equation=\"y=x^2\"/>"'
+            - 'after the load: unexpected warning doenet-w0004 at "<line name=\"b\" equation=\"1=2\"/>"'
+            - 'after the load: unexpected warning doenet-w0004 at "<line name=\"c\" equation=\"0=0\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "equation=\"y=x^2\""'
+            - 'after the load: no error at "equation=\"1=2\""'
+            - 'after the load: no error at "equation=\"0=0\""'
+            - 'after the load: unexpected warning doenet-w0004 at "equation=\"y=x^2\""'
+            - 'after the load: unexpected warning doenet-w0004 at "equation=\"1=2\""'
+            - 'after the load: unexpected warning doenet-w0004 at "equation=\"0=0\""'
 ```
 
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points

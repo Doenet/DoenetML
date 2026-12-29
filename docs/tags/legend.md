@@ -224,8 +224,8 @@ expectedFailures:
 
 ### legend.unpaired-labels: a label with no style left to take isn't drawn, with a warning at it
 
-**Statement.** A label for which the graph has no style left to take (more labels than styles, a
-graph with no objects, or a `forObject` naming an object the graph doesn't draw) isn't drawn, with a
+**Statement.** A label for which the graph has no style left to take (more labels than styles, or a graph
+with no objects) isn't drawn, with a
 warning at the label (DIAGNOSTICS-2.1). When the objects come from a value that can change (a repeat
 over an input), so that the label may pair or not, it is an info instead, at load (DIAGNOSTICS-2.9),
 and the label is drawn while it pairs.
@@ -434,9 +434,8 @@ expect:
 
 **Statement.** A `<label>` in a legend with `forObject` takes the style of the object it names,
 wherever it is written in the legend; the other labels take the styles left, in order. A label
-whose `forObject` names an object the legend's graph doesn't draw (one drawn only in another
-graph) has no style to take: it isn't drawn, with a warning at the label, as
-`legend.unpaired-labels` says.
+whose `forObject` names an object the legend's graph doesn't have (one drawn only in another
+graph) has no style to take: it isn't drawn, with an error at `forObject` (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: forObject chooses the object
@@ -475,7 +474,7 @@ expect:
 
 ```yaml case
 principle: legend.unpaired-labels
-name: forObject naming an object drawn only in another graph isn't drawn, with a warning at the label
+name: forObject naming an object drawn only in another graph isn't drawn, with an error at forObject
 doenetML: |
     <graph><point name="P">(1,2)</point></graph>
     <graph>
@@ -485,13 +484,19 @@ doenetML: |
 expect:
     renders: { lg: { entries: [] } }
     diagnostics:
-        - { level: warning, marks: <label forObject="$P">elsewhere</label> }
+        - { level: error, marks: 'forObject="$P"' }
 expectedFailures:
     js:
-        ref: "#4707"
-        reason: "the label isn't drawn, with no warning"
+        ref: "#5234, #4707"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
+            - 'after the load: no error at "forObject=\"$P\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the label"
+        fails:
+            - 'after the load: no error at "forObject=\"$P\""'
+            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$P\">elsewhere</label>"'
 ```
 
 ## Placement

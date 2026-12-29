@@ -175,43 +175,53 @@ expectedFailures:
             - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
-### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
+### graph.crossed-bounds: reversed bounds draw the axis reversed, with an info, and equal ones are an error
 
-**Statement.** Bounds that cross, an `xMin` that isn't less than `xMax` (or a `yMin` that isn't less
-than `yMax`), are kept as written, and the graph is drawn with them, with a warning at the graph
-(DIAGNOSTICS-2.1). When a value that can change could make them cross, it is an info instead, at
-load (DIAGNOSTICS-2.9). A bound not written keeps its default even when a bound written crosses it:
-`xMin="20"` alone leaves `xMax` at 10.
+**Statement.** Bounds that are reversed, an `xMin` greater than `xMax` (or a `yMin` greater than
+`yMax`), are kept as written, and the axis is drawn reversed, from the larger number to the smaller,
+with an info at the graph, at load. A bound not written keeps its default, so `xMin="20"` alone,
+which leaves `xMax` at 10, is reversed too. Bounds that are equal leave no range to draw: an error at
+the graph, with an error box in its place (DIAGNOSTICS-2.1). Where a reader could make the bounds
+reversed or equal by typing or choosing a value, there is an info at the graph, at load
+(DIAGNOSTICS-2.9).
 
 ```yaml case
-name: bounds written crossed or equal are kept, with a warning at the graph
+name: reversed bounds are kept as written, with an info at the graph
 doenetML: |
     <graph name="g1" xMin="5" xMax="-5"/>
-    <graph name="g2" yMin="3" yMax="3"/>
+    <graph name="g2" yMin="3" yMax="-1"/>
 expect:
     shows: "[graph] [graph]"
     renders:
         g1: { xMin: 5, xMax: -5, yMin: -10, yMax: 10 }
-        g2: { xMin: -10, xMax: 10, yMin: 3, yMax: 3 }
+        g2: { xMin: -10, xMax: 10, yMin: 3, yMax: -1 }
     references:
         - { ref: $g1.xMin, value: 5 }
         - { ref: $g1.xMax, value: -5 }
-        - { ref: $g2.yMax, value: 3 }
+        - { ref: $g2.yMax, value: -1 }
     diagnostics:
-        - { level: warning, marks: '<graph name="g1" xMin="5" xMax="-5"/>' }
-        - { level: warning, marks: '<graph name="g2" yMin="3" yMax="3"/>' }
+        - { level: info, marks: '<graph name="g1" xMin="5" xMax="-5"/>' }
+        - { level: info, marks: '<graph name="g2" yMin="3" yMax="-1"/>' }
 expectedFailures:
     js:
         ref: "#4079"
-        reason: "no warning"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: no warning at "<graph name=\"g2\" yMin=\"3\" yMax=\"3\"/>"'
+            - 'after the load: no info at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no info at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "a warning, not an info"
+        fails:
+            - 'after the load: no info at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no info at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
 ```
 
 ```yaml case
 # Pinning: as decided on #3250, writing only xMin past xMax's default leaves xMax at its default
-# (both cores agree); the warning for the crossed bounds is what graph.crossed-bounds states.
+# (both cores agree); the info for the reversed bounds is what graph.crossed-bounds states.
 name: an xMin written past xMax's default doesn't move xMax
 doenetML: <graph name="g" xMin="20"/>
 expect:
@@ -221,13 +231,19 @@ expect:
         - { ref: $g.xMin, value: 20 }
         - { ref: $g.xMax, value: 10 }
     diagnostics:
-        - { level: warning, marks: '<graph name="g" xMin="20"/>' }
+        - { level: info, marks: '<graph name="g" xMin="20"/>' }
 expectedFailures:
     js:
         ref: "#4079"
-        reason: "no warning"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<graph name=\"g\" xMin=\"20\"/>"'
+            - 'after the load: no info at "<graph name=\"g\" xMin=\"20\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "a warning, not an info"
+        fails:
+            - 'after the load: no info at "<graph name=\"g\" xMin=\"20\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" xMin=\"20\"/>"'
 ```
 
 ```yaml case
@@ -267,6 +283,34 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+```
+
+```yaml case
+name: equal bounds are an error at the graph, an error box in its place
+doenetML: |
+    <graph name="g" yMin="3" yMax="3"/><graph xMin="1" xMax="1"/><p>after</p>
+expect:
+    shows: ⟦⟧ ⟦⟧ after
+    diagnostics:
+        - { level: error, marks: '<graph name="g" yMin="3" yMax="3"/>' }
+        - { level: error, marks: '<graph xMin="1" xMax="1"/>' }
+expectedFailures:
+    js:
+        ref: "#4079"
+        reason: "no diagnostic, and the graph is drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
+            - 'after the load: no error at "<graph xMin=\"1\" xMax=\"1\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "a warning, with no error box, and the graph is drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
+            - 'after the load: no error at "<graph xMin=\"1\" xMax=\"1\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph xMin=\"1\" xMax=\"1\"/>"'
 ```
 
 ## Navigation

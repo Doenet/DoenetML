@@ -24,7 +24,8 @@ switches how its evaluations are computed as the reference changes).
 variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)` gives
 (function.evaluate). A list in `input`, or as the one argument of `$$f(…)`, gives its items, one
 input each, and a tuple is one input (LISTS-1.7). An evaluation given more or fewer inputs than the
-function has variables is a blank, as for a list or an input (LISTS-1.7). Outside the function's
+function has variables is a blank, as for a list or an input (LISTS-1.7): written in `input`, that is
+an error at the attribute (DIAGNOSTICS-2.8), and in `$$f(…)`, which is content, a warning. Outside the function's
 domain it is a blank, and at a symbol it is the formula (function.domain). An input, a variable or a
 formula written as a reference is computed again when it changes (VALUES-1.1), and a reload shows
 what was shown before (SAVING-2.1); an input that is a blank is held as a part of a symbolic
@@ -107,27 +108,44 @@ doenetML: |
     <mathInput name="t" prefill="(2,3)"/><mathInput name="a" prefill="2"/><mathInput name="b" prefill="3"/>
     <p name="q"><evaluate function="$f" input="$t"/>|$$f($t)|<evaluate function="$f" input="($a, $b)"/>|$$f(($a, $b))|<evaluate function="$f" input="(2, 3)"/>|$$f((2, 3))|$$g((2, 1))|<evaluate function="$g" input="(2, 1)"/></p>
 expect:
-    showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿|＿|( 2, 1 )|( 2, 1 )" }]
+    showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
     diagnostics:
         - { level: info, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
         - { level: info, marks: "$$f($t)", code: doenet-w0249 }
         - { level: info, marks: '<evaluate function="$f" input="($a, $b)"/>', code: doenet-w0249 }
         - { level: info, marks: "$$f(($a, $b))", code: doenet-w0249 }
-        - { level: warning, marks: '<evaluate function="$f" input="(2, 3)"/>', code: doenet-w0249 }
+        - { level: error, marks: 'input="(2, 3)"' }
         - { level: warning, marks: "$$f((2, 3))", code: doenet-w0249 }
 steps:
     - do: typeMath
       name: t
       value: "\\langle -3,5\\rangle"
       expect:
-          showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿|＿|( 2, 1 )|( 2, 1 )" }]
+          showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
           diagnostics:
               - { level: info, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
               - { level: info, marks: "$$f($t)", code: doenet-w0249 }
               - { level: info, marks: '<evaluate function="$f" input="($a, $b)"/>', code: doenet-w0249 }
               - { level: info, marks: "$$f(($a, $b))", code: doenet-w0249 }
-              - { level: warning, marks: '<evaluate function="$f" input="(2, 3)"/>', code: doenet-w0249 }
+              - { level: error, marks: 'input="(2, 3)"' }
               - { level: warning, marks: "$$f((2, 3))", code: doenet-w0249 }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the tag, with no error box"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (typeMath): q shows"
+            - 'no error at "input=\"(2, 3)\""'
+            - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the tag, with no error box"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (typeMath): q shows"
+            - 'no error at "input=\"(2, 3)\""'
+            - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
 ```
 
 ```yaml case
@@ -147,17 +165,36 @@ steps:
 ```
 
 ```yaml case
-name: fewer or more inputs written than the variables written are a blank, with a warning
+name: fewer or more inputs written than the variables written are a blank, with an error at input, or a warning at the reference
 doenetML: |
     <setup><function name="f" variables="x y z">z sin(x+y)</function></setup>
     <p name="p"><evaluate function="$f" input="pi pi/2"/>|<m>$$f(pi, pi/2)</m>|<evaluate function="$f" input="pi pi/2 3 3"/>|<m>$$f(pi, pi/2, 3, 3)</m>|<evaluate function="$f" input="pi pi/2 3"/></p>
 expect:
-    showsOf: [{ name: p, shows: "＿|＿|＿|＿|-3" }]
+    showsOf: [{ name: p, shows: "＿⟦⟧|＿|＿⟦⟧|＿|-3" }]
     diagnostics:
-        - { level: warning, marks: '<evaluate function="$f" input="pi pi/2"/>', code: doenet-w0249 }
+        - { level: error, marks: 'input="pi pi/2"' }
         - { level: warning, marks: "$$f(pi, pi/2)", code: doenet-w0249 }
-        - { level: warning, marks: '<evaluate function="$f" input="pi pi/2 3 3"/>', code: doenet-w0249 }
+        - { level: error, marks: 'input="pi pi/2 3 3"' }
         - { level: warning, marks: "$$f(pi, pi/2, 3, 3)", code: doenet-w0249 }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the tag, with no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "input=\"pi pi/2\""'
+            - 'after the load: no error at "input=\"pi pi/2 3 3\""'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the tag, with no error box"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "input=\"pi pi/2\""'
+            - 'after the load: no error at "input=\"pi pi/2 3 3\""'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
+            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
 ```
 
 ```yaml case

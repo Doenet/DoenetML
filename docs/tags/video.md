@@ -27,3 +27,24 @@ expect:
         s: { width: 255px }
         w: { width: 255px }
 ```
+
+```yaml case
+name: a width over 100% is an error at it, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: <video name="i" source="a.mp4" width="150%"><shortDescription>s</shortDescription></video>
+expect:
+    renders: { i: { width: 850px } }
+    diagnostics: [{ level: error, marks: 'width="150%"' }]
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "read as 100%, with a warning"
+        fails:
+            - 'after the load: no error at "width=\"150%\""'
+            - 'after the load: unexpected warning doenet-w0220 at "width=\"150%\""'
+    cells:
+        ref: "#5234"
+        reason: "read as 100%, with no diagnostic"
+        fails:
+            - 'after the load: no error at "width=\"150%\""'
+```

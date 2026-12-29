@@ -28,8 +28,9 @@ neither it nor the head and the displacement together give it, and the displacem
 when neither it nor the tail and the head together give it. So `<vector/>` goes from (0, 0) to
 (1, 0), `<vector head="(2,3)"/>` from the origin, and `<vector tail="(3,4)"/>` to (4, 4). Given all
 three, the head is ignored, with a warning at `head` (DIAGNOSTICS-2.2). When what is written gives
-different numbers of coordinates (`tail="(3,4,5)"` with `head="(1,2)"`), the vector has no value,
-with a warning at the vector that names both. One part may be written from another of the
+different numbers of coordinates (`tail="(3,4,5)"` with `head="(1,2)"`), the vector has no value, with an error at the vector that names both, as attributes
+that contradict each other can't be used (DIAGNOSTICS-2.8), or a warning there where one of the two is its
+content. One part may be written from another of the
 vector's own (`head="$(v.tail)"`): it is that part, and follows it.
 
 ```yaml case
@@ -99,54 +100,71 @@ expect:
 ```
 
 ```yaml case
-name: pieces with different numbers of coordinates give no value, with a warning
+name: pieces with different numbers of coordinates give no value, with an error at the vector
 doenetML: |
     <vector name="a" head="(1,2)" tail="(3,4,5)"/>
     <vector name="b" head="(1,2)" displacement="(3,4,5)"/>
     <vector name="c" tail="(1,2)" displacement="(3,4,5)"/>
 expect:
-    shows: "＿ ＿ ＿"
+    shows: "＿ ⟦⟧ ＿ ⟦⟧ ＿ ⟦⟧"
     diagnostics:
-        - level: warning
-          marks: <vector name="a" head="(1,2)" tail="(3,4,5)"/>
-          quotes: ["`tail`", "`head`"]
-          code: doenet-w0008
-        - level: warning
-          marks: <vector name="b" head="(1,2)" displacement="(3,4,5)"/>
-          quotes: ["`displacement`", "`head`"]
-          code: doenet-w0008
-        - level: warning
-          marks: <vector name="c" tail="(1,2)" displacement="(3,4,5)"/>
-          quotes: ["`displacement`", "`tail`"]
-          code: doenet-w0008
+        - { level: error, marks: '<vector name="a" head="(1,2)" tail="(3,4,5)"/>' }
+        - { level: error, marks: '<vector name="b" head="(1,2)" displacement="(3,4,5)"/>' }
+        - { level: error, marks: '<vector name="c" tail="(1,2)" displacement="(3,4,5)"/>' }
 expectedFailures:
     js:
-        ref: "#3426"
-        reason: "with its displacement written, the vector shows the displacement"
+        ref: "#5234, #3426"
+        reason: "a warning at the vector, which shows the displacement written"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'after the load: no error at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: no error at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'after the load: no error at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: no error at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" head=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"c\" tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
 ```
 
 ```yaml case
-name: an x giving two components and a head with three give no value, and a tail that isn't coordinates gives only its own warning
+name: an x giving two components and a head with three give no value, and a tail that isn't coordinates gives only its own error
 doenetML: |
     <vector name="a" x="3" head="(5,6,7)"/>
     <vector name="b" x="3" tail="[1,2]"/>
 expect:
-    shows: "＿ ( 3, 0 )"
+    shows: "＿ ⟦⟧ ( 3, 0 ) ⟦⟧"
     diagnostics:
-        - level: warning
-          marks: <vector name="a" x="3" head="(5,6,7)"/>
-          quotes: ["`x`", "`head`", "`z`"]
-          code: doenet-w0008
-        - level: warning
-          marks: tail="[1,2]"
+        - { level: error, marks: '<vector name="a" x="3" head="(5,6,7)"/>' }
+        - { level: error, marks: 'tail="[1,2]"' }
 expectedFailures:
     js:
-        ref: "#3426"
-        reason: "with x written, the vector shows (3, 0), though the warning says it has no value"
+        ref: "#5234, #3426"
+        reason: "a warning at the vector, which shows the displacement written"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
+            - 'after the load: no error at "tail=\"[1,2]\""'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
+            - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
+            - 'after the load: no error at "tail=\"[1,2]\""'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"(5,6,7)\"/>"'
+            - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
 ```
 
 ```yaml case
@@ -177,26 +195,33 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an x, or an x and a y, beside a head or a tail of one coordinate give no value, with a warning
+name: an x, or an x and a y, beside a head or a tail of one coordinate give no value, with an error at the vector
 doenetML: |
     <vector name="a" x="3" head="5"/>|<vector name="b" x="3" y="4" tail="5"/>
 expect:
-    shows: "＿ | ＿"
+    shows: "＿⟦⟧ | ＿⟦⟧"
     diagnostics:
-        - level: warning
-          marks: <vector name="a" x="3" head="5"/>
-          quotes: ["`x`", "`head`"]
-          code: doenet-w0008
-        - level: warning
-          marks: <vector name="b" x="3" y="4" tail="5"/>
-          quotes: ["`x`", "`y`", "`tail`"]
-          code: doenet-w0008
+        - { level: error, marks: '<vector name="a" x="3" head="5"/>' }
+        - { level: error, marks: '<vector name="b" x="3" y="4" tail="5"/>' }
 expectedFailures:
     js:
-        ref: "#3426"
-        reason: "with x written, the vector shows (3, 0) and (3, 4), though the warning says it has no value"
+        ref: "#5234, #3426"
+        reason: "a warning at the vector, which shows the displacement written"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
+            - 'after the load: no error at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
+            - 'after the load: no error at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"a\" x=\"3\" head=\"5\"/>"'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"b\" x=\"3\" y=\"4\" tail=\"5\"/>"'
 ```
 
 ```yaml case
@@ -214,10 +239,27 @@ doenetML: |
     </graph>
 expect:
     diagnostics:
-        - { level: warning, marks: 'tail="[1,2]"', code: doenet-i0053 }
+        - { level: error, marks: 'tail="[1,2]"' }
         - { level: warning, marks: '<vector head="(3,4)">[1,2]</vector>', code: doenet-i0053 }
-        - { level: warning, marks: '<vector name="v2" tail="(1,2,3)" head="(3,4)"/>', code: doenet-w0008 }
+        - { level: error, marks: '<vector name="v2" tail="(1,2,3)" head="(3,4)"/>' }
         - { level: warning, marks: '<vector copy="$w" tail="(1,2,3)"/>', code: doenet-w0008 }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'after the load: no error at "tail=\"[1,2]\""'
+            - 'after the load: no error at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
+            - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'after the load: no error at "tail=\"[1,2]\""'
+            - 'after the load: no error at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
+            - 'after the load: unexpected warning doenet-i0053 at "tail=\"[1,2]\""'
+            - 'after the load: unexpected warning doenet-w0008 at "<vector name=\"v2\" tail=\"(1,2,3)\" head=\"(3,4)\"/>"'
 ```
 
 ```yaml case
@@ -331,7 +373,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a vector whose pieces have different numbers of coordinates is a warning naming them
+name: a vector whose pieces have different numbers of coordinates is an error naming them, or a warning where one is its content
 doenetML: |
     <graph>
       <vector x="3" head="(5,6)"/>
@@ -347,25 +389,62 @@ doenetML: |
 expect:
     diagnostics:
         - { level: warning, marks: '<vector head="(5,6)">7</vector>', quotes: ["`head`"], code: doenet-w0008 }
-        - { level: warning, marks: '<vector tail="(1,2)" displacement="(3,4,5)"/>', quotes: ["`displacement`", "`tail`"], code: doenet-w0008 }
-        - { level: warning, marks: '<vector head="(1,2)" tail="(3,4,5)"/>', quotes: ["`tail`", "`head`"], code: doenet-w0008 }
-        - { level: warning, marks: '<vector xs="3" head="(5,6,7)"/>', quotes: ["`xs`", "`head`"], code: doenet-w0008 }
-        - { level: warning, marks: '<vector x="3" y="4" z="5" head="(5,6)"/>', quotes: ["`x`", "`y`", "`z`", "`head`"], code: doenet-w0008 }
-        - { level: warning, marks: '<vector y="3" head="(5,6,7)"/>', quotes: ["`y`", "`head`", "`z`"], code: doenet-w0008 }
-        - { level: warning, marks: '<vector x="3" z="5" head="(5,6)"/>', quotes: ["`x`", "`z`", "`head`"], code: doenet-w0008 }
-        - { level: warning, marks: '<vector x="3" head="(5,6,7)"/>', quotes: ["`x`", "`head`", "`z`"], code: doenet-w0008 }
+        - { level: error, marks: '<vector tail="(1,2)" displacement="(3,4,5)"/>', quotes: ["`displacement`", "`tail`"] }
+        - { level: error, marks: '<vector head="(1,2)" tail="(3,4,5)"/>', quotes: ["`tail`", "`head`"] }
+        - { level: error, marks: '<vector xs="3" head="(5,6,7)"/>', quotes: ["`xs`", "`head`"] }
+        - { level: error, marks: '<vector x="3" y="4" z="5" head="(5,6)"/>', quotes: ["`x`", "`y`", "`z`", "`head`"] }
+        - { level: error, marks: '<vector y="3" head="(5,6,7)"/>', quotes: ["`y`", "`head`", "`z`"] }
+        - { level: error, marks: '<vector x="3" z="5" head="(5,6)"/>', quotes: ["`x`", "`z`", "`head`"] }
+        - { level: error, marks: '<vector x="3" head="(5,6,7)"/>', quotes: ["`x`", "`head`", "`z`"] }
 steps:
     - do: reload
       expect:
           diagnostics:
               - { level: warning, marks: '<vector head="(5,6)">7</vector>', quotes: ["`head`"], code: doenet-w0008 }
-              - { level: warning, marks: '<vector tail="(1,2)" displacement="(3,4,5)"/>', quotes: ["`displacement`", "`tail`"], code: doenet-w0008 }
-              - { level: warning, marks: '<vector head="(1,2)" tail="(3,4,5)"/>', quotes: ["`tail`", "`head`"], code: doenet-w0008 }
-              - { level: warning, marks: '<vector xs="3" head="(5,6,7)"/>', quotes: ["`xs`", "`head`"], code: doenet-w0008 }
-              - { level: warning, marks: '<vector x="3" y="4" z="5" head="(5,6)"/>', quotes: ["`x`", "`y`", "`z`", "`head`"], code: doenet-w0008 }
-              - { level: warning, marks: '<vector y="3" head="(5,6,7)"/>', quotes: ["`y`", "`head`", "`z`"], code: doenet-w0008 }
-              - { level: warning, marks: '<vector x="3" z="5" head="(5,6)"/>', quotes: ["`x`", "`z`", "`head`"], code: doenet-w0008 }
-              - { level: warning, marks: '<vector x="3" head="(5,6,7)"/>', quotes: ["`x`", "`head`", "`z`"], code: doenet-w0008 }
+              - { level: error, marks: '<vector tail="(1,2)" displacement="(3,4,5)"/>', quotes: ["`displacement`", "`tail`"] }
+              - { level: error, marks: '<vector head="(1,2)" tail="(3,4,5)"/>', quotes: ["`tail`", "`head`"] }
+              - { level: error, marks: '<vector xs="3" head="(5,6,7)"/>', quotes: ["`xs`", "`head`"] }
+              - { level: error, marks: '<vector x="3" y="4" z="5" head="(5,6)"/>', quotes: ["`x`", "`y`", "`z`", "`head`"] }
+              - { level: error, marks: '<vector y="3" head="(5,6,7)"/>', quotes: ["`y`", "`head`", "`z`"] }
+              - { level: error, marks: '<vector x="3" z="5" head="(5,6)"/>', quotes: ["`x`", "`z`", "`head`"] }
+              - { level: error, marks: '<vector x="3" head="(5,6,7)"/>', quotes: ["`x`", "`head`", "`z`"] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'no error at "<vector tail=\"(1,2)\" displacement=\"(3,4,5)\"/>" quoting ["`displacement`","`tail`"]'
+            - 'no error at "<vector head=\"(1,2)\" tail=\"(3,4,5)\"/>" quoting ["`tail`","`head`"]'
+            - 'no error at "<vector xs=\"3\" head=\"(5,6,7)\"/>" quoting ["`xs`","`head`"]'
+            - 'no error at "<vector x=\"3\" y=\"4\" z=\"5\" head=\"(5,6)\"/>" quoting ["`x`","`y`","`z`","`head`"]'
+            - 'no error at "<vector y=\"3\" head=\"(5,6,7)\"/>" quoting ["`y`","`head`","`z`"]'
+            - 'no error at "<vector x=\"3\" z=\"5\" head=\"(5,6)\"/>" quoting ["`x`","`z`","`head`"]'
+            - 'no error at "<vector x=\"3\" head=\"(5,6,7)\"/>" quoting ["`x`","`head`","`z`"]'
+            - 'unexpected warning doenet-w0008 at "<vector tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector xs=\"3\" head=\"(5,6,7)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" y=\"4\" z=\"5\" head=\"(5,6)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector y=\"3\" head=\"(5,6,7)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" z=\"5\" head=\"(5,6)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" head=\"(5,6,7)\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'no error at "<vector tail=\"(1,2)\" displacement=\"(3,4,5)\"/>" quoting ["`displacement`","`tail`"]'
+            - 'no error at "<vector head=\"(1,2)\" tail=\"(3,4,5)\"/>" quoting ["`tail`","`head`"]'
+            - 'no error at "<vector xs=\"3\" head=\"(5,6,7)\"/>" quoting ["`xs`","`head`"]'
+            - 'no error at "<vector x=\"3\" y=\"4\" z=\"5\" head=\"(5,6)\"/>" quoting ["`x`","`y`","`z`","`head`"]'
+            - 'no error at "<vector y=\"3\" head=\"(5,6,7)\"/>" quoting ["`y`","`head`","`z`"]'
+            - 'no error at "<vector x=\"3\" z=\"5\" head=\"(5,6)\"/>" quoting ["`x`","`z`","`head`"]'
+            - 'no error at "<vector x=\"3\" head=\"(5,6,7)\"/>" quoting ["`x`","`head`","`z`"]'
+            - 'unexpected warning doenet-w0008 at "<vector tail=\"(1,2)\" displacement=\"(3,4,5)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector head=\"(1,2)\" tail=\"(3,4,5)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector xs=\"3\" head=\"(5,6,7)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" y=\"4\" z=\"5\" head=\"(5,6)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector y=\"3\" head=\"(5,6,7)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" z=\"5\" head=\"(5,6)\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector x=\"3\" head=\"(5,6,7)\"/>"'
 ```
 
 ### vector.displacement: its displacement is one value, written as its content or in its attributes

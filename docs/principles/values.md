@@ -2521,10 +2521,7 @@ expect:
         - { ref: $c1.numDimensions, value: 1 }
         - { ref: $d1.numDimensions, value: 1 }
     diagnostics:
-        - level: warning
-          marks: <vector name="xh" x="3" head="5"/>
-          quotes: ["`x`", "`head`"]
-          code: doenet-w0008
+        - { level: error, marks: '<vector name="xh" x="3" head="5"/>' }
 steps:
     - do: drag
       name: vx
@@ -2533,10 +2530,20 @@ steps:
           showsOf:
               - { name: p, shows: "(4,6) (0,3) (0,0,3) 7 3" }
           diagnostics:
-              - level: warning
-                marks: <vector name="xh" x="3" head="5"/>
-                quotes: ["`x`", "`head`"]
-                code: doenet-w0008
+              - { level: error, marks: '<vector name="xh" x="3" head="5"/>' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
 ```
 
 ```yaml case
