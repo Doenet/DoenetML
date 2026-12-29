@@ -1325,18 +1325,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0078 at "type=\"bad\""'
             - 'unexpected warning doenet-w0078 at "type=\"banana\""'
             - 'unexpected info doenet-i0051 at "<answer name=\"b\" type=\"bad\"><shortDescription>bad type</shortDescription>x</answer>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 4 (submit): shows"
-            - 'no error at "type=\"bogus\""'
-            - 'no error at "type=\"bad\""'
-            - 'no error at "type=\"banana\""'
-            - 'unexpected warning doenet-w0078 at "type=\"bogus\""'
-            - 'unexpected warning doenet-w0078 at "type=\"bad\""'
-            - 'unexpected warning doenet-w0078 at "type=\"banana\""'
 ```
 
 ```yaml case

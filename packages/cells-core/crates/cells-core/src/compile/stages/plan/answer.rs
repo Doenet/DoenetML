@@ -228,6 +228,15 @@ impl<'a> Planning<'a> {
         for (code, message, args) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar
                 .warn_at_attr_with(el, "type", code, &message, args.into_iter().collect());
+            // A type that names no type is an error at it, and the input or
+            // content decides (DIAGNOSTICS-2.8, #5234).
+            if code == "doenet-w0078"
+                && let Some(w) = (self.ar.warnings.iter_mut())
+                    .rev()
+                    .find(|w| w.code == code && w.node == Some(el))
+            {
+                w.kind = crate::diagnostics::Kind::Error;
+            }
         }
         let credited = self.rd.num_awards_credited(el)?;
         let text_child = self.rd.answer_text_child(t, e, el);

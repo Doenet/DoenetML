@@ -2514,7 +2514,7 @@ impl<'a> Planning<'a> {
         };
         let row = self.rd.referent_row(rt, re);
         let ty = row.component_type;
-        if ty.is_input() || ty.plays(Role::Refused) {
+        if crate::components::containers::label::takes_a_label_for(ty) || ty.plays(Role::Refused) {
             return;
         }
         if ty.def().machinery == Some(crate::components::Machinery::Answer) {
