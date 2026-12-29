@@ -1733,6 +1733,55 @@ describe("a solution that needs the host's permission", () => {
     });
 });
 
+// A renderer action the document can't take is a refused request, sent with
+// the action's response for the renderer to tell at the element (step D).
+describe("a renderer action the document can't take", () => {
+    it("is refused at its element, or at no element when there is none", async () => {
+        const worker = await start(`<p name="p">hello</p>`);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const p = (root.elements as any[]).find((e) => e?.name === "p");
+
+        const unknown = worker._cells.dispatch(
+            {
+                component: "p",
+                actionName: "flyAway",
+                componentIdx: p.data.id,
+                args: {},
+            },
+            () => true,
+        );
+        expect(unknown.response.refusedRequests).toEqual([
+            {
+                component: p.data.id,
+                code: "cells-action-unknown",
+                message: expect.stringContaining("flyAway"),
+                reason: "notAllowedNow",
+            },
+        ]);
+        expect(unknown.response.payload).toEqual({});
+
+        // An id the tree doesn't have: the renderer has no element to tell
+        // it after, so the prototype's note for it is never drawn.
+        const missing = worker._cells.dispatch(
+            {
+                component: "p",
+                actionName: "flyAway",
+                componentIdx: 99999,
+                args: {},
+            },
+            () => true,
+        );
+        expect(missing.response.refusedRequests).toEqual([
+            expect.objectContaining({
+                code: "cells-action-no-element",
+                reason: "notAllowedNow",
+            }),
+        ]);
+        expect(root.elements[99999]).toBeUndefined();
+    });
+});
+
 // A change whose rebuild asks past the size budget is refused (#3042): the
 // call's update says so in its `refusedRequests`, once, at the input, and
 // nothing of it enters the tree or the diagnostics (step D: no message

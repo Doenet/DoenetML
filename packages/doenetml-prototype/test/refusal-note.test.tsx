@@ -106,6 +106,30 @@ describe("a refused request", () => {
         expect(container.querySelector(".doenet-refusal-note")).toBeNull();
     });
 
+    it("shows nothing for a refusal at no drawn element", async () => {
+        const store = storeWithParagraph();
+        store.instance.worker = {
+            dispatchAction: vi.fn(async () => ({
+                payload: {},
+                refusedRequests: [
+                    {
+                        component: 99999,
+                        code: "cells-action-no-element",
+                        message: "no element 99999 takes the action flyAway",
+                        reason: "notAllowedNow",
+                    },
+                ],
+            })),
+            diagnostics: vi.fn(async () => []),
+        } as any;
+        const container = draw(store);
+        await act(async () => {
+            await store.dispatch(coreThunks.dispatchAction(action));
+        });
+        expect(container.querySelector(".doenet-refusal-note")).toBeNull();
+        expect(container.textContent).toBe("hello");
+    });
+
     it("shows nothing when the action refused nothing", async () => {
         const store = storeWithParagraph();
         store.instance.worker = {

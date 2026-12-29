@@ -339,11 +339,12 @@ they make property requests. Their arguments are not listed: each
 resolver reads its own (many through a shared wrapper such as `draggable`),
 and no declaration names them that a generator could read without guessing.
 They become typed with the step that replaces them, since a property
-request's value is the property's own type. An action not in this table, or for an id
-the document does not have, should be refused where the renderer can see
-it. Today the cells document drops it with a console warning
-(`doenetml-core/src/cells/document.ts`, `action`), which a reader never
-sees. Under ADR 0120's step 9 it becomes a refused request.
+request's value is the property's own type. An action not in this table is refused: a
+`notAllowedNow` refused request with the code `cells-action-unknown`, told
+at its element. One for an id the document does not have (a rebuild
+removed the element) is refused the same way with
+`cells-action-no-element`. With no element to tell it after, the
+prototype shows nothing for it.
 
 <!-- BEGIN GENERATED: renderer-actions -->
 
