@@ -124,3 +124,52 @@ fn a_setting_a_reader_can_clear_is_an_info_at_load() {
         assert_eq!(infos_at(src), want, "{src}");
     }
 }
+
+/// A number an input's `bindValueTo` names is what a reader sets: a count
+/// read from it is an info at load, as one read from the input is
+/// (attributes.md, DIAGNOSTICS-2.9, #5180).
+#[test]
+fn a_count_from_a_number_an_input_sets_is_an_info_at_load() {
+    assert_eq!(
+        infos_at(
+            r#"<number name="n">2</number><mathInput name="mi" bindValueTo="$n"/><setup><function name="f">2x</function><functionIterates name="it" function="$f" initialValue="1" numIterates="$n"/></setup><p>$it.iterates</p>"#
+        ),
+        ["numIterates"]
+    );
+    // A number no input sets is no reader's.
+    assert_eq!(
+        infos_at(
+            r#"<number name="n">2</number><setup><function name="f">2x</function><functionIterates name="it" function="$f" initialValue="1" numIterates="$n"/></setup><p>$it.iterates</p>"#
+        ),
+        [""; 0]
+    );
+}
+
+/// An index found by an `<indexOf>` among values, or of a target, a
+/// reader enters may be 0, which names nothing: an info at load at the
+/// reference; one among values written is none (DIAGNOSTICS-2.9, #5180).
+#[test]
+fn an_index_an_index_of_finds_among_what_a_reader_enters_is_an_info_at_load() {
+    let codes = |src: &str| -> Vec<&'static str> {
+        let doc = load(src).unwrap();
+        doc.diagnostics()
+            .iter()
+            .map(|d| d.code)
+            .filter(|c| !c.starts_with("doenet-a"))
+            .collect()
+    };
+    for src in [
+        r#"<mathInput name="a" prefill="1"/><mathInput name="b" prefill="2"/><list name="l">5 6 7</list><indexOf name="i" target="2">$a $b</indexOf><p name="p">$l[$i]</p>"#,
+        r#"<mathInput name="a" prefill="2"/><list name="l">5 6 7</list><indexOf name="i" target="$a">1 2 3</indexOf><p name="p">$l[$i]</p>"#,
+    ] {
+        assert_eq!(codes(src), ["doenet-i0054"], "{src}");
+        let doc = load(src).unwrap();
+        assert_eq!(common::text(&doc, "p"), "6", "{src}");
+    }
+    assert_eq!(
+        codes(
+            r#"<list name="l">5 6 7</list><indexOf name="i" target="2">1 2 3</indexOf><p name="p">$l[$i]</p>"#
+        ),
+        [""; 0]
+    );
+}

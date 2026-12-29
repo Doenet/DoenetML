@@ -3117,6 +3117,11 @@ impl<'a> SourceReader<'a> {
                     {
                         continue;
                     }
+                    // A value an input's `bindValueTo` names whole is what a
+                    // reader sets through the input (ATTRIBUTES, DIAGNOSTICS-2.9).
+                    if !values_only && d.macro_path(n).len() == 1 && self.bound_by_input(el) {
+                        return true;
+                    }
                     if el.node == NodeId::NONE || seen.contains(&at) {
                         continue;
                     }
@@ -3144,6 +3149,41 @@ impl<'a> SourceReader<'a> {
             }
         }
         false
+    }
+
+    /// Whether element `el`, a value, is what some input's `bindValueTo`
+    /// names whole (`<mathInput bindValueTo="$n"/>`): a reader sets it.
+    fn bound_by_input(&self, el: &Elem) -> bool {
+        let d = self.dast;
+        if el.node == NodeId::NONE
+            || !matches!(
+                d.str(el.node),
+                "number" | "integer" | "math" | "text" | "boolean"
+            )
+        {
+            return false;
+        }
+        let names = self.settled.bound_by_input.get_or_init(|| {
+            let mut names = crate::fx::HashSet::default();
+            for n in NodeId::below(d.len()) {
+                if d.kind(n) != NodeKind::Element
+                    || !crate::components::ComponentType::from_tag(d.str(n))
+                        .is_some_and(|ty| ty.is_input())
+                {
+                    continue;
+                }
+                if let Some(a) = d.attr_peek(n, "bindValueTo")
+                    && let [m] = d.attr_children(a)
+                    && d.kind(*m) == NodeKind::Macro
+                    && let [name] = d.macro_path(*m)
+                    && !d.macro_has_index(*m)
+                {
+                    names.insert(*name);
+                }
+            }
+            names
+        });
+        names.contains(&el.name)
     }
 
     /// Whether input element `el` gives only finite numbers, as its
@@ -3372,6 +3412,13 @@ impl<'a> SourceReader<'a> {
             return true;
         }
         let d = self.dast;
+        // An `<indexOf>` among what a reader can change may find nothing,
+        // 0, which names nothing as an index (DIAGNOSTICS-2.9, #5180).
+        if el.component_type.tag() == "indexOf" && el.node != NodeId::NONE {
+            let target = d.attr_peek(el.node, "target").map(|a| d.attr_children(a));
+            return self.reads_an_input(t, el.name_scope, d.children(el.node))
+                || target.is_some_and(|nodes| self.reads_an_input(t, el.name_scope, nodes));
+        }
         if depth >= 8
             || !matches!(el.component_type.tag(), "math" | "number" | "integer")
             || el.node == NodeId::NONE

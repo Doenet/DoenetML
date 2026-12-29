@@ -211,6 +211,9 @@ spec! {
         doenet r#"<number name="n">2</number><sequence name="l" length="$n"/>
                   <math name="r">($l, x)</math>
                   <mathInput name="ri" bindValueTo="$r"><label>r</label></mathInput><mathInput name="ni" bindValueTo="$n"><label>n</label></mathInput>"#;
+        // The length is a number an input sets, which a reader may leave
+        // no value it takes: an info at load (DIAGNOSTICS-2.9, #5180).
+        diagnostics["cells-parameter-may-empty"]
         expect { "r.expr" = "(1, 2, x)" }
         request { "ri.expr" = "(1,2,y)" }
         request { "ni.value" = 3 }

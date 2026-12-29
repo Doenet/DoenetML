@@ -266,6 +266,11 @@ pub(in crate::compile) struct Settled {
     /// once per element (DIAGNOSTICS-2.9). A cache.
     pub(in crate::compile) input_reads:
         std::cell::RefCell<HashMap<(TemplateId, ElemId, bool), bool>>,
+    /// The names an input's `bindValueTo` names whole (`bindValueTo="$n"`):
+    /// what they name a reader sets through the input (DIAGNOSTICS-2.9).
+    /// Found the first time it is asked. A cache.
+    pub(in crate::compile) bound_by_input:
+        std::cell::OnceCell<crate::fx::HashSet<crate::dast::StrId>>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
     /// answer's `response` for that input, which it stands for.
     pub(in crate::compile) submitted: HashMap<WhenRef, ElemId>,

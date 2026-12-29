@@ -576,7 +576,6 @@ expectedFailures:
         ref: "#5412, #5180"
         reason: "the list keeps its first count; no info at load where a reader could cause it"
         fails:
-            - 'no info at "numIterates=\"$n\""'
             - 'no info at "numSides=\"$n\""'
             - 'no info at "numVertices=\"$n\""'
             - 'no info at "numRows=\"$n\""'
