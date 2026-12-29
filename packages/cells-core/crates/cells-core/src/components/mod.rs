@@ -3591,7 +3591,9 @@ mod tests {
         // its items only where the list says no type (#4717, #4719).
         // `referent_variables`: a derivative of a function of several
         // variables that writes none takes that function's (#2998).
-        const PLAN_CTX_METHODS: usize = 315;
+        // `extend_attr_written`: a copy of a math's value with content of
+        // its own keeps the math's simplify (COPIES-1.6).
+        const PLAN_CTX_METHODS: usize = 316;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

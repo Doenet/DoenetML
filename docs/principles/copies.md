@@ -3544,13 +3544,6 @@ doenetML: |
 expect:
     showsOf: [{ name: T.p, shows: "2 x|2 y" }, { name: U.p, shows: "2 x|2 y" }]
     references: [{ ref: $T.c.simplify, value: full }, { ref: $U.c.simplify, value: full }]
-expectedFailures:
-    cells:
-        ref: "#4554"
-        reason: "a copy of a math's value takes no content written in it, so the second copy shows the first's math"
-        fails:
-            - 'after the load: T.p shows'
-            - 'after the load: U.p shows'
 ```
 
 ```yaml case

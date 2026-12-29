@@ -203,3 +203,18 @@ fn a_math_s_simplify_from_a_reference_reads_back_as_it() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "full");
 }
+
+/// A copy of a math's value with content of its own simplifies it as the
+/// math does, its simplify a literal or a reference read where the math
+/// is (COPIES-1.6).
+#[test]
+fn a_copy_of_a_math_s_value_with_content_keeps_the_math_s_simplify() {
+    for simplify in [r#"simplify="full""#, r#"simplify="$A.s""#] {
+        let doc = load(&format!(
+            r#"<section name="A"><setup><text name="s">full</text></setup><math name="m" {simplify}>x+x</math></section>
+<section name="T"><setup><text name="s">none</text></setup><p name="p"><math copy="$A.m.value"/>|<math copy="$A.m.value">y+y</math></p></section>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "T.p"), "2 x|2 y", "{simplify}");
+    }
+}

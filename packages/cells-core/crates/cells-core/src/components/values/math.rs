@@ -766,7 +766,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     let mut wiring = planned_math(ctx, ty, coords, &attrs, post)?;
     // A `simplify` that is a reference: the expression as written,
     // simplified as the text it names says as the document runs.
-    if let Some(OrRef::Ref(p)) = attrs.simplify {
+    // A copy of a math's value with content of its own and no simplify
+    // written: its content simplified as the math's is, its simplify's
+    // referent kept (COPIES-1.6).
+    let copied_level = if attrs.simplify.is_none()
+        && attrs.children.as_ref().is_some_and(|c| !c.is_empty())
+        && ctx.extended_value().is_some_and(|(_, _, of)| of == ty)
+        && ctx.extend_attr_written("simplify")
+    {
+        // Written as a literal there, read here; else what it names.
+        match ctx.extend_attr_text("simplify") {
+            Some(text) => Some(Source::Leaf(Leaf::GivenText(Some(ctx.intern(&text))))),
+            None => ctx.extend_prop("simplify").map(Source::reference),
+        }
+    } else {
+        None
+    };
+    let level_of = match (&attrs.simplify, copied_level) {
+        (Some(OrRef::Ref(p)), _) => Some(Err(*p)),
+        (_, Some(level)) => Some(Ok(level)),
+        _ => None,
+    };
+    if let Some(level_of) = level_of {
         let at = Props::PORTS;
         // Saved and shared as what the children give, as a simplified
         // math's text is (#4325).
@@ -776,7 +797,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
             }
             made => wiring.hidden(made),
         };
-        let level = crate::components::values::text::text_of(ctx, &mut wiring, p);
+        let level = match level_of {
+            Err(p) => crate::components::values::text::text_of(ctx, &mut wiring, p),
+            Ok(level) => level,
+        };
         let level = wiring.hidden(level);
         // Read back as the text it names.
         wiring.replace(at.simplify, Source::own(level));

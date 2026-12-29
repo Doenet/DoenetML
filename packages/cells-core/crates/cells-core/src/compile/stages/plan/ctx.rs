@@ -7020,6 +7020,13 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// Whether the element's `extend` referent writes attribute `name`,
+    /// as a literal or with a reference.
+    pub(crate) fn extend_attr_written(&self, name: &str) -> bool {
+        self.extend_node()
+            .is_some_and(|node| self.p.rd.dast.attr_peek(node, name).is_some())
+    }
+
     /// The tag of an input written in a `<{child}>` of the element's
     /// `extend` referent, as written (`<choice><textInput/></choice>`):
     /// what a dropdown extend can't show as text (REFERENCES-1.11).
