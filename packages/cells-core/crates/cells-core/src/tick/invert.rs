@@ -436,6 +436,22 @@ impl RequestEngine<'_> {
     /// one shift cannot move together) is dropped whole: whichever write
     /// came later would land it elsewhere than asked (ADR 0006).
     fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request, top: bool) {
+        // A point dragged alone whose coordinate is no number now, a
+        // symbol (`(a, 2)`) or a blank, stays where it is, its other
+        // coordinate too: a drag never leaves a value that isn't a number
+        // (INTERACTION-1.4, #4775). A dimension it lacks (a vector of one
+        // coordinate's y) is no such coordinate. Several points: below.
+        if let [p] = pts[..]
+            && top
+            && !at_rest(self.cells, &p)
+            && p.cells.iter().any(|c| {
+                (self.cells.get(c.index()))
+                    .is_some_and(|&x| crate::program::symbolic_handle(x).is_some())
+            })
+        {
+            self.inversion.dropped.push(origin);
+            return;
+        }
         if let Some(whole) = self.regular_whole(&pts) {
             pts = whole;
         }

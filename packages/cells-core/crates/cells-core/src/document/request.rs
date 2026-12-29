@@ -85,7 +85,7 @@ impl Document {
 
     /// Whether `p` asks for the center of a circle that is a symbol, no
     /// number: the whole circle, which then stays where it was
-    /// (INTERACTION-1.4, #4062). A point alone takes the number.
+    /// (INTERACTION-1.4, #4062), as a point alone does (#4775).
     fn is_symbol_center(&self, p: &PointRequest) -> bool {
         let symbol = |c: CellIdx| {
             (self.cells.get(c.index()))
