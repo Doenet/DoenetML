@@ -904,8 +904,9 @@ fn a_conditional_whose_cases_hold_different_numbers_of_values_is_those_of_the_ca
         // How many inputs an evaluation gets is what a reader decides: an
         // info at load, nothing more (DIAGNOSTICS-2.9, #5180).
         assert!(
-            doc.diagnostics().iter().all(|d| d.code == "doenet-w0249"
-                && d.kind == cells_core::DiagnosticKind::Info),
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code == "doenet-w0249" && d.kind == cells_core::DiagnosticKind::Info),
             "{:?}",
             doc.diagnostics()
         );
