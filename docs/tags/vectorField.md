@@ -44,7 +44,7 @@ expect:
 
 **Statement.** The settings of its lattice are a slope field's (slopeField.lattice). A `dx` or a `dy` that
 a reader could make 0, not a number, or clear has an info at it, at load, and is read as not written while
-it is, so its marks are 1 apart (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+it is, so its arrows are 1 apart (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a dx and a dy a reader clears are read as not written, with an info at each, at load

@@ -2676,21 +2676,23 @@ name: a vector whose attributes give every component uses no blank content; its 
 doenetML: |
     <mathInput name="mi"/><setup><list name="l">$mi 2</list></setup><graph name="g"><vector name="A" x="3" y="4">$l[1]</vector><vector name="B" x="3">$l[1]</vector><vector name="C" x="3" z="5">$l[1]</vector><vector name="D" x="3" y="4" z="5">$l[1]</vector><vector name="E" displacement="$l[1]" x="3" y="4"/><vector name="F" displacement="(3,4)">$l[1]</vector><vector name="G" xs="3 4">$l[1]</vector><vector name="H" head="(1,2)" tail="(3,4)">$l[1]</vector></graph>
     <p name="p">$A|$E|$F|$G</p><p name="q">$B|$H</p><p name="r">$C|$D</p>
-expect: { diagnostics: [{ level: warning, marks: '<vector name="F" displacement="(3,4)">$l[1]</vector>' }, { level: warning, marks: '<vector name="G" xs="3 4">$l[1]</vector>' }, { level: info, marks: '<vector name="A" x="3" y="4">$l[1]</vector>' }, { level: info, marks: '<vector name="D" x="3" y="4" z="5">$l[1]</vector>' }, { level: warning, marks: 'head="(1,2)"' }, { level: info, marks: '<vector name="B" x="3">$l[1]</vector>' }, { level: info, marks: '<vector name="C" x="3" z="5">$l[1]</vector>' }, { level: info, marks: '<vector name="H" head="(1,2)" tail="(3,4)">$l[1]</vector>' }], showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)" }, { name: q, shows: "＿|＿" }, { name: r, shows: "＿|(3,4,5)" }] }
+expect: { diagnostics: [{ level: warning, marks: '<vector name="F" displacement="(3,4)">$l[1]</vector>' }, { level: warning, marks: '<vector name="G" xs="3 4">$l[1]</vector>' }, { level: info, marks: '<vector name="A" x="3" y="4">$l[1]</vector>' }, { level: info, marks: '<vector name="D" x="3" y="4" z="5">$l[1]</vector>' }, { level: info, marks: 'displacement="$l[1]"' }, { level: warning, marks: 'head="(1,2)"' }, { level: info, marks: '<vector name="B" x="3">$l[1]</vector>' }, { level: info, marks: '<vector name="C" x="3" z="5">$l[1]</vector>' }, { level: info, marks: '<vector name="H" head="(1,2)" tail="(3,4)">$l[1]</vector>' }], showsOf: [{ name: p, shows: "(3,4)|(3,4)|(3,4)|(3,4)" }, { name: q, shows: "＿|＿" }, { name: r, shows: "＿|(3,4,5)" }] }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a vector beside a blank it uses has only the components written"
+        ref: "#3210, #4071"
+        reason: "a vector beside a blank it uses has only the components written, and no info at a displacement that x and y override"
         fails:
+            - 'no info at "displacement=\"$l[1]\""'
             - "after the load: q shows"
             - "after the load: r shows"
     cells:
-        ref: "#5180"
+        ref: "#5180, #4071"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<vector name=\"B\" x=\"3\">$l[1]</vector>"'
             - 'no info at "<vector name=\"C\" x=\"3\" z=\"5\">$l[1]</vector>"'
             - 'no info at "<vector name=\"H\" head=\"(1,2)\" tail=\"(3,4)\">$l[1]</vector>"'
+            - 'no info at "displacement=\"$l[1]\""'
 ```
 
 ```yaml case

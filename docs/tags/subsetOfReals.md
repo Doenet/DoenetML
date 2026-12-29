@@ -241,6 +241,18 @@ doenetML: |
 expect:
     shows: |-
         (4,5) | [4,\infty) | (-\infty,6) \cup (6,\infty) | \{ 5 \} | ＿ | \varnothing
+    diagnostics: [{ level: warning, marks: '<subsetOfReals>{q | x &gt; 4}</subsetOfReals>' }]
+expectedFailures:
+    js:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals>{q | x &gt; 4}</subsetOfReals>"'
+    cells:
+        ref: "#5543"
+        reason: "no warning at content that isn't a subset"
+        fails:
+            - 'after the load: no warning at "<subsetOfReals>{q | x &gt; 4}</subsetOfReals>"'
 ```
 
 ```yaml case
