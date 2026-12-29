@@ -301,15 +301,6 @@ expectedFailures:
         reason: "the flat document shows the missing <point> as (0, 0)"
         fails:
             - "after the load: p2 shows"
-    cells:
-        ref: "#3694, #3731"
-        reason: "a repeat among the choices is refused, and a math choice input's value is a text"
-        fails:
-            - "after the load: p2 shows"
-            - 'after the load: no info at "<point extend=\"$maths\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"texts\"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"maths\"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
 ```
 
 ```yaml case

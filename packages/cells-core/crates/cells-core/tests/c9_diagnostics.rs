@@ -177,3 +177,20 @@ fn a_point_from_a_list_entry_or_submitted_responses_is_an_info_while_missing() {
     assert_eq!(codes, ["doenet-i0053", "doenet-i0061"]);
     assert_eq!(common::text(&doc, "p"), "＿|＿");
 }
+
+/// A repeat over an empty list among a choice input's choices gives none,
+/// and the input is of the list's type: a point from one of maths is
+/// missing with an info, one from one of texts an error (#3694).
+#[test]
+fn a_repeat_over_an_empty_list_gives_no_choices_of_its_type() {
+    let doc = load(r#"<setup><list name="tl" type="text"/><list name="ml" type="math"/></setup><choiceInput name="texts"><repeat for="$tl" valueName="v"><choice>$v</choice></repeat></choiceInput><choiceInput name="maths"><repeat for="$ml" valueName="v"><choice>$v</choice></repeat></choiceInput><p name="p2"><point extend="$maths"/></p><p name="p1"><point extend="$texts"/></p><p name="q">$texts.numChoices $maths.numChoices</p>"#).unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["doenet-i0061", "doenet-e0065"]);
+    assert_eq!(common::text(&doc, "p2"), "＿");
+    assert_eq!(common::text(&doc, "q"), "0 0");
+}

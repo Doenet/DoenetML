@@ -20,6 +20,10 @@ pub(crate) struct ChoiceCopies {
     first: NodeId,
     /// The document's node each was written from.
     of: Vec<NodeId>,
+    /// Each repeat over no values, which wrote no choices, and the element
+    /// it was among: its choices still tell their input's type (TYPES-2.1,
+    /// #3694).
+    emptied: Vec<(NodeId, NodeId)>,
 }
 
 impl ChoiceCopies {
@@ -60,6 +64,7 @@ enum Value {
 
 /// A `<repeat>` whose choices can be written out.
 pub(super) struct Unrolled {
+    node: NodeId,
     choices: Vec<NodeId>,
     value_name: Option<StrId>,
     index_name: Option<StrId>,
@@ -87,6 +92,15 @@ impl Dast {
         self.choice_copies()
             .and_then(|c| c.original(n))
             .unwrap_or(n)
+    }
+
+    /// The repeats over no values that were among `n`'s children, which
+    /// wrote nothing in their place.
+    pub(crate) fn emptied_repeats(&self, n: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        (self.choice_copies().into_iter())
+            .flat_map(|c| &c.emptied)
+            .filter(move |&&(at, _)| at == n)
+            .map(|&(_, r)| r)
     }
 
     /// Whether some choice input holds a repeat to write out.
@@ -214,11 +228,13 @@ impl Dast {
                 _ => return None,
             }
         }
+        // One over no values gives no choices, as written (#3694).
         let count = values.len() * choices.len();
-        if count == 0 || count > MOST {
+        if choices.is_empty() || count > MOST {
             return None;
         }
         let unrolled = Unrolled {
+            node: n,
             choices,
             value_name,
             index_name,
@@ -352,7 +368,7 @@ impl Dast {
             }
             _ => return None,
         };
-        (1..=MOST).contains(&count).then_some(1..=count)
+        (count <= MOST).then_some(1..=count)
     }
 
     /// The numbers of a `<repeatForSequence>` whose parameters are written
@@ -531,6 +547,7 @@ impl Dast {
                 for kid in kids {
                     match kid {
                         Kid::Same(k) => written.push(*k),
+                        Kid::Repeat(r) if r.values.is_empty() => w.emptied.push((*n, r.node)),
                         Kid::Repeat(r) => w.unrolled(r, &mut written),
                     }
                 }
@@ -557,19 +574,20 @@ impl Dast {
         }
         let source = self.clone();
         // Those written before, by an earlier call, are the first of them.
-        let (first, of) = match source.choice_copies() {
-            Some(c) => (c.first, c.of.clone()),
-            None => (NodeId::from_index(self.len()), Vec::new()),
+        let (first, of, emptied) = match source.choice_copies() {
+            Some(c) => (c.first, c.of.clone(), c.emptied.clone()),
+            None => (NodeId::from_index(self.len()), Vec::new(), Vec::new()),
         };
         let mut w = Copier {
             d: &source,
             b: DastWriter::resume(std::mem::take(self)),
             of,
+            emptied,
         };
         write(&mut w);
-        let of = w.of;
+        let (of, emptied) = (w.of, w.emptied);
         *self = w.b.dast;
-        self.rare_mut().choice_copies = Some(Box::new(ChoiceCopies { first, of }));
+        self.rare_mut().choice_copies = Some(Box::new(ChoiceCopies { first, of, emptied }));
     }
 }
 
@@ -579,6 +597,8 @@ pub(super) struct Copier<'a> {
     pub(super) b: DastWriter,
     /// The node each one written is of.
     of: Vec<NodeId>,
+    /// [`ChoiceCopies::emptied`].
+    emptied: Vec<(NodeId, NodeId)>,
 }
 
 impl Copier<'_> {

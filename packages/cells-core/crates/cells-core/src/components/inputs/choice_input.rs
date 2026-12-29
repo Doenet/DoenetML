@@ -197,13 +197,27 @@ const DEEPEST: usize = 8;
 
 /// Whether every choice in `node` holds one math; `any` where it has one.
 fn choices_are_maths(d: &Dast, node: NodeId, any: &mut bool, depth: usize) -> bool {
-    d.children(node).iter().all(|&c| {
-        // Those of a `<conditionalContent>` too, shown or not (TYPES-1.1).
-        if let Some(cases) = d.choice_cases(c) {
-            return (cases.iter().flat_map(|k| &k.choices)).all(|&c| one_choice(d, c, any, depth));
-        }
-        one_choice(d, c, any, depth)
-    })
+    // A repeat over no values, which wrote none, by the choices it holds
+    // (#3694): one holding its value alone is of the value's type.
+    let emptied = (d.emptied_repeats(node)).all(|r| {
+        d.children(r).iter().all(|&c| match (d.kind(c), d.str(c)) {
+            (NodeKind::Element, "_repeatSetup") => true,
+            (NodeKind::Element, "choice") if holds_its_value(d, r, c) => {
+                *any |= repeat_gives_math(d, r, depth);
+                repeat_gives_math(d, r, depth)
+            }
+            _ => one_choice(d, c, any, depth),
+        })
+    });
+    emptied
+        && d.children(node).iter().all(|&c| {
+            // Those of a `<conditionalContent>` too, shown or not (TYPES-1.1).
+            if let Some(cases) = d.choice_cases(c) {
+                return (cases.iter().flat_map(|k| &k.choices))
+                    .all(|&c| one_choice(d, c, any, depth));
+            }
+            one_choice(d, c, any, depth)
+        })
 }
 
 /// [`choices_are_maths`] of one child.
@@ -295,16 +309,45 @@ fn holds_one(d: &Dast, x: NodeId, depth: usize) -> bool {
     }
 }
 
+/// Whether choice `c` of repeat `r` holds the repeat's value alone.
+fn holds_its_value(d: &Dast, r: NodeId, c: NodeId) -> bool {
+    let &[m] = d.children(c) else {
+        return false;
+    };
+    d.kind(m) == NodeKind::Macro
+        && !d.macro_has_index(m)
+        && matches!(d.macro_path(m), &[name] if written(d, r, "valueName") == Some(d.strings.get(name).trim()))
+}
+
+/// Whether the values of repeat `r` are maths or numbers.
+fn repeat_gives_math(d: &Dast, r: NodeId, depth: usize) -> bool {
+    let sequence = d.str(r) == "repeatForSequence";
+    match written(d, r, "type") {
+        Some(ty) => matches!(ty, "math" | "number"),
+        None if sequence => d.attr_peek(r, "type").is_none(),
+        None => d.attr_peek(r, "for").is_some_and(|a| {
+            matches!(d.attr_children(a), &[m] if d.kind(m) == NodeKind::Macro
+            && !d.macro_has_index(m)
+            && depth < DEEPEST
+            && (d.macro_path(m).last()).is_some_and(|&id| {
+                let mut lists = NodeId::below(d.len()).filter(|&l| {
+                    d.kind(l) == NodeKind::Element
+                        && written(d, l, "name") == Some(d.strings.get(id).trim())
+                }).peekable();
+                lists.peek().is_some() && lists.all(|l| lists_maths(d, l))
+            }))
+        }),
+    }
+}
+
 /// Whether `name` is what a repeat calls the value of an iteration, a math or
 /// a number, or the iteration's place; every one that calls something so.
 fn names_iteration_math(d: &Dast, name: &str, depth: usize) -> bool {
     let mut any = false;
     let all = NodeId::below(d.len()).all(|x| {
-        let sequence = match (d.kind(x), d.str(x)) {
-            (NodeKind::Element, "repeat") => false,
-            (NodeKind::Element, "repeatForSequence") => true,
-            _ => return true,
-        };
+        if d.kind(x) != NodeKind::Element || !matches!(d.str(x), "repeat" | "repeatForSequence") {
+            return true;
+        }
         let calls = |attr: &str| written(d, x, attr).is_some_and(|n| n == name);
         if calls("indexName") {
             any = true;
@@ -314,22 +357,7 @@ fn names_iteration_math(d: &Dast, name: &str, depth: usize) -> bool {
             return true;
         }
         any = true;
-        match written(d, x, "type") {
-            Some(ty) => matches!(ty, "math" | "number"),
-            None if sequence => d.attr_peek(x, "type").is_none(),
-            None => d.attr_peek(x, "for").is_some_and(|a| {
-                matches!(d.attr_children(a), &[m] if d.kind(m) == NodeKind::Macro
-                && !d.macro_has_index(m)
-                && depth < DEEPEST
-                && (d.macro_path(m).last()).is_some_and(|&id| {
-                    let mut lists = NodeId::below(d.len()).filter(|&l| {
-                        d.kind(l) == NodeKind::Element
-                            && written(d, l, "name") == Some(d.strings.get(id).trim())
-                    }).peekable();
-                    lists.peek().is_some() && lists.all(|l| lists_maths(d, l))
-                }))
-            }),
-        }
+        repeat_gives_math(d, x, depth)
     });
     any && all
 }
@@ -1367,6 +1395,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // around it ignored, and one naming none is refused (#3695).
     let selected_value = if let Some(maths) = &shown_maths {
         math_at(&mut wiring, at.selectedIndex, maths)
+    } else if of_maths && n == 0 {
+        // No choices (a repeat over an empty list, #3694): a math, the
+        // blank, which a point reads as one.
+        Source::Leaf(Leaf::GivenMath(None))
     } else if of_maths {
         Source::constant(crate::program::MISSING)
     } else if places_written && !shown_ports.is_empty() {
