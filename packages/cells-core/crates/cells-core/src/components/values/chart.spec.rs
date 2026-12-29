@@ -40,7 +40,7 @@ spec! {
         doenet r#"<chart name="c" categories="A B C"><number>4</number><number>9</number><number>2</number></chart>
                   <chart name="d" type="donut"><number>4</number></chart>
                   <text name="t">[$d.type]</text>"#;
-        diagnostics["cells-missing-attribute", "cells-bad-keyword", "doenet-w0146"]
+        diagnostics["cells-missing-attribute", "cells-bad-keyword"]
         expect { "d.values" = 4, "d.numValues" = 1, "t.value" = "[＿]" }
     }
 
@@ -67,7 +67,7 @@ spec! {
                   <chart type="bar" name="e" decorative><series><label>x</label></series></chart>
                   <chart type="bar" name="f" decorative>4 5</chart>
                   <text name="t">$a.showLegend $b.showLegend $c.showLegend $d.showLegend $e.showLegend $f.showLegend</text>"#;
-        diagnostics ["cells-bad-keyword", "doenet-w0146"]
+        diagnostics ["cells-bad-keyword"]
         expect { "t.value" = "true false false false false false" }
     }
 

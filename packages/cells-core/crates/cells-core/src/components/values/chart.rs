@@ -11,16 +11,16 @@ use crate::components::ComponentType;
 use crate::components::OrRef;
 use crate::components::containers::media::{MEDIUM, layout_following};
 use crate::components::define::*;
+use crate::dast::NodeId;
 use crate::error::{Error, Result};
 use crate::program::{OpSpec, SymKind, VecOp};
 
 component! {
     /// `<chart type="bar">4 9 2</chart>`: a chart of the values `4`, `9`
     /// and `2`. Its `type` is one of `bar`, `line`, `scatter`, `pie`,
-    /// `box` and `histogram`; without one, or with any other, it has none
-    /// and says so (`doenet-w0146`), as the current core draws
-    /// nothing. Its values are `values` (`value1`, ...), `numValues` how
-    /// many, and `numSeries` the one series they make, or how many
+    /// `box` and `histogram`; with any other it has none, an error at
+    /// `type` (one written empty, a warning there), and draws nothing. Its values are `values` (`value1`, ...), and `numSeries`
+    /// the one series they make, or how many
     /// `<series>` children it has, each a series of its own.
     tags: ["chart"],
     flags: [copyable],
@@ -196,9 +196,6 @@ const MAX_REPEATED_SERIES: usize = 64;
 /// The current core's warning for values written beside `<series>`.
 const VALUES_OUTSIDE_SERIES: &str = "doenet-w0147";
 
-/// The warning for a chart with no type it knows.
-const NO_TYPE: &str = "doenet-w0146";
-
 /// Its values from its children ([`plan_list`]); its type, lower-cased
 /// and trimmed, when it is one of [`TYPES`], else none with a warning.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -287,10 +284,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         values
     } else {
         if !values.is_empty() {
-            ctx.warn(
-                VALUES_OUTSIDE_SERIES,
-                "A chart with `<series>` children draws only the values inside them, so values written beside a series were not drawn. Move them into a series of their own.",
-            );
+            const MESSAGE: &str = "A chart with `<series>` children draws only the values inside them, so values written beside a series were not drawn. Move them into a series of their own.";
+            // At the first one written as a tag or a reference (chart.md,
+            // #5250), else at the chart.
+            let first = values.iter().find_map(|piece| match piece {
+                ListPiece::Element(p) | ListPiece::Reference(p) => {
+                    ctx.piece_written(*p).map(|w| w.0)
+                }
+                _ => None,
+            });
+            match first {
+                Some(node) => {
+                    ctx.warn_at_attribute_of(node, None, VALUES_OUTSIDE_SERIES, MESSAGE, &[])
+                }
+                None => {
+                    ctx.warn(VALUES_OUTSIDE_SERIES, MESSAGE);
+                }
+            }
         }
         series
     };
@@ -370,26 +380,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         // None written: an attribute it can't work without, an error at it,
         // boxing it (DIAGNOSTICS-2.1, #5235).
-        (None, None) if ctx.written_attr_text("type").is_none() => {
+        (None, None) if ctx.written_attr_text("type").is_none() && !ctx.attr_emptied("type") => {
             return Err(Error::MissingAttribute {
                 tag: "chart".into(),
                 attr: "type".into(),
                 why: format!("nothing says how to draw its values ({})", TYPES.join(", ")),
             });
         }
-        (None, None) => {
-            ctx.warn(
-                NO_TYPE,
-                &format!(
-                    "<chart> names no type ({}): nothing is drawn",
-                    TYPES.join(", ")
-                ),
-            );
-            (
-                Wire::from(Source::Leaf(Leaf::missing_text())),
-                wiring.hidden(Source::constant(0.0)),
-            )
-        }
+        // One written that names no chart is the error at the attribute,
+        // and one written empty the warning there, the one diagnostic
+        // (DIAGNOSTICS-2.8, chart.md, #5250).
+        (None, None) => (
+            Wire::from(Source::Leaf(Leaf::missing_text())),
+            wiring.hidden(Source::constant(0.0)),
+        ),
     };
     let show_legend = show_legend(ctx, &mut wiring, &label_holders, has_type)?;
     prefigure_warnings(ctx, written.as_deref());
@@ -653,13 +657,16 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>) {
         .is_some_and(|t| !t.trim().is_empty());
     match r#type {
         Some("pie") => {
-            if ctx.last_child_written("xLabel").is_some()
-                || ctx.last_child_written("yLabel").is_some()
-            {
-                ctx.warn(
-                    "doenet-w0153",
-                    "A pie chart has no axes, so an `<xLabel>` or `<yLabel>` was not drawn. Put the text in a `<title>` instead, or in prose beside the chart.",
-                );
+            // At the label that isn't drawn (chart.md, #5250).
+            for tag in ["xLabel", "yLabel"] {
+                if let Some(label) = ctx.last_child_written(tag) {
+                    ctx.warn_at_child(
+                        &label,
+                        "doenet-w0153",
+                        |_| "A pie chart has no axes, so an `<xLabel>` or `<yLabel>` was not drawn. Put the text in a `<title>` instead, or in prose beside the chart.".into(),
+                        &[],
+                    );
+                }
             }
         }
         Some("box") if categories => {
@@ -734,16 +741,39 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>) {
 /// a reference gives are the run's (ADR 0013).
 fn prefigure_value_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>, pieces: &[ListPiece]) {
     let Some(r#type) = r#type else { return };
-    let mut texts = Vec::new();
+    // Each value's text, and the tag it is written as, if any: a `<math>`
+    // or a `<number>` of text alone (chart.md, #5250). A title or a label
+    // a reference puts among them is no value.
+    let mut texts: Vec<(String, Option<NodeId>)> = Vec::new();
     for piece in pieces {
-        let ListPiece::Text(text) = piece else { return };
-        texts.extend(text.split(',').map(str::trim).filter(|t| !t.is_empty()));
+        match piece {
+            ListPiece::Text(text) => texts.extend(
+                (text.split(',').map(str::trim))
+                    .filter(|t| !t.is_empty())
+                    .map(|t| (t.to_string(), None)),
+            ),
+            ListPiece::Element(p) | ListPiece::Reference(p) => {
+                let ty = ctx.reference_type(*p).ok().flatten();
+                if ty.is_some_and(|ty| CHART_TEXTS.contains(&ty)) {
+                    continue;
+                }
+                let tag = matches!(piece, ListPiece::Element(_))
+                    && matches!(ty, Some(ComponentType::Math | ComponentType::Number));
+                match ctx.piece_written(*p) {
+                    Some((node, Some(text))) if tag => {
+                        texts.push((text.trim().to_string(), Some(node)))
+                    }
+                    _ => return,
+                }
+            }
+            ListPiece::Math(_) => return,
+        }
     }
     let mut engine = crate::sym::Engine::new();
     // Each value as a number, none for one that is no finite number.
     let values: Vec<Option<f64>> = texts
         .iter()
-        .map(|t| {
+        .map(|(t, _)| {
             t.parse::<f64>()
                 .ok()
                 .or_else(|| engine.parse(t).ok().map(|h| engine.evaluate(h, None)))
@@ -751,6 +781,9 @@ fn prefigure_value_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>, pie
         })
         .collect();
     let undrawn = values.iter().any(Option::is_none);
+    // At the first tag that isn't a number, else at the chart.
+    let undrawn_at = (values.iter().zip(&texts))
+        .find_map(|(v, (_, node))| v.is_none().then_some(*node).flatten());
     let not_drawn: Option<(&'static str, &str)> = match r#type {
         "bar" => Some((
             "doenet-w0144",
@@ -775,7 +808,12 @@ fn prefigure_value_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>, pie
         _ => None,
     };
     if undrawn && let Some((code, message)) = not_drawn {
-        ctx.warn(code, message);
+        match undrawn_at {
+            Some(node) => ctx.warn_at_attribute_of(node, None, code, message, &[]),
+            None => {
+                ctx.warn(code, message);
+            }
+        }
     }
     if r#type == "pie" {
         let finite: Vec<f64> = values.iter().flatten().copied().collect();

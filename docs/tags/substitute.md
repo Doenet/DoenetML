@@ -488,13 +488,6 @@ expectedFailures:
             - 'no error at "type=\"BANANA\""'
             - 'unexpected warning doenet-i0048 at "<substitute type=\"\" match=\"x\" replacement=\"y\">x+z</substitute>"'
             - 'unexpected warning doenet-i0048 at "<substitute type=\"BANANA\" match=\"x\" replacement=\"y\"><text>x+1</text></substitute>"'
-    cells:
-        ref: "#5376"
-        reason: "an error at the empty type"
-        fails:
-            - "after the load: shows"
-            - 'no warning at "type=\"\""'
-            - 'unexpected error cells-bad-keyword at "type=\"\""'
 ```
 
 ### substitute.missing: with no `match` or no `replacement`, it is an error

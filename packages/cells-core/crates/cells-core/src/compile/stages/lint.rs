@@ -2355,6 +2355,7 @@ fn misplaced_tables_and_descriptions(
         "table",
         "tabular",
         "spreadsheet",
+        "chart",
         "shortDescription",
         "label",
     ];
@@ -2462,7 +2463,9 @@ fn misplaced_tables_and_descriptions(
         // Where it is.
         let at_top = o.is_none() || o_tag == Some("document");
         match t {
-            "table" | "tabular" | "spreadsheet" if o_tag == Some("p") => {
+            // A block of its own, drawn in a `<p>` with a warning at it
+            // (chart.diagnostics, #5250).
+            "table" | "tabular" | "spreadsheet" | "chart" if o_tag == Some("p") => {
                 invalid(n, o.unwrap_or(n), &[format!("`<{t}>`")]);
             }
             // At the tag itself at the top level (#4036). One made from

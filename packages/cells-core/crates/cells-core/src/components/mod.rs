@@ -2941,6 +2941,17 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool 
     {
         return true;
     }
+    // One of a list of keywords, written empty: read as not written, with
+    // a warning at it, not an error for a keyword it isn't (`<chart
+    // type="">`, DIAGNOSTICS-2.8, #5250).
+    if quoted
+        && ty.def().attributes.iter().any(|a| {
+            a.name.eq_ignore_ascii_case(attr)
+                && matches!(a.kind, AttrKind::Choice(_) | AttrKind::ChoiceOrRef(_))
+        })
+    {
+        return true;
+    }
     // How a number shows, on any type (ADR 0058): `displayDigits=""` is
     // read as not written (DIAGNOSTICS-2.8, #5105).
     if let Some(name) = PRESENTATION_ATTRS
@@ -3766,7 +3777,11 @@ mod tests {
         // decides is an info at its reference (#5180).
         // `added_part`: what an `_addedChildren` is, a target's or one gate
         // of its iteration, with its log's base (#5416).
-        const PLAN_CTX_METHODS: usize = 353;
+        // `piece_written`: a chart's value beside its series, or one that
+        // isn't a number, is a warning at it (#5250).
+        // `attr_emptied`: a chart's `type` written empty is the one
+        // warning at it (#5250).
+        const PLAN_CTX_METHODS: usize = 356;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

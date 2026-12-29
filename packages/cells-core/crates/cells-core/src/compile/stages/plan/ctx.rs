@@ -7887,6 +7887,44 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether the element writes an element of tag `tag` among its own
     /// children.
+    /// The node reference `p` was written at, or for an element child the
+    /// plan names, that child as written: where a diagnostic about a
+    /// value of the element goes (a chart's value, #5250). With it, the
+    /// child's text when it holds text alone and writes no `hide`.
+    pub(crate) fn piece_written(&self, p: RefId) -> Option<(NodeId, Option<String>)> {
+        let node = self.p.ar.refs[p.index()].node;
+        if node != NodeId::NONE {
+            return Some((node, None));
+        }
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let node = rd.referent_row(rt, re).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let d = rd.dast;
+        let text = (d.attr_peek(node, "hide").is_none())
+            .then(|| {
+                d.children(node)
+                    .iter()
+                    .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+                    .collect::<Option<String>>()
+            })
+            .flatten();
+        Some((node, text))
+    }
+
+    /// Whether the element writes attribute `name` empty, which loading
+    /// took out, read as not written with a warning at it
+    /// (DIAGNOSTICS-2.8): `<chart type="">` (#5250).
+    pub(crate) fn attr_emptied(&self, name: &str) -> bool {
+        let node = self.node();
+        let d = self.p.rd.dast;
+        node != NodeId::NONE
+            && (d.emptied().iter())
+                .any(|&(n, a)| n == node && d.attr_name(a).eq_ignore_ascii_case(name))
+    }
+
     /// The node the element's `extend` names, as written.
     fn extend_node(&self) -> Option<NodeId> {
         let p = self.elem().extend?;
