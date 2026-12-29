@@ -31,9 +31,13 @@
     cursor: not-allowed;
 }
 
-/* Hide the browser's default radio button */
+/*
+ * Hide the browser's default radio button. It sits beside the drawn marker, not
+ * under it, so that it can still be clicked itself.
+ */
 .doenet-viewer .radio-container > input.choiceinput-control[type="radio"] {
     position: absolute;
+    inset-inline-start: 24px;
     opacity: 0;
     cursor: pointer;
     height: 1px;
@@ -161,11 +165,12 @@
     cursor: not-allowed;
 }
 
-/* Hide the browser's default checkbox */
+/* Hide the browser's default checkbox, beside the marker as above */
 .doenet-viewer
     .checkbox-container
     > input.choiceinput-control[type="checkbox"] {
     position: absolute;
+    inset-inline-start: 24px;
     opacity: 0;
     cursor: pointer;
     height: 1px;
