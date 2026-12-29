@@ -30,8 +30,9 @@ it nor the tail and the head together give it. So `<vector/>` goes from (0, 0) t
 the head is ignored, with a warning at `head` (DIAGNOSTICS-2.2). When what is written gives
 different numbers of coordinates (`tail="(3,4,5)"` with `head="(1,2)"`), the vector has no value,
 with an error at the vector that names both, as attributes that contradict each other can't be used
-(DIAGNOSTICS-2.8), or a warning there where one of the two is its content. One part may be written
-from another of the vector's own (`head="$(v.tail)"`): it is that part, and follows it.
+(DIAGNOSTICS-2.8), or a warning there where one of the two is its content. A part read from what a
+reader enters has an info at its attribute, at load (DIAGNOSTICS-2.9). One part may be written from
+another of the vector's own (`head="$(v.tail)"`): it is that part, and follows it.
 
 ```yaml case
 name: nothing written is from the origin to (1,0)
@@ -2850,6 +2851,9 @@ expect:
     references:
         - { ref: $v.x, value: -2 }
         - { ref: $v.y, value: 2 }
+    diagnostics:
+        - { level: info, marks: 'tail="(3,$b)"' }
+        - { level: info, marks: 'head="($a,4)"' }
 steps:
     - do: typeMath
       name: a
@@ -2865,6 +2869,19 @@ steps:
           references:
               - { ref: $v.x, value: 4 }
               - { ref: $v.y, value: 5 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "tail=\"(3,$b)\""'
+            - 'no info at "head=\"($a,4)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "tail=\"(3,$b)\""'
+            - 'no info at "head=\"($a,4)\""'
 ```
 
 ```yaml case

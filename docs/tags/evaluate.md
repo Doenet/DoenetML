@@ -284,9 +284,20 @@ doenetML: |
     <setup><function name="fn" symbolic="false">(8x sin($mi x), 5x + $mi)</function><function name="fs">(8x sin($mi x), 5x + $mi)</function></setup>
     <p name="p"><evaluate function="$fn" input="0.5"/>|<evaluate function="$fn" input="1.5"/>|<evaluate function="$fs" input="0.5"/>|<evaluate function="$fs" input="2"/></p>
     <p name="q"><point name="P">$$fn(3)</point></p>
-expect: { showsOf: [{ name: p, shows: "( 3.37, 4.5 )|( 1.69, 9.5 )|( 3.37, 4.5 )|( 16 \\sin(4), 12 )" }, { name: q, shows: "( -6.71, 17 )" }] }
+expect: { showsOf: [{ name: p, shows: "( 3.37, 4.5 )|( 1.69, 9.5 )|( 3.37, 4.5 )|( 16 \\sin(4), 12 )" }, { name: q, shows: "( -6.71, 17 )" }], diagnostics: [{ level: info, marks: '<point name="P">$$fn(3)</point>' }] }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "( 3.99, 5.5 )|( -11.73, 10.5 )|( 3.99, 5.5 )|( 16 \\sin(6), 13 )" }, { name: q, shows: "( 9.89, 18 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">$$fn(3)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">$$fn(3)</point>"'
 ```
 
 ```yaml case

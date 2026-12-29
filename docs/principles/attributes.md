@@ -697,12 +697,23 @@ steps:
 ```yaml case
 name: a point's coordinates written as expressions are recomputed
 doenetML: <mathInput name="a" prefill="1"/><point>($a, 2$a)</point>
-expect: { shows: "[1] (1,2)" }
+expect: { shows: "[1] (1,2)", diagnostics: [{ level: info, marks: '<point>($a, 2$a)</point>' }] }
 steps:
     - do: typeMath
       name: a
       value: "3"
       expect: { shows: "[3] (3,6)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point>($a, 2$a)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point>($a, 2$a)</point>"'
 ```
 
 ### ATTRIBUTES-2.3: a change to an attribute written as an expression goes back through it as for a value of its type
