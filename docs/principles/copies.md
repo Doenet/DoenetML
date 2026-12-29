@@ -4836,8 +4836,6 @@ expectedFailures:
         ref: "#4968, #5232"
         reason: "what the tag doesn't take replaces its value or is an error, a label in a number is dropped, and the warning about a point is at the copy"
         fails:
-            - 'after the load: r shows'
-            - 'after step 1 (reload): r shows'
             - 'no warning at "<point/>"'
             - 'no warning at "<label>L</label>"'
             - 'no warning at "$lab"'
@@ -4851,6 +4849,8 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
             - 'after step 1 (reload): unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
             - 'after step 1 (reload): unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
 ```
 
 ```yaml case

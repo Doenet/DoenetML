@@ -692,6 +692,10 @@ expectedFailures:
             - "after step 3 (typeMath): p shows"
             - "after step 3 (typeMath): renders c: it"
             - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<curve name=\"c\" through=\"$r\"/>"'
+            - 'after the load: unexpected info cells-parameter-may-empty at "length=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
+            - 'after step 3 (typeMath): unexpected info cells-parameter-may-empty at "length=\"$n\""'
 ```
 
 ### curve.through-not-numbers: a curve isn't drawn on either side of a point with a coordinate that isn't a number

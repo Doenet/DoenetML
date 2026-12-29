@@ -260,7 +260,6 @@ expectedFailures:
         ref: "#5239, #3798"
         reason: "the value written comes back, and no info at load where a reader could cause it"
         fails:
-            - 'no info at "from=\"$s\""'
             - "after step 3 (typeMath): q[1].mi shows"
 ```
 
