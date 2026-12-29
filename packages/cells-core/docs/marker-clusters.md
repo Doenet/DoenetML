@@ -920,6 +920,70 @@ Probably a case for the spec owners, not core work: tags/vector.md "an entry
 of a list of vectors written as an array is blank, with a warning at the
 list" (#3445). The marker says REFERENCES-2.2 makes it an info.
 
+## 19. Copies and references leftovers (C2)
+
+To-do markers on `principles/copies.md` and `principles/references.md` that no
+cluster above covers (taken on 154bffabdf, 2026-12-29). C2 owns them, silent
+wrong values first. Left out: "no info at load where a reader could cause it"
+(#3798, #5180, #3494: cluster 16), #3840 (cluster 14), #4554 (cluster 13) and
+#3694 (cluster 4).
+
+Silent wrong values:
+
+- copies.md "chains of extends and copies of a group keep the source's
+  referents in a repeat, a conditional and a select in it" (#4953): a
+  reference in them reads the nearest component where the extend or copy is
+  written.
+- references.md "a reference to the root's own part sees the extend's"
+  (#3163): the extend's `$s.title` is the source's.
+- copies.md, four #5031 cases (`variable` and `derivVariable` written on a
+  copy or an extend of a function or a derivative): the source's variables
+  are kept where the copy writes the other spelling.
+- copies.md "a sequence copied from what names nothing, a value of a
+  sequence, is an error at the reference" (#4900): the sequence of the
+  default values is made.
+- references.md "a point extending the vertex an input picks, with a label
+  of its own naming the index, follows it…" (#4902): a label made from a
+  missing point's is that point's label.
+- references.md "in a value tag's content, a line, a function, a label or
+  an m a tag can't read is a blank with a warning…" (#4513): a function in
+  a number is NaN with no warning, and a label in a math is read as math.
+- copies.md "a copyWithState of an extend of a repeat as a list pastes the
+  repeat, not linked to the repeat's values…" (#3015): the values after a
+  typed change.
+
+No error where the case has one:
+
+- copies.md "a choice added to a copyWithState of a shuffled choice input
+  is an error…" (#4943).
+- references.md, three #4987 cases (with #4985): only the first problem of
+  an extend of a repeat, a sampler, a select or a conditional is reported,
+  and the sampler takes the attributes.
+
+Loud, but not as the case says:
+
+- copies.md "a copy of a substitute written with another type…" (#4754):
+  refused (e0065).
+- copies.md "in a copy of a group, a repeat over an input in the group goes
+  over the copy's own…" (#3825): refused.
+- copies.md, two #3244 cases: `initialValue` is an unsupported attribute.
+- copies.md "a copy of a select in error that writes a number of picks it
+  can make picks…" (#5079): the copy is refused too.
+- references.md "a wrapper of several under a tag that shows its items is
+  content, inputs and all" (#3163): a `<shuffle>` of a `<group>` is refused.
+- references.md "a child added to the extend of a graph each case has its
+  own of…" (#4898): refused.
+- references.md "`type` on an extend of a list with a type…" (#4988): e0065
+  at the tag, not an error at the attribute.
+- references.md "a case, an else or an option extended in a section…"
+  (#4990): an else is no tag, and an option's name is unknown.
+- references.md "a label shown by a conditionalContent is a text…" (#4513):
+  a reference to the conditional is an error in each boolean.
+- references.md "a repeat made from a reference that can name different
+  written repeats…" (#4730): the error is at the reference, not the repeat.
+- references.md "a line in a text's content is its equation as text…"
+  (#5187): the line is a blank with a warning.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones
