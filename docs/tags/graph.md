@@ -2135,7 +2135,7 @@ its legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is
 (each a button). An input placed there takes typing as it does anywhere, and what follows it
 outside the graph follows it; a button placed there acts when clicked. Where each is drawn, and how
 a reader drags it, is graph.anchor. Other content (text, a
-`<p>`, a `<section>`) isn't drawn, with a warning at the graph: an exception, in DIAGNOSTICS-2.1,
+`<p>`, a `<section>`) isn't drawn, with a warning at the tag, or at the graph for text: an exception, in DIAGNOSTICS-2.1,
 to its rule that a misplaced tag that means something on its own is still drawn. A graph written inside a graph is
 drawn in the outer graph, in the outer graph's region: its objects are drawn there, and
 navigating it, or changing its bounds or scales through an input bound to them, changes the outer
@@ -2205,7 +2205,22 @@ doenetML: <graph><point>(1,2)</point>hello<p>para</p><section>sec</section></gra
 expect:
     shows: "[graph: point]"
     diagnostics:
-        - { level: warning, marks: "<graph><point>(1,2)</point>hello<p>para</p><section>sec</section></graph>" }
+        - { level: warning, marks: '<graph><point>(1,2)</point>hello<p>para</p><section>sec</section></graph>' }
+        - { level: warning, marks: <p>para</p> }
+        - { level: warning, marks: <section>sec</section> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<p>para</p>"'
+            - 'after the load: no warning at "<section>sec</section>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<p>para</p>"'
+            - 'after the load: no warning at "<section>sec</section>"'
 ```
 
 ```yaml case
@@ -4557,7 +4572,7 @@ expect:
 ### graph.in-paragraph: a graph in a `<p>` is drawn, with a warning
 
 **Statement.** A graph is a block of its own, and a `<p>` doesn't take one: a graph written in a
-`<p>` is drawn where it is written, with a warning, as a table in a `<p>` is: by DIAGNOSTICS-2.1,
+`<p>` is drawn where it is written, with a warning at the graph, as a table in a `<p>` is: by DIAGNOSTICS-2.1,
 a misplaced tag that means something on its own is still drawn, and a graph does. The warning is as
 decided on #3250.
 
@@ -4567,5 +4582,18 @@ doenetML: <p name="p">a <graph><point>(1,2)</point></graph> b</p>
 expect:
     shows: "a [graph: point] b"
     diagnostics:
-        - { level: warning, marks: '<p name="p">a <graph><point>(1,2)</point></graph> b</p>' }
+        - { level: warning, marks: '<graph><point>(1,2)</point></graph>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
 ```

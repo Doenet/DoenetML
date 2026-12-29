@@ -3181,20 +3181,24 @@ wrapper of what it holds.
 - **One component:** a tag made from the wrapper, an index or a property after it, and a bare
   reference where a value is read apply to that component (`<math extend="$g"/>`, `$g[2]`, `$g.x`,
   `<math>$g</math>`). Where content is shown (`<p>$g</p>`), a bare reference shows the wrapper's
-  content again. "One component" ignores blank text, comments and a `<setup>`, and is decided at
-  load.
+  content again. "One component" ignores blank text, comments, a `<setup>`, what holds nothing
+  (VALUES-1.7), and, beside another component, one in error, whose error is the only one reported
+  (DIAGNOSTICS-2.4). It is decided at load, so a `<conditionalContent>` that could show something is
+  a component also while it shows nothing.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
   nothing: an error, which says to name the component. What a bare reference gives where a value is
   read: REFERENCES-1.3. Among the items of a list, or of a tag that computes over
   one, it is one item (LISTS-2.5).
-- **None:** the wrapper shows nothing, bare or by reference (VALUES-1.2).
+- **None:** the wrapper holds nothing, and acts as if nothing were written there (VALUES-1.7).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
 
 A `<conditionalContent>` or a selection that picks one stands for what it shows, a wrapper. Where
 every branch holds one component, a property after it that some branch's component lacks is a
 warning at load, at the reference, and a blank while that branch is shown. Where a branch holds
 several components, a property after it names nothing, an error at the reference, decided at load;
-so does a name some branch lacks (CHOICES-1.5).
+so does a name some branch lacks (CHOICES-1.5). A branch whose one component is a reference in error
+decides nothing: a tag made from the wrapper is what the other branches make it, and a blank while
+that branch is shown.
 
 **Examples.**
 
@@ -3210,7 +3214,7 @@ so does a name some branch lacks (CHOICES-1.5).
 REFERENCES-2.2. A group holding a list, as an item of a list: LISTS-2.11. A `<group>` given to a
 function: LISTS-1.7.
 
-**Related.** LISTS-1.3, LISTS-2.3, PLACEMENT-1.2, VALUES-1.2, CHOICES-1.8.
+**Related.** LISTS-1.3, LISTS-2.3, PLACEMENT-1.2, VALUES-1.7, CHOICES-1.8.
 
 **Status.** Known violations: #2674 (an index or property after a wrapper of several is a
 warning), #2569 (a reference whose one item goes away keeps its value in a `<text>`, a `<math>`,
@@ -4856,13 +4860,84 @@ expectedFailures:
             - 'after the load (variant 2): unexpected info doenet-w0193 at "$s.x"'
 ```
 
+```yaml case
+name: a component in error beside another in a group isn't counted, so a tag is made from the other, and the one error is the first's
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><group name="g"><math>(1,2)</math><bogus/></group><group name="h"><math>3</math>$nothing</group></setup>
+    <p name="p"><point extend="$g"/>|<math extend="$h"/></p>
+expect: { showsOf: [{ name: p, shows: "(1,2)|3" }], diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: $nothing }] }
+expectedFailures:
+    js:
+        ref: "#5009"
+        reason: "a math from a group holding a math and a reference in error is a blank"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5009"
+        reason: "a component in error is counted, so the tag is an error too"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
+```
+
+```yaml case
+name: a point from a group holding a math beside a repeat with an empty for is made from the math
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <setup><group name="g"><math>(1,2)</math><repeat for=""><math>3</math></repeat></group></setup>
+    <p name="p"><point extend="$g"/></p>
+expect: { showsOf: [{ name: p, shows: "(1,2)" }], diagnostics: [{ level: error, marks: 'for=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\"><math>3</math></repeat>"'
+    cells:
+        ref: "#5009, #5234"
+        reason: "a component in error is counted, so the point is an error too, and the error is at the whole repeat"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"\"><math>3</math></repeat>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$g\"/>"'
+```
+
+```yaml case
+name: a branch whose one component is a reference in error decides nothing, so a tag is made, and is a blank while that branch is shown
+principle: CHOICES-1.8
+doenetML: |
+    <booleanInput name="b" prefill="true"/><setup><conditionalContent name="cc"><case condition="$b"><math>3</math></case><else>$nothing</else></conditionalContent></setup>
+    <p name="p">[<math extend="$cc"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[3]" }], diagnostics: [{ level: error, marks: $nothing }] }
+steps:
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#5009"
+        reason: "the math keeps the value of the other branch while that branch is shown"
+        fails:
+            - "after step 1 (setBoolean): p shows"
+    cells:
+        ref: "#5009"
+        reason: "the math is an error too"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
+```
+
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
 **Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and of every tag that computes
 over a list: `<sortIndices>`, `<count>`, `<indexOf>`, `<searchSorted>`, `<tally>`, `<sum>`,
 `<mean>`, `<min>`, `<max>` and the rest; and a repeat's `for`, REPEATS-2.1) are found the same way:
 
-- a list or collection among them is its items, so several lists sort together;
+- a list or collection among them is its items, so several lists sort together, and what holds
+  nothing is no item, not a blank either (VALUES-1.7);
 - a wrapper of one component is that component; a wrapper of several is one item, moved whole by a
   `<shuffle>`. So is an iteration of a repeat that makes several components. `<count>` counts it
   once; a tag that compares or combines values (`<sort>`, `<sortIndices>`, `<indexOf>`,

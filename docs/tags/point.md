@@ -662,7 +662,7 @@ can never act: it is an error at the constraint, and the point is drawn without 
 DIAGNOSTICS-2.5), as decided on #3250. One that a value leaves with no object for now (a `<repeat>`
 with no items yet) doesn't constrain until it has one, with an info at the constraint, at load
 (DIAGNOSTICS-2.9). A constraint in a list of points constrains each of them; anywhere else outside a
-point it does nothing, with a warning at the tag it is in (DIAGNOSTICS-2.1).
+point it does nothing, with a warning at the constraint (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: constrained to a grid
@@ -1613,7 +1613,7 @@ expect:
 ```
 
 ```yaml case
-name: a constraint outside a point does nothing, with a warning at what holds it
+name: a constraint outside a point does nothing, with a warning at it
 principle: DIAGNOSTICS-2.1
 doenetML: |
     <graph><constrainToGrid/><point name="P">(1.2,2.9)</point></graph>
@@ -1623,8 +1623,25 @@ expect:
         P: { coords: [1.2, 2.9] }
     showsOf: [{ name: p, shows: a }]
     diagnostics:
-        - { level: warning, marks: '<graph><constrainToGrid/><point name="P">(1.2,2.9)</point></graph>' }
-        - { level: warning, marks: '<p name="p">a<constrainTo>$P</constrainTo></p>' }
+        - { level: warning, marks: <constrainToGrid/> }
+        - { level: warning, marks: <constrainTo>$P</constrainTo> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<constrainToGrid/>"'
+            - 'after the load: no warning at "<constrainTo>$P</constrainTo>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<constrainToGrid/>"'
+            - 'after the load: no warning at "<constrainTo>$P</constrainTo>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
 ```
 
 ```yaml case

@@ -470,8 +470,7 @@ expectedFailures:
 `<setup>`, or put there by a `<group>`, a `<repeat>` or a `<case>` (PLACEMENT-1.2), changes its
 style for everything in that division, written before or after it, and in the divisions inside,
 which may change it again for themselves. It doesn't reach outside the division. Written anywhere
-else (in a `<p>` or a `<graph>`, or in a `<setup>` inside one of them) it changes nothing, and is a
-warning (DIAGNOSTICS-2.1).
+else (in a `<p>` or a `<graph>`, or in a `<setup>` inside one of them) it changes nothing, with a warning at it (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a definition styles its division, before or after it, and the divisions in it, which may change it again; not outside
@@ -519,8 +518,23 @@ expect:
     renders:
         P: { style: { markerColor: "#D4042D" } }
     diagnostics:
-        - { level: warning, marks: <p><styleDefinition styleNumber="2" markerColor="green"/>a</p> }
-        - { level: warning, marks: '<graph><styleDefinition styleNumber="2" markerColor="green"/><point name="P" styleNumber="2">(1,2)</point></graph>' }
+        - { level: warning, marks: '<styleDefinition styleNumber="2" markerColor="green"/>' }
+        - { level: warning, marks: '<styleDefinition styleNumber="2" markerColor="green"/>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><styleDefinition styleNumber=\"2\" markerColor=\"green\"/>a</p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><styleDefinition styleNumber=\"2\" markerColor=\"green\"/>a</p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><styleDefinition styleNumber=\"2\" markerColor=\"green\"/><point name=\"P\" styleNumber=\"2\">(1,2)</point></graph>"'
 ```
 
 ```yaml case

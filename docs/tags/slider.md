@@ -969,9 +969,8 @@ steps:
 
 ### slider.placement: a slider is a block of its own; in a graph it isn't drawn, and in a `<p>` it is, with a warning
 
-**Statement.** A slider stands on its own on the page. In a `<graph>` it isn't drawn, with a warning
-at the graph (graph.children), and its value is still what `$s` reads. A `<p>` doesn't hold one: it
-is drawn there, with a warning at the `<p>` (DIAGNOSTICS-2.1).
+**Statement.** A slider stands on its own on the page. In a `<graph>` it isn't drawn, with a warning at the slider (graph.children), and its value is still what `$s` reads. A `<p>` doesn't hold one: it
+is drawn there, with a warning at the slider (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a slider in a graph isn't drawn, with a warning, and still has its value
@@ -980,7 +979,20 @@ doenetML: <graph><slider name="s" initialValue="4"/><point name="P">($s,1)</poin
 expect:
     shows: "[graph: point]"
     renders: { P: { coords: [4, 1] } }
-    diagnostics: [{ level: warning, marks: '<graph><slider name="s" initialValue="4"/><point name="P">($s,1)</point></graph>' }]
+    diagnostics: [{ level: warning, marks: '<slider name="s" initialValue="4"/>' }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<slider name=\"s\" initialValue=\"4\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><slider name=\"s\" initialValue=\"4\"/><point name=\"P\">($s,1)</point></graph>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<slider name=\"s\" initialValue=\"4\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><slider name=\"s\" initialValue=\"4\"/><point name=\"P\">($s,1)</point></graph>"'
 ```
 
 ```yaml case
@@ -989,12 +1001,25 @@ principle: DIAGNOSTICS-2.1
 doenetML: <p name="p">a <slider name="s"/> b $s</p>
 expect:
     renders: { s: { kind: slider, value: 0 } }
-    diagnostics: [{ level: warning, marks: '<p name="p">a <slider name="s"/> b $s</p>' }]
+    diagnostics: [{ level: warning, marks: '<slider name="s"/>' }]
 steps:
     - do: slide
       name: s
       to: 3
       expect:
           renders: { s: { value: 3 } }
-          diagnostics: [{ level: warning, marks: '<p name="p">a <slider name="s"/> b $s</p>' }]
+          diagnostics: [{ level: warning, marks: '<slider name="s"/>' }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'no warning at "<slider name=\"s\"/>"'
+            - 'unexpected warning doenet-w0107 at "<p name=\"p\">a <slider name=\"s\"/> b $s</p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'no warning at "<slider name=\"s\"/>"'
+            - 'unexpected warning doenet-w0107 at "<p name=\"p\">a <slider name=\"s\"/> b $s</p>"'
 ```

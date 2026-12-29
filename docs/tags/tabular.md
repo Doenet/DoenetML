@@ -641,18 +641,18 @@ doenetML: <tabular name="t"><column width="20%" hAlign="center"/><column colNum=
 expect: { renders: { t: { numColumns: 1, columns: [{ width: "20%", topBorder: major }], rows: [{ cells: [{ hAlign: end, endBorder: minor }] }] } } }
 ```
 
-### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at the column
+### tabular.column-cells: the cells of a `<column>` in a tabular are not drawn, with a warning at each
 
 **Statement.** A tabular is built row by row: a `<cell>` written in a `<column>` of a tabular is not
-drawn, and the `<column>` is a warning, at the `<column>`. Cells a `<conditionalContent>` or another
-tag whose content can change makes in a `<column>` are an info instead, at load, whether or not the
+drawn, with a warning at the `<cell>` (DIAGNOSTICS-2.1). Cells a `<conditionalContent>` or another
+tag whose content can change makes in a `<column>` are an info instead, at the `<column>`, at load, whether or not the
 cells are there then (DIAGNOSTICS-2.9). Its settings still apply to the column's cells. (In a
 `<spreadsheet>` a `<column>`'s cells fill its column; that is the spreadsheet's spec.) `<col>` is
 not a tag: a column is written `<column>`, and `<col>` is an error, an error box in its place
 (DIAGNOSTICS-1.2).
 
 ```yaml case
-name: the cells of a column aren't drawn, a warning at the column; its settings apply
+name: the cells of a column aren't drawn, a warning at each; the column's settings apply
 principle: DIAGNOSTICS-2.4
 doenetML: |
     <tabular name="t">
@@ -665,7 +665,20 @@ expect:
         - { ref: $a.hAlign, value: end }
         - { ref: $t.numColumns, value: 1 }
     diagnostics:
-        - { level: warning, marks: '<column hAlign="end"><cell>X</cell></column>', code: doenet-w0266 }
+        - { level: warning, marks: <cell>X</cell> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cell>X</cell>"'
+            - 'after the load: unexpected warning doenet-w0266 at "<column hAlign=\"end\"><cell>X</cell></column>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cell>X</cell>"'
+            - 'after the load: unexpected warning doenet-w0266 at "<column hAlign=\"end\"><cell>X</cell></column>"'
 ```
 
 ```yaml case

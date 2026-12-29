@@ -635,7 +635,8 @@ expectedFailures:
 ### legend.children: a legend holds labels; anything else in it isn't drawn, with a warning
 
 **Statement.** A legend draws only its `<label>`s. Other content written in it (text, a point)
-isn't drawn, in the legend or in the graph, with a warning at the legend: an exception, in
+isn't drawn, in the legend or in the graph, with a warning at the tag, or at the legend for text: an
+exception, in
 DIAGNOSTICS-2.1, to its rule that a misplaced tag that means something on its own is still drawn.
 
 ```yaml case
@@ -653,6 +654,18 @@ expect:
                 - { label: a }
     diagnostics:
         - { level: warning, marks: '<legend name="lg">text<point>(1,2)</point><label>a</label></legend>' }
+        - { level: warning, marks: '<point>(1,2)</point>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
 ```
 
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning

@@ -196,9 +196,9 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
      Wrap it instead, `<math>$cc</math>`, or index it, `$x[1]`.
    - something that isn't there right now shows as a blank, `＿`, written bare or as a tag: an
      index past the end, `$ans.submittedResponse` before a submission. A reference that can never
-     name anything, such as a typo, is an error (DIAGNOSTICS-2.7). Only what is empty shows nothing: an
-     empty list, a repeat with no iterations, an empty `<group>` or case, a `<conditionalContent>`
-     with no case shown (VALUES-1.2). A blank never equals anything, so it never earns
+     name anything, such as a typo, is an error (DIAGNOSTICS-2.7). What holds nothing acts as if
+     nothing were written there: an empty list, a repeat with no iterations, an empty `<group>` or
+     case, a `<conditionalContent>` with no case shown (VALUES-1.7). A blank never equals anything, so it never earns
      credit. (VALUES-1.2, VALUES-1.3)
 
    (REFERENCES-1.1, REFERENCES-1.5 to REFERENCES-2.2)

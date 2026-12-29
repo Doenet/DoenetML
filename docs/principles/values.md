@@ -701,10 +701,10 @@ change, `$a.submittedResponse` before a submission, a component shown as an erro
 `＿` inline and isn't drawn in a graph, so a blank point can't be dragged. A tag made from a blank
 is a blank, and `hide` still hides it. `＿` is one value, "no usable value", whatever produced it:
 a reference that names nothing now, a math that doesn't parse, an empty math input, a response not
-yet given. A reference to a collection (a list, a repeat, a `<group>`) gives its members, possibly
-none; that, an empty case that is shown, and a `<conditionalContent>` with no case shown are the
-only ways a reference shows nothing, as where they are written. A tag made from one of those is a
-blank, since a tag needs one component. It is the same in a repeat or a group as anywhere else.
+yet given. A reference to what holds nothing (an empty
+list, a `<group>` or a case with nothing in it, a repeat with no iterations, a
+`<conditionalContent>` with no case shown) shows nothing instead, as where it is written
+(VALUES-1.7). It is the same in a repeat or a group as anywhere else.
 
 **Examples.**
 | Written | Result |
@@ -727,7 +727,7 @@ DIAGNOSTICS-2.2.
 **Why.** A reference that always shows something surprises an author less than one that shows
 nothing and appears later; a blank shows where something is expected.
 
-**Related.** VALUES-1.3, VALUES-2.3, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1, LISTS-2.4,
+**Related.** VALUES-1.7, VALUES-1.3, VALUES-2.3, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1, LISTS-2.4,
 ANSWERS-1.2.
 
 **Status.** Known violations: #2581 (a `<math>` the author wrote that doesn't parse has no
@@ -1005,6 +1005,107 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "$l[$i]"'
+```
+
+### VALUES-1.7: something that holds nothing acts as if nothing were written there
+
+**Rule.** An empty `<group>`, an empty list, a repeat with no iterations and a
+`<conditionalContent>` with no case shown hold nothing, and act as if nothing were written where
+they are. In a paragraph they show nothing. In a list, or in a repeat's `for`, they are no entry,
+not a blank one either. Among what a `<group>` holds, they aren't counted: a group holding an empty
+group and a `<math>` holds one component, the math, and stands for it (LISTS-2.4).
+
+A blank is the opposite: it is one thing that is missing (VALUES-1.2), so it shows as `＿` and keeps
+its place, as an entry of a list, an item of a `for`, and a component of a group.
+
+A tag made from a `<group>` or a `<conditionalContent>` that holds nothing is a blank, with an info,
+since a tag needs one component.
+
+Whether a `<group>` or a case holds one component is decided at load, so a `<conditionalContent>`
+that could show something counts there also while it shows nothing.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<group name="e"/><mathInput name="mi"/><p><list>1 $e $mi 2</list></p>` | shows `[] 1, ＿, 2`: the empty group is no entry, and the empty input is a blank |
+| `<group name="e"/><p><repeat for="1 $e 2" valueName="v">[$v]</repeat></p>` | shows `[1], [2]` |
+| `<setup><group name="g"><group/><math>7</math></group></setup><math extend="$g"/>` | shows `7` |
+| `<setup><group name="h"><group/><group/></group></setup><math extend="$h"/>` | shows `＿`, with an info at the `<math>` |
+| `<booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>5</math></case></conditionalContent><math>7</math></group></setup><math extend="$g"/>` | an error at the `<math>`, whatever `b` is: the group holds two components |
+
+**Exceptions.** A tag of one component made from a list or a repeat is an error at load, however
+many items it has (LISTS-1.3, REFERENCES-2.2). In brackets, an empty list adds no items, and in
+an interval it leaves a blank (LISTS-2.9).
+
+**Why.** Nothing has no place to keep. A blank stands for a value the author or a reader still has
+to give, so what comes after it must not move when it is given.
+
+**Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2.
+
+**Status.** Known violations: #5009 (@@V17@@).
+
+**Cases.**
+
+```yaml case
+name: what holds nothing shows nothing, and is no entry of a list and no item of a for
+doenetML: |
+    <booleanInput name="b"/><setup><group name="e"/><list name="l0" type="math"/><repeat name="r0" for="$l0" valueName="v"><math>$v</math></repeat><conditionalContent name="cc"><case condition="$b"><math>5</math></case></conditionalContent><math name="m">()</math></setup>
+    <p name="p">[$e][$l0][$r0][$cc]</p>
+    <p name="q"><list name="l">1 $e $l0 $r0 $cc 2</list></p><p name="n">$l.numItems</p>
+    <p name="f"><repeat for="1 $e $l0 $r0 $cc 2" valueName="v">[$v]</repeat></p>
+expect:
+    showsOf: [{ name: p, shows: "[][][][]" }, { name: q, shows: "1, 2" }, { name: n, shows: "2" }, { name: f, shows: "[1], [2]" }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[][][][5]" }, { name: q, shows: "1, 5, 2" }, { name: n, shows: "3" }, { name: f, shows: "[1], [5], [2]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5253"
+        reason: "a conditional with no case shown is a blank item of a for"
+        fails:
+            - "after the load: f shows"
+```
+
+```yaml case
+name: a blank keeps its place in a list and in a for
+doenetML: |
+    <mathInput name="mi"/><p name="q"><list name="l">1 $mi 2</list></p><p name="n">$l.numItems</p><p name="f"><repeat for="1 $mi 2" valueName="v">[$v]</repeat></p>
+expect:
+    showsOf: [{ name: q, shows: "1, ＿, 2" }, { name: n, shows: "3" }, { name: f, shows: "[1], [＿], [2]" }]
+```
+
+```yaml case
+name: what holds nothing isn't counted among what a group holds, so a tag is made from the one component beside it, and is a blank with an info when there is none
+doenetML: |
+    <setup><group name="g"><group/><math>7</math></group><group name="h"><group/><group/></group><group name="k"><list/><math>8</math></group><list name="l0" type="math"/><group name="r"><repeat for="$l0" valueName="v"><math>$v</math></repeat><math>9</math></group><group name="c"><conditionalContent><case condition="false"><text>a</text></case></conditionalContent><math>6</math></group></setup>
+    <p name="p"><math extend="$g"/>|<math extend="$h"/>|<math extend="$k"/>|<math extend="$r"/>|<math extend="$c"/></p>
+expect: { showsOf: [{ name: p, shows: "7|＿|8|9|6" }], diagnostics: [{ level: info, marks: '<math extend="$h"/>' }] }
+expectedFailures:
+    js:
+        ref: "#5009"
+        reason: "what holds nothing is counted: a math from such a group is a blank or an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$r\"/>"'
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$c\"/>"'
+    cells:
+        ref: "#5009"
+        reason: "what holds nothing is counted: a math from such a group is a blank or an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no info at "<math extend=\"$h\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$k\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$c\"/>"'
+```
+
+```yaml case
+name: a conditional that could show something counts among what a group holds while it shows nothing
+doenetML: |
+    <booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>5</math></case></conditionalContent><math>7</math></group></setup>
+    <p name="p"><math extend="$g"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<math extend="$g"/>' }] }
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
@@ -3511,16 +3612,16 @@ doenetML: |
     <conditionalContent><case condition="1">A</case><else>B</else></conditionalContent>
     <answer name="a"><award><when>not 1</when></award></answer><p name="c">$a.creditAchieved</p>
 expect:
-    shows: "true|true|true|false|false x2 B [answer] 0"
+    shows: "true|true|true|false|false x2 B ⟦⟧ [answer] 0"
     diagnostics:
         - { level: warning, marks: <boolean>not 1</boolean> }
         - { level: warning, marks: <boolean>not 0</boolean> }
         - { level: warning, marks: <boolean>1 or true</boolean> }
         - { level: warning, marks: <boolean>1 and true</boolean> }
         - { level: warning, marks: <boolean>2</boolean> }
-        - { level: warning, marks: hide="not 1" }
-        - { level: warning, marks: hide="1" }
-        - { level: warning, marks: condition="1" }
+        - { level: error, marks: 'hide="not 1"' }
+        - { level: error, marks: 'hide="1"' }
+        - { level: error, marks: 'condition="1"' }
         - { level: warning, marks: <when>not 1</when> }
 steps:
     - do: submit
@@ -3533,10 +3634,33 @@ steps:
               - { level: warning, marks: <boolean>1 or true</boolean> }
               - { level: warning, marks: <boolean>1 and true</boolean> }
               - { level: warning, marks: <boolean>2</boolean> }
-              - { level: warning, marks: hide="not 1" }
-              - { level: warning, marks: hide="1" }
-              - { level: warning, marks: condition="1" }
+              - { level: error, marks: 'hide="not 1"' }
+              - { level: error, marks: 'hide="1"' }
+              - { level: error, marks: 'condition="1"' }
               - { level: warning, marks: <when>not 1</when> }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at hide and condition, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'no error at "hide=\"not 1\""'
+            - 'no error at "hide=\"1\""'
+            - 'no error at "condition=\"1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"1\""'
+            - 'unexpected warning doenet-w0203 at "condition=\"1\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at hide and condition, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'no error at "hide=\"not 1\""'
+            - 'no error at "hide=\"1\""'
+            - 'no error at "condition=\"1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"1\""'
+            - 'unexpected warning doenet-w0203 at "condition=\"1\""'
 ```
 
 ```yaml case

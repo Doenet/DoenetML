@@ -7231,11 +7231,9 @@ A `<variantControl>` made with `extend`, `copy` or `copyWithState` is an error a
 whole of it is ignored (`variantControl.written-out`).
 
 An empty `numVariants` isn't one of these: like any attribute of one value written empty, it is read
-as not written, with a warning (DIAGNOSTICS-2.8). One written with no value is one of these: it is
-`numVariants="true"` (ATTRIBUTES-1.1), which is no number, so an error at it, and read as not
-written. A `numVariants` out of range, names
-past the number of variants, too few `seeds`, and `seeds` that have no effect, have a warning too, and
-not an error (`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
+as not written, with a warning (DIAGNOSTICS-2.8). One written with no value is one of these: an
+error at it, and read as not written (ATTRIBUTES-1.1). So are a `numVariants` out of range and too
+few `seeds`. Names past the number of variants, and `seeds` that have no effect, have a warning (`variantControl.num-variants-limits`, `variantControl.names`, `variantControl.seeds`).
 
 **Examples.**
 | Written | Result |
@@ -7480,7 +7478,7 @@ expectedFailures:
 
 ```yaml case
 principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
-name: a numVariants written with no value is true, which is no number, so an error at it, and the other attributes are followed
+name: a numVariants written with no value is an error at it, and the other attributes are followed
 doenetML: <variantControl numVariants uniqueVariants="false"/><selectFromSequence to="3"/>
 expect: { numVariants: 100, variant: a, diagnostics: [{ level: error, marks: numVariants }] }
 steps:

@@ -261,21 +261,23 @@ expect:
 
 ```yaml case
 principle: ATTRIBUTES-1.1
-name: a target written with no value is the target true, looked for as any target, so among numbers 0
+name: a target written with no value is an error at it, and nothing more
 doenetML: |
     <list type="number" name="l">100 300</list>
     <p name="p"><indexOf name="io" target>$l</indexOf></p>
-expect: { showsOf: [{ name: p, shows: "0" }] }
+expect: { showsOf: [{ name: p, shows: "0⟦⟧" }], diagnostics: [{ level: error, marks: target }] }
 expectedFailures:
     js:
         ref: "#5065"
         reason: "an error at the whole tag, an error box in place of the indexOf"
         fails:
             - "after the load: p shows"
+            - 'after the load: no error at "target"'
             - 'after the load: unexpected error doenet-e0072 at "<indexOf name=\"io\" target>$l</indexOf>"'
     cells:
         ref: "#5065"
-        reason: "read as written empty: an empty list of positions"
+        reason: "read as written empty: an empty list of positions, with no diagnostic"
         fails:
             - "after the load: p shows"
+            - 'after the load: no error at "target"'
 ```

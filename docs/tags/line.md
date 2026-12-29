@@ -494,7 +494,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an equation that doesn't parse is a blank line, with a warning where it is written
+name: an equation that doesn't parse is a blank line, with a warning at a line written as it, and an error at the attribute
 doenetML: |
     <graph>
       <line name="a">/2</line>
@@ -503,17 +503,25 @@ doenetML: |
     <p>after</p>
     <p name="p">$a.coeff0, $b.coeffVar1</p>
 expect:
-    shows: "[graph: line, line] after ＿, ＿"
+    shows: "[graph: line, line] ⟦⟧ after ＿, ＿"
     diagnostics:
         - { level: warning, marks: "<line name=\"a\">/2</line>" }
-        - { level: warning, marks: 'equation="/2"' }
+        - { level: error, marks: 'equation="/2"' }
 expectedFailures:
     js:
-        ref: "#2581"
-        reason: "a blank line with no diagnostic"
+        ref: "#5234, #2581"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<line name=\"a\"'
-            - 'after the load: no warning at "equation=\"/2\""'
+            - "after the load: shows"
+            - 'after the load: no warning at "<line name=\"a\">/2</line>"'
+            - 'after the load: no error at "equation=\"/2\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "equation=\"/2\""'
+            - 'after the load: unexpected warning doenet-w0004 at "equation=\"/2\""'
 ```
 
 ```yaml case

@@ -28,19 +28,18 @@ attribute's type:
 - a list attribute is a list of its type: `xs="1 2"` on a `<point>` is two maths. One entry that
   isn't a value of that type is an error at the attribute, in every list attribute, however many
   entries are good: `parameters="2 y"` on a `<matchesPattern>`, whose parameters are variables.
-  An array where a point goes (`[5, 6]` in `vertices`) keeps its own rule instead: it is a blank
-  point, with a warning, or an info where a value that can change gives it (VALUES-2.6's Exceptions,
-  DIAGNOSTICS-2.2);
+  An array where a point goes is such an entry (`vertices="(1,2) [5,6] (7,8)"`): a blank point,
+  with an error, or an info where a value that can change gives it (DIAGNOSTICS-2.2);
 - a boolean attribute is read as a `<boolean>` reads its content, so an expression written there is
   computed: `hide="3 > 2"` hides, and `disabled="1 = 2"` is false;
 - a keyword is read without case: `simplify="FULL"` and `hide="TRUE"` work;
-- an attribute written with no value is that attribute written `"true"`, whatever its type: `hide`
-  hides, `simplify` is `full` (`simplify="true"`), a text attribute is the text `true`
-  (`<textInput prefill/>` holds `true`), and a list attribute is a list holding `true`, judged as
-  one. On an attribute that reads a number (`<number displayDigits>`), `true` is a value it doesn't
-  take, so it is an error at the attribute, as below. An attribute written empty
+- an attribute written with no value is the boolean `true`. It is valid on a boolean attribute
+  (`hide` hides), and on one that gives `true` a meaning of its own: `simplify` is
+  `simplify="full"`, and `grid` on a `<graph>` and `sort` on a selection are others. On any other
+  attribute, a number, a text, a name or a list (`<number displayDigits>`, `<textInput prefill>`,
+  `<p name>`), it is an error at the attribute, as below. An attribute written empty
   (`displayDigits=""`) isn't one with no value: it is read as not written, with a warning
-  (DIAGNOSTICS-2.8).
+  (DIAGNOSTICS-2.8), but for `name=""`, and `for=""` on a repeat, which are errors.
 
 Text that isn't a value of the attribute's type (a keyword the attribute doesn't take, a word
 where it reads a number) is an error at the attribute, and the tag is made as if the attribute
@@ -61,9 +60,10 @@ the entry left out (matchesPattern.parameter-warnings, mathInput.function-names)
 | `<point name="P" xs="1 2"/><p>$P.x $P.y</p>` | shows `(1, 2) 1 2` |
 | `<p><matchesPattern pattern="yx" parameters="2 y">3x</matchesPattern></p>` | shows `true`, then an error box; error at `parameters="2 y"` |
 | `<p hide="3 > 2">a</p><p>b</p>` | shows `b` |
-| `<textInput name="ti" prefill/><p>$ti</p>` | shows `[true] true` |
+| `<textInput name="ti" prefill/><p>[$ti]</p>` | an error at `prefill`: shows `[]`, an error box, then `[]` |
 | `<number displayDigits>1.23456</number>` | error at `displayDigits`: shows `1.23` (the default digits), then an error box |
 | `<number displayDigits="">1.23456</number>` | shows `1.23`; a warning at `displayDigits=""` |
+| `<p name="">a</p>` | shows `a`, then an error box; an error at `name=""` |
 | `<number displayDigits="bad">1.23456</number>` | error at `displayDigits="bad"`: shows `1.23` (the default digits), then an error box |
 | `<math simplify="nonsense">x+x</math>` | error at `simplify="nonsense"`: shows `x + x`, then an error box |
 
@@ -115,7 +115,7 @@ expect: { shows: 2x }
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: a number attribute written with no value is true, which it doesn't take, so an error at the attribute, and the tag is made without it
+name: a number attribute written with no value is an error at the attribute, and the tag is made without it
 doenetML: <p name="p"><number displayDigits>1.23456</number></p><p name="q"><sequence from="1" to="3" step/></p>
 expect:
     showsOf:
@@ -167,51 +167,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "displayDigits=\"\""'
-```
-
-```yaml case
-name: a text attribute written with no value is the text true
-doenetML: <textInput name="ti" prefill/><p name="p">$ti</p>
-expect: { shows: "[true] true" }
-expectedFailures:
-    js:
-        ref: "#5065"
-        reason: "an error at the whole tag, an error box in place of the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0072 at "<textInput name=\"ti\" prefill/>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty: the input holds nothing"
-        fails:
-            - "after the load: shows"
-```
-
-```yaml case
-principle: [DIAGNOSTICS-2.8, sideBySide.widths]
-name: a list attribute written with no value is a list holding true, judged as one, so on a widths an error at it, read whole as not written
-doenetML: <sideBySide name="s" widths><p>a</p><p>b</p></sideBySide>
-expect:
-    shows: a b ⟦⟧
-    renders:
-        s: { widths: [50, 50], margins: [0, 0] }
-    diagnostics:
-        - { level: error, marks: widths }
-expectedFailures:
-    js:
-        ref: "#5065"
-        reason: "an error at the whole tag, an error box in place of the side by side"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders"
-            - 'after the load: no error at "widths"'
-            - 'after the load: unexpected error doenet-e0072 at "<sideBySide name=\"s\" widths><p>a</p><p>b</p></sideBySide>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "widths"'
 ```
 
 ```yaml case
@@ -348,6 +303,77 @@ expectedFailures:
 name: white space around the reference in an extend or a copy is ignored
 doenetML: '<text name="hi">Hello</text><p name="p"><text extend=" $hi  "/> there|<text copy=" $hi  "/></p>'
 expect: { showsOf: [{ name: p, shows: "Hello there|Hello" }] }
+```
+
+```yaml case
+name: a text, a list or a type written with no value is an error at the attribute, read as not written
+doenetML: |
+    <textInput name="ti" prefill/><p name="p">[$ti]</p>
+    <p name="q"><mathInput name="mi" prefill/></p>
+    <p name="r"><list type>1 2</list></p>
+    <p name="s"><matchesPattern pattern="x" parameters>x</matchesPattern></p>
+    <sideBySide name="sbs" widths><p>a</p><p>b</p></sideBySide>
+expect:
+    showsOf:
+        - { name: ti, shows: "[]" }
+        - { name: p, shows: "[]" }
+        - { name: q, shows: "[]⟦⟧" }
+        - { name: r, shows: "1, 2⟦⟧" }
+        - { name: s, shows: "true⟦⟧" }
+    renders:
+        sbs: { widths: [50, 50], margins: [0, 0] }
+    diagnostics:
+        - { level: error, marks: prefill }
+        - { level: error, marks: prefill }
+        - { level: error, marks: type }
+        - { level: error, marks: parameters }
+        - { level: error, marks: widths }
+expectedFailures:
+    js:
+        ref: "#5065"
+        reason: "an error at the whole tag, an error box in its place"
+        fails:
+            - "after the load: ti shows"
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - "after the load: s shows"
+            - "after the load: renders sbs: it"
+            - 'after the load: no error at "prefill"'
+            - 'after the load: no error at "type"'
+            - 'after the load: no error at "parameters"'
+            - 'after the load: no error at "widths"'
+            - 'after the load: unexpected error doenet-e0072 at "<textInput name=\"ti\" prefill/>"'
+            - 'after the load: unexpected error doenet-e0072 at "<mathInput name=\"mi\" prefill/>"'
+            - 'after the load: unexpected error doenet-e0072 at "<list type>1 2</list>"'
+            - 'after the load: unexpected error doenet-e0072 at "<matchesPattern pattern=\"x\" parameters>x</matchesPattern>"'
+            - 'after the load: unexpected error doenet-e0072 at "<sideBySide name=\"sbs\" widths><p>a</p><p>b</p></sideBySide>"'
+    cells:
+        ref: "#5065"
+        reason: "read as written empty, with no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - "after the load: s shows"
+            - 'after the load: no error at "prefill"'
+            - 'after the load: no error at "parameters"'
+            - 'after the load: no error at "widths"'
+```
+
+```yaml case
+name: a name written empty, or with no value, is an error at it, and the tag is made with no name
+doenetML: <p name="">a</p><p name>b</p>
+expect:
+    shows: "a ⟦⟧ b ⟦⟧"
+    diagnostics: [{ level: error, marks: name="" }, { level: error, marks: name }]
+```
+
+```yaml case
+name: an attribute that gives true a meaning of its own is valid with no value
+doenetML: |
+    <variantControl uniqueVariants="false"/><math simplify>x+x</math> <graph name="g" grid/> <selectFromSequence to="3" numToSelect="3" sort/>
+expect:
+    shows: "2x [graph] 1, 2, 3"
+    renders: { g: { grid: medium } }
 ```
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept

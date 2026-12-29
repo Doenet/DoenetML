@@ -419,10 +419,10 @@ type (PLACEMENT-1.3, ATTRIBUTES-1.1):
   cases);
 - a `<number>` is a number, or an expression that reads as one (`n="$a+1"`); text that isn't one is
   an error at the attribute, with an error box, and the module is made as if the attribute weren't
-  written (DIAGNOSTICS-2.8, DIAGNOSTICS-1.2), as is one written with no value (`n`), which is `true`
-  (ATTRIBUTES-1.1); written empty (`n=""`) it is read as not written, with a warning at the attribute
+  written (DIAGNOSTICS-2.8, DIAGNOSTICS-1.2), as is one written with no value (`n`,
+  ATTRIBUTES-1.1); written empty (`n=""`) it is read as not written, with a warning at the attribute
   (PLACEMENT-1.3, which has the cases);
-- a `<text>` is the text written, with no value (`t`) the text `true`, and written empty (`t=""`) the
+- a `<text>` is the text written, with no value (`t`) an error as for a number, and written empty (`t=""`) the
   empty text, with no diagnostic, since an empty text is a value (VALUES-2.4);
 - a list, `<list>`, `<list type="number">` or the deprecated `<numberList>` (a warning where it is
   declared), is the list written, which replaces the default, and written empty is the empty list,

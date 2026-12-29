@@ -876,31 +876,39 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
 ```
 
-### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning
+### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning, and a `maxNumber` of 0 an error
 
 **Statement.** A collect that, by the DoenetML alone, can gather nothing does nothing, so it is a
-warning (DIAGNOSTICS-2.1), and it shows nothing: a `maxNumber` written as `0`, a warning at the
-attribute; or a source whose content, as written, holds no component of the `componentType` and
+warning at the collect (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4), and it shows nothing: a source whose content, as written, holds no component of the `componentType` and
 nothing that could make one (no repeat, selection, conditional, reference, copy or collect inside
-it), a warning at the collect (DIAGNOSTICS-2.4). Where what it gathers depends on values, as when
+it). A `maxNumber` written as `0` is a value it can't use: an error at the attribute, read as not
+written (DIAGNOSTICS-2.8). Where what it gathers depends on values, as when
 a repeat inside the source makes its iterations from an input, nothing is said, also while it
 gathers nothing.
 
 ```yaml case
-name: a maxNumber written as 0 is a warning at it
+name: a maxNumber written as 0 is an error at it, read as not written
 doenetML: |
     <graph name="g"><point>(1,2)</point></graph>
     <p>|<collect from="$g" componentType="point" maxNumber="0"/>|</p>
 expect:
-    shows: "[graph: point] ||"
+    shows: "[graph: point] |(1,2)⟦⟧|"
     diagnostics:
-        - { level: warning, marks: maxNumber="0" }
+        - { level: error, marks: 'maxNumber="0"' }
 expectedFailures:
     js:
-        ref: "#3887"
-        reason: "no warning for a collect that can gather nothing"
+        ref: "#5234"
+        reason: "the collect gathers nothing, with no diagnostic"
         fails:
-            - 'after the load: no warning at "maxNumber=\"0\""'
+            - "after the load: shows"
+            - 'after the load: no error at "maxNumber=\"0\""'
+    cells:
+        ref: "#5234"
+        reason: "the collect gathers nothing, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "maxNumber=\"0\""'
+            - 'after the load: unexpected warning cells-collect-gathers-nothing at "maxNumber=\"0\""'
 ```
 
 ```yaml case

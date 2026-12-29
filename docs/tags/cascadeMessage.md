@@ -206,8 +206,7 @@ steps:
 
 **Statement.** A `<cascadeMessage>` serves only a cascade. Written anywhere but directly in a
 cascade or directly in a division step of one (at the top of a document, in a `<div>`, in a `<p>`,
-in a section that isn't a step, or deeper in a step), it isn't drawn, with a warning at the tag it
-is in (DIAGNOSTICS-2.1). A `<group>`, a `<repeat>` or a shown `<case>` is transparent: a message it
+in a section that isn't a step, or deeper in a step), it isn't drawn, with a warning at it (DIAGNOSTICS-2.1). A `<group>`, a `<repeat>` or a shown `<case>` is transparent: a message it
 puts directly in a cascade or a step is in its place, and one it puts elsewhere is misplaced.
 Written in a `<setup>`, it gives no warning, and a reference to it acts as the message written where
 the reference is; a step referenced into a cascade keeps its own message. What a message in a
@@ -231,33 +230,47 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a message in a paragraph isn't drawn, with a warning at the paragraph
+name: a message in a paragraph isn't drawn, with a warning at the message
 doenetML: <p>a <cascadeMessage>inp</cascadeMessage></p>
 expect:
     shows: a
     diagnostics:
-        - { level: warning, marks: <p>a <cascadeMessage>inp</cascadeMessage></p> }
+        - { level: warning, marks: <cascadeMessage>inp</cascadeMessage> }
 expectedFailures:
     js:
-        ref: "#4171"
-        reason: "the message is drawn"
+        ref: "#4171, #5232"
+        reason: "the message is drawn, and the warning is at the paragraph"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "<cascadeMessage>inp</cascadeMessage>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>a <cascadeMessage>inp</cascadeMessage></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>inp</cascadeMessage>"'
+            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<p>a <cascadeMessage>inp</cascadeMessage></p>"'
 ```
 
 ```yaml case
-name: a message in a section that isn't a step isn't drawn, with a warning at the section
+name: a message in a section that isn't a step isn't drawn, with a warning at the message
 doenetML: <section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>
 expect:
     shows: x
     diagnostics:
-        - { level: warning, marks: <section><cascadeMessage>lonely</cascadeMessage><p>x</p></section> }
+        - { level: warning, marks: <cascadeMessage>lonely</cascadeMessage> }
 expectedFailures:
     js:
         ref: "#4171"
         reason: "no warning"
         fails:
-            - 'after the load: no warning at "<section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>"'
+            - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
+            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>"'
 ```
 
 ```yaml case
@@ -266,13 +279,19 @@ doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/>
 expect:
     shows: "first [answer] outer"
     diagnostics:
-        - { level: warning, marks: <div name="d"><cascadeMessage>deep</cascadeMessage></div> }
+        - { level: warning, marks: <cascadeMessage>deep</cascadeMessage> }
 expectedFailures:
     js:
         ref: "#4171"
         reason: "no warning"
         fails:
-            - 'after the load: no warning at "<div name=\"d\"><cascadeMessage>deep</cascadeMessage></div>"'
+            - 'after the load: no warning at "<cascadeMessage>deep</cascadeMessage>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>deep</cascadeMessage>"'
+            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<div name=\"d\"><cascadeMessage>deep</cascadeMessage></div>"'
 ```
 
 ```yaml case
@@ -326,25 +345,46 @@ expect: { shows: "first [answer] repeated" }
 ```
 
 ```yaml case
-name: a group putting a message in a paragraph isn't drawn, with a warning at the paragraph
+name: a group putting a message in a paragraph isn't drawn, with a warning at the message
 doenetML: <p>a <group><cascadeMessage>g</cascadeMessage></group></p>
 expect:
     shows: a
     diagnostics:
-        - { level: warning, marks: <p>a <group><cascadeMessage>g</cascadeMessage></group></p> }
+        - { level: warning, marks: <cascadeMessage>g</cascadeMessage> }
 expectedFailures:
     js:
-        ref: "#4171"
-        reason: "the message is drawn"
+        ref: "#4171, #5232"
+        reason: "the message is drawn, and the warning is at the paragraph"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "<cascadeMessage>g</cascadeMessage>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>a <group><cascadeMessage>g</cascadeMessage></group></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>g</cascadeMessage>"'
+            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<p>a <group><cascadeMessage>g</cascadeMessage></group></p>"'
 ```
 
 ```yaml case
-name: a message in a paragraph step isn't its own, with a warning at the paragraph
+name: a message in a paragraph step isn't its own, with a warning at the message
 doenetML: <cascade><section><p>first</p><answer name="q1"><mathInput name="mi"/><award>x</award></answer></section><cascadeMessage>outer</cascadeMessage><p name="p2"><cascadeMessage>own</cascadeMessage>second</p></cascade>
 expect:
     shows: "first [answer] outer"
     diagnostics:
-        - { level: warning, marks: <p name="p2"><cascadeMessage>own</cascadeMessage>second</p> }
+        - { level: warning, marks: <cascadeMessage>own</cascadeMessage> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>own</cascadeMessage>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p2\"><cascadeMessage>own</cascadeMessage>second</p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<cascadeMessage>own</cascadeMessage>"'
+            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<p name=\"p2\"><cascadeMessage>own</cascadeMessage>second</p>"'
 ```

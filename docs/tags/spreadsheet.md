@@ -877,7 +877,8 @@ expect:
 ### spreadsheet.points-in-cells: `pointsInCells` reads each cell as a point
 
 **Statement.** `pointsInCells` are the spreadsheet's cells, each read as a point: a cell whose text
-reads as coordinates, `(1,2)`, is that point, and any other a point with no coordinates (`＿`). It is
+reads as coordinates, `(1,2)`, is that point, and any other a point with no coordinates (`＿`), a blank that
+keeps its place, so an index into `pointsInCells`, or into a list made from it, is the cell's. It is
 reached as `cells` is, each name with `pointsIn` before it: `$s.pointsInCellA1`,
 `$s.pointsInCells[2][1]`, `pointsInRows`, `pointsInColumns`, `$s.pointsInColumn1`. A point in a
 cell may be drawn in a graph.
@@ -899,6 +900,22 @@ expect:
         - { ref: "$s.pointsInRows[1][1]", value: "(1,2)" }
         - { ref: "$s.pointsInColumns[1][2]", value: "(3,4)" }
         - { ref: "$s.pointsInColumn1[2]", value: "(3,4)" }
+```
+
+```yaml case
+name: a list made from pointsInCells keeps a blank for each cell with no point, so a place in it is the cell's
+doenetML: |
+    <spreadsheet name="s" minNumRows="1" minNumColumns="3"><row><cell>(1,2)</cell><cell>3</cell><cell>(5,6)</cell></row></spreadsheet>
+    <p name="p"><list name="l" extend="$s.pointsInCells"/></p><p name="q">$l.numItems $l[3].x</p>
+expect: { showsOf: [{ name: p, shows: "(1,2), ＿, (5,6)" }, { name: q, shows: "3 5" }] }
+expectedFailures:
+    cells:
+        ref: "#5253"
+        reason: "a list made from pointsInCells is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$s.pointsInCells\"/>"'
 ```
 
 ### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text

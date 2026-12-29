@@ -120,7 +120,7 @@ expect:
 
 **Statement.** An `<ol>` holds `<li>`s, written or made by a composite (LISTS-1.1). Anything else
 written directly in it is a misplaced child,
-with a warning at the list; one that means something on its own, such as a `<p>`, is still drawn
+with a warning at it; one that means something on its own, such as a `<p>`, is still drawn
 where it is written (DIAGNOSTICS-2.1). An `<ol>` may be written in a
 `<p>`, and is drawn there.
 
@@ -130,7 +130,20 @@ doenetML: <ol><li>a</li><p>stray</p></ol>
 expect:
     shows: a stray
     diagnostics:
-        - { level: warning, marks: "<ol><li>a</li><p>stray</p></ol>", code: doenet-w0107 }
+        - { level: warning, marks: <p>stray</p> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<p>stray</p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<ol><li>a</li><p>stray</p></ol>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<p>stray</p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<ol><li>a</li><p>stray</p></ol>"'
 ```
 
 ```yaml case

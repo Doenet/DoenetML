@@ -936,7 +936,8 @@ the input never comes or goes. Authors write `type` only when nothing else decid
 matched exactly, after trimming, as a name is (NAMES-1.1): for one release, a type written in
 another case is read as the type it names, with a warning at `type`.
 - A written `type` that disagrees with the input is an error at load, at `type`, and is ignored.
-  A `type` that names no type is a warning at `type`.
+  So is a
+  `type` that names no type (DIAGNOSTICS-2.8).
 - Award content of another type than the input can never earn credit: a warning at load at the
   content. So is a collection whose entries are all of such a type, as a `<collect>` of texts beside
   a math input. Where the same content is also a boolean–number mix, this is the one warning. A
@@ -1297,36 +1298,56 @@ steps:
 ```
 
 ```yaml case
-name: a type that names no type is a warning at type, and the input or content decides
+name: a type that names no type is an error at type, and the input or content decides
 doenetML: |
     <answer name="a" type="bogus"><textInput name="ti"/>hello</answer>
     <answer name="b" type="bad"><shortDescription>bad type</shortDescription>x</answer>
     <answer name="c" type="banana"><choice credit="1">x</choice></answer>
     <p>$a.creditAchieved $b.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] 0 0"
+    shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0"
     diagnostics:
-        - { level: warning, marks: type="bogus" }
-        - { level: warning, marks: type="bad" }
-        - { level: warning, marks: type="banana" }
+        - { level: error, marks: 'type="bogus"' }
+        - { level: error, marks: 'type="bad"' }
+        - { level: error, marks: 'type="banana"' }
 steps:
-    - { do: typeText, name: ti, value: hello, expect: { diagnostics: [{ level: warning, marks: type="bogus" }, { level: warning, marks: type="bad" }, { level: warning, marks: type="banana" }] } }
-    - { do: typeMath, name: b, value: x, expect: { diagnostics: [{ level: warning, marks: type="bogus" }, { level: warning, marks: type="bad" }, { level: warning, marks: type="banana" }] } }
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: type="bogus" }, { level: warning, marks: type="bad" }, { level: warning, marks: type="banana" }] } }
+    - { do: typeText, name: ti, value: hello, expect: { diagnostics: [{ level: error, marks: 'type="bogus"' }, { level: error, marks: 'type="bad"' }, { level: error, marks: 'type="banana"' }] } }
+    - { do: typeMath, name: b, value: x, expect: { diagnostics: [{ level: error, marks: 'type="bogus"' }, { level: error, marks: 'type="bad"' }, { level: error, marks: 'type="banana"' }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: 'type="bogus"' }, { level: error, marks: 'type="bad"' }, { level: error, marks: 'type="banana"' }] } }
     - do: submit
       name: b
       expect:
-          shows: "[answer] [answer] [answer] 1 1"
+          shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 1 1"
           diagnostics:
-              - { level: warning, marks: type="bogus" }
-              - { level: warning, marks: type="bad" }
-              - { level: warning, marks: type="banana" }
+              - { level: error, marks: 'type="bogus"' }
+              - { level: error, marks: 'type="bad"' }
+              - { level: error, marks: 'type="banana"' }
 expectedFailures:
     js:
-        ref: "#3670"
-        reason: "an answer with no input written in it reports a type that names no type twice: also an info at the whole answer"
+        ref: "#5234, #3670"
+        reason: "a warning, with no error box, and an info at the whole answer when it adds a math input"
         fails:
-            - 'unexpected info doenet-i0051 at "<answer name=\"b\" type=\"bad\">'
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
+            - 'no error at "type=\"bogus\""'
+            - 'no error at "type=\"bad\""'
+            - 'no error at "type=\"banana\""'
+            - 'unexpected warning doenet-w0078 at "type=\"bogus\""'
+            - 'unexpected warning doenet-w0078 at "type=\"bad\""'
+            - 'unexpected warning doenet-w0078 at "type=\"banana\""'
+            - 'unexpected info doenet-i0051 at "<answer name=\"b\" type=\"bad\"><shortDescription>bad type</shortDescription>x</answer>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
+            - 'no error at "type=\"bogus\""'
+            - 'no error at "type=\"bad\""'
+            - 'no error at "type=\"banana\""'
+            - 'unexpected warning doenet-w0078 at "type=\"bogus\""'
+            - 'unexpected warning doenet-w0078 at "type=\"bad\""'
+            - 'unexpected warning doenet-w0078 at "type=\"banana\""'
 ```
 
 ```yaml case
@@ -1612,7 +1633,20 @@ expect:
         - { level: warning, marks: <award><group copy="$g"/></award> }
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
-        - { level: warning, marks: <p><when>true</when></p> }
+        - { level: warning, marks: <when>true</when> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<when>true</when>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><when>true</when></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<when>true</when>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><when>true</when></p>"'
 ```
 
 ```yaml case

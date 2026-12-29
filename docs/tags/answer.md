@@ -4754,9 +4754,9 @@ steps:
 
 **Statement.** An award's `credit` may be a formula of the responses (`credit="$$f($x)"`), computed
 when the answer is submitted, from the responses then (ANSWERS-1.1). A credit below 0 counts as 0,
-one above 1 as 1, and one that is blank or isn't a number as 0. A credit the DoenetML alone shows is
-never a number (`credit="y"`, or a blank written on purpose, `()`, given by reference) is a warning
-at the attribute; one that isn't a number because of a value that can change, such as a formula of a
+one above 1 as 1, and one that is blank or isn't a number as 0. A credit written as what is never a number (`credit="y"`) is an error at the
+attribute (DIAGNOSTICS-2.8), and one a reference fixes as such (a blank written on purpose, `()`) a
+warning there; one that isn't a number because of a value that can change, such as a formula of a
 response, is an info there, at load (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
 
 ```yaml case
@@ -4829,25 +4829,42 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a credit that isn't a number counts as 0, with a warning where it is written so
+name: a credit that isn't a number counts as 0, with an error where it is written so
 doenetML: |
     <answer name="a"><award credit="y"><when>true</when></award></answer>
     <answer name="b"><award credit="2"><when>true</when></award></answer>
     <answer name="c"><award credit="-1"><when>true</when></award></answer>
     <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] 0 0 0"
+    shows: "[answer] ⟦⟧ [answer] [answer] 0 0 0"
     diagnostics:
-        - { level: warning, marks: credit="y" }
+        - { level: error, marks: 'credit="y"' }
 steps:
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: credit="y" }] } }
-    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: credit="y" }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: 'credit="y"' }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: error, marks: 'credit="y"' }] } }
     - do: submit
       name: c
       expect:
-          shows: "[answer] [answer] [answer] 0 1 0"
+          shows: "[answer] ⟦⟧ [answer] [answer] 0 1 0"
           diagnostics:
-              - { level: warning, marks: credit="y" }
+              - { level: error, marks: 'credit="y"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "credit=\"y\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "credit=\"y\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
 ```
 
 ```yaml case
@@ -6355,9 +6372,24 @@ doenetML: |
     </choiceInput>
     <p>$aw1.credit, $aw2.credit, $aw3.credit, $aw4.credit, $aw5.credit, $c1.credit, $c2.credit, $c3.credit, $c4.credit</p>
 expect:
-    shows: "[answer] [answer] [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
+    shows: "[answer] [answer] ⟦⟧ [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "credit=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "credit=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ```yaml case
@@ -7186,23 +7218,33 @@ doenetML: |
     </answer>
     <p>$ans.creditAchieved: $cA.disabled $cB.disabled</p>
 expect:
-    shows: "[answer] 0: false false"
+    shows: "[answer] ⟦⟧ 0: false false"
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
 steps:
-    - { do: choose, name: ans, text: A, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
+    - { do: choose, name: ans, text: A, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
     - do: submit
       name: ans
       expect:
-          shows: "[answer] 0: true false"
+          shows: "[answer] ⟦⟧ 0: true false"
           diagnostics:
-              - { level: warning, marks: credit="abc" }
+              - { level: error, marks: 'credit="abc"' }
 expectedFailures:
     js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
+        ref: "#5234, #3733"
+        reason: "no diagnostic"
         fails:
-            - 'no warning at "credit=\"abc\"'
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7341,10 +7383,10 @@ doenetML: |
     </answer>
 expect:
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
 steps:
-    - { do: typeMath, name: mi1, value: y, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
-    - { do: typeMath, name: mi2, value: w, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
+    - { do: typeMath, name: mi1, value: y, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
+    - { do: typeMath, name: mi2, value: w, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
     - do: submit
       name: ans
       expect:
@@ -7353,7 +7395,20 @@ steps:
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
           diagnostics:
-              - { level: warning, marks: credit="abc" }
+              - { level: error, marks: 'credit="abc"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ```yaml case

@@ -34,8 +34,8 @@ of its selections, when those are fewer (CHOICES-2.10): `numVariants="10"` for a
 `z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100, unless `variantNames` is
 written: then it is the number of names, whether or not the combinations are counted (CHOICES-2.10). It
 is read as any number is (ATTRIBUTES-1.1): `2+2` is 4, and a digit written as a character reference
-(`&#51;`) is that digit. Written with no value, it is `true`, which is no number: an error at it, and
-read as not written (CHOICES-2.9).
+(`&#51;`) is that digit. Written with no value, it is an error at it, and read as not written (ATTRIBUTES-1.1,
+CHOICES-2.9).
 
 ```yaml case
 principle: CHOICES-2.10
@@ -108,10 +108,11 @@ expectedFailures:
             - "after the load: the document has 100 variants"
 ```
 
-### variantControl.num-variants-limits: `numVariants` is rounded to a whole number from 1 to 1000
+### variantControl.num-variants-limits: `numVariants` is rounded to a whole number, and one below 1 or above 1000 is an error
 
 **Statement.** A `numVariants` that isn't whole is rounded to the nearest whole number
-(ATTRIBUTES-1.1). Below 1 it is 1, and above 1000 it is 1000, with a warning at the attribute.
+(ATTRIBUTES-1.1). One that is then below 1 or above
+1000 is out of range, an error at the attribute, which is read as not written (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: numVariants that isn't whole is rounded
@@ -122,26 +123,35 @@ steps:
 ```
 
 ```yaml case
-name: a numVariants below 1 is 1 and one above 1000 is 1000, with a warning at it
+name: a numVariants below 1 or above 1000 is an error at it, read as not written
 doenetML: <variantControl numVariants="0"/><selectFromSequence length="10000000000"/>
-expect: { variantNames: [a], diagnostics: [{ level: warning, marks: 'numVariants="0"' }] }
+expect: { numVariants: 100, diagnostics: [{ level: error, marks: 'numVariants="0"' }] }
 steps:
-    - { do: load, doenetML: '<variantControl numVariants="-3.5"/><selectFromSequence length="10000000000"/>', expect: { variantNames: [a], diagnostics: [{ level: warning, marks: 'numVariants="-3.5"' }] } }
-    - { do: load, doenetML: '<variantControl numVariants="10000"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 1000, diagnostics: [{ level: warning, marks: 'numVariants="10000"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="-3.5"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 100, diagnostics: [{ level: error, marks: 'numVariants="-3.5"' }] } }
+    - { do: load, doenetML: '<variantControl numVariants="10000"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 100, diagnostics: [{ level: error, marks: 'numVariants="10000"' }] } }
     - { do: load, doenetML: '<variantControl numVariants="1"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 1 } }
     - { do: load, doenetML: '<variantControl numVariants="1000"/><selectFromSequence length="10000000000"/>', expect: { numVariants: 1000 } }
 expectedFailures:
     js:
         ref: "#5059"
-        reason: "the number of variants is right, and there is no warning"
-        fails: &nowarnFails
-            - 'after the load: no warning at "numVariants=\"0\""'
-            - 'after step 1 (load): no warning at "numVariants=\"-3.5\""'
-            - 'after step 2 (load): no warning at "numVariants=\"10000\""'
+        reason: "1 variant, or 1000, with no diagnostic"
+        fails:
+            - "after the load: the document has 1 variants"
+            - "after step 1 (load): the document has 1 variants"
+            - 'after the load: no error at "numVariants=\"0\""'
+            - 'after step 1 (load): no error at "numVariants=\"-3.5\""'
+            - "after step 2 (load): the document has 1000 variants"
+            - 'after step 2 (load): no error at "numVariants=\"10000\""'
     cells:
         ref: "#5059"
-        reason: "the number of variants is right, and there is no warning"
-        fails: *nowarnFails
+        reason: "1 variant, or 1000, with no diagnostic"
+        fails:
+            - "after the load: the document has 1 variants"
+            - "after step 1 (load): the document has 1 variants"
+            - 'after the load: no error at "numVariants=\"0\""'
+            - 'after step 1 (load): no error at "numVariants=\"-3.5\""'
+            - "after step 2 (load): the document has 1000 variants"
+            - 'after step 2 (load): no error at "numVariants=\"10000\""'
 ```
 
 ### variantControl.unique-variants: with `uniqueVariants="false"` each variant draws on its own

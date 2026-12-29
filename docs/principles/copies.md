@@ -4709,7 +4709,7 @@ every iteration, as if written at the end of its template.
 | `<number name="n">3</number><number copy="$n">5</number>` | shows `3 5` |
 | `<point name="P">(1,2)</point><point copy="$P">(3,4)</point>` | shows `(1, 2) (3, 4)` |
 | `<list name="l">1 2</list><list copy="$l">3 4</list>` | shows `1, 2 1, 2, 3, 4` |
-| `<number name="n">2</number><number copy="$n"><point>(1,2)</point></number>` | shows `2 2`, with a warning at the copy (`w0107`) |
+| `<number name="n">2</number><number copy="$n"><point>(1,2)</point></number>` | shows `2 2`, with a warning at the `<point>` (`w0107`) |
 | `<p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>` | shows `1, 2 1x, 2x` |
 
 **Exceptions.** A `<label>` or description: COPIES-1.11.
@@ -4759,9 +4759,20 @@ doenetML: <number name="n">2</number><number copy="$n"><point>(1,2)</point></num
 expect:
     shows: 2 2
     diagnostics:
-        - level: warning
-          marks: <number copy="$n"><point>(1,2)</point></number>
-          code: doenet-w0107
+        - { level: warning, marks: '<point>(1,2)</point>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
 ```
 
 ```yaml case
@@ -5165,48 +5176,54 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2|2" }, { name: q, shows: "2" }, { name: r, shows: "hi|hi" }, { name: s, shows: "(1, 2)" }]
     diagnostics:
-        - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<number copy=\"$n\"><label>L</label></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
-        - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
-        - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
+        - { level: warning, marks: <point/> }
+        - { level: warning, marks: <circle/> }
+        - { level: warning, marks: <label>L</label> }
+        - { level: warning, marks: <label>L</label> }
+        - { level: warning, marks: $lab }
+        - { level: warning, marks: <circle/> }
 steps:
     - do: reload
       expect:
           showsOf: [{ name: p, shows: "2|2" }, { name: q, shows: "2" }, { name: r, shows: "hi|hi" }, { name: s, shows: "(1, 2)" }]
           diagnostics:
-              - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<number copy=\"$n\"><label>L</label></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
-              - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
-              - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
+              - { level: warning, marks: <point/> }
+              - { level: warning, marks: <circle/> }
+              - { level: warning, marks: <label>L</label> }
+              - { level: warning, marks: <label>L</label> }
+              - { level: warning, marks: $lab }
+              - { level: warning, marks: <circle/> }
 expectedFailures:
-    cells:
-        ref: "#4968"
-        reason: "what the tag doesn't take replaces its value or is an error, with no warning at the copy, and a label in a number is dropped with none"
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
-            - 'after the load: q shows'
-            - 'after the load: r shows'
-            - 'after the load: s shows'
-            - 'after the load: no warning at "<number copy=\"$n\"><circle/></number>"'
-            - 'after the load: no warning at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after the load: no warning at "<text copy=\"$t\"><label>L</label></text>"'
-            - 'after the load: no warning at "<text copy=\"$t\">$lab</text>"'
-            - 'after the load: no warning at "<point copy=\"$P\"><circle/></point>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after the load: unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): q shows'
-            - 'after step 1 (reload): r shows'
-            - 'after step 1 (reload): s shows'
-            - 'after step 1 (reload): no warning at "<number copy=\"$n\"><circle/></number>"'
-            - 'after step 1 (reload): no warning at "<number copy=\"$n\"><label>L</label></number>"'
-            - 'after step 1 (reload): no warning at "<text copy=\"$t\"><label>L</label></text>"'
-            - 'after step 1 (reload): no warning at "<text copy=\"$t\">$lab</text>"'
-            - 'after step 1 (reload): no warning at "<point copy=\"$P\"><circle/></point>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0203 at "<circle/>"'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
+            - 'no warning at "<point/>"'
+            - 'no warning at "<circle/>"'
+            - 'no warning at "<label>L</label>"'
+            - 'no warning at "$lab"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
+            - 'unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
+            - 'unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
+    cells:
+        ref: "#4968, #5232"
+        reason: "what the tag doesn't take replaces its value or is an error, a label in a number is dropped, and the warning about a point is at the copy"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (reload): q shows"
+            - "after the load: r shows"
+            - "after step 1 (reload): r shows"
+            - "after the load: s shows"
+            - "after step 1 (reload): s shows"
+            - 'no warning at "<point/>"'
+            - 'no warning at "<label>L</label>"'
+            - 'no warning at "$lab"'
+            - 'no warning at "<circle/>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
+            - 'unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
 ```
 
 ```yaml case

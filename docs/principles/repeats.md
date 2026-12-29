@@ -1074,9 +1074,11 @@ steps:
 
 **Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into
 items (LISTS-1.6), a list or a collection is its items, a `<group>` or iteration holding one
-component stands for that component, and one holding several is one item. The items have one
+component stands for that component, one holding several is one item, and what holds nothing is no
+item (VALUES-1.7). The items have one
 type, found from the DoenetML (TYPES-1.1); with no `type` written, items of more than one type are
-an error at load, at the `for`, shown in place of the iterations.
+an error at load, at the `for`, shown in place of the iterations. So is `for=""`, which gives no
+items; a `for` that refers to a list that is empty isn't, and makes no iterations.
 - Integer, number and math count as one type, and `$v` is the widest present.
 - Several components held together are content, so they share a `for` with `<p>`s.
 - `type` types the literals, and when written it converts every item of another value type, as on
@@ -1464,6 +1466,27 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0081 at "for=\"$tl\""'
+```
+
+```yaml case
+name: a repeat's for written empty is an error at it, and one that refers to an empty list isn't
+principle: ATTRIBUTES-1.1
+doenetML: |
+    <setup><list name="l" type="math"/></setup><p name="p">[<repeat for="" valueName="v">$v</repeat>]</p><p name="q">[<repeat for="$l" valueName="v">$v</repeat>]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }, { name: q, shows: "[]" }], diagnostics: [{ level: error, marks: 'for=""' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
+    cells:
+        ref: "#5234"
+        reason: "the error is at the whole repeat"
+        fails:
+            - 'after the load: no error at "for=\"\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"\" valueName=\"v\">$v</repeat>"'
 ```
 
 ---
