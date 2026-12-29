@@ -423,6 +423,38 @@ expectedFailures:
             - "does not load: Error: Cannot read properties of undefined (reading 'evaluate_to_constant')"
 ```
 
+### regularPolygon.degenerate: placed by one point twice, it is no polygon, with a warning or an info
+
+**Statement.** With two vertices at one place, a regular polygon's side has no direction, so it has
+no other vertices: it isn't drawn, and its measures are blanks (VALUES-1.2). It is a warning at
+`vertices` when nothing can change it, and an info there when a reader could separate them, or could
+set them exactly at one place (DIAGNOSTICS-2.9), as for a line through one point twice
+(line.degenerate). What a vertex at the center gives isn't stated.
+
+```yaml case
+name: two vertices written at one place make no polygon, with a warning
+doenetML: |
+    <graph><regularPolygon name="a" vertices="(1,1) (1,1)"/></graph>
+    <p name="p">$a.area, $a.perimeter</p>
+expect:
+    showsOf: [{ name: p, shows: "＿, ＿" }]
+    renders: { a: { vertices: [[null, null], [null, null], [null, null]] } }
+    diagnostics: [{ level: warning, marks: 'vertices="(1,1) (1,1)"' }]
+expectedFailures:
+    js:
+        ref: "#5449, #5455"
+        reason: "the measures are NaN, not blanks, and there is no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "vertices=\"(1,1) (1,1)\""'
+    cells:
+        ref: "#5449, #5455"
+        reason: "the measures are NaN, not blanks, and there is no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "vertices=\"(1,1) (1,1)\""'
+```
+
 ## Properties
 
 ### regularPolygon.properties: its measures, its center and its vertices

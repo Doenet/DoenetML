@@ -242,6 +242,47 @@ expect:
 ```
 
 ```yaml case
+name: points of a repeat whose count an input gives, all by one reference, make an angle while there are three
+doenetML: |
+    <mathInput name="n" prefill="3"/>
+    <graph>
+      <repeatForSequence name="pts" length="$n" valueName="i"><point>($i, 2)</point></repeatForSequence>
+      <angle name="a" through="$pts"/>
+    </graph>
+    <p name="p">$a.degrees</p>
+expect:
+    showsOf: [{ name: p, shows: "180" }]
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: 'through="$pts"' }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { showsOf: [{ name: p, shows: ＿ }] }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { showsOf: [{ name: p, shows: "180" }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "through=\"$pts\""'
+    cells:
+        ref: "#5456, #5180"
+        reason: "no angle, with an error at it, and no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "length=\"$n\""'
+            - 'no info at "through=\"$pts\""'
+            - 'unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
+            - "after step 2 (typeMath): p shows"
+```
+
+```yaml case
 name: an angle whose sides go the same way measures 0
 doenetML: <graph><angle name="a" through="(1,1) (0,0) (3,3)"/></graph>
 expect:
@@ -458,6 +499,26 @@ steps:
       expect:
           renders: { a: { arc: null } }
           showsOf: [{ name: p, shows: ＿ }]
+```
+
+```yaml case
+name: horizontal parallel lines have no angle
+doenetML: |
+    <graph>
+      <line name="l1" through="(0,0) (1,0)"/><line name="l2" through="(0,1) (1,1)"/>
+      <angle name="a" betweenLines="$l1 $l2"/>
+    </graph>
+    <p name="p">$a.degrees</p>
+expect:
+    showsOf: [{ name: p, shows: ＿ }]
+    renders: { a: { arc: null } }
+expectedFailures:
+    js:
+        ref: "#5454"
+        reason: "the angle is 0, drawn at the origin"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders a: arc"
 ```
 
 ```yaml case
@@ -779,6 +840,78 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "through=\"(1,0,5) (0,0) (0,1)\""'
+```
+
+### angle.degenerate: an angle with a side of no length is no angle, with a warning or an info
+
+**Statement.** A point of an angle's side that is where its vertex is gives that side no direction,
+so the angle has no measure: it is blank and isn't drawn (VALUES-1.2). It is a warning at `through`
+when nothing can change it, and an info there when a reader could separate the points, or could set
+them exactly at one place (DIAGNOSTICS-2.9), as for a line through one point twice (line.degenerate).
+
+```yaml case
+name: a side's point written where the vertex is makes no angle, with a warning
+doenetML: |
+    <graph>
+      <angle name="a" through="(1,1) (1,1) (2,2)"/>
+      <angle name="b" through="(1,1) (0,0) (0,0)"/>
+    </graph>
+    <p name="p">$a.degrees, $b.radians</p>
+expect:
+    showsOf: [{ name: p, shows: "＿, ＿" }]
+    renders:
+        a: { arc: null }
+        b: { arc: null }
+    diagnostics:
+        - { level: warning, marks: 'through="(1,1) (1,1) (2,2)"' }
+        - { level: warning, marks: 'through="(1,1) (0,0) (0,0)"' }
+expectedFailures:
+    js:
+        ref: "#5455"
+        reason: "a measure, and no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
+            - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
+    cells:
+        ref: "#5455"
+        reason: "a measure, one of them drawn, and no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders b: arc"
+            - 'after the load: no warning at "through=\"(1,1) (1,1) (2,2)\""'
+            - 'after the load: no warning at "through=\"(1,1) (0,0) (0,0)\""'
+```
+
+```yaml case
+name: a side's point a reader can drag off the vertex, and an angle once it is off, with an info that stays
+doenetML: |
+    <graph><point name="A">(1,1)</point><angle name="a" through="$A (1,1) (2,1)"/></graph>
+    <p name="p">$a.degrees</p>
+expect:
+    showsOf: [{ name: p, shows: ＿ }]
+    renders: { a: { arc: null } }
+    diagnostics: [{ level: info, marks: 'through="$A (1,1) (2,1)"' }]
+steps:
+    - do: drag
+      name: A
+      to: [1, -1]
+      expect:
+          showsOf: [{ name: p, shows: "90" }]
+          renders: { a: { arc: [270, 0] } }
+expectedFailures:
+    js:
+        ref: "#5455"
+        reason: "a measure while the points coincide, and no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "through=\"$A (1,1) (2,1)\""'
+    cells:
+        ref: "#5455"
+        reason: "a measure while the points coincide, and no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "through=\"$A (1,1) (2,1)\""'
 ```
 
 ### angle.empty-attribute: an empty `radians`, `degrees` or `radius` is as if not written; an empty `through` or `betweenLines` lists nothing
