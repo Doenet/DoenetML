@@ -388,6 +388,24 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the responses last submitted, read whole, are all of them
+principle: LISTS-1.2
+doenetML: |
+    <pretzel name="p" mode="circuit"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>
+    <p name="s">$p.submittedResponses</p>
+expect: {}
+steps:
+    - { do: typeText, name: p, beside: P2, value: "2", expect: {} }
+    - { do: submit, name: p, expect: { showsOf: [{ name: s, shows: "1, 2" }] } }
+expectedFailures:
+    cells:
+        ref: "#5561"
+        reason: "only the first is shown"
+        fails:
+            - 'after step 2 (submit): s shows'
+```
+
+```yaml case
 name: the host's maxNumAttempts caps a pretzel, which takes no typing and no submission with none left
 principle: ANSWERS-1.4
 flags: { maxNumAttempts: 1 }
