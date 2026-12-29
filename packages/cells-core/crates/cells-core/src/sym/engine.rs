@@ -1966,30 +1966,8 @@ impl Engine {
     /// tuples of different counts, which have no sum (INTERACTION-1.6,
     /// #4857).
     pub fn tuple_arithmetic(&mut self, h: Handle, n: usize) -> Option<Handle> {
-        use me::expr::SeqKind;
-        let e = &self.exprs[h.index()];
-        if !matches!(e, Expr::Add(..) | Expr::Mul(..) | Expr::Neg(_)) {
-            return None;
-        }
-        // A negation, `-(1,0)`, as the multiple it is.
-        fn negations(e: &Expr) -> Expr {
-            match e {
-                Expr::Neg(x) => Expr::Mul(vec![Expr::Num(Number::Int(-1)), negations(x)]),
-                Expr::Add(xs) => Expr::Add(xs.iter().map(negations).collect()),
-                Expr::Mul(xs) => Expr::Mul(xs.iter().map(negations).collect()),
-                other => other.clone(),
-            }
-        }
-        let out = me::perform_vector_matrix_additions_scalar_multiplications(&negations(e));
-        let Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), xs) = out
-        else {
-            return None;
-        };
-        if xs.len() != n {
-            return None;
-        }
-        let xs = xs.iter().map(me::evaluate_numbers).collect();
-        Some(self.push(Expr::Seq(kind, xs)))
+        let e = tuple_arithmetic(&self.exprs[h.index()], n)?;
+        Some(self.push(e))
     }
 
     /// `d` as [`Self::tuple_arithmetic`] gives it where `like` is a tuple
@@ -4257,6 +4235,67 @@ fn exact_decimal(v: f64) -> Expr {
     } else {
         number(v)
     }
+}
+
+/// Arithmetic on tuples as the tuple it gives (`2(3,4)`, `(1,1)+(2,2)`,
+/// `x(1,2)`): the sums and scalar multiples moved inside, each entry's
+/// numbers evaluated, a tuple of `n` entries. None for anything else, a
+/// tuple written as one among it, and for tuples of different counts,
+/// which have no sum (INTERACTION-1.6, #4857).
+pub(crate) fn tuple_arithmetic(e: &Expr, n: usize) -> Option<Expr> {
+    use me::expr::SeqKind;
+    if !matches!(e, Expr::Add(..) | Expr::Mul(..) | Expr::Neg(_)) {
+        return None;
+    }
+    // A negation, `-(1,0)`, as the multiple it is.
+    fn negations(e: &Expr) -> Expr {
+        match e {
+            Expr::Neg(x) => Expr::Mul(vec![Expr::Num(Number::Int(-1)), negations(x)]),
+            Expr::Add(xs) => Expr::Add(xs.iter().map(negations).collect()),
+            Expr::Mul(xs) => Expr::Mul(xs.iter().map(negations).collect()),
+            other => other.clone(),
+        }
+    }
+    let out = me::perform_vector_matrix_additions_scalar_multiplications(&negations(e));
+    let Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), xs) = out else {
+        return None;
+    };
+    if xs.len() != n {
+        return None;
+    }
+    Some(Expr::Seq(
+        kind,
+        xs.iter().map(me::evaluate_numbers).collect(),
+    ))
+}
+
+/// The entries of list `new` each as [`tuple_arithmetic`] gives it where
+/// the entry of `like`, a list, in its place is a tuple or a vector, of
+/// as many entries: a list of points written whole (#4857). None where
+/// neither is a list, or no entry changes.
+pub(crate) fn list_tuple_arithmetic(new: &Expr, like: &Expr) -> Option<Expr> {
+    use me::expr::SeqKind;
+    let (Expr::Seq(SeqKind::List, xs), Expr::Seq(SeqKind::List, ys)) = (new, like) else {
+        return None;
+    };
+    let mut changed = false;
+    let out = xs
+        .iter()
+        .enumerate()
+        .map(|(k, x)| match ys.get(k) {
+            Some(Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, w)) => {
+                match tuple_arithmetic(x, w.len()) {
+                    Some(t) => {
+                        changed = true;
+                        t
+                    }
+                    None => x.clone(),
+                }
+            }
+            _ => x.clone(),
+        })
+        .collect();
+    changed.then_some(Expr::Seq(SeqKind::List, out))
 }
 
 pub(crate) fn number(v: f64) -> Expr {

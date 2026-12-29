@@ -3012,15 +3012,10 @@ steps:
               - { name: q, shows: "(1, 2), (4, 5), (5, 7) | (3, 3), (1, 2, 3)" }
 expectedFailures:
     cells:
-        ref: "#4857, #4850, #2989"
-        reason: "arithmetic typed is refused, and in a newValue left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
+        ref: "#4857, #2989"
+        reason: "an input bound to a point of one coordinate takes nothing"
         fails:
-            - 'after step 11 (click): q shows'
-            - 'after step 12 (typeMath): q shows'
-            - 'after step 13 (typeMath): q shows'
-            - 'after step 14 (typeMath): q shows'
             - 'after step 15 (typeMath): p shows'
-            - 'after step 15 (typeMath): q shows'
 ```
 
 ```yaml case

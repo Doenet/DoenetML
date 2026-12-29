@@ -1067,6 +1067,15 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         return requests;
     }
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
+        // A list of points written whole: each entry's arithmetic on
+        // tuples as the tuple it gives (INTERACTION-1.6, #4857).
+        (true, true)
+            if let (Some(new), Some(like)) = (view.math(at.newValue), view.math(at.targetExpr))
+                && let Some(e) = crate::sym::engine::list_tuple_arithmetic(new, like) =>
+        {
+            view.request_math(at.targetExpr, e);
+            return Vec::new();
+        }
         (true, true) => at.targetExpr,
         // A point of one coordinate (`$Q.xs`, #2989) holds a number, no
         // math: a number given is that coordinate.
