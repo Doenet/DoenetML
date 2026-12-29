@@ -733,7 +733,7 @@ struct Analysis<'a> {
     rd: Reader<'a>,
     settled: &'a Settled,
     /// The selections whose parameters a planner found unusable, which
-    /// draw nothing ([`crate::compile::read::Reader::draws_nothing`]).
+    /// draw nothing ([`crate::compile::Attempt::draws_nothing`]).
     draws_nothing: &'a HashSet<NodeId>,
     out: Variants,
 }
