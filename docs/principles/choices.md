@@ -6132,11 +6132,6 @@ expectedFailures:
             - 'after step 5 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
             - 'after step 6 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
             - 'after step 7 (setBoolean): no info at "<number extend=\"$s.x\"/>"'
-    cells:
-        ref: "#5180"
-        reason: "a bare reference through a select in a case with no else gets the info a bare $x there gets; the case wants none there, which looks like a gap"
-        fails:
-            - 'unexpected info doenet-i0055 at "$s.x"'
 ```
 
 ```yaml case

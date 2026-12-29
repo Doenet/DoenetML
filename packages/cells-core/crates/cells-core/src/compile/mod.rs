@@ -494,6 +494,27 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
                     && reads_input(dast, named, dast.children(n), depth + 1)
             })
     }
+    // What a `<select>` holds: a select always gives a pick, so what is
+    // reached through one is never a no-else case's to tell.
+    let mut in_select: HashSet<NodeId> = HashSet::default();
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) == NodeKind::Element && dast.str(n) == "select" {
+            let mut stack: Vec<NodeId> = dast.children(n).to_vec();
+            while let Some(k) = stack.pop() {
+                if in_select.insert(k) {
+                    stack.extend_from_slice(dast.children(k));
+                }
+            }
+        }
+    }
+    let through_select = |m: NodeId| {
+        dast.macro_path(m).iter().any(|&w| {
+            named.get(dast.strings.get(w)).is_some_and(|els| {
+                els.iter()
+                    .any(|&e| dast.str(e) == "select" || in_select.contains(&e))
+            })
+        })
+    };
     let mut told: HashSet<NodeId> = list.iter().filter_map(|d| d.node).collect();
     let in_attr = |m: NodeId| {
         NodeId::below(dast.len()).any(|n| {
@@ -534,6 +555,7 @@ fn missing_without_case(dast: &Dast, plans: &Plans, list: &mut Vec<Diagnostic>) 
                 .flatten()
                 .any(|&a| reads_input(dast, &named, dast.attr_children(a), 0))
             || from_extend
+            || through_select(m)
             || in_attr(m)
         {
             continue;
