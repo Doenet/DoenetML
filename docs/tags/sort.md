@@ -312,6 +312,16 @@ expectedFailures:
             - 'after the load: no warning at "sortByProp=\"Value\""'
 ```
 
+```yaml case
+name: a sort of points and a text is that error alone, though its sortByProp is in another case
+principle: LISTS-2.5
+doenetML: |
+    <p><sort sortByProp="X"><point>(3,1)</point> <point>(1,2)</point> <text>a</text></sort></p>
+expect:
+    diagnostics:
+        - { level: error, marks: '<sort sortByProp="X"><point>(3,1)</point> <point>(1,2)</point> <text>a</text></sort>' }
+```
+
 ## As the document runs
 
 ### sort.follows: a sort sorts again when an item changes, and when it has more or fewer items

@@ -189,11 +189,11 @@ expectedFailures:
 ```yaml case
 name: a tag in another case written with copy, extend or copyWithState, and a typed list tag, are unknown tags, each with a suggestion
 doenetML: |
-    <math name="m">x</math><list name="l">1 2</list><p name="p"><Math copy="$m"/> <maTh copyWithState="$m"/> a</p><p name="q"><mathlist/> <PointList/> <numberlist extend="$l"/> b</p>
+    <math name="m">x</math><list name="l">1 2</list><p name="p"><Math name="a" copy="$m"/> <maTh copyWithState="$m"/> a</p><p name="q"><mathlist/> <PointList/> <numberlist extend="$l"/> b</p><p name="r">[$a]</p>
 expect:
-    showsOf: [{ name: p, shows: "⟦⟧ ⟦⟧ a" }, { name: q, shows: "⟦⟧ ⟦⟧ ⟦⟧ b" }]
+    showsOf: [{ name: p, shows: "⟦⟧ ⟦⟧ a" }, { name: q, shows: "⟦⟧ ⟦⟧ ⟦⟧ b" }, { name: r, shows: "[＿]" }]
     diagnostics:
-        - { level: error, marks: '<Math copy="$m"/>', quotes: ["`<math>`"] }
+        - { level: error, marks: '<Math name="a" copy="$m"/>', quotes: ["`<math>`"] }
         - { level: error, marks: '<maTh copyWithState="$m"/>', quotes: ["`<math>`"] }
         - { level: error, marks: '<mathlist/>', quotes: ['`<list type="math">`'] }
         - { level: error, marks: '<PointList/>', quotes: ['`<list type="point">`'] }
@@ -203,16 +203,26 @@ expectedFailures:
         ref: "#5343"
         reason: "the errors suggest no name"
         fails:
-            - 'after the load: no error at "<Math copy=\"$m\"/>"'
+            - 'after the load: no error at "<Math name=\"a\" copy=\"$m\"/>"'
             - 'after the load: no error at "<maTh copyWithState=\"$m\"/>"'
             - 'after the load: no error at "<mathlist/>"'
             - 'after the load: no error at "<PointList/>"'
             - 'after the load: no error at "<numberlist extend=\"$l\"/>"'
-            - 'after the load: unexpected error doenet-e0002 at "<Math copy=\"$m\"/>"'
+            - 'after the load: unexpected error doenet-e0002 at "<Math name=\"a\" copy=\"$m\"/>"'
             - 'after the load: unexpected error doenet-e0002 at "<maTh copyWithState=\"$m\"/>"'
             - 'after the load: unexpected error doenet-e0002 at "<mathlist/>"'
             - 'after the load: unexpected error doenet-e0002 at "<PointList/>"'
             - 'after the load: unexpected error doenet-e0002 at "<numberlist extend=\"$l\"/>"'
+```
+
+```yaml case
+name: a Label in another case in an answer is an unknown tag, not the answer's label nor an award
+doenetML: |
+    <setup><label name="l">hi</label></setup><p><answer><Label copy="$l"/><award><math>x</math></award></answer></p>
+expect:
+    accessibility: [{ level: 1, marks: "<answer" }]
+    diagnostics:
+        - { level: error, marks: '<Label copy="$l"/>' }
 ```
 
 ```yaml case
@@ -293,20 +303,24 @@ expectedFailures:
 ```yaml case
 name: a property in another case after a point, a graph, a repeat and a tag made from it names nothing, with a suggestion, and in its own case is read
 doenetML: |
-    <graph name="g"><point name="P">(1,2)</point></graph><setup><repeat name="r" for="1 2"><text>a</text></repeat></setup><p name="p">$P.X, $g.Fixed, $r.numitems, <math extend="$P.X"/></p><p name="q">$P.x, $g.fixed, $r.numItems, <math extend="$P.x"/></p>
+    <graph name="g"><point name="P">(1,2)</point></graph><setup><repeat name="r" for="1 2"><text>a</text></repeat><group name="h"><repeat for="1 2"><text>a</text></repeat></group></setup><p name="p">$P.X, $g.Fixed, $r.numitems, <math extend="$P.X"/></p><p name="s">$h.numitems, $h.numItems</p><p name="q">$P.x, $g.fixed, $r.numItems, <math extend="$P.x"/></p>
 expect:
-    showsOf: [{ name: p, shows: "⟦⟧, ⟦⟧, ⟦⟧, ＿ ⟦⟧" }, { name: q, shows: "1, false, 2, 1" }]
+    showsOf: [{ name: p, shows: "⟦⟧, ⟦⟧, ⟦⟧, ＿ ⟦⟧" }, { name: q, shows: "1, false, 2, 1" }, { name: s, shows: "⟦⟧, 2" }]
     diagnostics:
         - { level: error, marks: $P.X, quotes: ["`$P.x`"] }
         - { level: error, marks: $g.Fixed, quotes: ["`$g.fixed`"] }
         - { level: error, marks: $r.numitems, quotes: ["`$r.numItems`"] }
+        - { level: error, marks: $h.numitems }
         - { level: error, marks: $P.X, quotes: ["`$P.x`"] }
 expectedFailures:
     js:
         ref: "#2674, #3886"
-        reason: "a warning, with no box, after the repeat, and the error of the tag made from it is at the tag"
+        reason: "a warning, with no box, after the repeat and the group holding one, and the error of the tag made from it is at the tag"
         fails:
             - 'after the load: p shows'
+            - 'after the load: s shows'
+            - 'after the load: no error at "$h.numitems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$h.numitems"'
             - 'after the load: no error at "$r.numitems"'
             - 'after the load: no error at "$P.X"'
             - 'after the load: unexpected error doenet-e0106 at "<math extend=\"$P.X\"/>"'
@@ -439,10 +453,10 @@ name: camelCase attributes set what the tag's camelCase properties read, on tabu
 doenetML: |
     <graph><regularPolygon name="rp" numVertices="4" circumRadius="3"/><regularPolygon name="rq" numVertices="4" inRadius="2"/><pegboard name="pb" xOffset="0.5"/><slopeField name="sf" yOffset="0.5">x</slopeField><point><constrainToGrid name="c" zOffset="0.5"/></point><point><attractToGrid name="a" xThreshold="0.1" yThreshold="0.2" zThreshold="0.3" yOffset="0.4"/></point></graph>
     <tabular name="t" hAlign="end"><column name="co" hAlign="center"/><row name="r" vAlign="top"><cell name="ce" hAlign="start">a</cell></row></tabular><sideBySide name="s" vAligns="top bottom"><p>a</p><p>b</p></sideBySide><sideBySide name="s2" vAlign="bottom"><p>a</p><p>b</p></sideBySide>
-    <setup><function name="f" xScale="4">x^2</function><derivative name="d" yScale="5">x^2</derivative><line name="l">y = 2x + 2</line></setup>
-    <p name="p">$rp.circumRadius, $rq.inRadius, $pb.xOffset, $sf.yOffset, $c.zOffset, $a.xThreshold, $a.yThreshold, $a.zThreshold, $a.yOffset</p><p name="q">$t.hAlign, $co.hAlign, $r.vAlign, $ce.hAlign, $s.vAligns, $s2.vAligns</p><p name="u">$f.xScale, $d.yScale, $l.coeffVar1, $l.coeffVar2, $l.xIntercept</p>
+    <setup><function name="f" xScale="4">x^2</function><derivative name="d" yScale="5">x^2</derivative><line name="l">y = 2x + 2</line><odeSystem name="o"><rightHandSide>x</rightHandSide></odeSystem></setup>
+    <p name="p">$rp.circumRadius, $rq.inRadius, $pb.xOffset, $sf.yOffset, $c.zOffset, $a.xThreshold, $a.yThreshold, $a.zThreshold, $a.yOffset</p><p name="q">$t.hAlign, $co.hAlign, $r.vAlign, $ce.hAlign, $s.vAligns, $s2.vAligns</p><p name="u">$f.xScale, $d.yScale, $l.coeffVar1, $l.coeffVar2, $l.xIntercept, $l.yIntercept, $o.rightHandSide, $o.rightHandSides</p>
 expect:
-    showsOf: [{ name: p, shows: "3, 2, 0.5, 0.5, 0.5, 0.1, 0.2, 0.3, 0.4" }, { name: q, shows: "end, center, top, start, top, bottom, bottom, bottom" }, { name: u, shows: "4, 5, -2, 1, -1" }]
+    showsOf: [{ name: p, shows: "3, 2, 0.5, 0.5, 0.5, 0.1, 0.2, 0.3, 0.4" }, { name: q, shows: "end, center, top, start, top, bottom, bottom, bottom" }, { name: u, shows: "4, 5, -2, 1, -1, 2, x, x" }]
 ```
 
 ```yaml case

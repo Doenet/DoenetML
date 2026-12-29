@@ -3920,12 +3920,13 @@ expectedFailures:
 name: a target whose property is in another case is an error at the reference, and a click changes nothing
 principle: NAMES-1.1
 doenetML: |
-    <p name="p"><number name="n">1</number></p><updateValue name="u" target="$n.Value" newValue="5"/><updateValue name="v" target="$n.value" newValue="6"/><animateFromSequence target="$n.Value" from="1" to="3"/>
+    <p name="p"><number name="n">1</number></p><graph><point name="P">(1,2)</point></graph><updateValue name="u" target="$n.Value" newValue="5"/><updateValue name="v" target="$n.value" newValue="6"/><animateFromSequence target="$n.Value" from="1" to="3"/><updateValue target="$P.X1" newValue="5"/>
 expect:
     showsOf: [{ name: p, shows: "1" }]
     diagnostics:
-        - { level: error, marks: '$n.Value' }
-        - { level: error, marks: '$n.Value' }
+        - { level: error, marks: '$n.Value', quotes: ["`$n.value`"] }
+        - { level: error, marks: '$n.Value', quotes: ["`$n.value`"] }
+        - { level: error, marks: '$P.X1', quotes: ["`$P.xs[1]`"] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "6" }] } }
@@ -3935,8 +3936,17 @@ expectedFailures:
         reason: "no error at load, only a warning at the updateValue once it is clicked"
         fails:
             - 'no error at "$n.Value"'
+            - 'no error at "$P.X1"'
             - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
             - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
+    cells:
+        ref: "#5343"
+        reason: "the errors suggest no name"
+        fails:
+            - 'no error at "$n.Value"'
+            - 'no error at "$P.X1"'
+            - 'unexpected error doenet-e0106 at "$n.Value"'
+            - 'unexpected error doenet-e0106 at "$P.X1"'
 ```
 
 ```yaml case

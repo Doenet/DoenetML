@@ -1153,11 +1153,11 @@ expectedFailures:
 name: a reference to or an extend of what holds an input is the input's value in a sum, a tally, a math, a text, a label and a list, and follows it
 doenetML: |
     <setup><group name="g"><mathInput name="mi" prefill="7"/></group><repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat></setup>
-    <p name="p1"><sum>$g</sum> <sum><group extend="$g"/></sum> <sum>$r</sum></p><p name="p2"><tally>$g</tally> <tally><group extend="$g"/></tally> <tally>$r</tally></p><p name="p3"><math>$g</math> <math><group extend="$g"/></math> <math>($r)</math></p><p name="p4"><text>$g</text> <text><group extend="$g"/></text> <text>$r</text></p><graph><point name="P"><label>$g</label></point><point name="Q"><label><group extend="$g"/></label></point></graph><p name="p5">$P.label $Q.label</p><p name="p6"><list>$g</list> <list><group extend="$g"/></list> <list>$r</list></p>
+    <p name="p1"><sum>$g</sum> <sum><group extend="$g"/></sum> <sum>$r</sum></p><p name="p2"><tally>$g</tally> <tally><group extend="$g"/></tally> <tally>$r</tally></p><p name="p3"><math>$g</math> <math><group extend="$g"/></math> <math>($r)</math></p><p name="p4"><text>$g</text> <text><group extend="$g"/></text> <text>$r</text></p><graph><point name="P"><label>$g</label></point><point name="Q"><label><group extend="$g"/></label></point><point name="R"><label>$r</label></point></graph><p name="p5">$P.label $Q.label $R.label</p><p name="p6"><list>$g</list> <list><group extend="$g"/></list> <list>$r</list></p>
 expect:
-    showsOf: [{ name: p1, shows: "7 7 3" }, { name: p2, shows: "1 1 1, 1" }, { name: p3, shows: "7 7 (1, 2)" }, { name: p4, shows: "7 7 1, 2" }, { name: p5, shows: "7 7" }, { name: p6, shows: "7 7 1, 2" }]
+    showsOf: [{ name: p1, shows: "7 7 3" }, { name: p2, shows: "1 1 1, 1" }, { name: p3, shows: "7 7 (1, 2)" }, { name: p4, shows: "7 7 1, 2" }, { name: p5, shows: "7 7 1, 2" }, { name: p6, shows: "7 7 1, 2" }]
 steps:
-    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p1, shows: "5 5 3" }, { name: p2, shows: "1 1 1, 1" }, { name: p3, shows: "5 5 (1, 2)" }, { name: p4, shows: "5 5 1, 2" }, { name: p5, shows: "5 5" }, { name: p6, shows: "5 5 1, 2" }] } }
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p1, shows: "5 5 3" }, { name: p2, shows: "1 1 1, 1" }, { name: p3, shows: "5 5 (1, 2)" }, { name: p4, shows: "5 5 1, 2" }, { name: p5, shows: "5 5 1, 2" }, { name: p6, shows: "5 5 1, 2" }] } }
 expectedFailures:
     js:
         ref: "#5338"
@@ -1205,6 +1205,29 @@ expect:
 ```
 
 ```yaml case
+name: a paragraph holding an input is a blank, with a warning at the reference, in a text, a math and a number
+principle: VALUES-1.4
+doenetML: |
+    <p name="pp"><mathInput prefill="7"/></p><p name="q"><text>$pp</text>|<math>$pp</math>|<number>$pp</number></p>
+expect:
+    showsOf: [{ name: q, shows: "＿|＿|＿" }]
+    diagnostics:
+        - { level: warning, marks: '$pp' }
+        - { level: warning, marks: '$pp' }
+        - { level: warning, marks: '$pp' }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole tag, not the reference, the text shows nothing, and the number shows NaN"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: no warning at "$pp"'
+            - 'after the load: unexpected warning doenet-w0107 at "<text>$pp</text>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<math>$pp</math>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number>$pp</number>"'
+```
+
+```yaml case
 name: a wrapper is its one input's value while it holds only that, as a condition or a count changes what it holds
 principle: LISTS-2.4
 doenetML: |
@@ -1215,7 +1238,7 @@ expect:
         - { level: info, marks: 'to="$n"' }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: q, shows: "[1, 2]" }] } }
-    - { do: setBoolean, name: c, value: false, expect: { showsOf: [{ name: q, shows: "[1, 2]" }] } }
+    - { do: setBoolean, name: c, value: false, expect: { showsOf: [{ name: p, shows: "[7] []" }, { name: q, shows: "[1, 2]" }] } }
     - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: q, shows: "[1]" }] } }
     - { do: setBoolean, name: c, value: true, expect: { showsOf: [{ name: p, shows: "[7] [8]" }, { name: q, shows: "[1]" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "[1]" }] } }
@@ -1231,6 +1254,7 @@ expectedFailures:
         reason: "no info at load where a reader could cause it, and a conditional's input isn't read through a group, with a warning"
         fails:
             - 'after the load: p shows'
+            - 'after step 2 (setBoolean): p shows'
             - 'after step 4 (setBoolean): p shows'
             - 'after step 6 (setBoolean): p shows'
             - 'no info at "to=\"$n\""'
@@ -1426,10 +1450,11 @@ name: an input written in a list operator, a collect, a row or column of a matri
 doenetML: |
     <p><sortIndices><mathInput/> 3 1</sortIndices><tally><textInput/> a</tally><argMin><slider/> 3 1</argMin><argMax><mathInput/> 3 1</argMax><indexOf target="3"><mathInput/> 3 1</indexOf><searchSorted target="3"><mathInput/> 3 5</searchSorted><binCounts bins="0 5 10"><mathInput/> 3 6</binCounts><collect componentType="math"><mathInput/></collect></p>
     <p><matrix><row><mathInput/> 2</row><row>3 4</row></matrix><matrix><column><mathInput/> 2</column><column>3 4</column></matrix><matrix><row><cell><mathInput/></cell> 2</row></matrix><matrix><repeat for="1" valueName="v"><row><mathInput/> $v</row></repeat></matrix></p>
-    <p><text><textInput/></text><boolean><booleanInput/></boolean><number><slider/></number><sum><mathInput/></sum><function><mathInput/></function><math>1 + <math><mathInput/></math></math></p>
+    <p><text><textInput/></text><boolean><booleanInput/></boolean><number><slider/></number><sum><mathInput/></sum><function><mathInput/></function><math>1 + <math><mathInput/></math></math><tally><math><mathInput/></math> 3</tally></p>
     <graph name="g"><point><mathInput/></point><point name="P">(1,2)</point></graph><solution><math>1 + <mathInput/></math></solution><setup><when><textInput prefill="w"/></when></setup><p name="after">$P</p>
 expect:
     showsOf: [{ name: after, shows: "(1, 2)" }]
+    renders: { P: { coords: [1, 2] } }
     diagnostics:
         - { level: error, marks: '<mathInput/>', quotes: ["`<sortIndices>`"] }
         - { level: error, marks: '<textInput/>', quotes: ["`<tally>`"] }
@@ -1448,6 +1473,7 @@ expect:
         - { level: error, marks: '<slider/>', quotes: ["`<number>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<sum>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<function>`"] }
+        - { level: error, marks: '<mathInput/>', quotes: ["`<math>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<math>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<point>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<math>`"] }
@@ -1513,6 +1539,7 @@ doenetML: |
     <answer inline=" TRUE "><choice><slider/></choice><choice>b</choice></answer>
     <choiceInput name="c1" inline><choice>a</choice></choiceInput><choiceInput name="c2" copy="$c1"><choice><booleanInput/></choice></choiceInput>
     <choiceInput name="c3" extend="$c1"/><choiceInput copy="$c3"><choice><matrixInput/></choice></choiceInput>
+    <choiceInput extend="$c1"><choice><mathInput prefill="5"/></choice></choiceInput>
     <choiceInput name="c5"><choice>a</choice></choiceInput><choiceInput copy="$c5" inline><choice><mathInput prefill="1"/></choice></choiceInput>
     <answer inline="false"><choiceInput copy="$c1"><choice><mathInput prefill="2"/></choice></choiceInput></answer>
     <answer inline><choiceInput copy="$c5"><choice><mathInput prefill="3"/></choice></choiceInput></answer>
@@ -1524,6 +1551,8 @@ expect:
         - { level: error, marks: '<slider/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<booleanInput/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<matrixInput/>', quotes: ["`<choice>`"] }
+        - { level: error, marks: '<choiceInput extend="$c1"><choice><mathInput prefill="5"/></choice></choiceInput>' }
+        - { level: error, marks: '<mathInput prefill="5"/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<mathInput prefill="1"/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<mathInput prefill="2"/>', quotes: ["`<choice>`"] }
         - { level: error, marks: '<mathInput prefill="3"/>', quotes: ["`<choice>`"] }
@@ -1531,7 +1560,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5340"
-        reason: "the error names the choice input, not the choice, there is none for a slider in an answer's choice, and a copy of an answer is an internal error"
+        reason: "the error names the choice input, not the choice, there is none for a slider in an answer's choice, nor in one an extend adds, and a copy of an answer is an internal error"
         fails:
             - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<textInput/>"'
@@ -1542,6 +1571,7 @@ expectedFailures:
             - 'after the load: no error at "<mathInput prefill=\"2\"/>"'
             - 'after the load: no error at "<mathInput prefill=\"3\"/>"'
             - 'after the load: no error at "<mathInput prefill=\"4\"/>"'
+            - 'after the load: no error at "<mathInput prefill=\"5\"/>"'
             - 'after the load: unexpected error doenet-e0100 at "<mathInput/>"'
             - 'after the load: unexpected error doenet-e0100 at "<textInput/>"'
             - 'after the load: unexpected error doenet-e0100 at "<booleanInput/>"'
@@ -1720,9 +1750,9 @@ expectedFailures:
 name: an input in a math input, a text input or a matrix input, a copy of one or one in a setup too, is an error at the inner input, and one in its description works
 doenetML: |
     <mathInput name="m0"/><p><matrixInput><mathInput/></matrixInput><textInput><textInput prefill="1"/></textInput><textInput><label>x</label><group><slider/></group></textInput><mathInput><booleanInput/></mathInput><mathInput><label>x</label><p><textInput/></p></mathInput><mathInput copy="$m0"><mathInput prefill="1"/></mathInput></p><setup><mathInput><mathInput prefill="2"/></mathInput></setup>
-    <p><mathInput name="a"><description><p>Type <textInput name="t1" prefill="3"/></p></description></mathInput> <mathInput name="d">$t1</mathInput></p><p name="p">$t1</p>
+    <p><mathInput name="a"><description><p>Type <textInput name="t1" prefill="3"/></p></description></mathInput> <mathInput name="d">$t1</mathInput> <matrixInput><description><textInput name="t2" prefill="a"/></description></matrixInput> <textInput><description><p>Type <mathInput name="t3" prefill="x"/></p></description></textInput></p><p name="p">$t1 $t2 $t3</p>
 expect:
-    showsOf: [{ name: p, shows: "3" }]
+    showsOf: [{ name: p, shows: "3 a x" }]
     diagnostics:
         - { level: error, marks: '<mathInput/>', quotes: ["`<matrixInput>`"] }
         - { level: error, marks: '<textInput prefill="1"/>', quotes: ["`<textInput>`"] }
@@ -1732,7 +1762,7 @@ expect:
         - { level: error, marks: '<mathInput prefill="1"/>', quotes: ["`<mathInput>`"] }
         - { level: error, marks: '<mathInput prefill="2"/>', quotes: ["`<mathInput>`"] }
 steps:
-    - { do: typeText, name: t1, value: "5", expect: { showsOf: [{ name: p, shows: "5" }] } }
+    - { do: typeText, name: t1, value: "5", expect: { showsOf: [{ name: p, shows: "5 a x" }] } }
 expectedFailures:
     cells:
         ref: "#5340"
@@ -1746,10 +1776,19 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a callAction's child may be an input, which it adds, with no error
+doenetML: |
+    <section name="sec"><title>S</title><p>a</p></section><p><callAction name="c" actionName="addChildren" target="$sec"><mathInput prefill="5"/></callAction></p>
+expect: { showsOf: [{ name: sec, shows: "S a" }] }
+steps:
+    - { do: click, name: c, expect: { showsOf: [{ name: sec, shows: "S a [5]" }] } }
+```
+
+```yaml case
 name: a copy of a group, a paragraph, a repeat, a case or an option holding an input, in a tag that reads its children, is an error at the copy that names the input
 doenetML: |
-    <setup><group name="g"><mathInput name="mi" prefill="7"/></group><p name="pp">x <mathInput/></p><group name="h"><group copy="$g"/></group><repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat><group name="gs"><slider/></group><conditionalContent name="cc"><case condition="true"><mathInput/></case></conditionalContent><select name="sel"><option><mathInput/></option></select></setup>
-    <p><text><group copy="$g"/></text><point><group name="q" copy="$g"/></point><list><group name="u" copy="$g"/> 3</list><math><group copyWithState="$g"/></math><math><p copy="$pp"/></math><text><group copy="$h"/></text><sum><repeat copy="$r"/></sum><text><group copy="$cc"/></text><text><group copy="$sel"/></text><number><group copy="$gs"/></number></p>
+    <setup><group name="g"><mathInput name="mi" prefill="7"/></group><p name="pp">x <mathInput/></p><group name="h"><group copy="$g"/></group><repeat name="r" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat><group name="gs"><slider/></group><group name="plain"><text>a</text></group><group name="adds" extend="$plain"><mathInput prefill="7"/></group><conditionalContent name="cc"><case condition="true"><mathInput/></case></conditionalContent><select name="sel"><option><mathInput/></option></select></setup>
+    <p><text><group copy="$g"/></text><point><group name="q" copy="$g"/></point><list><group name="u" copy="$g"/> 3</list><math><group copyWithState="$g"/></math><math><p copy="$pp"/></math><text><group copy="$h"/></text><sum><repeat copy="$r"/></sum><text><group copy="$cc"/></text><text><group copy="$sel"/></text><number><group copy="$gs"/></number><text><group copy="$adds"/></text></p>
 expect:
     diagnostics:
         - { level: error, marks: '<group copy="$g"/>', quotes: ["`<mathInput>`", "`<text>`"] }
@@ -1762,6 +1801,7 @@ expect:
         - { level: error, marks: '<group copy="$cc"/>', quotes: ["`<mathInput>`", "`<text>`"] }
         - { level: error, marks: '<group copy="$sel"/>', quotes: ["`<mathInput>`", "`<text>`"] }
         - { level: error, marks: '<group copy="$gs"/>', quotes: ["`<slider>`", "`<number>`"] }
+        - { level: error, marks: '<group copy="$adds"/>', quotes: ["`<mathInput>`", "`<text>`"] }
 expectedFailures:
     cells:
         ref: "#5340"
@@ -1777,6 +1817,7 @@ expectedFailures:
             - 'after the load: no error at "<group copy=\"$cc\"/>"'
             - 'after the load: no error at "<group copy=\"$sel\"/>"'
             - 'after the load: no error at "<group copy=\"$gs\"/>"'
+            - 'after the load: no error at "<group copy=\"$adds\"/>"'
             - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"$v\"/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><group name=\"u\" copy=\"$g\"/> 3</list>"'
             - 'after the load: unexpected warning doenet-w0203 at "<p copy=\"$pp\"/>"'
@@ -1787,9 +1828,9 @@ expectedFailures:
 ```yaml case
 name: a value made from an input by a copy of another tag, an extend a copied group holds, and a reference to an input in a copied group's setup, are the input's value, no error
 doenetML: |
-    <setup><group name="g"><mathInput name="mi" prefill="7"/></group><group name="linked"><group extend="$g"/></group><group name="defines"><setup><mathInput name="x" prefill="8"/></setup>$x</group></setup>
-    <p name="p"><point>(<number copy="$mi"/>, <number copyWithState="$mi"/>)</point> <text><math copy="$g"/></text> <text><group copy="$linked"/></text> <text><group copy="$defines"/></text></p>
-expect: { showsOf: [{ name: p, shows: "(7, 7) 7 7 8" }] }
+    <setup><group name="g"><mathInput name="mi" prefill="7"/></group><group name="linked"><group extend="$g"/></group><group name="defines"><setup><mathInput name="x" prefill="8"/></setup>$x</group><group name="several"><mathInput prefill="7"/> and text</group></setup>
+    <p name="p"><point>(<number copy="$mi"/>, <number copyWithState="$mi"/>)</point> <text><math copy="$g"/></text> <text><group copy="$linked"/></text> <text><group copy="$defines"/></text></p><p name="q"><list><group copy="$several"/></list></p>
+expect: { showsOf: [{ name: p, shows: "(7, 7) 7 7 8" }, { name: q, shows: "[7] and text" }] }
 expectedFailures:
     cells:
         ref: "#5350"
@@ -1804,8 +1845,19 @@ name: a tag that shows its children shows the inputs in it, in containers, cells
 doenetML: |
     <div><mathInput prefill="1"/></div><section><mathInput prefill="2"/></section><ol><li><mathInput prefill="3"/></li></ol><p name="p1"><span><mathInput prefill="4"/></span> <em><mathInput prefill="5"/></em> <group><mathInput prefill="6"/></group> <select><option><mathInput prefill="7"/></option></select> <module><mathInput prefill="8"/></module></p><p name="p2"><repeat for="1 2" valueName="v"><mathInput prefill="$v"/></repeat></p>
     <figure><caption>Enter <mathInput/></caption><p>a</p></figure><graph><shortDescription>a graph</shortDescription><description><mathInput/></description></graph><tabular><row><cell><mathInput/></cell></row></tabular><feedback condition="true"><mathInput/></feedback><solution><mathInput/></solution><aside postponeRendering><title>A</title><mathInput/></aside><proof postponeRendering><mathInput/></proof>
+    <p name="p3"><group><mathInput prefill="7"/> <math>4</math></group></p><graph><mathInput name="a" prefill="1"/><point>(1,2)</point></graph><p><m>x+<mathInput name="b" prefill="2"/></m></p><pretzel><problem><statement>s</statement><answer><mathInput name="c" prefill="3"/></answer></problem><problem><statement>t</statement><answer>t</answer></problem></pretzel><p name="p4">$a $b $c</p>
 expect:
-    showsOf: [{ name: p1, shows: "[4] [5] [6] [7] [8]" }, { name: p2, shows: "[1], [2]" }]
+    showsOf: [{ name: p1, shows: "[4] [5] [6] [7] [8]" }, { name: p2, shows: "[1], [2]" }, { name: p3, shows: "[7] 4" }, { name: p4, shows: "1 2 3" }]
+```
+
+```yaml case
+name: an input in a setup and each extend of it change together, whichever the reader types in
+doenetML: |
+    <setup><mathInput name="mi" prefill="2"/></setup><p name="p">$mi</p><p name="q"><mathInput name="e1" extend="$mi"/> <mathInput name="e2" extend="$mi"/></p>
+expect: { showsOf: [{ name: p, shows: "2" }, { name: q, shows: "[2] [2]" }] }
+steps:
+    - { do: typeMath, name: e1, value: "5", expect: { showsOf: [{ name: p, shows: "5" }, { name: q, shows: "[5] [5]" }] } }
+    - { do: typeMath, name: e2, value: "x", expect: { showsOf: [{ name: p, shows: "x" }, { name: q, shows: "[x] [x]" }] } }
 ```
 
 ```yaml case

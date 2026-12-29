@@ -764,15 +764,16 @@ expectedFailures:
 ```yaml case
 name: a parameter that reads a section's number an input can change is an error at it
 doenetML: |
-    <booleanInput name="b"/><mathInput name="n" prefill="2"/><div><conditionalContent condition="$b"><section/></conditionalContent></div><section name="s1"><subsection name="s2" includeParentNumber="$b"/></section><repeatForSequence length="$n"><section/></repeatForSequence><section name="s3"/>
-    <p name="p"><selectRandomNumbers type="gaussian" mean="$s1.sectionNumber"/><selectFromSequence to="$s2.sectionNumber"/><selectFromSequence to="$s3.sectionNumber"/></p>
+    <booleanInput name="b"/><mathInput name="n" prefill="2"/><section><repeatForSequence length="$n"><subsection/></repeatForSequence><subsection name="s3"/></section><div><conditionalContent condition="$b"><section/></conditionalContent></div><section name="s1"><subsection name="s2" includeParentNumber="$b"/></section><section><subsection name="s4" includeParentNumber/></section>
+    <p name="p"><selectRandomNumbers type="gaussian" mean="$s1.sectionNumber"/><selectFromSequence to="$s2.sectionNumber"/><selectFromSequence to="$s3.sectionNumber"/><selectRandomNumbers type="gaussian" mean="$s4.sectionNumber"/></p>
 expect:
-    showsOf: [{ name: p, shows: "⟦⟧⟦⟧⟦⟧" }]
+    showsOf: [{ name: p, shows: "⟦⟧⟦⟧⟦⟧⟦⟧" }]
     diagnostics:
         - { level: info, marks: 'length="$n"' }
         - { level: error, marks: 'mean="$s1.sectionNumber"', quotes: ["$s1.sectionNumber"] }
         - { level: error, marks: 'to="$s2.sectionNumber"', quotes: ["$s2.sectionNumber"] }
         - { level: error, marks: 'to="$s3.sectionNumber"', quotes: ["$s3.sectionNumber"] }
+        - { level: error, marks: 'mean="$s4.sectionNumber"', quotes: ["$s4.sectionNumber"] }
 expectedFailures:
     js:
         ref: "#3949"
@@ -830,6 +831,33 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a parameter that reads an anchor shared with one a reader drags through a copy, a list's entry, an iteration or an option is an error at it
+doenetML: |
+    <setup><math name="q">(3, 0)</math><number name="n0" anchor="$q">1</number><math name="q2">(3, 0)</math><repeat name="r" for="1"><number name="n">3</number></repeat><repeat name="r2" for="1"><number name="n" anchor="$q2">3</number></repeat></setup><graph><number copy="$n0"/><math name="a">x</math><number extend="$r[1].n"/><number extend="$r2[1].n"/></graph><setup><list name="ml" type="math">$a y</list></setup><select name="sl"><option><graph><number name="n">3</number></graph></option></select>
+    <p name="p"><selectFromSequence to="$q"/><selectFromSequence to="$q2"/><selectRandomNumbers type="gaussian" mean="$ml[1].anchor"/><selectRandomNumbers type="gaussian" mean="$r[1].n.anchor"/><selectRandomNumbers type="gaussian" mean="$sl.n.anchor"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧⟦⟧⟦⟧⟦⟧⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'to="$q"', quotes: ["$q"] }
+        - { level: error, marks: 'to="$q2"', quotes: ["$q2"] }
+        - { level: error, marks: 'mean="$ml[1].anchor"', quotes: ["$ml[1].anchor"] }
+        - { level: error, marks: 'mean="$r[1].n.anchor"', quotes: ["$r[1].n.anchor"] }
+        - { level: error, marks: 'mean="$sl.n.anchor"', quotes: ["$sl.n.anchor"] }
+expectedFailures:
+    cells:
+        ref: "#5345, #4378"
+        reason: "another error, at the whole tag, or at a property of a list's entry"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "mean=\"$ml[1].anchor\""'
+            - 'after the load: no error at "mean=\"$r[1].n.anchor\""'
+            - 'after the load: no error at "mean=\"$sl.n.anchor\""'
+            - 'after the load: unexpected error cells-path-too-deep at "$ml[1].anchor"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$r[1].n.anchor\"/>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<selectRandomNumbers type=\"gaussian\" mean=\"$sl.n.anchor\"/>"'
+```
+
+```yaml case
 name: a parameter that reads a sampler, or a number made from one, is an error at it that names the sampler
 doenetML: |
     <setup><sampleRandomNumbers name="r" from="1" to="10" numSamples="1"/><samplePrimeNumbers name="s" to="20"/><number name="m">$s + 1</number></setup>
@@ -845,13 +873,20 @@ expect:
 name: an extend or a copy of a selection in error has the source's error, reported once, and a reference to it or a property of it reports nothing more, before and after the input changes
 principle: DIAGNOSTICS-2.4
 doenetML: |
-    <mathInput name="n" prefill="2"/><p name="p"><selectFromSequence name="a" to="$n"/>|<selectFromSequence extend="$a"/>|<selectFromSequence copy="$a"/></p><p name="q">$a|$a.value|<number extend="$a"/></p>
+    <mathInput name="n" prefill="2"/><p name="p"><selectFromSequence name="a" to="$n"/>|<selectFromSequence extend="$a"/>|<selectFromSequence copy="$a"/>|<select name="s" numToSelect="$n">u v w</select></p><p name="q">$a|$a.value|$s|$s.numItems</p><p name="r"><number extend="$a"/>|<number extend="$a.value"/></p>
 expect:
-    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }]
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿|＿|＿|＿" }, { name: r, shows: "＿|＿" }]
     diagnostics:
         - { level: error, marks: 'to="$n"' }
+        - { level: error, marks: 'numToSelect="$n"' }
 steps:
-    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧" }] } }
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧" }, { name: q, shows: "＿|＿|＿|＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number made from the selection in error shows NaN"
+        fails:
+            - 'after the load: r shows'
 ```
 
 ```yaml case
@@ -871,9 +906,9 @@ expect:
 name: a parameter may read content that can't change, another selection, an iteration's index, or its value where the repeat's values can't change
 doenetML: |
     <variantControl uniqueVariants="false"/><mathInput name="n" prefill="3"/><booleanInput name="b"/><setup><number name="k">3</number><selectFromSequence name="s0" from="3" to="3"/><number name="m">$s0 + 2</number></setup>
-    <p name="p"><select numToSelect="$k" type="number">1 1 1</select>|<selectFromSequence from="5" to="$m"/>|<repeatForSequence to="$n" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>|<repeatForSequence from="2" to="$n" valueName="v"><selectFromSequence from="$v" to="$v"/></repeatForSequence></p><p name="q"><repeat for="2 3" valueName="v" hide="$b"><selectFromSequence from="$v" to="$v"/></repeat></p><p name="r"><repeat for="$s0" valueName="v"><selectFromSequence from="$v" to="$v"/></repeat></p>
+    <p name="p"><select numToSelect="$k" type="number">1 1 1</select>|<selectFromSequence from="5" to="$m"/>|<repeatForSequence to="$n" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>|<repeatForSequence from="2" to="$n" valueName="v"><selectFromSequence from="$v" to="$v"/></repeatForSequence></p><p name="q"><repeat for="2 3" valueName="v" hide="$b"><selectFromSequence from="$v" to="$v"/></repeat></p><p name="r"><repeat for="$s0" valueName="v"><selectFromSequence from="$v" to="$v"/></repeat></p><p name="s"><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="4" numDraws="$s0"/></p>
 expect:
-    showsOf: [{ name: p, shows: "1, 1, 1|5|1, 2, 3|2, 3" }, { name: q, shows: "2, 3" }, { name: r, shows: "3" }]
+    showsOf: [{ name: p, shows: "1, 1, 1|5|1, 2, 3|2, 3" }, { name: q, shows: "2, 3" }, { name: r, shows: "3" }, { name: s, shows: "3" }]
     diagnostics:
         - { level: info, marks: 'to="$n"' }
         - { level: info, marks: 'to="$n"' }
@@ -913,17 +948,71 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a parameter may read a graph's axis where its axes are fixed, by its own or its source's fixAxes or a fixed group, a property no drag changes, and an anchor no drag shares
+name: a parameter may read a graph's axis where its axes are fixed, by its own or its source's fixAxes or a fixed group, and a property no drag changes
 doenetML: |
-    <variantControl uniqueVariants="false"/><graph name="g0" fixAxes xMax="7"><point/></graph><graph name="g" extend="$g0"/><graph name="h" fixed yMin="-3"/><group fixed><graph name="i"/></group><graph name="j"><point/></graph><setup><number name="n0" anchor="(5, 0)">3</number><math name="a" anchor="(5, 0)">x</math></setup><graph><number extend="$n0" anchor="(1, 1)"/><math extend="$a.value"/><text><list type="math">$a y</list></text></graph>
+    <variantControl uniqueVariants="false"/><graph name="g0" fixAxes xMax="7"><point/></graph><graph name="g" extend="$g0"/><graph name="h" fixed yMin="-3"/><group fixed><graph name="i"/></group><graph name="j"><point/></graph>
     <p name="p"><selectRandomNumbers type="gaussian" mean="$g.xMax" standardDeviation="$g0.xMax"/> <selectRandomNumbers type="gaussian" mean="$h.yMin"/> <selectRandomNumbers type="gaussian" mean="$i.xMax"/> <selectRandomNumbers type="gaussian" mean="$j.aspectRatio"/></p>
 expect: { diagnostics: [] }
 ```
 
 ```yaml case
+name: a parameter may read an anchor no drag shares, of what a value in a graph gives its own anchor, reads a property or a list's entry of, or holds in a text
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><number name="n0" anchor="(5, 0)">3</number><math name="a" anchor="(5, 0)">x</math><math name="c" anchor="(5, 0)">x</math><list name="ml" type="math">x y</list></setup><graph><number extend="$n0" anchor="(1, 1)"/><math extend="$a.value"/><text><list type="math">$c y</list></text><math extend="$ml[1]"/><number name="n">3</number><text>x is <number name="inner" anchor="(5,0)">3</number></text></graph><setup><number name="n3" extend="$n" anchor="(1, 1)"/></setup>
+    <p><selectRandomNumbers mean="$n0.anchor"/> <selectRandomNumbers mean="$a.anchor"/> <selectRandomNumbers mean="$c.anchor"/> <selectRandomNumbers mean="$ml[1].anchor"/> <selectRandomNumbers mean="$n3.anchor"/> <selectRandomNumbers mean="$inner.anchor"/></p>
+expect:
+    diagnostics:
+        - { level: warning, marks: 'mean="$n0.anchor"' }
+        - { level: warning, marks: 'mean="$a.anchor"' }
+        - { level: warning, marks: 'mean="$c.anchor"' }
+        - { level: warning, marks: 'mean="$ml[1].anchor"' }
+        - { level: warning, marks: 'mean="$n3.anchor"' }
+        - { level: warning, marks: 'mean="$inner.anchor"' }
+expectedFailures:
+    cells:
+        ref: "#4378"
+        reason: "an error at a property of a list's entry"
+        fails:
+            - 'after the load: unexpected error cells-path-too-deep at "$ml[1].anchor"'
+```
+
+```yaml case
+name: a parameter may read a point whose label an input gives, a number placed in a graph in the same iteration, and an option may hold an input
+doenetML: |
+    <variantControl uniqueVariants="false"/><textInput name="t"/><graph><point name="P" fixed><label>$t</label>(3,1)</point></graph><repeat name="r" for="1" valueName="v"><graph><number name="k">3</number></graph><p name="q"><selectFromSequence from="3" to="$k"/></p></repeat>
+    <p name="p"><select><option><mathInput prefill="1"/></option></select></p><p><selectRandomNumbers type="gaussian" mean="$P.x"/></p>
+expect: { showsOf: [{ name: p, shows: "[1]" }, { name: "r[1].q", shows: "3" }] }
+```
+
+```yaml case
+name: a selection's option takes no selectForVariants from a reference, an error at it, and the selection is made
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <variantControl uniqueVariants="false"/><textInput name="t" prefill="a"/><p name="p"><select><option selectForVariants="$t">u</option><option>u</option></select></p>
+expect:
+    showsOf: [{ name: p, shows: "u ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'selectForVariants="$t"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "selectForVariants=\"$t\""'
+            - 'after the load: unexpected warning doenet-w0106 at "selectForVariants=\"$t\""'
+    cells:
+        ref: "#5234"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "selectForVariants=\"$t\""'
+```
+
+```yaml case
 name: a parameter may read a section's number that no input changes, whatever is in the section or how its title looks
 doenetML: |
-    <variantControl uniqueVariants="false"/><booleanInput name="b"/><section name="s1" includeAutoNumber="$b"><mathInput/></section><conditionalContent condition="$b"><p>no section</p></conditionalContent><section name="s2"/><conditionalContent condition="$b"><section/></conditionalContent>
+    <variantControl uniqueVariants="false"/><booleanInput name="b"/><section name="s1" includeAutoNumber="$b"><mathInput/></section><group><section/></group><conditionalContent condition="$b"><p>no section</p></conditionalContent><blockQuote><conditionalContent condition="$b"><section/></conditionalContent></blockQuote><section name="s2"/><conditionalContent condition="$b"><section/></conditionalContent>
     <p name="p"><selectRandomNumbers type="gaussian" mean="$s1.sectionNumber" standardDeviation="$s2.sectionNumber"/></p>
 expect: { diagnostics: [] }
 ```
@@ -1164,6 +1253,33 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: selections in a group that read the iteration's index and value, and a sampler, are the same whichever way the iterations are made
+variants: [1, 2]
+doenetML: <variantControl uniqueVariants="false"/><mathInput name="n" prefill="1"/><p><repeatForSequence from="3" length="$n" valueName="v" indexName="i"><group>|<selectFromSequence from="1" to="$i+1000"/> <selectRandomNumbers from="0" to="$v"/> <select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select> <sampleRandomNumbers variantDeterminesSeed/></group></repeatForSequence></p>
+expect: { shows: "[1] |«a» «b» «c» «d»", diagnostics: [{ level: info, marks: 'length="$n"' }] }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a» «b» «c» «d», |«e» «f» «g» «h»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»" } }
+    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] |«a» «b» «c» «d»" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»" } }
+    - { do: reload, expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»" } }
+    - do: load
+      doenetML: <variantControl uniqueVariants="false"/><mathInput name="n" prefill="3"/><p><repeatForSequence from="3" length="$n" valueName="v" indexName="i"><group>|<selectFromSequence from="1" to="$i+1000"/> <selectRandomNumbers from="0" to="$v"/> <select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select> <sampleRandomNumbers variantDeterminesSeed/></group></repeatForSequence></p>
+      expect: { shows: "[3] |«a» «b» «c» «d», |«e» «f» «g» «h», |«i» «j» «k» «l»" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
     cells:
