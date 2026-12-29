@@ -4163,6 +4163,12 @@ graph-bounds-may-cross =
        *[both] A reader can set this `<graph>`'s bounds: while a minimum is greater than its maximum, that axis is drawn reversed, and while they are equal, the graph can't be drawn.
     }
 
+# An `anchor` read from what a reader enters (a math input's value), which
+# may be no point of the plane: while it is none, the anchor keeps none. An
+# info at load (DIAGNOSTICS-2.9). `anchor` is DoenetML and stays in English.
+anchor-may-be-no-point =
+    `anchor` is read from what a reader enters. While that is no point, the anchor keeps none.
+
 # $attribute of a <$componentType> is read from an input, which can hold
 # anything; while it holds no value the attribute takes, the component has
 # no values (a sequence is empty, a sampler draws nothing).

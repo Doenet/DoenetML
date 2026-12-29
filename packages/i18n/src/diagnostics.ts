@@ -503,6 +503,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-action-refused": "action-refused-now",
     "cells-action-unsupported": "action-changes-components",
     "cells-ambiguous-iteration": "reference-iteration-of-several",
+    "cells-anchor-may-be-no-point": "anchor-may-be-no-point",
     "cells-answer-in-math": "answer-inside-math",
     "cells-arity-mismatch": "reference-value-count",
     "cells-attribute-ignored": "attribute-does-nothing",

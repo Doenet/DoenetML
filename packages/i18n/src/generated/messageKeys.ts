@@ -941,6 +941,7 @@ export type MessageKey =
     | "choice-parameter-may-change"
     | "graph-bounds-cross"
     | "graph-bounds-may-cross"
+    | "anchor-may-be-no-point"
     | "parameter-empty-while-unusable"
     | "attribute-default-while-unusable"
     | "choice-input-preselect-names-none"
@@ -1988,6 +1989,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "choice-parameter-may-change",
     "graph-bounds-cross",
     "graph-bounds-may-cross",
+    "anchor-may-be-no-point",
     "parameter-empty-while-unusable",
     "attribute-default-while-unusable",
     "choice-input-preselect-names-none",
