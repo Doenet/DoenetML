@@ -50,4 +50,3 @@ fn a_circle_whose_points_are_in_a_line_at_load_has_an_info() {
     assert_eq!(infos(&circle("(2,2)")), 1);
     assert_eq!(infos(&circle("(0,2)")), 0);
 }
-

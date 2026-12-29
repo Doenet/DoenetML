@@ -127,14 +127,6 @@ expect:
         pa: { division: part, heading: "1." }
         pb: { division: part, heading: 2. Second }
         ta: { division: task, heading: "1." }
-expectedFailures:
-    cells:
-        ref: "#4091"
-        reason: "a part is a division headed Part 1. and Part 2. Second"
-        fails:
-            - "after the load: renders pa: heading"
-            - "after the load: renders pb: heading"
-            - "after the load: renders ta: heading"
 ```
 
 ```yaml case
