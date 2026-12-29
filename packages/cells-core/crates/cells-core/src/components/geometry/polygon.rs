@@ -7,7 +7,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
-use crate::limits::{MAX_VEC_IN, byte};
+use crate::limits::{MAX_VEC_IN, MAX_WIDE_VEC_IN, byte};
 use crate::program::{Pivot, Post, RigidOpts, SymKind, VecOp};
 use crate::tick::snap::Shape;
 
@@ -269,7 +269,7 @@ pub(super) fn plan_vertices(
     };
     // The center, and the perimeter and area: one `Centroid` and one
     // `PolygonMeasures` over the vertices, each reading at most
-    // `MAX_VEC_IN` inputs.
+    // `MAX_WIDE_VEC_IN` inputs, which `MAX_VERTICES` fits (#3016).
     // With no vertices it has no center, and encloses nothing: a perimeter
     // and an area of 0, the current core's (#4140).
     let [cx, cy, perimeter, area] = if n == 0 {
@@ -279,14 +279,14 @@ pub(super) fn plan_vertices(
             Wire::constant(0.0),
             Wire::constant(0.0),
         ]
-    } else if 2 * n > MAX_VEC_IN {
+    } else if 2 * n > MAX_WIDE_VEC_IN {
         let w = ctx.warn_with(
             LIMIT,
             &format!(
                 "the center, perimeter and area of a polygon of more than {} vertices are not supported",
-                MAX_VEC_IN / 2
+                MAX_WIDE_VEC_IN / 2
             ),
-            &limit_args(ctx.component_type().tag(), Some(MAX_VEC_IN / 2)),
+            &limit_args(ctx.component_type().tag(), Some(MAX_WIDE_VEC_IN / 2)),
         );
         [(); 4].map(|_| Wire::undefined(w))
     } else {
