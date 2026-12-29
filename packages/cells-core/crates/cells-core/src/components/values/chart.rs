@@ -354,6 +354,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 wiring.hidden(Source::constant(0.0)),
             )
         }
+        // None written: an attribute it can't work without, an error at it,
+        // boxing it (DIAGNOSTICS-2.1, #5235).
+        (None, None) if ctx.written_attr_text("type").is_none() => {
+            return Err(Error::MissingAttribute {
+                tag: "chart".into(),
+                attr: "type".into(),
+                why: format!("nothing says how to draw its values ({})", TYPES.join(", ")),
+            });
+        }
         (None, None) => {
             ctx.warn(
                 NO_TYPE,

@@ -1223,6 +1223,7 @@ impl Error {
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
             ActionNeverActs { .. } | ActionCannotAct { .. } => "cells-action-never-acts",
+            MissingAttribute { .. } => "cells-missing-attribute",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",

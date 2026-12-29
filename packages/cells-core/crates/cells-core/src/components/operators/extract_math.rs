@@ -97,11 +97,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::attr(attr::operandNumber, attrs.operandNumber.clone()).unwrap_or_else(Wire::absent);
     let argument_number =
         Wire::attr(attr::argumentNumber, attrs.argumentNumber.clone()).unwrap_or_else(Wire::absent);
+    // An attribute it can't work without: an error at it, boxing it
+    // (DIAGNOSTICS-2.1, #5235).
     if what == Extract::Operand && attrs.operandNumber.is_none() {
-        ctx.warn(
-            "doenet-w0058",
-            "Must specify a operandNumber when extracting a math operand.",
-        );
+        return Err(Error::MissingAttribute {
+            tag: "extractMath".into(),
+            attr: "operandNumber".into(),
+            why: "it extracts an operand, and nothing says which".into(),
+        });
     }
     // Its text read as a `<math>`'s, by its `format`, `splitSymbols` and
     // `functionSymbols`; scientific notation not, as the current core's.

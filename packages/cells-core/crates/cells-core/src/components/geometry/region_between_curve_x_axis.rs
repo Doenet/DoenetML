@@ -7,7 +7,7 @@ use super::region_between_curves::{boundary_values, function_props, sample_funct
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentType, ConstrainTarget};
-use crate::error::Result;
+use crate::error::{Error, Result};
 
 component! {
     /// `<regionBetweenCurveXAxis function="$f" boundaryValues="a b"/>`: the
@@ -64,13 +64,23 @@ fn constrain_target(_ctx: &mut PlanCtx<'_, '_>, _record: &Record) -> Result<Cons
     })
 }
 
-/// Its interval and the function its `function` names; without one, no
+/// Its interval and the function its `function` names; without one
+/// written, an error (#5235), and with one that names no function, no
 /// function, as the current core's `haveFunction` false.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::RegionBetweenCurveXAxis);
     let [b1, b2] = boundary_values(attrs.boundaryValues, attr::boundaryValues)?;
     let has_function = attrs.function.is_some();
+    // None written: an attribute it can't work without, an error at it,
+    // boxing it (DIAGNOSTICS-2.1, #5235).
+    if !has_function && ctx.written_attr_nodes("function").is_none() {
+        return Err(Error::MissingAttribute {
+            tag: "regionBetweenCurveXAxis".into(),
+            attr: "function".into(),
+            why: "with no function, there is no region".into(),
+        });
+    }
     let (f, have) = match attrs.function {
         Some(p) => function_props(ctx, &mut wiring, p)?,
         None => (

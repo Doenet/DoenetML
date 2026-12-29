@@ -98,10 +98,6 @@ pub(crate) enum Find {
     Place,
 }
 
-/// A diagnostic for an `<indexOf>` or `<searchSorted>` with no `target`,
-/// which no document can answer: the registry's
-/// index-operator-missing-target.
-const NO_TARGET: &str = "doenet-w0134";
 /// A warning for a `<searchSorted>` whose values are not in increasing
 /// order, so it gives 0: the registry's index-operator-values-not-sorted.
 /// Only a fact of the source is reported, values written as literals out
@@ -281,17 +277,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let sym_mode = if as_text { Mode::Text } else { Mode::Math };
     let mut wiring = ElemWiring::of(ty);
     let value = match (takes_target, attrs.target) {
-        // No position, as the current core answers (0), with the warning.
+        // An attribute it can't work without: an error at it, boxing it
+        // (DIAGNOSTICS-2.1, #5235).
         (true, None) => {
-            ctx.warn_with(
-                NO_TARGET,
-                &format!(
-                    "`{}` has no `target` to look for, so it cannot report a position and gives 0.",
-                    ty.tag()
-                ),
-                &[("component", ty.tag().to_string())],
-            );
-            Wire::constant(0.0)
+            return Err(Error::MissingAttribute {
+                tag: ty.tag().to_string(),
+                attr: "target".into(),
+                why: "with nothing to look for, it has no position to report".into(),
+            });
         }
         // Nothing written to look through: no position, a warning (#4181).
         _ if pieces.is_empty() => {

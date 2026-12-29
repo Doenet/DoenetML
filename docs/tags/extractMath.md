@@ -90,11 +90,4 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<extractMath type=\"Operand\">$expr</extractMath>"'
             - 'after the load: unexpected warning doenet-w0058 at "<extractMath type=\"Operand\">$expr</extractMath>"'
-    cells:
-        ref: "#5235"
-        reason: "a blank, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<extractMath type=\"Operand\">$expr</extractMath>"'
-            - 'after the load: unexpected warning doenet-w0058 at "<extractMath type=\"Operand\">$expr</extractMath>"'
 ```

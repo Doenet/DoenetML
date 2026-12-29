@@ -269,12 +269,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<regionBetweenCurves name=\"r\"><function>x^2</function></regionBetweenCurves>"'
             - 'after the load: no warning at "<regionBetweenCurves name=\"s\"/>"'
-    cells:
-        ref: "#5235"
-        reason: "no region, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<regionBetweenCurves name=\"r\"><function>x^2</function></regionBetweenCurves>"'
-            - 'after the load: no warning at "<regionBetweenCurves name=\"s\"/>"'
 ```
 
 ```yaml case

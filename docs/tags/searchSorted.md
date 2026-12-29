@@ -291,11 +291,4 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<searchSorted>1 3 5</searchSorted>"'
             - 'after the load: unexpected warning doenet-w0134 at "<searchSorted>1 3 5</searchSorted>"'
-    cells:
-        ref: "#5235"
-        reason: "0, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<searchSorted>1 3 5</searchSorted>"'
-            - 'after the load: unexpected warning doenet-w0134 at "<searchSorted>1 3 5</searchSorted>"'
 ```

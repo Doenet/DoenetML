@@ -80,12 +80,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<regionBetweenCurveXAxis name=\"r\"/>"'
-    cells:
-        ref: "#5235"
-        reason: "no region, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<regionBetweenCurveXAxis name=\"r\"/>"'
 ```
 
 ```yaml case
