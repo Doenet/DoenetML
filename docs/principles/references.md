@@ -4048,13 +4048,6 @@ expectedFailures:
         reason: "no error box in the case that isn't shown"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#5037"
-        reason: "no error, and the extend shows its source"
-        fails:
-            - "after the load: shows"
-            - 'no error at "<number extend=\"$n\"><label>L</label></number>" quoting ["$n","<label>"]'
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
