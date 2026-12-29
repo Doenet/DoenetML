@@ -2689,15 +2689,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: v, shows: "«b»|«c»|«b»|«c»" }
-expectedFailures:
-    cells:
-        ref: "#5035"
-        reason: "a copyWithState of a <pretzel> with nothing added is refused as adding options to choose among, so v shows nothing for it"
-        fails:
-            - "after the load (variant 1): v shows"
-            - 'after the load (variant 1): unexpected error doenet-e0069 at "<pretzel name=\"q\" copyWithState=\"$p\"/>"'
-            - "after the load (variant 2): v shows"
-            - 'after the load (variant 2): unexpected error doenet-e0069 at "<pretzel name=\"q\" copyWithState=\"$p\"/>"'
 ```
 
 ```yaml case
