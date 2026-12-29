@@ -37,6 +37,16 @@ pub(in crate::compile) fn collect_as_points() -> Error {
     )
 }
 
+/// The error of a repeat of points read beside other points (a polygon's
+/// `vertices="(1,2) $r"`) where a value gives its count: not read as one
+/// point (#4852). Alone, `vertices="$r"`, a shape is over its points (ADR
+/// 0075).
+pub(in crate::compile) fn repeat_beside_points() -> Error {
+    Error::Unsupported(
+        "a repeat whose count a value gives, read as points beside other points (a polygon's vertices, a list of points): write it alone, as `vertices=\"$r\"`, or give the repeat a count the DoenetML fixes".into(),
+    )
+}
+
 /// Whether path `steps` goes by an index into a repeat or into what a
 /// collect gathers, or by a name every branch of a choice declares.
 pub(in crate::compile) fn goes_by_index(steps: &[Step]) -> bool {
@@ -198,6 +208,11 @@ impl<'a> SourceReader<'a> {
                                 });
                                 out.push(GivenPoint::Ref(ar.push_ref(plan)));
                             }
+                        }
+                        // A repeat of points a value counts: refused, not
+                        // read as one point (#4852).
+                        None if !live && self.names_repeat_of_points(ar, t, p) => {
+                            return Err(repeat_beside_points());
                         }
                         None => out.push(GivenPoint::Ref(p)),
                     }

@@ -9266,10 +9266,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4852"
-        reason: "a repeat whose count follows a value, beside other vertices, is an arity error"
+        reason: "a repeat whose count follows a value, beside other vertices, is refused (ADR 0075 doesn't extend to it yet)"
         fails:
             - 'after the load: renders pg: it is'
-            - "after the load: unexpected error cells-arity-mismatch at \"<polygon name=\\\"pg\\\" rigid vertices=\\\"($n,5) (0,6) $r\\\"/>\": prop 'coords' of <polygon> expects 2 cell(s) but the reference supplies 1"
+            - 'after the load: unexpected error cells-unsupported at "<polygon name=\"pg\" rigid vertices=\"($n,5) (0,6) $r\"/>": unsupported: a repeat whose count a value gives, read as points beside other points'
             - 'after step 1 (drag): Error: no drag for a <_error>'
 ```
 
