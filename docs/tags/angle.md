@@ -446,7 +446,9 @@ goes from its first point to its second, so writing its points in the other orde
 angle the lines make. Which way a line written as an equation goes isn't stated (#392), so the cases
 check only lines written through points. Lines that never meet make no angle, and neither does a line
 with no value, such as one through one point twice: the angle is blank and isn't drawn (VALUES-1.2),
-until they do. What two lines that are the same line give isn't stated.
+until they do. Lines that never meet are a warning at `betweenLines` when nothing can turn them, and an
+info there when a reader could, as for points that coincide (angle.degenerate, DIAGNOSTICS-2.9). What two
+lines that are the same line give isn't stated.
 
 ```yaml case
 name: the angle where two lines meet follows them
@@ -510,6 +512,7 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: ＿ }]
     renders: { a: { arc: null } }
+    diagnostics: [{ level: info, marks: 'betweenLines="$l1 $l2"' }]
 steps:
     - do: drag
       name: A
@@ -523,6 +526,17 @@ steps:
       expect:
           renders: { a: { arc: null } }
           showsOf: [{ name: p, shows: ＿ }]
+expectedFailures:
+    js:
+        ref: "#5472"
+        reason: "no diagnostic"
+        fails:
+            - 'no info at "betweenLines=\"$l1 $l2\""'
+    cells:
+        ref: "#5472"
+        reason: "no diagnostic"
+        fails:
+            - 'no info at "betweenLines=\"$l1 $l2\""'
 ```
 
 ```yaml case
@@ -536,13 +550,20 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: ＿ }]
     renders: { a: { arc: null } }
+    diagnostics: [{ level: warning, marks: 'betweenLines="$l1 $l2"' }]
 expectedFailures:
     js:
-        ref: "#5454"
-        reason: "the angle is 0, drawn at the origin"
+        ref: "#5454, #5472"
+        reason: "the angle is 0, drawn at the origin, with no diagnostic"
         fails:
             - "after the load: p shows"
             - "after the load: renders a: arc"
+            - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
+    cells:
+        ref: "#5472"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
 ```
 
 ```yaml case
