@@ -254,10 +254,11 @@ expectedFailures:
             - 'unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
             - "after step 1 (choose): shows"
     cells:
-        ref: "#4592"
-        reason: "a missing point shows as a blank, ＿, where the case expects nothing, of choices written out too"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
+            - 'after the load: no info at "<point extend=\"$b.selectedValue\"/>"'
+            - 'after step 1 (choose): no info at "<point extend=\"$b.selectedValue\"/>"'
 ```
 
 ```yaml case

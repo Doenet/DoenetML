@@ -25,6 +25,9 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
+| cargo lib `order::tests::the_core_uses_no_other_sort`: a plain `sort_unstable_by_key` at `compile/stages/outline/over_values.rs:138` | 81305ad7c (#5178) | its session (019Xq7C3zpM) | routed | 2026-12-29 20:15, 636596a45 |
+| doenetml-worker `worker.test.ts` "lists the answers' credits in document order…": the extend's entry `['last', 3, 1]` is gone from the score report | d72f6442e (#4824, #5154) | its session (019Xq7C4vMj) | routed | 2026-12-29 20:15, 636596a45 |
+| `runCase.test.ts` "a drag step with a path" (moves now carry `drag: {id}`), `cargo fmt` `tests/drag_pin.rs:41`, clippy `document/request.rs:56`/`:76` | d6c68ce1e | P2 | routed (the orchestrator says 2b20199b06 fixed the clippy ones) | 2026-12-29 19:45, 9a9d83371 |
 | `screening.test.ts`, 2 records cite cases the checkpoint merge 1d918ebc4 dropped from `copies.md`: "a copy of a group holding an input starts from the prefill…" (main's 62c861d08, #5352) and "an extend and a copy of a polygon whose vertices are a list of points…" (main's 9d5c7042f, #5368) | 1d918ebc4 | its session (019Xq7C1Mg) | routed | 2026-12-29 17:30, 103fae127 |
 | nightly fuzz on main (d31de6158, 12-29, the 10th red night): `load_and_tick` panics at `compile/read/reader.rs:343`; `load_json` and `load_binary` time out (32 s and 42 s, limit 30 s); `math_text` passes. On 12-28 the panics were at `plan/condition.rs` and `ir/math.rs`; C4 says 6eb1fa03, on the tip but not in main, fixed the condition.rs one. The inputs are only in the run's artifacts, which a cloud session can't download | 12-20 onward | C4 | owned | 2026-12-29 10:00, d31de6158 (main) |
 
@@ -134,6 +137,29 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 44 (9a9d83371; markers and rechecks on 636596a45)
+
+- doenetml-core 292/292; docs examples 4950/4950; events.test.ts 146/146 (rerun after the disk filled).
+- Cargo overflowed the disk twice, so it now runs in batches of 40 test binaries
+  (`scratchpad/cargo-batched.sh`). On 636596a45: integration tests 3310/0; the lib 526 passed and 1
+  failed (the sort guard, row above).
+- fmt, clippy and `runCase.test.ts` fail from d6c68ce1e (P2, row above).
+- Principles on 9a9d83371: 26322 passed and 3 failed: selectFromSequence.md and selectPrimeNumbers.md
+  numToSelect, and `runCase.test.ts`.
+  - The 2 numToSelect failures were a conflict between C10's 2d1c00396 and main's #5479. They pass on
+    636596a45 (C10's 271820c4).
+  - On cells: 20 unexpected passes and 8 drifts, all after main's #5479 merge (ecbb776b3).
+- Markers, in 636596a45:
+  - 19 unexpected passes are lifted; the 20th no longer has a cells marker.
+  - 6 stale drifts are cleared.
+  - choices.md "with large parameters": `$f[9995]` has no error (#4348, the same 2e-13 gap), re-recorded.
+  - types.md "math choices a repeat makes…" now expects an info that cells never gave, re-recorded as
+    #5180.
+- `worker.test.ts`: 1 failure, bisected to d72f6442e (row above).
+- Markers on 636596a45: 683 of 7,576 (664 to do, 19 accepted), from 701 of 7,450 at Pass 43 (the
+  baseline after #5194 is 740). The JavaScript core: 2,361.
+- No new checkpoint since d62a4af3f.
 
 ## Pass 43 (103fae127)
 
