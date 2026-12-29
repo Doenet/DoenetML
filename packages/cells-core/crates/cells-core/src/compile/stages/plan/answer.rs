@@ -4158,7 +4158,7 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let refused = || {
             Error::Unsupported(
-                "a <considerAsResponses> naming other than an input, a point, number, boolean, text or math, or a list of points, numbers or maths"
+                "a <considerAsResponses> naming other than an input, a point, number, boolean, text or math, or a list"
                     .into(),
             )
         };
@@ -4168,7 +4168,10 @@ impl<'a> Planning<'a> {
             .rd
             .value_responses_of(t, answer_e)
             .iter()
-            .filter_map(|&(p, _)| self.rd.considered_key(&self.ar, t, p))
+            .filter_map(|&(p, _)| {
+                (self.rd.considered_key(&self.ar, t, p))
+                    .or_else(|| self.rd.entries_key(&self.ar, t, p))
+            })
             .collect();
         let node = self.rd.owned_row(t, answer_e, k).written();
         for &n in d.children(node) {
@@ -4186,9 +4189,8 @@ impl<'a> Planning<'a> {
                     // A conditional's cases of one each: the shown one.
                     let q = self.rd.through_cases_of_ones(&mut self.ar, t, p);
                     let value = named.is_none()
-                        && self
-                            .rd
-                            .considered_key(&self.ar, t, q)
+                        && (self.rd.considered_key(&self.ar, t, q))
+                            .or_else(|| self.rd.entries_key(&self.ar, t, q))
                             .is_some_and(|v| values.contains(&v));
                     // An input in an iteration of a `<repeat>` in the
                     // answer, a response per iteration (ANSWERS-1.2).

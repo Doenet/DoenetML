@@ -1182,7 +1182,9 @@ impl Outlining<'_> {
                     }),
                     RefDisplay::Spelled(format!("(the <{tag}> it considers a response)").into()),
                 ));
-                if let Some(key) = self.rd().considered_key(&self.ar, t, p) {
+                if let Some(key) = (self.rd().considered_key(&self.ar, t, p))
+                    .or_else(|| self.rd().entries_key(&self.ar, t, p))
+                {
                     held.push((node, Held::Value(key, p)));
                 }
             }
@@ -1215,8 +1217,12 @@ impl Outlining<'_> {
             } else {
                 p
             };
+            // A list of texts or booleans one response holding it, entry by
+            // entry, as a list of maths is (answer.consider-as-responses,
+            // #3412).
             let key = if considering(&scope) {
-                self.rd().considered_key(&self.ar, t, p)
+                (self.rd().considered_key(&self.ar, t, p))
+                    .or_else(|| self.rd().entries_key(&self.ar, t, p))
             } else {
                 self.value_key(t, p)
             };
