@@ -400,15 +400,6 @@ pub(crate) fn error_chains(
         .iter()
         .enumerate()
         .filter(|(_, d)| d.kind == Kind::Error)
-        // An error in a `<variantControl>`'s attributes, which decide the
-        // variants before anything is shown, has no place among what is
-        // shown: no box (CHOICES-2.9's cases).
-        .filter(|(_, d)| {
-            !(d.attribute.is_some()
-                && d.node.is_some_and(|n| {
-                    dast.kind(n) == NodeKind::Element && dast.str(n) == "variantControl"
-                }))
-        })
         // An answer's `type` that disagrees with its input is ignored, and
         // the answer built as its input decides (ANSWERS-1.3): no box.
         .filter(|(_, d)| {
