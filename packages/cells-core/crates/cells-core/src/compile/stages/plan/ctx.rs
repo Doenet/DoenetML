@@ -3877,8 +3877,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The text the element that `p` names writes: an input's prefill,
     /// else its content, where that is text alone.
     pub(crate) fn text_written_at(&self, p: RefId) -> Option<String> {
+        self.text_written_at_from(self.t, p)
+    }
+
+    /// [`Self::text_written_at`], with `p` read from template `from`.
+    fn text_written_at_from(&self, from: TemplateId, p: RefId) -> Option<String> {
         let rd = &self.p.rd;
-        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (t, e) = rd.static_target(&self.p.ar, from, p)?;
         let node = rd.referent_row(t, e).node;
         if node == NodeId::NONE {
             return None;
@@ -6971,8 +6976,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The node of the element `p` names, where it is written with content
     /// of its own and takes nothing of another's.
     fn node_of_its_own(&self, p: RefId) -> Option<NodeId> {
+        self.node_of_its_own_from(self.t, p)
+    }
+
+    /// [`Self::node_of_its_own`], with `p` read from template `from`.
+    fn node_of_its_own_from(&self, from: TemplateId, p: RefId) -> Option<NodeId> {
         let rd = &self.p.rd;
-        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (t, e) = rd.static_target(&self.p.ar, from, p)?;
         let row = rd.referent_row(t, e);
         let own = row.node != NodeId::NONE
             && row.extend.is_none()
@@ -6983,14 +6993,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The text of the math that `p` names starts as, where it is written
     /// in the element there and nothing else gives it: empty for none.
     pub(crate) fn starts_as(&self, p: RefId) -> Option<String> {
-        self.starts_as_within(p, 8)
+        self.starts_as_within(self.t, p, 8)
     }
 
     /// [`Self::starts_as`], through at most `hops` maths written as one
     /// reference to another (`<math name="m">$mi</math>`), each of which
     /// starts as what it names does (#4957).
-    fn starts_as_within(&self, p: RefId, hops: u8) -> Option<String> {
-        let node = self.node_of_its_own(p)?;
+    /// `p` is read from template `from`, where it is planned.
+    fn starts_as_within(&self, from: TemplateId, p: RefId, hops: u8) -> Option<String> {
+        let node = self.node_of_its_own_from(from, p)?;
         let d = self.p.rd.dast;
         let blank = d.attr_peek(node, "prefill").is_none()
             && d.attr_peek(node, "prefillLatex").is_none()
@@ -6998,7 +7009,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if blank {
             return Some(String::new());
         }
-        if let Some(text) = self.text_written_at(p) {
+        if let Some(text) = self.text_written_at_from(from, p) {
             return Some(text);
         }
         let mut inside = d
@@ -7008,25 +7019,32 @@ impl<'a> PlanCtx<'_, 'a> {
         let (Some(&lone), None) = (inside.next(), inside.next()) else {
             return None;
         };
-        let names_a_math = self
-            .p
-            .rd
-            .static_target(&self.p.ar, self.t, p)
-            .is_some_and(|(t, e)| {
-                crate::components::values::math::is_math(
-                    self.p.rd.referent_row(t, e).component_type,
-                )
-            });
-        if hops == 0 || !names_a_math || !d.is_macro(lone) {
+        let (mt, me) = self.p.rd.static_target(&self.p.ar, from, p)?;
+        let math = self.p.rd.referent_row(mt, me);
+        if hops == 0
+            || !crate::components::values::math::is_math(math.component_type)
+            || !d.is_macro(lone)
+        {
             return None;
         }
-        let q = (0..self.p.ar.refs.len())
-            .map(RefId::from_index)
-            .find(|q| self.p.ar.refs[q.index()].node == lone)?;
+        // The reference written in that math, as its own template plans
+        // it: a math cloned into several templates (a setup's group, read
+        // in each case) has a plan of it in each (#5300).
+        let q = math.children.iter().find_map(|c| match *c {
+            Child::Macro(id) if self.p.rd.ref_children(mt)[id.index()].node == lone => {
+                match self.p.tables[mt.index()].ref_child_plans.get(id.index()) {
+                    Some(&RefChildPlan::Ref(q)) => Some(q),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })?;
         let r = &self.p.ar.refs[q.index()];
         let whole =
             r.entries.is_empty() && r.prop.is_none_or(|rp| rp.of.default_sel() == Some(rp.sel));
-        whole.then(|| self.starts_as_within(q, hops - 1)).flatten()
+        whole
+            .then(|| self.starts_as_within(mt, q, hops - 1))
+            .flatten()
     }
 
     /// Whether the choice input `p` names, and no property of it, starts
