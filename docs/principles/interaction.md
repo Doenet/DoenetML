@@ -7855,6 +7855,10 @@ steps:
 **Rule.** Dragging a whole circle, line, segment, vector or polygon moves it without deforming it,
 when it can. If a point of it can't move (it is `fixed`, or isn't a number), the whole object stays where
 it was.
+- **A coordinate that can't move holds only its own direction.** Where one coordinate of a point can't
+  change (`<lineSegment endpoints="($f,$g) (3,$g)"/>` with `f` fixed), the whole object moves only in
+  the free direction, and keeps its shape. Dragged by one endpoint or vertex, that point alone
+  moves, in every direction it can: the right endpoint of that segment moves diagonally.
 - **A vector whose head and displacement read one value** has its tail at the origin always, so it
   can't move and keep its displacement: dragged whole, it stays where it was. Its head can still be
   dragged alone.
@@ -7885,6 +7889,7 @@ it was.
 | `<number name="x">1</number><graph><polygon name="pg" rigid vertices="($x,0) (2$x,0) (0,1)"/></graph>` | drag `pg` to (2, 0) (3, 0) (1, 1): `1 [graph]` |
 | `<graph><point name="A" fixed>(x,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph><p>$B</p>` | drag `s` to (1, 0) (2, 1): `[graph] (1,1)` |
 | `<graph><point name="P">(a,2)</point></graph><p>$P</p>` | drag `P` to (2, 3): `[graph] (a,2)` |
+| `<number name="f" fixed>1</number><number name="g">2</number><graph><lineSegment name="s" endpoints="($f,$g) (3,$g)"/></graph>` | drag `s` to (4, 5) (6, 5): `1 5 [graph]`, the segment from (1, 5) to (3, 5) |
 
 **Exceptions.** What blocks a drag: INTERACTION-1.5.
 
@@ -9571,6 +9576,52 @@ steps:
     - { do: drag, name: v, part: head, to: [5, 6], expect: { renders: { v: { tail: [0, 0], head: [5, 6] } } } }
 ```
 
+```yaml case
+name: a segment with an endpoint coordinate that can't move, dragged whole, moves only in the free direction, keeping its shape, and dragged by an endpoint, that endpoint alone moves in every direction it can
+doenetML: |
+    <number name="f" fixed>1</number><number name="g">2</number>
+    <graph><lineSegment name="s" endpoints="($f,$g) (3,$g)"/><lineSegment name="t" endpoints="($f,4) (3,5)"/></graph>
+expect: { renders: { s: { endpoints: [[1, 2], [3, 2]] }, t: { endpoints: [[1, 4], [3, 5]] } } }
+steps:
+    - { do: drag, name: s, to: [[4, 5], [6, 5]], expect: { renders: { s: { endpoints: [[1, 5], [3, 5]] } } } }
+    - { do: drag, name: s, part: 2, to: [6, 7], expect: { renders: { s: { endpoints: [[1, 7], [6, 7]] } } } }
+    - { do: drag, name: t, to: [[2, 1], [4, 2]], expect: { renders: { t: { endpoints: [[1, 1], [3, 2]] } } } }
+```
+
+```yaml case
+name: a polygon with a vertex coordinate that can't move, dragged whole, moves only in the free direction, keeping its shape, and dragged by that vertex, it moves in the direction it can
+doenetML: |
+    <number name="f" fixed>1</number>
+    <graph><polygon name="p" vertices="($f,0) (3,0) (3,2)"/></graph>
+expect: { renders: { p: { vertices: [[1, 0], [3, 0], [3, 2]] } } }
+steps:
+    - { do: drag, name: p, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { p: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
+    - { do: drag, name: p, part: 1, to: [2, 1], expect: { renders: { p: { vertices: [[1, 1], [3, 3], [3, 5]] } } } }
+    - { do: drag, name: p, part: 2, to: [5, 4], expect: { renders: { p: { vertices: [[1, 1], [5, 4], [3, 5]] } } } }
+```
+
+```yaml case
+name: a line, a polyline, a circle and a triangle with a coordinate that can't move, dragged whole, move only in the free direction
+doenetML: |
+    <number name="f" fixed>1</number>
+    <graph><line name="l" through="($f,2) (3,4)"/><polyline name="p" vertices="($f,0) (3,0) (3,2)"/><circle name="c" center="($f,2)" radius="1"/><triangle name="t" vertices="($f,0) (3,0) (3,2)"/></graph>
+expect: {}
+steps:
+    - { do: drag, name: l, to: [[4, 5], [6, 7]], expect: { renders: { l: { points: [[1, 5], [3, 7]] } } } }
+    - { do: drag, name: p, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { p: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
+    - { do: drag, name: c, to: [4, 5], expect: { renders: { c: { center: [1, 5], radius: 1 } } } }
+    - { do: drag, name: t, to: [[2, 3], [4, 3], [4, 5]], expect: { renders: { t: { vertices: [[1, 3], [3, 3], [3, 5]] } } } }
+expectedFailures:
+    cells:
+        ref: "#4886"
+        reason: "an object with a coordinate held by a fixed number isn't moved"
+        fails:
+            - "after step 1 (drag): renders l: points"
+            - "after step 2 (drag): renders p: vertices"
+            - "after step 3 (drag): renders c: center"
+            - "after step 4 (drag): renders t: vertices"
+```
+
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
 
 **Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`,
@@ -9814,7 +9865,8 @@ child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the ac
   of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2); a
   move that would leave a value that isn't a number, or that a `rigid` shape's attributes and
   constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is written from its
-  own displacement, which is always the origin. Otherwise the object moves. Where it lands may be
+  own displacement, which is always the origin; a line written as an equation no constant of which can
+  take the drag (line.drag). Otherwise the object moves. Where it lands may be
   left unspecified, as for a vector written from its own displacement (vector.drag).
 
 **Examples.**

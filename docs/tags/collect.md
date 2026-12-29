@@ -223,7 +223,9 @@ expectedFailures:
 **Statement.** An entry of a collect shows its source as it is now: a point dragged, a value
 typed, a value that its definition changes. When a component of its `componentType` appears in its
 source or goes away (a repeat's count changes, a collect inside it gathers more), the collect
-gathers it or drops it, keeping document order.
+gathers it or drops it, keeping document order. So does an index into a list there, `$l[$i]`: the
+collect gathers nothing for it while `i` is out of range, and the entry once `i` reaches one of the
+type collected.
 
 ```yaml case
 name: entries follow their sources as they are dragged
@@ -468,6 +470,29 @@ expectedFailures:
             - 'no info at "to=\"$n\""'
 ```
 
+```yaml case
+name: a collect over an index into a list by an input gathers nothing while the index is out of range, and the entry once it reaches one of the type collected
+doenetML: |
+    <setup><list name="l"><math>1</math><math>2</math></list></setup><mathInput name="i" prefill="3"/>
+    <section name="s">$l[$i]</section>
+    <p name="p"><collect name="c" from="$s" componentType="math"/></p><p name="q">$c.numItems</p>
+expect: { showsOf: [{ name: p, shows: "" }, { name: q, shows: "0" }], diagnostics: [{ level: info, marks: "$l[$i]" }] }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "2" }, { name: q, shows: "1" }] } }
+    - { do: typeMath, name: i, value: "3", expect: { showsOf: [{ name: p, shows: "" }, { name: q, shows: "0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "$l[$i]"'
+    cells:
+        ref: "#5039"
+        reason: "a collect leaves out a reference to a list's entry"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): q shows"
+```
 
 ### collect.list-entries: a list among what a collect gathers gives each of its entries
 

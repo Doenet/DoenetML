@@ -2542,7 +2542,9 @@ expect: { shows: "1.2346|1.2" }
 
 **Rule.** Children written inside the extend of a container (REFERENCES-1.9) come after the
 source's, and are the extend's own; a name among them is reached through the extend's name. A child
-is read as it would be written inside the tag on its own.
+is read as it would be written inside the tag on its own. The extend's own children don't change when
+the source's do: a point added inside an extend of a graph, and moved by the reader, keeps its place
+when a conditional in the source shows another case.
 
 **Examples.**
 | Written | Result |
@@ -2771,6 +2773,20 @@ expect:
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1, 5|1, 5, 7" }], diagnostics: *d } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "1, 5|1, 5, 7" }], diagnostics: *d } }
+```
+
+```yaml case
+name: a point added inside an extend of a graph, moved by the reader, keeps its place when a conditional in the source shows another case
+principle: SAVING-2.1
+doenetML: |
+    <booleanInput name="b"/>
+    <graph name="g"><conditionalContent><case condition="$b"><point>(1,1)</point></case><else><circle/></else></conditionalContent></graph>
+    <graph name="h" extend="$g"><point name="P">(3,4)</point></graph>
+expect: { renders: { h.P: { coords: [3, 4] } } }
+steps:
+    - { do: drag, name: h.P, to: [5, 6], expect: { renders: { h.P: { coords: [5, 6] } } } }
+    - { do: setBoolean, name: b, value: true, expect: { renders: { h.P: { coords: [5, 6] } } } }
+    - { do: reload, expect: { renders: { h.P: { coords: [5, 6] } } } }
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins

@@ -193,6 +193,20 @@ expectedFailures:
             - 'after the load: r shows'
 ```
 
+```yaml case
+name: a number made from a number's value keeps its display digits, and not its renderAsMath
+doenetML: |
+    <number name="n" renderAsMath displayDigits="3">1.23456</number><number name="m" extend="$n.value"/><number name="k" extend="$n"/>
+    <p name="p">$m.renderAsMath $k.renderAsMath</p>
+expect: { shows: "1.23 1.23 1.23 false true" }
+expectedFailures:
+    cells:
+        ref: "#5242"
+        reason: "renderAsMath follows the value"
+        fails:
+            - "after the load: shows"
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that

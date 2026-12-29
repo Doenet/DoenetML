@@ -4249,7 +4249,9 @@ written in place, which takes a change.
 
 **Exceptions.** A copy of an object's `label`, where the label is a `<label>` tag
 (`<label copy="$ti.label"/>`), has DoenetML to paste: it is a copy of that tag, with its markup, and
-a reference in it keeps its referent (COPIES-1.6).
+a reference in it keeps its referent (COPIES-1.6). So has an entry of a `<collect>`, `$c[1]`, which is
+the component gathered: a copy of it keeps everything its source wrote, `styleNumber`, `simplify` and
+`hide` included (COPIES-1.9).
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
@@ -4552,6 +4554,23 @@ doenetML: |
 expect: { showsOf: [{ name: pg, shows: "2 x" }, { name: v, shows: "2 x" }] }
 steps:
     - { do: typeMath, name: mi, value: "y+y", expect: { showsOf: [{ name: pg, shows: "2 y" }, { name: v, shows: "2 x" }] } }
+```
+
+```yaml case
+name: a copy of an entry of a collect keeps everything the entry's source wrote
+principle: COPIES-1.9
+doenetML: |
+    <setup><group name="g"><text styleNumber="3">a</text><text hide>b</text><math simplify styleNumber="2">x+x</math></group></setup>
+    <collect name="c" from="$g" componentType="text"/><collect name="m" from="$g" componentType="math"/>
+    <p name="p">[<text name="t1" copy="$c[1]"/>] [<text name="t2" copy="$c[2]"/>] [<math name="m1" copy="$m[1]"/>]</p>
+    <p name="q">$t1.styleNumber $m1.styleNumber $m1.simplify</p>
+expect: { showsOf: [{ name: p, shows: "[a] [] [2x]" }, { name: q, shows: "3 2 full" }] }
+expectedFailures:
+    cells:
+        ref: "#5241"
+        reason: "the copy has no styleNumber or simplify of its source"
+        fails:
+            - "after the load: q shows"
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
