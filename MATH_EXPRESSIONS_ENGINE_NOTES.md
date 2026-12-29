@@ -145,8 +145,8 @@ prebuilt binary the lockfile pins, inlined verbatim, so every build carries iden
 `packages/standalone/bundle-budgets.json` says the same thing, and records that this is what
 retired its "measure on CI, not locally" caveat.
 
-At `math-expressions@3.0.0-alpha.1`: `--target web` WASM 1,772,658 B (1.69 MiB), 2.25 MiB once
-base64'd, `packages/math/dist/engine-rust.js` 2,498,063 B (2.38 MiB), 777 kB gzipped — against
+At `math-expressions@3.0.0-alpha.2`: `--target web` WASM 1,768,719 B (1.69 MiB), 2.25 MiB once
+base64'd, `packages/math/dist/engine-rust.js` 2,492,811 B (2.38 MiB), 783 kB gzipped — against
 roughly 1 MiB for the JavaScript library it replaces. `@doenet/standalone`'s bundles carry one
 inlined core each and no more, which is what `npm run check:size -w packages/standalone` enforces:
 4.30 MiB for the eagerly-parsed chunk, 11.13 MiB for the single-file inline variant, 7.12 MiB for
