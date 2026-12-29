@@ -222,7 +222,10 @@ export interface DocumentAnalysis {
     namesUnder(node: SourceNodeIdx): string[];
     /** Where every source node is, including those that failed. */
     positions(): [SourceNodeIdx, Position][];
-    /** The name-level diagnostics: lint, references, outlining, the walk. */
+    /** Every diagnostic a load would report, whatever the seed (the
+     * exhaustive view): the name-level ones (lint, references, outlining,
+     * the walk) and the build's (an unsupported attribute, a cycle). A
+     * source with a parser error has the name-level ones alone. */
     diagnostics(): DiagnosticRecord[];
     /** Free the analysis. */
     dispose(): void;

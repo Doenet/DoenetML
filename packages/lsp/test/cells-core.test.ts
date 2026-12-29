@@ -175,4 +175,45 @@ describe("the language server on the cells core", () => {
         expect(await completionsAt(lspConn, uriA, at)).not.toContain("fromB2");
         worker.terminate();
     });
+
+    // #2950: what a load reports and no parser or schema finds, shown
+    // without running the document: an attribute nothing reads and a
+    // reference cycle, each where it is written.
+    it("reports an unsupported attribute and a reference cycle where they are written", async () => {
+        const worker: Worker = new LSPWorker();
+        const { lspConn } = await initWorker(worker, undefined, {
+            cellsWasmUrl,
+        });
+        const uri = "file:///core-errors.doenet";
+        const text = `<p bogusAttr="1">hi</p>
+<math name="a">$b</math>
+<math name="b">$a</math>`;
+        const published = diagnosticsOf(
+            lspConn,
+            uri,
+            (diagnostics) =>
+                diagnostics.some((d) => d.message.includes("bogusAttr")) &&
+                diagnostics.some((d) => d.message.includes("Circular")),
+        );
+        await lspConn.textDocumentOpened({
+            textDocument: { uri, languageId: "doenet", version: 1, text },
+        });
+        const diagnostics = await published;
+        const lines = text.split("\n");
+        const attribute = diagnostics.filter((d) =>
+            d.message.includes("bogusAttr"),
+        );
+        expect(attribute.length).toBeGreaterThan(0);
+        expect(attribute.every((d) => d.range.start.line === 0)).toBe(true);
+        const cycle = diagnostics.filter((d) => d.message.includes("Circular"));
+        expect(cycle).toHaveLength(2);
+        expect(
+            cycle.map((d) => d.range.start).sort((x, y) => x.line - y.line),
+        ).toEqual([
+            { line: 1, character: lines[1].indexOf("$b") },
+            { line: 2, character: lines[2].indexOf("$a") },
+        ]);
+        expect(cycle.every((d) => d.severity === 1)).toBe(true);
+        worker.terminate();
+    });
 });

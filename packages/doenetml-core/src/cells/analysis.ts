@@ -5,7 +5,7 @@
  * core outlines it and walks its references, and reports a failure rather
  * than compiling again around it.
  */
-import { Analysis } from "@doenet/cells-core/pkg/cells_wasm.js";
+import { Analysis, diagnose_json } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { encodeDast } from "@doenet/cells-core/cdast-encode";
 import {
     expandExternalReferencesSync,
@@ -37,6 +37,9 @@ export class CellsAnalysis implements DocumentAnalysis {
     readonly _generation: number;
     _positions: [SourceNodeIdx, Position][] | undefined;
     _diagnostics: DiagnosticRecord[] | undefined;
+    /** The DAST in the binary wire format; `null` for a source with a
+     * parser error, sent as JSON. */
+    readonly _binary: Uint8Array | null;
 
     constructor(core: CellsCoreHandle, source: string) {
         this._core = core;
@@ -49,8 +52,10 @@ export class CellsAnalysis implements DocumentAnalysis {
         );
         // The binary wire format, or JSON for a source with a parser
         // error, whose message the binary format does not carry.
+        this._binary =
+            encodeDast(this._dast, { refuseParserErrors: true }) ?? null;
         const bytes =
-            encodeDast(this._dast, { refuseParserErrors: true }) ??
+            this._binary ??
             new TextEncoder().encode(JSON.stringify(this._dast));
         this._generation = core.generation();
         this._analysis = this._run(() => new Analysis(bytes));
@@ -95,8 +100,18 @@ export class CellsAnalysis implements DocumentAnalysis {
     diagnostics(): DiagnosticRecord[] {
         if (!this._diagnostics) {
             const analysis = this._live();
+            // Every diagnostic a load would report, from one build through
+            // the exhaustive view (`diagnose_json`): an unsupported
+            // attribute and a cycle as well as the names' (#2950). A source
+            // with a parser error, which the binary format does not carry,
+            // has the names' alone.
+            const binary = this._binary;
             const list: CellsDiagnostic[] = JSON.parse(
-                this._run(() => analysis.diagnostics_json()),
+                this._run(() =>
+                    binary
+                        ? diagnose_json(binary)
+                        : analysis.diagnostics_json(),
+                ),
             );
             this._diagnostics = cellsDiagnosticRecords(
                 list,
