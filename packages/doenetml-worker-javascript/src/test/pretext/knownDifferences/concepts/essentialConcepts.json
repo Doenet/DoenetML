@@ -4,5 +4,9 @@
     },
     "concepts/essentialConcepts.mdx#97d533b67f": {
         "first": "<p>"
+    },
+    "concepts/essentialConcepts.mdx#ee51b5b618": {
+        "first": "<p>",
+        "cause": "tags/textInput.md, DIAGNOSTICS-2.8 (#3250, #5234): a width that is a percentage over 100% is an error at the attribute, read as not written, with an error box after the tag; the JS core warns (w0220) and reads it as 100% (cells is right)"
     }
 }
