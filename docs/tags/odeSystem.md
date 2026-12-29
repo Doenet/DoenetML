@@ -781,7 +781,7 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: VALUES-2.3
+principle: [VALUES-2.3, DIAGNOSTICS-2.8]
 name: a blank start gives a blank, and a blank maxIterations or tolerance is read as not written
 doenetML: |
     <mathInput name="t0" prefill="0"/><mathInput name="mi" prefill="1000"/><mathInput name="tol" prefill="0.000001"/>
@@ -818,7 +818,7 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: VALUES-2.3
+principle: DIAGNOSTICS-2.8
 name: a blank chunkSize is read as not written
 doenetML: |
     <mathInput name="cs" prefill="10"/>
