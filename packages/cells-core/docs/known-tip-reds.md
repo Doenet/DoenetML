@@ -25,8 +25,12 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| cargo `tests/pruned_view.rs` "a_reader_sees_every_case_and_example_as_its_unpruned_load": `docs/tags/piecewiseFunction.md:111` (piecewiseFunction.domain, "drawn over its domain…", marked #5209). The view reads a curve's samples (`view/graph.rs:523`, `run`) that the pruned load doesn't keep, probably for `g`, the extend with its own domain, which has no pieces (#5209) | the case is new from main's #5213 (27fdd8000), merged as 771b37a5f; not a regression in the core | C12 (also #5209); pushed alone, first, as it blocks the checkpoint | owned | 2026-12-29 04:10, 10c0d38af |
-| nightly fuzz on main (352701a5e5, 12-28), the same lines on the tip: `load_and_tick` (#3775) and `load_binary` (#5127) panic at `plan/condition.rs` `let m = refs[k]` ("index out of bounds", the tip's :384, in the text condition's placeholders); `load_json` (#3776) at `ir/math.rs` "a plan per reference" (the tip's :163). The inputs are only in the run's artifacts, which a cloud session can't download (the proxy refuses the artifact host). The `math_text` timeout (#4213) doesn't reproduce natively on the tip (the whole regression replay, that input included, takes 1.5 s) | found 12-28; not bisected (no input) | C4 | owned: C4 says 6eb1fa038a (on the tip since 12-26, not in main) fixed the condition.rs panic; rechecking | 2026-12-29 04:10, 10c0d38af |
+| cargo `tests/pruned_view.rs` "a_reader_sees_every_case_and_example_as_its_unpruned_load": now `docs/tags/parabola.md:65` ("too many points…", marked #5247): pruning changes `.elements.10.properties.latex` from "NaN" (unpruned) to null. The piecewiseFunction.md:111 failure before it was fixed by C12 in 017ff0622/91e1e3217 | the case is new from main's #5267 (36b2f574b), merged as 2840005a2; not a regression in the core | C12 | routed | 2026-12-29 06:40, 2840005a2 |
+| 21 cargo tests, in answer, collect_points, copies_of_sequences, function_through_a_list, inputs_in_repeats, list_in_math, list_of_repeats, principles, view (6), shrunk_list and template_graph: each now gets the new `cells-parameter-may-empty` info where it expects none. No value changed | dd5d42b18 (bisected natively: all pass on 617d70c93) | C10 | routed; if the spec wants the info, C10 updates the tests' expected diagnostics | 2026-12-29 06:40, 2840005a2 |
+| `cargo fmt` on `tests/choice.rs:904` | a09cf8515 | its session (019Xq7C3Nej) | routed | 2026-12-29 06:40, 2840005a2 |
+| clippy `unused_mut` on `tests/text_input_point.rs:30` | 9cd557462 | its session (019Xq7C4vMj) | routed | 2026-12-29 06:40, 2840005a2 |
+| principle cases, cells, 3 unmarked failures: names.md "a text holding a text that extends it…" (no error at the extends' references), types.md "the type of a chart, a sampler or an extractMath written with a reference…" (no error at `type="$t"`), codeEditor.md "a code editor's width and height aren't properties" (shows `[300px] [200px]`). There are also 44 drifts: about 13 from the #5179 family (expected until P2's first #5179 commit), most of the rest in cases main's #5267 changed | main's #5267 and #5275, merged as 2840005a2 | the orchestrator | routed | 2026-12-29 06:40, 2840005a2 |
+| nightly fuzz on main (352701a5e5, 12-28), the same lines on the tip: `load_and_tick` (#3775) and `load_binary` (#5127) panic at `plan/condition.rs` `let m = refs[k]` ("index out of bounds", the tip's :384, in the text condition's placeholders); `load_json` (#3776) at `ir/math.rs` "a plan per reference" (the tip's :163). The inputs are only in the run's artifacts, which a cloud session can't download (the proxy refuses the artifact host). The `math_text` timeout (#4213) doesn't reproduce natively on the tip (the whole regression replay, that input included, takes 1.5 s) | found 12-28; not bisected (no input) | C4 | owned: C4 says 6eb1fa038a (on the tip since 12-26, not in main) fixed the condition.rs panic; rechecking | 2026-12-29 06:40, 2840005a2 |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
@@ -134,6 +138,19 @@ Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no
 Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
+
+## Pass 39 (2840005a2)
+
+After main's #5267 and #5275 (merged as 2840005a2) and step D (6e048606f).
+- Markers on d57fd6852, with the 13 unexpected passes cleared: 825 of 7,045 (805 to do, 20 accepted); the JavaScript core 2,065. Against the post-#5194 baseline of 740, the rise is the cases the main merge added.
+- Principles: 24662 passed and 3 failed (cells, the row above), with 13 unexpected passes (cleared here) and 44 drifts.
+- Docs 4950/4950; doenetml-core and events.test.ts pass.
+- Cargo: 3639 passed and 22 failed: C10's 21, and pruned_view on parabola.md.
+- fmt and clippy are red, each on one test file.
+
+Step D's guard holds: `made_only_in_the_compile` (compile/diagnostics.rs) passes, Diagnostic's constructors are `pub(in crate::compile)`, and TickOutcome holds none. Two crate-visible helpers in compile/ still return a Diagnostic: `diagnostics::credit_not_a_number` (:232) and `stages::lint::answer_input` (:2956). Today both are called only inside compile/, but the guard doesn't check free functions. Docs still say `CallResult`: doenetml-core/README.md:9, renderer-protocol.md:507, list-plan.md:159 (`last_warnings`).
+
+The newest checkpoint is still cf202c790, so size is unchanged.
 
 ## Pass 38 (8e1e481ed)
 
