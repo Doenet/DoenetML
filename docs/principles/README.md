@@ -1039,8 +1039,10 @@ An `expect` has any of:
   series. **How many there are is always compared**, and of each entry the fields the case writes
   (`{}` checks only that it is there). The other lists are compared whole, and numbers to within 1e-9
   (1e-9 of its size, for a number larger than 1). A drawing that is wrong whatever the case expects
-  fails every check of it: a pie that isn't round, an axis of no length, a number that isn't finite, a
-  point cut off, or a bar or a line that isn't, at the axes' ends. A `color` is the one it is
+  fails every check of it: a diagram that isn't as large as its `width` and `aspectRatio` say, or that says another
+  short description; a pie that isn't one round circle; an axis of no length, or with numbers of
+  PreFigure's own; a number that isn't finite; a point cut off, or a bar or a line that isn't, at the
+  axes' ends. A `color` is the one it is
   filled with, a line's its stroke's, in the light theme, compared without case. A mismatch names the
   field and the entry, from 1: `renders c: bars[2].y is [0,63], expected [0,60]`, `renders c: bars: 4
   drawn (…), expected 3`.

@@ -17,7 +17,7 @@ import {
 /** A diagram of `drawing`, with a box from (0,0) to (3,10). */
 const diagram = (drawing: string, after = "", bbox = "(0,0,3,10)") =>
     `<diagram dimensions="(300,100)" margins="[1,1,1,1]"><coordinates bbox="${bbox}">${drawing}</coordinates>${after}<annotations><annotation ref="figure" text="S"></annotation></annotations></diagram>`;
-const AXES = `<axes axes="all" vlabels="(0,5,10)" />`;
+const AXES = `<axes axes="all" decorations="no" vlabels="(0,5,10)" />`;
 const bar = (corner: string, size: string, more = "") =>
     `<rectangle at="b${corner}" lower-left="${corner}" dimensions="${size}" cliptobbox="yes" stroke="#111" fill="#AAA"${more} />`;
 
@@ -82,7 +82,7 @@ describe("what a diagram draws", () => {
     it("has the numbers and the names along its axes, and their labels", () => {
         const d = describeDiagram(
             diagram(
-                `<axes vlabels="(0,0.1,0.3)" hlabels="(2,2,6)"><xlabel alignment="nw">x &amp; <m>y^2</m></xlabel></axes><tick-mark axis="horizontal" location="1">A</tick-mark><tick-mark axis="horizontal" location="2">B</tick-mark>`,
+                `<axes decorations="no" vlabels="(0,0.1,0.3)" hlabels="(2,2,6)"><xlabel alignment="nw">x &amp; <m>y^2</m></xlabel></axes><tick-mark axis="horizontal" location="1">A</tick-mark><tick-mark axis="horizontal" location="2">B</tick-mark>`,
             ),
         );
         expect(d).toMatchObject({
@@ -142,7 +142,7 @@ describe("what a diagram draws", () => {
     });
 
     it("has a pie's slices clockwise from the top, and no axes, and refuses a pie that isn't round", () => {
-        const slices = `<arc at="s" range="(90,0)" sector="yes" fill="red" /><arc at="t" range="(0,-270)" sector="yes" fill="blue" />`;
+        const slices = `<arc at="s" center="(0,0)" radius="1" range="(90,0)" sector="yes" fill="red" /><arc at="t" center="(0,0)" radius="1" range="(0,-270)" sector="yes" fill="blue" />`;
         const d = describeDiagram(diagram(slices, "", "(-3,-1,3,1)"));
         expect(d).toMatchObject({
             xRange: null,
@@ -223,11 +223,18 @@ describe("what a diagram draws", () => {
                 /filled shape/,
             ],
             [`<arc range="(90,0)" />`, /its rim alone/],
+            [
+                `<arc center="(0,1)" radius="1" range="(90,0)" sector="yes" />`,
+                /the one circle/,
+            ],
         ] as [string, RegExp][]) {
             expect(() => describeDiagram(diagram(AXES + drawing))).toThrow(
                 message,
             );
         }
+        expect(() =>
+            describeDiagram(diagram(AXES.replace(' decorations="no"', ""))),
+        ).toThrow(/PreFigure's own/);
         for (const bbox of ["(0,1,3,1)", "(2,0,2,1)"]) {
             expect(() => describeDiagram(diagram(AXES, "", bbox))).toThrow(
                 /no length/,
@@ -281,6 +288,10 @@ describe("a chart", () => {
     it("is read from the diagram the JavaScript core sends", () => {
         const flatDast = dast("chart", {
             ...CELLS,
+            // With its margins, 302 by 102.
+            width: { size: 302, isAbsolute: true },
+            aspectRatio: 302 / 102,
+            shortDescription: " S ",
             prefigureXML: diagram(AXES + bar("(0,0)", "(1,1)")).replace(
                 "</annotation>",
                 `<annotation ref="b" text="A: 1" /></annotation>`,
@@ -290,11 +301,25 @@ describe("a chart", () => {
         expect(
             chartFailures(flatDast, 0, {
                 kind: "chart",
-                shortDescription: "two series",
+                shortDescription: "S",
                 bars: [{ x: [0, 1], y: [0, 1] }],
                 spoken: ["A: 1"],
             }),
         ).toEqual([]);
+        // A diagram of another size, or with another description, isn't its.
+        for (const [other, message] of [
+            [{ aspectRatio: 2 }, /isn't as large as its chart/],
+            [{ width: { size: 425 } }, /isn't as large as its chart/],
+            [{ shortDescription: "T" }, /own description is "S"/],
+        ] as [Record<string, unknown>, RegExp][]) {
+            const props = (flatDast.elements[0] as any).data.props;
+            const [failure] = chartFailures(
+                dast("chart", { ...props, ...other }),
+                0,
+                { kind: "chart" },
+            );
+            expect(failure).toMatch(message);
+        }
         // Its renderer lets a screen reader step through the marks only when
         // the core says so.
         const element = flatDast.elements[0] as any;
@@ -331,7 +356,10 @@ describe("a chart", () => {
         ]);
         expect(
             chartFailures(
-                dast("chart", { prefigureXML: diagram("<circle />") }),
+                dast("chart", {
+                    prefigureXML: diagram("<circle />"),
+                    shortDescription: "S",
+                }),
                 0,
                 check,
             )[0],

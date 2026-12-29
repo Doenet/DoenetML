@@ -1088,7 +1088,8 @@ expectedFailures:
 
 ### chart.printed-values: `displayValues` prints each value beside what is drawn for it
 
-**Statement.** With `displayValues`, each value is printed beside its mark: above a bar, below a
+**Statement.** With `displayValues`, each value is printed beside its mark (one of a bar that lies
+past a bound aside: open items): above a bar, below a
 negative one, above a point, whether or not a line chart draws its points, and at the rim of a
 pie's slice, outside it. In a stacked chart each is at the end of its own part of the bar, over
 whatever is drawn there. Without it, a chart prints no values.
@@ -1160,7 +1161,7 @@ expect:
 
 **Statement.** A reader with a screen reader can step through what a chart draws: each bar, slice,
 and point over a position by the position's name and its value (`North: 41`), and each point at an
-`x` by its two numbers (`1, 4`). A chart of several series has them as a level of its own, each by
+`x` by its two numbers (`1, 4`); a bar that lies past a bound aside (open items). A chart of several series has them as a level of its own, each by
 its label, or by its place, as `series 2`, when it has none or one with no text in it
 (DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
 line, its series' label or place.
@@ -1425,10 +1426,11 @@ expectedFailures:
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
 
 **Statement.** A chart draws a legend when at least one of its series, holding
-values, has a `<label>`, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
+values, has a `<label>` with text in it, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
 A series with no values draws none, so a chart whose only labeled
 series is empty has no legend, and so has one whose only values aren't numbers. The legend has an
-entry for each labeled series something is drawn for, in order: its label beside a swatch in the
+entry for each labeled series something is drawn for (bars that all lie past a bound aside: open
+items), in order: its label beside a swatch in the
 color it is drawn in, a line for a line chart and a box for the others. A pie's names its slices, by
 their names, so it has one whenever a slice is drawn.
 

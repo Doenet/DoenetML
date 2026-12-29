@@ -16,7 +16,11 @@ import { createTranslator } from "@doenet/i18n";
 import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 import { graphToPrefigure } from "@doenet/utils/prefigure";
 import { cssSize, elementDrawn } from "./correctness";
-import { describeShortDescription, descriptionOf } from "./descriptions";
+import {
+    describeShortDescription,
+    descriptionOf,
+    shortDescriptionOf,
+} from "./descriptions";
 import { showsOfElement } from "./shows";
 
 type Pair = [number, number];
@@ -264,6 +268,10 @@ export function describeDiagram(
     if (!(xMin < xMax && yMin < yMax)) {
         throw Error(`an axis of no length: ${drawing.attributes.bbox}`);
     }
+    // Else PreFigure numbers both axes itself.
+    if (axes && axes.attributes.decorations !== "no") {
+        throw Error("its axes have numbers of PreFigure's own");
+    }
 
     const bars: ChartBar[] = [];
     const points: ChartPoint[] = [];
@@ -322,6 +330,10 @@ export function describeDiagram(
         } else if (name === "arc") {
             if (attributes.sector !== "yes") {
                 throw Error("a slice is drawn as its rim alone");
+            }
+            const { center, radius } = attributes;
+            if (center !== "(0,0)" || radius !== "1" || !(xMax >= 1)) {
+                throw Error("a slice isn't of the one circle, all of it seen");
             }
             // Measured the other way round, from the right.
             const [from, to] = numbersIn(attributes.range);
@@ -416,6 +428,40 @@ function legendOf(
     };
 }
 
+/** Throw unless the diagram is as large as the chart it is drawn in, `width`
+ * pixels across, and says the chart's short description where a screen
+ * reader starts. */
+function checkDiagram(
+    xml: string,
+    width: unknown,
+    aspectRatio: number,
+    shortDescription: string | undefined,
+) {
+    const diagram = parseDiagram(xml);
+    const [across, up] = pairIn(diagram.attributes.dimensions);
+    const [left, bottom, right, top] = numbersIn(diagram.attributes.margins);
+    const near = (a: number, b: number) =>
+        !Number.isFinite(b) || Math.abs(a - b) <= 1e-6 * Math.max(1, b);
+    if (
+        typeof width === "number" &&
+        !(
+            near(across + left + right, width) &&
+            near(up + bottom + top, width / aspectRatio)
+        )
+    ) {
+        throw Error(
+            `the diagram isn't as large as its chart: ${across + left + right} by ${up + bottom + top}`,
+        );
+    }
+    const figure = childNamed(childNamed(diagram, "annotations"), "annotation");
+    const said = shortDescriptionOf({
+        shortDescription: figure?.attributes.text ?? "",
+    });
+    if (said !== (shortDescription ?? "")) {
+        throw Error(`the diagram's own description is ${written(said)}`);
+    }
+}
+
 /** What a screen reader says as a reader steps through the marks: each mark,
  * under its series where the chart has several. (What it says at the chart
  * itself is its short description.) */
@@ -468,6 +514,9 @@ export function describeChart(
     const props = (element.data?.props ?? {}) as Record<string, any>;
     const { xml, hasAuthorAnnotations } = diagramOf(flatDast, element);
     const ratio = Number(props.aspectRatio);
+    if (xml !== null) {
+        checkDiagram(xml, props.width?.size, ratio, shortDescriptionOf(props));
+    }
     return {
         kind: "chart",
         drawn: xml !== null,
