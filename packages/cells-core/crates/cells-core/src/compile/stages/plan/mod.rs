@@ -1114,6 +1114,13 @@ impl<'a> Planning<'a> {
         let mut r = self
             .plan_elem_body(t, e)
             .and_then(|()| self.check_ports(t, e));
+        // A copy of a pick of one holds what is picked when it is made
+        // (COPIES-1.5, #4876).
+        if r.is_ok()
+            && let Some(p) = self.rd.held_pick(t, e)
+        {
+            self.seed_what_reads(t, e, p);
+        }
         // A copy of a value in error, writing nothing of its own, is
         // missing, not a box: it shows the blank, and the error is reported
         // once, at its cause (DIAGNOSTICS-2.5, VALUES-1.2, #3668). It

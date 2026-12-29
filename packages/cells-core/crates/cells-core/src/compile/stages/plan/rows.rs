@@ -75,6 +75,12 @@ impl<'a> Rows<'a> {
             .copied()
     }
 
+    /// The reference a copy of a pick of one, `e` of template `t`, reads
+    /// as its content, as outlining settled it: seeded (#4876).
+    pub(super) fn held_pick(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.whole.settled().held_picks.get(&(t, e)).copied()
+    }
+
     /// What list `e` of template `t`, reading what its `extend` or `copy`
     /// names as its content, reads, as outlining settled it.
     pub(super) fn content_extend(&self, t: TemplateId, e: ElemId) -> Option<RefId> {

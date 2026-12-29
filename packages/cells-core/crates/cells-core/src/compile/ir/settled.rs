@@ -375,6 +375,11 @@ pub(in crate::compile) struct Settled {
     /// extend or copy makes reads, whose own `hide` it takes where it
     /// writes none (INHERITANCE-2.4).
     pub(in crate::compile) content_extends: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each `copy` or `copyWithState` of a selection's or a sampler's one
+    /// value, read as its content (CHOICES-1.8), with the reference: a
+    /// copy holds what is picked when it is made, a seed of what reads it
+    /// (COPIES-1.5, #4876).
+    pub(in crate::compile) held_picks: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Each element whose `extend` or `copy` names a group of one, read as
     /// its one component (ADR 0076 §5): the reference to the group, whose
     /// own `hide` hides it too (INHERITANCE-2.4).

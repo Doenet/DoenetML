@@ -924,7 +924,9 @@ impl Reader<'_> {
         // A list of a repeat written as its `extend` or `copy` alone: the
         // reference is its content (names.md, #3015).
         if self.settled().extend_as_content.contains(&(t, e))
-            && let Some(a) = self.dast.attr(node, "extend")
+            && let Some(a) = ["extend", "copy", "copyWithState"]
+                .iter()
+                .find_map(|name| self.dast.attr(node, name))
         {
             // Then what is written in it (REFERENCES-1.9), a piece of its
             // own: `$s` and `3` are two, not `$s3`.

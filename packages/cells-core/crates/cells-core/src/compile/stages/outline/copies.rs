@@ -2862,22 +2862,10 @@ impl Outlining<'_> {
         // value it picks (CHOICES-1.8): that value, the reference its
         // content, as `<text>$r</text>` reads it.
         if self.value_of_one_pick(t, e, p) {
-            // A copy holds what is picked when it is made: not made yet.
+            // A copy holds what is picked when it is made: seeded where it
+            // is planned (COPIES-1.5, #4876).
             if self.outlined(t).elems[e.index()].copy.unlinked() {
-                let picked = self.rd().static_target(&self.ar, t, p);
-                return Err(Error::ExtendTypeMismatch {
-                    referent: self.dast.macro_written(m),
-                    referent_type: picked.map_or_else(String::new, |(rt, x)| {
-                        self.outlined(rt).elems[x.index()]
-                            .component_type
-                            .tag()
-                            .into()
-                    }),
-                    component_type: self.outlined(t).elems[e.index()]
-                        .component_type
-                        .tag()
-                        .into(),
-                });
+                self.settled.held_picks.insert((t, e), p);
             }
             self.settled.extend_as_content.insert((t, e));
             // A math's text was read from its content, which is this.
