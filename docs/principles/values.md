@@ -831,17 +831,44 @@ steps:
 ```
 
 ```yaml case
-name: a coordinate an iteration's point doesn't have is a blank
+name: a coordinate an iteration's point can't have is an error at the reference
+principle: DIAGNOSTICS-2.7
 doenetML: |
     <graph><repeatForSequence name="r" from="1" to="3" indexName="i"><point name="P">($i)</point></repeatForSequence></graph>
     <graph><repeatForSequence name="r2" from="1" to="3" indexName="i"><point name="Q">($i, 2)</point></repeatForSequence></graph>
-    <p><repeat for="$r" valueName="ev">$ev.x</repeat></p>
+    <p name="a"><repeat for="$r" valueName="ev">$ev.x</repeat></p>
     <p><repeat for="$r" valueName="ev">$ev.y</repeat></p>
-    <p>$r[2].P.y</p>
+    <p name="b">$r[2].P.y</p>
     <p><repeat for="$r2" valueName="ev">$ev.z</repeat></p>
-    <p>$r2[2].Q.z</p>
+    <p name="c">$r2[2].Q.z</p>
 expect:
-    shows: "[graph] [graph] 1, 2, 3 ＿, ＿, ＿ ＿ ＿, ＿, ＿ ＿"
+    showsOf: [{ name: a, shows: "1, 2, 3" }, { name: b, shows: "⟦⟧" }, { name: c, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: $ev.y }
+        - { level: error, marks: "$r[2].P.y" }
+        - { level: error, marks: $ev.z }
+        - { level: error, marks: "$r2[2].Q.z" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a blank with no error"
+        fails:
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: no error at "$ev.y"'
+            - 'after the load: no error at "$r[2].P.y"'
+            - 'after the load: no error at "$ev.z"'
+            - 'after the load: no error at "$r2[2].Q.z"'
+    cells:
+        ref: "#2674"
+        reason: "a blank with no error"
+        fails:
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: no error at "$ev.y"'
+            - 'after the load: no error at "$r[2].P.y"'
+            - 'after the load: no error at "$ev.z"'
+            - 'after the load: no error at "$r2[2].Q.z"'
 ```
 
 ```yaml case
@@ -1302,7 +1329,8 @@ one. `NaN` is kept for a computation on present values that has no value, such a
 component made from its content (a point, a function, a shape) is a blank when a child it reads is
 one, and a shape made from a blank point is a blank. A list holds a blank as a blank entry. A
 property with no value now is a blank, never an empty or `null` value: `$P.z` of a point in the
-plane. An `<angle>` whose measure nothing gives is a
+plane whose dimension could become 3. Where the DoenetML fixes the dimension, `$P.z` can never give
+anything, and is an error (DIAGNOSTICS-2.7). An `<angle>` whose measure nothing gives is a
 blank.
 
 **Examples.**
@@ -1312,7 +1340,7 @@ blank.
 | `<mathInput name="mi"/><list name="m" type="number">1 $mi 3</list><p><sum>$m</sum></p>` | shows `[] 1, ＿, 3 ＿` |
 | `<mathInput name="mi"/><list name="m" type="math">1 $mi 3</list><p><sum>$m</sum></p>` | shows `[] 1, ＿, 3 1 + ＿ + 3` |
 | `<number>0/0</number>` | shows `NaN` |
-| `<point name="P">(1,2)</point><p>[$P.z] [<number extend="$P.z"/>]</p>` | shows `(1, 2) [＿] [＿]` |
+| `<mathInput name="mi" prefill="(1,2)"/><point name="P" coords="$mi"/><p>[$P.z]</p>` | shows `[(1, 2)] (1, 2) [＿]`, with an info at `$P.z` (DIAGNOSTICS-2.9). Type `(1,2,3)` in `mi`: `[(1, 2, 3)] (1, 2, 3) [3]` |
 | `<angle/><p>end</p>` | shows `＿ end` |
 
 **Exceptions.** A boolean is never blank: VALUES-1.3. A point's coordinates: VALUES-2.6.
@@ -1326,7 +1354,7 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 
 **Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
-extend="$P.z"/>`), #4475 (the cells core: a symbolic function at a blank is a blank), #4478 (and a
+extend="$P.z"/>`), #3949 and #5180 (no info at load at `$P.z` of a point whose dimension can change), #4475 (the cells core: a symbolic function at a blank is a blank), #4478 (and a
 coordinate computed from one drops the rest), #4448 (the JavaScript core gives an empty text for the
 value of a text choice no longer shown), #3235 (the JavaScript core's flat document shows a missing
 tag as the tag written empty), #3202 (the cells core: clearing an input bound to a number property
@@ -1373,18 +1401,6 @@ expect: { shows: "[] 1, ＿, 3 1 + ＿ + 3" }
 name: NaN is kept for a computation on present values with no value
 doenetML: <number>0/0</number>
 expect: { shows: NaN }
-```
-
-```yaml case
-name: a property with no value now is a blank
-doenetML: <point name="P">(1,2)</point><p>[$P.z] [<number extend="$P.z"/>]</p>
-expect: { shows: "(1, 2) [＿] [＿]" }
-expectedFailures:
-    js:
-        ref: "#3210"
-        reason: "the number made from $P.z is NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1936,6 +1952,67 @@ doenetML: |
     <p name="p">$w1.feedbackText|<boolean>$w1.feedbackText = $w1.feedbackText</boolean>|<boolean>$w1.feedbackText = $ti</boolean>|<boolean>$w2.feedbackText = $w2.feedbackText</boolean></p>
     <p name="q"><sum>$im.aspectRatio 5</sum>|<sum>$im2.aspectRatio 5</sum></p>
 expect: { showsOf: [{ name: p, shows: "＿|false|false|true" }, { name: q, shows: "＿|7" }] }
+```
+
+```yaml case
+name: a coordinate a point in the plane doesn't have is an error at the reference, by name or by index
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <point name="P">(1,2)</point><p name="p">[$P.z] [$P[3]] [$P.xs[3]] [<number extend="$P.z"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [⟦⟧] [⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: $P.z }
+        - { level: error, marks: "$P[3]" }
+        - { level: error, marks: "$P.xs[3]" }
+        - { level: error, marks: $P.z }
+expectedFailures:
+    js:
+        ref: "#2674, #3210"
+        reason: "a blank with no error, and the number made from $P.z is NaN"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$P.z"'
+            - 'after the load: no error at "$P[3]"'
+            - 'after the load: no error at "$P.xs[3]"'
+    cells:
+        ref: "#2674"
+        reason: "a blank with no error for $P.z"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$P.z"'
+```
+
+```yaml case
+name: a property with no value now is a blank, with an info at load, which stays once it has one
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="mi" prefill="(1,2)"/><point name="P" coords="$mi"/><p name="p">[$P.z] [$P[3]] [$P.xs[3]] [<number extend="$P.z"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿] [＿] [＿] [＿]" }]
+    diagnostics:
+        - { level: info, marks: $P.z }
+        - { level: info, marks: "$P[3]" }
+        - { level: info, marks: "$P.xs[3]" }
+        - { level: info, marks: $P.z }
+steps:
+    - { do: typeMath, name: mi, value: "(3,4,5)", expect: { showsOf: [{ name: p, shows: "[5] [5] [5] [5]" }] } }
+expectedFailures:
+    js:
+        ref: "#3210, #3949"
+        reason: "no info at load, and the number made from $P.z is NaN"
+        fails:
+            - 'after the load: p shows'
+            - 'no info at "$P.z"'
+            - 'no info at "$P[3]"'
+            - 'no info at "$P.xs[3]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$P.z"'
+            - 'no info at "$P[3]"'
+            - 'no info at "$P.xs[3]"'
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank

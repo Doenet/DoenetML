@@ -4919,9 +4919,10 @@ allowed pairs:
   name or a label's text as a `<text>`, an `<m>`'s math or text, an atom's or an ion's symbol as a
   `<math>` (`<math>$i</math>` of `<ion name="i" symbol="Na" charge="1"/>` is `Na⁺`, and
   `<math extend="$a"/>` of `<atom name="a" symbol="H"/>` is `H`). A further conversion is an error
-  naming the property meant (`$l.slope`, `<text>$l.equation</text>`). In a value tag's content
-  the same reading is a blank, with a warning naming the property (`<text>$l</text>`), as a type
-  mix is (VALUES-1.4);
+  naming the property meant (`$l.slope`, `<text>$l.equation</text>`): `<text extend="$l"/>` and
+  `<number extend="$l"/>` are errors. In a text's content and in a label, a line is its equation
+  (`<text>$l</text>` shows `0 = -x + y`), as a point there is its coordinates. A component with no
+  value to show there, such as a circle, is a blank, with a warning, as a type mix is (VALUES-1.4);
 - **an `<angle>`** is a math: read as math's pairs allow, and made only from a math, number or text
   (a text as math); from a math that is not a measure it is missing;
 - **a `<polygon>` from the other kinds of polygon,** a `<rectangle>`, a `<triangle>` or a
@@ -4989,7 +4990,8 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<group name="g"><math>1</math><math>2</math></group><p><math extend="$g"/></p>` | shows `1 2`, then an error box; an error at the `<math>` (today `e0064`) |
 | `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>` | shows `1, 2`, then an error box; an error at the `<math>` |
 | `<setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then an error box; an error at the `<point>` |
-| `<setup><line name="l" through="(0,0) (1,1)"/></setup><p><text>$l</text></p>` | shows `＿`, with a warning at `$l` (today `w0203`) |
+| `<setup><line name="l" through="(0,0) (1,1)"/></setup><p><text>$l</text></p>` | shows `0 = -x + y` |
+| `<setup><circle name="c"/></setup><p><text>$c</text></p>` | shows `＿`, with a warning at `$c` (today `w0203`) |
 | `<setup><line name="l" through="(0,0) (1,1)"/></setup><number extend="$l"/>` | shows an error box; an error at the `<number>` |
 | `<graph><rectangle name="r" vertices="(0,0) (2,3)"/><polygon name="p" extend="$r"/></graph>` | a polygon with the rectangle's vertices, (0, 0), (2, 0), (2, 3), (0, 3) |
 | `<graph><polygon name="p" vertices="(0,0) (2,0) (2,3) (0,3)"/><rectangle extend="$p"/></graph>` | the graph is drawn with the polygon, then an error box; an error at the `<rectangle>` |
@@ -5029,7 +5031,8 @@ cells core refuses a tag made from a `<conditionalContent>` with no `<else>`), #
 refuses an atom or an ion in a `<math>`, and a `<math>` made from one), #5108 (the JavaScript core
 makes a polygon from a rectangle, a triangle or a regular polygon with no vertices, and a warning),
 #5109 (the cells core refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript
-core: no error box in a case that isn't shown).
+core: no error box in a case that isn't shown), #5187 (both cores: a line in a text or a label is a
+blank with a warning, not its equation).
 
 **Cases.**
 
@@ -5223,12 +5226,20 @@ expect:
 ```
 
 ```yaml case
-name: in a value tag's content, a component read past what it stands in as is a blank with a warning
-doenetML: <setup><line name="l" through="(0,0) (1,1)"/></setup><p><text>$l</text></p>
+name: in a text's content, a component with no value to show there is a blank with a warning
+doenetML: <setup><circle name="c"/></setup><p><text>$c</text></p>
 expect:
     shows: ＿
     diagnostics:
-        - { level: warning, marks: $l, code: doenet-w0203 }
+        - { level: warning, marks: $c, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#5187"
+        reason: "nothing is shown, and the warning is at the text"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at "$c"'
+            - 'after the load: unexpected warning doenet-w0107 at "<text>$c</text>"'
 ```
 
 ```yaml case
@@ -8039,6 +8050,31 @@ expect:
     diagnostics:
         - { level: error, marks: '<module extend="$x" for="3"/>' }
         - { level: error, marks: '<module extend="$q" to="5"/>' }
+```
+
+```yaml case
+name: a line in a text's content is its equation as text, and follows the line; a circle there is a blank, with a warning
+principle: VALUES-1.4
+doenetML: |
+    <graph><line name="l" through="(0,0) (1,1)"/><circle name="c"/></graph><p name="p"><text>$l</text>|<text name="t">the line $l</text>|$t.text|<text>$c</text></p>
+expect:
+    showsOf: [{ name: p, shows: "0 = -x + y|the line 0 = -x + y|the line 0 = -x + y|＿" }]
+    diagnostics: [{ level: warning, marks: $c }]
+expectedFailures:
+    js:
+        ref: "#5187"
+        reason: "the line is a blank with a warning, and the circle is nothing, with the warning at the text"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "$c"'
+            - 'after the load: unexpected warning doenet-w0203 at "$l"'
+            - 'after the load: unexpected warning doenet-w0107 at "<text>$c</text>"'
+    cells:
+        ref: "#5187"
+        reason: "the line is a blank with a warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected warning doenet-w0203 at "$l"'
 ```
 
 ## References inside an extend

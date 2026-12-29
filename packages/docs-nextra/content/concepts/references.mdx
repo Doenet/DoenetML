@@ -402,8 +402,9 @@ only between related types:
   number, so `<number extend="$line"/>{:dn}` is an error, which suggests the
   property meant, `<number>$line.slope</number>{:dn}`. So is
   `<text extend="$line"/>{:dn}`, which suggests
-  `<text>$line.equation</text>{:dn}`, and a `<number>{:dn}` holding `$line` is
-  a blank, with a warning, also when the line is shown by a composite it names,
+  `<text>$line.equation</text>{:dn}`. In the content of a `<text>{:dn}` or a
+  `<label>{:dn}`, `$line` shows the line's equation: `<text>$line</text>{:dn}`.
+  A `<number>{:dn}` holding `$line` is a blank, with a warning, also when the line is shown by a composite it names,
   as `$cc` of a `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`, or
   by a `<conditionalContent>{:dn}` written in the `<number>{:dn}`.
 
@@ -917,10 +918,13 @@ reference is written is an error too.
 So is a property the component's tag doesn't have, such as `$count.total`,
 which says that a `<number>{:dn}` has no property `total`, suggesting the
 property in its case where it has one (`$count.Value` suggests
-`$count.value`). A property it has, but with no value now, such as `$P.z` of a
-point in two dimensions, shows `＿` with no diagnostic, in a `<p>{:dn}` or a
-`<text>{:dn}`. Written as a tag, such as `<number extend="$P.z"/>{:dn}`, it is
-missing while the property has no value, and holds the value once it has one.
+`$count.value`), and so is a coordinate the point can't have, such as `$P.z` of
+`<point name="P">(1,2)</point>{:dn}`. A property that has no value now but could
+have one, such as `$P.z` of `<point name="P" coords="$mi"/>{:dn}` while the reader
+has entered two coordinates in `mi`, shows `＿`, with an **info** that is there when
+the document loads and says what the reader could enter. Written as a tag, such as
+`<number extend="$P.z"/>{:dn}`, it is missing while the property has no value, and
+holds the value once it has one.
 
 Written as a tag, such as `<number extend="$total"/>{:dn}`, the same reference
 gives the same error, in place of the tag in a paragraph; in a tag that can't

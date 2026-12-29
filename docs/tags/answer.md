@@ -6010,8 +6010,8 @@ steps:
 ### answer.own-response: an award reading its own answer's response is an error at load
 
 **Statement.** An award can't read its own answer's responses, current or submitted (`$a`,
-`$a.currentResponse`, `$a.submittedResponse`, the record or a field): the answer reads its awards to
-find its responses, and its submission writes the record the award would read. Such a reference is
+`$a.currentResponse`, `$a.submittedResponse`, the record or a field), in its condition, in what it
+holds, or in its `credit`: the answer reads its awards to find its responses, and its submission writes the record the award would read. Such a reference is
 an error at load, at the reference, as a cycle is (NAMES-1.7); the award reads it as a blank, and the
 rest of the document renders.
 
@@ -6097,6 +6097,26 @@ expectedFailures:
             - 'unexpected warning doenet-w0069 at "<answer name=\"a3\"'
             - "after step 6 (submit): shows"
             - "after step 9 (submit): shows"
+```
+
+```yaml case
+name: an award's credit that reads its own answer's response, current or submitted, is an error at the reference
+principle: NAMES-1.7
+doenetML: |
+    <answer name="a"><mathInput/><award credit="$a.currentResponse"><when>true</when></award></answer>
+    <answer name="b"><mathInput/><award credit="$b.submittedResponse"><when>true</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved</p>
+expect:
+    showsOf: [{ name: p, shows: "0 0" }]
+    diagnostics: [{ level: error, marks: $a.currentResponse }, { level: error, marks: $b.submittedResponse }]
+expectedFailures:
+    js:
+        ref: "#3736"
+        reason: "no error for the current response, and a warning at the answer for the submitted one"
+        fails:
+            - 'after the load: no error at "$a.currentResponse"'
+            - 'after the load: no error at "$b.submittedResponse"'
+            - 'after the load: unexpected warning doenet-w0069 at "<answer name=\"b\"><mathInput/><award credit=\"$b.submittedResponse\"><when>true</when></award></answer>"'
 ```
 
 ### answer.display-digits-for-responses: a response read from the answer is shown with `displayDigitsForResponses`
@@ -9178,8 +9198,10 @@ aggregates, or of the document, weighted by its `weight`, 1 by default (ANSWERS-
 2 it counts twice as much as an answer of weight 1. An answer of weight 0 counts for nothing: a
 container whose answers all weigh 0 has nothing to score, and full credit, whatever is submitted.
 A `weight` from a reference that holds no number (an empty input, a letter typed, `0/0`) counts as
-1, as if it weren't written, while it is so, and one below 0 counts as 0; the same holds of the
-`weight` of a section, a problem or another container that aggregates.
+1, as if it weren't written, while it is so. A `weight` below 0 counts as 0: written, it is an error
+at the attribute, and from a reference it is an info there, at load, where a reader could make it
+negative (DIAGNOSTICS-2.9), or a warning where the DoenetML settles it (DIAGNOSTICS-2.2). The same
+holds of the `weight` of a section, a problem or another container that aggregates.
 A container's check work (answer.check-work) shows its weighted credit, so an answer of weight 0
 beside answers of positive weight counts for nothing there either: the button shows correct once
 every answer of positive weight is correct. Only when every answer in the container weighs 0 does
@@ -9324,7 +9346,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a weight below 0 from a reference counts as 0
+name: a weight below 0 from a number nothing changes counts as 0, with a warning
 doenetML: |
     <document name="d">
       <number name="w">-1</number><mathInput name="m"/>
@@ -9333,7 +9355,7 @@ doenetML: |
       <answer name="c"><award><when>$m = 3</when></award></answer>
       <p name="p">$d.creditAchieved</p>
     </document>
-expect: { showsOf: [{ name: p, shows: "0" }] }
+expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: warning, marks: 'weight="$w"' }] }
 steps:
     - { do: typeMath, name: m, value: "4", expect: {} }
     - { do: submit, name: a, expect: {} }
@@ -9342,9 +9364,15 @@ steps:
 expectedFailures:
     js:
         ref: "#4813"
-        reason: "a weight below 0 isn't counted as 0"
+        reason: "no warning at a weight below 0, which isn't counted as 0"
         fails:
-            - "after step 4 (submit): p shows"
+            - 'after step 4 (submit): p shows'
+            - 'no warning at "weight=\"$w\""'
+    cells:
+        ref: "#4813"
+        reason: "no warning at a weight below 0"
+        fails:
+            - 'no warning at "weight=\"$w\""'
 ```
 
 ```yaml case
@@ -9359,23 +9387,91 @@ doenetML: |
     </document>
 expect:
     showsOf: [{ name: p, shows: "0" }]
-    diagnostics: &d [{ level: info, marks: weight="$n" }]
+    diagnostics:
+        - { level: info, marks: weight="$n" }
+        - { level: warning, marks: 'weight="$w"' }
 steps:
-    - { do: typeMath, name: m, value: "4", expect: { diagnostics: *d } }
-    - { do: submit, name: a, expect: { diagnostics: *d } }
-    - { do: submit, name: b, expect: { diagnostics: *d } }
-    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5" }], diagnostics: *d } }
+    - { do: typeMath, name: m, value: "4", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
 expectedFailures:
     js:
         ref: "#4813"
-        reason: "neither weight is counted as decided, and there is no info"
+        reason: "no info at a weight that may hold no number, and no warning at one below 0; neither is counted as decided"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
+            - 'after step 4 (submit): p shows'
             - 'no info at "weight=\"$n\""'
-            - "after step 4 (submit): p shows"
+            - 'no warning at "weight=\"$w\""'
     cells:
         ref: "#4813"
-        reason: "no info at a weight that isn't a number"
+        reason: "no info at a weight that may hold no number, and no warning at one below 0"
         fails:
             - 'no info at "weight=\"$n\""'
+            - 'no warning at "weight=\"$w\""'
+```
+
+```yaml case
+name: a weight below 0 written on an answer or a problem is an error at the attribute, and counts as 0
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <document name="d">
+      <mathInput name="m"/>
+      <answer name="a" weight="-1"><award><when>$m = 3</when></award></answer>
+      <problem name="q" weight="-2"><answer name="b"><award><when>$m = 3</when></award></answer></problem>
+      <answer name="c"><award><when>$m = 4</when></award></answer>
+      <p name="p">$d.creditAchieved</p>
+    </document>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: [{ level: error, marks: weight="-1" }, { level: error, marks: weight="-2" }]
+steps:
+    - { do: typeMath, name: m, value: "4", expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#4813"
+        reason: "a weight below 0 is no error, and isn't counted as 0"
+        fails:
+            - 'after the load: p shows'
+            - 'no error at "weight=\"-1\""'
+            - 'no error at "weight=\"-2\""'
+    cells:
+        ref: "#4813"
+        reason: "a weight below 0 is no error"
+        fails:
+            - 'no error at "weight=\"-1\""'
+            - 'no error at "weight=\"-2\""'
+```
+
+```yaml case
+name: a weight a reader could make negative is an info at load, and counts as 0 while it is
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <document name="d">
+      <slider name="s" from="-2" to="2" initialValue="1"/><mathInput name="m"/>
+      <answer name="a" weight="$s"><award><when>$m = 3</when></award></answer>
+      <answer name="c"><award><when>$m = 4</when></award></answer>
+      <p name="p">$d.creditAchieved</p>
+    </document>
+expect:
+    showsOf: [{ name: p, shows: "0" }]
+    diagnostics: [{ level: info, marks: weight="$s" }]
+steps:
+    - { do: typeMath, name: m, value: "4", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
+    - { do: slide, name: s, to: -1, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#4813, #3949"
+        reason: "no info at load at a weight a reader could make negative"
+        fails:
+            - 'no info at "weight=\"$s\""'
+    cells:
+        ref: "#4813"
+        reason: "no info at load at a weight a reader could make negative"
+        fails:
+            - 'no info at "weight=\"$s\""'
 ```

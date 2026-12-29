@@ -590,7 +590,8 @@ expectedFailures:
 
 **Rule.** An error is meant to be obvious, so that an author fixes every error before the document
 is used. Each error shows as an error box in the rendered document, where the author wrote its
-cause, not only in the diagnostics list. One error is one error box. Warnings and infos are in the
+cause, not only in the diagnostics list. One error is one error box, so two errors on one tag are two,
+in the order written. Warnings and infos are in the
 diagnostics list only.
 
 - **A child in error** shows its error box in place of the child.
@@ -600,7 +601,8 @@ diagnostics list only.
   follows the tag.
 - **An error in content that isn't shown** (a `<setup>`, a hidden component, a case not shown, an
   option not selected) shows its error box where that content would be: the `<setup>`'s own place, the
-  hidden component's, the `<conditionalContent>`'s. DIAGNOSTICS-1.1 decides such errors at load,
+  hidden component's, the `<conditionalContent>`'s, and, among the options of a `<select>`, where the
+  option was written, before what a later option shows. DIAGNOSTICS-1.1 decides such errors at load,
   so the error box is there from the start.
 
 **Examples.**
@@ -760,6 +762,45 @@ expectedFailures:
         reason: "no box for an error in a feedback that isn't shown"
         fails:
             - 'after the load: shows'
+```
+
+```yaml case
+name: two errors on one tag are two error boxes
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <p name="p"><number foo="1" bar="2">3</number></p><p name="q"><number foo="1">$nothing</number></p>
+expect:
+    showsOf: [{ name: p, shows: "3 ⟦⟧ ⟦⟧" }, { name: q, shows: "＿ ⟦⟧ ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: foo="1" }
+        - { level: error, marks: bar="2" }
+        - { level: error, marks: foo="1" }
+        - { level: error, marks: $nothing }
+expectedFailures:
+    js:
+        ref: "#2825, #3210"
+        reason: "no box for an attribute in error, and a number made from nothing is NaN"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
+```yaml case
+name: an error in an option not picked shows its box where the option was written
+principle: CHOICES-2.8
+variants: [1, 2]
+doenetML: |
+    <p name="p"><select><option><bogus/>a</option><option>a<bogus2/></option></select></p><p name="q"><select><option>b<bogus/></option><option>b</option></select></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧a⟦⟧" }]
+    diagnostics: [{ level: error, marks: <bogus/> }, { level: error, marks: <bogus2/> }, { level: error, marks: <bogus/> }]
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "no box for the error in the option not picked"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
 ```
 
 ### DIAGNOSTICS-1.3: a component a reader would meet with no name is reported at load
@@ -3110,7 +3151,8 @@ missing (VALUES-1.2) and shows `＿`.
 
 - **Inside a tag that can't show an error** (a `<math>`, a list, a list operator such as a
   `<sort>`, a `<shuffle>`, a `<tally>` or an `<indexOf>`, an `<answer>`, a `<line>`, a
-  `<feedback>` or table cell holding a `<p>`), the tag is made with `＿` in the error's place, and
+  `<feedback>` or table cell holding a `<p>`), the tag is made with `＿` in the error's place (a math
+  on a cycle too), and
   the error box follows the outermost such tag, in the nearest tag that can show it, or below a
   `<graph>`.
 - **Content made in its parent's place** (a case, an option, a repeat's template, a `<group>`)
@@ -3147,7 +3189,8 @@ pieces as text), #4621 (the cells core: a repeat over that `<tally>` reads three
 `categories` is `1`), #5072 (the JavaScript core: a reference to a name in a conditional stays a blank
 after the case that has it in error is left), #5077, #5080, #5082, #5083 (the cells core: an unknown tag
 in a point, a function in error evaluated, an index that isn't math after a name in error, and a function
-reference in error as a coordinate).
+reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
+cycle loses its place, and on the cells core every item).
 
 **Cases.**
 
@@ -3826,6 +3869,30 @@ expectedFailures:
             - 'after the load: unexpected error cells-not-indexable at "$s[1]"'
 ```
 
+```yaml case
+name: a sort or a shuffle holding a math on a cycle shows a blank in its place, then the error box
+doenetML: |
+    <p name="p"><sort name="s"><math>1</math><math>$s[1]</math></sort></p><p name="q"><shuffle name="t"><math>$t[1]</math></shuffle></p><p name="r"><sort><math name="m">$m+1</math></sort></p>
+expect:
+    showsOf: [{ name: p, shows: "1, ＿ ⟦⟧" }, { name: q, shows: "＿ ⟦⟧" }, { name: r, shows: "＿ ⟦⟧" }]
+    diagnostics: [{ level: error, marks: "$s[1]" }, { level: error, marks: "$t[1]" }, { level: error, marks: $m }]
+expectedFailures:
+    js:
+        ref: "#5190"
+        reason: "the math has no place in the list, only its error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+    cells:
+        ref: "#5190"
+        reason: "only the error box is shown, no item"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+```
+
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
@@ -3956,8 +4023,8 @@ expectedFailures:
 **Rule.** A reference that, by the DoenetML alone, can never give anything is an error at the
 reference, decided at load, bare or on a tag. That covers a name with no referent (a typo), an
 ambiguous name, a property the component doesn't have, a literal index below 1 or past an end the
-DoenetML fixes (a coordinate past the dimension of a point written in two, `$P.xs[3]`,
-INTERACTION-1.6), an index into a group of several, a name or property after a collection, and a
+DoenetML fixes (a coordinate past the dimension of a point written in two, `$P.z`, `$P[3]` or
+`$P.xs[3]`, INTERACTION-1.6), an index into a group of several, a name or property after a collection, and a
 name or index whose meaning depends on the branch shown (CHOICES-1.5). A tag made from such a
 reference is made without it: a tag of one component shows `＿`, then the error box; a `<group>`
 or `<list>` holds nothing, so only its error box shows, and a list's `numItems` is 0. A reference
@@ -3999,7 +4066,8 @@ shown.
 
 **Status.** Known violations: #4113 (the JavaScript core: `target="$P.xs[3]"` of a point written in
 two dimensions is an info when clicked), #3886 (it marks the error of a property a component doesn't
-have, on a tag made from it, at the tag). #2674. An index into a group of several
+have, on a tag made from it, at the tag). #2674. `$P.z` of a point written in two dimensions is a silent
+`＿`. An index into a group of several
 (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`) is warning `w0188`; a literal
 index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`; so are the other forms of an
 index or a name after a property or collection. A tag of one component made from a reference in

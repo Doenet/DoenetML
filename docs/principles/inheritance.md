@@ -2049,7 +2049,9 @@ What follows from the rule for each attribute:
   can't redefine style 0: `<styleDefinition styleNumber="0">` is an error. Style 0 draws no
   graphics, so what draws in a style's colors doesn't inherit it (a 0 around it stops there, and it
   takes style 1), and `styleNumber="0"` written on it is an error. A 0 that an action or an input
-  writes to its `styleNumber` changes nothing. A 0 that reaches it through a reference is judged as
+  writes to its `styleNumber` changes nothing: an action with the 0 written in it can never act, an
+  error at it (ACTIONS-1.2), and one that writes what a reader enters has an info, at load
+  (DIAGNOSTICS-2.9). A 0 that reaches it through a reference is judged as
   the document runs (DIAGNOSTICS-2.8): while it is 0, `styleNumber` is read as if it weren't
   written, with an info at it, at load, where a reader could make it 0 (DIAGNOSTICS-2.9), or a
   warning when the DoenetML decides the 0 (DIAGNOSTICS-2.2). A label takes its object's style,
@@ -3113,6 +3115,40 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
             - "after step 2 (typeMath): iq shows"
             - "after step 3 (typeMath): p shows"
+```
+
+```yaml case
+name: a button that writes 0 to the styleNumber of a graphical object is an error at the button; one that writes what a reader enters has an info, and a 0 changes nothing
+principle: [ACTIONS-1.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <graph><point name="P" styleNumber="2">(1,2)</point></graph><text name="t" styleNumber="2">a</text><mathInput name="mi" prefill="3"/>
+    <updateValue name="u" target="$P.styleNumber" newValue="0"/><updateValue name="v" target="$P.styleNumber" newValue="$mi"/><updateValue name="w" target="$t.styleNumber" newValue="0"/>
+    <p name="p">$P.styleNumber $t.styleNumber</p>
+expect:
+    showsOf: [{ name: p, shows: "2 2" }]
+    diagnostics:
+        - { level: error, marks: <updateValue name="u" target="$P.styleNumber" newValue="0"/> }
+        - { level: info, marks: <updateValue name="v" target="$P.styleNumber" newValue="$mi"/> }
+steps:
+    - { do: click, name: w, expect: { showsOf: [{ name: p, shows: "2 0" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "3 0" }] } }
+    - { do: typeMath, name: mi, value: "0", expect: {} }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "3 0" }] } }
+expectedFailures:
+    js:
+        ref: "#4120, #4819, #3949"
+        reason: "no error at the button that writes 0, no info at the one a reader can make write it, and a 0 makes the style 1, with a warning, instead of changing nothing"
+        fails:
+            - 'no error at "<updateValue name=\"u\" target=\"$P.styleNumber\" newValue=\"0\"/>"'
+            - 'no info at "<updateValue name=\"v\" target=\"$P.styleNumber\" newValue=\"$mi\"/>"'
+            - 'after step 4 (click): p shows'
+            - 'after step 4 (click): unexpected warning doenet-i0048 at "styleNumber=\"2\""'
+    cells:
+        ref: "#4120, #5179"
+        reason: "no error at the button that writes 0, and no info at load at the one a reader can make write it"
+        fails:
+            - 'no error at "<updateValue name=\"u\" target=\"$P.styleNumber\" newValue=\"0\"/>"'
+            - 'no info at "<updateValue name=\"v\" target=\"$P.styleNumber\" newValue=\"$mi\"/>"'
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's

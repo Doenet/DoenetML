@@ -2930,8 +2930,10 @@ each reference on it, decided at load over every branch and variant, and the res
 renders (DIAGNOSTICS-2.5). What a reference reads:
 - a component's value reads its content, and a container reads its children;
 - a property reads what it is made from, so `$n.hide` in the content of `n` reads `n`'s `hide`, not
-  its content, and is no cycle; and an input reads its starting value (`prefill`,
-  `bindValueTo`);
+  its content, and is no cycle, nor is a display setting there (`$x.displayDigits`); and an input
+  reads its starting value (`prefill`, `bindValueTo`);
+- a tag's `hide`, `fixed` or `fixLocation` reads what it names, and what is inside a tag takes the
+  tag's own, so one that reads that of something inside the tag is a cycle;
 - an index into a list reads the entry it names, and, to find its place, the children before it
   whose count of entries can vary (a sequence, a list, a repeat); a child that is one entry whatever
   its value (a value tag, a reference to a property of one value or to an entry, an index from a
@@ -2942,9 +2944,15 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
   on its own (`<constrainToGraph/>`);
 - a section's number reads what decides how many sections come before it.
 
-A point's own label is not its content: a reference to the point there shows the point's value.
-Inside a child the label doesn't take, such as a `<section>`, it is an error; whether as a cycle or
-as another error is not specified. A reference inside one branch reads only that branch's names.
+An object's own label is not its content, nor part of its value. So a label may read its object, bare
+or inside a child the label takes, such as an `<em>`: a point shows its coordinates there, a line its
+equation, and a circle, which has nothing to show there, is a blank with a warning (VALUES-1.4). It
+may also read an extend of the object, and a paragraph or another container that shows one. Inside a
+child the label doesn't take, such as a `<section>`, a reference to the object is an error; whether as
+a cycle or as another error is not specified. A child a tag doesn't take is no part of it either: a
+math written in an `<evaluate>` that reads the `<evaluate>` is only the warning about the misplaced
+child (DIAGNOSTICS-2.1). A reference to a container written inside it is an error, a `<setup>`'s too.
+A reference inside one branch reads only that branch's names.
 
 **Examples.**
 | Written | Result |
@@ -2958,6 +2966,8 @@ as another error is not specified. A reference inside one branch reads only that
 | `<list name="l">1 2 $l.numItems</list>` | shows `1, 2, 3`: `$l.numItems` is one entry whatever its value |
 | `<list name="L"><number>$L[2]</number><number>$L[1]</number></list><p>a</p>` | an error at `$L[2]` and at `$L[1]` |
 | `<graph><point name="P">(1,2)<label>$P</label></point></graph><p>$P</p>` | shows `[graph] (1, 2)` |
+| `<number name="x">1 + $x.displayDigits</number>` | shows `4` |
+| `<setup name="s"><math>$s</math></setup><p>a</p>` | an error at `$s`, and `a` shows |
 | `<repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence><section name="s"/>` | an error at `$s.sectionNumber` |
 | `<module name="g" xmin="$p"><moduleAttributes><number name="xmin">1</number></moduleAttributes><number name="p">$xmin</number></module><p>a</p>` | an error at `$p` |
 | `<module name="g"><moduleAttributes><number name="xmin">1</number></moduleAttributes><p>$xmin</p></module><module copy="$g" name="m4" xmin="$m4.xmin"/><p>a</p>` | an error at `$m4.xmin` |
@@ -2989,8 +2999,12 @@ one error of two for a point held to a line through it), #5129, #5130, #5132, #5
 #5136 (the cells core: false cycles, through a name in another branch and an index from a fixed
 number), #5143 (the cells core: a `copyWithState` of itself, or a `copy` of the group it is in,
 never finishes loading), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber`
-read in its own content is a cycle), #5177 (the cells core: a slider's `initialValue` that reads its
-value is no error).
+or a display setting read in its own content is a cycle), #5177 (the cells core: a slider's `initialValue` that reads its
+value is no error), #5186 (the JavaScript core: a label that reads its object in an `<em>`, or a
+paragraph that shows an extend of the object, is a cycle), #5188 (both cores: a reference to a
+`<setup>` in it, a `<controlVectors>`'s `hide` and an index into a `<collect>` in what it gathers from
+aren't one error at the reference), #5189 (the cells core: a math in an `<evaluate>` that reads it is
+a cycle).
 
 **Cases.**
 
@@ -5085,6 +5099,204 @@ doenetML: |
     <mathInput name="mi" prefill="2"><label>now $mi</label></mathInput><mathInput name="mj" prefill="3"><label>$mk</label></mathInput><mathInput name="mk" extend="$mj"/>
     <math name="x">1 $x.format</math>
 expect: { shows: "[2] [3] [3] 1 t e x t", renders: { mi: { label: "now \\(2\\)" } } }
+```
+
+```yaml case
+name: a point's, a line's or a circle's label may read a paragraph or a section that shows an extend of the object
+principle: VALUES-1.4
+doenetML: |
+    <graph><point name="a">(1,2)<label>$p.text</label></point><point name="c">(3,4)<label>at $q</label></point><line name="l" through="(0,0) (1,1)"><label>$r</label></line></graph>
+    <p name="p"><point name="b" extend="$a"/></p><p name="q"><point name="d" extend="$c"/></p><p name="r"><line extend="$l"/></p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "(3, 4)" }, { name: r, shows: "0 = -x + y" }]
+    renders: { a: { label: "(1, 2)" }, c: { label: "at (3, 4)" } }
+steps:
+    - { do: drag, name: a, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(5, 6)" }], renders: { a: { label: "(5, 6)" } } } }
+expectedFailures:
+    js:
+        ref: "#5186"
+        reason: "a label that reads a paragraph showing an extend of its object is a cycle"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'after the load: renders c: label'
+            - 'unexpected error doenet-e0005 at "$q"'
+            - 'unexpected error doenet-e0005 at "$r"'
+            - 'unexpected error doenet-e0005 at "<point name=\"d\" extend=\"$c\"/>"'
+            - 'unexpected error doenet-e0005 at "<line extend=\"$l\"/>"'
+    cells:
+        ref: "#5187"
+        reason: "the text of a paragraph that shows a line isn't known in a label"
+        fails:
+            - 'unexpected warning cells-unsupported at "<p name=\"r\"><line extend=\"$l\"/></p>"'
+```
+
+```yaml case
+name: a point in an em in its own label shows the point, and follows it
+doenetML: <graph><point name="P">(1,2)<label><em>$P</em></label></point><point name="Q">(3,4)<label>at <em>$Q</em></label></point></graph>
+expect: { renders: { P: { label: "(1, 2)" }, Q: { label: "at (3, 4)" } } }
+steps:
+    - { do: drag, name: P, to: [5, 6], expect: { renders: { P: { label: "(5, 6)" } } } }
+expectedFailures:
+    js:
+        ref: "#5186"
+        reason: "it is a cycle, and the label is empty"
+        fails:
+            - 'after the load: renders P: label'
+            - 'after step 1 (drag): renders P: label'
+            - 'after the load: renders Q: label'
+            - 'unexpected error doenet-e0005 at "$P"'
+            - 'unexpected error doenet-e0005 at "$Q"'
+```
+
+```yaml case
+name: a line in its own label, bare, in an em or by an extend, is its equation, and follows it; a circle there is a blank, with a warning
+principle: [VALUES-1.4, REFERENCES-2.2]
+doenetML: |
+    <graph>
+      <line name="l" through="(0,0) (1,1)"><label>$l</label></line>
+      <line name="m" through="(0,1) (1,1)"><label><em>$m</em></label></line>
+      <line name="n" through="(0,0) (1,2)"><label>$n2</label></line>
+      <circle name="c"><label>$c</label></circle>
+      <circle name="d"><label>a $d2</label></circle>
+    </graph>
+    <setup><line name="n2" extend="$n"/><circle name="d2" extend="$d"/></setup>
+expect:
+    renders:
+        l: { label: "\\(0 = -x + y\\)" }
+        n: { label: "\\(0 = -2 x + y\\)" }
+        c: { label: "＿" }
+    diagnostics: [{ level: warning, marks: $c }, { level: warning, marks: $d2 }]
+expectedFailures:
+    js:
+        ref: "#5186, #5187"
+        reason: "each line and circle in its own label is a cycle, and the label is empty"
+        fails:
+            - 'after the load: renders l: label'
+            - 'after the load: renders n: it'
+            - 'after the load: renders c: label'
+            - 'after the load: no warning at "$c"'
+            - 'after the load: no warning at "$d2"'
+            - 'after the load: unexpected error doenet-e0005 at "$m"'
+            - 'after the load: unexpected error doenet-e0005 at "$n2"'
+            - 'after the load: unexpected error doenet-e0005 at "$d2"'
+            - 'after the load: unexpected error doenet-e0005 at "$l"'
+            - 'after the load: unexpected error doenet-e0005 at "$c"'
+    cells:
+        ref: "#5187"
+        reason: "a line in a label is a blank with a warning, not its equation"
+        fails:
+            - 'after the load: renders l: label'
+            - 'after the load: renders n: label'
+            - 'after the load: renders c: label'
+            - 'after the load: unexpected warning doenet-w0203 at "$l"'
+            - 'after the load: unexpected warning doenet-w0203 at "$m"'
+            - 'after the load: unexpected warning doenet-w0203 at "$n2"'
+```
+
+```yaml case
+name: a display setting read in the tag's own content is no cycle
+doenetML: <p name="p"><number name="x">1 + $x.displayDigits</number>|<number name="y" displayDecimals="2">1 + $y.displayDecimals</number>|<math name="z" displayDigits="5">x + $z.displayDigits</math></p>
+expect: { showsOf: [{ name: p, shows: "4|3|x + 5" }] }
+expectedFailures:
+    js:
+        ref: "#4793"
+        reason: "a display setting read in the tag's own content is a cycle"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0005 at "$x.displayDigits"'
+            - 'after the load: unexpected error doenet-e0005 at "$y.displayDecimals"'
+            - 'after the load: unexpected error doenet-e0005 at "$z.displayDigits"'
+```
+
+```yaml case
+name: a math written in an evaluate that reads the evaluate is only the warning about the misplaced child
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><function name="f">x+1</function></setup><p name="p"><evaluate name="e" function="$f" input="1"><math>$e</math></evaluate></p>
+expect:
+    showsOf: [{ name: p, shows: "2" }]
+    diagnostics: [{ level: warning, marks: <evaluate name="e" function="$f" input="1"><math>$e</math></evaluate> }]
+expectedFailures:
+    cells:
+        ref: "#5189"
+        reason: "the math is a cycle, with an error box, and there is no warning about the child"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<evaluate name=\"e\" function=\"$f\" input=\"1\"><math>$e</math></evaluate>"'
+            - 'after the load: unexpected error doenet-e0005 at "$e"'
+```
+
+```yaml case
+name: a reference to a setup written in it is an error at it, bare or in a math, and the rest renders
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <setup name="s"><math>$s</math></setup><setup name="t"><p>a $t</p></setup>
+    <p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics: [{ level: error, marks: $s }, { level: error, marks: $t }]
+expectedFailures:
+    js:
+        ref: "#5188"
+        reason: "no error at a reference to a setup in the setup"
+        fails:
+            - 'after the load: no error at "$s"'
+            - 'after the load: no error at "$t"'
+    cells:
+        ref: "#5188"
+        reason: "in a math, a type warning, not an error"
+        fails:
+            - 'after the load: no error at "$s"'
+            - 'after the load: unexpected warning doenet-w0203 at "$s"'
+```
+
+```yaml case
+name: a hide that reads whether what is inside the tag is hidden is an error at the reference, also where the tag never shows anything
+principle: INHERITANCE-1.5
+doenetML: |
+    <graph><curve through="(1,2) (3,4)"><bezierControls><controlVectors hide="$v.hidden"><vector name="v">(1,0)</vector></controlVectors></bezierControls></curve></graph>
+    <setup hide="$n.hidden"><number name="n">1</number></setup>
+    <p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics: [{ level: error, marks: $v.hidden }, { level: error, marks: $n.hidden }]
+expectedFailures:
+    js:
+        ref: "#5188"
+        reason: "no error for the controlVectors"
+        fails:
+            - 'after the load: no error at "$v.hidden"'
+    cells:
+        ref: "#5188, #5130"
+        reason: "the vector's name is refused, and the setup's cycle is marked at the whole tag"
+        fails:
+            - 'after the load: no error at "$n.hidden"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"v\""'
+            - 'after the load: unexpected error doenet-e0005 at "<setup hide=\"$n.hidden\"><number name=\"n\">1</number></setup>"'
+```
+
+```yaml case
+name: an index into a collect, written inside what the collect gathers from, is an error at the reference, and the rest renders
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <section name="s"><p name="q"><math>1</math> <math>$ps[1]</math></p></section>
+    <p name="p"><collect name="ps" from="$s" componentType="math"/></p>
+    <p name="end">end</p>
+expect:
+    showsOf: [{ name: end, shows: end }]
+    diagnostics: [{ level: error, marks: "$ps[1]" }]
+expectedFailures:
+    js:
+        ref: "#5188"
+        reason: "a second error, at the collect's from"
+        fails:
+            - 'after the load: unexpected error doenet-e0005 at "$s"'
+    cells:
+        ref: "#5188"
+        reason: "no error, and the reference shows a math"
+        fails:
+            - 'after the load: no error at "$ps[1]"'
 ```
 
 ## Tier 3
