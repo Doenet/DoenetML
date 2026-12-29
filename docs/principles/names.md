@@ -3458,12 +3458,6 @@ expectedFailures:
             - 'no info at "$s[4]"'
             - 'no info at "$t[4]"'
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$s[4]"'
-            - 'no info at "$t[4]"'
 ```
 
 ```yaml case
@@ -3497,12 +3491,6 @@ expectedFailures:
             - 'no info at "$l[4]"'
             - 'no info at "$t[4]"'
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[4]"'
-            - 'no info at "$t[4]"'
 ```
 
 ```yaml case

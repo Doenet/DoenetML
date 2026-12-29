@@ -2501,7 +2501,15 @@ impl<'a> SourceReader<'a> {
                     }
                     ([Step::Elem(x)], false) => self
                         .count_attrs(self.elem(rt, *x).component_type)
-                        .and_then(|count| self.length_from_input(rt, *x, count)),
+                        .and_then(|count| self.length_from_input(rt, *x, count))
+                        .or_else(|| {
+                            // A list holding one (`<list>1 <sequence
+                            // length="$k"/></list>`): past its fixed
+                            // entries (#3798).
+                            let at = plan.entries.first()?.index.constant_value()?;
+                            let (fixed, length) = self.list_counted_by_input(rt, *x)?;
+                            (at > fixed as i64).then_some(length)
+                        }),
                     _ => None,
                 };
                 let Some(length) = length else {
@@ -2523,6 +2531,49 @@ impl<'a> SourceReader<'a> {
             })
             .unwrap_or(m);
         ar.warn(at, "doenet-i0054", &message);
+    }
+
+    /// How many entries list `x` of template `t` has whatever a reader
+    /// enters, and the reference by which an entry among them that is a
+    /// sequence or a repeat reads its count from an input. None where no
+    /// entry does, or where another's count isn't known from what is
+    /// written (a reference among them, a count written as a value).
+    fn list_counted_by_input(&self, t: TemplateId, x: ElemId) -> Option<(usize, String)> {
+        let is_list = |ty: ComponentType| ty.plays(Role::ItemList) || ty.live_len().is_some();
+        if !is_list(self.elem(t, x).component_type) {
+            return None;
+        }
+        let mut fixed = 0;
+        let mut length = None;
+        let mut todo = vec![x];
+        while let Some(x) = todo.pop() {
+            for c in &self.outlined(t).elems[x.index()].children {
+                match c {
+                    Child::Text(s) => {
+                        fixed += self
+                            .dast
+                            .strings
+                            .get(*s)
+                            .split(|ch: char| ch.is_whitespace() || ch == ',')
+                            .filter(|w| !w.is_empty())
+                            .count();
+                    }
+                    Child::Elem(k) => {
+                        let ty = self.elem(t, *k).component_type;
+                        if is_list(ty) {
+                            todo.push(*k);
+                        } else if ty.structure_kind().is_some() || ty.def().structural.is_some() {
+                            let count = self.count_attrs(ty)?;
+                            length = Some(self.length_from_input(t, *k, count)?);
+                        } else {
+                            fixed += 1;
+                        }
+                    }
+                    Child::Macro(_) => return None,
+                }
+            }
+        }
+        Some((fixed, length?))
     }
 
     /// The one list that repeat `x` of template `t` is `for`, when it names

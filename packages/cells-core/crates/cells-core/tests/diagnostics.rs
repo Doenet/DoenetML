@@ -1528,3 +1528,22 @@ fn content_from_an_input_that_x_can_override_is_an_info_and_y_is_0() {
         ]
     );
 }
+
+/// An index into a list past its fixed entries, where a sequence among
+/// them reads its length from an input, is an info at load; one within
+/// them, or into a list of fixed entries, is none (DIAGNOSTICS-2.9,
+/// #3798).
+#[test]
+fn an_index_past_a_lists_fixed_entries_beside_a_sequence_from_an_input_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="k" prefill="2"/><p><list name="s" type="number"><number>1</number><sequence length="$k"/><number>9</number></list></p><p><list name="m"><math>1</math><list><math>2</math><math>3</math></list></list></p><p>$s[2] $s[3] $m[3]</p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0054")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$s[3]"]);
+}
