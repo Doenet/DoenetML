@@ -813,7 +813,8 @@ written comes before what the points or the lines give, and places the second si
 the one they give (angle.partly-placed). `betweenLines` comes before `through`. What isn't used is
 ignored, with a warning at it (DIAGNOSTICS-2.8). A measure in `radians` or `degrees` comes before one that
 is the angle's content, which is ignored, with a warning at the angle, as a point's content is
-(point.attribute-order).
+(point.attribute-order). So it is for an extend: the measure its source is written with stays
+(REFERENCES-1.5), also beside three points or two lines of its own, which place its first side.
 
 ```yaml case
 name: a measure in radians or degrees is used before the content, with a warning at the angle
@@ -935,6 +936,43 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(0,1) (0,0) (-1,0)\""'
             - 'after the load: no warning at "through=\"(1,1) (5,5) (0,1)\""'
             - 'after the load: no warning at "betweenLines=\"$l1 $l2\""'
+```
+
+```yaml case
+name: three points or two lines on an extend of an angle written with a measure leave the measure, and place its first side, with a warning at what isn't used
+principle: REFERENCES-1.5
+doenetML: |
+    <graph>
+      <line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,0) (1,0)"/><angle name="a" radians="pi/3"/><angle name="b">pi/3</angle>
+      <angle name="p" extend="$a" through="(1,1) (0,0) (-1,1)"/><angle name="q" extend="$a" betweenLines="$l1 $l2"/><angle name="r" extend="$b" through="(1,0) (0,0) (-1,1)"/>
+    </graph>
+expect:
+    renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, q: { arc: [45, 105] }, r: { arc: [0, 60] } }
+    references: [{ ref: $p.radians, value: pi/3 }, { ref: $q.radians, value: pi/3 }]
+    diagnostics:
+        - { level: warning, marks: 'through="(1,1) (0,0) (-1,1)"' }
+        - { level: warning, marks: 'betweenLines="$l1 $l2"' }
+        - { level: warning, marks: 'through="(1,0) (0,0) (-1,1)"' }
+expectedFailures:
+    js:
+        ref: "#5544"
+        reason: "the points and the lines replace the measure, with no warning"
+        fails:
+            - 'renders p: arc'
+            - 'renders q: arc'
+            - 'renders r: arc'
+            - '$p.radians is'
+            - '$q.radians is'
+            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
+            - 'no warning at "betweenLines=\"$l1 $l2\""'
+            - 'no warning at "through=\"(1,0) (0,0) (-1,1)\""'
+    cells:
+        ref: "#5544"
+        reason: "no warning at what isn't used"
+        fails:
+            - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
+            - 'no warning at "betweenLines=\"$l1 $l2\""'
+            - 'no warning at "through=\"(1,0) (0,0) (-1,1)\""'
 ```
 
 ### angle.point-not-a-point: a point that isn't one, or isn't numbers, gives no measure
