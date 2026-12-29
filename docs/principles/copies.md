@@ -2258,6 +2258,11 @@ expectedFailures:
         reason: "one error box for the two errors, of the input that isn't made and of the choice in it"
         fails:
             - "after the load: shows"
+    cells:
+        ref: "#4943, #3075"
+        reason: "only the input is an error where the choice is an extend, with one box"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case

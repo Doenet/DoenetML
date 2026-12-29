@@ -1635,7 +1635,7 @@ expect:
               code: doenet-w0107,
           }
 expectedFailures:
-    js:
+    js: &pgFails
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

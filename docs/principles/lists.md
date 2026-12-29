@@ -9797,14 +9797,6 @@ expect:
         - { level: info, marks: '<list type="text" copy="$l">$rVector</list>', code: doenet-i0065 }
         - { level: info, marks: '<list type="text">$l $rVector</list>', code: doenet-i0065 }
 expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "an info at the list for an entry holding a comma is missing"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
-            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
-            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
     js:
         ref: "#3254, #4977"
         reason: "an angle written there is an error at the list, and a point or a vector is an empty entry with a warning"
@@ -9823,6 +9815,14 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<point>(3,4)</point>"'
             - 'after the load: unexpected warning doenet-w0107 at "<vector>(5,6)</vector>"'
             - 'after the load: unexpected warning doenet-w0107 at "$rVector"'
+    cells:
+        ref: "#4653"
+        reason: "an info at the list for an entry holding a comma is missing"
+        fails:
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\"><point>(3,4)</point> <vector>(5,6)</vector></list>"'
+            - 'after the load: no info at "<list type=\"text\">$l <point>(3,4)</point> <vector>(5,6)</vector></list>"'
+            - 'after the load: no info at "<list type=\"text\" copy=\"$l\">$rVector</list>"'
+            - 'after the load: no info at "<list type=\"text\">$l $rVector</list>"'
 ```
 
 ```yaml case

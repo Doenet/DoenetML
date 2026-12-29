@@ -370,11 +370,10 @@ expectedFailures:
         ref: "#5493"
         reason: "the change is refused, with an info at the button once it is clicked"
         fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$a\" newValue=\"(6,7)\"/>"'
-            - "after step 4 (reload): p shows"
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (click): p shows'
+            - 'after step 4 (reload): p shows'
 ```
 
 ```yaml case

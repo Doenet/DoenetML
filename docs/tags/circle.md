@@ -1275,6 +1275,15 @@ expectedFailures:
             - "after step 2 (typeMath): renders g3.e: radius"
             - "after step 2 (typeMath): $ri is"
             - "after step 2 (typeMath): $rn is"
+    cells:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
 ```
 
 ```yaml case
@@ -1391,6 +1400,15 @@ steps:
               - { ref: $rn, value: 5 }
 expectedFailures:
     js:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+    cells:
         ref: "#5486"
         reason: "a negative radius typed is 0"
         fails:
@@ -1550,18 +1568,17 @@ expectedFailures:
         ref: "#5486, #5180"
         reason: "a negative radius is 0, and no info at load where a reader could cause it"
         fails:
-            - 'no info at "radius=\"$dr\""'
-            - "after step 2 (typeMath): renders c: radius"
-            - "after step 2 (typeMath): renders g2.e: radius"
-            - "after step 2 (typeMath): renders g3.e: radius"
-            - "after step 2 (typeMath): $ri is"
-            - "after step 2 (typeMath): $rn is"
-            - "after step 2 (typeMath): $dr is"
-            - "after step 4 (typeMath): renders c: radius"
-            - "after step 4 (typeMath): renders g2.e: radius"
-            - "after step 4 (typeMath): renders g3.e: radius"
-            - "after step 4 (typeMath): $ri is"
-            - "after step 4 (typeMath): $rn is"
+            - 'after step 2 (typeMath): renders c: radius'
+            - 'after step 2 (typeMath): renders g2.e: radius'
+            - 'after step 2 (typeMath): renders g3.e: radius'
+            - 'after step 2 (typeMath): $ri is'
+            - 'after step 2 (typeMath): $rn is'
+            - 'after step 2 (typeMath): $dr is'
+            - 'after step 4 (typeMath): renders c: radius'
+            - 'after step 4 (typeMath): renders g2.e: radius'
+            - 'after step 4 (typeMath): renders g3.e: radius'
+            - 'after step 4 (typeMath): $ri is'
+            - 'after step 4 (typeMath): $rn is'
 ```
 
 ```yaml case
@@ -1732,6 +1749,21 @@ expectedFailures:
             - "after step 5 (typeMath): renders g3.e: radius"
             - "after step 5 (typeMath): $ri is"
             - "after step 5 (typeMath): $rn is"
+    cells:
+        ref: "#5486, #5180"
+        reason: "a negative radius is 0, and no info at load where a reader could cause it"
+        fails:
+            - 'after step 2 (typeMath): renders c: radius'
+            - 'after step 2 (typeMath): renders g2.e: radius'
+            - 'after step 2 (typeMath): renders g3.e: radius'
+            - 'after step 2 (typeMath): $ri is'
+            - 'after step 2 (typeMath): $rn is'
+            - 'after step 2 (typeMath): $dr is'
+            - 'after step 5 (typeMath): renders c: radius'
+            - 'after step 5 (typeMath): renders g2.e: radius'
+            - 'after step 5 (typeMath): renders g3.e: radius'
+            - 'after step 5 (typeMath): $ri is'
+            - 'after step 5 (typeMath): $rn is'
 ```
 
 ```yaml case
@@ -1981,6 +2013,19 @@ expectedFailures:
             - "after step 2 (typeMath): renders C: coords"
             - "after step 2 (typeMath): $ri is"
             - "after step 2 (typeMath): $rn is"
+    cells:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: center"
+            - "after step 2 (typeMath): renders g2.e: center"
+            - "after step 2 (typeMath): renders g3.e: center"
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): renders C: coords"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
 ```
 
 ```yaml case
@@ -2163,26 +2208,25 @@ expectedFailures:
         ref: "#5486, #5180"
         reason: "a negative radius is 0, and no info at load where a reader could cause it"
         fails:
-            - 'no info at "radius=\"$dr\""'
-            - "after step 2 (typeMath): renders c: center"
-            - "after step 2 (typeMath): renders c: radius"
-            - "after step 2 (typeMath): renders g2.e: center"
-            - "after step 2 (typeMath): renders g2.e: radius"
-            - "after step 2 (typeMath): renders g3.e: center"
-            - "after step 2 (typeMath): renders g3.e: radius"
-            - "after step 2 (typeMath): renders C: coords"
-            - "after step 2 (typeMath): $ri is"
-            - "after step 2 (typeMath): $rn is"
-            - "after step 2 (typeMath): $dr is"
-            - "after step 5 (typeMath): renders c: center"
-            - "after step 5 (typeMath): renders c: radius"
-            - "after step 5 (typeMath): renders g2.e: center"
-            - "after step 5 (typeMath): renders g2.e: radius"
-            - "after step 5 (typeMath): renders g3.e: center"
-            - "after step 5 (typeMath): renders g3.e: radius"
-            - "after step 5 (typeMath): renders C: coords"
-            - "after step 5 (typeMath): $ri is"
-            - "after step 5 (typeMath): $rn is"
+            - 'after step 2 (typeMath): renders c: center'
+            - 'after step 2 (typeMath): renders c: radius'
+            - 'after step 2 (typeMath): renders g2.e: center'
+            - 'after step 2 (typeMath): renders g2.e: radius'
+            - 'after step 2 (typeMath): renders g3.e: center'
+            - 'after step 2 (typeMath): renders g3.e: radius'
+            - 'after step 2 (typeMath): renders C: coords'
+            - 'after step 2 (typeMath): $ri is'
+            - 'after step 2 (typeMath): $rn is'
+            - 'after step 2 (typeMath): $dr is'
+            - 'after step 5 (typeMath): renders c: center'
+            - 'after step 5 (typeMath): renders c: radius'
+            - 'after step 5 (typeMath): renders g2.e: center'
+            - 'after step 5 (typeMath): renders g2.e: radius'
+            - 'after step 5 (typeMath): renders g3.e: center'
+            - 'after step 5 (typeMath): renders g3.e: radius'
+            - 'after step 5 (typeMath): renders C: coords'
+            - 'after step 5 (typeMath): $ri is'
+            - 'after step 5 (typeMath): $rn is'
 ```
 
 ```yaml case
@@ -2939,6 +2983,11 @@ expectedFailures:
         reason: "no info at load where a reader could make the radius negative"
         fails:
             - 'no info at "radius=\"$pX\""'
+    cells:
+        ref: "#5486"
+        reason: "no info at load where a reader could make the radius negative"
+        fails:
+            - 'no info at "radius=\"$pX\""'
 ```
 
 ```yaml case
@@ -3061,6 +3110,11 @@ steps:
               - { ref: $rn, value: 1 }
 expectedFailures:
     js:
+        ref: "#5486"
+        reason: "no info at load where a reader could make the radius negative"
+        fails:
+            - 'no info at "radius=\"$pX\""'
+    cells:
         ref: "#5486"
         reason: "no info at load where a reader could make the radius negative"
         fails:

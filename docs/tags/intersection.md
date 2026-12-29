@@ -497,9 +497,8 @@ expectedFailures:
         ref: "#5460, #5180"
         reason: "a repeat isn't taken, with a warning, and no info at load where a reader could cause it"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'no info at "<intersection name=\"i\">$r</intersection>"'
-            - 'no info at "length=\"$n\""'
             - 'unexpected warning cells-limit-reached at "<intersection name=\"i\">$r</intersection>"'
 ```
 
