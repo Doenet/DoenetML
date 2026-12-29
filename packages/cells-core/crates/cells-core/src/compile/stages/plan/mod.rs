@@ -449,7 +449,8 @@ impl<'a> Planning<'a> {
             .map(|((ft, from), maps)| {
                 let owner = self.rd.ref_children(ft)[from.index()].owner;
                 let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
-                (ft, owner, remap::Remap::new(*self.rd, maps, false))
+                let root_part = self.clones.root_parts.contains(&(t, id));
+                (ft, owner, remap::Remap::new(*self.rd, maps, root_part))
             });
         let (pt, owner) = origin.as_ref().map_or((t, owner), |(ft, o, _)| (*ft, *o));
         let scope = match owner {

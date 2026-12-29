@@ -2279,7 +2279,9 @@ impl Outlining<'_> {
                 // cloned from another template, which is read through the
                 // copy's path.
                 Child::Macro(id)
-                    if self.outlined(t).elems[root.index()].copy.unlinked() || ft != t =>
+                    if self.outlined(t).elems[root.index()].copy.unlinked()
+                        || ft != t
+                        || self.names_referent_part(ft, id, copied[0].0) =>
                 {
                     let RefChild {
                         node,
@@ -2302,12 +2304,36 @@ impl Outlining<'_> {
                     if !through.is_empty() {
                         (self.work.clones.ref_children_through).insert((t, nid), through);
                     }
+                    if !self.outlined(t).elems[root.index()].copy.unlinked()
+                        && ft == t
+                        && self.names_referent_part(ft, id, copied[0].0)
+                    {
+                        self.work.clones.root_parts.insert((t, nid));
+                    }
                     out.push(Child::Macro(nid));
                 }
                 other => out.push(other),
             }
         }
         Ok(out)
+    }
+
+    /// Whether `$ref` child `id` of template `t` reads a part of `r`, the
+    /// referent of the extend being cloned, by its name (`$s.title` in
+    /// section `s`): in the extend, it sees the extend's (REFERENCES-1.8,
+    /// #3163).
+    fn names_referent_part(&self, t: TemplateId, id: RefChildId, r: ElemId) -> bool {
+        // A clone of one that does, in an extend of the extend.
+        if self.work.clones.root_parts.contains(&(t, id)) {
+            return true;
+        }
+        let d = self.dast;
+        let name = self.outlined(t).elems[r.index()].name;
+        let node = self.outlined(t).ref_children[id.index()].node;
+        match d.macro_path(node) {
+            [first, _, ..] => name != StrId::NONE && d.strings.get(*first) == d.strings.get(name),
+            _ => false,
+        }
     }
 
     /// The extends in template `t` through which element `at` holds a `$ref`

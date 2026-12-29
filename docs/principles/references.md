@@ -7626,8 +7626,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
-        reason: "the extend's $s.title is the source's"
+        ref: "#5281"
+        reason: "the case leaves the section titles out of shows, which a titled section's heading is in (REFERENCES-1.8; tags/section.md)"
         fails:
             - "after the load: shows"
 ```
