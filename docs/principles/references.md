@@ -5057,13 +5057,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "Sodium|Sodium|1" }, { name: q, shows: "⟦e0065⟧|⟦e0065⟧" }]
     diagnostics: [{ level: error, marks: <number extend="$i"/> }, { level: error, marks: <boolean extend="$i"/> }]
-expectedFailures:
-    cells:
-        ref: "#4512"
-        reason: "a reference to an ion in a text is a blank, not its name"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$i"'
 ```
 
 ```yaml case

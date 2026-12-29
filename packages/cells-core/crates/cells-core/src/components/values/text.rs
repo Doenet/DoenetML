@@ -328,6 +328,17 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     if ty.default_prop().is_some() && !ctx.names_components_in_order(p) {
         return None;
     }
+    // One that stands in as a text it shows (an ion's name) is that text
+    // (REFERENCES-2.2, #4512).
+    if !ctx.names_components_in_order(p)
+        && let Some(crate::components::types::StandsIn::Shows {
+            prop,
+            ty: ComponentType::Text,
+        }) = ty.typing().and_then(|t| t.stands_in)
+        && let Ok(q) = ctx.with_prop(p, prop)
+    {
+        return Some(Source::reference(q));
+    }
     let shown = ctx.ref_shown(p);
     let message = format!(
         "{shown} is a <{}>, which has no value a <text> can show. To show one of its properties, name it, as {shown}.prop",
