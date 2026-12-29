@@ -8,6 +8,7 @@
 
 use super::Outlining;
 use crate::compile::*;
+use crate::order::InOrder as _;
 
 /// The type a list of type `ty` written as a whole has: a list of texts or
 /// booleans holds what is written, a text (#4107), any other a math value.
@@ -135,7 +136,7 @@ impl Outlining<'_> {
             .filter(|&(_, x)| settled.contains(x))
             .map(|(&y, &x)| (y, x))
             .collect();
-        linked.sort_unstable_by_key(|&((t, e), _)| (t.index(), e.index()));
+        linked.order_by_key(|&((t, e), _)| (t.index(), e.index()));
         for ((t, e), (xt, x)) in linked {
             let over = self.outlined(xt).elems[x.index()].component_type;
             if self.outlined(t).elems[e.index()].component_type != over {
