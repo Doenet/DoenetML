@@ -207,11 +207,11 @@ expectedFailures:
 name: a function made from a piecewise function
 doenetML: |
     <graph><function name="f"><piecewiseFunction domain="(-5,8]"><function domain="(-1,1]">x^2</function><function domain="(-4,4]">1-x^2/4</function><function>cos(pi x)</function></piecewiseFunction></function></graph>
-    <p name="p">$$f(0.5) $$f(2) $$f(6)|$f.maxima|$f.minima|$f.globalMinimum|$f.globalSupremum</p>
+    <p name="p">$$f(0.5) $$f(2) $$f(6)|$f.maxima|$f.minima|$f.globalMinimum|$f.globalSupremum[2]</p>
     <p name="q"><m>$f</m></p>
 expect:
     showsOf:
-        - { name: p, shows: "0.25 0 1|( -4, 1 ), ( 1, 1 ), ( 6, 1 ), ( 8, 1 )|( 0, 0 ), ( 4, -3 ), ( 5, -1 ), ( 7, -1 )|( 4, -3 )|( -1, 1 )" }
+        - { name: p, shows: "0.25 0 1|( -4, 1 ), ( 1, 1 ), ( 6, 1 ), ( 8, 1 )|( 0, 0 ), ( 4, -3 ), ( 5, -1 ), ( 7, -1 )|( 4, -3 )|1" }
         - { name: q, shows: "\\begin{cases} x^{2} & \\text{if } -1 < x \\le 1\\\\ 1 - \\frac{x^{2}}{4} & \\text{if } -4 < x \\le -1 \\text{ or }1 < x \\le 4\\\\ \\cos(\\pi x) & \\text{otherwise} \\end{cases}" }
     renders:
         f: { extent: [-5, 8], passesThrough: [[2, 0], [9, null]] }
@@ -230,7 +230,7 @@ doenetML: |
     <graph><function name="g">$f</function></graph>
 expect:
     shows: "[graph: curve]"
-    renders: { g: { passesThrough: [[1, null]] } }
+    renders: { g: { extent: [null, null], passesThrough: [[1, null]] } }
 ```
 
 ## What it shows
@@ -335,19 +335,24 @@ expect: { showsOf: [{ name: p, shows: "-2, -1, 1, 2|( 0, 1 )|( 0, 0 )||( -2, 1 )
 ```yaml case
 name: single numbers and gaps, and the global extrema
 doenetML: |
-    <setup>
+    <graph>
       <piecewiseFunction name="f"><function domain="[1,1]">x</function><function domain="[2,2]">x^2/10</function><function domain="(1,3)">x^3/100</function></piecewiseFunction>
       <piecewiseFunction name="g" domain="(-5,5)"><function domain="(-1,0.1)">3</function><function domain="(3,4)">1/x-1</function><function domain="(4,5)">1/x-1</function><function domain="(-6,Infinity)">-2-(x+4)^2</function></piecewiseFunction>
       <piecewiseFunction name="h" domain="(-10,10]" variables="u"><function domain="(0,Infinity)" variables="q">q</function><function domain="(-Infinity,0)" variables="y">2-y</function></piecewiseFunction>
-    </setup>
+    </graph>
+    <p name="v">$$f(1) $$f(1.5) $$f(2) $$f(2.5)|$$g(-4) $$g(-1) $$g(0) $$g(0.1) $$g(3) $$g(3.5) $$g(4) $$g(4.5)</p>
     <p name="p">$f.maxima|$f.minima|$f.globalMaximum|$f.globalInfimum</p>
-    <p name="q">$g.maxima|$g.minima|$g.globalMinimum|$g.globalMaximum[2]|$g.globalSupremum</p>
+    <p name="q">$g.maxima|$g.minima|$g.globalMinimum|$g.globalMaximum[2]|$g.globalSupremum[2]</p>
     <p name="r">$h.globalInfimum|$h.globalSupremum</p>
 expect:
     showsOf:
+        - { name: v, shows: "1 0.0338 0.4 0.156|-2 -11 3 -18.81 -51 -0.714 -66 -0.778" }
         - { name: p, shows: "( 2, 0.4 )||( 1, 1 )|( 1, 0.01 )" }
-        - { name: q, shows: "( -4, -2 )|( -1, -11 ), ( 3, -51 ), ( 4, -66 )|( 4, -66 )|3|( -1, 3 )" }
+        - { name: q, shows: "( -4, -2 )|( -1, -11 ), ( 3, -51 ), ( 4, -66 )|( 4, -66 )|3|3" }
         - { name: r, shows: "( 0, 0 )|( -10, 12 )" }
+    renders:
+        f: { extent: [1, 3], passesThrough: [[0, null], [2.5, 0.156], [4, null]] }
+        g: { extent: [-5, 5], passesThrough: [[-5.5, null], [-4, -2], [5.5, null]] }
 ```
 
 ```yaml case
