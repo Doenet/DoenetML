@@ -2942,7 +2942,7 @@ name: a change to xs, whole by an action or an entry through a list made from it
 principle: [INTERACTION-1.2, INTERACTION-1.6]
 doenetML: |
     <graph><vector name="v" displacement="(1,2)"/><vector name="w" head="(5,7)" tail="(1,2)"/><point name="P" x="$w.xs[1]" y="$w.xs[2]"/></graph>
-    <updateValue name="u" target="$v.xs" newValue="(3,4)"/><updateValue name="u2" target="$v.xs" newValue="3"/><setup><list name="l" extend="$v.xs"/></setup><mathInput name="mi" bindValueTo="$l[2]"/>
+    <updateValue name="u" target="$v.xs" newValue="3 4"/><updateValue name="u2" target="$v.xs" newValue="3"/><setup><list name="l" extend="$v.xs"/></setup><mathInput name="mi" bindValueTo="$l[2]"/>
     <p name="p">$v.xs|$v.displacement|$w.xs|$w.tail|$w.head</p>
 expect: { showsOf: [{ name: p, shows: "1, 2|(1, 2)|4, 5|(1, 2)|(5, 7)" }], diagnostics: [{ level: error, marks: '<updateValue name="u2" target="$v.xs" newValue="3"/>' }] }
 steps:
@@ -2952,17 +2952,37 @@ steps:
     - { do: drag, name: P, to: [6, 1], expect: { showsOf: [{ name: p, shows: "3, 9|(3, 9)|6, 1|(1, 2)|(7, 3)" }] } }
 expectedFailures:
     js:
-        ref: "#4120"
-        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        ref: "#5419, #4120"
+        reason: "a list is refused; an <updateValue> that would change a dimension is no error at load: the click is refused"
         fails:
             - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 4 (drag): unexpected warning doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'after step 3 (typeMath): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'after step 4 (drag): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (drag): p shows"
     cells:
-        ref: "#4120"
-        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        ref: "#5419, #4120"
+        reason: "a list is refused; an <updateValue> that would change a dimension is no error at load: the click is refused"
         fails:
             - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 4 (drag): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'after step 4 (drag): unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - "after step 3 (typeMath): p shows"
+            - "after step 4 (drag): p shows"
 ```
 
 ## Its value

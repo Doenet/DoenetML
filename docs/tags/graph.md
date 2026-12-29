@@ -1273,6 +1273,10 @@ the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGN
 value that can change, it is an info at the attribute, at load, and no grid is drawn while the value
 can't be used (DIAGNOSTICS-2.9).
 
+PreFigure (`renderer="prefigure"`) leaves out a grid whose spacing is too fine for the graph's
+bounds. That is a warning at the attribute, or an info there, at load, when a value a reader can
+change decides it (DIAGNOSTICS-2.2).
+
 A graph has no property `grid`: `$g.grid` is an error (PROPERTIES-2.1's exception). The two kinds
 of grid are different things: a named grid (`medium`, `dense`) rescales with the graph as it is
 zoomed, while a numeric grid has fixed units, so one property can't describe both (as decided on
@@ -1512,6 +1516,39 @@ expectedFailures:
         fails:
             - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
             - 'no info at "grid=\"$t\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a grid PreFigure leaves out for being too fine is a warning at it, or an info at load when a value a reader can change decides it
+doenetML: |
+    <graph renderer="prefigure" grid="0.000001 1"/><graph renderer="prefigure" grid="1 2"/>
+    <mathInput name="a" prefill="0.000001"/><graph renderer="prefigure" grid="$a 1"/>
+    <mathInput name="b" prefill="1"/><graph renderer="prefigure" grid="1 $b"/>
+expect:
+    diagnostics:
+        - { level: warning, marks: 'grid="0.000001 1"' }
+        - { level: info, marks: 'grid="$a 1"' }
+        - { level: info, marks: 'grid="1 $b"' }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: {} }
+    - { do: typeMath, name: b, value: "0.000001", expect: {} }
+expectedFailures:
+    js:
+        ref: "#5409, #3949"
+        reason: "the warning and the info are at the graph, not at grid, and the info comes and goes with the value"
+        fails:
+            - 'no warning at "grid=\"0.000001 1\""'
+            - 'no info at "grid=\"$a 1\""'
+            - 'no info at "grid=\"1 $b\""'
+            - 'unexpected warning doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"0.000001 1\"/>"'
+            - 'after the load: unexpected info doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"$a 1\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0118 at "<graph renderer=\"prefigure\" grid=\"1 $b\"/>"'
+    cells:
+        ref: "#5409"
+        reason: "no warning"
+        fails:
+            - 'no warning at "grid=\"0.000001 1\""'
 ```
 
 ## Size

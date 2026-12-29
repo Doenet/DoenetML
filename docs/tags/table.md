@@ -133,7 +133,7 @@ expectedFailures:
 the table's name and a colon, "Table 2: Results" (`table.number`), or alone with
 `suppressTableNameInTitle` (`table.suppress-name`). `$t.title` is the title's text, and follows it
 as it changes. A table with no title draws its name alone, "Table 2", and its `title` is blank. Of
-two titles, the last is used (REFERENCES-1.7).
+two titles, the last is used, with an info at the first (REFERENCES-1.7).
 
 ```yaml case
 name: the title property is the title's text, and follows it

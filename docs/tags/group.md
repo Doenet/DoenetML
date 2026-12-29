@@ -11,9 +11,8 @@ below, with the cases under that principle.
   a `<math>`, a `<number>`, an `<integer>`, a `<text>` or a `<boolean>` reads them as part of its
   content (PLACEMENT-1.1, REFERENCES-1.3). A group has no box, no line and
   no value but its content (PLACEMENT-1.2).
-- **`rendered`.** `rendered="false"` withholds a group's children while it holds; they come back
-  as they were, with what the reader entered in them, and an extend of the group, which takes the
-  source's `rendered`, is withheld with it (PLACEMENT-1.2, REFERENCES-1.5).
+- **No `rendered`.** `rendered` on a group is an attribute it doesn't have, an error at it: write the
+  content in a `<conditionalContent>`, or write `hide` on the group (PLACEMENT-1.2, DIAGNOSTICS-2.8).
 - **Commas.** A group is never a list: its items are shown without commas, unless
   `displayWithCommas` (written `asList` before) is written on it; a repeat, a sequence or a
   collection inside it still shows its own items with commas (LISTS-1.1).

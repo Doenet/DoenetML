@@ -892,6 +892,30 @@ expect: { shows: "true|false|true|true|false|true false|true|true" }
 ```
 
 ```yaml case
+principle: [REFERENCES-1.5, COPIES-1.1]
+name: an unordered list compares in any order through an extend and a copy, and follows an unordered read from an input
+doenetML: |
+    <booleanInput name="u"/>
+    <setup><list name="l" type="number" unordered="$u">1 2</list><list name="le" extend="$l"/><list name="lc" copy="$l"/><list name="m" type="number" unordered>1 2</list><list name="me" extend="$m"/><list name="mw" extend="$m" unordered="$u"/><list name="mc" copy="$m" unordered="$u"/><list name="mwe" extend="$mw"/><list name="r">2 1</list></setup>
+    <p name="p"><boolean>$l = $r</boolean> <boolean>$le = $r</boolean> <boolean>$lc = $r</boolean></p><p name="q"><boolean>$m = $r</boolean> <boolean>$me = $r</boolean></p>
+    <p name="w"><boolean>$mw = $r</boolean> <boolean>$mc = $r</boolean> <boolean>$mwe = $r</boolean></p>
+expect: { showsOf: [{ name: p, shows: "false false false" }, { name: q, shows: "true true" }, { name: w, shows: "false false false" }] }
+steps:
+    - { do: setBoolean, name: u, value: true, expect: { showsOf: [{ name: p, shows: "true true true" }, { name: q, shows: "true true" }, { name: w, shows: "true true true" }] } }
+    - { do: setBoolean, name: u, value: false, expect: { showsOf: [{ name: p, shows: "false false false" }, { name: q, shows: "true true" }, { name: w, shows: "false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#5413"
+        reason: "an extend or a copy of an unordered list is compared in order"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): q shows"
+            - "after step 1 (setBoolean): w shows"
+            - "after step 2 (setBoolean): q shows"
+```
+
+```yaml case
 principle: LISTS-2.3
 name: lists of intervals and of numbers, unordered as an input says, in an extend and a copy too
 doenetML: |

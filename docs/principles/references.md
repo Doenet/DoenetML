@@ -825,22 +825,18 @@ steps:
 **Related.** REFERENCES-1.2, REFERENCES-1.11, LISTS-2.4, LISTS-2.5, LISTS-2.11, LISTS-2.9,
 LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 
-**Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error), #4514 (the cells
-core: a property of the one component a wrapper holds is unknown). Known violations: #2727 (a
-`<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the linked input for `$g`
-where it should read its value; a wrapper of one isn't typed at load as its input's value; a wrapper
-of several is read, not a mismatch, in an attribute that takes one value, and also as an item of a
-list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`, #4190); what
-a wrapper holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a
-linked input), #3015 (the cells core: a bare reference to a group is an error, and an extend of one
-in a math or a number is nothing, in a text or a boolean an error), #3163 (the cells core: a list
-holding a group of several, read where a value is read, and a wrapper of one input in a list or a
-sort, are an error for another reason, at the tag that reads it), #5338 (both cores:
-a label holding a reference to a group of one input shows the input), #5342 (the cells core: a number
-made from a group of one text or text input is a wrong number), #5350 (the cells core: a group holding
-a conditional gives no value in a text, one with a `<setup>` gives none or shows the setup's content too,
-and an extend of a group of one input is the input in a list), #5377 (the JavaScript core: a text
-reading a group of several leaves out an input in it).
+**Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known violations:
+#2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the linked input
+for `$g` where it should read its value; a wrapper of one isn't typed at load as its input's value;
+a wrapper of several is read, not a mismatch, in an attribute that takes one value, and also as an
+item of a list that is read for its value (`<math>($l)</math>`, `<point xs="$l"/>`; in a `<sum>`,
+#4190); what a wrapper holds is counted as the document runs; a wrapper of one input in a `<sort>`
+is sorted as a linked input), #5338 (both cores: a label holding a reference to a group of one input
+shows the input), #5342 (the cells core: a number made from a group of one text or text input is a
+wrong number), #5350 (the cells core: a group holding a conditional gives no value in a text, one
+with a `<setup>` gives none or shows the setup's content too, and an extend of a group of one input
+is the input in a list), #5377 (the JavaScript core: a text reading a group of several leaves out an
+input in it).
 
 **Cases.**
 
@@ -2650,9 +2646,8 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Related.** REFERENCES-2.5, REFERENCES-1.9, COPIES-1.9, INHERITANCE-1.9, INHERITANCE-2.4.
 
-**Status.** Known violations: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
-extend of a repeat can't write it), #3369 (the cells core: a drag of one end of a vector not
-written with both ends keeps the displacement, not the other end).
+**Status.** Known violation: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
+extend of a repeat can't write it).
 
 **Cases.**
 
@@ -3153,9 +3148,25 @@ Children inside the extend of a value or an object: REFERENCES-1.9. On a copy: C
 **Related.** REFERENCES-1.7, REFERENCES-1.9, REFERENCES-1.10, COPIES-1.10, PLACEMENT-1.2.
 
 **Status.** Known violations: #2594 (a `<function>`'s formula written as a reference to a `<group>`
-isn't recognized as its formula).
+isn't recognized as its formula), #5033 (the cells core: in an extend of a container, a copy written
+in a repeat or a conditional shows the child written in it twice).
 
 **Cases.**
+
+```yaml case
+name: an extend of a container shows a copy in a repeat or a conditional in it, with the child written in the copy, once
+principle: REFERENCES-1.9
+doenetML: |
+    <section name="s"><p name="a">x</p><repeatForSequence to="1"><p copy="$a">y</p></repeatForSequence><conditionalContent condition="true"><p copy="$a">z</p></conditionalContent></section>
+    <section name="e" extend="$s"/><group name="g"><p name="b">x</p><repeat for="1"><p copyWithState="$b">y</p></repeat></group><group extend="$g"/>
+expect: { shows: "x xy xz x xy xz x xy x xy" }
+expectedFailures:
+    cells:
+        ref: "#5033"
+        reason: "the child written in the copy shows twice in the extend"
+        fails:
+            - "after the load: shows"
+```
 
 ```yaml case
 name: children inside a paragraph's extend come after the source's, and are reached through its name
@@ -3362,15 +3373,17 @@ steps:
 
 **Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>` (a `<table>`'s
 and a `<document>`'s `<title>` included), a `<figure>` one `<caption>`, an `<award>` one `<when>`.
-When more than one is written, the last is used. A `<matrix>` uses its last `<math>` too, and warns
-that the others are unused. Children written inside an `extend` come after the source's
-(REFERENCES-1.6), so one written there replaces the source's: the same rule an author meets writing
-two directly, not an exception. A `<legend>` takes one `<label>` per item, and is not such a child.
+A `<matrix>` given by a `<math>` uses one, and a `<graph>` one `<xLabel>` and one `<yLabel>`. When
+more than one is written, the last is used, and there is an info at each one that isn't: writing
+another is a standard way to replace the one before it, so it isn't the warning DIAGNOSTICS-2.1 gives
+what is ignored. Children written inside an `extend` come after the source's (REFERENCES-1.6), so one
+written there replaces the source's, and one written in a `copy` does too (COPIES-1.10, COPIES-1.11):
+neither gives an info. A `<legend>` takes one `<label>` per item, and is not such a child.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<point name="P"><label>A</label><label>B</label>(1,2)</point><p>$P.label</p>` | shows `(1, 2) B` |
+| `<point name="P"><label>A</label><label>B</label>(1,2)</point><p>$P.label</p>` | shows `(1, 2) B`, with an info at `<label>A</label>` |
 | `<graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"><label>B</label></point></graph><p>$P.label $Q.label</p>` | shows `[graph] A B` |
 | `<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>` | shows `B B`: the closed hint shows its title |
 | `<graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>` | shows `[graph] B` |
@@ -3379,19 +3392,31 @@ two directly, not an exception. A `<legend>` takes one `<label>` per item, and i
 | `<table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>` | shows `B 1 B` |
 | `<table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>` | shows `Old 1 New 1 Old New` |
 | `<figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>` | shows `x Figure 1: B B` |
-| `<matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>` | shows the matrix `[[5, 6], [7, 8]]`, with a warning at the `<matrix>` (today `w0194`) |
+| `<matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>` | shows the matrix `[[5, 6], [7, 8]]`, with an info at the first `<math>` (today a warning at the `<matrix>`, `w0194`) |
 
 **Related.** REFERENCES-1.6, COPIES-1.10, COPIES-1.11.
 
 **Status.** Known violations: #2580 (an `<award>` uses its first `<when>`), #3245 (a `<table>`,
-`<figure>` and `<document>` take their first `<title>`/`<caption>`).
+`<figure>` and `<document>` take their first `<title>`/`<caption>`), #5443, #5444 (neither core
+gives the info at one that isn't used; two `<math>`s in a `<matrix>` give a warning at it).
 
 **Cases.**
 
 ```yaml case
 name: of two labels, the last is used
 doenetML: <point name="P"><label>A</label><label>B</label>(1,2)</point><p>$P.label</p>
-expect: { shows: "(1, 2) B" }
+expect: { shows: "(1, 2) B", diagnostics: [{ level: info, marks: "<label>A</label>" }] }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<label>A</label>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<label>A</label>"'
 ```
 
 ```yaml case
@@ -3403,13 +3428,35 @@ expect: { shows: "[graph] A B" }
 ```yaml case
 name: of two titles, the last is used
 doenetML: <hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>
-expect: { shows: B B }
+expect: { shows: B B, diagnostics: [{ level: info, marks: "<title>A</title>" }] }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<title>A</title>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<title>A</title>"'
 ```
 
 ```yaml case
 name: of two short descriptions, the last is used
 doenetML: <graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>
-expect: { shows: "[graph] B" }
+expect: { shows: "[graph] B", diagnostics: [{ level: info, marks: "<shortDescription>A</shortDescription>" }] }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>A</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>A</shortDescription>"'
 ```
 
 ```yaml case
@@ -3421,7 +3468,7 @@ expect: { shows: Old x New x Old New }
 ```yaml case
 name: of two whens in an award, the last is used
 doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>
-expect: {}
+expect: { diagnostics: [{ level: info, marks: "<when>$mi = x</when>" }] }
 steps:
     - do: typeMath
       name: mi
@@ -3431,19 +3478,21 @@ steps:
       name: a
       expect:
           shows: "[answer] 1"
-          diagnostics: []
+          diagnostics: [{ level: info, marks: "<when>$mi = x</when>" }]
 expectedFailures:
     js:
-        ref: "#2580"
-        reason: "the first <when> is used, with a stray w0203 at each"
+        ref: "#2580, #5443"
+        reason: "the first <when> is used, with a stray w0203 at each, and no info"
         fails:
-            - 'after the load: unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
+            - 'no info at "<when>$mi = x</when>"'
+            - 'unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
+            - 'unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
-            - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'no info at "<when>$mi = x</when>"'
 ```
 
 ```yaml case
@@ -3451,16 +3500,23 @@ name: of two titles in a table, the last is used
 doenetML: <table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>
 expect:
     shows: B 1 B
+    diagnostics: [{ level: info, marks: "<title>A</title>" }]
     renders:
         t: { heading: "Table 1: B", title: B }
 expectedFailures:
     js:
-        ref: "#3245"
-        reason: "draws A in its heading, then the second title B, before its tabular; `$t.title` is A"
+        ref: "#3245, #5443"
+        reason: "draws A in its heading, then the second title B, before its tabular; `$t.title` is A; no info"
         fails:
             - "after the load: shows"
-            - "after the load: renders t: heading is"
-            - "after the load: renders t: title is"
+            - "after the load: renders t: heading"
+            - "after the load: renders t: title"
+            - 'after the load: no info at "<title>A</title>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<title>A</title>"'
 ```
 
 ```yaml case
@@ -3484,24 +3540,62 @@ expectedFailures:
 ```yaml case
 name: of two captions in a figure, the last is used
 doenetML: <figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>
-expect: { shows: "x Figure 1: B B" }
+expect: { shows: "x Figure 1: B B", diagnostics: [{ level: info, marks: "<caption>A</caption>" }] }
 expectedFailures:
     js:
-        ref: "#3245"
-        reason: "draws B, but `$f.caption` is A"
+        ref: "#3245, #5443"
+        reason: "draws B, but `$f.caption` is A; no info"
         fails:
             - "after the load: shows"
+            - 'after the load: no info at "<caption>A</caption>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<caption>A</caption>"'
 ```
 
 ```yaml case
-name: of two maths in a matrix, the last is used, with a warning
+name: of two maths in a matrix, the last is used, with an info at the other
 doenetML: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
 expect:
     shows: \begin{bmatrix} 5 & 6 \ 7 & 8 \end{bmatrix}
     diagnostics:
-        - level: warning
-          code: doenet-w0194
-          marks: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
+        - level: info
+          marks: <math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math>
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "a warning at the matrix"
+        fails:
+            - 'after the load: no info at "<math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math>"'
+            - 'after the load: unexpected warning doenet-w0194 at "<matrix name=\"M\"><math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math><math format=\"latex\">\\begin{bmatrix}5 & 6\\\\7 & 8\\end{bmatrix}</math></matrix>"'
+    cells:
+        ref: "#5444"
+        reason: "a warning at the matrix"
+        fails:
+            - 'after the load: no info at "<math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math>"'
+            - 'after the load: unexpected warning doenet-w0194 at "<matrix name=\"M\"><math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math><math format=\"latex\">\\begin{bmatrix}5 & 6\\\\7 & 8\\end{bmatrix}</math></matrix>"'
+```
+
+```yaml case
+name: a title, a label or a short description written in an extend or a copy replaces the source's with no info, and of two written there the first has one
+doenetML: |
+    <section name="s"><title>A</title><p>x</p></section><section name="e" extend="$s"><title>B</title></section><section name="c" copy="$s"><title>C</title></section><section name="f" copy="$s"><title>D</title><title>E</title></section>
+    <graph name="g"><shortDescription>A</shortDescription><point name="P"><label>A</label>(1,2)</point></graph><graph extend="$g" name="ge"><shortDescription>B</shortDescription></graph><graph copy="$g" name="gc"><shortDescription>C</shortDescription><point name="Q" extend="$P"><label>B</label></point></graph>
+    <p name="p">$s.title $e.title $c.title $f.title $g.shortDescription $ge.shortDescription $gc.shortDescription $gc.Q.label</p>
+expect: { showsOf: [{ name: p, shows: "A B C E A B C B" }], diagnostics: [{ level: info, marks: "<title>D</title>" }] }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<title>D</title>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<title>D</title>"'
 ```
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
@@ -3541,7 +3635,9 @@ makes, why an extend can't change it, and what to write instead.
   `<sortIndices>`, `<collect>`, `<sequence>`, `<conditionalContent>`, `<intersection>`,
   `<substitute>`, `<split>`, `<lorem>`, `<idx>`, `<pretzel>`): an attribute that decides the content
   (`for`, `numToSelect`, `condition`, `from`, …) and children written inside are errors; its extend
-  is made only from a reference that always names the same written tag of its kind (COPIES-2.4).
+  is made only from a reference that always names the same written tag of its kind (COPIES-2.4). A
+  `sortByProp` on a `<sort>`'s extend is this one error, at the extend, also when it is written with
+  a reference, which the tag doesn't take (`sortByProp="$t"`, TYPES-2.5).
 - **A `<module>`:** an attribute it declares in `<moduleAttributes>` is an error (PLACEMENT-1.3).
 - **A `<choiceInput>`:** choices written inside, and `shuffleOrder`, are errors.
 - **An `<answer>`:** an attribute that decides what it records or how it grades (`type`, `weight`,
@@ -3586,14 +3682,14 @@ thing again: that is a `copy`.
 PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
 **Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
-makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
-on a `<list>`'s extend is no error), #2701 (the JavaScript core: rows written inside a
-`<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its source's), #4132 (the
-JavaScript core: an extended solution or collapsible section shares its source's `open`), #4133 (the
-cells core: an extended hint or solution shares it), #4517 (the cells core refuses an extend of a
-`<matrixInput>`), #4518 (and takes text inside the extend of a slider), #4827 (the JavaScript core
-takes a slider's and a choice input's starting value written on an extend; neither core warns),
-#2825 (the JavaScript core: no error box in a case that isn't shown).
+makes its content, through a copy or an index into what a case shows), #3075 (the cells core:
+`type="math"` on the extend of a `<list>` of numbers is no error), #2701 (the JavaScript core: rows
+written inside a `<spreadsheet>`'s extend are error `e0057`, and a copy's rows replace its
+source's), #4132 (the JavaScript core: an extended solution or collapsible section shares its
+source's `open`), #5425 (the JavaScript core: a `sortByProp` written with a reference on a
+`<sort>`'s extend has its error at the attribute), #4827 (the JavaScript core takes a slider's and a
+choice input's starting value written on an extend, and gives no warning at one on any input), #2825
+(the JavaScript core: no error box in a case that isn't shown).
 
 **Cases.**
 
@@ -4344,6 +4440,24 @@ expect:
         - { level: error, marks: '<sortIndices extend="$si" sortByComponent="1"/>', quotes: [sortByComponent, "$si"], code: doenet-e0056 }
         - { level: error, marks: '<sortIndices extend="$si" sortVectorsBy="magnitude"/>', quotes: [sortVectorsBy, "$si"], code: doenet-e0056 }
         - { level: error, marks: '<sortIndices extend="$si" type="text"/>', quotes: [type, "$si"], code: doenet-e0056 }
+```
+
+```yaml case
+name: a sortByProp written with a reference on the extend of a sort is one error, at the extend
+principle: TYPES-2.5
+doenetML: |
+    <setup><text name="t">y</text></setup><p>[<sort name="s" sortByProp="x"><point>(2,1)</point><point>(1,2)</point></sort>|<sort extend="$s" sortByProp="$t"/>]</p><p>after</p>
+expect:
+    shows: "[(1, 2), (2, 1)|⟦⟧] after"
+    diagnostics:
+        - { level: error, marks: '<sort extend="$s" sortByProp="$t"/>', quotes: [sortByProp, "$s"] }
+expectedFailures:
+    js:
+        ref: "#5425"
+        reason: "the error is at the attribute"
+        fails:
+            - 'after the load: no error at "<sort extend=\"$s\" sortByProp=\"$t\"/>" quoting ["sortByProp","$s"]'
+            - 'after the load: unexpected error doenet-e0090 at "sortByProp=\"$t\""'
 ```
 
 ```yaml case
@@ -5507,18 +5621,13 @@ TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
 **Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
 value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
-judged), #4480 (the cells core refuses a point or a vector from a math input), #4494 (and an
-integer), #4511 (the cells core refuses a math from a function, and a math or a text from an `<m>`),
-#4520 (and refuses a number copied from a text), #4522 (the JavaScript core makes a number from a
-list of one entry), #4425 (the cells core: a `<text>` made from an entry of a `<sort>` or of a
-tally's categories shows a tag name), #4457 (the cells core refuses a tag made from a
-`<conditionalContent>` with no `<else>`), #4654 (the cells core refuses an atom or an ion in a
-`<math>`, and a `<math>` made from one), #5108 (the JavaScript core makes a polygon from a
-rectangle, a triangle or a regular polygon with no vertices, and a warning), #5109 (the cells core
-refuses a polygon made from a rectangle or a triangle), #2825 (the JavaScript core: no error box in
-a case that isn't shown), #5187 (both cores: a line in a text or a label is a blank with a warning,
-not its equation), #5252 (the JavaScript core: a module made from a math holding an error is no
-error).
+judged), #4480 (the cells core refuses a point or a vector from a math input), #4522 (the JavaScript
+core makes a number from a list of one entry), #4457 (the cells core refuses a tag made from a
+`<conditionalContent>` with no `<else>`), #5108 (the JavaScript core makes a polygon from a
+rectangle, a triangle or a regular polygon with no vertices, and a warning), #2825 (the JavaScript
+core: no error box in a case that isn't shown), #5187 (both cores: a line in a text or a label is a
+blank with a warning, not its equation), #5252 (the JavaScript core: a module made from a math
+holding an error is no error).
 
 **Cases.**
 

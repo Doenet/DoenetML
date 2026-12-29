@@ -252,9 +252,12 @@ expectedFailures:
 
 **Statement.** A `<curve>` holding a pair of formulas, `(t^2,t^3)`, two `<function>`s, or one
 function whose value is a pair is the curve of the points whose first coordinate is the first's
-value and second the second's, for one value of the variable after another. A pair written in the
-curve is in `x`, or in the variable `variable` names; a `<function>` written in it has its own
-`variables`, or the curve's `variable` (curve.function). The curve follows the values in it.
+value and second the second's, for one value of the variable after another. References to functions
+are read as the functions written there: `<curve>$f $g</curve>` is parametrized by `f` and `g`, and
+their product is the curve of one function, `<curve><function>$f $g</function></curve>`. A pair
+written in the curve is in `x`, or in the variable `variable` names; a `<function>` written in it
+has its own `variables`, or the curve's `variable` (curve.function). The curve follows the values in
+it.
 
 ```yaml case
 name: a pair, two functions and a function giving a pair, in one variable or another
@@ -289,6 +292,28 @@ expectedFailures:
         reason: "drawn nowhere"
         fails:
             - "after the load: renders f: passesThrough"
+            - "after the load: renders c: passesThrough"
+```
+
+```yaml case
+name: two references to functions are two functions, not their product, which is a function of the two
+doenetML: |
+    <setup><function name="f">x^2-3</function><function name="g">x+1</function></setup>
+    <graph><curve name="c">$f $g</curve><curve name="p"><function>$f $g</function></curve></graph>
+expect:
+    renders:
+        c: { passesThrough: [[-3, 1], [-2, 2], [1, 3], [-2, 0]] }
+        p: { passesThrough: [[0, -3], [1, -4], [2, 3]] }
+expectedFailures:
+    js:
+        ref: "#5417"
+        reason: "the product is drawn"
+        fails:
+            - "after the load: renders c: passesThrough"
+    cells:
+        ref: "#5417"
+        reason: "the product is drawn"
+        fails:
             - "after the load: renders c: passesThrough"
 ```
 
@@ -1129,10 +1154,11 @@ expectedFailures:
 with `extrapolateBackward` before its first, as far as the edge of its graph. It leaves the end
 point in the direction the curve has there: along a line where the curve doesn't bend there, or
 where its direction there is level or upright, else along a parabola that opens up or down, or to a
-side. Past an end whose control vector is (0,0), as every point's is with `splineTension="0"`, it
-goes on along a line, the one its last segment there is on. `$c.extrapolateForwardMode` and
-`$c.extrapolateBackwardMode` say which: `line`, `parabolaVertical` or `parabolaHorizontal`, and
-nothing where the curve isn't extrapolated.
+side. `$c.extrapolateForwardMode` and `$c.extrapolateBackwardMode` say which: `line`,
+`parabolaVertical` or `parabolaHorizontal`, and each is nothing where its attribute isn't set. A curve
+has no direction at an end whose control vector is (0,0), as every point's is with
+`splineTension="0"`, so it isn't extended past that end, whether its last segment is straight or
+bends; its mode there is still `line`.
 
 ```yaml case
 name: a curve stops at its ends, or goes on past either
@@ -1223,31 +1249,20 @@ expect:
 ```
 
 ```yaml case
-name: past an end whose control vector is (0,0) a curve goes on along its last segment's line
+name: past an end whose control vector is (0,0) a curve isn't extended, whether its last segment is straight or bends, and its mode is line
 doenetML: |
     <graph>
       <curve name="a" through="(-3,-4) (0,0) (3,1)" splineTension="0" extrapolateForward extrapolateBackward/>
       <curve name="b" through="(-3,0) (3,2)" extrapolateForward><bezierControls>(0,0) (0,0)</bezierControls></curve>
+      <curve name="c" through="(-3,-2) (3,-1)" extrapolateForward><bezierControls>(1,-3) (0,0)</bezierControls></curve>
     </graph>
-    <p name="p">$a.extrapolateBackwardMode $a.extrapolateForwardMode $b.extrapolateForwardMode</p>
+    <p name="p">$a.extrapolateBackwardMode $a.extrapolateForwardMode $b.extrapolateForwardMode $c.extrapolateForwardMode</p>
 expect:
     renders:
-        a: { passesThrough: [[-3, -4], [0, 0], [3, 1], [6, 2], [9, 3], [-6, -8]] }
-        b: { passesThrough: [[-3, 0], [3, 2], [6, 3], [9, 4]] }
-    showsOf: [{ name: p, shows: "line line line" }]
-expectedFailures:
-    js:
-        ref: "#5303"
-        reason: "nothing is drawn past the end"
-        fails:
-            - "after the load: renders a: passesThrough"
-            - "after the load: renders b: passesThrough"
-    cells:
-        ref: "#5303"
-        reason: "nothing is drawn past the end"
-        fails:
-            - "after the load: renders a: passesThrough"
-            - "after the load: renders b: passesThrough"
+        a: { passesThrough: [[-3, -4], [0, 0], [3, 1], [3.5, null], [6, null], [-3.5, null], [-6, null]] }
+        b: { passesThrough: [[-3, 0], [3, 2], [3.5, null], [6, null]] }
+        c: { passesThrough: [[-3, -2], [3, -1], [3.5, null], [6, null]] }
+    showsOf: [{ name: p, shows: "line line line line" }]
 ```
 
 ### curve.drag-point: a reader drags a curve by its points, and what each is written with moves
@@ -2060,8 +2075,8 @@ steps:
               - { name: q, shows: "(3, 1), (-3, -1), (9, -9), (-3, 1), (-4, 3), (4, -3)" }
 expectedFailures:
     cells:
-        ref: "#5260, #5264"
-        reason: "each pair of brackets is read as a vector, and the controls dragged are lost by a reload"
+        ref: "#5260"
+        reason: "each pair of brackets is read as a vector"
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
@@ -2352,8 +2367,6 @@ expectedFailures:
   #2080, #2081 and #2082.
 - **What is drawn and what a point is held to while `parMin` is past `parMax`, or either isn't a
   number**: not stated.
-- **The line a curve is extrapolated along past an end whose control vector is (0,0), where its last
-  segment isn't straight** (its other point's control is given, and points elsewhere): not stated.
 - **The critical points of a curve with a control vector that is (0,0)**: not stated. Both cores
   list each such point among its `xCriticalPoints` and its `yCriticalPoints`, but where it is the
   last point and the curve is extrapolated past it, the JavaScript core lists a point that isn't a
