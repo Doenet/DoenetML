@@ -72,7 +72,7 @@ expect:
 name: a negative radius is read as not written, with an error at it, or a warning at one from a fixed value
 principle: DIAGNOSTICS-2.8
 doenetML: |
-    <setup><number name="r">-2</number></setup>
+    <setup><number name="r" fixed>-2</number></setup>
     <graph><circle name="c" radius="-2"/><circle name="d" center="(1,2)" radius="$r"/><circle name="e" through="(2,-3)" radius="-pi"/></graph>
 expect:
     renders:
@@ -1233,13 +1233,13 @@ steps:
       value: "-4"
       expect:
           renders:
-              c: { center: [2, 3], radius: 0 }
-              g2.e: { center: [2, 3], radius: 0 }
-              g3.e: { center: [2, 3], radius: 0 }
+              c: { center: [2, 3], radius: 1 }
+              g2.e: { center: [2, 3], radius: 1 }
+              g3.e: { center: [2, 3], radius: 1 }
               C: { coords: [2, 3] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
     - do: typeMath
       name: ri
       value: "5"
@@ -1288,6 +1288,25 @@ steps:
           references:
               - { ref: $ri, value: 5 }
               - { ref: $rn, value: 5 }
+expectedFailures:
+    js:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+    cells:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
 ```
 
 ```yaml case
@@ -1329,14 +1348,14 @@ steps:
       value: "-4"
       expect:
           renders:
-              c: { center: [2, 3], radius: 0 }
-              g2.e: { center: [2, 3], radius: 0 }
-              g3.e: { center: [2, 3], radius: 0 }
+              c: { center: [2, 3], radius: 1 }
+              g2.e: { center: [2, 3], radius: 1 }
+              g3.e: { center: [2, 3], radius: 1 }
               C: { coords: [2, 3] }
               O: { coords: [2, 3] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
     - do: typeMath
       name: ri
       value: "5"
@@ -1402,6 +1421,25 @@ steps:
           references:
               - { ref: $ri, value: 5 }
               - { ref: $rn, value: 5 }
+expectedFailures:
+    js:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+    cells:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
 ```
 
 ```yaml case
@@ -1611,15 +1649,15 @@ steps:
       value: "-4"
       expect:
           renders:
-              c: { center: [2, 3], radius: 0 }
-              g2.e: { center: [2, 3], radius: 0 }
-              g3.e: { center: [2, 3], radius: 0 }
+              c: { center: [2, 3], radius: 3 }
+              g2.e: { center: [2, 3], radius: 3 }
+              g3.e: { center: [2, 3], radius: 3 }
               C: { coords: [2, 3] }
               O: { coords: [2, 3] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
-              - { ref: $dr, value: 0 }
+              - { ref: $ri, value: 3 }
+              - { ref: $rn, value: 3 }
+              - { ref: $dr, value: 3 }
     - do: typeMath
       name: ri
       value: "5"
@@ -1653,14 +1691,14 @@ steps:
       value: "-3"
       expect:
           renders:
-              c: { center: [11, -14], radius: 0 }
-              g2.e: { center: [11, -14], radius: 0 }
-              g3.e: { center: [11, -14], radius: 0 }
+              c: { center: [11, -14], radius: 1 }
+              g2.e: { center: [11, -14], radius: 1 }
+              g3.e: { center: [11, -14], radius: 1 }
               C: { coords: [11, -14] }
               O: { coords: [11, -14] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
               - { ref: $dr, value: -3 }
     - do: typeMath
       name: dr
@@ -1720,15 +1758,37 @@ steps:
               - { ref: $dr, value: 7 }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#5486, #3949"
+        reason: "a negative radius is 0, and no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$dr\""'
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+            - "after step 2 (typeMath): $dr is"
+            - "after step 5 (typeMath): renders c: radius"
+            - "after step 5 (typeMath): renders g2.e: radius"
+            - "after step 5 (typeMath): renders g3.e: radius"
+            - "after step 5 (typeMath): $ri is"
+            - "after step 5 (typeMath): $rn is"
     cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+        ref: "#5486, #5180"
+        reason: "a negative radius is 0, and no info at load where a reader could cause it"
         fails:
             - 'no info at "radius=\"$dr\""'
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+            - "after step 2 (typeMath): $dr is"
+            - "after step 5 (typeMath): renders c: radius"
+            - "after step 5 (typeMath): renders g2.e: radius"
+            - "after step 5 (typeMath): renders g3.e: radius"
+            - "after step 5 (typeMath): $ri is"
+            - "after step 5 (typeMath): $rn is"
 ```
 
 ```yaml case
@@ -1891,14 +1951,14 @@ steps:
       value: "-4"
       expect:
           renders:
-              c: { center: [2, 4], radius: 0 }
-              g2.e: { center: [2, 4], radius: 0 }
-              g3.e: { center: [2, 4], radius: 0 }
+              c: { center: [2, 3], radius: 1 }
+              g2.e: { center: [2, 3], radius: 1 }
+              g3.e: { center: [2, 3], radius: 1 }
               T: { coords: [2, 4] }
-              C: { coords: [2, 4] }
+              C: { coords: [2, 3] }
           references:
-              - { ref: $ri, value: 0 }
-              - { ref: $rn, value: 0 }
+              - { ref: $ri, value: 1 }
+              - { ref: $rn, value: 1 }
     - do: typeMath
       name: ri
       value: "5"
@@ -1964,6 +2024,33 @@ steps:
           references:
               - { ref: $ri, value: 5 }
               - { ref: $rn, value: 5 }
+expectedFailures:
+    js:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: center"
+            - "after step 2 (typeMath): renders g2.e: center"
+            - "after step 2 (typeMath): renders g3.e: center"
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): renders C: coords"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
+    cells:
+        ref: "#5486"
+        reason: "a negative radius typed is 0"
+        fails:
+            - "after step 2 (typeMath): renders c: center"
+            - "after step 2 (typeMath): renders g2.e: center"
+            - "after step 2 (typeMath): renders g3.e: center"
+            - "after step 2 (typeMath): renders c: radius"
+            - "after step 2 (typeMath): renders g2.e: radius"
+            - "after step 2 (typeMath): renders g3.e: radius"
+            - "after step 2 (typeMath): renders C: coords"
+            - "after step 2 (typeMath): $ri is"
+            - "after step 2 (typeMath): $rn is"
 ```
 
 ```yaml case
@@ -2859,6 +2946,8 @@ expect:
         C: { coords: [0, 0] }
     references:
         - { ref: $rn, value: 3 }
+    diagnostics:
+        - { level: info, marks: 'radius="$pX"' }
 steps:
     - do: drag
       name: O
@@ -2914,6 +3003,17 @@ steps:
               C: { coords: [-3, 2] }
           references:
               - { ref: $rn, value: 1 }
+expectedFailures:
+    js:
+        ref: "#5486"
+        reason: "no info at load where a reader could make the radius negative"
+        fails:
+            - 'no info at "radius=\"$pX\""'
+    cells:
+        ref: "#5486"
+        reason: "no info at load where a reader could make the radius negative"
+        fails:
+            - 'no info at "radius=\"$pX\""'
 ```
 
 ```yaml case
@@ -2936,6 +3036,8 @@ expect:
         C: { coords: [0, 0] }
     references:
         - { ref: $rn, value: 3 }
+    diagnostics:
+        - { level: info, marks: 'radius="$pX"' }
 steps:
     - do: drag
       name: O
@@ -3032,6 +3134,17 @@ steps:
               C: { coords: [-3, 1] }
           references:
               - { ref: $rn, value: 1 }
+expectedFailures:
+    js:
+        ref: "#5486"
+        reason: "no info at load where a reader could make the radius negative"
+        fails:
+            - 'no info at "radius=\"$pX\""'
+    cells:
+        ref: "#5486"
+        reason: "no info at load where a reader could make the radius negative"
+        fails:
+            - 'no info at "radius=\"$pX\""'
 ```
 
 ```yaml case

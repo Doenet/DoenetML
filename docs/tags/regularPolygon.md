@@ -168,7 +168,7 @@ not written while the value is negative (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
 name: a negative measure is read as not written, with an error at it, or a warning at one from a fixed value
 principle: DIAGNOSTICS-2.8
 doenetML: |
-    <setup><number name="r">-3</number></setup>
+    <setup><number name="r" fixed>-3</number></setup>
     <graph>
       <regularPolygon name="a" numSides="4" circumRadius="-2"/><regularPolygon name="b" numSides="4" radius="-2.5"/><regularPolygon name="c" numSides="4" inRadius="-4"/>
       <regularPolygon name="d" numSides="4" apothem="-5"/><regularPolygon name="e" numSides="4" sideLength="-6"/><regularPolygon name="f" numSides="4" perimeter="-7"/>
@@ -196,7 +196,7 @@ expect:
 expectedFailures:
     js:
         ref: "#5485"
-        reason: "the polygon is turned half a turn, with no diagnostic"
+        reason: "the polygon is turned half a turn, or not drawn for a negative area, with no diagnostic"
         fails:
             - "after the load: renders a: vertices"
             - "after the load: renders b: vertices"
@@ -216,7 +216,7 @@ expectedFailures:
             - 'after the load: no warning at "circumRadius=\"$r\""'
     cells:
         ref: "#5485"
-        reason: "the polygon is turned half a turn, with no diagnostic"
+        reason: "the polygon is turned half a turn, or not drawn for a negative area, with no diagnostic"
         fails:
             - "after the load: renders a: vertices"
             - "after the load: renders b: vertices"
@@ -421,7 +421,8 @@ expectedFailures:
 
 **Statement.** A vertex or a center is a point: one written as a number is an error at its attribute, as
 a polygon's vertex is (polygon.vertex-not-a-point). A vertex, a center or a measure that isn't numbers
-(`vertices="(a,b)"`) has no diagnostic. A regular polygon placed or sized by one isn't drawn, and a
+(`vertices="(a,b)"`) has no diagnostic; a vertex written with a blank coordinate (`(,1)`) has a warning
+at `vertices` (polygon.vertex-not-a-point). A regular polygon placed or sized by one isn't drawn, and a
 measure worked out from it is a blank (VALUES-1.2). Whether the center of one placed by symbols keeps
 their math, as a circle's does (circle.point-not-a-point), and whether a measure that doesn't come from
 the symbols is given, isn't stated. A regular polygon is drawn in a plane: a vertex or a center written

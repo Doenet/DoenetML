@@ -204,15 +204,21 @@ doenetML: |
     <graph><triangle name="t" vertices="(,1)"/><rectangle name="r" vertices="(,1) (2,3)"/><regularPolygon name="g" vertices="(,1)"/></graph>
 expect:
     shows: "[graph: triangle, rectangle, regularPolygon]"
+    renders:
+        t: { vertices: [[null, 1], [1, 0], [0, 0]] }
+        r: { vertices: [[null, 1], [2, 1], [2, 3], [null, 3]] }
+        g: { vertices: [[null, null], [null, null], [null, null]] }
     diagnostics:
         - { level: warning, marks: 'vertices="(,1)"' }
         - { level: warning, marks: 'vertices="(,1) (2,3)"' }
         - { level: warning, marks: 'vertices="(,1)"' }
 expectedFailures:
     js:
-        ref: "#5482"
-        reason: "no warning at a point written with a blank coordinate"
+        ref: "#5482, #4408"
+        reason: "no warning at a point written with a blank coordinate, and a vertex with one is sent with both coordinates null"
         fails:
+            - "after the load: renders t: vertices"
+            - "after the load: renders r: vertices"
             - 'after the load: no warning at "vertices=\"(,1)\""'
             - 'after the load: no warning at "vertices=\"(,1) (2,3)\""'
     cells:
