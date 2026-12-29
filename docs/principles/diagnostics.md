@@ -2584,7 +2584,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a warning, or an info, and a blank, where the DoenetML proves it never gives anything"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$a[2]"'
@@ -2625,7 +2625,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a warning, or an info, and a blank, where the DoenetML proves it never gives anything"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$b[2]"'
@@ -2675,7 +2675,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a warning, or an info, and a blank, where the DoenetML proves it never gives anything"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$a[2]"'
@@ -2721,7 +2721,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a warning, or an info, and a blank, where the DoenetML proves it never gives anything"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$d[2]"'
@@ -2764,7 +2764,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a warning, or an info, and a blank, where the DoenetML proves it never gives anything"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$f[2]"'
@@ -2854,7 +2854,7 @@ expect:
 expectedFailures:
     js:
         ref: "#2674"
-        reason: "a warning, or an info, and a blank, where the DoenetML proves it never gives anything"
+        reason: "a warning, and a blank, where the DoenetML proves it never gives anything"
         fails:
             - 'after the load: no error at "$m[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$m[2]"'
@@ -4085,7 +4085,8 @@ in a point, a function in error evaluated, an index that isn't math after a name
 reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
 cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
 unknown tag inside a list's item stands among the items, or in place of the whole list), #5380 (the cells
-core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an item in error).
+core: no error box after an `<indexOf>`, a `<sum>` or a `<matrix>` holding an input, nor after a
+`<matrix>` holding any item in error).
 
 **Cases.**
 

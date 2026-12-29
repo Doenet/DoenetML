@@ -18,12 +18,13 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here; tags written on a `describe` aren't read.
 
-Both files ask one question of many documents: can a reader change what this reference reads? Where
-one can, a selection's parameter that reads it is an error (CHOICES-2.1), and a condition it causes is
-an info rather than a warning or an error (DIAGNOSTICS-2.2). Each is one test in a loop over a table of
-documents, so a row here stands for every document of its table. The second file's tests check the
-level by a condition of `<binCounts>`, `<circle>`, `<chart>` or `<functionIterates>`; the cases check it
-by an index into a math that is one number, which is an error where the DoenetML fixes the math and
+Both files ask mostly one question of many documents: can a reader change what this reference reads?
+Where one can, a selection's parameter that reads it is an error (CHOICES-2.1), and a condition it
+causes is an info rather than a warning or an error (DIAGNOSTICS-2.2). Five of the tests, on lines 548,
+988 and 1106 of the first file and 36 and 1121 of the second, are loops over a table of documents, so
+the row of each stands for every document of its table. Most of the second file's tests check the level
+by a condition of `<binCounts>`, `<circle>`, `<chart>` or `<functionIterates>`; most of the cases check
+it by an index into a math that is one number, which is an error where the DoenetML fixes the math and
 an info where a reader can change it.
 
 ## [`selectionParameters.test.ts`](../../../packages/doenetml-worker-javascript/src/test/diagnostics/selectionParameters.test.ts)

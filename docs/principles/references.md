@@ -838,8 +838,9 @@ holding a group of several, read where a value is read, and a wrapper of one inp
 sort, are an error for another reason, at the tag that reads it), #5338 (both cores:
 a label holding a reference to a group of one input shows the input), #5342 (the cells core: a number
 made from a group of one text or text input is a wrong number), #5350 (the cells core: a group holding
-an input or a conditional gives no value in a text, or the input in a list), #5377 (the JavaScript
-core: a text reading a group of several leaves out an input in it).
+a conditional gives no value in a text, one with a `<setup>` gives none or shows the setup's content too,
+and an extend of a group of one input is the input in a list), #5377 (the JavaScript core: a text
+reading a group of several leaves out an input in it).
 
 **Cases.**
 
@@ -1488,7 +1489,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5340, #5093"
-        reason: "another error, at the whole tag, for a boolean, a when, a point, a collect and a matrix whose row a repeat makes"
+        reason: "no error for a text, and another one, at the whole tag, for a boolean, a when, a point, a collect and a matrix whose row a repeat makes"
         fails:
             - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<textInput/>"'
@@ -1567,7 +1568,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5340, #5386"
-        reason: "the error names the choice input, not the choice, there is none for a slider in an answer's choice, nor in one an extend adds, and a copy of an answer is an internal error"
+        reason: "the error names the choice input, not the choice, there is none for a slider in an answer's choice, nor in a choice added to an extend or to a copy of one, and a copy of an answer is an internal error"
         fails:
             - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<textInput/>"'
@@ -1738,7 +1739,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5340"
-        reason: "another error, or a warning, at the wrapper or at the whole tag"
+        reason: "another error, or a warning, at the wrapper or at the whole tag, or none for an option in a math"
         fails:
             - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<textInput/>"'
@@ -1773,7 +1774,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#5340"
-        reason: "the error in a matrix input doesn't name it, and one in a group or a paragraph is another error, or a warning"
+        reason: "there is no error in a matrix input, and one in a group or a paragraph is another error, or a warning"
         fails:
             - 'no error at "<mathInput/>"'
             - 'no error at "<slider/>"'

@@ -293,7 +293,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#5344, #5094"
-        reason: "the value in another case is read where it comes first, with the error at the other one, and a copy written twice is an error at the whole tag"
+        reason: "the value in another case is read where it comes first, the error is at the one that is read and names the other, and a copy written twice is an error at the whole tag"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "xmin=\"-3\""'
