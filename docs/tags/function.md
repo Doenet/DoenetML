@@ -2351,13 +2351,6 @@ steps:
 - **A numerical function (`symbolic="false"`), or one interpolated through points, at a number
   outside its domain**: not stated, `NaN` on both cores (#5199).
 - **An evaluation with no argument, `$$f()`**: not stated (open: needs a decision).
-- **Where the error of `$$s` in `copy` or `extend` is marked** (`s` not a function being
-  evaluated): it is an error (NAMES-1.3), but whether it is marked at the tag or at the attribute
-  is not stated (open: needs a decision). In
-  `<math name="s">x+1</math><p><math copy="$$s"/></p><p><math extend="$$s"/></p>` the JavaScript
-  core reads each as `$s`, with no diagnostic; the cells core gives an error at the tag for the
-  `copy` and at the attribute for the `extend`. `$$s` written in content is an error at the
-  reference (NAMES-1.3).
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.
 - **`domain` written on a function made from another that has one** (`<function

@@ -108,7 +108,10 @@ iterations follow the sequence's values: when there are more values, iterations 
 end; when there are fewer, the last are withheld (REPEATS-1.3); when the values change otherwise,
 each iteration shows its new value. While the sequence has no values, because its count is 0 or a
 parameter is invalid for what it reads now (`sequence.invalid`, an info at the attribute), the
-repeat shows nothing, and it shows its iterations again once there are values.
+repeat shows nothing, and it shows its iterations again once there are
+values. A value the reader wrote into the sequence (`fixed="false"`, as by an input bound to the
+`valueName`) is kept, as an entry of a `<sequence>` is, until the sequence's values change, and doesn't come
+back when they change back (sequence.written-entry).
 
 ```yaml case
 name: the iterations follow a length read from an input
@@ -261,6 +264,31 @@ expectedFailures:
             - 'no info at "from=\"$from\""'
             - 'no info at "step=\"$step\""'
             - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: a value the reader wrote doesn't come back when the sequence changes and changes back
+principle: sequence.written-entry
+doenetML: |
+    <mathInput name="s" prefill="1"/><p><repeatForSequence name="q" from="$s" length="2" valueName="v" fixed="false"><mathInput name="mi">$v</mathInput></repeatForSequence></p>
+expect: { showsOf: [{ name: "q[1].mi", shows: "[1]" }], diagnostics: [{ level: info, marks: 'from="$s"' }] }
+steps:
+    - { do: typeMath, name: "q[1].mi", value: "9", expect: { showsOf: [{ name: "q[1].mi", shows: "[9]" }] } }
+    - { do: typeMath, name: s, value: "5", expect: { showsOf: [{ name: "q[1].mi", shows: "[5]" }] } }
+    - { do: typeMath, name: s, value: "1", expect: { showsOf: [{ name: "q[1].mi", shows: "[1]" }] } }
+expectedFailures:
+    js:
+        ref: "#5239, #3949"
+        reason: "the value written comes back, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$s\""'
+            - "after step 3 (typeMath): q[1].mi shows"
+    cells:
+        ref: "#5239, #3798"
+        reason: "the value written comes back, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$s\""'
+            - "after step 3 (typeMath): q[1].mi shows"
 ```
 
 ## Hiding

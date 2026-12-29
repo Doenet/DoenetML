@@ -194,12 +194,12 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    - a tag you write makes that tag: `<math extend="$x"/>` is always a math. If x can be
      something that isn't a math (cases of different types, several components), it is an error.
      Wrap it instead, `<math>$cc</math>`, or index it, `$x[1]`.
-   - something that isn't there right now shows as a blank, `＿`, written bare or as a tag: an
-     index past the end, `$ans.submittedResponse` before a submission. A reference that can never
-     name anything, such as a typo, is an error (DIAGNOSTICS-2.7). Only what is empty shows nothing: an
-     empty list, a repeat with no iterations, an empty `<group>` or case, a `<conditionalContent>`
-     with no case shown (VALUES-1.2). A blank never equals anything, so it never earns
-     credit. (VALUES-1.2, VALUES-1.3)
+   - something that isn't there right now shows as a blank, `＿`, written bare or as a tag: an index
+     past the end, `$ans.submittedResponse` before a submission. A reference that can never name
+     anything, such as a typo, is an error (DIAGNOSTICS-2.7). What holds nothing acts as if nothing
+     were written there: an empty list, a repeat with no iterations, an empty `<group>` or case, a
+     `<conditionalContent>` with no case shown (VALUES-1.7). A blank never equals anything, so it
+     never earns credit. (VALUES-1.2, VALUES-1.3)
 
    (REFERENCES-1.1, REFERENCES-1.5 to REFERENCES-2.2)
 
@@ -233,7 +233,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
    (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
-   written where the other is wanted, it is a blank with a warning. (VALUES-1.4)
+   written where the other is wanted, it is a blank with a warning, and an error in an attribute
+   (`hide="1"`). (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions;
@@ -306,11 +307,11 @@ tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKI
 
 **Accessibility**
 
-18. A graph, an image, a video, a chart, an input, a `<matching>` or a `<cardSort>` with no short
-    description and no label, and not `decorative`, gets an accessibility diagnostic of level 1: a
-    reader using a screen reader would meet it with no name. It is decided at load, from what is
-    written: one hidden for now is reported too, a label that is a reference blank at load counts
-    as none, and what the reader does adds or removes none. (DIAGNOSTICS-1.3)
+18. A graph, an image, a video, a chart, an input, a `<matching>`, a `<cardSort>` or a `<parsons>`
+    with no short description and no label, and not `decorative`, gets an accessibility diagnostic of
+    level 1: a reader using a screen reader would meet it with no name. It is decided at load, from
+    what is written: one hidden for now is reported too, a label that is a reference blank at load
+    counts as none, and what the reader does adds or removes none. (DIAGNOSTICS-1.3)
 
 ## Cases
 

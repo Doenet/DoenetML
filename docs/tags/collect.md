@@ -223,7 +223,9 @@ expectedFailures:
 **Statement.** An entry of a collect shows its source as it is now: a point dragged, a value
 typed, a value that its definition changes. When a component of its `componentType` appears in its
 source or goes away (a repeat's count changes, a collect inside it gathers more), the collect
-gathers it or drops it, keeping document order.
+gathers it or drops it, keeping document order. So does an index into a list there, `$l[$i]`: the
+collect gathers nothing for it while `i` is out of range, and the entry once `i` reaches one of the
+type collected.
 
 ```yaml case
 name: entries follow their sources as they are dragged
@@ -468,6 +470,29 @@ expectedFailures:
             - 'no info at "to=\"$n\""'
 ```
 
+```yaml case
+name: a collect over an index into a list by an input gathers nothing while the index is out of range, and the entry once it reaches one of the type collected
+doenetML: |
+    <setup><list name="l"><math>1</math><math>2</math></list></setup><mathInput name="i" prefill="3"/>
+    <section name="s">$l[$i]</section>
+    <p name="p"><collect name="c" from="$s" componentType="math"/></p><p name="q">$c.numItems</p>
+expect: { showsOf: [{ name: p, shows: "" }, { name: q, shows: "0" }], diagnostics: [{ level: info, marks: "$l[$i]" }] }
+steps:
+    - { do: typeMath, name: i, value: "2", expect: { showsOf: [{ name: p, shows: "2" }, { name: q, shows: "1" }] } }
+    - { do: typeMath, name: i, value: "3", expect: { showsOf: [{ name: p, shows: "" }, { name: q, shows: "0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "$l[$i]"'
+    cells:
+        ref: "#5039"
+        reason: "a collect leaves out a reference to a list's entry"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 1 (typeMath): q shows"
+```
 
 ### collect.list-entries: a list among what a collect gathers gives each of its entries
 
@@ -570,7 +595,7 @@ expect:
 
 **Statement.** With `maxNumber`, a collect gathers at most that many components, the first in
 document order; with no `maxNumber`, there is no limit. A `maxNumber` larger than what there is
-gathers them all, and a `maxNumber` of 0 gathers none (written as `0`, a warning:
+gathers them all, and one a value makes 0 gathers none (written as `0`, it is an error:
 `collect.gathers-nothing`). `maxNumber` may come from a value that can
 change, such as an input: the collect follows it, and follows the count of what it gathers from,
 keeping the first that many.
@@ -876,31 +901,39 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
 ```
 
-### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning
+### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning, and a `maxNumber` of 0 an error
 
 **Statement.** A collect that, by the DoenetML alone, can gather nothing does nothing, so it is a
-warning (DIAGNOSTICS-2.1), and it shows nothing: a `maxNumber` written as `0`, a warning at the
-attribute; or a source whose content, as written, holds no component of the `componentType` and
-nothing that could make one (no repeat, selection, conditional, reference, copy or collect inside
-it), a warning at the collect (DIAGNOSTICS-2.4). Where what it gathers depends on values, as when
-a repeat inside the source makes its iterations from an input, nothing is said, also while it
-gathers nothing.
+warning at the collect (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4), and it shows nothing: a source whose
+content, as written, holds no component of the `componentType` and nothing that could make one (no
+repeat, selection, conditional, reference, copy or collect inside it). A `maxNumber` written as `0`
+is a value it can't use: an error at the attribute, read as not written (DIAGNOSTICS-2.8). Where
+what it gathers depends on values, as when a repeat inside the source makes its iterations from an
+input, nothing is said, also while it gathers nothing.
 
 ```yaml case
-name: a maxNumber written as 0 is a warning at it
+name: a maxNumber written as 0 is an error at it, read as not written
 doenetML: |
     <graph name="g"><point>(1,2)</point></graph>
     <p>|<collect from="$g" componentType="point" maxNumber="0"/>|</p>
 expect:
-    shows: "[graph: point] ||"
+    shows: "[graph: point] |(1,2)⟦⟧|"
     diagnostics:
-        - { level: warning, marks: maxNumber="0" }
+        - { level: error, marks: 'maxNumber="0"' }
 expectedFailures:
     js:
-        ref: "#3887"
-        reason: "no warning for a collect that can gather nothing"
+        ref: "#5234"
+        reason: "the collect gathers nothing, with no diagnostic"
         fails:
-            - 'after the load: no warning at "maxNumber=\"0\""'
+            - "after the load: shows"
+            - 'after the load: no error at "maxNumber=\"0\""'
+    cells:
+        ref: "#5234"
+        reason: "the collect gathers nothing, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "maxNumber=\"0\""'
+            - 'after the load: unexpected warning cells-collect-gathers-nothing at "maxNumber=\"0\""'
 ```
 
 ```yaml case

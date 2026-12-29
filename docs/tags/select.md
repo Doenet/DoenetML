@@ -187,10 +187,10 @@ expect: { shows: "«a», «b», «c» true" }
 ### select.num-to-select: `numToSelect` may read another selection, and an index past the picks is decided by its range
 
 **Statement.** `numToSelect` may read another selection (CHOICES-2.1): the select makes as many
-picks as that selection drew. An index past the picks is decided by the range the load
-proves for `numToSelect`, as CHOICES-2.5 does for parameters: an index past every count the range
-allows is an error at load, at the reference; one within the range but past this variant's count
-is a blank with an info, which depends on the draw and so is checked by no case.
+picks as that selection drew. An index past the picks is decided by the range the load proves for
+`numToSelect`, as CHOICES-2.5 does for parameters: an index past every count the range allows is an
+error at load, at the reference; one within the range but past this variant's count is a blank, with
+an info in every variant (DIAGNOSTICS-1.1).
 
 ```yaml case
 principle: CHOICES-2.10
@@ -263,6 +263,28 @@ expect:
     shows: "[5] ⟦⟧"
     diagnostics:
         - { level: error, marks: 'numToSelect="$k"' }
+```
+
+```yaml case
+name: an index past the picks of some variants has an info in every variant
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <variantControl numVariants="2" uniqueVariants="false"/>
+    <selectFromSequence name="n" from="1" to="2"/><p><select name="s" numToSelect="$n" withReplacement><option><math>x</math></option></select></p><p name="p">$s[2]</p>
+expect: { diagnostics: [{ level: info, marks: "$s[2]" }] }
+steps:
+    - { do: load, variant: 2, expect: { diagnostics: [{ level: info, marks: "$s[2]" }] } }
+expectedFailures:
+    js:
+        ref: "#3906"
+        reason: "no info at an index past a variant's count"
+        fails:
+            - 'after the load: no info at "$s[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$s[2]"'
 ```
 
 ### select.pick-paths: a pick, and what is in it, is reached by a path through the select

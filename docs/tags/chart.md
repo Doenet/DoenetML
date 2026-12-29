@@ -16,7 +16,7 @@ What the principles and other specs state holds of a chart:
 - a chart draws in a style's colors, style 1 unless one is written (INHERITANCE-1.5);
 - a chart counts a series exactly when the series would be drawn if the chart were shown, so
   hiding the chart hides no data (LISTS-1.5);
-- its `type` is a keyword that may be one reference (TYPES-2.5, ATTRIBUTES-1.2).
+- its `type` is a keyword, written as plain text (TYPES-2.5).
 
 A chart is drawn as a picture made from its data, its type and its settings. What the picture is
 made of (its marks, scale, margins, legend placement and colors) isn't stated here: a case reads
@@ -32,7 +32,8 @@ the principle cases do.
 what it is (a `<title>`, a `<shortDescription>`, a `<description>`, an `<xLabel>` and a
 `<yLabel>`): numbers written as text, split at spaces (a fraction such as `1/2` is its value), a
 `<number>` or a `<math>` child, and references to numbers or to lists of numbers, each entry of a
-list one value. Several references written side by side are each one value, in the order written.
+list one value. Several references written side by side are each one value, in the order
+written. In a bar chart a value that isn't a number draws no bar, with a warning at that value.
 `$c.values` is the values in order, and `$c.values[2]` the second (PROPERTIES-1.5). The values
 follow what they are made from as it changes: a reference to a list whose entries change, or that
 grows, gives the chart the new values.
@@ -87,6 +88,26 @@ steps:
           showsOf: [{ name: p, shows: "7, 9" }]
           renders:
               c: { shortDescription: "Two bars, the first 7" }
+```
+
+```yaml case
+name: a bar value that isn't a number is a warning at it
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart type="bar"><shortDescription>S</shortDescription>4 <math>x</math> 9</chart>
+expect: { diagnostics: [{ level: warning, marks: '<math>x</math>' }] }
+expectedFailures:
+    js:
+        ref: "#5250"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
+            - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>S</shortDescription>4 <math>x</math> 9</chart>"'
+    cells:
+        ref: "#5250"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>x</math>"'
 ```
 
 ## Series
@@ -188,9 +209,9 @@ expectedFailures:
 
 **Statement.** `categories` names the chart's positions, in order: words written in it, split at
 spaces, or a reference to a list of texts, which it follows. `$c.categories` is the name of each
-position, and `$c.categories[2]` the second's (PROPERTIES-1.5). A chart with no `categories` has
-its positions numbered, so its `categories` are `1`, `2`, and so on, one per value of its longest
-series.
+position, and `$c.categories[2]` the second's (PROPERTIES-1.5). A reference to one text is one
+category, whatever spaces the text holds. A chart with no `categories` has its positions numbered,
+so its `categories` are `1`, `2`, and so on, one per value of its longest series.
 
 ```yaml case
 name: categories written as words, by reference, or none
@@ -205,18 +226,28 @@ expect:
     showsOf: [{ name: p, shows: "apple, pear, plum|pear|North, South|1, 2|1, 2, 3" }]
 ```
 
+```yaml case
+name: a reference to one text is one category, whatever spaces it holds
+doenetML: |
+    <textInput name="ti" prefill="x y"/><chart type="bar" name="c" categories="$ti"><shortDescription>S</shortDescription>1 2</chart><p name="p">$c.categories</p>
+expect: { showsOf: [{ name: p, shows: "x y, 2" }] }
+```
+
 ## The type
 
-### chart.type: `type` names the chart drawn; with none, nothing is drawn, with a warning
+### chart.type: `type` names the chart drawn; with none, the chart is an error
 
 **Statement.** `type` names the chart drawn: `bar`, `line`, `scatter`, `pie`, `box` or `histogram`,
-a keyword read in any letter case (ATTRIBUTES-1.1). `$c.type` is the type, in lower case. `type` may
-be one reference, which it follows (TYPES-2.5, ATTRIBUTES-1.2). A chart with no `type` has no type:
-nothing is drawn, with a warning at the chart (DIAGNOSTICS-2.1), and `$c.type` is a blank
-(VALUES-2.3). Its data and the rest of its properties are what they would be with a type. An extend
-of a chart has its source's type and data, and can't change the type: a `type` on it is an error at
-the attribute, as on an extend of a list (REFERENCES-1.9). A `copy` can. A `type` that names no chart is
-DIAGNOSTICS-2.8's: an error at the attribute, and the chart made as if it weren't written.
+a keyword read in any letter case (ATTRIBUTES-1.1). `$c.type` is the type, in lower case. `type` is
+written literally: a reference there is an error at the attribute, read as not written (TYPES-2.5).
+To let a reader choose the kind of chart, write one for each case of a `<conditionalContent>`. A
+chart can't be drawn without a `type`: one with none is an error at the chart, with an error box in
+its place (DIAGNOSTICS-2.1). An extend of a chart has its source's type and data, and can't change
+the type: a `type` on it is an error at the attribute, as on an extend of a list (REFERENCES-1.9). A
+`copy` can. A `type` that names no chart is an error at the attribute, and one written empty a
+warning there (DIAGNOSTICS-2.8): either is the one diagnostic, the chart draws nothing, and
+`$c.type` is a blank (VALUES-2.3), while its data and the rest of its properties are what they would
+be with a type.
 
 ```yaml case
 name: the type is a keyword in any letter case
@@ -229,51 +260,29 @@ expect:
 ```
 
 ```yaml case
-name: a chart with no type draws nothing, with a warning, and keeps its data
+name: a chart with no type is an error at the chart, an error box in its place
 doenetML: |
     <chart name="c" categories="A B"><shortDescription>S</shortDescription>4 9</chart>
-    <p name="p">[$c.type]|$c.values|$c.categories</p>
+    <p name="p">after</p>
 expect:
-    showsOf: [{ name: p, shows: "[＿]|4, 9|A, B" }]
+    shows: ⟦⟧ after
     diagnostics:
-        - { level: warning, marks: '<chart name="c" categories="A B"><shortDescription>S</shortDescription>4 9</chart>' }
-expectedFailures:
-    cells:
-        ref: "#4980"
-        reason: "the type of a chart with none is NaN, not a blank"
-        fails:
-            - "after the load: p shows"
-```
-
-```yaml case
-name: the type follows a reference
-doenetML: |
-    <textInput name="ti" prefill="bar"/>
-    <chart name="c" type="$ti"><shortDescription>S</shortDescription>4 9</chart>
-    <p name="p">$c.type|$c.values</p>
-expect:
-    showsOf: [{ name: p, shows: "bar|4, 9" }]
-    diagnostics:
-        - { level: info, marks: 'type="$ti"' }
-steps:
-    - do: typeText
-      name: ti
-      value: line
-      expect: { showsOf: [{ name: p, shows: "line|4, 9" }] }
+        - { level: error, marks: '<chart name="c" categories="A B"><shortDescription>S</shortDescription>4 9</chart>' }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#5235"
+        reason: "nothing drawn, with a warning"
         fails:
-            - 'no info at "type=\"$ti\""'
+            - "after the load: shows"
+            - 'after the load: no error at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
     cells:
-        ref: "#4980, #5180"
-        reason: "a type written as a reference is error e0090; no info at load where a reader could cause it"
+        ref: "#5235"
+        reason: "nothing drawn, with a warning"
         fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeText): p shows'
-            - 'no info at "type=\"$ti\""'
-            - 'unexpected error doenet-e0090 at "type=\"$ti\""'
+            - "after the load: shows"
+            - 'after the load: no error at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
 ```
 
 ```yaml case
@@ -287,7 +296,7 @@ expect:
 ```
 
 ```yaml case
-name: a type that names no chart is an error at the attribute
+name: a type that names no chart is one error, at the attribute, and the chart keeps its data
 doenetML: |
     <chart name="c" type="donut"><shortDescription>S</shortDescription>4</chart>
     <p name="p">[$c.type]|$c.values</p>
@@ -295,20 +304,21 @@ expect:
     showsOf: [{ name: p, shows: "[＿]|4" }]
     diagnostics:
         - { level: error, marks: 'type="donut"' }
-        - { level: warning, marks: '<chart name="c" type="donut"><shortDescription>S</shortDescription>4</chart>' }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "no error at the attribute: an info at the chart"
+        ref: "#5250"
+        reason: "no error at the attribute: an info and a warning at the chart"
         fails:
             - 'after the load: no error at "type=\"donut\""'
             - 'after the load: unexpected info doenet-i0051 at "<chart name=\"c\" type=\"donut\"><shortDescription>S</shortDescription>4</chart>"'
+            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"donut\"><shortDescription>S</shortDescription>4</chart>"'
     cells:
-        ref: "#4980"
-        reason: "no error at the attribute, and the type is NaN"
+        ref: "#4980, #5250"
+        reason: "no error at the attribute: a warning at the chart, and the type is NaN"
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "type=\"donut\""'
+            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"donut\"><shortDescription>S</shortDescription>4</chart>"'
 ```
 
 ```yaml case
@@ -329,6 +339,59 @@ expectedFailures:
             - 'after the load: no error at "type=\"line\""'
 ```
 
+```yaml case
+name: a type written empty is one warning, at type
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart name="c" type=""><shortDescription>S</shortDescription>4 9</chart><p name="p">$c.type</p>
+expect: { showsOf: [{ name: p, shows: "＿" }], diagnostics: [{ level: warning, marks: 'type=""' }] }
+expectedFailures:
+    js:
+        ref: "#5250"
+        reason: "an info and a warning at the chart, none at the attribute"
+        fails:
+            - 'after the load: no warning at "type=\"\""'
+            - 'after the load: unexpected info doenet-i0051 at "<chart name=\"c\" type=\"\"><shortDescription>S</shortDescription>4 9</chart>"'
+            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"\"><shortDescription>S</shortDescription>4 9</chart>"'
+    cells:
+        ref: "#5250, #4980"
+        reason: "a warning at the chart, not at the attribute, and the type is NaN"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "type=\"\""'
+            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" type=\"\"><shortDescription>S</shortDescription>4 9</chart>"'
+```
+
+```yaml case
+name: a chart for each case of a conditional lets a reader choose the kind, and a type written with a reference is an error
+principle: TYPES-2.5
+doenetML: |
+    <booleanInput name="b"/><setup><text name="t">bar</text></setup>
+    <conditionalContent name="cc"><case condition="$b"><chart name="k" type="line"><shortDescription>S</shortDescription>4 9</chart></case><else><chart name="k" type="bar"><shortDescription>S</shortDescription>4 9</chart></else></conditionalContent>
+    <chart name="c" type="$t"><shortDescription>S</shortDescription>4 9</chart>
+    <p name="p">$cc.k.type|$c.type|$c.values</p>
+expect:
+    showsOf: [{ name: p, shows: "bar|＿|4, 9" }]
+    diagnostics:
+        - { level: error, marks: 'type="$t"' }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "line|＿|4, 9" }] } }
+expectedFailures:
+    js:
+        ref: "#5251"
+        reason: "a reference in type is taken"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+            - 'no error at "type=\"$t\""'
+    cells:
+        ref: "#4980"
+        reason: "a chart whose type is in error has no values"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (setBoolean): p shows"
+```
+
 ## Settings and the legend
 
 ### chart.settings: a setting written on a chart is its property, or the default where it isn't written
@@ -336,7 +399,9 @@ expectedFailures:
 **Statement.** `displayValues`, `size`, `aspectRatio`, `layout`, `markers` and `legend` are
 properties of a chart with the attribute's value, or its default where it isn't written
 (PROPERTIES-2.1): `displayValues` false, `size` `medium`, `aspectRatio` 1.5, `layout` `grouped`,
-`markers` true and `legend` true. What each does to the picture isn't stated here.
+`markers` true and `legend` true. `legendPosition` is as documented, `outsideBottom` written so.
+`barWidth` is a fraction of a bar's slot, above 0 and at most 1, and another number is an error at the
+attribute (DIAGNOSTICS-2.8). A chart has no `numValues`. What each does to the picture isn't stated here.
 
 ```yaml case
 name: settings written and left to their defaults
@@ -348,34 +413,86 @@ expect:
     showsOf: [{ name: p, shows: "true large 2 false|false medium 1.5 grouped true true" }]
 ```
 
-### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
-
-**Statement.** A chart draws a legend when it has a type and at least one of its series, holding
-values, has a `<label>`, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
-A labeled series with no values is an open item.
+```yaml case
+name: legendPosition reads back as documented, and a chart has no numValues
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <chart type="bar" name="c" legendPosition="outsideBottom"><shortDescription>S</shortDescription>1 2</chart><p name="p">$c.legendPosition [$c.numValues]</p>
+expect: { showsOf: [{ name: p, shows: "outsideBottom [⟦⟧]" }], diagnostics: [{ level: error, marks: $c.numValues }] }
+expectedFailures:
+    js:
+        ref: "#5250"
+        reason: "legendPosition is outsidebottom"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5250"
+        reason: "numValues is a property"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$c.numValues"'
+```
 
 ```yaml case
-name: showLegend is true for a labeled series, false for unlabeled ones, legend false, or no type
+name: a barWidth outside (0, 1] is an error at it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <chart type="bar" barWidth="5"><shortDescription>S</shortDescription>4 9</chart>
+expect: { diagnostics: [{ level: error, marks: 'barWidth="5"' }] }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the chart"
+        fails:
+            - 'after the load: no error at "barWidth=\"5\""'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the chart"
+        fails:
+            - 'after the load: no error at "barWidth=\"5\""'
+            - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+```
+
+### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
+
+**Statement.** A chart draws a legend when at least one of its series, holding
+values, has a `<label>`, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
+A series with no values draws none, so a chart whose only labeled
+series is empty has no legend.
+
+```yaml case
+name: showLegend is true for a labeled series, false for unlabeled ones or legend false
 doenetML: |
     <chart type="bar" name="named"><shortDescription>A</shortDescription><series><label>2024</label>4</series></chart>
     <chart type="bar" name="unnamed"><shortDescription>B</shortDescription><series>4</series><series>9</series></chart>
     <chart type="bar" name="off" legend="false"><shortDescription>C</shortDescription><series><label>2024</label>4</series></chart>
-    <chart name="none"><shortDescription>E</shortDescription><series><label>2024</label>4</series></chart>
-    <p name="p">$named.showLegend $unnamed.showLegend $off.showLegend $none.showLegend</p>
+    <p name="p">$named.showLegend $unnamed.showLegend $off.showLegend</p>
 expect:
-    showsOf: [{ name: p, shows: "true false false false" }]
-    diagnostics:
-        - { level: warning, marks: '<chart name="none"><shortDescription>E</shortDescription><series><label>2024</label>4</series></chart>' }
+    showsOf: [{ name: p, shows: "true false false" }]
 expectedFailures:
     cells:
         ref: "#4982"
         reason: "a chart has no showLegend"
         fails:
             - "after the load: p shows"
-            - "after the load: unexpected error doenet-e0106 at \"$named.showLegend\""
-            - "after the load: unexpected error doenet-e0106 at \"$unnamed.showLegend\""
-            - "after the load: unexpected error doenet-e0106 at \"$off.showLegend\""
-            - "after the load: unexpected error doenet-e0106 at \"$none.showLegend\""
+            - 'after the load: unexpected error doenet-e0106 at "$named.showLegend"'
+            - 'after the load: unexpected error doenet-e0106 at "$unnamed.showLegend"'
+            - 'after the load: unexpected error doenet-e0106 at "$off.showLegend"'
+```
+
+```yaml case
+name: a chart whose only labeled series is empty has no legend
+doenetML: |
+    <chart type="bar" name="c"><shortDescription>S</shortDescription><series><label>a</label></series><series>4 9</series></chart><p name="p">$c.showLegend</p>
+expect: { showsOf: [{ name: p, shows: "false" }], diagnostics: [] }
+expectedFailures:
+    cells:
+        ref: "#4982"
+        reason: "a chart has no showLegend"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$c.showLegend"'
 ```
 
 ### chart.series-style: the series take consecutive style numbers from the chart's, unless one writes its own
@@ -490,11 +607,14 @@ steps:
 
 ## Warnings
 
-### chart.diagnostics: values written beside a chart's series are a warning at the chart
+### chart.diagnostics: values written beside a chart's series, and a chart in a `<p>`, are warnings
 
 **Statement.** In a chart with `<series>` children, values written beside the series aren't data:
-they aren't drawn or counted in `values`, with a warning at the chart (DIAGNOSTICS-2.1). A chart
-with no type is chart.type's.
+they aren't drawn or counted in `values`, with a
+warning at the tag that holds them, one for each, or at the chart for text (DIAGNOSTICS-2.1). A chart is
+a block of its own: in a `<p>` it is drawn, with a warning at the chart, as a table there is. A
+`<series>` outside a chart is a warning at the series (DIAGNOSTICS-2.1). A chart with no type is
+chart.type's.
 
 ```yaml case
 name: a value beside a series is a warning at the chart, and isn't data
@@ -507,36 +627,47 @@ expect:
         - { level: warning, marks: '<chart name="c" type="bar"><shortDescription>S</shortDescription>7<series>4 9</series></chart>', code: doenet-w0147 }
 ```
 
+```yaml case
+name: a tag that doesn't belong beside a series is one warning, at that tag
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <chart type="bar" name="c"><shortDescription>S</shortDescription><series>4 9</series><boolean>true</boolean></chart>
+expect: { diagnostics: [{ level: warning, marks: '<boolean>true</boolean>' }] }
+expectedFailures:
+    cells:
+        ref: "#5250"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<boolean>true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0147 at "<chart type=\"bar\" name=\"c\"><shortDescription>S</shortDescription><series>4 9</series><boolean>true</boolean></chart>"'
+```
+
+```yaml case
+name: a chart in a p is drawn, with a warning at the chart
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <p name="p">a <chart type="bar" name="c"><shortDescription>S</shortDescription>1 2</chart> b</p>
+expect: { renders: { c: { shortDescription: S } }, diagnostics: [{ level: warning, marks: '<chart type="bar" name="c"><shortDescription>S</shortDescription>1 2</chart>' }] }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the paragraph"
+        fails:
+            - 'after the load: no warning at "<chart type=\"bar\" name=\"c\"><shortDescription>S</shortDescription>1 2</chart>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <chart type=\"bar\" name=\"c\"><shortDescription>S</shortDescription>1 2</chart> b</p>"'
+    cells:
+        ref: "#5250"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<chart type=\"bar\" name=\"c\"><shortDescription>S</shortDescription>1 2</chart>"'
+```
+
 ## Open items
 
 - **What `shows` reads of a chart itself**: not stated. The JavaScript core sends a chart with no
   children, so it shows nothing; the cells core sends its values as its children, and `shows`
   reads them (`12` for a bar chart of 1 and 2), though the prototype's chart renderer doesn't draw
   them.
-- **A chart in a `<p>`**: not stated. The JavaScript core warns that a `<p>` doesn't take it
-  (`w0107`) and draws nothing there; the cells core draws it with no warning.
-- **What a `<series>` outside a chart gives**: not stated. That it is a warning is DIAGNOSTICS-2.1's
-  (the cells core gives none: #5090); both cores read its `values`.
-- **`numValues`**: not stated. The cells core has it (the number of values), the JavaScript core
-  doesn't (error `e0106`), and the schema doesn't list it.
-- **A labeled series with no values**: not stated. The reference page says the legend appears as
-  soon as a series has a label; the JavaScript core draws none for a chart whose only labeled series
-  is empty (`showLegend` false), and the cells core has no `showLegend` (#4982).
-- **`legendPosition` read back**: not stated. Written `outsideBottom`, the JavaScript core gives
-  `outsidebottom`, the cells core `outsideBottom`.
 - **`yMin`, `yMax`, `xMin`, `xMax` and `barWidth`**: not stated. They are the axis and the bar width
   the picture is drawn with, which follow the drawing's own scale; the cells core has none of the
   four bounds yet (`cells-unknown-prop`).
-- **`categories` from a reference to one text** (`categories="$ti"` with a text input holding
-  `x y`): not stated. Both cores read it as one category, `x y` (ATTRIBUTES-1.2), so the second
-  position is numbered `2`; an author may expect two categories.
-- **A `type` written empty**: not stated. DIAGNOSTICS-2.8 reads an attribute written empty as not
-  written, with a warning at it, and neither core warns at the attribute: the JavaScript core gives
-  an info at the chart and the warning of no type, the cells core the warning of no type alone.
-- **A value that isn't a number**: not stated. In a bar chart, a series holding `<math>x</math>`
-  is warning `w0144` on the JavaScript core, and nothing on the cells core.
-- **`barWidth` outside (0, 1]**: not stated. Both cores warn at the chart (`w0143`) and draw the
-  bars 0.8 wide; whether DIAGNOSTICS-2.8's error at the attribute (#3072) reaches a number out of
-  range isn't decided.
-- **The diagnostics' codes**: not stated. A chart with no type is warning `w0146` on the
-  JavaScript core and `cells-chart-no-type` on the cells core.

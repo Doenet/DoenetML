@@ -34,3 +34,4 @@ is only missing belongs in [`schema-gaps.txt`](../schema-gaps.txt).
 | `throughSlopes` of a `<piecewiseFunction>` | It has no through points (decided 2026-12-28, #4057). |
 | `assumptions` and `functionSymbols` on the tags that compute with maths (`<sum>`, `<round>`, …) | The cells core's operators don't simplify under assumptions, so accepting them would hide the gap: refused in 0.8, a difference from the JS core (decided 2026-12-28, #4057). |
 | `renderedName`, `staticName` and `viewerRatio` of a `<codeEditor>` | Both cores accept them, and nothing reads them in either (#4217; decided 2026-12-28, #3250). |
+| `removeEmptyArrayEntries` of a `<list>` and the typed list tags | It left the blank entries out of a list made from `pointsInCells`, so a place in the list was no longer the cell's. A list keeps a blank for each cell with no point (decided 2026-12-28, #3250). |

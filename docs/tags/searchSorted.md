@@ -271,16 +271,31 @@ expectedFailures:
             - 'no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
 ```
 
-### searchSorted.no-target: with no `target`, it gives 0, with a warning
+### searchSorted.no-target: with no `target`, it is an error
 
-**Statement.** A searchSorted with no `target` written has nothing to look for: it gives `0`, a
-warning at the searchSorted.
+**Statement.** A searchSorted can't work without a `target`: one with none written is an error at the
+searchSorted, with an error box in its place (DIAGNOSTICS-2.1).
 
 ```yaml case
-name: no target is a warning, and gives 0
+name: no target is an error at the tag, an error box in its place
 doenetML: <p><searchSorted>1 3 5</searchSorted></p>
 expect:
-    shows: "0"
+    shows: ⟦⟧
     diagnostics:
-        - { level: warning, marks: <searchSorted>1 3 5</searchSorted> }
+        - { level: error, marks: <searchSorted>1 3 5</searchSorted> }
+expectedFailures:
+    js:
+        ref: "#5235"
+        reason: "0, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<searchSorted>1 3 5</searchSorted>"'
+            - 'after the load: unexpected warning doenet-w0134 at "<searchSorted>1 3 5</searchSorted>"'
+    cells:
+        ref: "#5235"
+        reason: "0, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<searchSorted>1 3 5</searchSorted>"'
+            - 'after the load: unexpected warning doenet-w0134 at "<searchSorted>1 3 5</searchSorted>"'
 ```

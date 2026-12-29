@@ -536,18 +536,31 @@ expectedFailures:
 ### shortDescription.stray: a short description where nothing takes it isn't drawn, with a warning
 
 **Statement.** A `<shortDescription>` written where nothing takes it, as in a `<p>`, is a child that
-isn't taken: it isn't drawn, with a warning at the tag it is in (DIAGNOSTICS-2.1). A reference to a
+isn't taken: it isn't drawn, with a warning at it (DIAGNOSTICS-2.1). A reference to a
 short description where nothing takes one acts exactly as one written there: it isn't drawn, with a
 warning at the reference. This is the rule for a `<description>` (`description.stray`).
 
 ```yaml case
-name: a short description in a paragraph isn't drawn, with a warning at the paragraph
+name: a short description in a paragraph isn't drawn, with a warning at it
 principle: DIAGNOSTICS-2.1
 doenetML: <p>And <shortDescription>stray</shortDescription> here.</p>
 expect:
     shows: And here.
     diagnostics:
-        - { level: warning, marks: "<p>And <shortDescription>stray</shortDescription> here.</p>", code: doenet-w0107 }
+        - { level: warning, marks: <shortDescription>stray</shortDescription> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<shortDescription>stray</shortDescription>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>And <shortDescription>stray</shortDescription> here.</p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<shortDescription>stray</shortDescription>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>And <shortDescription>stray</shortDescription> here.</p>"'
 ```
 
 ```yaml case

@@ -218,7 +218,7 @@ name: sortByProp sorts again as the property changes, and ties keep the order wr
 doenetML: |
     <mathInput name="cs" prefill="(1,2)"/>
     <p><sort sortByProp="numDimensions"><point>(a,b)</point><point>(x,y,z)</point><point>(s,t,u,v)</point><point coords="$cs"/></sort></p>
-expect: { shows: "[(1, 2)] (a, b), (1, 2), (x, y, z), (s, t, u, v)" }
+expect: { shows: "[(1, 2)] (a, b), (1, 2), (x, y, z), (s, t, u, v)", diagnostics: [{ level: info, marks: 'coords="$cs"' }] }
 steps:
     - do: typeMath
       name: cs
@@ -229,16 +229,20 @@ steps:
       value: "(3,4,5)"
       expect: { shows: "[(3, 4, 5)] (a, b), (x, y, z), (3, 4, 5), (s, t, u, v)" }
 expectedFailures:
-    cells:
-        ref: "#3444"
-        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - "after the load: unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
-            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - 'no info at "coords=\"$cs\""'
+    cells:
+        ref: "#3444, #5180"
+        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box; no info at load where a reader could cause it"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - 'no info at "coords=\"$cs\""'
+            - 'unexpected error cells-unsupported at "<point>(s,t,u,v)</point>"'
 ```
 
 ```yaml case
