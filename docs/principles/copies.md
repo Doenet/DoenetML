@@ -5717,7 +5717,7 @@ doenetML: |
     <mathInput name="mi" prefill="1"/><setup><number name="a">$mi</number></setup>
     <graph><point name="P">($a, 0)</point><point name="Q" extend="$P"/><point name="C" copy="$Q"/></graph>
     <p name="p">$P $Q $C</p>
-expect: { showsOf: [{ name: p, shows: "(1,0) (1,0) (1,0)" }] }
+expect: { showsOf: [{ name: p, shows: "(1,0) (1,0) (1,0)" }], diagnostics: [{ level: info, marks: '<point name="P">($a, 0)</point>' }] }
 steps:
     - do: drag
       name: P
@@ -5731,6 +5731,17 @@ steps:
       name: C
       to: [9, 3]
       expect: { shows: "[9] [graph] (9,7) (9,7) (9,3)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($a, 0)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($a, 0)</point>"'
 ```
 
 ```yaml case
@@ -5756,7 +5767,7 @@ doenetML: |
     <mathInput name="mi" prefill="3"/><setup><number name="a">$mi</number></setup>
     <graph><vector name="V">($a, 2)</vector><vector name="W" extend="$V"/><vector name="X" copy="$W"/></graph>
     <p name="p">$V.head $W.head $X.head</p>
-expect: { showsOf: [{ name: p, shows: "(3,2) (3,2) (3,2)" }] }
+expect: { showsOf: [{ name: p, shows: "(3,2) (3,2) (3,2)" }], diagnostics: [{ level: info, marks: '<vector name="V">($a, 2)</vector>' }] }
 steps:
     - do: typeMath
       name: mi
@@ -5770,6 +5781,17 @@ steps:
       name: X
       to: [9, 4]
       expect: { shows: "[9] [graph] (9,7) (9,7) (9,4)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<vector name=\"V\">($a, 2)</vector>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<vector name=\"V\">($a, 2)</vector>"'
 ```
 
 ```yaml case

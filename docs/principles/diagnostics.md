@@ -6364,8 +6364,9 @@ an iteration not made yet.
   where `<point coords="$mi"/>` reads the input.
 - **A position read from what a reader enters has one:** a point's `coords` or `x`, a line's
   `equation`, a circle's `center`, a segment's `endpoints`, the `vertices` of a polygon or a
-  polyline, a vector's `head`, `tail` or `displacement`, and a point or a line with such a value in
-  its content. While the input is empty, or holds what isn't coordinates, the object isn't drawn.
+  polyline, a vector's `head`, `tail` or `displacement`, and a point, a vector or a line with such a
+  value in its content, also where a list, a number or a point between them passes it on. While the
+  input is empty, or holds what isn't coordinates, the object isn't drawn.
 - **A setting a reader can clear has one, also where a blank has a meaning of its own.** With
   `<constrainToGrid dx="$dx"/>`, clearing `dx` leaves `x` unconstrained (point.constraints): the blank
   keeps that meaning, and there is an info at `dx="$dx"`, at load.

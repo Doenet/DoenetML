@@ -5763,7 +5763,7 @@ steps:
 expectedFailures:
     js:
         ref: "#5285"
-        reason: "the opposite corner moves"
+        reason: "the opposite corner moves, and the side is neither write"
         fails:
             - "after step 1 (drag): o shows"
             - "after step 2 (reload): o shows"
@@ -5823,6 +5823,40 @@ expectedFailures:
             - "after step 2 (reload): o shows"
             - "after step 1 (drag): s shows"
             - "after step 2 (reload): s shows"
+```
+
+```yaml case
+name: a square whose center is written, or whose width reads its height, dragged by a corner off the diagonal, stays a square with a side one of the two writes gives, and holds the opposite corner
+doenetML: |
+    <graph><rectangle name="R" center="(1,2)" width="4" height="$R.width"/><rectangle name="S" height="4" width="$S.height"/></graph>
+    <p name="o">$R.vertices[1]</p><p name="s"><boolean>$R.width = $R.height and ($R.width = 6 or $R.width = 3)</boolean></p>
+    <p name="t">$S.vertices[4]</p><p name="u"><boolean>$S.width = $S.height and ($S.width = 6 or $S.width = 5)</boolean></p>
+expect: { showsOf: [{ name: o, shows: "(-1, 0)" }, { name: t, shows: "(0, 4)" }] }
+steps:
+    - { do: drag, name: R, part: 3, to: [5, 3], expect: { showsOf: [{ name: o, shows: "(-1, 0)" }, { name: s, shows: "true" }] } }
+    - { do: drag, name: S, part: 2, to: [6, -1], expect: { showsOf: [{ name: t, shows: "(0, 4)" }, { name: u, shows: "true" }] } }
+    - { do: reload, expect: { showsOf: [{ name: o, shows: "(-1, 0)" }, { name: s, shows: "true" }, { name: t, shows: "(0, 4)" }, { name: u, shows: "true" }] } }
+expectedFailures:
+    js:
+        ref: "#5285"
+        reason: "the opposite corner moves"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 2 (drag): t shows"
+            - "after step 3 (reload): o shows"
+            - "after step 3 (reload): t shows"
+    cells:
+        ref: "#5285"
+        reason: "the opposite corner moves, and the side is neither write"
+        fails:
+            - "after step 1 (drag): o shows"
+            - "after step 1 (drag): s shows"
+            - "after step 2 (drag): t shows"
+            - "after step 2 (drag): u shows"
+            - "after step 3 (reload): o shows"
+            - "after step 3 (reload): s shows"
+            - "after step 3 (reload): t shows"
+            - "after step 3 (reload): u shows"
 ```
 
 ```yaml case
