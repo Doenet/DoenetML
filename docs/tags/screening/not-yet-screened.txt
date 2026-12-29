@@ -4,16 +4,7 @@
 # tests. A PR that writes a file's record removes its line. The rule, and the
 # files that need no record, are in docs/tags/README.md ("Every test is
 # screened").
-chemistry/atom.test.ts
-chemistry/ion.test.ts
-chemistry/ionicCompound.test.ts
-chemistry/orbitalDiagram.test.ts
 copying/external_references.test.ts
-dynamicalsystem/cobwebpolyline.test.ts
-dynamicalsystem/equilibriumcurve.test.ts
-dynamicalsystem/equilibriumline.test.ts
-dynamicalsystem/equilibriumpoint.test.ts
-dynamicalsystem/odesystem.test.ts
 prefigure/chart-bar.test.ts
 prefigure/chart-box.test.ts
 prefigure/chart-histogram.test.ts

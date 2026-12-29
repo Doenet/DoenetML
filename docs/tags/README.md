@@ -360,14 +360,14 @@ source.
   and a math input are presented, how an input, or the one input in an answer, is labeled, what a
   `<slider>` draws, a list item's marker, what a division, a solution and a hint draw around their
   content, the description a component is drawn with and what it is named by, a side by side's
-  layout, an image's and a video's size and source, and a `<graph>` itself (its `description`
+  layout, an image's and a video's size and source, an `<orbitalDiagram>`'s rows, and a `<graph>` itself (its `description`
   among its fields). In a graph, what is rendered is checked, through `renders`, only for a
   `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
   (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>`, a `<function>`
   (its curve), a `<curve>`, a `<legend>` and what is placed at an anchor (a text, a math, a number,
-  a label, an input, a button, an image), an `<angle>`, a `<pegboard>`, a `<slopeField>` and a
-  `<vectorField>`: another graphical object (a `<cobwebPolyline>`) has no description
-  yet, a graph drawn in a graph is described by its kind alone, and an off-graph indicator isn't
+  a label, an input, a button, an image), an `<angle>`, a `<pegboard>`, a `<slopeField>`, a
+  `<vectorField>`, a `<cobwebPolyline>`, and an `<equilibriumPoint>`, an `<equilibriumLine>` and an
+  `<equilibriumCurve>`, each as the point, line or curve it is drawn as. A graph drawn in a graph is described by its kind alone, and an off-graph indicator isn't
   described. A graph's tick scale factors and its controls (`addControls`) aren't described. Grading
   isn't checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that is blank or
@@ -507,8 +507,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a spreadsheet's column widths`: the width each column of a spreadsheet is drawn with, which `renders`
   reads for a tabular alone.
-- `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
-  only a `<point>` and the other objects it lists.
+- `a drag of an <endpoint>`: a drag step for that tag, which today drags only a `<point>` and the
+  other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
 - `a drag by one coordinate`: a move that gives only an `x` or only a `y`, which no renderer sends.
 - `a drag of one end of a ray`: a move that gives only a ray's endpoint or only its through point,

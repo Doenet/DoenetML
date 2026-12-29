@@ -78,6 +78,10 @@ import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
 import { descriptionOf } from "./descriptions";
 import { SECTIONING } from "./divisions";
+import {
+    describeOrbitalDiagram,
+    orbitalDiagramDifferences,
+} from "./orbitalDiagrams";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import {
@@ -155,6 +159,19 @@ function clickAction(componentType: string): string {
     }
 }
 
+/** What a click on an equilibrium object sends first: the switch of its
+ * stability (`point.tsx`, `line.tsx`, `curve.tsx`), which the renderers send
+ * only while it is `switchable`. The step sends it always: the core, not the
+ * step, refuses it for one that isn't, as it refuses a drag. The point's
+ * renderer and the line's then send the click itself; a curve's step sends
+ * the switch alone, as the cells core has no click on an
+ * `<equilibriumCurve>` to pass on. */
+const SWITCHES: Record<string, { switch: string; click?: string }> = {
+    equilibriumPoint: { switch: "switchPoint", click: "pointClicked" },
+    equilibriumLine: { switch: "switchLine", click: "lineClicked" },
+    equilibriumCurve: { switch: "switchCurve" },
+};
+
 /** A click step's actions. A component a core refused (`_error`, an
  * error box with no button) takes none: a reader's click on the box does
  * nothing, so a case may click an action it expects boxed, and its
@@ -165,6 +182,15 @@ function clickActions(
 ): HeadlessAction[] {
     if (componentType === "_error") {
         return [];
+    }
+    if (componentType in SWITCHES) {
+        const { switch: actionName, click } = SWITCHES[componentType];
+        return [
+            { componentIdx, actionName, args: {} },
+            ...(click
+                ? [{ componentIdx, actionName: click, args: { componentIdx } }]
+                : []),
+        ];
     }
     return [
         {
@@ -347,6 +373,13 @@ const VERTEX_DRAGS: Record<string, string> = {
     polyline: "movePolyline",
 };
 
+/** The kind an equilibrium object is dragged as: the point's renderer drags
+ * an equilibrium point, the line's an equilibrium line. */
+const DRAGGED_AS: Record<string, string> = {
+    equilibriumPoint: "point",
+    equilibriumLine: "line",
+};
+
 /** What a drag of something placed at an anchor sends, the same on both
  * cores: its move, with where its anchor ends (`x`, `y`). */
 const ANCHOR_DRAGS: Record<string, string> = {
@@ -399,7 +432,8 @@ function drag(
     path?: number[][],
 ) => HeadlessAction[] {
     const released = dragReleased(pointAction);
-    return (componentIdx, componentType, to, part, path) => {
+    return (componentIdx, writtenType, to, part, path) => {
+        const componentType = DRAGGED_AS[writtenType] ?? writtenType;
         if (path === undefined) {
             return released(componentIdx, componentType, to, part);
         }
@@ -441,6 +475,9 @@ function dragReleased(
     return (componentIdx, componentType, to, part) => {
         if (componentType === "curve") {
             return curveDrag(componentIdx, to, part);
+        }
+        if (componentType === "cobwebPolyline") {
+            return cobwebDrag(componentIdx, to, part);
         }
         const numbered =
             componentType in VERTEX_DRAGS || componentType === "lineSegment";
@@ -595,6 +632,34 @@ function curveDrag(
     throw Error(
         "a <curve> is dragged by a part: the number of a point it goes through, or [point, side], a control of one",
     );
+}
+
+/** A drag of a cobweb's vertex, by its number from 1, released: its renderer
+ * (`cobwebPolyline.tsx`) sends the vertex by its index, from 0, as a
+ * polyline's does. It has no drag of the whole. */
+function cobwebDrag(
+    componentIdx: number,
+    to: number[] | number[][],
+    part: DragPart | number | [number, number] | undefined,
+): HeadlessAction[] {
+    if (typeof part !== "number") {
+        throw Error(
+            "a <cobwebPolyline> is dragged by a vertex, its part a number, from 1",
+        );
+    }
+    if (!isPoint(to)) {
+        throw Error("a cobweb's vertex is dragged to a point, [x, y]");
+    }
+    return [
+        {
+            componentIdx,
+            actionName: "movePolyline",
+            args: {
+                pointCoords: { [part - 1]: to },
+                sourceDetails: { vertex: part - 1 },
+            },
+        },
+    ];
 }
 
 /** Whether `to` is one point, `[x, y]` (or `[x, y, z]`), of numbers. */
@@ -1079,6 +1144,17 @@ async function check(
                 }
                 continue;
             }
+            // An orbital diagram: its rows (`./orbitalDiagrams.ts`).
+            const diagram = outside ? describeOrbitalDiagram(outside) : null;
+            if (diagram) {
+                for (const difference of orbitalDiagramDifferences(
+                    want,
+                    diagram,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
             const described = element
                 ? describeDrawn(
                       element,
@@ -1437,6 +1513,12 @@ async function checkVertex(
             `a <${drawn.kind}> drawn with ${drawn.vertices.length} vertices has no vertex ${vertex} to drag`,
         );
     }
+    // A cobweb draws a handle on its last vertex alone.
+    if (drawn.kind === "cobwebPolyline" && vertex !== drawn.vertices.length) {
+        throw Error(
+            `a <cobwebPolyline> drawn with ${drawn.vertices.length} vertices has a handle on the last alone, not on vertex ${vertex}`,
+        );
+    }
 }
 
 /** Throws unless the curve `componentIdx` is drawn with the handle `part`
@@ -1741,6 +1823,7 @@ export async function takeStep(
         (componentType in VERTEX_DRAGS ||
             componentType === "lineSegment" ||
             componentType === "line" ||
+            componentType === "equilibriumLine" ||
             componentType === "ray")
     ) {
         await checkTranslation(core, idx, step.to);

@@ -777,8 +777,10 @@ an index reaching one point and a second index one coordinate (`$c.throughPoints
 `$c.throughPoints[2][1]`, PROPERTIES-1.5), and an empty list with none written. A radius written
 to it (PROPERTIES-1.2), through an input bound to it, scales the circle about its center, moving
 the points it passes through, and the points they are written from; a circle through a single
-point with no `center` written keeps the point instead, its center moving. A negative radius
-written to it is refused, and the entry snaps back (INTERACTION-1.1). A center written to a circle whose center isn't
+point with no `center` written keeps the point instead, its center moving. A negative radius,
+diameter or circumference written to it is refused, and the entry snaps back (INTERACTION-1.1). A
+diameter or a circumference writes the radius it gives; an area, which squares the radius, takes no
+change, negative or not, and an input bound to it has a warning (INTERACTION-2.2). A center written to a circle whose center isn't
 written (through a point extending its `center`) moves it as a drag does (circle.drag): the points
 it passes through, and the points they are written from, move by the same amount, and the radius
 stays. Where one of those points is constrained to a grid, the circle moves whole, by where that
@@ -800,6 +802,52 @@ expect:
         - { ref: $c.diameter, value: 6 }
         - { ref: $c.area, value: 9pi }
         - { ref: $c.circumference, value: 6pi }
+```
+
+```yaml case
+name: a negative diameter, area or circumference typed for it is refused, and so is any area, with a warning at its input
+principle: [INTERACTION-1.1, INTERACTION-2.2]
+doenetML: |
+    <graph><circle name="c" center="(1,2)" radius="3"/></graph>
+    <mathInput name="d" bindValueTo="$c.diameter"/><mathInput name="a" bindValueTo="$c.area"/><mathInput name="k" bindValueTo="$c.circumference"/>
+expect: { renders: { c: { center: [1, 2], radius: 3 } }, diagnostics: [{ level: warning, marks: '<mathInput name="a" bindValueTo="$c.area"/>' }] }
+steps:
+    - { do: typeMath, name: d, value: "8", expect: { renders: { c: { center: [1, 2], radius: 4 } } } }
+    - { do: typeMath, name: a, value: "-4", expect: { renders: { c: { center: [1, 2], radius: 4 } }, references: [{ ref: $a, value: 16pi }] } }
+    - { do: typeMath, name: a, value: "50", expect: { renders: { c: { center: [1, 2], radius: 4 } }, references: [{ ref: $a, value: 16pi }] } }
+    - { do: typeMath, name: k, value: "-4", expect: { renders: { c: { center: [1, 2], radius: 4 } }, references: [{ ref: $k, value: 8pi }] } }
+    - { do: typeMath, name: d, value: "-4", expect: { renders: { c: { center: [1, 2], radius: 4 } }, references: [{ ref: $d, value: 8 }] } }
+expectedFailures:
+    js:
+        ref: "#5486, #3178"
+        reason: "a negative diameter makes the radius 0, and no warning at an input that can never write"
+        fails:
+            - 'no warning at "<mathInput name=\"a\" bindValueTo=\"$c.area\"/>"'
+            - "after step 5 (typeMath): renders c: radius"
+            - "after step 5 (typeMath): $d is"
+    cells:
+        ref: "#5486"
+        reason: "a negative diameter or circumference makes the radius 0"
+        fails:
+            - "after step 4 (typeMath): renders c: radius"
+            - "after step 4 (typeMath): $k is"
+            - "after step 5 (typeMath): renders c: radius"
+            - "after step 5 (typeMath): $d is"
+```
+
+```yaml case
+name: a circumference typed for it scales it about its center
+principle: PROPERTIES-1.2
+doenetML: <graph><circle name="c" center="(1,2)" radius="3"/></graph><mathInput name="k" bindValueTo="$c.circumference"/>
+expect: { renders: { c: { center: [1, 2], radius: 3 } } }
+steps:
+    - { do: typeMath, name: k, value: "10\\pi", expect: { renders: { c: { center: [1, 2], radius: 5 } } } }
+expectedFailures:
+    js:
+        ref: "#5545"
+        reason: "it changes nothing"
+        fails:
+            - "after step 1 (typeMath): renders c: radius"
 ```
 
 ```yaml case

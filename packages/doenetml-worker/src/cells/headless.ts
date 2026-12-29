@@ -736,6 +736,31 @@ function runAction(
         case "curve.moveThroughPoint":
         case "curve.moveControlVector":
             return rendererAction(doc, { componentIdx: c, actionName, args });
+        // A click switches an equilibrium point, line or curve while it is
+        // `switchable`, as the bridge reads it. One whose `stable` can't
+        // change now (it is `fixed`, or a comparison) is asked for it
+        // instead: that changes nothing too, and says what refused it.
+        case "equilibriumPoint.switchPoint":
+        case "equilibriumLine.switchLine":
+        case "equilibriumCurve.switchCurve": {
+            const element = doc.getTree().elements[c];
+            const refused =
+                element?.kind === "component" &&
+                element.properties?.switchable === true &&
+                !element.editableProperties?.some(
+                    ({ property }) => property === "stable",
+                );
+            return refused
+                ? request({
+                      property: "stable",
+                      value: !doc.readProperties(c, ["stable"]).stable,
+                  })
+                : rendererAction(doc, { componentIdx: c, actionName, args });
+        }
+        // The click itself, which sets nothing off in the core yet.
+        case "equilibriumPoint.pointClicked":
+        case "equilibriumLine.lineClicked":
+            return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
                 return request({ property: "value", value: String(args.text) });
@@ -870,11 +895,6 @@ function runAction(
                 { property: "yMin", value: args.yMin },
                 { property: "yMax", value: args.yMax },
             );
-        case "equilibriumCurve.switchCurve":
-            return request({
-                property: "stable",
-                value: !doc.readProperties(c, ["stable"]).stable,
-            });
         // A division a reader opens and closes (ADR 0084, #4084): its own
         // open state (its `open`, which the core writes to it), which shows
         // while it is collapsible.
@@ -941,6 +961,7 @@ function runAction(
         // `z` for a point of three dimensions.
         case "point.move":
         case "point.movePoint":
+        case "equilibriumPoint.move":
             return request({
                 property: "coords",
                 value:
@@ -949,6 +970,7 @@ function runAction(
                         : [args.x, args.y, args.z],
             });
         case "line.moveLine":
+        case "equilibriumLine.moveLine":
             return request({
                 property: "points",
                 value: [args.point1coords, args.point2coords],
@@ -994,7 +1016,8 @@ function runAction(
         case "triangle.movePolygon":
         case "rectangle.movePolygon":
         case "regularPolygon.movePolygon":
-        case "polyline.movePolyline": {
+        case "polyline.movePolyline":
+        case "cobwebPolyline.movePolyline": {
             const moves = Object.entries(
                 (args.pointCoords ?? {}) as Record<string, number[]>,
             );

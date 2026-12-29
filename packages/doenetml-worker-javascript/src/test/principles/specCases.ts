@@ -52,6 +52,7 @@ import {
 } from "./graphics";
 import { isMarkList } from "./fields";
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
+import { orbitalsProblems } from "./orbitalDiagrams";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
@@ -182,7 +183,8 @@ export type Step = (
            * the point of that number it goes through, dragged to `to`, and
            * a pair, `[2, 1]`, is a control of that point, on the side toward
            * the previous point (1) or the next (2), whose handle is dragged
-           * until its control vector is `to`. */
+           * until its control vector is `to`. For a cobweb, always the
+           * number of its last vertex, the one drawn with a handle. */
           part?: DragPart | number | [number, number];
           /** For a point, the places one drag passes through, in order,
            * before it is let go at `to`: `[[x1, y1], [x2, y2], …]`. */
@@ -998,7 +1000,13 @@ function rendersProblems(renders: unknown, where: string): string[] {
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {
-            if (
+            if (field === "orbitals") {
+                problems.push(
+                    ...orbitalsProblems(value).map(
+                        (p) => `${where}: renders ${name}: ${p}`,
+                    ),
+                );
+            } else if (
                 !RENDERS_FIELDS.has(field) &&
                 !TABLE_RENDERS_FIELDS.has(field)
             ) {
