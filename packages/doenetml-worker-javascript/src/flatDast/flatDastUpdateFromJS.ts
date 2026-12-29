@@ -141,11 +141,11 @@ export function seedInstructionMaps(
  * @param knownComponents The components the consumer already holds. One the
  *   action created (a solution's content on reveal) is not among them, and is
  *   shipped whole as `newFlatDastElement`, since there is no element to update.
- *   Omitted, every component is taken as known. A whole element records the
- *   component it was adapted from (`data.adapted_from`), read from its child
- *   instruction in these batches, as `flatDastFromJS` does; a known element
- *   keeps the link it was first sent with, since a component's adapted-from
- *   component does not change.
+ *   Omitted, every component is taken as known. A whole element records its
+ *   action names (`data.action_names`) and the component it was adapted from
+ *   (`data.adapted_from`), read from its child instruction in these batches,
+ *   as `flatDastFromJS` does; a known element keeps those it was first sent
+ *   with.
  */
 export function flatDastUpdateFromJS(
     updateInstructions: UpdateInstruction[],
@@ -155,9 +155,9 @@ export function flatDastUpdateFromJS(
 ): Record<number, FlatDastElementUpdateFromJS> {
     const updates: Record<number, FlatDastElementUpdateFromJS> = {};
 
-    // Each component's child instruction in these batches, for the link to
-    // the component it was adapted from (`effectiveIdx`), which only the
-    // parent's child instruction carries.
+    // Each component's child instruction in these batches, for its action
+    // names and the link to the component it was adapted from
+    // (`effectiveIdx`), which only the parent's child instruction carries.
     const childInstructionByIdx = new Map<number, ComponentInstruction>();
     for (const instruction of updateInstructions) {
         for (const rendererState of instruction.rendererStatesToUpdate) {
@@ -201,24 +201,6 @@ export function flatDastUpdateFromJS(
         };
         if (update.newChildren) {
             existing.newChildren = update.newChildren;
-        }
-    }
-
-    // A new element carries the action names its child instruction in this
-    // batch gives, as `flatDastFromJS` gives an element at load.
-    const actionNamesByIdx: Record<number, string[]> = {};
-    for (const instruction of updateInstructions) {
-        for (const rendererState of instruction.rendererStatesToUpdate) {
-            for (const childInstruction of rendererState.childrenInstructions ??
-                []) {
-                if (
-                    childInstruction != null &&
-                    typeof childInstruction !== "string"
-                ) {
-                    actionNamesByIdx[childInstruction.componentIdx] =
-                        Object.keys(childInstruction.actions);
-                }
-            }
         }
     }
 
@@ -266,13 +248,7 @@ export function flatDastUpdateFromJS(
                 name: componentIdxToName[componentIdx] ?? "",
                 attributes: {},
                 children: wrappedChildren,
-                data: {
-                    id: componentIdx,
-                    props: { ...stateValues },
-                    ...(actionNamesByIdx[componentIdx] && {
-                        action_names: actionNamesByIdx[componentIdx],
-                    }),
-                },
+                data: { id: componentIdx, props: { ...stateValues } },
             };
 
             applyElementJsToRustFixups(element, doenetIdToComponentIdx);
@@ -287,6 +263,9 @@ export function flatDastUpdateFromJS(
                 const childInstruction =
                     childInstructionByIdx.get(componentIdx);
                 if (childInstruction) {
+                    element.data.action_names = Object.keys(
+                        childInstruction.actions,
+                    );
                     setAdaptedFrom(element.data, childInstruction);
                 }
                 mergeUpdate(componentIdx, { newFlatDastElement: element });

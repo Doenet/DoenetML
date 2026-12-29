@@ -1,7 +1,7 @@
 /* CUSTOM STYLING FOR RADIO BUTTON */
 
 /*
- * Customize the label (the container). A flex row, so the marker is centred on
+ * Customize the label (the container). A flex row, so the marker is centered on
  * the choice's line (#401) whatever the line's height: a tall line from math
  * or an inline image keeps its marker in the middle, not at the top.
  */
@@ -31,9 +31,13 @@
     cursor: not-allowed;
 }
 
-/* Hide the browser's default radio button */
+/*
+ * Hide the browser's default radio button. It sits beside the drawn marker, not
+ * under it, so that it can still be clicked itself.
+ */
 .doenet-viewer .radio-container > input.choiceinput-control[type="radio"] {
     position: absolute;
+    inset-inline-start: 24px;
     opacity: 0;
     cursor: pointer;
     height: 1px;
@@ -132,7 +136,7 @@
 /* CUSTOM STYLING FOR CHECKBOX */
 
 /*
- * Customize the label (the container). A flex row, so the marker is centred on
+ * Customize the label (the container). A flex row, so the marker is centered on
  * the choice's line (#401), as for the radio button above.
  */
 .doenet-viewer .checkbox-container {
@@ -161,11 +165,12 @@
     cursor: not-allowed;
 }
 
-/* Hide the browser's default checkbox */
+/* Hide the browser's default checkbox, beside the marker as above */
 .doenet-viewer
     .checkbox-container
     > input.choiceinput-control[type="checkbox"] {
     position: absolute;
+    inset-inline-start: 24px;
     opacity: 0;
     cursor: pointer;
     height: 1px;
