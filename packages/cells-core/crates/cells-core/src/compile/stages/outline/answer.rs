@@ -1017,13 +1017,44 @@ impl Outlining<'_> {
         // With an award's `referencesAreResponses`, the references it names
         // are the responses its whens read, and no other (ANSWERS-2.1).
         let selects = !names.is_empty() || !list_responses.is_empty() || !entry_lists.is_empty();
+        // What a copy's source holds, read as the copy's, where the copy
+        // is written: its references' scope and their place.
+        let mut sources: Vec<ElemId> = Vec::new();
+        let mut moved: crate::fx::HashMap<NodeId, NodeId> = Default::default();
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].written();
+            // A copy (or an extend) holds its source's first, then its
+            // own (COPIES-1.10, #4965).
+            let source = self.considered_source(t, k);
+            let mut kids = Vec::new();
+            // Before its own: where its first child is written (a node
+            // is numbered after its children), else where it is.
+            let first = d.children(node).first().copied().unwrap_or(node);
+            if let Some(rx) = source {
+                let rnode = self.outlined(t).elems[rx.index()].written();
+                for &n in d.children(rnode) {
+                    names.push((rx, n));
+                    moved.insert(n, first);
+                }
+                sources.push(rx);
+                // Its components that are one value each; a repeat or a
+                // conditional in it stays its own answer's.
+                kids.extend(self.rd().elem_children(t, rx).into_iter().filter(|x| {
+                    !matches!(
+                        self.outlined(t).elems[x.index()].body,
+                        Body::Repeat { .. } | Body::Choice(_)
+                    )
+                }));
+            }
             names.extend(d.children(node).iter().map(|&n| (k, n)));
+            let from_source = kids.len();
+            kids.extend(self.rd().elem_children(t, k));
             // A component written in it (`<subsetOfReals>[2,3)</subsetOfReals>`)
             // is a response of its value, as a reference to it would be
             // (#3680). A structure (a repeat, a group) is not one value.
-            for x in self.rd().elem_children(t, k) {
+            for (i, x) in kids.into_iter().enumerate() {
+                // Where it is held: a source's where the copy's own begin.
+                let at = (i < from_source).then_some(first);
                 let el = &self.outlined(t).elems[x.index()];
                 // A `<repeat>` written in it: each reference its body makes
                 // is a response of its own, a response per iteration
@@ -1077,7 +1108,7 @@ impl Outlining<'_> {
                 // element each of one type: a response of the shown one's
                 // value (#3680); cases of several types are an error at it
                 // (CHOICES-1.5).
-                let node = el.written();
+                let node = at.unwrap_or(el.written());
                 if let Body::Choice(cid) = el.body
                     && node != NodeId::NONE
                     && self.settled.choices[cid.index()].reactive
@@ -1147,17 +1178,19 @@ impl Outlining<'_> {
         if placeless && types.iter().any(|&ty| ty != types[0]) {
             self.settled.undecided_responses.insert((t, e), ());
         }
+        let considering = |scope: &ElemId| considered.contains(scope) || sources.contains(scope);
         for &(scope, n) in &names {
             if d.kind(n) != NodeKind::Macro {
                 continue;
             }
             let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, n)?;
+            let at = moved.get(&n).copied().unwrap_or(n);
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
                 if let Some(&name) = self.settled.marked_names.get(&n) {
                     self.settled.marked_inputs.insert((t, e, key), name);
                 }
-                if considered.contains(&scope) {
-                    held.push((n, Held::Input(key)));
+                if considering(&scope) {
+                    held.push((at, Held::Input(key)));
                 } else {
                     also.push(key);
                 }
@@ -1165,19 +1198,19 @@ impl Outlining<'_> {
             }
             // A `<conditionalContent>` named, its cases one element each
             // of one type: the shown one's value (#3680).
-            let p = if considered.contains(&scope) {
+            let p = if considering(&scope) {
                 Reader::new(self.dast, &self.settled).through_cases_of_ones(&mut self.ar, t, p)
             } else {
                 p
             };
-            let key = if considered.contains(&scope) {
+            let key = if considering(&scope) {
                 self.rd().considered_key(&self.ar, t, p)
             } else {
                 self.value_key(t, p)
             };
             if let Some(key) = key {
-                if considered.contains(&scope) {
-                    held.push((n, Held::Value(key, p)));
+                if considering(&scope) {
+                    held.push((at, Held::Value(key, p)));
                 } else {
                     named.push((key, p));
                 }
@@ -1718,6 +1751,16 @@ impl Outlining<'_> {
             .or_default()
             .push((x, tb, refs));
         Some(types)
+    }
+
+    /// The `<considerAsResponses>` that `<considerAsResponses>` `k` of
+    /// template `t` copies or extends, in the same template: its
+    /// references and components are the copy's, before its own.
+    fn considered_source(&self, t: TemplateId, k: ElemId) -> Option<ElemId> {
+        let p = self.outlined(t).elems[k.index()].extend?;
+        let (rt, rx) = self.rd().static_target(&self.ar, t, p)?;
+        let ty = self.outlined(rt).elems[rx.index()].component_type;
+        (rt == t && rx != k && ty.plays(Role::ConsiderAsResponses)).then_some(rx)
     }
 
     /// What tells apart the values an answer records (ADR 0098).

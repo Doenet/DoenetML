@@ -4746,14 +4746,6 @@ expect: { showsOf: [{ name: p, shows: "3: ＿, 7, 8" }] }
 steps:
     - { do: typeMath, name: mi2, value: "z", expect: { showsOf: [{ name: p, shows: "3: z, 7, 8" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3: z, 7, 8" }] } }
-expectedFailures:
-    cells:
-        ref: "#4965"
-        reason: "the source's response is left out"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (reload): p shows'
 ```
 
 ```yaml case
