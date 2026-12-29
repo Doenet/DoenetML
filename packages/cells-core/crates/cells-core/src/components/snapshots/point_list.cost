@@ -13,7 +13,7 @@ an extend of a repeat of points is over them: an entry's drag writes the repeat'
 a list of points among an operator's operands is its points: cells 58 · essential 10 · constant 33 · instrs 12 · components 11
 points written after a list of points of a live length follow its count: cells 1045 · essential 53 · constant 326 · instrs 449 · components 59
 pieces that are no pairs, with a reference, a symbol and sums: cells 150 · essential 7 · constant 45 · instrs 98 · components 16
-a point and a vector of a list of several dimensions keep their symbols: cells 101 · essential 8 · constant 25 · instrs 62 · components 8
+a point and a vector of a list of several dimensions keep their symbols: cells 129 · essential 8 · constant 47 · instrs 68 · components 8
 a list made from a shape's points holds them wherever it is read, and adds to them: cells 238 · essential 22 · constant 137 · instrs 77 · components 32
 an extend of a list of points that adds one makes a point of each: cells 52 · essential 12 · constant 40 · instrs 0 · components 13
 entries added to points whose count a value gives are refused: cells 53 · essential 9 · constant 32 · instrs 5 · components 12

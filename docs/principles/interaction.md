@@ -4570,15 +4570,6 @@ expectedFailures:
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-    cells:
-        ref: "#4850"
-        reason: "the tail of an entry that is a reference to a vector isn't that vector's tail"
-        fails:
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 5 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -5199,8 +5190,8 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after step 1 (drag): p shows'
             - 'after step 2 (drag): p shows'
-            - 'after step 3 (drag): q shows "( 1, 1, a ) ( 1, 2, 3.14 ) | ( 0, 0, a ) ( 1, 2, \\pi )", expected "(1, 1, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)"'
-            - 'after step 4 (drag): q shows "( 1, 1, a ) ( 1, 2, 3.14 ) | ( 0, 0, a ) ( 1, 2, \\pi )", expected "(1, 1, a) (1, 2, \\pi) | (1, 1, a) (1, 2, \\pi)"'
+            - 'after step 3 (drag): q shows'
+            - 'after step 4 (drag): q shows'
 ```
 
 ```yaml case

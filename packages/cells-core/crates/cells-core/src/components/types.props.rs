@@ -993,7 +993,8 @@ impl ComponentType {
                 ("value", Is(Math)),
             ],
             MathValue => &[("value", Is(Math))],
-            OverValueMathList | OverValueNumberList | OverValuePointList | OverValueVectorList => &[("value", Is(Math))],
+            // `tails`: a vector list's entries' tails, unnamed (#4850).
+            OverValueMathList | OverValueNumberList | OverValuePointList | OverValueVectorList => &[("value", Is(Math)), ("tails", Is(Math))],
             OverValueTextList => &[("written", Is(Text))],
             OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 
