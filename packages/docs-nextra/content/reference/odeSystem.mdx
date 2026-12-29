@@ -59,8 +59,17 @@ The attributes and the `<rightHandSide>{:dn}` child of the `<odeSystem>{:dn}` co
   <rightHandSide>v</rightHandSide>
   <rightHandSide>-$kOverM x</rightHandSide>
 </odeSystem>
-<p><answer><label><m>x($t) = </m></label>$$springMass.numericalSolutions[1]($t)</answer></p>
+<p><answer name="position" allowedErrorInNumbers="0.001"><label><m>x($t) = </m></label>$$springMass.numericalSolutions[1]($t)</answer></p>
 <solution>$$springMass.numericalSolutions[1]($t) <m>\text{ft}</m></solution>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: position, value: "-0.25", expect: {} }
+    - { do: submit, name: position, expect: { references: [{ ref: $position.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: position, value: "-0.3", expect: {} }
+    - { do: submit, name: position, expect: { references: [{ ref: $position.creditAchieved, value: 0 }] } }
 ```
 
 
@@ -68,7 +77,8 @@ The attributes and the `<rightHandSide>{:dn}` child of the `<odeSystem>{:dn}` co
 A linear spring-mass system is modeled as a `<odeSystem>{:dn}` with two `<rightHandSide>{:dn}` children. 
 The problem is customizable via math inputs embedded in the problem statement. Note that, given the numerical 
 nature of the solution process for the `<odeSystem>{:dn}` component, an error allowance must be provided 
-in the `<answer>{:dn}` component using the `allowedErrorInNumbers` attribute.
+in the `<answer>{:dn}` component using the `allowedErrorInNumbers` attribute. Without it, even the exact 
+position would not match the computed one.
 
 
 

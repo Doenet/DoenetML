@@ -86,7 +86,7 @@ compounds from main-group elements with predictable oxidation states.
   <ion symbol="Cl"/>
 </ionicCompound>
 
-<answer>
+<answer name="formula">
   <mathInput name="userFormula" splitSymbols="false">
     <label>Chemical formula, with a space between the elements</label>
   </mathInput>
@@ -98,6 +98,15 @@ compounds from main-group elements with predictable oxidation states.
 <solution>
 The balanced formula is $correct.
 </solution>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: userFormula, value: "MgCl_2", expect: {} }
+    - { do: submit, name: formula, expect: { references: [{ ref: $formula.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: userFormula, value: "Mg Cl_2", expect: {} }
+    - { do: submit, name: formula, expect: { references: [{ ref: $formula.creditAchieved, value: 1 }] } }
 ```
 
 
