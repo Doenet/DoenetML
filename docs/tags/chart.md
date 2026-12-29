@@ -165,6 +165,22 @@ expectedFailures:
             - 'no info at "$v"'
 ```
 
+```yaml case
+name: a title or an axis label put in a chart by a reference isn't one of its values
+doenetML: |
+    <setup><yLabel name="yl">people</yLabel><title name="tt">T</title></setup>
+    <chart name="c" type="bar"><shortDescription>S</shortDescription>$yl 1 1</chart><p name="p">$c.values</p>
+    <chart name="d" type="bar"><shortDescription>T</shortDescription>$tt 1 1</chart><p name="q">$d.values</p>
+expect: { showsOf: [{ name: p, shows: "1, 1" }, { name: q, shows: "1, 1" }] }
+expectedFailures:
+    cells:
+        ref: "#5325"
+        reason: "the label and the title are counted as values"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+```
+
 ## Series
 
 ### chart.series: with `<series>` children, each series is a group of the data, and `numSeries` counts them

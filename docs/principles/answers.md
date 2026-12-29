@@ -4973,7 +4973,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
-            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submit'
+            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied

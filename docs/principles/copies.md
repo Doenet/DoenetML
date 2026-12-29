@@ -1170,6 +1170,24 @@ expectedFailures:
             - 'no info at "<point extend=\"$g\"/>"'
 ```
 
+```yaml case
+name: a math copied from an entry of a math keeps the entry once the math has none, through a reload
+principle: SAVING-2.1
+doenetML: |
+    <mathInput name="b" prefill="(1,2)"/><setup><math name="n">$b</math></setup><p name="p">[<math copy="$n[2]"/>]</p>
+expect: { showsOf: [{ name: p, shows: "[2]" }] }
+steps:
+    - { do: typeMath, name: b, value: "3", expect: { showsOf: [{ name: p, shows: "[2]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[2]" }] } }
+expectedFailures:
+    js:
+        ref: "#5324"
+        reason: "after the reload the copy is a blank, with an info"
+        fails:
+            - 'after step 2 (reload): p shows'
+            - 'after step 2 (reload): unexpected info doenet-i0054 at "<math copy=\"$n[2]\"/>"'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
