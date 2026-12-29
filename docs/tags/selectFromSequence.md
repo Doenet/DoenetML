@@ -128,6 +128,25 @@ doenetML: |
 expect: { shows: "2 10, 20, 30 2 3.1 20 2 4 2 + 1" }
 ```
 
+```yaml case
+name: one that draws one value has that value's properties
+principle: CHOICES-1.8
+doenetML: |
+    <selectFromSequence name="s" from="4" to="4"/>
+    <p name="p">$s.value|$s.text|$s.latex|$s.math</p>
+expect:
+    showsOf: [{ name: p, shows: "4|4|4|4" }]
+expectedFailures:
+    cells:
+        ref: "#5224"
+        reason: "the properties name nothing"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0106 at "$s.text"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.latex"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.math"'
+```
+
 ## How many
 
 ### selectFromSequence.num-to-select: `numToSelect` values, all different unless `withReplacement`

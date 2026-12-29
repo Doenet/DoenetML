@@ -1385,6 +1385,25 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "$c"'
 ```
 
+```yaml case
+name: a dash or a line break written in a cell is no problem
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <tabular name="t">
+      <row><cell>April 1<ndash/>April 9</cell><cell>3</cell></row>
+      <row><cell>Amount<br/>due</cell><cell>4</cell></row>
+    </tabular>
+expect:
+    showsOf: [{ name: t, shows: "April 1–April 9 3 Amount due 4" }]
+expectedFailures:
+    cells:
+        ref: "#4871"
+        reason: "a false warning at what is written in the cell"
+        fails:
+            - 'after the load: unexpected warning doenet-w0203 at "<ndash/>'
+            - 'after the load: unexpected warning doenet-w0203 at "<br/>'
+```
+
 ### tabular.cell-prefill: a cell that holds nothing holds its `prefill`
 
 **Statement.** A cell written with nothing inside it, or only white space (spaces, tabs, line

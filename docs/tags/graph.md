@@ -3656,6 +3656,23 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an input's anchor, read outside the graph or made into coords, follows a drag of the input
+doenetML: |
+    <graph><mathInput name="mi" anchor="(3,4)" positionFromAnchor="upperRight" prefill="x"/></graph>
+    <p name="p">$mi.anchor <coords extend="$mi.anchor"/></p>
+expect:
+    showsOf: [{ name: p, shows: "(3, 4) (3, 4)" }]
+    renders: { mi: { anchor: [3, 4], positionFromAnchor: upperright } }
+steps:
+    - do: drag
+      name: mi
+      to: [1, 2]
+      expect:
+          showsOf: [{ name: p, shows: "(1, 2) (1, 2)" }]
+          renders: { mi: { anchor: [1, 2], positionFromAnchor: upperright } }
+```
+
+```yaml case
 name: an input's and a button's disabled may change where they are held by fixLocation, not by fixed
 principle: [INHERITANCE-1.1, INHERITANCE-1.2]
 doenetML: |

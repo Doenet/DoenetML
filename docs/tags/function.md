@@ -1476,6 +1476,47 @@ expect:
         c: { passesThrough: [[9, 3], [-9, null]] }
 ```
 
+```yaml case
+name: functions written outside a graph and collected into it are drawn over their own domains, or to its edges
+principle: LISTS-1.2
+doenetML: |
+    <section name="sec">
+      <function name="f" domain="[0,100]">x/10</function>
+      <function name="h">x/10</function>
+      <function name="k" domain="[20,100]">x/10</function>
+    </section>
+    <graph xMin="-20" xMax="110"><collect name="c" componentType="function" from="$sec"/></graph>
+expect:
+    renders:
+        "c[1]": { extent: [0, 100] }
+        "c[2]": { extent: [null, null] }
+        "c[3]": { extent: [20, 100] }
+expectedFailures:
+    cells:
+        ref: "#4910"
+        reason: "each is cut to -10 to 10, a graph's default bounds"
+        fails:
+            - "after the load: renders c[1]: extent"
+            - "after the load: renders c[2]: extent"
+            - "after the load: renders c[3]: extent"
+```
+
+```yaml case
+name: a function in a list in a graph is drawn as its curve
+principle: LISTS-1.8
+doenetML: |
+    <function name="f" domain="[0,2]">x/10</function>
+    <graph><list name="l">$f</list></graph>
+expect:
+    renders: { "l[1]": { kind: curve, extent: [0, 2] } }
+expectedFailures:
+    cells:
+        ref: "#5639"
+        reason: "it is drawn as its formula"
+        fails:
+            - "after the load: renders l[1]: it is drawn as a math"
+```
+
 ### function.text: outside a graph a function is drawn as its formula
 
 **Statement.** Outside a graph a function is drawn as its formula, in the text around it, and so is

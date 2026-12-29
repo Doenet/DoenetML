@@ -1541,8 +1541,10 @@ and a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose
 the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
 attribute it can't work without, are warnings, or silent), #5290 (the cells core: no warning for a
 `<p>` or a `<figure>` in a `<p>`, nor for text in a selection, a sequence or a sampler), #5351 (the
-cells core: a tag a `<point>` doesn't take makes the point the error), #5558 (both cores: no warning at
-a paragraph beside the problems of a `<problems>`).
+cells core: a tag a `<point>` doesn't take makes the point the error), #5558 (both cores: no warning
+at a paragraph beside the problems of a `<problems>`), #4870, #4871 and #4875 (the cells core: false
+warnings, at a `<ref>` beside a short description that reads a value, at an `<ndash/>` or a `<br/>`
+in a cell, and at a repeat over a `<tally>`).
 
 **Cases.**
 
@@ -2025,6 +2027,25 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<graph/>"'
             - 'after the load: unexpected error cells-unsupported at "<point><graph/></point>"'
+```
+
+```yaml case
+name: a repeat over a tally of values from a repeat of points is no problem
+doenetML: |
+    <setup>
+      <repeatForSequence name="r" from="1" to="3" valueName="i"><point name="P">($i,1)</point></repeatForSequence>
+      <list type="number" name="v"><repeatForSequence from="1" to="3" valueName="j">$r[$j].P.x</repeatForSequence></list>
+      <tally name="t">$v</tally>
+    </setup>
+    <p name="p"><repeat for="$t" valueName="c" indexName="i">$t.categories[$i]:$c </repeat></p>
+expect:
+    showsOf: [{ name: p, shows: "1:1, 2:1, 3:1" }]
+expectedFailures:
+    cells:
+        ref: "#4875"
+        reason: "a false warning at the repeat"
+        fails:
+            - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<repeat for=\"$t\" valueName=\"c\" indexName=\"i\">'
 ```
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
