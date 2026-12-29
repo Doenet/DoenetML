@@ -1448,10 +1448,10 @@ describe("step 3 components", () => {
             (e) => (e.data as any).props.numericalVertices,
         );
         expect(f).toHaveLength(200);
-        expect(f[0]).toEqual([-1, 1]);
-        expect(f[199]).toEqual([1, 1]);
-        expect(df[0]).toEqual([-1, -2]);
-        expect(df[199]).toEqual([1, 2]);
+        expect(f[0]).toEqual([-1.2, 1.44]);
+        expect(f[199]).toEqual([1.2, 1.44]);
+        expect(df[0]).toEqual([-1.2, -2.4]);
+        expect(df[199]).toEqual([1.2, 2.4]);
         expect(vector).toEqual([]);
         expect(curves[0].children).toEqual([]);
         // In text it is drawn as its formula, inline (function.text,
@@ -1481,10 +1481,10 @@ describe("step 3 components", () => {
             (e) => (e.data as any).props.numericalVertices,
         );
         expect(f).toHaveLength(200);
-        expect(f[0]).toEqual([-1, 1]);
-        expect(f[199]).toEqual([1, 1]);
-        expect(df[0]).toEqual([-1, -2]);
-        expect(df[199]).toEqual([1, 2]);
+        expect(f[0]).toEqual([-1.2, 1.44]);
+        expect(f[199]).toEqual([1.2, 1.44]);
+        expect(df[0]).toEqual([-1.2, -2.4]);
+        expect(df[199]).toEqual([1.2, 2.4]);
         expect(vector).toEqual([]);
     });
 
@@ -2708,18 +2708,21 @@ describe("function operators and triangles", () => {
             (e) => (e.data as any).props.numericalVertices,
         );
         expect(clamped).toHaveLength(200);
-        expect(clamped[0]).toEqual([-2, -3]);
-        expect(clamped[199]).toEqual([2, 5]);
-        // -2 + mod(f(x) + 2, 5): 2 at x = -2, -2 at x = 2.
-        expect(wrapped[0][0]).toBe(-2);
-        expect(wrapped[0][1]).toBeCloseTo(2);
-        expect(wrapped[199][1]).toBeCloseTo(-2);
+        expect(clamped[0][0]).toBe(-2.4);
+        expect(clamped[0][1]).toBeCloseTo(-3);
+        expect(clamped[199][0]).toBe(2.4);
+        expect(clamped[199][1]).toBeCloseTo(5);
+        // -2 + mod(f(x) + 2, 5): 1.176 at x = -2.4, -1.176 at x = 2.4.
+        expect(wrapped[0][0]).toBe(-2.4);
+        expect(wrapped[0][1]).toBeCloseTo(1.176);
+        expect(wrapped[199][1]).toBeCloseTo(-1.176);
         expect(curves[1].children).toEqual([]);
 
         // A bound that follows an input resamples the curve.
         const payload = send("numberInput", "updateValue", { value: 1 });
         const resampled = payload[curves[1].data.id]?.changedState as any;
-        expect(resampled.numericalVertices[199]).toEqual([2, 1]);
+        expect(resampled.numericalVertices[199][0]).toBe(2.4);
+        expect(resampled.numericalVertices[199][1]).toBeCloseTo(1);
     });
 
     it("draws a function through points as a curve through its samples, which follow the points", async () => {
@@ -2731,13 +2734,21 @@ describe("function operators and triangles", () => {
         const [curve] = all("polyline");
         const samples = (curve.data as any).props.numericalVertices;
         expect(samples).toHaveLength(200);
-        expect(samples[0][0]).toBe(0);
-        expect(samples[0][1]).toBeCloseTo(5);
-        expect(samples[199][1]).toBeCloseTo(4);
+        // Sampled a tenth past each side of the graph's 0 to 8, so
+        // through P and (8,4) between two samples.
+        expect(samples[0][0]).toBe(-0.8);
+        expect(samples[199][0]).toBeCloseTo(8.8);
+        const at = (vs: number[][], x: number) => {
+            const k = vs.findIndex((v) => v[0] > x);
+            const [[x0, y0], [x1, y1]] = [vs[k - 1], vs[k]];
+            return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+        };
+        expect(at(samples, 0)).toBeCloseTo(5);
+        expect(at(samples, 8)).toBeCloseTo(4);
         // A drag of a point it passes through resamples it.
         const payload = send("point", "move", { x: 0, y: 3 });
         const moved = payload[curve.data.id]?.changedState as any;
-        expect(moved.numericalVertices[0][1]).toBeCloseTo(3);
+        expect(at(moved.numericalVertices, 0)).toBeCloseTo(3);
     });
 
     it("draws a triangle as a polygon and moves its vertices", async () => {
@@ -2898,8 +2909,10 @@ describe("derived geometry", () => {
         const vertices = props(curve).numericalVertices;
         expect(vertices).toHaveLength(200);
         // y = x² - 3x + 4.
-        expect(vertices[0]).toEqual([-2, 14]);
-        expect(vertices[199]).toEqual([2, 2]);
+        expect(vertices[0][0]).toBe(-2.4);
+        expect(vertices[0][1]).toBeCloseTo(16.96);
+        expect(vertices[199][0]).toBe(2.4);
+        expect(vertices[199][1]).toBeCloseTo(2.56);
     });
 
     it("draws a function on its domain, a piecewise function and the curves (ADR 0049)", async () => {
@@ -2913,11 +2926,12 @@ describe("derived geometry", () => {
         const [f, pw, par, spline] = all("polyline");
         // Named for its own type, as DoenetViewer's renderer is.
         const [eq] = all("equilibriumCurve");
-        // Cut to the domain: from 0 to the graph's 2.
+        // Cut to the domain: from 0 to a tenth past the graph's 2.
         expect(props(f).numericalVertices[0]).toEqual([0, 0]);
-        expect(props(f).numericalVertices[199]).toEqual([2, 4]);
-        expect(props(pw).numericalVertices[0]).toEqual([-2, 0]);
-        expect(props(pw).numericalVertices[199]).toEqual([2, 1]);
+        expect(props(f).numericalVertices[199][0]).toBe(2.4);
+        expect(props(f).numericalVertices[199][1]).toBeCloseTo(5.76);
+        expect(props(pw).numericalVertices[0]).toEqual([-2.4, 0]);
+        expect(props(pw).numericalVertices[199]).toEqual([2.4, 1]);
         expect(props(par).numericalVertices[199]).toEqual([2, 1]);
         expect(props(spline).numericalVertices[0]).toEqual([1, 2]);
         expect(props(spline).numericalThroughPoints).toEqual([
