@@ -5,14 +5,15 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 11,
-            "computed": 48
+            "attribute echo": 13,
+            "computed": 39
         },
-        "missing_properties": 59,
+        "missing_properties": 52,
         "probed_tags": 269,
-        "properties": 6263,
+        "properties": 6254,
         "property_errors": 16,
         "refused_attributes": 206,
+        "removed_properties": 9,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": ["constraintUnion"],
@@ -287,17 +288,15 @@
             "attributes": 27,
             "missing": {
                 "computed": [
-                    "hasAuthorAnnotations",
                     "xMin",
                     "xMax",
                     "yMin",
                     "yMax",
                     "binEdges",
-                    "binCounts",
-                    "prefigureXML"
+                    "binCounts"
                 ]
             },
-            "properties": 38,
+            "properties": 36,
             "refused": ["disabled"]
         },
         "choice": {
@@ -374,7 +373,9 @@
         },
         "codeEditor": {
             "attributes": 18,
-            "missing": {},
+            "missing": {
+                "attribute echo": ["width", "height"]
+            },
             "properties": 20,
             "refused": []
         },
@@ -505,10 +506,8 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 34,
-            "missing": {
-                "computed": ["fs", "f"]
-            },
-            "properties": 47,
+            "missing": {},
+            "properties": 45,
             "refused": ["disabled"]
         },
         "definition": {
@@ -595,10 +594,8 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 35,
-            "missing": {
-                "computed": ["fs", "f"]
-            },
-            "properties": 49,
+            "missing": {},
+            "properties": 47,
             "refused": ["disabled"]
         },
         "equilibriumLine": {
@@ -716,14 +713,8 @@
         "graph": {
             "attribute_errors": ["grid: doenet-w0119"],
             "attributes": 41,
-            "missing": {
-                "computed": [
-                    "hasAuthorAnnotations",
-                    "prefigureXML",
-                    "effectiveRenderer"
-                ]
-            },
-            "properties": 49,
+            "missing": {},
+            "properties": 46,
             "refused": []
         },
         "group": {
