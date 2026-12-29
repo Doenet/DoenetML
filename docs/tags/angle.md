@@ -177,11 +177,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "$pts[3]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ## From points and lines
@@ -280,11 +275,10 @@ expectedFailures:
         ref: "#5456, #5180"
         reason: "no angle, with an error at it, and no info at load where a reader could cause it"
         fails:
-            - "after the load: p shows"
-            - 'no info at "length=\"$n\""'
+            - 'after the load: p shows'
             - 'no info at "through=\"$pts\""'
             - 'unexpected error cells-arity-mismatch at "<angle name=\"a\" through=\"$pts\"/>"'
-            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -861,13 +855,6 @@ expectedFailures:
             - 'after the load: no error at "through=\"(0,1) (0,0) [5,6]\""'
             - 'after the load: unexpected warning doenet-i0053 at "through=\"(0,1) (0,0) [5,6]\""'
             - 'after the load: unexpected warning doenet-w0048 at "through=\"(0,1) (0,0) [5,6]\""'
-    cells:
-        ref: "#5234"
-        reason: "an array is read as a point, with no error"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders b: arc"
-            - 'after the load: no error at "through=\"(0,1) (0,0) [5,6]\""'
 ```
 
 ```yaml case

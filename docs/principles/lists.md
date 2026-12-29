@@ -13621,11 +13621,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: $ch3.text is'
-            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
-            - 'after the load: unexpected error cells-unsupported at "$m3[1]"'
 ```
 
 ```yaml case

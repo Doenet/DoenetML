@@ -4209,11 +4209,6 @@ expectedFailures:
         reason: "no warning at the binding"
         fails:
             - 'no warning at "<mathInput name=\"mi\">$a[1]</mathInput>"'
-    cells:
-        ref: "#5164"
-        reason: "the values match; the core keeps on purpose the cells-request-lands-nowhere warning at an input whose change can never land, which the case doesn't list (spec question #5164, parked in #4057)"
-        fails:
-            - 'no warning at "<mathInput name=\"mi\">$a[1]</mathInput>"'
 ```
 
 ```yaml case
@@ -8455,11 +8450,6 @@ expectedFailures:
     js:
         ref: "#3236"
         reason: "the extend's $s.title is the source's"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#5281"
-        reason: "the case leaves the section titles out of shows, which a titled section's heading is in (REFERENCES-1.8; tags/section.md)"
         fails:
             - "after the load: shows"
 ```

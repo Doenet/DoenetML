@@ -2442,11 +2442,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"($a,$b)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "domain=\"($a,$b)\""'
 ```
 
 ```yaml case
@@ -2517,11 +2512,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "domain=\"[$a,$b)\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"[$a,$b)\""'
@@ -2739,12 +2729,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "domain=\"[$a,$b)\""'
-            - 'no info at "domain=\"($a,$b]\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"[$a,$b)\""'

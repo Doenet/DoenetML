@@ -2252,12 +2252,6 @@ doenetML: |
     <graph><function name="f">x^2</function><legend name="g" boxed><label forObject="$f">a</label></legend><legend name="h" styleNumber="2"><label forObject="$f">a</label></legend></graph>
     <graph styleNumber="3"><function name="k">x^2</function><legend name="i"><label forObject="$k">a</label></legend></graph><p name="p">$g.styleNumber $h.styleNumber $i.styleNumber</p>
 expect: { showsOf: [{ name: p, shows: "0 2 3" }] }
-expectedFailures:
-    cells:
-        ref: "#5477"
-        reason: "a legend with no styleNumber is style 1"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -4575,11 +4569,6 @@ expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at the binding"
-        fails:
-            - 'no warning at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
-    cells:
-        ref: "#5164"
-        reason: "the values match; the core keeps on purpose the cells-request-lands-nowhere warning at an input whose change can never land, which the case doesn't list (spec question #5164, parked in #4057)"
         fails:
             - 'no warning at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
 ```

@@ -935,13 +935,6 @@ expectedFailures:
             - 'after the load: no warning at "$n[$five]"'
             - 'after the load: no warning at "$m[$five]"'
             - 'after the load: no warning at "$t[$five]"'
-    cells:
-        ref: "#5214"
-        reason: "a fixed index past the end has no warning; the comparisons are right"
-        fails:
-            - 'after the load: no warning at "$n[$five]"'
-            - 'after the load: no warning at "$m[$five]"'
-            - 'after the load: no warning at "$t[$five]"'
 ```
 
 ```yaml case
