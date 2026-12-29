@@ -2712,7 +2712,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copyWithState of a section holding a pretzel, and a copy of it with a problem added, keeps the order of the problems in each, through a reload
+name: a copyWithState of a section holding a pretzel, and a copy of it with a problem added, keeps the order of the problems in each, through a reload, and has its own boxes
 principle: COPIES-1.1
 variants: [1, 2, 3]
 doenetML: |
@@ -2731,6 +2731,7 @@ expect:
         - { name: n, shows: "5 6 5 6" }
 steps:
     - { do: reload, expect: { showsOf: *orders } }
+    - { do: typeText, name: s2.p, beside: P2, value: "7", expect: { showsOf: [{ name: s.p, shows: "«a»" }, { name: s2.p, shows: "«≠a»" }] } }
 ```
 
 ```yaml case

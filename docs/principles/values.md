@@ -3547,13 +3547,14 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a boolean compared with a number is a type mix
-doenetML: <boolean name="b">true</boolean><number name="n">1</number><p><boolean>$b = 1</boolean>|<boolean>$n = true</boolean>|<boolean>$b = true</boolean>|<boolean>$n = 1</boolean></p>
+name: a boolean compared with a number or a math is a type mix
+doenetML: <boolean name="b">true</boolean><number name="n">1</number><math name="m">x</math><p><boolean>$b = 1</boolean>|<boolean>$n = true</boolean>|<boolean>$m + 1 = true</boolean>|<boolean>$b = true</boolean>|<boolean>$n = 1</boolean></p>
 expect:
-    shows: "true 1 false|false|true|true"
+    shows: "true 1 x false|false|false|true|true"
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
         - { level: warning, marks: $n, code: doenet-w0203 }
+        - { level: warning, marks: $m, code: doenet-w0203 }
 expectedFailures:
     js:
         ref: "#3210"
@@ -3563,6 +3564,8 @@ expectedFailures:
             - 'after the load: no warning at "$n"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n = true</boolean>"'
+            - 'after the load: no warning at "$m"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$m + 1 = true</boolean>"'
 ```
 
 ```yaml case
@@ -4196,6 +4199,19 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
+```
+
+```yaml case
+name: convertBoolean counts a membership, by its words or its symbol, as 1 or 0
+doenetML: <setup><boolean name="b">true</boolean><number name="k">3</number></setup><p><number convertBoolean>$b elementof {1,2}</number>|<number convertBoolean>$b notelementof {1,2}</number>|<number convertBoolean>($k elementof {1,2}) + 1</number>|<number convertBoolean>($k ∉ {1,2}) + 1</number>|<number convertBoolean>$k ∈ {2,3}</number></p>
+expect: { shows: "1|0|1|2|1" }
+```
+
+```yaml case
+name: a number holding a boolean is a blank, in a paragraph, a text and a math that read it, and in its text
+principle: [VALUES-1.2, VALUES-2.3]
+doenetML: <setup><number name="n"><boolean>true</boolean></number></setup><p>$n|$n.text|<text>$n</text>|<math>$n</math></p>
+expect: { shows: ＿|＿|＿|＿, diagnostics: [{ level: warning, marks: <boolean>true</boolean> }] }
 ```
 
 ---

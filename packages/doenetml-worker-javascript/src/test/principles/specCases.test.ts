@@ -318,6 +318,25 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a choose step has a text or an index"]);
     });
 
+    it("only a typeText step has a beside, a statement's text", () => {
+        const problems = (step: Record<string, unknown>) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ name: "p", value: "1", ...step, expect: {} }],
+            });
+        expect(problems({ do: "typeText", beside: "What is 1+1?" })).eqls([]);
+        for (const beside of ["", 2, ["a"]]) {
+            expect(problems({ do: "typeText", beside })).eqls([
+                "step 1 (typeText): beside is not the text of a pretzel's statement (quote a number)",
+            ]);
+        }
+        expect(problems({ do: "editText", beside: "a" })).eqls([
+            "step 1: only a typeText step has a beside",
+        ]);
+    });
+
     it("a typeCell gives a cell's address and a text, and only it has a cell", () => {
         const problems = (step: any) =>
             caseProblems({

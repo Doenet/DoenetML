@@ -50,7 +50,7 @@ import {
     type DisplayFlags,
 } from "../../../../doenetml-core/src/cells/bridge/bridge";
 import { readCaseFiles, type Step } from "./specCases";
-import { placesChosenIn, stepActions } from "./runCase";
+import { placesChosenIn, pretzelBox, stepActions } from "./runCase";
 import {
     EXPECT_ERROR_MARKER,
     docsFiles,
@@ -507,12 +507,21 @@ async function leaks(source: Source): Promise<string[]> {
             ) {
                 break;
             }
-            const id = bridge.resolveName(step.name);
+            let id = bridge.resolveName(step.name);
             const c = bridge._componentById.get(id);
             if (c === undefined) break;
-            const type = bridge.table.componentType(c);
+            let type = bridge.table.componentType(c);
             let sent = "";
             try {
+                if (step.do === "typeText" && step.beside !== undefined) {
+                    ({ componentIdx: id, componentType: type } = pretzelBox(
+                        bridge.flatDast(),
+                        id,
+                        type,
+                        step.name,
+                        step.beside,
+                    ));
+                }
                 const places =
                     step.do === "choose"
                         ? placesChosenIn(bridge.flatDast(), id, type, step)

@@ -900,7 +900,8 @@ expectedFailures:
 **Statement.** A `<collect>` with no `from` has nothing to gather from, so it can't do what it is
 for: an error at the collect, which gathers nothing, with an error box in its place, as with no
 `componentType` (collect.no-component-type). A `from` written with no value is an error at `from`
-(ATTRIBUTES-1.1), the one error: the collect reports nothing more (DIAGNOSTICS-2.4).
+(ATTRIBUTES-1.1), the one error: the collect reports nothing more (DIAGNOSTICS-2.4). A `from`
+names one component: one written with two references is an error at it too (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: no from is an error at the collect, and a from with no value one at from, each with an error box in its place
@@ -929,6 +930,26 @@ expectedFailures:
         fails:
             - 'after the load: no error at "from"'
             - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\" from/>"'
+```
+
+```yaml case
+name: a from of two references is an error at it, and the rest renders
+principle: DIAGNOSTICS-2.8
+doenetML: <section name="v"><title>V</title><p>a</p></section><section name="w"><title>W</title><p>b</p></section><setup><collect name="c" from="$v $w" componentType="p"/></setup><p name="end">end</p>
+expect: { showsOf: [{ name: end, shows: end }], diagnostics: [{ level: error, marks: 'from="$v $w"' }] }
+expectedFailures:
+    js:
+        ref: "#5519"
+        reason: "a warning at the whole collect"
+        fails:
+            - 'no error at "from=\"$v $w\""'
+            - 'unexpected warning doenet-w0072 at "<collect name=\"c\" from=\"$v $w\" componentType=\"p\"/>"'
+    cells:
+        ref: "#5519"
+        reason: "the error is at the whole collect"
+        fails:
+            - 'no error at "from=\"$v $w\""'
+            - 'unexpected error cells-bad-collect at "<collect name=\"c\" from=\"$v $w\" componentType=\"p\"/>"'
 ```
 
 ### collect.gathers-nothing: a collect the DoenetML shows can gather nothing is a warning, and a `maxNumber` of 0 an error
