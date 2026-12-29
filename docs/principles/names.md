@@ -618,12 +618,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$mi[2]"'
             - 'after the load: no info at "$mi.value[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "$mi[2]"'
-            - 'after the load: no info at "$mi.value[2]"'
 ```
 
 ```yaml case
@@ -1250,12 +1244,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$x[1]"'
             - 'after the load: no info at "$x.value[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "$x[1]"'
-            - 'after the load: no info at "$x.value[2]"'
 ```
 
 ```yaml case
@@ -1270,16 +1258,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'after the load: no info at "$xm[2][1]"'
-            - 'after the load: no info at "$mi[2][1]"'
-            - 'after the load: no info at "$xm.value[2][1]"'
-            - 'after the load: no info at "$mi.value[2][1]"'
-            - 'after the load: no info at "$xm.immediateValue[2][1]"'
-            - 'after the load: no info at "$mi.matrix[2][1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$xm[2][1]"'
             - 'after the load: no info at "$mi[2][1]"'
@@ -1304,12 +1282,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: no info at "$xm[2]"'
-            - 'after the load: no info at "$xm.immediateValue[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'after the load: no info at "$xm[2]"'
             - 'after the load: no info at "$xm.immediateValue[2]"'
 ```
@@ -1421,13 +1393,6 @@ expectedFailures:
             - 'no info at "$mi[2][1]"'
             - 'no info at "$mi[1][2]"'
             - 'no info at "$mi[2][2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[2][1]"'
-            - 'no info at "$mi[1][2]"'
-            - 'no info at "$mi[2][2]"'
 ```
 
 ```yaml case
@@ -1460,15 +1425,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$xm[2]"'
-            - 'no info at "$xm[1][1]"'
-            - 'no info at "$xm[1][2]"'
-            - 'no info at "$xm[2][1]"'
-            - 'no info at "$xm[2][2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$xm[2]"'
             - 'no info at "$xm[1][1]"'
@@ -1819,12 +1775,6 @@ expectedFailures:
         fails:
             - 'no info at "$m[2]"'
             - 'no info at "$a[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$m[2]"'
-            - 'no info at "$a[2]"'
 ```
 
 ```yaml case
@@ -1914,12 +1864,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$l[$mi]"'
-            - 'no info at "$l[$i]"'
-            - 'no info at "$l[$i-1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$l[$i]"'
             - 'no info at "$l[$i-1]"'
 ```

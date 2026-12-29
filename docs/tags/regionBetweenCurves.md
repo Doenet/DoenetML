@@ -65,13 +65,6 @@ doenetML: |
     <graph>$r</graph>
 expect:
     shows: "[graph: curve, curve, regionBetweenCurves] [graph: regionBetweenCurves]"
-expectedFailures:
-    cells:
-        ref: "#4960"
-        reason: "a bare reference to a region is an error, with an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ## Constraining a point
@@ -291,12 +284,6 @@ doenetML: |
 expect: { diagnostics: [{ level: warning, marks: '<regionBetweenCurves name="r"><function>x^2</function></regionBetweenCurves>' }, { level: warning, marks: '<regionBetweenCurves name="s"/>' }] }
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "no region, with no diagnostic"
-        fails:
-            - 'after the load: no warning at "<regionBetweenCurves name=\"r\"><function>x^2</function></regionBetweenCurves>"'
-            - 'after the load: no warning at "<regionBetweenCurves name=\"s\"/>"'
-    cells:
         ref: "#5235"
         reason: "no region, with no diagnostic"
         fails:

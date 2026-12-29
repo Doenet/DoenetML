@@ -7469,7 +7469,21 @@ impl<'a> PlanCtx<'_, 'a> {
         message: &str,
         args: &[(&'static str, String)],
     ) {
-        let mut d = Diagnostic::info(code, Some(self.node()), message.into());
+        let node = self.node();
+        self.info_at_attribute_of(node, attr, code, message, args);
+    }
+
+    /// [`Self::info_at_attribute`] about node `node`'s attribute: a member
+    /// the element plans, as a point plans its constraints (ADR 0080).
+    pub(crate) fn info_at_attribute_of(
+        &mut self,
+        node: NodeId,
+        attr: Option<&str>,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::info(code, Some(node), message.into());
         d.args = crate::diagnostics::texts(args.to_vec());
         d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);

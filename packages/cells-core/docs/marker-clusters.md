@@ -332,9 +332,9 @@ Parked:
 - #4273 (L): a list through a conditional, with writes from a list input over 14 steps.
 
 
-## 6. `fixed` doesn't flow through derived values (6 markers)
+## 6. `fixed` doesn't flow through derived values (3 markers)
 
-**Owner:** C4.
+**Owner:** C8.
 
 **Symptom.** Either the drag or the typing does nothing, or there is an unexpected
 `cells-request-lands-nowhere`.
@@ -362,9 +362,6 @@ with an inverse into the chooser's essential value. The essential value already
 exists for a reload.
 
 - `principles/inheritance.md#fixed="false" on what a repeatForSequence repeats doesn't unfix its value` (#5164)
-- `principles/inheritance.md#the numbers a selectRandomNumbers, sampleRandomNumbers, selectPrimeNumbers or samplePrimeNumbers picks take a drag with fixed="false"` (#4848)
-- `principles/inheritance.md#a sampler with fixed="false" in each iteration of a repeat takes a drag there alone` (#4848)
-- `principles/inheritance.md#an extend of a sequence's entry or a repeat's value is fixed, a copy of it or of that extend isn't, nor an extend of an entry of a sequence written fixed="false"` (#4999, #3803)
 - `principles/interaction.md#a math that adds a repeat's value to another number takes what is typed only where the value is fixed` (#5164)
 - `principles/lists.md#an entry of a list or a sort of another list's entries follows its source's fixed, and which entry an index picks` (#3844: `$l[$i]`, an index from a value; `$l[$i].fixed` is `cells-path-too-deep`, cluster 2)
 

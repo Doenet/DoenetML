@@ -4747,12 +4747,6 @@ doenetML: |
     <p name="q">$ce.fixed</p>
     <p name="t">$r[1].ei.fixed</p>
 expect: { showsOf: [{ name: p, shows: "true false false|false" }, { name: q, shows: "false" }, { name: t, shows: "true" }] }
-expectedFailures:
-    cells:
-        ref: "#4999, #3803"
-        reason: "an extend of a repeat's value isn't fixed"
-        fails:
-            - 'after the load: t shows'
 ```
 
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once

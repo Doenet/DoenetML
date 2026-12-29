@@ -3707,7 +3707,9 @@ mod tests {
         // action a value can make change nothing is an info at load (#5179).
         // `error_at_attribute`: an attribute value that can't be used is an
         // error at it, read as not written (#5234).
-        const PLAN_CTX_METHODS: usize = 328;
+        // `info_at_attribute_of`: an info at a member's attribute, a
+        // point's grid settings (#5180).
+        const PLAN_CTX_METHODS: usize = 329;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -25,6 +25,8 @@ component! {
     /// functions over `[a, b]` (`[0, 1]` by default), drawn `x = f(y)`
     /// with `flipFunctions`.
     tags: ["regionBetweenCurves"],
+    // A reference to it, in another graph, is a region there (#4960).
+    flags: [copyable],
     renders: InGraph,
     props {
         boundaryValue1: by_planner { rendered },
@@ -131,8 +133,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
     }
     // Between its first two functions, as the current core's; with fewer
-    // it has none, and nothing is drawn.
+    // it has none, and nothing is drawn: content it needs, a warning at it
+    // (DIAGNOSTICS-2.1, #5235).
     let &[p1, p2, ..] = &refs[..] else {
+        ctx.warn(
+            "cells-region-needs-two-functions",
+            &format!(
+                "a `<regionBetweenCurves>` is between two functions, and this one has {}: nothing is drawn",
+                refs.len()
+            ),
+        );
         wiring.set_planned(Planned {
             boundaryValue1: b1,
             boundaryValue2: b2,

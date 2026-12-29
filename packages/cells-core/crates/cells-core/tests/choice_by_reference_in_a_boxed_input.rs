@@ -45,3 +45,22 @@ fn a_choice_copy_there_is_no_error_of_its_own() {
         [("doenet-e0069", "choiceInput".to_string())]
     );
 }
+
+/// The input's box shows both errors: the choice draws no box of its own
+/// before it, as it does in an input that isn't refused.
+#[test]
+fn one_box_where_the_input_is_refused() {
+    let boxes = |s: String| load(&s).unwrap().error_boxes().len();
+    assert_eq!(
+        boxes(format!(
+            r#"{X}<choiceInput><label>P</label><choice extend="$c"/></choiceInput>"#
+        )),
+        1
+    );
+    assert_eq!(
+        boxes(format!(
+            r#"{X}<choiceInput copyWithState="$x"><label>P</label><choice extend="$c"/></choiceInput>"#
+        )),
+        0
+    );
+}

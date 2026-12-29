@@ -9,7 +9,7 @@ unsorted values get 0, unless allowUnsorted: cells 12 · essential 0 · constant
 a target with no place in the ordering gets 0, warned of where it is written: cells 26 · essential 0 · constant 26 · instrs 0 · components 9
 a type written converts, and with none two types are an error: cells 19 · essential 0 · constant 19 · instrs 0 · components 12
 items of two types are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-no target is a warning, and no position: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
+no target is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 no values to look through is a warning, and no position: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 texts compare as text, a referenced text list too: cells 27 · essential 0 · constant 27 · instrs 0 · components 10
 text values out of text order are warned of: cells 10 · essential 0 · constant 10 · instrs 0 · components 2

@@ -53,6 +53,9 @@ spec! {
     // does (#2996).
     case "an index on its matrix is a row" {
         doenet r#"<mathInput name="mi" prefill="(1,2)"/><math name="r" extend="$mi.matrix[2]"/>"#;
+        // What a reader types may have no second row: an info at load
+        // (DIAGNOSTICS-2.9, #5180).
+        diagnostics["doenet-i0054"]
         expect { "r.expr" = "[[2]]" }
     }
 

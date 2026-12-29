@@ -1561,9 +1561,10 @@ fn stray_styles(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
     found
 }
 
-/// A `<collect>` that can gather nothing by the DoenetML alone, a warning
+/// A `<collect>` that can gather nothing by the DoenetML alone
 /// (`cells-collect-gathers-nothing`, collect.gathers-nothing, #3887): with
-/// `maxNumber` written as 0, at the attribute; from one named component
+/// `maxNumber` written as 0, an error at the attribute, which is read as
+/// not written (#5234); a warning from one named component
 /// whose content holds none of the type and nothing that could make one,
 /// at the collect. Told only of tags that make nothing but what is written
 /// in them (`PLAIN`), so that none is warned of wrongly.
@@ -1615,11 +1616,15 @@ fn collects_of_nothing(
                 message.to_string(),
             )
         };
+        // `maxNumber` written as 0 can't be used: an error at it, read as
+        // not written (DIAGNOSTICS-2.8, #5234).
         if literal(n, "maxNumber").is_some_and(|t| t.parse() == Ok(0.0)) {
-            found.push(nothing(
+            let mut error = nothing(
                 None,
-                "this `<collect>` gathers nothing: its `maxNumber` is 0",
-            ));
+                "this `<collect>`'s `maxNumber` is 0, which would gather nothing: it is read as not written",
+            );
+            error.kind = crate::diagnostics::Kind::Error;
+            found.push(error);
             continue;
         }
         let Some(tag) = literal(n, "componentType") else {

@@ -2,7 +2,8 @@
 //! math is written as a fraction or a tuple in LaTeX (#4844), and a
 //! coordinate with a term times 0 is the number the rest gives (#4846).
 //! A rectangle by its center, or a circle through points, takes the first of
-//! writes that disagree (#4845).
+//! writes that disagree (#4845). A whole list of points takes arithmetic on
+//! tuples as the coordinates it gives (#4857).
 
 use cells_core::PointRequest;
 use cells_core::testing::test_utils::load;
@@ -118,4 +119,19 @@ fn a_circle_through_a_point_whose_coordinates_read_one_value_takes_the_first_wri
     ]);
     assert!(t.dropped.is_empty(), "dropped {:?}", t.dropped);
     assert_eq!(text(&doc, "p"), "-0.5");
+}
+
+/// Arithmetic on tuples in a newValue written to a whole list of points is
+/// written as the coordinates it gives, an entry of another count as
+/// written (INTERACTION-1.6, #4857).
+#[test]
+fn arithmetic_on_tuples_written_to_a_whole_list_of_points_is_its_coordinates() {
+    let mut doc = load(
+        r#"<graph><list name="pl" type="point">(1,2) (3,4)</list></graph><p name="q">$pl</p>
+        <updateValue name="u" target="$pl" newValue="(1,1)+(2,2) (1,2,3)"/>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("u").unwrap();
+    doc.act(c, "updateValue", &[]);
+    assert_eq!(text(&doc, "q"), "(3, 3), (1, 2, 3)");
 }

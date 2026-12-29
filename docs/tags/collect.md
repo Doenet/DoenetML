@@ -935,13 +935,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "maxNumber=\"0\""'
-    cells:
-        ref: "#5234"
-        reason: "the collect gathers nothing, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "maxNumber=\"0\""'
-            - 'after the load: unexpected warning cells-collect-gathers-nothing at "maxNumber=\"0\""'
 ```
 
 ```yaml case

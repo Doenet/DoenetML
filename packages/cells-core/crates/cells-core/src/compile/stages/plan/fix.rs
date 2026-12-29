@@ -925,7 +925,7 @@ impl<'a> Planning<'a> {
             && self.flag_given(name)
             && self.entry_flag_depth < 8
             && let Some((list, k)) = self.entry_by_literal(p)
-            && let Some(q) = self.written_entry_reference(t, list, k)
+            && let Some(q) = self.written_entry_reference(t, list, k, name)
         {
             self.entry_flag_depth += 1;
             let flag = self.referent_flag(t, q, name, graphical);
@@ -1067,6 +1067,19 @@ impl<'a> Planning<'a> {
             if (entry || item.is_some()) && self.generated_entries(rt, re, k) {
                 return Ok(Some(Source::constant(1.0)));
             }
+            // So is the value of an iteration of a repeat over a sequence it
+            // makes (`<repeatForSequence valueName="i">`): an extend of
+            // `$i` is fixed, unless `fixed` is written on the repeat or
+            // around it (INHERITANCE-2.3, #4999).
+            if k == 0
+                && self.rd.own_row(rt, re).is_iteration_value()
+                && let Some((ot, oe)) = self.rd.outlined_parent(rt)
+                && (self.rd.own_row(ot, oe).component_type.def().tags)
+                    .contains(&"repeatForSequence")
+                && self.rd.nearest_attr(ot, oe, HOLD_PROPS[0], true).is_none()
+            {
+                return Ok(Some(Source::constant(1.0)));
+            }
             if let Some(v) = self.static_flag(rt, re, k, 0) {
                 return Ok(Some(Source::constant(v)));
             }
@@ -1200,13 +1213,24 @@ impl<'a> Planning<'a> {
     /// before it: a word of text each, a reference's as many as it names.
     /// None where `k` is a piece of text, or anything before it has a
     /// count the DoenetML doesn't fix.
-    fn written_entry_reference(&mut self, t: TemplateId, holder: RefId, k: i64) -> Option<RefId> {
+    fn written_entry_reference(
+        &mut self,
+        t: TemplateId,
+        holder: RefId,
+        k: i64,
+        name: &str,
+    ) -> Option<RefId> {
         let (ht, he) = self.rd.static_target(&self.ar, t, holder)?;
         if !self.is_authored_list(ht, he) {
             return None;
         }
         let row = self.rd.own_row(ht, he).clone();
         if row.extend.is_some() || row.node == NodeId::NONE {
+            return None;
+        }
+        // A list that writes the flag, or sits in what does, holds its
+        // entries itself (`<list fixed>$mi</list>`).
+        if self.rd.nearest_attr(ht, he, name, true).is_some() {
             return None;
         }
         let d = self.rd.dast;
@@ -1234,9 +1258,18 @@ impl<'a> Planning<'a> {
                         .plan_ref_naming(&mut self.ar, ht, row.name_scope, n)
                         .ok()?;
                     let kind = self.rd.ref_value_kind(&self.ar, ht, q)?;
+                    let one = {
+                        let plan = &self.ar.refs[q.index()];
+                        plan.prop.is_some()
+                            || !plan.entries.is_empty()
+                            || plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
+                    };
                     let count = match kind {
                         ValueKind::List => self.static_entries(ht, q)?,
-                        _ => 1,
+                        // A property or an entry is one; a whole component
+                        // (`$mi`) may hold several, which only the run tells.
+                        _ if one => 1,
+                        _ => return None,
                     };
                     if before < count {
                         let mut plan = self.ar.refs[q.index()].clone();

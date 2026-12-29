@@ -496,15 +496,6 @@ expectedFailures:
             - 'no info at "$s[3]"'
             - 'no info at "$s[4]"'
             - 'no info at "$s[5]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$s[1]"'
-            - 'no info at "$s[2]"'
-            - 'no info at "$s[3]"'
-            - 'no info at "$s[4]"'
-            - 'no info at "$s[5]"'
 ```
 
 ```yaml case

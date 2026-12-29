@@ -6096,9 +6096,8 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
     );
 }
 
-/// A region with fewer than two functions has none and draws nothing, as
-/// the current core's (its PreFigure conversion then warns); with more,
-/// it is between its first two.
+/// A region with fewer than two functions has none and draws nothing, a
+/// warning at it (#5235); with more, it is between its first two.
 #[test]
 fn a_region_with_fewer_than_two_functions_has_none() {
     let doc = load(
@@ -6108,13 +6107,11 @@ fn a_region_with_fewer_than_two_functions_has_none() {
            <point name="p" x="1" y="5"><constrainTo>$a</constrainTo></point></graph>"#,
     )
     .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| d.code.starts_with("doenet-a")),
-        "{:?}",
-        doc.diagnostics()
-    );
+    let codes: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["cells-region-needs-two-functions"; 2]);
     let (view, root) = view(&doc, DisplayFlags::default());
     for (name, have, defs) in [("a", false, 0), ("b", false, 0), ("c", true, 2)] {
         let p = props(element(&root, &view, &doc, name));

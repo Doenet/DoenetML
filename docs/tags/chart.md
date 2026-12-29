@@ -345,13 +345,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
             - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
-    cells:
-        ref: "#5235"
-        reason: "nothing drawn, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
-            - 'after the load: unexpected warning doenet-w0146 at "<chart name=\"c\" categories=\"A B\"><shortDescription>S</shortDescription>4 9</chart>"'
 ```
 
 ```yaml case
@@ -503,12 +496,6 @@ doenetML: |
 expect: { diagnostics: [{ level: error, marks: 'barWidth="5"' }] }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning at the chart"
-        fails:
-            - 'after the load: no error at "barWidth=\"5\""'
-            - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
-    cells:
         ref: "#5234"
         reason: "a warning at the chart"
         fails:

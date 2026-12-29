@@ -116,11 +116,12 @@ spec! {
     }
 
     // No position, as the current core's `listoperators.test.ts` has it.
-    case "no target is a warning, and no position" {
+    // An attribute it can't work without: an error at it, boxing it
+    // (DIAGNOSTICS-2.1, #5235).
+    case "no target is an error" {
         doenet r#"<indexOf name="i">10 20 30</indexOf>
                   <searchSorted name="s">10 20 30</searchSorted>"#;
-        diagnostics["doenet-w0134", "doenet-w0134"]
-        expect { "i.value" = 0, "s.value" = 0 }
+        diagnostics["cells-missing-attribute", "cells-missing-attribute"]
     }
 
     // An operator with no operands written is reported, a warning.

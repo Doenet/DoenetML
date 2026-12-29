@@ -148,12 +148,12 @@ const RESOLVE_FAILURES: &[Findings] = &[
     (
         "list-copy-loop",
         r#"<graph><polygon name="a" extend="$b"/><polygon name="b" extend="$a"/></graph>"#,
-        // An error at each extend on the ring (DIAGNOSTICS-2.5, names.md "a
-        // math extending itself, and two, three and four extending each
-        // other in a ring…", #5013).
+        // An error at each extend's reference on the ring (DIAGNOSTICS-2.5,
+        // names.md "a math extending itself, and two, three and four
+        // extending each other in a ring…", #5013, #5233).
         &[
-            "Circular dependency involving component 'a'.",
-            "Circular dependency involving component 'a'.",
+            "Circular dependency involving component 'a'. (at `$b`)",
+            "Circular dependency involving component 'a'. (at `$a`)",
         ],
     ),
     (

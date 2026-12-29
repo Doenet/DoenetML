@@ -2472,7 +2472,7 @@ impl<'a> SourceReader<'a> {
                 matches!(ar.refs[c.index()].steps.last(), Some(Step::Elem(_)))
                     && matches!(
                         self.ref_target(ar, t, c),
-                        Ok((_, Some((rt, x)))) if self.elem(rt, x).component_type.is_input()
+                        Ok((_, Some((rt, x)))) if self.reads_input(rt, x, 0)
                     )
             });
         let written = || self.dast.macro_written(m);
@@ -2542,6 +2542,24 @@ impl<'a> SourceReader<'a> {
                         "'${}' names nothing while a reader has entered fewer: it shows a blank then",
                         written()
                     ),
+                    // An entry of what a reader types in a math or a
+                    // matrix input, or of a math that is it: the math
+                    // typed may have none there.
+                    // A matrix input has a first row and column always.
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && self.shape_typed(rt, *x, 0)
+                            && (self.elem(rt, *x).component_type.tag() != "matrixInput"
+                                || plan
+                                    .entries
+                                    .iter()
+                                    .any(|e| e.index.constant_value() != Some(1))) =>
+                    {
+                        format!(
+                            "'${}' names nothing while what a reader enters has nothing there: it shows a blank then",
+                            written()
+                        )
+                    }
                     _ => return,
                 }
             }
@@ -2891,6 +2909,82 @@ impl<'a> SourceReader<'a> {
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.attr_peek(el.node, "list").is_some()
+    }
+
+    /// Whether element `x` of template `t` is an input, or a math or a
+    /// number whose content reads one (`<number>$mi</number>`, an index
+    /// written `round($s+3)`), `depth` read through.
+    fn reads_input(&self, t: TemplateId, x: ElemId, depth: u32) -> bool {
+        let el = self.elem(t, x);
+        if el.component_type.is_input() {
+            return true;
+        }
+        let d = self.dast;
+        if depth >= 8
+            || !matches!(el.component_type.tag(), "math" | "number" | "integer")
+            || el.node == NodeId::NONE
+            || d.kind(el.node) != NodeKind::Element
+        {
+            return false;
+        }
+        d.children(el.node).iter().copied().any(|k| {
+            d.kind(k) == NodeKind::Macro
+                && !d.macro_has_index(k)
+                && self
+                    .lookup_in_doc(t, el.name_scope, d.macro_path(k)[0], 0, k)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|(hops, e)| {
+                        self.reads_input(self.template_up(t, hops), e, depth + 1)
+                    })
+        })
+    }
+
+    /// Whether the shape of element `x`'s value in template `t` is what a
+    /// reader types: a math input's (not a list's) or a matrix input's,
+    /// or a math whose content is one reference to one, `depth` maths
+    /// read through.
+    fn shape_typed(&self, t: TemplateId, x: ElemId, depth: u32) -> bool {
+        let el = self.elem(t, x);
+        match el.component_type.tag() {
+            "mathInput" => !self.is_list_input(t, x),
+            // Unless its size is fixed.
+            "matrixInput" => {
+                self.dast.kind(el.node) != NodeKind::Element
+                    || self
+                        .dast
+                        .attr_peek(el.node, "showSizeControls")
+                        .and_then(|a| self.attr_text(a))
+                        .is_none_or(|v| !v.trim().eq_ignore_ascii_case("false"))
+            }
+            "math" if depth < 8 => {
+                let d = self.dast;
+                if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+                    return false;
+                }
+                let mut content = d
+                    .children(el.node)
+                    .iter()
+                    .copied()
+                    .filter(|&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()));
+                let (Some(k), None) = (content.next(), content.next()) else {
+                    return false;
+                };
+                if d.kind(k) != NodeKind::Macro
+                    || d.macro_path(k).len() != 1
+                    || d.macro_has_index(k)
+                {
+                    return false;
+                }
+                self.lookup_in_doc(t, el.name_scope, d.macro_path(k)[0], 0, k)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|(hops, e)| {
+                        self.shape_typed(self.template_up(t, hops), e, depth + 1)
+                    })
+            }
+            _ => false,
+        }
     }
 
     /// The first reference written in attribute `a` of an element of

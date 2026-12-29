@@ -255,6 +255,19 @@ pub(crate) const LIMIT: &str = "cells-limit-reached";
 /// A `credit` that is no number, which gives none (#3734).
 pub(crate) const CREDIT_NOT_A_NUMBER: &str = "doenet-w0271";
 
+/// The diagnostic at the `credit` of `at`, a `<tag>`, whose `value` is no
+/// number: written so, an error at it, which still gives no credit
+/// (DIAGNOSTICS-2.8, #5234); a reference's, a warning (DIAGNOSTICS-2.2).
+pub(in crate::compile) fn credit_not_a_number_written(
+    at: NodeId,
+    tag: String,
+    value: String,
+) -> Diagnostic {
+    let mut error = credit_not_a_number(at, tag, value);
+    error.kind = Kind::Error;
+    error
+}
+
 /// The warning at the `credit` of `at`, a `<tag>`, whose `value` is no number.
 pub(in crate::compile) fn credit_not_a_number(
     at: NodeId,
@@ -1223,6 +1236,7 @@ impl Error {
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
             ActionNeverActs { .. } | ActionCannotAct { .. } => "cells-action-never-acts",
+            MissingAttribute { .. } => "cells-missing-attribute",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",

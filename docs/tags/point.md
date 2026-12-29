@@ -1171,14 +1171,6 @@ expectedFailures:
             - 'no info at "dy=\"$dy\""'
             - 'no info at "xOffset=\"$xo\""'
             - 'no info at "yOffset=\"$yo\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "dx=\"$dx\""'
-            - 'no info at "dy=\"$dy\""'
-            - 'no info at "xOffset=\"$xo\""'
-            - 'no info at "yOffset=\"$yo\""'
 ```
 
 ```yaml case
@@ -1550,11 +1542,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "dx=\"$d\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "dx=\"$d\""'
 ```
@@ -2341,16 +2328,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "dx=\"$dx\""'
-            - 'no info at "dy=\"$dy\""'
-            - 'no info at "xOffset=\"$xo\""'
-            - 'no info at "yOffset=\"$yo\""'
-            - 'no info at "xThreshold=\"$xt\""'
-            - 'no info at "yThreshold=\"$yt\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "dx=\"$dx\""'
             - 'no info at "dy=\"$dy\""'
