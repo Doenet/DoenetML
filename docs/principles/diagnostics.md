@@ -3299,7 +3299,9 @@ the select; both cores report at the references into it instead, bare and throug
 it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
 again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
 that collect is a warning, and a reference to it shows nothing), #5138 (the cells core: an index
-after a select in error is a second error). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
+after a select in error is a second error), #5404 (the JavaScript core: a copy of a selection that
+can't be made as written has the error again, and an extend of one has no error box), #5398 (the cells
+core: a selection that reads one in error is an error too). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
 blank does to it).
 
 **Cases.**
@@ -4034,6 +4036,110 @@ doenetML: |
     <list type="number" name="l">100 300 200 50</list><p name="p">$l[<indexOf target="2"><repeat for="1 2" valueName="v"><number>$v</number></repeat></indexOf>]</p>
 expect:
     showsOf: [{ name: p, shows: "300" }]
+```
+
+```yaml case
+name: a selection in error is reported once, whatever copies it, extends it or reads it, and the rest shows
+principle: [CHOICES-2.5, CHOICES-2.6]
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="1" to="10"/><function name="f">x^2</function></setup>
+    <p name="p">A <selectFromSequence name="s" to="$a" numToSelect="3"/> B</p>
+    <p name="q"><selectFromSequence copy="$s"/>|<selectFromSequence extend="$s"/></p>
+    <p name="r">C <selectFromSequence to="$s[1]" numToSelect="2"/></p>
+    <p name="t">D <selectFromSequence name="g" to="$$f(3)"/> E</p>
+    <p name="u">F <selectFromSequence to="$g" numToSelect="2"/></p>
+variants: [1, 2]
+expect:
+    showsOf:
+        - { name: p, shows: "A ⟦⟧ B" }
+        - { name: q, shows: "⟦⟧|⟦⟧" }
+        - { name: t, shows: "D ⟦⟧ E" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence name="s" to="$a" numToSelect="3"/>' }
+        - { level: error, marks: 'to="$$f(3)"', quotes: ['$$f(3)'] }
+expectedFailures:
+    cells:
+        ref: "#5397, #5398"
+        reason: "the selections that read one in error are errors too, and the error for the function names `evaluate`"
+        fails:
+            - 'no error at "to=\"$$f(3)\""'
+            - 'unexpected error doenet-e0074 at "to=\"$s[1]\""'
+            - 'unexpected error doenet-e0074 at "to=\"$$f(3)\""'
+            - 'unexpected error doenet-e0074 at "to=\"$g\""'
+```
+
+```yaml case
+name: a selection that can never be made as written is one error, whatever copies or extends it, and each shows the error box
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p name="p"><select name="w" numToSelect="4">u v w</select>|<select copy="$w"/></p>
+    <p name="q"><selectFromSequence name="x" to="2" numToSelect="3"/>|<selectFromSequence copy="$x"/></p>
+    <p name="r"><selectFromSequence name="y" from="2" to="6" exclude="3 5" numToSelect="2" coprime/>|<selectFromSequence extend="$y"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }, { name: q, shows: "⟦⟧|⟦⟧" }, { name: r, shows: "⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '<select name="w" numToSelect="4">u v w</select>' }
+        - { level: error, marks: '<selectFromSequence name="x" to="2" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence name="y" from="2" to="6" exclude="3 5" numToSelect="2" coprime/>' }
+expectedFailures:
+    js:
+        ref: "#5404"
+        reason: "each copy has the error again, and the extend shows no box"
+        fails:
+            - 'after the load: r shows'
+            - 'after the load: unexpected error doenet-e0035 at "<select copy=\"$w\"/>"'
+            - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence copy=\"$x\"/>"'
+    cells:
+        ref: "#5079"
+        reason: "the copy of the select is refused"
+        fails:
+            - 'after the load: unexpected error cells-banned at "<select copy=\"$w\"/>"'
+```
+
+```yaml case
+name: a selection that reads an extend in error reports nothing of its own
+principle: CHOICES-2.5
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="5" to="6"/></setup>
+    <p><selectFromSequence name="b" extend="$a" to="7"/></p><p>A <selectFromSequence to="$b"/></p>
+expect:
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence name="b" extend="$a" to="7"/>' }
+expectedFailures:
+    cells:
+        ref: "#5398"
+        reason: "the selection is an error too"
+        fails:
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$b\""'
+```
+
+```yaml case
+name: a reference that names nothing in a parameter a selection can be made without is one error, at the reference, also beside one that reads another selection
+principle: [DIAGNOSTICS-2.7, CHOICES-2.5]
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="1" to="3"/><repeat for="1 2"><number name="q">3</number></repeat></setup>
+    <p><selectFromSequence from="1" to="5" exclude="$nothing" numToSelect="4"/></p>
+    <p><selectFromSequence from="1" to="5" exclude="$a $nothing.x" numToSelect="3"/></p>
+    <p><selectFromSequence from="1" to="5" exclude="$q" numToSelect="4"/></p>
+    <p name="z">A</p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: z, shows: A }]
+    diagnostics:
+        - { level: error, marks: '$nothing' }
+        - { level: error, marks: '$nothing.x' }
+        - { level: error, marks: '$q' }
+expectedFailures:
+    cells:
+        ref: "#5398"
+        reason: "the error is at the parameter or the whole tag, and doesn't say that the name is wrong"
+        fails:
+            - 'no error at "$nothing"'
+            - 'no error at "$nothing.x"'
+            - 'no error at "$q"'
+            - 'unexpected error doenet-e0074 at "exclude=\"$nothing\""'
+            - 'unexpected error doenet-e0074 at "exclude=\"$a $nothing.x\""'
+            - 'unexpected error doenet-e0074 at "exclude=\"$q\""'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
@@ -6263,7 +6369,9 @@ JavaScript core and silent on the cells core), #5104, #5105 (`displayDigits=""` 
 isn't read as not written), #5099, #5100 (nor have `withReplacement=""` and `hide=""`, which the
 cells core reads as true), #5234 (both cores: more values that are errors now are a warning, or
 silent), #5253 (the cells core: an attribute written twice on an unknown tag gives a warning beside
-the tag's error), #5292 (the cells core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>`
+the tag's error), #5400, #5401 (both cores: an empty number
+parameter of a selection is an error, and the error of one that is no number is at the whole tag),
+#5292 (the cells core: `simplifyOnCompare` or `expandOnCompare` on a `<boolean>`
 without `symbolicEquality` has no warning), #5293 (the cells core: a `type` that names no
 distribution refuses the sampler), #5344 (the cells core: a second `name` on a `<division>` whose
 `type` names no division gives a warning beside the tag's error).
@@ -7194,6 +7302,86 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0201 at "name=\"f\""'
             - 'after the load: unexpected warning doenet-w0201 at "name=\"i\""'
             - 'after the load: unexpected warning doenet-w0197 at "Name=\"j\""'
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: a parameter of a selection whose text isn't a math is an error at it, also where it holds a reference
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" from="1" to="3"/>
+        <selectFromSequence name="a2" from="1" to="3"/>
+        <selectFromSequence name="a3" from="1" to="3"/>
+    </setup>
+    <p name="p1"><selectFromSequence from="1" to="$a1*"/></p>
+    <p name="p2"><selectFromSequence from="1" to="($a2"/></p>
+    <p name="p3"><select numToSelect="$a3+"><option>x</option><option>y</option></select></p>
+variants: [1, 2]
+expect:
+    showsOf:
+        - { name: p1, shows: "⟦⟧" }
+        - { name: p2, shows: "⟦⟧" }
+        - { name: p3, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: 'to="$a1*"' }
+        - { level: error, marks: 'to="($a2"' }
+        - { level: error, marks: 'numToSelect="$a3+"' }
+expectedFailures:
+    js:
+        ref: "#5401"
+        reason: "the errors are at the whole tags"
+        fails:
+            - 'no error at "to=\"$a1*\""'
+            - 'no error at "to=\"($a2\""'
+            - 'no error at "numToSelect=\"$a3+\""'
+            - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"$a1*\"/>"'
+            - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"($a2\"/>"'
+            - 'unexpected error doenet-e0073 at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
+    cells:
+        ref: "#5401"
+        reason: "the error for the select is at the whole tag"
+        fails:
+            - 'no error at "numToSelect=\"$a3+\""'
+            - 'unexpected error cells-bad-math at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
+```
+
+```yaml case
+name: a numToSelect, a to or a length of a selection written empty is read as not written, with a warning at it
+doenetML: |
+    <p name="p"><select numToSelect="">u u</select></p>
+    <setup><selectFromSequence name="s" from="1" to="" numToSelect="10"/><selectPrimeNumbers name="q" from="2" to="20" numToSelect=""/></setup>
+    <p name="r">$s.numItems, $q.numItems</p>
+expect:
+    showsOf: [{ name: p, shows: u }, { name: r, shows: "10, 1" }]
+    diagnostics:
+        - { level: warning, marks: 'numToSelect=""' }
+        - { level: warning, marks: 'to=""' }
+        - { level: warning, marks: 'numToSelect=""' }
+expectedFailures:
+    js:
+        ref: "#5400"
+        reason: "errors, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'after the load: no warning at "numToSelect=\"\""'
+            - 'after the load: no warning at "to=\"\""'
+            - 'after the load: unexpected info doenet-i0023 at "<select numToSelect=\"\">u u</select>"'
+            - 'after the load: unexpected error doenet-e0075 at "<select numToSelect=\"\">u u</select>"'
+            - 'after the load: unexpected info doenet-i0014 at "<selectFromSequence name=\"s\" from=\"1\" to=\"\" numToSelect=\"10\"/>"'
+            - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence name=\"s\" from=\"1\" to=\"\" numToSelect=\"10\"/>"'
+            - 'after the load: unexpected error doenet-e0075 at "<selectPrimeNumbers name=\"q\" from=\"2\" to=\"20\" numToSelect=\"\"/>"'
+    cells:
+        ref: "#5400"
+        reason: "errors, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: r shows'
+            - 'after the load: no warning at "numToSelect=\"\""'
+            - 'after the load: no warning at "to=\"\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"\""'
 ```
 
 ---

@@ -1006,6 +1006,25 @@ doenetML: |
 expect: { diagnostics: [] }
 ```
 
+```yaml case
+name: a parameter that reads a number an input or a spreadsheet's cell holds is an error at it
+doenetML: |
+    <setup><number name="n1">4</number><number name="n2">4</number><number name="n3">4</number></setup><mathInput>$n1</mathInput><mathInput><math>$n2</math></mathInput><spreadsheet><cell>$n3</cell></spreadsheet>
+    <p><select numToSelect="$n1">u v w x y</select></p><p><select numToSelect="$n2">u v w x y</select></p><p><selectPrimeNumbers to="$n3"/></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'numToSelect="$n1"' }
+        - { level: error, marks: 'numToSelect="$n2"' }
+        - { level: error, marks: 'to="$n3"' }
+expectedFailures:
+    cells:
+        ref: "#5345"
+        reason: "no error for the one a spreadsheet's cell holds"
+        fails:
+            - 'after the load: no error at "to=\"$n3\""'
+            - 'after the load: unexpected info doenet-i0027 at "<selectPrimeNumbers to=\"$n3\"/>"'
+```
+
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a
@@ -1036,6 +1055,31 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
+```
+
+```yaml case
+name: iterations an input adds later give no error where each can select over every index
+principle: CHOICES-2.5
+doenetML: |
+    <variantControl uniqueVariants="false"/><mathInput name="n" prefill="0"/>
+    <repeatForSequence name="r" to="$n" indexName="i"><selectFromSequence name="s" to="$i+1" numToSelect="2" hide/><p>$s.numItems</p></repeatForSequence>
+expect:
+    shows: "[0]"
+    diagnostics:
+        - { level: info, marks: 'to="$n"' }
+steps:
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] 2 2 2" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
     cells:
@@ -1482,6 +1526,51 @@ expect:
           code: doenet-e0051
 ```
 
+```yaml case
+name: coprime picks that are rare among very many are found in every variant
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><sequence name="odds" from="3" to="1999" step="2"/><selectFromSequence name="s" from="1" to="2000" exclude="$odds" numToSelect="2" coprime/><selectFromSequence name="t" from="1" to="2000" exclude="$odds" numToSelect="3" coprime/></setup>
+    <p name="p"><boolean>$s[1] = 1 or $s[2] = 1</boolean>, <boolean>$t[1] = 1 or $t[2] = 1 or $t[3] = 1</boolean>, $s.numItems, $t.numItems</p>
+variants: [1, 2, 3, 4]
+expect:
+    showsOf: [{ name: p, shows: "true, true, 2, 3" }]
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#4638"
+        reason: "refused, for the number of values left out"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'after the load (variant 3): p shows'
+            - 'after the load (variant 4): p shows'
+            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"s\" from=\"1\" to=\"2000\" exclude=\"$odds\" numToSelect=\"2\" coprime/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"t\" from=\"1\" to=\"2000\" exclude=\"$odds\" numToSelect=\"3\" coprime/>"'
+```
+
+```yaml case
+name: the one combination of values or primes that others leave is found where another selection gives the range
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="3" to="3"/><selectFromSequence name="b" from="5" to="5"/></setup>
+    <p name="p"><selectFromSequence to="$a" numToSelect="2" excludeCombinations="(1 2) (2 1) (1 3) (3 1) (2 3)"/></p>
+    <p name="q"><selectPrimeNumbers to="$b" numToSelect="2" excludeCombinations="(2 3) (3 2) (2 5) (5 2) (3 5)"/></p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: p, shows: "3, 2" }, { name: q, shows: "5, 3" }]
+    diagnostics: []
+expectedFailures:
+    js:
+        ref: "#4635"
+        reason: "an error at each"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'after the load (variant 1): q shows'
+            - 'after the load (variant 2): q shows'
+            - 'unexpected error doenet-e0044 at "<selectFromSequence to=\"$a\" numToSelect=\"2\" excludeCombinations=\"(1 2) (2 1) (1 3) (3 1) (2 3)\"/>"'
+            - 'unexpected error doenet-e0051 at "<selectPrimeNumbers to=\"$b\" numToSelect=\"2\" excludeCombinations=\"(2 3) (3 2) (2 5) (5 2) (3 5)\"/>"'
+```
+
 ### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
 
 **Rule.** The load finds the range of every parameter from the DoenetML, not by trying variants,
@@ -1511,7 +1600,10 @@ rounded up ends at `to` exactly.
 **Status.** Known violations: #2563 (a `<selectRandomNumbers>`'s parameters aren't checked; a
 selection whose parameters read nothing from the variant, or a `copy` with parameters of its own,
 fails when it is made, in some variants only; false errors), #5296 (the cells core: no error
-for a `<selectRandomNumbers>` that another selection makes impossible).
+for a `<selectRandomNumbers>` that another selection makes impossible), #5393, #5394, #5395 (the cells
+core: a computed count that isn't whole picks nothing, no error for a selection that `coprime`,
+`excludeCombinations` or its options for variants make impossible, and an error on many that can
+always be made).
 
 **Cases.**
 
@@ -1678,6 +1770,775 @@ expectedFailures:
             - 'no error at "standardDeviation=\"$sd\""'
 ```
 
+```yaml case
+name: a parameter from another selection is checked over every value it can take, and one value that fails is an error in every variant
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" from="5" to="10"/>
+        <selectFromSequence name="a2" from="1" to="10"/>
+        <selectFromSequence name="a3" to="10"/>
+        <selectFromSequence name="a4" to="10"/>
+        <selectPrimeNumbers name="a5" from="10" to="20"/>
+        <selectPrimeNumbers name="a6" to="20"/>
+        <selectFromSequence name="a7" from="3" to="4"/>
+        <selectFromSequence name="a8" from="1" to="3"/>
+        <selectFromSequence name="a9" from="0" to="2"/>
+        <selectFromSequence name="a10" from="2" to="3"/>
+        <selectFromSequence name="a11" from="1" to="3"/>
+        <selectFromSequence name="a12" to="5"/>
+    </setup>
+    <p><selectFromSequence to="$a1" numToSelect="3" name="s1"/></p><p name="pp1">$s1.numItems</p>
+    <p name="p2"><selectFromSequence to="$a2" numToSelect="3"/></p>
+    <p><selectFromSequence to="10" exclude="$a3" numToSelect="9" name="s3"/></p><p name="pp3">$s3.numItems</p>
+    <p name="p4"><selectFromSequence to="10" exclude="$a4" numToSelect="10"/></p>
+    <p><selectPrimeNumbers to="$a5" numToSelect="3" name="s5"/></p><p name="pp5">$s5.numItems</p>
+    <p name="p6"><selectPrimeNumbers to="$a6" numToSelect="3"/></p>
+    <p name="p7"><select numToSelect="$a7">u v w</select></p>
+    <p><selectFromSequence from="$a8" to="9" numToSelect="2" coprime name="s8"/></p><p name="pp8">$s8.numItems</p>
+    <p name="p9"><selectFromSequence from="$a9" to="5" numToSelect="2" coprime/></p>
+    <p><selectFromSequence to="$a10" numToSelect="2" withReplacement excludeCombinations="(1 1) (2 2)" name="s10"/></p><p name="pp10">$s10.numItems</p>
+    <p name="p11"><selectFromSequence to="$a11" numToSelect="2" withReplacement excludeCombinations="(1 1) (2 2)"/></p>
+    <p><selectFromSequence to="$a12" numToSelect="4" withReplacement name="s12"/></p><p name="pp12">$s12.numItems</p>
+variants: [1, 2, 3]
+expect:
+    showsOf:
+        - { name: pp1, shows: "3" }
+        - { name: p2, shows: "⟦⟧" }
+        - { name: pp3, shows: "9" }
+        - { name: p4, shows: "⟦⟧" }
+        - { name: pp5, shows: "3" }
+        - { name: p6, shows: "⟦⟧" }
+        - { name: p7, shows: "⟦⟧" }
+        - { name: pp8, shows: "2" }
+        - { name: p9, shows: "⟦⟧" }
+        - { name: pp10, shows: "2" }
+        - { name: p11, shows: "⟦⟧" }
+        - { name: pp12, shows: "4" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="$a2" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence to="10" exclude="$a4" numToSelect="10"/>' }
+        - { level: error, marks: '<selectPrimeNumbers to="$a6" numToSelect="3"/>' }
+        - { level: error, marks: '<select numToSelect="$a7">u v w</select>' }
+        - { level: error, marks: '<selectFromSequence from="$a9" to="5" numToSelect="2" coprime/>' }
+        - { level: error, marks: '<selectFromSequence to="$a11" numToSelect="2" withReplacement excludeCombinations="(1 1) (2 2)"/>' }
+expectedFailures:
+    cells:
+        ref: "#5394, #5395"
+        reason: "`coprime` and excludeCombinations a value makes impossible are no error, and a range from a prime selection is one"
+        fails:
+            - 'after the load (variant 1): pp5 shows'
+            - 'after the load (variant 2): pp5 shows'
+            - 'after the load (variant 3): pp5 shows'
+            - 'after the load (variant 1): p9 shows'
+            - 'after the load (variant 2): p9 shows'
+            - 'after the load (variant 3): p9 shows'
+            - 'after the load (variant 1): p11 shows'
+            - 'after the load (variant 2): p11 shows'
+            - 'after the load (variant 3): p11 shows'
+            - 'no error at "<selectPrimeNumbers to=\"$a6\" numToSelect=\"3\"/>"'
+            - 'no error at "<selectFromSequence from=\"$a9\" to=\"5\" numToSelect=\"2\" coprime/>"'
+            - 'no error at "<selectFromSequence to=\"$a11\" numToSelect=\"2\" withReplacement excludeCombinations=\"(1 1) (2 2)\"/>"'
+            - 'unexpected error doenet-e0074 at "to=\"$a5\""'
+            - 'unexpected error doenet-e0074 at "to=\"$a6\""'
+```
+
+```yaml case
+name: values that depend on each other are taken together, and entries of a selection without replacement are different
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" to="5"/>
+        <selectFromSequence name="b2" to="5"/><selectFromSequence name="a2" to="$b2"/>
+        <selectFromSequence name="a3" to="3" numToSelect="2"/>
+        <selectFromSequence name="a4" to="9" numToSelect="2"/><number name="d4">abs($a4[1]-$a4[2])</number>
+        <selectFromSequence name="a5" to="9" numToSelect="2" withReplacement/><number name="d5">abs($a5[1]-$a5[2])</number>
+        <selectFromSequence name="b6" from="20" to="30" numToSelect="2"/><selectFromSequence name="a6" from="3" to="4"/>
+        <selectFromSequence name="b7" to="10" numToSelect="2"/><selectFromSequence name="a7" from="3" to="4"/>
+        <selectFromSequence name="a8" to="3"/><selectFromSequence name="b8" to="3" exclude="$a8"/>
+        <selectFromSequence name="a9" to="3"/><selectFromSequence name="b9" to="3" exclude="$a9"/>
+        <selectFromSequence name="a10" to="1250"/><selectFromSequence name="b10" from="-1" to="1" exclude="0"/><selectFromSequence name="c10" to="8"/>
+    </setup>
+    <p><selectFromSequence from="$a1" to="$a1+2" numToSelect="3" name="s1"/></p><p name="pp1">$s1.numItems</p>
+    <p><selectFromSequence from="$a2" to="$b2" name="s2"/></p><p name="pp2"><boolean>$s2 > 0</boolean></p>
+    <p name="p3"><selectFromSequence to="$a3[1]" numToSelect="$a3[2]"/></p>
+    <p><selectFromSequence to="$d4" name="s4"/></p><p name="pp4"><boolean>$s4 > 0</boolean></p>
+    <p name="p5"><selectFromSequence to="$d5"/></p>
+    <p name="p6"><selectFromSequence to="$a6" exclude="$b6" numToSelect="$a6-1"/></p>
+    <p name="p7"><selectFromSequence to="$a7" exclude="$b7" numToSelect="$a7-1"/></p>
+    <p><selectFromSequence to="3" exclude="$a8 $b8" name="s8"/></p><p name="pp8"><boolean>$s8 > 0</boolean></p>
+    <p name="p9"><selectFromSequence to="3" exclude="$a9 $b9" numToSelect="2"/></p>
+    <p><selectFromSequence from="$a10+$c10" to="$a10+$c10+40000*$b10/$b10" exclude="3 4 5 6 7 8 9" numToSelect="2" name="s10"/></p><p name="pp10">$s10.numItems</p>
+variants: [1, 2]
+expect:
+    showsOf:
+        - { name: pp1, shows: "3" }
+        - { name: pp2, shows: "true" }
+        - { name: p3, shows: "⟦⟧" }
+        - { name: pp4, shows: "true" }
+        - { name: p5, shows: "⟦⟧" }
+        - { name: p7, shows: "⟦⟧" }
+        - { name: pp8, shows: "true" }
+        - { name: p9, shows: "⟦⟧" }
+        - { name: pp10, shows: "2" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="$a3[1]" numToSelect="$a3[2]"/>' }
+        - { level: error, marks: '<selectFromSequence to="$d5"/>' }
+        - { level: error, marks: '<selectFromSequence to="$a7" exclude="$b7" numToSelect="$a7-1"/>' }
+        - { level: error, marks: '<selectFromSequence to="3" exclude="$a9 $b9" numToSelect="2"/>' }
+expectedFailures:
+    cells:
+        ref: "#5395"
+        reason: "errors on the selections that can always be made, and at the parameter on those that can't"
+        fails:
+            - 'after the load (variant 1): pp1 shows'
+            - 'after the load (variant 2): pp1 shows'
+            - 'after the load (variant 1): pp2 shows'
+            - 'after the load (variant 2): pp2 shows'
+            - 'after the load (variant 1): pp4 shows'
+            - 'after the load (variant 2): pp4 shows'
+            - 'after the load (variant 1): pp10 shows'
+            - 'after the load (variant 2): pp10 shows'
+            - 'no error at "<selectFromSequence to=\"$d5\"/>"'
+            - 'no error at "<selectFromSequence to=\"$a7\" exclude=\"$b7\" numToSelect=\"$a7-1\"/>"'
+            - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"$a1\" to=\"$a1+2\" numToSelect=\"3\" name=\"s1\"/>"'
+            - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"$a2\" to=\"$b2\" name=\"s2\"/>"'
+            - 'unexpected error doenet-e0074 at "to=\"$d4\""'
+            - 'unexpected error doenet-e0074 at "to=\"$d5\""'
+            - 'unexpected error doenet-e0074 at "exclude=\"$b6\""'
+            - 'unexpected error doenet-e0074 at "exclude=\"$b7\""'
+            - 'unexpected error doenet-e0074 at "to=\"$a10+$c10+40000*$b10/$b10\""'
+```
+
+```yaml case
+name: an entry a selection may not have is nothing, so a parameter that reads it fails, and one always there is read
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" to="2"/><selectFromSequence name="b1" to="3" numToSelect="$a1"/>
+        <selectFromSequence name="b2" to="5" numToSelect="2"/><selectFromSequence name="k2" to="3"/>
+        <selectFromSequence name="a3" from="2" to="3"/><selectFromSequence name="b3" to="3" numToSelect="$a3"/>
+        <selectFromSequence name="b4" to="5" numToSelect="2"/><selectFromSequence name="k4" to="2"/>
+        <selectFromSequence name="b5" type="letters" to="e" numToSelect="2"/>
+        <selectFromSequence name="a6" to="2"/><selectFromSequence name="b6" to="3" numToSelect="$a6"/>
+        <selectFromSequence name="b7" to="5" numToSelect="3"/>
+        <selectFromSequence name="a8" to="2"/><selectFromSequence name="b8" to="9" numToSelect="$a8"/>
+        <selectFromSequence name="k9" to="2"/><list name="l9" type="number">1 2</list>
+        <selectFromSequence name="k10" to="2"/><list name="l10" type="number">1 3</list>
+    </setup>
+    <p name="p1"><selectFromSequence to="$b1[2]+$a1" numToSelect="2"/></p>
+    <p name="p2"><selectFromSequence to="$b2[$k2]"/></p>
+    <p><selectFromSequence to="$b3[2]+1" numToSelect="2" name="s3"/></p><p name="pp3">$s3.numItems</p>
+    <p><selectFromSequence to="$b4[$k4]" name="s4"/></p><p name="pp4"><boolean>$s4 > 0</boolean></p>
+    <p name="p5"><selectFromSequence type="letters" to="$b5[3]"/></p>
+    <p><selectFromSequence to="5" exclude="$b6[2]" numToSelect="4" name="s6"/></p><p name="pp6">$s6.numItems</p>
+    <p name="p7"><repeat for="1 2 3" indexName="i7"><selectFromSequence to="$b7[$i7]+1" numToSelect="2"/></repeat></p>
+    <p name="p8"><selectFromSequence from="$b8[2]" to="$b8[2]+3"/></p>
+    <p name="p9"><select numToSelect="$l9[$k9]">a b</select></p>
+    <p name="p10"><select numToSelect="$l10[$k10]">a b</select></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "⟦⟧" }
+        - { name: p2, shows: "⟦⟧" }
+        - { name: pp3, shows: "2" }
+        - { name: pp4, shows: "true" }
+        - { name: p5, shows: "⟦⟧" }
+        - { name: pp6, shows: "4" }
+        - { name: p8, shows: "⟦⟧" }
+        - { name: p10, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="$b1[2]+$a1" numToSelect="2"/>' }
+        - { level: error, marks: '<selectFromSequence to="$b2[$k2]"/>' }
+        - { level: error, marks: '<selectFromSequence type="letters" to="$b5[3]"/>' }
+        - { level: error, marks: '<selectFromSequence from="$b8[2]" to="$b8[2]+3"/>' }
+        - { level: error, marks: '<select numToSelect="$l10[$k10]">a b</select>' }
+expectedFailures:
+    cells:
+        ref: "#5395"
+        reason: "errors on the selections that can always be made, and at the parameter on those that can't"
+        fails:
+            - 'after the load: pp3 shows'
+            - 'after the load: pp4 shows'
+            - 'after the load: pp6 shows'
+            - 'after the load: no error at "<selectFromSequence to=\"$b1[2]+$a1\" numToSelect=\"2\"/>"'
+            - 'after the load: no error at "<selectFromSequence to=\"$b2[$k2]\"/>"'
+            - 'after the load: no error at "<selectFromSequence from=\"$b8[2]\" to=\"$b8[2]+3\"/>"'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$b1[2]+$a1\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$b2[$k2]\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$b3[2]+1\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$b4[$k4]\""'
+            - 'after the load: unexpected error doenet-e0074 at "exclude=\"$b6[2]\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$b7[$i7]+1\""'
+            - 'after the load: unexpected error doenet-e0074 at "from=\"$b8[2]\""'
+            - 'after the load: unexpected error doenet-e0073 at "<select numToSelect=\"$l9[$k9]\">a b</select>"'
+```
+
+```yaml case
+name: a math or letters sequence is checked over every value its parameters can take
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" type="letters" from="a" to="c"/>
+        <selectFromSequence name="a2" type="letters" from="c" to="e"/>
+        <selectFromSequence name="a3" type="letters" from="c" to="e"/>
+        <selectFromSequence name="a4" type="letters" to="c"/>
+        <selectFromSequence name="a5" from="3" to="4"/>
+        <selectFromSequence name="a6" from="1" to="2"/>
+        <selectFromSequence name="a7" type="math" from="x" step="1" length="3"/>
+        <selectFromSequence name="a8" type="math" from="x" step="1" length="3"/>
+        <selectFromSequence name="a9" from="3" to="4"/>
+        <selectFromSequence name="a10" from="3" to="4"/>
+        <select name="t11" type="text">a %</select>
+        <select name="b12"><option><math>x</math></option><option><number>1</number></option></select>
+    </setup>
+    <p name="p1"><selectFromSequence type="letters" from="a" to="$a1" numToSelect="2"/></p>
+    <p><selectFromSequence type="letters" from="$a2" to="z" numToSelect="2" name="s2"/></p><p name="pp2">$s2.numItems</p>
+    <p><selectFromSequence type="letters" from="a" to="$a3 " numToSelect="3" name="s3"/></p><p name="pp3">$s3.numItems</p>
+    <p name="p4"><selectFromSequence type="letters" from="a" to="c" exclude="$a4" numToSelect="3"/></p>
+    <p name="p5"><selectFromSequence type="letters" from="a" length="$a5" exclude="a b" numToSelect="$a5-1"/></p>
+    <p name="p6"><selectFromSequence type="math" from="-10" step="0.1" length="102" exclude="$a6/10" numToSelect="102"/></p>
+    <p><selectFromSequence type="math" from="$a7" step="1" length="2" numToSelect="2" name="s7"/></p><p name="pp7">$s7.numItems</p>
+    <p name="p8"><selectFromSequence type="math" from="$a8" length="2" numToSelect="3"/></p>
+    <p><selectFromSequence type="math" from="x" length="$a9" exclude="x+1 x+1" numToSelect="2" name="s9"/></p><p name="pp9">$s9.numItems</p>
+    <p name="p10"><selectFromSequence type="math" from="x" length="$a10" exclude="y" numToSelect="3"/></p>
+    <p name="p11"><selectFromSequence type="letters" from="$t11" length="3"/></p>
+    <p><selectFromSequence type="math" from="$b12" length="3" numToSelect="3" name="s12"/></p><p name="pp12">$s12.numItems</p>
+variants: [1, 2]
+expect:
+    showsOf:
+        - { name: p1, shows: "⟦⟧" }
+        - { name: pp2, shows: "2" }
+        - { name: pp3, shows: "3" }
+        - { name: p4, shows: "⟦⟧" }
+        - { name: p5, shows: "⟦⟧" }
+        - { name: p6, shows: "⟦⟧" }
+        - { name: pp7, shows: "2" }
+        - { name: p8, shows: "⟦⟧" }
+        - { name: pp9, shows: "2" }
+        - { name: p10, shows: "⟦⟧" }
+        - { name: p11, shows: "⟦⟧" }
+        - { name: pp12, shows: "3" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence type="letters" from="a" to="$a1" numToSelect="2"/>' }
+        - { level: error, marks: '<selectFromSequence type="letters" from="a" to="c" exclude="$a4" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence type="letters" from="a" length="$a5" exclude="a b" numToSelect="$a5-1"/>' }
+        - { level: error, marks: '<selectFromSequence type="math" from="-10" step="0.1" length="102" exclude="$a6/10" numToSelect="102"/>' }
+        - { level: error, marks: '<selectFromSequence type="math" from="$a8" length="2" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence type="math" from="x" length="$a10" exclude="y" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence type="letters" from="$t11" length="3"/>' }
+expectedFailures:
+    cells:
+        ref: "#5396"
+        reason: "refused, those that can always be made too"
+        fails:
+            - 'after the load (variant 1): pp2 shows'
+            - 'after the load (variant 2): pp2 shows'
+            - 'after the load (variant 1): pp3 shows'
+            - 'after the load (variant 2): pp3 shows'
+            - 'after the load (variant 1): pp7 shows'
+            - 'after the load (variant 2): pp7 shows'
+            - 'after the load (variant 1): pp9 shows'
+            - 'after the load (variant 2): pp9 shows'
+            - 'after the load (variant 1): pp12 shows'
+            - 'after the load (variant 2): pp12 shows'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"$a2\" to=\"z\" numToSelect=\"2\" name=\"s2\"/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"$a3 \" numToSelect=\"3\" name=\"s3\"/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$a7\" step=\"1\" length=\"2\" numToSelect=\"2\" name=\"s7\"/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" length=\"$a9\" exclude=\"x+1 x+1\" numToSelect=\"2\" name=\"s9\"/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$b12\" length=\"3\" numToSelect=\"3\" name=\"s12\"/>"'
+```
+
+```yaml case
+name: a parameter that some pick makes no number is an error, also where the count of values does not read it
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <select name="b1"><option><math>x</math></option><option><number>1</number></option></select>
+        <select name="b2"><option><math>x</math></option><option><number>1</number></option></select>
+        <select name="b3"><option><math>x</math></option><option><number>1</number></option></select>
+        <select name="b4"><option><math>x</math></option><option><number>1</number></option></select>
+        <select name="b5"><option><math>x</math></option><option><number>1</number></option></select>
+        <select name="b6"><option><math>x</math></option><option><number>1</number></option></select>
+        <selectFromSequence name="a7" to="2"/><number name="m7">($a7-1)/($a7-1)</number>
+        <selectFromSequence name="z8" from="0" to="1"/>
+        <selectFromSequence name="k9" to="4"/><list name="l9" type="number">5 6 7</list>
+        <selectFromSequence name="a10" from="1" to="3"/>
+        <selectFromSequence name="a11" to="2"/><number name="m11">1/($a11-1)</number>
+        <select name="a12"><option><number>1</number><number>2</number></option><option><number>3</number></option></select>
+        <select name="a13" type="math">2i 3</select>
+    </setup>
+    <p name="p1"><selectFromSequence from="$b1" to="$b1+3"/></p>
+    <p name="p2"><selectFromSequence from="0*$b2+1" to="0*$b2+4"/></p>
+    <p name="p3"><selectFromSequence from="$b3" length="3"/></p>
+    <p name="p4"><selectFromSequence step="$b4" length="3"/></p>
+    <p name="p5"><select numToSelect="$b5" withReplacement>u v w</select></p>
+    <p name="p6"><selectPrimeNumbers from="0*$b6+2" to="20"/></p>
+    <p name="p7"><selectFromSequence from="$m7" to="$m7+3"/></p>
+    <p name="p8"><select numToSelect="1/$z8" withReplacement>u v</select></p>
+    <p name="p9"><selectFromSequence to="$l9[$k9]"/></p>
+    <p><selectFromSequence from="1" to="+$a10" name="s10"/></p><p name="pp10"><boolean>$s10 > 0</boolean></p>
+    <p name="p11"><selectFromSequence from="$m11" to="$m11+3"/></p>
+    <p name="p12"><selectFromSequence to="$a12" numToSelect="2"/></p>
+    <p name="p13"><selectFromSequence to="$a13" numToSelect="2"/></p>
+variants: [1, 2]
+expect:
+    showsOf:
+        - { name: p1, shows: "⟦⟧" }
+        - { name: p2, shows: "⟦⟧" }
+        - { name: p3, shows: "⟦⟧" }
+        - { name: p4, shows: "⟦⟧" }
+        - { name: p5, shows: "⟦⟧" }
+        - { name: p6, shows: "⟦⟧" }
+        - { name: p7, shows: "⟦⟧" }
+        - { name: p8, shows: "⟦⟧" }
+        - { name: p9, shows: "⟦⟧" }
+        - { name: pp10, shows: "true" }
+        - { name: p11, shows: "⟦⟧" }
+        - { name: p12, shows: "⟦⟧" }
+        - { name: p13, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence from="$b1" to="$b1+3"/>' }
+        - { level: error, marks: '<selectFromSequence from="0*$b2+1" to="0*$b2+4"/>' }
+        - { level: error, marks: '<selectFromSequence from="$b3" length="3"/>' }
+        - { level: error, marks: '<selectFromSequence step="$b4" length="3"/>' }
+        - { level: error, marks: '<select numToSelect="$b5" withReplacement>u v w</select>' }
+        - { level: error, marks: '<selectPrimeNumbers from="0*$b6+2" to="20"/>' }
+        - { level: error, marks: '<selectFromSequence from="$m7" to="$m7+3"/>' }
+        - { level: error, marks: '<select numToSelect="1/$z8" withReplacement>u v</select>' }
+        - { level: error, marks: '<selectFromSequence to="$l9[$k9]"/>' }
+        - { level: error, marks: '<selectFromSequence from="$m11" to="$m11+3"/>' }
+        - { level: error, marks: '<selectFromSequence to="$a12" numToSelect="2"/>' }
+        - { level: error, marks: '<selectFromSequence to="$a13" numToSelect="2"/>' }
+expectedFailures:
+    cells:
+        ref: "#5395"
+        reason: "the errors are at the parameter"
+        fails:
+            - 'no error at "<selectFromSequence from=\"$b1\" to=\"$b1+3\"/>"'
+            - 'no error at "<selectFromSequence from=\"0*$b2+1\" to=\"0*$b2+4\"/>"'
+            - 'no error at "<selectFromSequence from=\"$b3\" length=\"3\"/>"'
+            - 'no error at "<selectPrimeNumbers from=\"0*$b6+2\" to=\"20\"/>"'
+            - 'no error at "<selectFromSequence from=\"$m7\" to=\"$m7+3\"/>"'
+            - 'no error at "<selectFromSequence to=\"$l9[$k9]\"/>"'
+            - 'no error at "<selectFromSequence from=\"$m11\" to=\"$m11+3\"/>"'
+            - 'no error at "<selectFromSequence to=\"$a13\" numToSelect=\"2\"/>"'
+            - 'unexpected error doenet-e0074 at "from=\"$b1\""'
+            - 'unexpected error doenet-e0074 at "from=\"0*$b2+1\""'
+            - 'unexpected error doenet-e0074 at "from=\"$b3\""'
+            - 'unexpected error doenet-e0074 at "from=\"0*$b6+2\""'
+            - 'unexpected error doenet-e0074 at "from=\"$m7\""'
+            - 'unexpected error doenet-e0074 at "to=\"$l9[$k9]\""'
+            - 'unexpected error doenet-e0074 at "from=\"$m11\""'
+            - 'unexpected error doenet-e0074 at "to=\"$a13\""'
+```
+
+```yaml case
+name: an exclusion from a sequence whose step can be 0 leaves out every value
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="b1" from="0" to="1"/>
+        <selectFromSequence name="a2" from="1" to="2"/>
+        <selectFromSequence name="b3" from="1" to="2"/>
+    </setup>
+    <p name="p1"><selectFromSequence from="3" step="$b1" length="5" exclude="3" numToSelect="2"/></p>
+    <p name="p2"><selectFromSequence from="1" to="$a2" length="3" exclude="1"/></p>
+    <p><selectFromSequence from="1" step="$b3" length="5" exclude="1" numToSelect="4" name="s3"/></p><p name="pp3">$s3.numItems</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "⟦⟧" }
+        - { name: p2, shows: "⟦⟧" }
+        - { name: pp3, shows: "4" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence from="3" step="$b1" length="5" exclude="3" numToSelect="2"/>' }
+        - { level: error, marks: '<selectFromSequence from="1" to="$a2" length="3" exclude="1"/>' }
+expectedFailures:
+    cells:
+        ref: "#5395"
+        reason: "an error at `from`, on the one that can always be made too"
+        fails:
+            - 'after the load: pp3 shows'
+            - 'after the load: no error at "<selectFromSequence from=\"3\" step=\"$b1\" length=\"5\" exclude=\"3\" numToSelect=\"2\"/>"'
+            - 'after the load: no error at "<selectFromSequence from=\"1\" to=\"$a2\" length=\"3\" exclude=\"1\"/>"'
+            - 'after the load: unexpected error doenet-e0074 at "from=\"3\""'
+            - 'after the load: unexpected error doenet-e0074 at "from=\"1\""'
+```
+
+```yaml case
+name: values counted back from to, in numbers and letters, are those the check reads
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" type="letters" from="a" to="e"/>
+        <selectFromSequence name="n2" from="1" to="5"/>
+        <selectFromSequence name="a3" to="3" length="5"/>
+        <selectFromSequence name="a4" to="2.6"/>
+        <selectFromSequence name="t5" from="1000" to="1001"/>
+        <selectFromSequence name="t6" from="1000" to="1001"/>
+        <selectRandomNumbers name="a7" type="discreteUniform" from="0" to="1" step="0.1"/>
+        <selectRandomNumbers name="a8" type="discreteUniform" to="1" step="0.3"/>
+        <selectRandomNumbers name="a9" type="discreteUniform" step="2"/>
+        <selectFromSequence name="a10" from="0" to="2.9999999999"/>
+        <selectFromSequence name="a11" from="1" to="(0.1+0.7)*10"/>
+    </setup>
+    <p name="p1"><selectFromSequence type="letters" to="$a1" length="3" numToSelect="3"/></p>
+    <p name="p2"><selectFromSequence type="letters" to="c" length="$n2" numToSelect="$n2"/></p>
+    <p name="p3"><selectFromSequence from="1" to="$a3"/></p>
+    <p name="p4"><selectFromSequence from="1" to="$a4" numToSelect="$a4"/></p>
+    <p><selectFromSequence from="$t5" to="$t5+0.3" step="0.1" numToSelect="4" name="s5"/></p><p name="pp5">$s5.numItems</p>
+    <p name="p6"><selectFromSequence from="$t6" to="$t6+0.25" step="0.1" numToSelect="4"/></p>
+    <p name="p7"><selectFromSequence from="1" to="9" numToSelect="floor($a7*10)"/></p>
+    <p name="p8"><selectFromSequence from="1" to="9" numToSelect="ceil($a8*10)"/></p>
+    <p name="p9"><selectFromSequence from="1" to="1" numToSelect="$a9"/></p>
+    <p name="p10"><selectFromSequence from="1" to="1" numToSelect="ceil($a10/2.9999999999)"/></p>
+    <p name="p11"><selectFromSequence from="1" to="8" numToSelect="$a11"/></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "⟦⟧" }
+        - { name: p2, shows: "⟦⟧" }
+        - { name: p3, shows: "⟦⟧" }
+        - { name: p4, shows: "⟦⟧" }
+        - { name: pp5, shows: "4" }
+        - { name: p6, shows: "⟦⟧" }
+        - { name: p7, shows: "⟦⟧" }
+        - { name: p8, shows: "⟦⟧" }
+        - { name: p9, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence type="letters" to="$a1" length="3" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence type="letters" to="c" length="$n2" numToSelect="$n2"/>' }
+        - { level: error, marks: '<selectFromSequence from="1" to="$a3"/>' }
+        - { level: error, marks: '<selectFromSequence from="1" to="$a4" numToSelect="$a4"/>' }
+        - { level: error, marks: '<selectFromSequence from="$t6" to="$t6+0.25" step="0.1" numToSelect="4"/>' }
+        - { level: error, marks: '<selectFromSequence from="1" to="9" numToSelect="floor($a7*10)"/>' }
+        - { level: error, marks: '<selectFromSequence from="1" to="9" numToSelect="ceil($a8*10)"/>' }
+        - { level: error, marks: '<selectFromSequence from="1" to="1" numToSelect="$a9"/>' }
+expectedFailures:
+    cells:
+        ref: "#5395"
+        reason: "an error on the one that can always be made"
+        fails:
+            - 'after the load: pp5 shows'
+            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$t5\" to=\"$t5+0.3\" step=\"0.1\" numToSelect=\"4\" name=\"s5\"/>"'
+```
+
+```yaml case
+name: with a count from an input, an index is checked over every iteration a reader could make, also one far along
+doenetML: |
+    <variantControl uniqueVariants="false"/><mathInput name="n" prefill="2"/>
+    <p name="p1"><repeatForSequence to="$n" indexName="i1"><selectFromSequence to="$i1"/></repeatForSequence></p>
+    <p name="p2"><repeatForSequence to="$n" indexName="i2"><selectFromSequence to="$i2" numToSelect="3"/></repeatForSequence></p>
+    <p name="p3"><repeatForSequence to="$n" indexName="i3"><selectFromSequence from="$i3" to="$i3+5" numToSelect="3"/></repeatForSequence></p>
+    <p name="p4"><repeatForSequence to="$n" indexName="i4"><selectFromSequence to="$i4" numToSelect="$i4"/></repeatForSequence></p>
+    <p name="p5"><repeatForSequence to="$n" indexName="i5"><selectFromSequence from="$i5" to="1000000"/></repeatForSequence></p>
+    <p name="p6"><repeatForSequence to="$n" indexName="i6"><select numToSelect="$i6">a b c</select></repeatForSequence></p>
+    <p name="p7"><repeatForSequence to="$n" indexName="i7"><selectFromSequence to="$i7+1" numToSelect="2"/></repeatForSequence></p>
+    <p name="p8"><repeatForSequence to="$n" indexName="i8"><selectFromSequence type="math" from="x" length="$i8" numToSelect="2"/></repeatForSequence></p>
+    <p name="p9"><repeatForSequence to="$n" indexName="i9"><selectFromSequence type="math" from="$i9" to="$i9+3" numToSelect="4"/></repeatForSequence></p>
+    <p name="p10"><repeatForSequence to="$n" indexName="i10"><selectFromSequence type="letters" from="a" to="z" length="$i10+1" numToSelect="$i10+1"/></repeatForSequence></p>
+    <p name="p11"><repeatForSequence to="$n" indexName="i11"><selectFromSequence from="$i11" to="$i11+0.3" step="0.1" numToSelect="4"/></repeatForSequence></p>
+expect:
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="$i2" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence from="$i5" to="1000000"/>' }
+        - { level: error, marks: '<select numToSelect="$i6">a b c</select>' }
+        - { level: error, marks: '<selectFromSequence type="math" from="x" length="$i8" numToSelect="2"/>' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+        - { level: info, marks: 'to="$n"' }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "to=\"$n\""'
+    cells:
+        ref: "#3798, #5395, #5396"
+        reason: "no info at load where a reader could cause it, and errors on selections that can always be made"
+        fails:
+            - 'after the load: no info at "to=\"$n\""'
+            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i3\" to=\"$i3+5\" numToSelect=\"3\"/>"'
+            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$i4\" numToSelect=\"$i4\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$i9\" to=\"$i9+3\" numToSelect=\"4\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"a\" to=\"z\" length=\"$i10+1\" numToSelect=\"$i10+1\"/>"'
+            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i11\" to=\"$i11+0.3\" step=\"0.1\" numToSelect=\"4\"/>"'
+```
+
+```yaml case
+name: a repeat's value is checked over the values it goes over, written, counted or selected
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a4" from="1" to="9" numToSelect="2"/>
+    </setup>
+    <p name="p1"><repeat for="3 4 5" valueName="v1"><selectFromSequence to="$v1" numToSelect="3"/></repeat></p>
+    <p name="p2"><repeat for="1 3 5" valueName="v2"><selectFromSequence to="$v2" numToSelect="3"/></repeat></p>
+    <p name="p3"><repeatForSequence from="2" to="5" valueName="v3"><selectFromSequence to="$v3" numToSelect="3"/></repeatForSequence></p>
+    <p name="p4"><repeat for="$a4" valueName="v4"><selectFromSequence to="$v4" numToSelect="2"/></repeat></p>
+expect:
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="$v2" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence to="$v3" numToSelect="3"/>' }
+        - { level: error, marks: '<selectFromSequence to="$v4" numToSelect="2"/>' }
+expectedFailures:
+    cells:
+        ref: "#5346"
+        reason: "each is an error at the parameter"
+        fails:
+            - 'after the load: no error at "<selectFromSequence to=\"$v2\" numToSelect=\"3\"/>"'
+            - 'after the load: no error at "<selectFromSequence to=\"$v3\" numToSelect=\"3\"/>"'
+            - 'after the load: no error at "<selectFromSequence to=\"$v4\" numToSelect=\"2\"/>"'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$v1\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$v2\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$v3\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$v4\""'
+```
+
+```yaml case
+name: a selection that reads a selectRandomNumbers is checked over what it can draw
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectRandomNumbers name="r1" type="discreteUniform" from="3" to="5"/>
+        <selectRandomNumbers name="r2" from="1" to="5"/>
+        <selectRandomNumbers name="r3" from="1" to="5"/>
+    </setup>
+    <p><selectFromSequence to="$r1" numToSelect="3" name="s1"/></p><p name="pp1">$s1.numItems</p>
+    <p><selectFromSequence to="$r2" name="s2"/></p><p name="pp2"><boolean>$s2 > 0</boolean></p>
+    <p name="p3"><selectFromSequence to="$r3" numToSelect="2"/></p>
+expect:
+    showsOf:
+        - { name: pp1, shows: "3" }
+        - { name: pp2, shows: "true" }
+        - { name: p3, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="$r3" numToSelect="2"/>' }
+```
+
+```yaml case
+name: a withReplacement from another selection is checked for each of its values
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <select name="b1" type="boolean">true false</select><selectFromSequence name="a1" to="3"/>
+        <selectFromSequence name="x2" from="1" to="2"/><selectFromSequence name="a2" to="3"/>
+    </setup>
+    <p name="p1"><select numToSelect="$a1" withReplacement="$b1">u</select></p>
+    <p name="p2"><select numToSelect="$a2" withReplacement="$x2 > 0">u</select></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "⟦⟧" }
+        - { name: p2, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<select numToSelect="$a1" withReplacement="$b1">u</select>' }
+        - { level: error, marks: 'withReplacement="$x2 > 0"', quotes: ['$x2 > 0'] }
+expectedFailures:
+    cells:
+        ref: "#5347"
+        reason: "any reference is an error at the attribute, which doesn't name the part"
+        fails:
+            - 'after the load: no error at "<select numToSelect=\"$a1\" withReplacement=\"$b1\">u</select>"'
+            - 'after the load: no error at "withReplacement=\"$x2 > 0\""'
+            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$b1\""'
+            - 'after the load: unexpected error doenet-e0090 at "withReplacement=\"$x2 > 0\""'
+```
+
+```yaml case
+name: a parameter that isn't a number is an error at it, and the rest shows
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <p><select numToSelect="x">u v</select></p>
+    <p><selectFromSequence to="5" numToSelect="x"/></p>
+    <p><selectPrimeNumbers to="20" numToSelect="x"/></p>
+    <p><selectRandomNumbers numToSelect="x"/></p>
+    <p><selectFromSequence from="x" length="3"/></p>
+    <p><selectFromSequence step="x" length="3"/></p>
+    <p><selectRandomNumbers type="uniform" from="x" to="1"/></p>
+    <p><selectRandomNumbers type="discreteUniform" from="1" to="5" step="x"/></p><p name="z">A</p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: z, shows: A }]
+    diagnostics:
+        - { level: error, marks: 'numToSelect="x"' }
+        - { level: error, marks: 'numToSelect="x"' }
+        - { level: error, marks: 'numToSelect="x"' }
+        - { level: error, marks: 'numToSelect="x"' }
+        - { level: error, marks: 'from="x"' }
+        - { level: error, marks: 'step="x"' }
+        - { level: error, marks: 'from="x"' }
+        - { level: error, marks: 'step="x"' }
+expectedFailures:
+    js:
+        ref: "#5401, #3938"
+        reason: "the errors are at the whole tags, with an info beside two of them"
+        fails:
+            - 'no error at "numToSelect=\"x\""'
+            - 'no error at "from=\"x\""'
+            - 'no error at "step=\"x\""'
+            - 'unexpected error doenet-e0075 at "<select numToSelect=\"x\">u v</select>"'
+            - 'unexpected error doenet-e0075 at "<selectFromSequence to=\"5\" numToSelect=\"x\"/>"'
+            - 'unexpected error doenet-e0075 at "<selectPrimeNumbers to=\"20\" numToSelect=\"x\"/>"'
+            - 'unexpected info doenet-i0014 at "<selectFromSequence from=\"x\" length=\"3\"/>"'
+            - 'unexpected error doenet-e0075 at "<selectFromSequence from=\"x\" length=\"3\"/>"'
+            - 'unexpected info doenet-i0013 at "<selectFromSequence step=\"x\" length=\"3\"/>"'
+            - 'unexpected error doenet-e0075 at "<selectFromSequence step=\"x\" length=\"3\"/>"'
+            - 'unexpected error doenet-e0075 at "<selectRandomNumbers numToSelect=\"x\"/>"'
+            - 'unexpected error doenet-e0075 at "<selectRandomNumbers type=\"uniform\" from=\"x\" to=\"1\"/>"'
+            - 'unexpected error doenet-e0075 at "<selectRandomNumbers type=\"discreteUniform\" from=\"1\" to=\"5\" step=\"x\"/>"'
+    cells:
+        ref: "#5401"
+        reason: "the error for the step is at the whole tag"
+        fails:
+            - 'no error at "step=\"x\""'
+            - 'unexpected error doenet-e0074 at "<selectFromSequence step=\"x\" length=\"3\"/>"'
+```
+
+```yaml case
+name: a selection that can never be made as written, or through a value that can't change, is an error at it in every variant
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><number name="n1">4</number><number name="n2">$n1</number><number name="n3">4</number><number name="n4">4</number><number name="n5">4</number><repeat name="r" for="1" valueName="v"><number name="q">4</number></repeat><mathInput fixed>$n3</mathInput><spreadsheet><cell fixed>$n4</cell></spreadsheet><graph><group><point fixed>($n5,1)</point></group></graph></setup>
+    <p><select numToSelect="4">u v w</select></p>
+    <p><selectFromSequence to="2" numToSelect="3"/></p>
+    <p><selectPrimeNumbers to="5" numToSelect="4"/></p>
+    <p><selectFromSequence from="0" to="5" numToSelect="2" coprime/></p>
+    <p><selectFromSequence from="2" to="2" numToSelect="2" withReplacement coprime/></p>
+    <p><selectFromSequence from="6" to="15" exclude="7 8 9 11 12 13 14" numToSelect="2" coprime/></p>
+    <p><select numToSelect="$n1">u v w</select></p>
+    <p><selectFromSequence to="2" numToSelect="$n1"/></p>
+    <p><selectPrimeNumbers to="$n1" numToSelect="5"/></p>
+    <p><select numToSelect="$n2">u v w</select></p>
+    <p><select numToSelect="$n3">u v w</select></p>
+    <p><select numToSelect="$n4">u v w</select></p>
+    <p><select numToSelect="$n5">u v w</select></p>
+    <p><select numToSelect="$r[1].q">u v w</select></p><p name="z">A</p>
+variants: [1, 2, 3]
+expect:
+    showsOf: [{ name: z, shows: A }]
+    diagnostics:
+        - { level: error, marks: '<select numToSelect="4">u v w</select>' }
+        - { level: error, marks: '<selectFromSequence to="2" numToSelect="3"/>' }
+        - { level: error, marks: '<selectPrimeNumbers to="5" numToSelect="4"/>' }
+        - { level: error, marks: '<selectFromSequence from="0" to="5" numToSelect="2" coprime/>' }
+        - { level: error, marks: '<selectFromSequence from="2" to="2" numToSelect="2" withReplacement coprime/>' }
+        - { level: error, marks: '<selectFromSequence from="6" to="15" exclude="7 8 9 11 12 13 14" numToSelect="2" coprime/>' }
+        - { level: error, marks: '<select numToSelect="$n1">u v w</select>' }
+        - { level: error, marks: '<selectFromSequence to="2" numToSelect="$n1"/>' }
+        - { level: error, marks: '<selectPrimeNumbers to="$n1" numToSelect="5"/>' }
+        - { level: error, marks: '<select numToSelect="$n2">u v w</select>' }
+        - { level: error, marks: '<select numToSelect="$n3">u v w</select>' }
+        - { level: error, marks: '<select numToSelect="$n4">u v w</select>' }
+        - { level: error, marks: '<select numToSelect="$n5">u v w</select>' }
+        - { level: error, marks: '<select numToSelect="$r[1].q">u v w</select>' }
+expectedFailures:
+    cells:
+        ref: "#5394"
+        reason: "no error for a coprime of 6, 10 and 15"
+        fails:
+            - 'no error at "<selectFromSequence from=\"6\" to=\"15\" exclude=\"7 8 9 11 12 13 14\" numToSelect=\"2\" coprime/>"'
+```
+
+```yaml case
+name: a uniform distribution from above to draws between them, a discrete one needs a step that reaches to, and one that can draw nothing is an error
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectRandomNumbers name="s" type="uniform" from="5" to="4"/><selectRandomNumbers name="t" type="discreteUniform" from="5" to="4" step="-1"/></setup>
+    <p name="p"><boolean>$s >= 4 and $s <= 5</boolean>, <boolean>$t = 4 or $t = 5</boolean></p>
+    <p name="q">[<selectRandomNumbers type="gaussian" variance="-1" numToSelect="0"/>]</p>
+    <p><selectRandomNumbers type="discreteUniform" from="1" to="3" exclude="1 2 3"/></p>
+    <p><selectRandomNumbers type="gaussian" variance="-2"/></p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: p, shows: "true, true" }]
+    diagnostics:
+        - { level: error, marks: 'variance="-1"' }
+        - { level: error, marks: 'exclude="1 2 3"' }
+        - { level: error, marks: 'variance="-2"' }
+expectedFailures:
+    js:
+        ref: "#3918, #3938"
+        reason: "the errors are at the whole tags, and there is none for a selection of nothing"
+        fails:
+            - 'no error at "variance=\"-1\""'
+            - 'no error at "exclude=\"1 2 3\""'
+            - 'no error at "variance=\"-2\""'
+            - 'unexpected error doenet-e0036 at "<selectRandomNumbers type=\"discreteUniform\" from=\"1\" to=\"3\" exclude=\"1 2 3\"/>"'
+            - 'unexpected error doenet-w0126 at "<selectRandomNumbers type=\"gaussian\" variance=\"-2\"/>"'
+```
+
+```yaml case
+name: a select whose options name variants must have as many for each as it can pick, over every count another selection gives
+doenetML: |
+    <variantControl numVariants="2" variantNames="a b" uniqueVariants="false"/><setup><selectFromSequence name="n" from="1" to="2"/><selectFromSequence name="z" from="0" to="1"/><selectFromSequence name="t" from="2" to="2"/></setup>
+    <p><select numToSelect="$n"><option selectForVariants="a b">u</option><option selectForVariants="a b">v</option></select></p>
+    <p><select numToSelect="$n"><option selectForVariants="a">w</option></select></p>
+    <p><select numToSelect="$z"><option selectForVariants="a">x</option><option selectForVariants="b">y</option></select></p>
+    <p name="p"><select numToSelect="$t"><option selectForVariants="a b">u</option><option selectForVariants="a b">u</option></select></p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: p, shows: "u, u" }]
+    diagnostics:
+        - { level: error, marks: '<select numToSelect="$n"><option selectForVariants="a b">u</option><option selectForVariants="a b">v</option></select>' }
+        - { level: error, marks: '<select numToSelect="$n"><option selectForVariants="a">w</option></select>' }
+        - { level: error, marks: '<select numToSelect="$z"><option selectForVariants="a">x</option><option selectForVariants="b">y</option></select>' }
+expectedFailures:
+    cells:
+        ref: "#5394"
+        reason: "no error for the two whose count doesn't match the options"
+        fails:
+            - 'no error at "<select numToSelect=\"$n\"><option selectForVariants=\"a b\">u</option><option selectForVariants=\"a b\">v</option></select>"'
+            - 'no error at "<select numToSelect=\"$z\"><option selectForVariants=\"a\">x</option><option selectForVariants=\"b\">y</option></select>"'
+```
+
+```yaml case
+name: a select that copies an option by an index another selection gives is an error where its options name variants, since a variant may have none
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <variantControl numVariants="2" variantNames="a b" uniqueVariants="false"/><setup><group name="o"><option selectForVariants="a">x</option><option>y</option></group><collect name="g" componentType="option" from="$o"/><selectFromSequence name="k" from="1" to="2"/></setup>
+    <p name="p">A <select name="s"><option copy="$g[$k]"/><option selectForVariants="b">z</option></select> B</p><p name="q">C $s D</p>
+variants: [1, 2, 3]
+expect:
+    showsOf: [{ name: p, shows: "A ⟦⟧ B" }, { name: q, shows: "C ＿ D" }]
+    diagnostics:
+        - { level: error, marks: '<select name="s"><option copy="$g[$k]"/><option selectForVariants="b">z</option></select>' }
+expectedFailures:
+    cells:
+        ref: "#5403"
+        reason: "errors at the collect and at the option's selectForVariants too"
+        fails:
+            - 'unexpected error cells-unsupported-attribute at "selectForVariants=\"a\""'
+            - 'unexpected error doenet-w0073 at "componentType=\"option\""'
+```
+
+```yaml case
+name: a select may copy an option by an index another selection gives where no option names a variant
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><group name="o"><option>x</option><option>x</option></group><collect name="g" componentType="option" from="$o"/><selectFromSequence name="k" from="1" to="2"/></setup>
+    <p name="p">A <select><option copy="$g[$k]"/><option>x</option></select> B</p>
+variants: [1, 2, 3]
+expect:
+    showsOf: [{ name: p, shows: "A x B" }]
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#5403"
+        reason: "the select and the collect are refused"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'after the load (variant 3): p shows'
+            - 'unexpected error doenet-w0073 at "componentType=\"option\""'
+            - 'unexpected error cells-unsupported at "<select><option copy=\"$g[$k]\"/><option>x</option></select>"'
+```
+
 ### CHOICES-2.6: a selection's parameters are in a form the load can check
 
 **Rule.** A parameter is one of:
@@ -1707,7 +2568,11 @@ as `selectWeight`, isn't held to this rule. The list of forms may grow.
 **Related.** CHOICES-2.1, CHOICES-2.5.
 
 **Status.** Holds. Known violation: #5347 (the cells core: `coprime` or `withReplacement` from another
-selection is an error).
+selection is an error), #5402 (both cores: a parameter that reads a constant with `valueOnNaN` or
+`simplify` is an error, and on the JavaScript core one holding a power of a constant beside another
+selection), #5396, #5397, #5403 (the cells core: a letters or math sequence whose range reads a value
+is refused, the error of a form the load can't check is at the whole tag or doesn't name the part, and
+a `<select>` can't copy an option by an index).
 
 **Cases.**
 
@@ -1834,6 +2699,233 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence to=\"$g.xMax\"/>"'
 ```
 
+```yaml case
+name: a parameter may be arithmetic, min, max, abs, floor, ceil and round of values, in place or in a number, an integer or a math
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" to="5"/>
+        <selectFromSequence name="a2" to="5"/>
+        <selectFromSequence name="a3" to="5"/>
+        <selectFromSequence name="a4" to="5"/>
+        <selectFromSequence name="a5" to="5"/>
+        <selectFromSequence name="a6" to="5"/>
+        <selectFromSequence name="a7" to="5"/>
+        <selectFromSequence name="a8" to="5"/><number name="m8">$a8 + 2</number>
+        <selectFromSequence name="a9" to="5"/><integer name="m9">max(2, $a9) - 1</integer>
+        <selectFromSequence name="a10" from="2" to="3"/><integer name="k10">2.4</integer>
+        <selectFromSequence name="a11" from="2" to="3"/><integer name="k11">$a11-0.6</integer>
+        <number name="n212">2.4</number><integer name="k12" extend="$n212"/><selectFromSequence name="a12" from="2" to="3"/>
+    </setup>
+    <p name="p1"><selectFromSequence to="6" numToSelect="$a1 + 1"/></p>
+    <p name="p2"><selectFromSequence to="6" numToSelect="2$a2"/></p>
+    <p name="p3"><selectFromSequence to="6" numToSelect="min($a3, 2)"/></p>
+    <p name="p4"><selectFromSequence to="6" numToSelect="abs($a4 - 3)"/></p>
+    <p name="p5"><selectFromSequence to="6" numToSelect="floor($a5 / 2)"/></p>
+    <p name="p6"><selectFromSequence to="6" numToSelect="ceil($a6 / 2)"/></p>
+    <p name="p7"><selectFromSequence to="6" numToSelect="round($a7/2) + 4"/></p>
+    <p name="p8"><selectFromSequence to="10" numToSelect="$m8"/></p>
+    <p name="p9"><selectFromSequence to="3" numToSelect="$m9"/></p>
+    <p name="p10"><selectFromSequence to="$a10" exclude="$k10" numToSelect="2"/></p>
+    <p><selectFromSequence from="$k11" to="3" numToSelect="2" name="s11"/></p><p name="pp11">$s11.numItems</p>
+    <p name="p12"><selectFromSequence to="$a12" exclude="$k12" numToSelect="2"/></p>
+expect:
+    showsOf:
+        - { name: p2, shows: "⟦⟧" }
+        - { name: p7, shows: "⟦⟧" }
+        - { name: p9, shows: "⟦⟧" }
+        - { name: p10, shows: "⟦⟧" }
+        - { name: pp11, shows: "2" }
+        - { name: p12, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="6" numToSelect="2$a2"/>' }
+        - { level: error, marks: '<selectFromSequence to="6" numToSelect="round($a7/2) + 4"/>' }
+        - { level: error, marks: '<selectFromSequence to="3" numToSelect="$m9"/>' }
+        - { level: error, marks: '<selectFromSequence to="$a10" exclude="$k10" numToSelect="2"/>' }
+        - { level: error, marks: '<selectFromSequence to="$a12" exclude="$k12" numToSelect="2"/>' }
+```
+
+```yaml case
+name: content that reads nothing from the variant is its value in any form, and a power of a value that does is an error at the parameter
+doenetML: |
+    <variantControl uniqueVariants="false"/>
+    <setup>
+        <selectFromSequence name="a1" to="3"/><number name="m1">pi</number>
+        <selectFromSequence name="a2" to="3"/><number name="m2">3!</number>
+        <selectFromSequence name="a3" to="3"/><number name="n3">2</number><number name="m3">$n3^2</number>
+        <selectFromSequence name="a4" to="3"/><number name="m4">e</number>
+        <selectFromSequence name="a5" to="2"/>
+        <selectFromSequence name="a6" to="5"/><number name="m6">$a6^2</number>
+        <selectFromSequence name="a7" to="5"/><function name="f7">x^2</function>
+        <selectFromSequence name="a8" to="2"/><math name="m8" simplify>$a8+1</math>
+        <selectFromSequence name="a9" to="2"/><number name="m9" valueOnNaN="0">$a9+2</number>
+        <repeat name="r10" for="1" valueName="v10"><number name="n10">2</number></repeat>
+        <number name="m11" valueOnNaN="3">x</number><selectFromSequence name="a11" to="3"/>
+        <math name="m12" simplify>x-x+3</math><selectFromSequence name="a12" to="3"/>
+        <number name="n13">3</number><selectFromSequence name="a13" to="2"/>
+        <selectFromSequence name="a14" to="2"/><number name="m14"><number>$a14</number>^2</number>
+        <list name="l15" type="number"><sequence from="5" to="7"/></list><selectFromSequence name="k15" to="2"/>
+        <number name="n316">1</number><number extend="$n316" name="n216"/><number name="m216">2</number><math name="m116">$n216+$m216</math><math extend="$m116" name="n16"/>
+        <sequence name="o17" from="1" to="9" step="2"/><selectFromSequence name="a17" to="2"/>
+    </setup>
+    <p name="p1"><selectFromSequence to="$m1" numToSelect="$a1"/></p>
+    <p name="p2"><selectFromSequence to="$m2" numToSelect="$a2"/></p>
+    <p name="p3"><selectFromSequence to="$m3" numToSelect="$a3"/></p>
+    <p name="p4"><selectFromSequence to="$m4" numToSelect="$a4"/></p>
+    <p><selectFromSequence to="$a5+2^3" numToSelect="9" name="s5"/></p><p name="pp5">$s5.numItems</p>
+    <p name="p6"><selectFromSequence to="30" numToSelect="$m6"/></p>
+    <p name="p7"><selectFromSequence to="$$f7($a7)"/></p>
+    <p name="p8"><selectFromSequence to="$m8"/></p>
+    <p name="p9"><selectFromSequence to="$m9" numToSelect="3"/></p>
+    <p><select name="s10" numToSelect="$r10[1].n10">u v w</select></p><p name="pp10">$s10.numItems</p>
+    <p name="p11"><selectFromSequence to="$m11" numToSelect="$a11"/></p>
+    <p name="p12"><selectFromSequence to="$m12" numToSelect="$a12"/></p>
+    <p><selectFromSequence to="$a13+$n13^2" numToSelect="10" name="s13"/></p><p name="pp13">$s13.numItems</p>
+    <p name="p14"><selectFromSequence to="$m14"/></p>
+    <p name="p15"><selectFromSequence to="$l15[$k15]"/></p>
+    <p><select name="s16" numToSelect="$n16">u v w x</select></p><p name="pp16">$s16.numItems</p>
+    <p name="p17"><selectFromSequence to="10" exclude="$o17" numToSelect="$a17+3"/></p>
+expect:
+    showsOf:
+        - { name: p4, shows: "⟦⟧" }
+        - { name: pp5, shows: "9" }
+        - { name: p6, shows: "⟦⟧" }
+        - { name: p7, shows: "⟦⟧" }
+        - { name: p8, shows: "⟦⟧" }
+        - { name: p9, shows: "⟦⟧" }
+        - { name: pp10, shows: "2" }
+        - { name: pp13, shows: "10" }
+        - { name: p14, shows: "⟦⟧" }
+        - { name: p15, shows: "⟦⟧" }
+        - { name: pp16, shows: "3" }
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="$m4" numToSelect="$a4"/>' }
+        - { level: error, marks: 'numToSelect="$m6"', quotes: ['$m6', '$a6^2'] }
+        - { level: error, marks: 'to="$$f7($a7)"', quotes: ['$$f7($a7)'] }
+        - { level: error, marks: 'to="$m8"', quotes: ['$m8', '$a8+1'] }
+        - { level: error, marks: 'to="$m9"', quotes: ['$m9'] }
+        - { level: error, marks: 'to="$m14"', quotes: ['$m14', '<number>$a14</number>^2'] }
+        - { level: error, marks: 'to="$l15[$k15]"' }
+expectedFailures:
+    js:
+        ref: "#5402"
+        reason: "an error where the number has valueOnNaN, the math simplify, or a power of a constant stands beside the pick"
+        fails:
+            - 'after the load: pp13 shows'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$m11\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$m12\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$a13+$n13^2\""'
+    cells:
+        ref: "#5397, #5402"
+        reason: "an error where the number has valueOnNaN or the math simplify, and the errors for other forms are at the whole tag, or don't name the part"
+        fails:
+            - 'after the load: no error at "numToSelect=\"$m6\""'
+            - 'after the load: no error at "to=\"$$f7($a7)\""'
+            - 'after the load: no error at "to=\"$m8\""'
+            - 'after the load: no error at "to=\"$m9\""'
+            - 'after the load: no error at "to=\"$m14\""'
+            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"30\" numToSelect=\"$m6\"/>"'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$$f7($a7)\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$m8\""'
+            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$m9\" numToSelect=\"3\"/>"'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$m11\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$m12\""'
+            - 'after the load: unexpected error doenet-e0074 at "to=\"$m14\""'
+```
+
+```yaml case
+name: a count from a module's attribute is what the module or each copy of it writes, through a copy of a copy too, and may be another selection's
+principle: CHOICES-2.5
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><module name="m"><moduleAttributes><integer name="k">2</integer></moduleAttributes><select name="s" numToSelect="$k">a b c</select></module><selectFromSequence name="a" from="1" to="3"/><module name="m1" copy="$m"/><module name="m2" copy="$m" k="3"/><module name="m3" copy="$m1" k="$a"/></setup>
+    <p name="p">$m1.s.numItems, $m2.s.numItems, <boolean>$m3.s.numItems = $a</boolean></p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: p, shows: "2, 3, true" }]
+    diagnostics: []
+```
+
+```yaml case
+name: a selection picks from what its parameters give for the values picked, in an attribute, a number, a letter, an iteration, a copy and an extend, and keeps it through a reload
+principle: CHOICES-1.2
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="3" to="6"/><number name="m">$a + 1</number><selectFromSequence name="s" to="$a+2" numToSelect="$m" exclude="$a 11"/><selectFromSequence name="t" to="12" numToSelect="$a/2"/>
+    <selectPrimeNumbers name="q" to="$a*10" numToSelect="$a"/><selectFromSequence name="l" type="letters" from="c" to="e"/><selectFromSequence name="u" type="letters" from="a" to="$l" numToSelect="3"/>
+    <repeatForSequence name="r" to="3" indexName="i"><selectFromSequence name="v" to="$i+2" numToSelect="$i"/></repeatForSequence>
+    <selectFromSequence name="x" to="$a+2" numToSelect="2"/><selectFromSequence name="y" copy="$x"/><selectFromSequence name="z" extend="$x"/></setup>
+    <p name="p"><boolean>$s.numItems = $a+1</boolean>, <boolean>$t.numItems = round($a/2)</boolean>, <boolean>$q.numItems = $a</boolean></p>
+    <p name="p2">$u.numItems, $r[1].v.numItems, $r[2].v.numItems, $r[3].v.numItems</p>
+    <p name="p3">$y.numItems, <boolean>$z[1] = $x[1] and $z[2] = $x[2]</boolean>, <boolean>$y[1] <= $a+2</boolean></p>
+    <p name="p4">$x|$z|$s</p>
+variants: [1, 2, 3, 4]
+expect:
+    showsOf: [{ name: p, shows: "true, true, true" }, { name: p2, shows: "3, 1, 2, 3" }, { name: p3, shows: "2, true, true" }, { name: p4, shows: "«x»|«x»|«s»" }]
+    diagnostics: []
+steps:
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "true, true, true" }, { name: p4, shows: "«x»|«x»|«s»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5392, #5393, #5395, #5396"
+        reason: "a count of 1.5 picks nothing, the letters are refused, and a copy or an extend of a selection of two has no numItems and no second entry"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after step 1 (reload) (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'after step 1 (reload) (variant 2): p shows'
+            - 'after the load (variant 3): p shows'
+            - 'after step 1 (reload) (variant 3): p shows'
+            - 'after the load (variant 4): p shows'
+            - 'after step 1 (reload) (variant 4): p shows'
+            - 'after the load (variant 1): p2 shows'
+            - 'after the load (variant 2): p2 shows'
+            - 'after the load (variant 3): p2 shows'
+            - 'after the load (variant 4): p2 shows'
+            - 'after the load (variant 1): p3 shows'
+            - 'after the load (variant 2): p3 shows'
+            - 'after the load (variant 3): p3 shows'
+            - 'after the load (variant 4): p3 shows'
+            - 'unexpected error doenet-e0073 at "<selectFromSequence name=\"s\" to=\"$a+2\" numToSelect=\"$m\" exclude=\"$a 11\"/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"u\" type=\"letters\" from=\"a\" to=\"$l\" numToSelect=\"3\"/>"'
+            - 'unexpected error doenet-e0106 at "$y.numItems"'
+            - 'unexpected error cells-no-entry at "$z[2]"'
+```
+
+```yaml case
+name: a math sequence whose parameters combine what another selection picks with a fraction, a root or a symbol holds the maths as written
+principle: VALUES-1.2
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" from="4" to="4"/><selectFromSequence name="b" type="math" from="sqrt(2)" step="1/2" length="1"/></setup>
+    <p name="p"><selectFromSequence type="math" from="$a/3" step="1/3" length="1"/></p>
+    <p name="q"><selectFromSequence type="math" from="pi" to="$a" /></p>
+    <p name="r"><selectFromSequence type="math" from="$b" step="1/2" length="1"/></p>
+    <p name="s"><selectFromSequence type="math" from="x+$a" step="1" length="2" exclude="x+$a"/></p>
+    <p name="t"><selectFromSequence type="math" from="1" to="4" exclude="1 2 $a"/></p>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: p, shows: '\frac{4}{3}' }, { name: q, shows: '\pi' }, { name: r, shows: '\sqrt{2}' }, { name: s, shows: 'x + 5' }, { name: t, shows: "3" }]
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#5396"
+        reason: "refused"
+        fails:
+            - 'after the load (variant 1): p shows'
+            - 'after the load (variant 2): p shows'
+            - 'after the load (variant 1): q shows'
+            - 'after the load (variant 2): q shows'
+            - 'after the load (variant 1): r shows'
+            - 'after the load (variant 2): r shows'
+            - 'after the load (variant 1): s shows'
+            - 'after the load (variant 2): s shows'
+            - 'after the load (variant 1): t shows'
+            - 'after the load (variant 2): t shows'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$a/3\" step=\"1/3\" length=\"1\"/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"pi\" to=\"$a\" />"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$b\" step=\"1/2\" length=\"1\"/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x+$a\" step=\"1\" length=\"2\" exclude=\"x+$a\"/>"'
+            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"1\" to=\"4\" exclude=\"1 2 $a\"/>"'
+```
+
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
 
 **Rule.** Selections that read each other form an order, and ranges flow forward through it: a
@@ -1880,6 +2972,20 @@ expectedFailures:
         reason: "no info that some variants may repeat: CHOICES-2.10 gives a selection in error none (spec question)"
         fails:
             - 'after the load: no info at "<selectFromSequence name=\"a\"'
+```
+
+```yaml case
+name: a range goes through a chain of selections, in whatever order they are written
+principle: CHOICES-2.5
+doenetML: |
+    <variantControl uniqueVariants="false"/><setup><selectFromSequence name="a" to="5"/><selectFromSequence name="b" to="$a"/></setup>
+    <p><selectFromSequence to="3" numToSelect="$b"/></p>
+    <p name="p">A <selectFromSequence to="3" numToSelect="$d" hide/></p><setup><selectFromSequence name="d" to="$c"/><selectFromSequence name="c" from="1" to="2"/></setup>
+variants: [1, 2]
+expect:
+    showsOf: [{ name: p, shows: "A" }]
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="3" numToSelect="$b"/>' }
 ```
 
 ### CHOICES-2.8: every option, case and template is checked, picked or not
@@ -1955,6 +3061,17 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: a selection in a case not shown that can't always be made is an error at load
+principle: CHOICES-2.5
+doenetML: |
+    <variantControl uniqueVariants="false"/><booleanInput name="b"/><setup><selectFromSequence name="a" from="1" to="10"/></setup><conditionalContent condition="$b"><p><selectFromSequence to="$a" numToSelect="3"/></p></conditionalContent>
+variants: [1, 2]
+expect:
+    diagnostics:
+        - { level: error, marks: '<selectFromSequence to="$a" numToSelect="3"/>' }
 ```
 
 ---
