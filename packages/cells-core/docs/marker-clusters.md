@@ -1077,3 +1077,6 @@ that share a little:
 - #4583/#4653 (the retired typed-list tags named `<list>` in messages, 5)
 - #4987 (only the first problem of several is reported, 3)
 
+- #5184 (a derivative's `derivVariables` read whole, 1): parked. It needs per-tag
+  props: Function and Derivative share one `component!`, which has no
+  `extends`. Don't add `$f.derivVariables`; JS lacks it.
