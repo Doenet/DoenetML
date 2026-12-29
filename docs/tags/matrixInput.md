@@ -1165,30 +1165,39 @@ expectedFailures:
 ```
 
 ```yaml case
-name: with showSizeControls false, a matrix of another size is refused, an error at load at an updateValue that can never work, and an info at an input bound to it
+name: with showSizeControls false, a matrix of another size is refused, an error at load at an updateValue that can never work, and an info at one whose value an input gives and at an input bound to it
 principle: ACTIONS-1.4
 doenetML: |
     <matrixInput name="m" prefill="(1,2)" showSizeControls="false"/><updateValue name="u" target="$m" newValue="(9,9,9)"/>
     <matrixInput name="m2" prefill="(1,2)" showSizeControls="false"/><mathInput name="mi" bindValueTo="$m2"/><p name="p">$m2.numRows $m2.numColumns</p>
-expect: { showsOf: [{ name: p, shows: "2 1" }], diagnostics: [{ level: error, marks: '<updateValue name="u" target="$m" newValue="(9,9,9)"/>' }, { level: info, marks: '<mathInput name="mi" bindValueTo="$m2"/>' }] }
+    <mathInput name="n"/><updateValue name="u2" target="$m2" newValue="$n"/>
+expect: { showsOf: [{ name: p, shows: "2 1" }], diagnostics: [{ level: error, marks: '<updateValue name="u" target="$m" newValue="(9,9,9)"/>' }, { level: info, marks: '<mathInput name="mi" bindValueTo="$m2"/>' }, { level: info, marks: '<updateValue name="u2" target="$m2" newValue="$n"/>' }] }
 steps:
     - { do: typeMath, name: mi, value: '\begin{bmatrix}3 & 4 & 5\end{bmatrix}', expect: { showsOf: [{ name: p, shows: "2 1" }] } }
     - { do: typeMath, name: mi, value: '(7,8)', expect: { showsOf: [{ name: p, shows: "2 1" }] } }
+    - { do: typeMath, name: n, value: '\begin{bmatrix}3 & 4 & 5\end{bmatrix}', expect: {} }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "2 1" }] } }
 expectedFailures:
     js:
-        ref: "#5249, #5122"
+        ref: "#5249, #5122, #3949"
         reason: "the input is resized, with no diagnostic"
         fails:
             - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
             - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$m2\"/>"'
             - "after step 1 (typeMath): p shows"
+            - 'no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
             - "after step 2 (typeMath): p shows"
+            - "after step 4 (click): p shows"
     cells:
-        ref: "#5249, #4939"
-        reason: "no error at the action and no info at the input, at load"
+        ref: "#5249, #4939, #5179"
+        reason: "no error at the action that can never work, and no info at the other or at the input, at load"
         fails:
             - 'no error at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,9,9)\"/>"'
             - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$m2\"/>"'
+            - 'after the load: no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
+            - 'after step 1 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
+            - 'after step 2 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
+            - 'after step 3 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
 ```
 
 ## Errors

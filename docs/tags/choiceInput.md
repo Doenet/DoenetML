@@ -251,7 +251,7 @@ expectedFailures:
             - 'after step 1 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
             - 'after step 2 (choose): no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
     cells:
-        ref: "#5021, #3798"
+        ref: "#5021, #5180"
         reason: "made from what is chosen, or refused with another error, and no info at load where a reader could cause it"
         fails:
             - "after the load: p shows"

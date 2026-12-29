@@ -3228,7 +3228,8 @@ or `bindValueTo`, where a `<p>` and a reload show nothing), #4710 (the JavaScrip
 of one its component's `fixed`), #4711 (it reads `$g.Fixed`), #4712 (it warns at an index through a
 reference in error, and at a cycle), #5009 (a component in error, or that holds nothing, is counted
 among what a group holds), #5234 (both cores: a warning, or nothing, where the diagnostic is an
-error at the attribute).
+error at the attribute), #5276 (the cells core: a property of a module holding one component
+is an error; the JavaScript core: one of a module holding several isn't).
 
 **Cases.**
 

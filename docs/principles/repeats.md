@@ -43,7 +43,8 @@ inside, which is circular.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
 the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
-function's formula), #5252 (the JavaScript core keeps the spaces at the ends of a `valueName`).
+function's formula), #5252 (the JavaScript core keeps the spaces at the
+ends of a `valueName` or an `indexName`).
 
 **Cases.**
 
@@ -262,16 +263,17 @@ expect: { showsOf: [{ name: p, shows: "30, 10, 20" }, { name: q, shows: "a+10, b
 ```
 
 ```yaml case
-name: spaces at the ends of a valueName are ignored
-doenetML: <p><repeat for="1 2" valueName=" v "><math>$v</math></repeat></p>
-expect: { shows: "1, 2" }
+name: spaces at the ends of a valueName or an indexName are ignored
+doenetML: <p><repeat for="1 2" valueName=" v " indexName=" i "><math>$v+$i</math></repeat></p>
+expect: { shows: "1 + 1, 2 + 2" }
 expectedFailures:
     js:
         ref: "#5252"
-        reason: "the spaces are kept, so $v names nothing"
+        reason: "the spaces are kept, so $v and $i name nothing"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0104 at "$v"'
+            - 'after the load: unexpected error doenet-e0104 at "$i"'
 ```
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it

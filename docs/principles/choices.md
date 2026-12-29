@@ -2109,8 +2109,10 @@ branch holds a text.
 
 **Status.** Known violations: #2686 (a container reached through a case, `$cc[1].r`), #2851 (a
 `<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes), #3886 (the
-JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the JavaScript core takes a group of several and a group made from an iteration holding a
-repeat as one type).
+JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the
+JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
+type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
+that may not be shown).
 
 **Cases.**
 

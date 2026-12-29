@@ -55,7 +55,9 @@ CHOICES-1.2, CHOICES-2.5.
 **Status.** Known violations: #2563 (selections that still error in some variants only), #3071
 (errors still decided as the document runs, in content made after load), #3949 (the JavaScript core:
 an info comes when a value makes its condition true, and goes when it no longer is), #5233 (both
-cores: a cycle through an `extend` or a copy is marked at the tag, not at the reference).
+cores: a cycle through an `extend` or a copy is marked at the tag, not at the reference), #1499 and
+#5180 (the JavaScript core and the cells core: an index that names nothing in some variants has no
+info).
 
 **Cases.**
 
@@ -905,8 +907,8 @@ reported), #4289 (typing that blanks a label that is a reference adds one), #334
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>`
 written after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the
 cells core gives no warning for a label that labels nothing), #4374 (the JavaScript core gives no
-warning for a `for` on the label of a graph object), #5244 (a `<parsons>` with no label isn't
-reported).
+warning for a `for` on the label of a graph object), #5244 (the cells core
+doesn't report a `<parsons>` with no label).
 
 **Cases.**
 
@@ -1546,7 +1548,8 @@ cells core: nor for a `<slider>` there), #4359 (the cells core: nor for what a `
 doesn't take directly), #4384 (the JavaScript core: that warning doesn't say to use a `<stack>`, and
 a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its
 `to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
-the tag).
+the tag), #5234 and #5235 (both cores: values an attribute can't use, and a tag without an attribute
+it can't work without, are warnings, or silent).
 
 **Cases.**
 
@@ -3376,7 +3379,8 @@ pieces as text), #4621 (the cells core: a repeat over that `<tally>` reads three
 after the case that has it in error is left), #5077, #5080, #5082, #5083 (the cells core: an unknown tag
 in a point, a function in error evaluated, an index that isn't math after a name in error, and a function
 reference in error as a coordinate), #5190 (both cores: a `<sort>` or a `<shuffle>` holding a math on a
-cycle loses its place, and on the cells core every item).
+cycle loses its place, and on the cells core every item), #5255 (the cells core: the error box of an
+unknown tag inside a list's item stands among the items, or in place of the whole list).
 
 **Cases.**
 

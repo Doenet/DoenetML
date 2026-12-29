@@ -38,9 +38,9 @@ attribute's type:
   (`hide` hides), and on one that gives `true` a meaning of its own: `simplify` is
   `simplify="full"`, and `grid` on a `<graph>` and `sort` on a selection are others. On any other
   attribute, a number, a text, a name or a list (`<number displayDigits>`, `<textInput prefill>`,
-  `<p name>`), it is an error at the attribute, as below. An attribute written empty
+  `<p name>`), it is an error at the attribute, as below. An attribute of one value written empty
   (`displayDigits=""`) isn't one with no value: it is read as not written, with a warning
-  (DIAGNOSTICS-2.8), but for `name=""`, and `for=""` on a repeat, which are errors.
+  (DIAGNOSTICS-2.8), but for `name=""`, an error, as `for=""` on a repeat is.
 
 Text that isn't a value of the attribute's type (a keyword the attribute doesn't take, a word
 where it reads a number) is an error at the attribute, and the tag is made as if the attribute
