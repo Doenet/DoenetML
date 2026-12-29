@@ -97,6 +97,9 @@ describe("what a diagram draws", () => {
         ]);
         // One past an end of the axis isn't drawn.
         expect(yNumbers("(0,5,10.000000000000002)")).toEqual([0, 5]);
+        for (const run of ["(0,0.001,10)", "(5,1,0)", "(0,0,10)"]) {
+            expect(() => yNumbers(run)).toThrow(/an axis numbered in/);
+        }
         expect(d).toMatchObject({
             xRange: [0, 6],
             yRange: [0, 10],
@@ -206,6 +209,7 @@ describe("what a diagram draws", () => {
         const whisker = line("(1,2)", "(1,1)");
         for (const [drawing, message] of [
             [box.replace(/cliptobbox="yes" stroke/, "stroke"), /cut off/],
+            [box.replace('yes" stroke="red"', 'yes" fill="red"'), /filled/],
             [box.replace("<point", '<point cliptobbox="yes"'), /cut off/],
             [box.replace("(1,9)", "(2,9)"), /over no box/],
             [line("(0.75,4)", "(1.25,4)") + body, /middle of a box/],

@@ -19,7 +19,7 @@ What the principles and other specs state holds of a chart:
 - its `type` is a keyword, written as plain text (TYPES-2.5).
 
 A chart is a picture, and the cases read what it draws with `renders` and `kind: chart`: its axes with
-their numbers and names, its bars, points, lines and slices, the values printed, the legend, the
+their numbers and names, its bars, points, lines, slices and boxes, the values printed, the legend, the
 title, its colors, and what a screen reader says at each mark. They read a chart's properties in a
 paragraph. How much room is left around the picture, and where in that room the title, the names
 and the legend go, isn't stated, nor is what `shows` gives for the chart itself (open items).
@@ -289,7 +289,8 @@ expect:
 spaces, or a reference to a list of texts, which it follows. `$c.categories` is the name of each
 position, and `$c.categories[2]` the second's (PROPERTIES-1.5). A reference to one text is one
 category, whatever spaces the text holds. A chart with no `categories` has its positions numbered,
-so its `categories` are `1`, `2`, and so on, one per value of its longest series.
+so its `categories` are `1`, `2`, and so on, one per value of its longest series; a box plot and a
+histogram have none (chart.boxes, chart.bins).
 Positions past the last name are numbered. A bar chart, and a scatter or a line chart whose series
 have no `x`, writes each name under its position, exactly as the author wrote it; a pie names its
 slices by them (chart.printed-values).
@@ -1398,14 +1399,15 @@ expectedFailures:
 standing on 0 and as tall as the number of values in it, with no gap between a bar and the next. A
 bin with no values has a bar of no height. `bins` says what the bins are: two numbers or more are
 the points it cuts the range at, none smaller than the one before it; one is how many bins of the same
-width to cut the range of the values into (one around the value, when they are all the same), a whole
+width to cut the range of the values into (a range between round numbers that holds the value, when
+they are all the same), a whole
 number from 1 to 1000; with no `bins`, the chart
 picks round numbers to cut it at. Unless `bins` says the cut points, every value is in a bin, however
 close the values are to each other. A value on a cut point is in the bin
 that starts there, and with `closed="right"` in the one that ends there; the first and the last cut
 point are in the first and the last bin either way.
 
-The vertical axis starts at 0 and counts in whole numbers. The horizontal one runs from the first
+The vertical axis starts at 0, unless `yMin` is written, and counts in whole numbers. The horizontal one runs from the first
 cut point to the last, or around them when they are all the same, unless `xMin` or `xMax` is written.
 When the bins are all as wide, it is numbered at cut points, every one of them or, with many, every
 second, third, and so on, and past the bins at the same step; when they aren't, or that would be too
@@ -1425,6 +1427,7 @@ name: with no bins written, the bars stand side by side over round numbers, each
 doenetML: |
     <chart name="c" type="histogram">2 3 3 4 4 4 5 5 6 9</chart>
     <chart name="d" type="histogram">7 7 7</chart>
+    <chart name="e" type="histogram">1</chart>
 expect:
     renders:
         c:
@@ -1438,6 +1441,7 @@ expect:
             legend: null
             spoken: ["2 to 4, count 3", "4 to 6, count 5", "6 to 8, count 1", "8 to 10, count 1"]
         d: { kind: chart, xRange: [6, 8], bars: [{ x: [6, 8], y: [0, 3] }] }
+        e: { kind: chart, xRange: [1, 2], bars: [{ x: [1, 2], y: [0, 1] }] }
 ```
 
 ```yaml case
@@ -1447,6 +1451,7 @@ doenetML: |
     <chart name="b" type="histogram" bins="4">7 7 7</chart>
     <chart name="d" type="histogram" bins="5">-2.8461937482716 -1.5 -0.9 0 0.4 1.2 1.9 2.7</chart>
     <chart name="e" type="histogram" bins="1000">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="f" type="histogram" bins="2">1</chart>
 expect:
     renders:
         a:
@@ -1459,6 +1464,7 @@ expect:
             xRange: [-2.8461937482716, 2.7]
             bars: [{ y: [0, 1] }, { y: [0, 2] }, { y: [0, 2] }, { y: [0, 1] }, { y: [0, 2] }]
         e: { kind: chart, xRange: [2, 9], xNumbers: [2, 3.169, 4.338, 5.507, 6.676, 7.845] }
+        f: { kind: chart, bars: [{ x: [1, 1.5], y: [0, 1] }, { x: [1.5, 2], y: [0, 0] }] }
 ```
 
 ```yaml case
@@ -1510,7 +1516,7 @@ principle: chart.axes
 doenetML: |
     <chart name="a" type="histogram" bins="0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20">1 2 3</chart>
     <chart name="b" type="histogram" xMin="-5" xMax="14" yMax="9">2 3 3 4 4 4 5 5 6 9</chart>
-    <chart name="d" type="histogram" xMin="-100" xMax="100">2 3 3 4 4 4 5 5 6 9</chart>
+    <chart name="d" type="histogram" xMin="-100" xMax="100" yMin="1">2 3 3 4 4 4 5 5 6 9</chart>
     <chart name="e" type="histogram" bins="6">1013.21 1013.26 1013.29 1013.15 1013.33 1013.16 1013.29 1013.16 1013.17 1013.34 1013.32</chart>
     <setup><list type="number" name="cuts"><sequence from="0" to="2" step="1/3"/></list></setup>
     <chart name="f" type="histogram" bins="$cuts">0.1 0.4 0.5 0.8 1.1 1.2 1.5 1.9</chart>
@@ -1521,7 +1527,7 @@ expect:
     renders:
         a: { kind: chart, xNumbers: [0, 4, 8, 12, 16, 20], bars: [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}] }
         b: { kind: chart, xRange: [-5, 14], yRange: [0, 9], xNumbers: [-4, -2, 0, 2, 4, 6, 8, 10, 12, 14] }
-        d: { kind: chart, xRange: [-100, 100], xNumbers: [-100, -50, 0, 50, 100] }
+        d: { kind: chart, xRange: [-100, 100], yRange: [1, 6], xNumbers: [-100, -50, 0, 50, 100] }
         e: { kind: chart, xRange: [1013.15, 1013.34], xNumbers: [1013.15, 1013.18166667, 1013.21333333, 1013.245, 1013.27666667, 1013.30833333, 1013.34] }
         f: { kind: chart, xNumbers: [0, 0.333333333333, 0.666666666667, 1, 1.33333333333, 1.66666666667, 2] }
         g: { kind: chart, xNumbers: [1000000000, 1000000000.5, 1000000001, 1000000001.5, 1000000002] }
@@ -1623,18 +1629,18 @@ expect:
 name: a histogram draws its first series, and counts no value that isn't a number, with a warning at each
 principle: [chart.series, DIAGNOSTICS-2.1]
 doenetML: |
-    <chart name="a" type="histogram" bins="0 5 10"><series>1 2 3</series><series>6 7 8 9</series></chart>
+    <chart name="a" type="histogram" bins="0 5 10"><series>1 2 3</series><series><label>B</label>6 7 8 9</series></chart>
     <chart name="b" type="histogram" bins="0 5 10">1 2 <math>x</math></chart>
     <chart name="d" type="histogram" bins="0 5 10">1 2 3 x</chart>
     <chart name="e" type="histogram" bins="0 5 10">1 2 <math>1/0</math></chart>
 expect:
     renders:
-        a: { kind: chart, bars: [{ y: [0, 3] }, { y: [0, 0] }] }
+        a: { kind: chart, bars: [{ y: [0, 3] }, { y: [0, 0] }], legend: null, spoken: ["0 to 5, count 3", "5 to 10, count 0"] }
         b: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 0] }] }
         d: { kind: chart, bars: [{ y: [0, 3] }, { y: [0, 0] }] }
         e: { kind: chart, bars: [{ y: [0, 2] }, { y: [0, 0] }] }
     diagnostics:
-        - { level: warning, marks: "<series>6 7 8 9</series>" }
+        - { level: warning, marks: "<series><label>B</label>6 7 8 9</series>" }
         - { level: warning, marks: "<math>x</math>" }
         - { level: warning, marks: '<chart name="d" type="histogram" bins="0 5 10">1 2 3 x</chart>' }
         - { level: warning, marks: "<math>1/0</math>" }
@@ -1643,20 +1649,20 @@ expectedFailures:
         ref: "#5581"
         reason: "the warnings are at the chart"
         fails:
-            - 'after the load: no warning at "<series>6 7 8 9</series>"'
+            - 'after the load: no warning at "<series><label>B</label>6 7 8 9</series>"'
             - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: no warning at "<math>1/0</math>"'
-            - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series>6 7 8 9</series></chart>"'
+            - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series><label>B</label>6 7 8 9</series></chart>"'
             - 'after the load: unexpected warning doenet-w0156 at "<chart name=\"b\" type=\"histogram\" bins=\"0 5 10\">1 2 <math>x</math></chart>"'
             - 'after the load: unexpected warning doenet-w0156 at "<chart name=\"e\" type=\"histogram\" bins=\"0 5 10\">1 2 <math>1/0</math></chart>"'
     cells:
         ref: "#5581"
         reason: "one warning, at the chart, and none for the value"
         fails:
-            - 'after the load: no warning at "<series>6 7 8 9</series>"'
+            - 'after the load: no warning at "<series><label>B</label>6 7 8 9</series>"'
             - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: no warning at "<math>1/0</math>"'
-            - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series>6 7 8 9</series></chart>"'
+            - 'after the load: unexpected warning doenet-w0157 at "<chart name=\"a\" type=\"histogram\" bins=\"0 5 10\"><series>1 2 3</series><series><label>B</label>6 7 8 9</series></chart>"'
 ```
 
 ```yaml case
@@ -1744,7 +1750,8 @@ expectedFailures:
 **Statement.** With `displayValues`, each value is printed beside its mark (one of a bar that lies
 past a bound aside: open items): above a bar, below a
 negative one, above a point, whether or not a line chart draws its points, and at the rim of a
-pie's slice, outside it. In a stacked chart each is at the end of its own part of the bar, over
+pie's slice, outside it. A histogram prints the count of each bin above its bar, and a box plot
+prints nothing (chart.boxes). In a stacked chart each is at the end of its own part of the bar, over
 whatever is drawn there. Without it, a chart prints no values.
 
 A pie's slices are named by its `categories`, or by their numbers, in its legend; with no legend,
@@ -1814,7 +1821,7 @@ expect:
 
 **Statement.** A reader with a screen reader can step through what a chart draws: each bar, slice,
 and point over a position by the position's name and its value (`North: 41`), and each point at an
-`x` by its two numbers (`1, 4`); a bar that lies past a bound aside (open items). A chart of several series has them as a level of its own, each by
+`x` by its two numbers (`1, 4`); a bar that lies past a bound aside (open items). A chart that draws several series has them as a level of its own, each by
 its label, or by its place, as `series 2`, when it has none or one with no text in it
 (DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
 line, its series' label or place. A box is said by its label and its five-number summary, and an
@@ -1954,7 +1961,7 @@ properties of a chart with the attribute's value, or its default where it isn't 
 `barWidth` is a fraction of a bar's slot, above 0 and at most 1, and another number is an error at the
 attribute (DIAGNOSTICS-2.8); from a value that can change, it is an info there, at load
 (DIAGNOSTICS-2.9). A chart has no `numValues`. A setting the type doesn't draw with does nothing, a
-warning at it (DIAGNOSTICS-2.8): `barWidth` and `layout` are a bar chart's, `markers` a line chart's,
+warning at it (DIAGNOSTICS-2.8): `barWidth` and `layout` are a bar chart's, `markers` a line chart's, `bins` and `closed` a histogram's,
 a pie has no bounds, a horizontal axis with names has no `xMin` or `xMax`, and one with numbers no
 `categories`.
 
@@ -2062,6 +2069,7 @@ doenetML: |
     <chart name="m" type="bar" markers="false">1 1</chart>
     <chart name="w" type="line" barWidth="0.5">1 1</chart>
     <chart name="q" type="pie" yMax="5">1 1</chart>
+    <chart name="h" type="bar" bins="3" closed="right">1 1</chart>
 expect:
     renders:
         p: { kind: chart, slices: [{ from: 0, to: 180 }, { from: 180, to: 360 }] }
@@ -2075,6 +2083,8 @@ expect:
         - { level: warning, marks: 'markers="false"' }
         - { level: warning, marks: 'barWidth="0.5"' }
         - { level: warning, marks: 'yMax="5"' }
+        - { level: warning, marks: 'bins="3"' }
+        - { level: warning, marks: 'closed="right"' }
 expectedFailures:
     js:
         ref: "#5583"
@@ -2093,12 +2103,14 @@ expectedFailures:
             - 'after the load: no warning at "markers=\"false\""'
             - 'after the load: no warning at "barWidth=\"0.5\""'
             - 'after the load: no warning at "yMax=\"5\""'
+            - 'after the load: no warning at "bins=\"3\""'
+            - 'after the load: no warning at "closed=\"right\""'
 ```
 
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
 
-**Statement.** A chart draws a legend when at least one of its series, holding
-values, has a `<label>` with text in it, unless `legend` is false. `$c.showLegend` says whether a legend is drawn.
+**Statement.** A chart draws a legend when at least one of the series it draws, holding
+values, has a `<label>` with text in it, unless `legend` is false; a box plot has none (chart.boxes). `$c.showLegend` says whether a legend is drawn.
 A series with no values draws none, so a chart whose only labeled
 series is empty has no legend, and so has one whose only values aren't numbers. The legend has an
 entry for each labeled series something is drawn for (bars that all lie past a bound aside: open
