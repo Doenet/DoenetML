@@ -978,17 +978,23 @@ impl<'a> Outlining<'a> {
             .then(|| self.outlined(t).elems.get(name_scope.index()))
             .flatten()
             .map(|p| p.component_type);
-        let component_type = match parent {
+        // At an iteration's top, what the repeat's parent declares it (a
+        // `<row>` a matrix's repeat makes is the matrix's row, #5093).
+        let declared = match parent {
             Some(p) => p.child_type(tag),
-            None => ComponentType::from_tag(tag),
-        }
-        .ok_or_else(|| match crate::components::values::list::retired(tag) {
-            Some(written) => Error::RetiredTag {
-                tag: tag.to_string(),
-                written: written.to_string(),
-            },
-            None => Error::UnsupportedTag(tag.to_string()),
-        })?;
+            None => self
+                .repeat_parent(t)
+                .and_then(|p| p.child_type(tag))
+                .or_else(|| ComponentType::from_tag(tag)),
+        };
+        let component_type =
+            declared.ok_or_else(|| match crate::components::values::list::retired(tag) {
+                Some(written) => Error::RetiredTag {
+                    tag: tag.to_string(),
+                    written: written.to_string(),
+                },
+                None => Error::UnsupportedTag(tag.to_string()),
+            })?;
         // A `<document>` inside another is a transparent container, the
         // outer one the root (CORE-REQUESTS 54); refused when it writes a
         // language other than the one around it.
@@ -2034,6 +2040,34 @@ impl<'a> Outlining<'a> {
                 && !matches!(self.dast.str(el.node), "list" | "sort" | "shuffle");
         }
         false
+    }
+
+    /// The type of the element a repeat whose iteration template is `t`
+    /// is written in, through repeats inside repeats: what declares the type
+    /// of a child written at an iteration's top (ADR 0055, #5093). None
+    /// for a template no repeat makes, or a repeat at the document's top.
+    fn repeat_parent(&self, t: TemplateId) -> Option<ComponentType> {
+        let mut t = t;
+        for _ in 0..32 {
+            let (pt, pe) = self.outlined(t).parent?;
+            let el = self.outlined(pt).elems.get(pe.index())?;
+            // Its body is set once its template is outlined.
+            if !matches!(
+                el.component_type.structure_kind(),
+                Some(StructureKind::Repeat { .. })
+            ) {
+                return None;
+            }
+            if el.name_scope != ROOT_SCOPE {
+                return self
+                    .outlined(pt)
+                    .elems
+                    .get(el.name_scope.index())
+                    .map(|p| p.component_type);
+            }
+            t = pt;
+        }
+        None
     }
 
     /// Whether a child of tag `tag` of `parent` is left out: its type is

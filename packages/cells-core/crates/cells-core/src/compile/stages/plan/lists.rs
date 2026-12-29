@@ -4194,7 +4194,13 @@ impl<'a> Planning<'a> {
                 .rd
                 .literal_sequence_count(row)
                 .filter(|n| n.is_finite() && *n >= 0.0 && *n <= cap as f64),
-            _ => None,
+            // One whose iterations DoenetML fixes (`for="1 2"`, #5093).
+            _ => self
+                .rd
+                .static_target(&self.ar, t, p)
+                .and_then(|(st, se)| self.rd.iterations_at_load(st, se))
+                .map(|n| n as f64)
+                .filter(|n| *n >= 0.0 && *n <= cap as f64),
         };
         let Some(n) = n else {
             return Some((ty, None));

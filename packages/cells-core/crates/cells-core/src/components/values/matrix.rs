@@ -175,8 +175,25 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut others = Vec::new();
     // How many of `others` are `<math>` children (REFERENCES-1.7).
     let mut maths = 0;
+    // A repeat of rows or of columns counted literally: each iteration's
+    // one (#5093).
+    let mut pieces = Vec::with_capacity(attrs.children.len());
     for piece in attrs.children {
+        if let ListPiece::Element(p) = piece
+            && let Some((
+                ty @ (crate::components::ComponentType::MatrixRow
+                | crate::components::ComponentType::MatrixColumn),
+                Some(refs),
+            )) = ctx.repeat_objects(p, crate::limits::MAX_VEC_IN)
+        {
+            pieces.extend(refs.into_iter().map(|q| (ListPiece::Element(q), Some(ty))));
+        } else {
+            pieces.push((piece, None));
+        }
+    }
+    for (piece, made) in pieces {
         let kind = match &piece {
+            _ if made.is_some() => made,
             // A `<math>` the matrix supersedes is not read.
             ListPiece::Element(p) if ctx.superseded_ref(*p) => continue,
             ListPiece::Element(p) => ctx.reference_type(*p)?,

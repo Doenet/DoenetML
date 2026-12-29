@@ -154,13 +154,6 @@ name: a repeat of rows in a matrix makes its rows, each read with the row's spli
 doenetML: |
     <p name="p"><matrix name="B"><repeat for="1 2" valueName="v"><row splitSymbols="false">$v xy</row></repeat></matrix></p>
 expect: { showsOf: [{ name: p, shows: '\begin{bmatrix} 1 & \operatorname{xy} \ 2 & \operatorname{xy} \end{bmatrix}' }] }
-expectedFailures:
-    cells:
-        ref: "#5093"
-        reason: "the matrix is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<matrix name=\"B\"><repeat for=\"1 2\" valueName=\"v\"><row splitSymbols=\"false\">$v xy</row></repeat></matrix>"'
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children
