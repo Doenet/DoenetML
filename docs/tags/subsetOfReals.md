@@ -117,8 +117,8 @@ expect: { showsOf: [{ name: p, shows: "(-9,-6) \\cup (-1,8) | [-9,-6] \\cup (-1,
 
 ### subsetOfReals.inequalities: an inequality in its variable is the numbers it holds for
 
-**Statement.** An inequality, an equation or `!=` between the variable itself and numbers is the set of
-the numbers it holds for, and so is a membership of the variable: `x elementof (4,5)`, `(4,5) containselement x` and their
+**Statement.** An inequality, an equation or `!=` between the variable itself and numbers or infinities is
+the set of the numbers it holds for, and so is a membership of the variable: `x elementof (4,5)`, `(4,5) containselement x` and their
 negations. `and` and `or` combine them. `variable` names the variable, `x` when it isn't written; one
 in another variable is a blank. A `variable` that isn't a symbol is an error at it, read as not
 written, and an empty one is read as not written with a warning (DIAGNOSTICS-2.8); one a reader enters,
@@ -219,8 +219,8 @@ expectedFailures:
 **Statement.** `displayMode` is `intervals`, the default, or `inequalities`, which shows the subset as
 what its variable satisfies: an interval as an inequality, with `or` between two, all the real numbers as
 `x ∈ R`, and the empty set as `x ∈ ∅`. It may be a reference, which it follows (ATTRIBUTES-1.2). Another
-value is an error at the attribute, read as not written (DIAGNOSTICS-2.8). Its `points`, its `intervals`
-and a subset written from it are the same either way.
+value is an error at the attribute, read as not written (DIAGNOSTICS-2.8). Its `points` and
+its `intervals` are the same either way, and so is a subset written from it in the same `variable`.
 
 ```yaml case
 name: intervals as inequalities
@@ -346,10 +346,36 @@ expectedFailures:
 
 ### subsetOfReals.change: a subset typed for it goes to what it is written from
 
-**Statement.** An input bound to a subset, to its `value`, or to one that holds it alone or extends it
-changes what the first is written from (INTERACTION-1.2). What is typed may be in any form a subset is
+**Statement.** An input bound to a subset, to its `value`, or to one that holds either alone or extends
+either changes what the first is written from (INTERACTION-1.2). One worked out from another, as
+`$a union {9}`, takes no change (INTERACTION-2.2). What is typed may be in any form a subset is
 written in, and becomes the subset it is: `x ≥ 3` typed is `[3,∞)` in every other input bound to it. An
 input cleared makes it a blank. It is kept through a reload (SAVING-2.1).
+
+```yaml case
+name: a subset written in place, or with a number in it, takes the subset typed or written by a button
+principle: INTERACTION-1.2
+doenetML: |
+    <mathInput name="m" prefill="1"/>
+    <p name="p"><subsetOfReals name="a">(0,1)</subsetOfReals> | <subsetOfReals name="b">($m,5)</subsetOfReals> | $m</p>
+    <mathInput name="ia" bindValueTo="$a"/><mathInput name="ib" bindValueTo="$b"/><updateValue name="u" target="$a" newValue="(6,7)"/>
+expect: { showsOf: [{ name: p, shows: "(0,1) | (1,5) | 1" }] }
+steps:
+    - { do: typeMath, name: ia, value: "(2,3)", expect: { showsOf: [{ name: p, shows: "(2,3) | (1,5) | 1" }] } }
+    - { do: typeMath, name: ib, value: "(3,5)", expect: { showsOf: [{ name: p, shows: "(2,3) | (3,5) | 3" }] } }
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(6,7) | (3,5) | 3" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(6,7) | (3,5) | 3" }] } }
+expectedFailures:
+    cells:
+        ref: "#5493"
+        reason: "the change is refused, with an info at the button once it is clicked"
+        fails:
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (click): p shows"
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$a\" newValue=\"(6,7)\"/>"'
+            - "after step 4 (reload): p shows"
+```
 
 ```yaml case
 name: a subset typed in any form, for it, an extend of it, of its value, or one written from it
@@ -422,6 +448,7 @@ steps:
 ## Open items
 
 - **What else a `<subsetOfReals>` does**: not stated yet, as what an end typed as `π` becomes in another
-  input bound to it, an inequality that has to be solved (`2x < 4`, `x + 1 = 5`), which both cores make a
-  blank, and what a comparison or another math reads of one shown as inequalities: on both cores it is the
+  input bound to it, an inequality that has to be solved (`2x < 4`, `x + 1 = 5`) and `not (x > 4)`, which both
+  cores make a blank, a subset in another variable written from one shown as inequalities, a blank on both
+  too, and what a comparison or another math reads of one shown as inequalities: on both cores it is the
   inequality, so with `displayMode="inequalities"` on `s`, `(4,5)`, `4.5 elementof $s` is `false`.
