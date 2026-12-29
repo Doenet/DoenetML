@@ -73,7 +73,7 @@ diagnostics bug — so no issue number is repeated here.)
 
 **Publishability** is settled. `@doenet/math` is `private: true`, so an externalized
 `math-expressions` import in a published `@doenet/doenetml` tarball would resolve to nothing — or
-to npm's `math-expressions@2.x`, a different engine. `math-expressions@3.0.0-alpha.1` is on the
+to npm's `math-expressions@2.x`, a different engine. `math-expressions@3.0.0-alpha.2` is on the
 registry now (its `package publishability` CI job packs the tarball, installs it into a throwaway
 project outside the workspace and drives both loading paths), and this side swapped the seam per
 Step 6 of `MATH_EXPRESSIONS_RUST_MIGRATION_PLAN.md`. Because the seam is an alias, no call site and
@@ -89,7 +89,7 @@ which is `@doenet/math`'s export and not upstream's — so the package would typ
 against a different module than it ships. Step 6's checklist carries the same warning against its
 own step 2, which is where the instruction to edit the manifest used to be.
 
-The range is `^3.0.0-alpha.1`, and the dot earns its place twice: npm's caret excludes prereleases,
+The range is `^3.0.0-alpha.2`, and the dot earns its place twice: npm's caret excludes prereleases,
 so the range has to name one, and semver compares an undotted prerelease tail as text, so
 `^3.0.0-alpha1` would match neither `alpha10` nor `alpha11`. When upstream reaches a real `3.0.0`
 this becomes `^3.0.0`, in that one constant. Nothing in either build checks which is right.
@@ -145,8 +145,8 @@ prebuilt binary the lockfile pins, inlined verbatim, so every build carries iden
 `packages/standalone/bundle-budgets.json` says the same thing, and records that this is what
 retired its "measure on CI, not locally" caveat.
 
-At `math-expressions@3.0.0-alpha.1`: `--target web` WASM 1,772,658 B (1.69 MiB), 2.25 MiB once
-base64'd, `packages/math/dist/engine-rust.js` 2,498,063 B (2.38 MiB), 777 kB gzipped — against
+At `math-expressions@3.0.0-alpha.2`: `--target web` WASM 1,768,719 B (1.69 MiB), 2.25 MiB once
+base64'd, `packages/math/dist/engine-rust.js` 2,492,811 B (2.38 MiB), 783 kB gzipped — against
 roughly 1 MiB for the JavaScript library it replaces. `@doenet/standalone`'s bundles carry one
 inlined core each and no more, which is what `npm run check:size -w packages/standalone` enforces:
 4.30 MiB for the eagerly-parsed chunk, 11.13 MiB for the single-file inline variant, 7.12 MiB for

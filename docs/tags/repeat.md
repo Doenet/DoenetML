@@ -335,13 +335,9 @@ principle: VALUES-1.4
 name: a written type types every item though the load can't read the for
 doenetML: <group name="g"><boolean>true</boolean></group><collect name="c" from="$g"/><repeat for="$c" type="boolean" valueName="v"><p><number>$v+1</number></p></repeat><repeat for="$c" type="math" valueName="v"><sort>$v <text>hi</text></sort></repeat>
 expect:
-    shows: "true"
+    shows: "true ⟦⟧ ⟦⟧"
     diagnostics:
-        - {
-              level: warning,
-              marks: <collect name="c" from="$g"/>,
-              code: doenet-w0252,
-          }
+        - { level: error, marks: <collect name="c" from="$g"/> }
         - { level: warning, marks: $v, code: doenet-w0203 }
         - {
               level: error,
@@ -349,14 +345,18 @@ expect:
               code: doenet-e0076,
           }
 expectedFailures:
-    cells:
-        ref: "#3872, #3826"
-        reason: "a collect without componentType is an error with its box (cells-bad-collect), as DIAGNOSTICS has it, where the case expects the JavaScript core's warning (w0252, #3872); and over a for in error the written type doesn't type the item, so there is no w0203 at $v (#3826)"
+    js:
+        ref: "#3872, #2825"
+        reason: "a <collect> with no componentType is a warning, w0252, not an error, so it has no box; nor has the <sort>'s error, as the repeat has no iterations"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<collect name=\"c\" from=\"$g\"/>"'
+            - 'after the load: no error at "<collect name=\"c\" from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"c\" from=\"$g\"/>"'
+    cells:
+        ref: "#3826"
+        reason: "over a for in error the written type doesn't type the item, so there is no w0203 at $v"
+        fails:
             - 'after the load: no warning at "$v"'
-            - 'after the load: unexpected error cells-bad-collect at "<collect name=\"c\" from=\"$g\"/>"'
 ```
 
 ### repeat.for-error: a `for` in error makes no iterations

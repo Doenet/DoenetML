@@ -230,6 +230,7 @@ expect:
         - { name: p, shows: "[2, 4] [4]" }
     diagnostics:
         - { level: info, marks: 'numIterates="$n"' }
+        - { level: info, marks: 'function="$f"' }
 steps:
     - do: typeMath
       name: n
@@ -261,15 +262,17 @@ steps:
               - { name: p, shows: "[] [3]" }
 expectedFailures:
     js:
-        ref: "#3949"
-        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        ref: "#3949, #4292"
+        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "numIterates=\"$n\""'
+            - 'no info at "function=\"$f\""'
     cells:
         ref: "#5334 (decided 2026-12-29)"
         reason: "the case omits DIAGNOSTICS-2.9's info at function for an initial value a reader enters"
         fails:
-            - 'unexpected info cells-iterates-cannot at "function='
+            - 'no info at "numIterates=\"$n\""'
+            - 'no info at "function=\"$f\""'
 ```
 
 ```yaml case

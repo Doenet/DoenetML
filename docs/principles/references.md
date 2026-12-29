@@ -4189,26 +4189,31 @@ expect:
         - { name: q, shows: "1, 2, 3, 7|7" }
         - { name: t, shows: "1, 2, 7" }
         - { name: u, shows: "1, 2, 3|1, 2" }
-    diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+    diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }, { level: warning, marks: '<mathInput name="mi">$a[1]</mathInput>' }]
 steps:
     - do: typeMath
       name: mi
       value: "7"
       expect:
           showsOf: [{ name: mi, shows: "[1]" }, { name: p, shows: "1, 2, 3|1, 2, 3, 7|1, 2, 7|1, 2, 7" }, { name: u, shows: "1, 2, 3|1, 2" }]
-          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }, { level: warning, marks: '<mathInput name="mi">$a[1]</mathInput>' }]
     - do: typeMath
       name: free
       value: "7"
       expect:
           showsOf: [{ name: free, shows: "[7]" }]
-          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }]
+          diagnostics: [{ level: warning, marks: '<numberList extend="$s">3</numberList>', code: doenet-w0267 }, { level: warning, marks: '<mathInput name="mi">$a[1]</mathInput>' }]
 expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\">$a[1]</mathInput>"'
     cells:
         ref: "#5164"
         reason: "the values match; the core keeps on purpose the cells-request-lands-nowhere warning at an input whose change can never land, which the case doesn't list (spec question #5164, parked in #4057)"
         fails:
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\">$a[1]</mathInput>"'
+            - 'no warning at "<mathInput name=\"mi\">$a[1]</mathInput>"'
 ```
 
 ```yaml case
@@ -8420,7 +8425,7 @@ added child.
 | Written | Result |
 |---|---|
 | `<section name="A"><number name="n">1</number><group name="g"><p name="p">$n</p></group></section><section name="T"><number name="n">2</number><group extend="$A.g" name="ge"/></section>` | shows `1 1 2 1` |
-| `<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>` | shows `This section: Old This section: New` |
+| `<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>` | shows `Old This section: Old New This section: New` |
 | `<section name="A"><number name="n">1</number><group name="g"><p>n is $n</p></group></section><section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section><section name="C"><number name="n">3</number><group name="gC" extend="$B.gB"/></section><section name="D"><number name="n">4</number><group name="gD" copy="$C.gC"/></section><section name="E"><number name="n">6</number><group name="gE" extend="$D.gD"/></section>` | shows `1 n is 1 2 n is 1 3 n is 1 4 n is 1 6 n is 1` |
 
 **Exceptions.** References inside a copy: COPIES-1.4, COPIES-1.6. Where a reference written on an
@@ -8445,7 +8450,7 @@ expect: { shows: 1 1 2 1 }
 ```yaml case
 name: a reference to the root's own part sees the extend's
 doenetML: '<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>'
-expect: { shows: "This section: Old This section: New" }
+expect: { shows: "Old This section: Old New This section: New" }
 expectedFailures:
     js:
         ref: "#3236"

@@ -237,7 +237,8 @@ doenetML: |
     <choiceInput name="b"><repeat for="1 2" valueName="v"><choice><math>($v, 2)</math></choice></repeat></choiceInput>
     <point extend="$b.selectedValue"/>
 expect:
-    shows: "[]"
+    shows: "[] ＿"
+    diagnostics: [{ level: info, marks: '<point extend="$b.selectedValue"/>' }]
 steps:
     - do: choose
       name: b
@@ -249,14 +250,14 @@ expectedFailures:
         reason: "the type isn't read through the repeat (the issue's item 5): e0091 at the point"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
+            - 'no info at "<point extend=\"$b.selectedValue\"/>"'
+            - 'unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
     cells:
-        ref: "#4592"
-        reason: "a missing point shows as a blank, ＿, where the case expects nothing, of choices written out too"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - "after the load: shows"
+            - 'no info at "<point extend=\"$b.selectedValue\"/>"'
 ```
 
 ```yaml case

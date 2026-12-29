@@ -19,7 +19,7 @@ const EXTERNAL_DEPS = ["math-expressions"];
 // `MATH_EXPRESSIONS_PUBLISHED_RANGE` in `packages/doenetml/vite.config.ts`
 // (`package.json` says `file:../math`, which is what makes the specifier
 // resolve to the seam in this repository). Keep the two in step.
-const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.1";
+const MATH_EXPRESSIONS_PUBLISHED_RANGE = "^3.0.0-alpha.2";
 
 /**
  * Keep the resolver WASM out of the bundle.

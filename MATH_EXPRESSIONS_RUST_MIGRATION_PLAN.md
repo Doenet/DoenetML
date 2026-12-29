@@ -36,7 +36,7 @@ which is worse than a build error.
 The one mechanism to know: `scripts/transform-package-json.ts` writes each externalized
 dependency's range into the built `dist/package.json`'s `peerDependencies`, and that range is
 exactly what a consumer installs. For `math-expressions` it comes from `publishRanges` in
-`packages/doenetml/vite.config.ts` (`^3.0.0-alpha.1`) rather than from the manifest, which keeps
+`packages/doenetml/vite.config.ts` (`^3.0.0-alpha.2`) rather than from the manifest, which keeps
 saying `file:../math`. Step 6 records why: declaring the registry range in the manifest makes npm
 install the published package *inside* `packages/doenetml`, shadowing the seam there while every
 sibling still resolves it.
