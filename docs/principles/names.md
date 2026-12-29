@@ -3783,11 +3783,22 @@ doenetML: |
     <p>a<selectFromSequence name="s" numToSelect="2" exclude="$s[2]" to="$s[1]"/>b</p><p>c</p>
     <p>d<selectFromSequence name="t" from="1" to="10" numToSelect="2" exclude="2$t[1]"/>e</p>
 expect:
-    shows: "a⟦⟧b c d⟦⟧e"
+    shows: "a⟦⟧⟦⟧b c d⟦⟧e"
     diagnostics:
         - { level: error, marks: "$s[2]", code: doenet-e0005 }
         - { level: error, marks: "$s[1]", code: doenet-e0005 }
         - { level: error, marks: "$t[1]", code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the two errors of a tag that isn't made"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3075"
+        reason: "one error box for the two errors of a tag that isn't made"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

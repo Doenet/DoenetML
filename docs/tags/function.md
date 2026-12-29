@@ -1968,8 +1968,20 @@ expect:
     showsOf:
         - { name: p, shows: "2 6 6|2 7 22|3 2 -1|3 -2 -17" }
         - { name: q, shows: "3 1|3 5|3" }
+    diagnostics: [{ level: info, marks: 'xScale="$s"' }]
 steps:
     - { do: typeMath, name: s, value: "6", expect: { showsOf: [{ name: p, shows: "2 3 3|2 7 22|3 2 -1|3 -2 -17" }, { name: q, shows: "6 1|3 5|6" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "xScale=\"$s\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "xScale=\"$s\""'
 ```
 
 ```yaml case
