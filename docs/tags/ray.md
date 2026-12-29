@@ -125,6 +125,17 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a direction written from a vector is that vector's displacement
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <graph><vector name="v" tail="(1,1)" head="(3,2)"/><ray name="r" endpoint="(0,0)" direction="$v"/></graph>
+expect:
+    renders: { r: { endpoint: [0, 0], through: [2, 1] } }
+steps:
+    - { do: drag, name: v, to: [2, 4], expect: { renders: { r: { endpoint: [0, 0], through: [1, 3] } } } }
+```
+
+```yaml case
 name: a part written from another of the ray's own is that part
 doenetML: |
     <graph>
@@ -870,6 +881,19 @@ expect:
 ```
 
 ```yaml case
+name: the settings as written, and no value of its own
+doenetML: |
+    <graph><ray name="r" draggable="false" labelPosition="LowerRight"/></graph><p>$r.value</p>
+expect:
+    shows: "[graph: ray] ⟦⟧"
+    references:
+        - { ref: $r.draggable, value: false }
+        - { ref: $r.labelPosition, value: lowerright }
+    diagnostics:
+        - { level: error, marks: $r.value }
+```
+
+```yaml case
 name: its parts show with its display settings, and an extend's own
 principle: INHERITANCE-1.8
 doenetML: |
@@ -899,6 +923,13 @@ expect:
     showsOf: [{ name: p, shows: "thick brown, dark red ray, thin black ray" }]
 ```
 
+```yaml case
+name: a ray's style in words, in style 1
+principle: INHERITANCE-1.14
+doenetML: <graph><ray name="r"/></graph><p>$r.styleDescription, $r.styleDescriptionWithNoun</p>
+expect: { shows: "[graph: ray] thick blue, thick blue ray" }
+```
+
 ## Drawing
 
 ### ray.drawn: a ray is drawn from its endpoint through its through point, with its label along it
@@ -925,6 +956,26 @@ expect:
         r: { endpoint: [0, 0], through: [1, 0], label: '\(\vec{v}\)', labelHasLatex: true, labelPosition: center }
         AB: { label: AB, labelPosition: upperleft }
         s: { label: "" }
+```
+
+```yaml case
+name: each labelPosition, in any case
+doenetML: |
+    <graph>
+      <ray name="a" labelIsName labelPosition="upperRight"/><ray name="b" labelIsName labelPosition="LOWERRIGHT"/><ray name="c" labelIsName labelPosition="lowerLeft"/>
+      <ray name="d" labelIsName labelPosition="top"/><ray name="e" labelIsName labelPosition="Bottom"/><ray name="f" labelIsName labelPosition="left"/>
+      <ray name="h" labelIsName labelPosition="right"/><ray name="i" labelIsName labelPosition="Center"/>
+    </graph>
+expect:
+    renders:
+        a: { labelPosition: upperright }
+        b: { labelPosition: lowerright }
+        c: { labelPosition: lowerleft }
+        d: { labelPosition: top }
+        e: { labelPosition: bottom }
+        f: { labelPosition: left }
+        h: { labelPosition: right }
+        i: { labelPosition: center }
 ```
 
 ```yaml case

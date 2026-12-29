@@ -377,6 +377,29 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a center or a measure that is a symbol
+doenetML: |
+    <graph><regularPolygon name="a" numVertices="4" center="(a,b)"/><regularPolygon name="b" numVertices="4" circumRadius="x"/></graph>
+    <p name="p">$a.center.x, $b.area, $b.sideLength</p>
+expect:
+    showsOf: [{ name: p, shows: "＿, ＿, ＿" }]
+    renders:
+        a: { vertices: [[null, null], [null, null], [null, null], [null, null]] }
+        b: { vertices: [[null, null], [null, null], [null, null], [null, null]] }
+expectedFailures:
+    js:
+        ref: "#5449"
+        reason: "the measures are NaN, not blanks"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5449"
+        reason: "the measures are NaN, not blanks"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
 name: a vertex or a center written as a number is an error at its attribute, and the polygon isn't drawn
 doenetML: |
     <graph><regularPolygon name="a" numVertices="4" vertices="3"/></graph>
@@ -455,6 +478,70 @@ expectedFailures:
             - 'after the load: no warning at "vertices=\"(1,1) (1,1)\""'
 ```
 
+```yaml case
+name: two vertices at one place that a reader can drag apart, and a polygon once they are, with an info that stays
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <graph><point name="A">(1,1)</point><regularPolygon name="a" numVertices="4" vertices="(1,1) $A"/></graph>
+    <p name="p">$a.area</p>
+expect:
+    showsOf: [{ name: p, shows: ＿ }]
+    renders: { a: { vertices: [[null, null], [null, null], [null, null], [null, null]] } }
+    diagnostics: [{ level: info, marks: 'vertices="(1,1) $A"' }]
+steps:
+    - do: drag
+      name: A
+      to: [3, 1]
+      expect:
+          showsOf: [{ name: p, shows: "4" }]
+          renders: { a: { vertices: [[1, 1], [3, 1], [3, 3], [1, 3]] } }
+expectedFailures:
+    js:
+        ref: "#5449, #5455"
+        reason: "the area is NaN, not a blank, and there is no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "vertices=\"(1,1) $A\""'
+    cells:
+        ref: "#5449, #5455"
+        reason: "the area is NaN, not a blank, and there is no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "vertices=\"(1,1) $A\""'
+```
+
+```yaml case
+name: two vertices on a grid, which a reader can set exactly at one place, have an info at load, and make no polygon there
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <graph><point name="A">(3,1)<constrainToGrid/></point><regularPolygon name="a" numVertices="4" vertices="(1,1) $A"/></graph>
+    <p name="p">$a.area</p>
+expect:
+    showsOf: [{ name: p, shows: "4" }]
+    renders: { a: { vertices: [[1, 1], [3, 1], [3, 3], [1, 3]] } }
+    diagnostics: [{ level: info, marks: 'vertices="(1,1) $A"' }]
+steps:
+    - do: drag
+      name: A
+      to: [1, 1]
+      expect:
+          showsOf: [{ name: p, shows: ＿ }]
+          renders: { a: { vertices: [[null, null], [null, null], [null, null], [null, null]] } }
+expectedFailures:
+    js:
+        ref: "#5449, #5455"
+        reason: "the area is NaN, not a blank, and there is no diagnostic"
+        fails:
+            - "after step 1 (drag): p shows"
+            - 'no info at "vertices=\"(1,1) $A\""'
+    cells:
+        ref: "#5449, #5455"
+        reason: "the area is NaN, not a blank, and there is no diagnostic"
+        fails:
+            - "after step 1 (drag): p shows"
+            - 'no info at "vertices=\"(1,1) $A\""'
+```
+
 ## Properties
 
 ### regularPolygon.properties: its measures, its center and its vertices
@@ -462,7 +549,7 @@ expectedFailures:
 **Statement.** A regular polygon's properties (PROPERTIES-1.1) are its measures, however it is written:
 `circumRadius` and `radius`, two names for one; `inRadius` and `apothem`, two names for one; `sideLength`,
 `perimeter` and `area`; its `center`; and those of every polygon (polygon.properties): `vertices`, an index
-reaching one, `numVertices` and `numSides`. None of the measures is negative.
+reaching one, `numVertices` and `numSides`.
 
 ```yaml case
 name: the measures of a square, written by its area, and of the default triangle
@@ -486,6 +573,22 @@ expect:
         - { ref: "$t.vertices[1]", value: "(1,0)" }
 ```
 
+```yaml case
+name: the measures of a square written by two vertices, and of one written by its center and a vertex
+doenetML: |
+    <setup><regularPolygon name="v" numVertices="4" vertices="(0,0) (0,-2)"/><regularPolygon name="c" numVertices="4" center="(1,1)" vertices="(-1,1)"/></setup>
+expect:
+    references:
+        - { ref: $v.circumRadius, value: 1.4142135623730951 }
+        - { ref: $v.inRadius, value: 1 }
+        - { ref: $v.sideLength, value: 2 }
+        - { ref: $v.perimeter, value: 8 }
+        - { ref: $v.area, value: 4 }
+        - { ref: $c.radius, value: 2 }
+        - { ref: $c.apothem, value: 1.4142135623730951 }
+        - { ref: $c.area, value: 8 }
+```
+
 ### regularPolygon.change: a measure changed scales it about its center, and a new count keeps what it is written with
 
 **Statement.** A change to one of its measures through the property (an input bound to it) scales a
@@ -494,7 +597,7 @@ every other measure follows. A change to how many vertices it has, through `numV
 are written from, keeps what places and sizes it: a polygon written with a measure keeps that measure, one
 written with its first two vertices keeps them, and any other keeps its center and its first vertex. A
 change to its `center`, or a point that extends it, dragged, moves the whole polygon. Each is restored on
-a reload (SAVING-2.1). What a negative measure entered gives isn't stated.
+a reload (SAVING-2.1). What a negative measure, written or entered, gives isn't stated.
 
 ```yaml case
 name: each measure typed scales the polygon about its center
@@ -563,6 +666,10 @@ steps:
     - { do: typeMath, name: na, value: "3", expect: { references: [{ ref: $a.area, value: 16 }, { ref: $a.numSides, value: 3 }] } }
     - { do: typeMath, name: nv, value: "3", expect: { renders: { v: { vertices: [[0, 0], [2, 0], [1, 1.7320508075688772]] } } } }
     - { do: typeMath, name: nc, value: "3", expect: { renders: { c: { vertices: [[1, 3], [-0.7320508075688772, 0], [2.732050807568877, 0]] } }, references: [{ ref: $c.center, value: "(1,1)" }] } }
+    - do: reload
+      expect:
+          renders: { v: { vertices: [[0, 0], [2, 0], [1, 1.7320508075688772]] } }
+          references: [{ ref: $i.numVertices, value: 6 }, { ref: $a.numSides, value: 3 }, { ref: $a.area, value: 16 }]
 ```
 
 ## Dragging
@@ -618,6 +725,11 @@ steps:
     - { do: drag, name: A, to: [3, 2], expect: { renders: { a: { vertices: [[4, 2], [3, 3], [2, 2], [3, 1]] } } } }
     - { do: drag, name: V, to: [5, 5], expect: { renders: { v: { vertices: [[4, 4], [6, 4], [6, 6], [4, 6]] } } } }
     - { do: drag, name: V, to: [4, 5], expect: { renders: { v: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] } }, references: [{ ref: $v.center, value: "(4,5)" }, { ref: $v.sideLength, value: 2 }] } }
+    - do: reload
+      expect:
+          renders:
+              a: { vertices: [[4, 2], [3, 3], [2, 2], [3, 1]] }
+              v: { vertices: [[3, 4], [5, 4], [5, 6], [3, 6]] }
 ```
 
 ```yaml case
@@ -651,6 +763,16 @@ expect:
     renders: { a: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] } }
 steps:
     - { do: typeMath, name: mi, value: "(3,0)", expect: { renders: { a: { vertices: [[0, -3], [3, 0], [0, 3], [-3, 0]] } } } }
+```
+
+```yaml case
+name: a center typed through an input bound to it moves the whole polygon
+doenetML: |
+    <graph><regularPolygon name="a" numVertices="4"/></graph><mathInput name="mi" bindValueTo="$a.center"/>
+expect:
+    renders: { a: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] } }
+steps:
+    - { do: typeMath, name: mi, value: "(3,2)", expect: { renders: { a: { vertices: [[4, 2], [3, 3], [2, 2], [3, 1]] } } } }
 ```
 
 ```yaml case
@@ -785,6 +907,18 @@ steps:
     - { do: drag, name: a, to: [[2, 0], [4, 0], [4, 2], [2, 2]], expect: { renders: { a: { vertices: [[2, 0], [4, 0], [4, 2], [2, 2]] } } } }
 ```
 
+```yaml case
+name: verticesDraggable is as draggable is unless written
+principle: INHERITANCE-1.3
+doenetML: |
+    <graph><regularPolygon name="a" numVertices="4" draggable="false"/><regularPolygon name="b" numVertices="4"/></graph>
+expect:
+    references: [{ ref: $a.verticesDraggable, value: false }, { ref: $b.verticesDraggable, value: true }]
+steps:
+    - { do: drag, name: a, part: 1, to: [2, 0], expect: { renders: { a: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] } } } }
+    - { do: drag, name: b, part: 1, to: [2, 0], expect: { renders: { b: { vertices: [[2, 0], [0, 2], [-2, 0], [0, -2]] } } } }
+```
+
 ## Drawing
 
 ### regularPolygon.drawn: filled and labeled as a polygon is
@@ -803,4 +937,27 @@ expect:
     renders:
         a: { filled: true, label: a }
         b: { filled: false, label: sq }
+```
+
+```yaml case
+name: outside a graph it draws nothing, with a warning at one in a paragraph, and its properties are read
+doenetML: |
+    <regularPolygon name="a" numVertices="4"/>
+    <p>x <regularPolygon numVertices="4"/> $a.area</p>
+expect:
+    shows: x 2
+    diagnostics:
+        - { level: warning, marks: '<regularPolygon numVertices="4"/>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the whole paragraph"
+        fails:
+            - 'after the load: no warning at "<regularPolygon numVertices=\"4\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>x <regularPolygon numVertices=\"4\"/> $a.area</p>"'
+    cells:
+        ref: "#4061"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<regularPolygon numVertices=\"4\"/>"'
 ```

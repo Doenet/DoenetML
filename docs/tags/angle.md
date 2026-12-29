@@ -225,6 +225,13 @@ steps:
 ```
 
 ```yaml case
+name: three points separated by commas
+doenetML: <graph><angle name="a" through="(1,0), (0,0), (0,1)"/></graph>
+expect:
+    renders: { a: { vertex: [0, 0], arc: [0, 90] } }
+```
+
+```yaml case
 name: one reference gives all three points, a list's or a repeat's
 doenetML: |
     <setup><list name="l" type="point">(1,0) (0,0) (0,1)</list></setup>
@@ -343,6 +350,24 @@ expectedFailures:
         reason: "drawn counterclockwise from the first side by the measure, which is the wrong side"
         fails:
             - "after the load: renders n: arc"
+            - "after the load: renders a: arc"
+```
+
+```yaml case
+name: the reflex angle between two lines
+doenetML: |
+    <graph>
+      <line name="l1" through="(0,0) (1,0)"/><line name="l2" through="(0,0) (0,1)"/>
+      <angle name="a" betweenLines="$l1 $l2" chooseReflexAngle="always"/>
+    </graph>
+expect:
+    renders: { a: { vertex: [0, 0], arc: [90, 0] } }
+    references: [{ ref: $a.degrees, value: 270 }]
+expectedFailures:
+    cells:
+        ref: "#5427"
+        reason: "drawn counterclockwise from the first side by the measure, which is the wrong side"
+        fails:
             - "after the load: renders a: arc"
 ```
 
@@ -552,7 +577,8 @@ counterclockwise from it by the measure:
 - `through` with one point: its vertex is the origin, and its first side goes toward the point;
 - `through` with two points: its vertex is the second, and its first side goes toward the first;
 - `betweenLines` with one line: its vertex is the line's point nearest the origin, and its first side
-  goes along the line, toward its second point, or, for a line written as an equation, to the right.
+  goes along the line, toward its second point, or, for a line written as an equation, to the right
+  (which way it goes along a vertical one isn't stated).
 
 ```yaml case
 name: a measure alone, with one point, and with two, as the points move
@@ -922,6 +948,37 @@ expectedFailures:
             - 'no info at "through=\"$A (1,1) (2,1)\""'
 ```
 
+```yaml case
+name: a side's point on a grid, which a reader can set exactly at the vertex, has an info at load, and makes no angle there
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <graph><point name="A">(3,0)<constrainToGrid/></point><angle name="a" through="$A (0,0) (0,1)"/></graph>
+    <p name="p">$a.degrees</p>
+expect:
+    showsOf: [{ name: p, shows: "90" }]
+    diagnostics: [{ level: info, marks: 'through="$A (0,0) (0,1)"' }]
+steps:
+    - do: drag
+      name: A
+      to: [0, 0]
+      expect:
+          showsOf: [{ name: p, shows: ＿ }]
+          renders: { a: { arc: null } }
+expectedFailures:
+    js:
+        ref: "#5455"
+        reason: "a measure while the points coincide, and no diagnostic"
+        fails:
+            - 'no info at "through=\"$A (0,0) (0,1)\""'
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#5455"
+        reason: "a measure while the points coincide, and no diagnostic"
+        fails:
+            - 'no info at "through=\"$A (0,0) (0,1)\""'
+            - "after step 1 (drag): p shows"
+```
+
 ### angle.empty-attribute: an empty `radians`, `degrees` or `radius` is as if not written; an empty `through` or `betweenLines` lists nothing
 
 **Statement.** An empty `radians`, `degrees` or `radius` is read as not written, with a warning at it
@@ -980,8 +1037,9 @@ expectedFailures:
 **Statement.** An angle's properties (PROPERTIES-1.1) are its measure, `radians` and `degrees`;
 `angle` and `value`, which are `radians` under other names; and its settings, `radius` (1 unless
 written), `chooseReflexAngle` (in lowercase), `inDegrees` and `emphasizeRightAngle`, each the
-attribute's value (PROPERTIES-2.1). It has no property for the points it is drawn through, and no
-style description. Where a math is read, an angle is its measure in radians.
+attribute's value (PROPERTIES-2.1). It has no property for the points it is drawn through. Whether its
+style is described in words, as an object's is (INHERITANCE-1.14), isn't stated. Where a math is read,
+an angle is its measure in radians.
 
 ```yaml case
 name: the measure's names, and the settings unless written
@@ -1000,13 +1058,30 @@ expect:
         - { ref: $a.emphasizeRightAngle, value: true }
 ```
 
+```yaml case
+name: the settings as written, and no property for its vertex
+doenetML: |
+    <setup><angle name="a" degrees="60" radius="2" chooseReflexAngle="Allowed" inDegrees emphasizeRightAngle="false"/></setup>
+    <p>$a.vertex</p>
+expect:
+    shows: ⟦⟧
+    references:
+        - { ref: $a.radius, value: 2 }
+        - { ref: $a.chooseReflexAngle, value: allowed }
+        - { ref: $a.inDegrees, value: true }
+        - { ref: $a.emphasizeRightAngle, value: false }
+    diagnostics:
+        - { level: error, marks: $a.vertex }
+```
+
 ### angle.change: a change to its measure goes to what the measure is written in
 
 **Statement.** A change to an angle's `radians` or `degrees` (an input bound to one) goes back to
 what gives the measure (ATTRIBUTES-2.1, ATTRIBUTES-2.3), in the unit it is written in: 90 typed for
 the `degrees` of an angle with `radians="$m"` makes `m` π/2, and it is kept, whether the measure is
 written from a reference or as a value. An angle worked out from points or lines takes no change to
-its measure: the input snaps back (INTERACTION-2.2). A change to `radius` is kept, and restored on a
+its measure: the input snaps back (INTERACTION-2.2), and, as it can never write, has a warning at it,
+at load (INTERACTION-1.1). A change to `radius` is kept, and restored on a
 reload.
 
 ```yaml case
@@ -1045,6 +1120,25 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a button that writes the radians or the degrees of an angle whose content is a reference changes what it is written from
+doenetML: |
+    <setup><math name="m">1</math><angle name="a">$m</angle></setup>
+    <updateValue name="r" target="$a.radians" newValue="2"/><updateValue name="d" target="$a.degrees" newValue="90"/>
+expect:
+    references: [{ ref: $m, value: 1 }]
+steps:
+    - { do: click, name: r, expect: { references: [{ ref: $m, value: 2 }] } }
+    - { do: click, name: d, expect: { references: [{ ref: $m, value: pi/2 }, { ref: $a.degrees, value: 90 }] } }
+expectedFailures:
+    js:
+        ref: "#5432"
+        reason: "a change to the degrees is refused"
+        fails:
+            - "after step 2 (click): $m is"
+            - "after step 2 (click): $a.degrees is"
+```
+
+```yaml case
 name: a measure typed for an angle its points or its lines measure is refused, and one typed for an angle written with its measure is taken
 doenetML: |
     <graph>
@@ -1054,10 +1148,26 @@ doenetML: |
     <mathInput name="td">$t.degrees</mathInput><mathInput name="ur">$u.radians</mathInput><mathInput name="wr">$w.radians</mathInput>
 expect:
     references: [{ ref: $t.degrees, value: 90 }, { ref: $u.degrees, value: 90 }]
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="td">$t.degrees</mathInput>' }
+        - { level: warning, marks: '<mathInput name="ur">$u.radians</mathInput>' }
 steps:
     - { do: typeMath, name: td, value: "45", expect: { showsOf: [{ name: td, shows: "[90]" }], renders: { t: { arc: [0, 90] } }, references: [{ ref: $t.degrees, value: 90 }] } }
     - { do: typeMath, name: ur, value: "1", expect: { renders: { u: { arc: [0, 90] } }, references: [{ ref: $u.degrees, value: 90 }] } }
     - { do: typeMath, name: wr, value: "2", expect: { references: [{ ref: $w.radians, value: 2 }] } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at an input that can never write"
+        fails:
+            - 'no warning at "<mathInput name=\"td\">$t.degrees</mathInput>"'
+            - 'no warning at "<mathInput name=\"ur\">$u.radians</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at an input that can never write"
+        fails:
+            - 'no warning at "<mathInput name=\"td\">$t.degrees</mathInput>"'
+            - 'no warning at "<mathInput name=\"ur\">$u.radians</mathInput>"'
 ```
 
 ```yaml case
@@ -1154,6 +1264,12 @@ expect:
     showsOf:
         - { name: p, shows: 1.39|1.3937|1.393726|1.3937|1.393726|1.393726 }
         - { name: q, shows: '7 10^{-12}|0.000000000007|1.500' }
+```
+
+```yaml case
+name: a measure near 0 is shown as 0, unless displaySmallAsZero is false
+doenetML: <p><angle radians="0.000000000000001"/>|<angle radians="0.000000000000001" displaySmallAsZero="false"/></p>
+expect: { shows: '0|1 10^{-15}' }
 ```
 
 ### angle.radius: `radius` is how large its arc is drawn
