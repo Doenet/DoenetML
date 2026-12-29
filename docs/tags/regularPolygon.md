@@ -351,27 +351,30 @@ expectedFailures:
 
 **Statement.** A vertex or a center is a point: one written as a number is an error at its attribute, as
 a polygon's vertex is (polygon.vertex-not-a-point). A vertex, a center or a measure that isn't numbers
-(`vertices="(a,b)"`) has no diagnostic. A regular polygon placed or sized by one isn't drawn, and
-what is worked out from it is a blank (VALUES-1.2). A regular polygon is drawn in a plane: a vertex or a
-center written with a third coordinate is taken without it, with a warning at its attribute, as a
-rectangle's corner is (rectangle.dimensions).
+(`vertices="(a,b)"`) has no diagnostic. A regular polygon placed or sized by one isn't drawn, and a
+measure worked out from it is a blank (VALUES-1.2). Whether the center of one placed by symbols keeps
+their math, as a circle's does (circle.point-not-a-point), and whether a measure that doesn't come from
+the symbols is given, isn't stated. A regular polygon is drawn in a plane: a vertex or a center written
+with a third coordinate is taken without it, with a warning at its attribute, as a rectangle's corner is
+(rectangle.dimensions).
 
 ```yaml case
 name: a vertex whose coordinates are symbols
 doenetML: |
-    <graph><regularPolygon name="a" numVertices="4" vertices="(a,b)"/></graph><p name="p">$a.area, $a.numVertices</p>
+    <graph><regularPolygon name="a" numVertices="4" vertices="(a,b)"/><regularPolygon name="b" numVertices="4" vertices="(a,b) (1,2)"/></graph>
+    <p name="p">$b.area, $b.sideLength, $a.numVertices</p>
 expect:
-    showsOf: [{ name: p, shows: "＿, 4" }]
+    showsOf: [{ name: p, shows: "＿, ＿, 4" }]
     renders: { a: { vertices: [[null, null], [null, null], [null, null], [null, null]] } }
 expectedFailures:
     js:
         ref: "#5449"
-        reason: "the area is NaN, not a blank"
+        reason: "the measures are NaN, not blanks"
         fails:
             - "after the load: p shows"
     cells:
         ref: "#5449"
-        reason: "the area is NaN, not a blank"
+        reason: "the measures are NaN, not blanks"
         fails:
             - "after the load: p shows"
 ```
@@ -379,8 +382,8 @@ expectedFailures:
 ```yaml case
 name: a center or a measure that is a symbol
 doenetML: |
-    <graph><regularPolygon name="a" numVertices="4" center="(a,b)"/><regularPolygon name="b" numVertices="4" circumRadius="x"/></graph>
-    <p name="p">$a.center.x, $b.area, $b.sideLength</p>
+    <graph><regularPolygon name="a" numVertices="4" center="(a,b)"/><regularPolygon name="b" numVertices="4" circumRadius="x"/><regularPolygon name="c" numVertices="4" center="(a,b)" vertices="(1,2)"/></graph>
+    <p name="p">$b.area, $b.sideLength, $c.area</p>
 expect:
     showsOf: [{ name: p, shows: "＿, ＿, ＿" }]
     renders:

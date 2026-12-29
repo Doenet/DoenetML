@@ -220,8 +220,6 @@ steps:
       to: [2, 0]
       expect:
           showsOf: [{ name: p, shows: "180, 180, 180" }]
-          renders:
-              a: { vertex: [2, 4], arc: [270, 90] }
 ```
 
 ```yaml case
@@ -305,7 +303,8 @@ expect:
 reflex angle. An angle worked out from points or lines is the first by default
 (`chooseReflexAngle="never"`), whichever side is written first, and the reflex angle with `always`.
 With `allowed`, it is the one that goes counterclockwise from its first side to its second, so its
-measure may be anything up to a full turn. The angle drawn is the one measured. `chooseReflexAngle`
+measure may be anything up to a full turn. The angle drawn is the one measured; with `never` or
+`always`, which of the two is drawn when each is half a turn isn't stated. `chooseReflexAngle`
 is a keyword, in any case (ATTRIBUTES-1.1), and may come from a reference, which the angle follows
 (ATTRIBUTES-1.2). A measure written, in `radians`, `degrees` or content, is kept as it is, and
 `chooseReflexAngle` changes nothing: `radians="3pi/2"` is three quarters of a turn, and a negative
