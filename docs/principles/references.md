@@ -4449,6 +4449,57 @@ expectedFailures:
             - 'no warning at "preselectChoice=\"2\""'
 ```
 
+```yaml case
+name: an attribute that changes what an extend of an extend shows is an error at it, once in an iteration too, while the source follows an input
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <mathInput name="n" prefill="3"/><setup><sequence name="s" to="$n"/><sequence name="e" extend="$s"/></setup>
+    <p>[<sequence extend="$e" to="5"/>]</p><repeatForSequence length="2"><p>[<sequence extend="$s" to="6"/>]</p></repeatForSequence><p>$e</p>
+expect:
+    shows: "[3] [⟦⟧] [⟦⟧] [⟦⟧] 1, 2, 3"
+    diagnostics:
+        - { level: info, marks: 'to="$n"' }
+        - { level: error, marks: '<sequence extend="$e" to="5"/>', quotes: ['to', '$e'] }
+        - { level: error, marks: '<sequence extend="$s" to="6"/>', quotes: ['to', '$s'] }
+steps:
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[4] [⟦⟧] [⟦⟧] [⟦⟧] 1, 2, 3, 4" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
+```
+
+```yaml case
+name: an extend that changes only how its source shows, or a group's extend with more in it, and a copy that changes what it makes, have no diagnostic
+principle: [COPIES-1.1, PLACEMENT-1.2]
+doenetML: |
+    <setup><sequence name="s" type="math" from="1.2345" to="3.2345"/><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence><group name="g"><text>a</text></group></setup>
+    <p name="p1"><sequence extend="$s" displayWithCommas="false" displayDigits="2" hide="false" fixed/></p><p name="p2"><sequence copy="$s" to="5.2345"/></p>
+    <p name="p3"><repeatForSequence extend="$r" displayWithCommas="false">  </repeatForSequence></p><p name="p4"><group extend="$g"><text>x</text></group></p><p name="p5"><number extend="$s[2]" displayDigits="3"/></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "1.2 2.2 3.2" }
+        - { name: p2, shows: "1.23, 2.23, 3.23, 4.23, 5.23" }
+        - { name: p3, shows: "1 2" }
+        - { name: p4, shows: "a x" }
+        - { name: p5, shows: "2.23" }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas is an attribute a sequence and a repeat don't have"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p3 shows'
+            - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
@@ -8159,6 +8210,22 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: unexpected warning doenet-w0203 at "$l"'
+```
+
+```yaml case
+name: a text from a conditional that shows a point in one case and a text in the other is an error at load, whichever is shown, through a reload
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><text>no</text></else></conditionalContent>
+    <p name="p">[<text extend="$cc"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[⟦⟧]" }]
+    diagnostics:
+        - { level: error, marks: '<text extend="$cc"/>' }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }] } }
 ```
 
 ## References inside an extend

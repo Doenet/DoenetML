@@ -1531,9 +1531,9 @@ default), `large` or `full`, 70, 255, 425, 595 or 850 pixels wide; the keyword i
 (ATTRIBUTES-1.1). A `width` written instead is drawn at the size nearest it, the smaller when it is halfway between
 two, a percentage of the
 width available as a percentage of `full`. Its height is its width over its `aspectRatio`, 1
-unless written, a number or a fraction (`2/1`). `size` and `width` may come from a reference, and
+unless written, a number above 0 or a fraction (`2/1`). `size` and `width` may come from a reference, and
 follow it (ATTRIBUTES-1.2). With `size` written, a `width` is ignored, with a warning at it
-(DIAGNOSTICS-2.8). A value it can't read (`size="bogus"`, `aspectRatio="x"`) is an error at the
+(DIAGNOSTICS-2.8). A value it can't use (`size="bogus"`, `aspectRatio="x"`, `aspectRatio="-1"`) is an error at the
 attribute, and the graph is drawn as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8).
 `size` and `aspectRatio` are properties of the graph (PROPERTIES-2.1), `size` the keyword it is
 drawn at; `width` is the width it is drawn at, in its normal form (`255px`), as an input's width
@@ -1750,6 +1750,42 @@ expectedFailures:
 name: a width halfway between two sizes is drawn at the smaller
 doenetML: <graph name="a" width="340px"/><graph name="b" width="510px"/>
 expect: { renders: { a: { width: 255px }, b: { width: 425px } } }
+```
+
+```yaml case
+name: an aspectRatio that isn't above 0 is an error at it, read as not written, and one from an input an info at load
+principle: [DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="a" prefill="2"/><graph name="g" aspectRatio="-1"/><graph name="z" aspectRatio="0"/><graph name="h" aspectRatio="$a"/>
+expect:
+    renders: { g: { aspectRatio: 1 }, z: { aspectRatio: 1 }, h: { aspectRatio: 2 } }
+    diagnostics:
+        - { level: error, marks: 'aspectRatio="-1"' }
+        - { level: error, marks: 'aspectRatio="0"' }
+        - { level: info, marks: 'aspectRatio="$a"' }
+steps:
+    - { do: typeMath, name: a, value: "-1", expect: { renders: { h: { aspectRatio: 1 } } } }
+expectedFailures:
+    js:
+        ref: "#5234, #3949"
+        reason: "no diagnostic, and the graph is drawn with that aspect ratio"
+        fails:
+            - 'after the load: renders g: aspectRatio'
+            - 'after the load: renders z: aspectRatio'
+            - 'no error at "aspectRatio=\"-1\""'
+            - 'no error at "aspectRatio=\"0\""'
+            - 'no info at "aspectRatio=\"$a\""'
+            - 'after step 1 (typeMath): renders h: aspectRatio'
+    cells:
+        ref: "#5234, #5180"
+        reason: "no diagnostic, and the graph is drawn with that aspect ratio"
+        fails:
+            - 'after the load: renders g: aspectRatio'
+            - 'after the load: renders z: aspectRatio'
+            - 'no error at "aspectRatio=\"-1\""'
+            - 'no error at "aspectRatio=\"0\""'
+            - 'no info at "aspectRatio=\"$a\""'
+            - 'after step 1 (typeMath): renders h: aspectRatio'
 ```
 
 ### graph.identical-axis-scales: with `identicalAxisScales`, a unit is as long across as up

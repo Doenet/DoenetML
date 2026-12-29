@@ -3226,6 +3226,30 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "allowedErrorInNumbers=\"0.5\""'
 ```
 
+```yaml case
+name: simplifyOnCompare on an award, and both settings on an answer of two awards, without symbolicEquality, are a warning at each
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <answer><label>a</label><award simplifyOnCompare>x</award></answer>
+    <answer expandOnCompare simplifyOnCompare="full"><label>b</label><award>x</award><award credit="0.5">y</award></answer>
+    <answer symbolicEquality expandOnCompare simplifyOnCompare="full"><label>c</label><award>x</award><award credit="0.5">y</award></answer>
+expect:
+    diagnostics:
+        - { level: warning, marks: 'simplifyOnCompare' }
+        - { level: warning, marks: 'expandOnCompare' }
+        - { level: warning, marks: 'simplifyOnCompare="full"' }
+expectedFailures:
+    js:
+        ref: "#3752"
+        reason: "the warning is at the whole tag, one for both settings"
+        fails:
+            - 'after the load: no warning at "simplifyOnCompare"'
+            - 'after the load: no warning at "expandOnCompare"'
+            - 'after the load: no warning at "simplifyOnCompare=\"full\""'
+            - 'after the load: unexpected warning doenet-w0071 at "<award simplifyOnCompare>x</award>"'
+            - 'after the load: unexpected warning doenet-w0071 at "<answer expandOnCompare simplifyOnCompare=\"full\"><label>b</label><award>x</award><award credit=\"0.5\">y</award></answer>"'
+```
+
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
 
 **Statement.** With `matchPartial`, written on the answer, an award or the award's `<when>`

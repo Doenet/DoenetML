@@ -2373,6 +2373,50 @@ expectedFailures:
             - 'after the load: no error at "$$g1[2](2)"'
 ```
 
+```yaml case
+name: an index into a math that is one number is an error where the DoenetML fixes the math, bare or on a tag, and an info at load where an input gives it, a blank while it is one number
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1]
+doenetML: |
+    <mathInput name="a" prefill="5"/><setup><math name="m">5</math><math name="k">$a</math></setup>
+    <p name="p">[$m[2]]</p><p name="q">[<math extend="$m[2]"/>]</p><p name="r">[$k[2]]</p><p name="s">[<math extend="$k[2]"/>|<math extend="$a[2]"/>]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[⟦⟧]" }
+        - { name: q, shows: "[＿ ⟦⟧]" }
+        - { name: r, shows: "[＿]" }
+        - { name: s, shows: "[＿|＿]" }
+    diagnostics:
+        - { level: error, marks: '$m[2]' }
+        - { level: error, marks: '$m[2]' }
+        - { level: info, marks: '$k[2]' }
+        - { level: info, marks: '<math extend="$k[2]"/>' }
+        - { level: info, marks: '<math extend="$a[2]"/>' }
+steps:
+    - { do: typeMath, name: a, value: "(1,2)", expect: { showsOf: [{ name: r, shows: "[2]" }, { name: s, shows: "[2|2]" }] } }
+    - { do: typeMath, name: a, value: "7", expect: { showsOf: [{ name: r, shows: "[＿]" }, { name: s, shows: "[＿|＿]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: r, shows: "[＿]" }, { name: s, shows: "[＿|＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#2674, #3886, #3949"
+        reason: "a warning, or on a tag one at the tag, with no box, where the DoenetML fixes the math, and an info that comes and goes with the value where an input gives it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'no error at "$m[2]"'
+            - 'unexpected warning doenet-w0100 at "$m[2]"'
+            - 'unexpected warning doenet-w0100 at "<math extend=\"$m[2]\"/>"'
+            - 'after step 1 (typeMath): no info at "$k[2]"'
+            - 'after step 1 (typeMath): no info at "<math extend=\"$k[2]\"/>"'
+            - 'after step 1 (typeMath): no info at "<math extend=\"$a[2]\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$k[2]"'
+            - 'no info at "<math extend=\"$k[2]\"/>"'
+            - 'no info at "<math extend=\"$a[2]\"/>"'
+```
+
 ## Names in copies and other documents
 
 ### NAMES-1.4: names inside a copy, an extend or an iteration are reached through its name

@@ -33,7 +33,9 @@ what it is (a `<title>`, a `<shortDescription>`, a `<description>`, an `<xLabel>
 `<yLabel>`): numbers written as text, split at spaces (a fraction such as `1/2` is its value), a
 `<number>` or a `<math>` child, and references to numbers or to lists of numbers, each entry of a
 list one value. Several references written side by side are each one value, in the order
-written. In a bar chart a value that isn't a number draws no bar, with a warning at that value.
+written. In a bar chart a value that isn't a number draws no bar, with a warning at that value, or
+at the chart for text; from a value that can change, it is an info at the value, at load
+(DIAGNOSTICS-2.9).
 `$c.values` is the values in order, and `$c.values[2]` the second (PROPERTIES-1.5). The values
 follow what they are made from as it changes: a reference to a list whose entries change, or that
 grows, gives the chart the new values.
@@ -108,6 +110,35 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<math>x</math>"'
+```
+
+```yaml case
+name: a value from an input that may not be a number is an info at it at load, and text that isn't a number is a warning at the chart
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="m" prefill="3"/>
+    <chart name="c" type="bar"><shortDescription>S</shortDescription>4 $m</chart><p name="p">$c.values</p>
+    <chart type="bar"><shortDescription>T</shortDescription>4 x</chart>
+expect:
+    showsOf: [{ name: p, shows: "4, 3" }]
+    diagnostics:
+        - { level: info, marks: '$m' }
+        - { level: warning, marks: '<chart type="bar"><shortDescription>T</shortDescription>4 x</chart>' }
+steps:
+    - { do: typeMath, name: m, value: "x", expect: {} }
+    - { do: typeMath, name: m, value: "5", expect: { showsOf: [{ name: p, shows: "4, 5" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5250"
+        reason: "no info at the value at load, only one at the chart while it isn't a number"
+        fails:
+            - 'no info at "$m"'
+            - 'after step 1 (typeMath): unexpected info doenet-w0144 at "<chart name=\"c\" type=\"bar\"><shortDescription>S</shortDescription>4 $m</chart>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$m"'
 ```
 
 ## Series
@@ -401,7 +432,8 @@ properties of a chart with the attribute's value, or its default where it isn't 
 (PROPERTIES-2.1): `displayValues` false, `size` `medium`, `aspectRatio` 1.5, `layout` `grouped`,
 `markers` true and `legend` true. `legendPosition` is as documented, `outsideBottom` written so.
 `barWidth` is a fraction of a bar's slot, above 0 and at most 1, and another number is an error at the
-attribute (DIAGNOSTICS-2.8). A chart has no `numValues`. What each does to the picture isn't stated here.
+attribute (DIAGNOSTICS-2.8); from a value that can change, it is an info there, at load
+(DIAGNOSTICS-2.9). A chart has no `numValues`. What each does to the picture isn't stated here.
 
 ```yaml case
 name: settings written and left to their defaults
@@ -452,6 +484,30 @@ expectedFailures:
         fails:
             - 'after the load: no error at "barWidth=\"5\""'
             - 'after the load: unexpected warning doenet-w0143 at "<chart type=\"bar\" barWidth=\"5\"><shortDescription>S</shortDescription>4 9</chart>"'
+```
+
+```yaml case
+name: a barWidth from an input, which may be outside (0, 1], is an info at it at load
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="w" prefill="0.5"/><chart type="bar" barWidth="$w"><shortDescription>S</shortDescription>4</chart>
+expect:
+    diagnostics:
+        - { level: info, marks: 'barWidth="$w"' }
+steps:
+    - { do: typeMath, name: w, value: "5", expect: {} }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load, only one at the chart while the value is out of range"
+        fails:
+            - 'no info at "barWidth=\"$w\""'
+            - 'after step 1 (typeMath): unexpected info doenet-w0143 at "<chart type=\"bar\" barWidth=\"$w\"><shortDescription>S</shortDescription>4</chart>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "barWidth=\"$w\""'
 ```
 
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
@@ -528,7 +584,9 @@ expectedFailures:
 
 **Statement.** An `<xLabel>` or a `<yLabel>` in a chart labels its horizontal or vertical axis, and
 isn't one of its values. `$c.xLabel` and `$c.yLabel` are the labels' text, as a graph's are
-(`xLabel.content`, `yLabel.content`), empty where none is written.
+(`xLabel.content`, `yLabel.content`), empty where none is written. A pie has no axes, so an
+`<xLabel>` or a `<yLabel>` in one does nothing, whatever its text comes from: a warning at the label
+(DIAGNOSTICS-2.1).
 
 ```yaml case
 name: the axis labels are the chart's properties, empty with none
@@ -552,6 +610,36 @@ expectedFailures:
             - "after the load: unexpected error doenet-e0106 at \"$c.yLabel\""
             - "after the load: unexpected error doenet-e0106 at \"$d.xLabel\""
             - "after the load: unexpected error doenet-e0106 at \"$d.yLabel\""
+```
+
+```yaml case
+name: an axis label written in a pie is a warning at the label, whatever its text comes from
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <textInput name="ti" prefill="people"/>
+    <chart type="pie" categories="A B"><shortDescription>S</shortDescription><xLabel>kind</xLabel>1 1</chart>
+    <chart type="pie" categories="A B"><shortDescription>T</shortDescription><yLabel>$ti</yLabel>1 1</chart>
+expect:
+    diagnostics:
+        - { level: warning, marks: '<xLabel>kind</xLabel>' }
+        - { level: warning, marks: '<yLabel>$ti</yLabel>' }
+expectedFailures:
+    js:
+        ref: "#5250"
+        reason: "the diagnostic is at the chart, and an info where the label's text comes from an input"
+        fails:
+            - 'after the load: no warning at "<xLabel>kind</xLabel>"'
+            - 'after the load: no warning at "<yLabel>$ti</yLabel>"'
+            - 'after the load: unexpected warning doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>S</shortDescription><xLabel>kind</xLabel>1 1</chart>"'
+            - 'after the load: unexpected info doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>T</shortDescription><yLabel>$ti</yLabel>1 1</chart>"'
+    cells:
+        ref: "#5250"
+        reason: "the warning is at the chart"
+        fails:
+            - 'after the load: no warning at "<xLabel>kind</xLabel>"'
+            - 'after the load: no warning at "<yLabel>$ti</yLabel>"'
+            - 'after the load: unexpected warning doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>S</shortDescription><xLabel>kind</xLabel>1 1</chart>"'
+            - 'after the load: unexpected warning doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>T</shortDescription><yLabel>$ti</yLabel>1 1</chart>"'
 ```
 
 ### chart.title: `title` is the text of the chart's `<title>`, empty with none; a hidden title is no title

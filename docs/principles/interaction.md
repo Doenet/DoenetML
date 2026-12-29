@@ -117,7 +117,8 @@ it, written to a `<boolean>`); #3633 (the JavaScript core keeps a check in a
 boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math);
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
 following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
-input bound to a graph's bound, makes the bound `NaN`).
+input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no
+warning for an input bound to the radius of a circle that can never have one).
 
 **Cases.**
 
@@ -749,6 +750,34 @@ steps:
     - { do: typeMath, name: m, value: x, expect: { shows: "x [x] 2 [2]" } }
     - { do: typeMath, name: m, value: z, expect: { shows: "z [z] 2 [2]" } }
     - { do: typeMath, name: n, value: y, expect: { shows: "z [z] y [y]" } }
+```
+
+```yaml case
+name: a math input bound to the radius of a circle through points with letters for coordinates can never write, a warning at it, and an entry snaps back
+principle: circle.point-not-a-point
+doenetML: |
+    <graph><circle name="c" through="(a,b) (c,d)"/></graph><mathInput name="mi">$c.radius</mathInput><mathInput name="free"/>
+expect:
+    shows: "[graph] [] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi">$c.radius</mathInput>' }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { shows: "[graph] [] []" } }
+    - { do: typeMath, name: free, value: "1", expect: { shows: "[graph] [] [1]" } }
+expectedFailures:
+    js:
+        ref: "#3178, #5297"
+        reason: "no warning at the input, and a warning at the circle"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'unexpected warning doenet-w0027 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0035 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0035 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+    cells:
+        ref: "#5299"
+        reason: "no warning at the input"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value

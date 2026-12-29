@@ -1106,6 +1106,65 @@ steps:
     - { do: drag, name: "r[2].P", to: [8, 7], expect: { showsOf: [{ name: p, shows: "4, 5|2, 3" }], renders: { "r[1].P": { coords: [10, 9] }, "r[2].P": { coords: [8, 7] } } } }
 ```
 
+```yaml case
+name: a math copied by an index into a math that is one number stays missing, with an info, once the math has entries, and one copied from an entry keeps it, through a reload
+principle: DIAGNOSTICS-2.6
+doenetML: |
+    <mathInput name="a" prefill="5"/><mathInput name="b" prefill="(1,2)"/><setup><math name="m">$a</math><math name="n">$b</math></setup>
+    <p name="p">[<math copy="$m[2]"/>]</p><p name="q">[<math copy="$n[2]"/>]</p><p name="r">[<math copy="$n[2][1]"/>]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[＿]" }
+        - { name: q, shows: "[2]" }
+        - { name: r, shows: "[＿]" }
+    diagnostics:
+        - { level: info, marks: '<math copy="$m[2]"/>' }
+        - { level: info, marks: '<math copy="$n[2][1]"/>' }
+steps:
+    - { do: typeMath, name: a, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "[＿]" }] } }
+    - { do: typeMath, name: b, value: "((1,2),(3,4))", expect: { showsOf: [{ name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[2]" }, { name: r, shows: "[＿]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<math copy=\"$m[2]\"/>"'
+            - 'no info at "<math copy=\"$n[2][1]\"/>"'
+```
+
+```yaml case
+name: a point copied from a group whose math is no tuple when it is made stays missing, with an info, once the math is one, through a reload
+principle: [DIAGNOSTICS-2.6, REFERENCES-2.2]
+doenetML: |
+    <mathInput name="mi" prefill="x"/><setup><group name="g"><math>$mi</math></group></setup><p name="p">[<point copy="$g"/>]</p><p name="q">[<point extend="$g"/>]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[＿]" }]
+    diagnostics:
+        - { level: info, marks: '<point copy="$g"/>' }
+        - { level: info, marks: '<point extend="$g"/>' }
+steps:
+    - { do: typeMath, name: mi, value: "(1,2)", expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[(1, 2)]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "[＿]" }, { name: q, shows: "[(1, 2)]" }] } }
+expectedFailures:
+    js:
+        ref: "#3235, #3949"
+        reason: "a missing point shows (0, 0), and an info goes with the value"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (reload): p shows'
+            - 'after the load: q shows'
+            - 'after step 1 (typeMath): no info at "<point extend=\"$g\"/>"'
+            - 'after step 2 (reload): no info at "<point extend=\"$g\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point copy=\"$g\"/>"'
+            - 'no info at "<point extend=\"$g\"/>"'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
