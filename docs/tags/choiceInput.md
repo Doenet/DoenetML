@@ -183,12 +183,6 @@ expectedFailures:
         fails:
             - 'no info at "$ci.selectedIndices[1]"'
             - 'no info at "$ci.selectedIndices[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$ci.selectedIndices[1]"'
-            - 'no info at "$ci.selectedIndices[2]"'
 ```
 
 ```yaml case
@@ -259,7 +253,6 @@ expectedFailures:
             - 'after step 2 (choose): p shows'
             - 'no error at "<point extend=\"$ci\"/>"'
             - 'no error at "<math extend=\"$ci\"/>"'
-            - 'no info at "<point extend=\"$ci.selectedValues[1]\"/>"'
 ```
 
 ### choiceInput.inline: `inline` draws a dropdown, which chooses the same way
@@ -1003,8 +996,6 @@ expectedFailures:
             - 'after step 1 (choose) (variant 7): Error: "ci" is a <_error>: a choose step chooses in a choice input'
             - 'after the load (variant 9): o shows'
             - 'after step 1 (choose) (variant 9): Error: "ci" is a <_error>: a choose step chooses in a choice input'
-            - 'no info at "$ci.selectedIndices[1]"'
-            - 'no info at "$ci.selectedIndices[2]"'
             - 'unexpected error cells-unsupported at "<choiceInput name=\"ci\" bindValueTo=\"$ti\" shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>"'
 ```
 
@@ -1226,13 +1217,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$ci.selectedValues[1]"'
-            - 'no info at "$ci.selectedValues[2]"'
-            - 'no info at "$ci.selectedIndices[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$ci.selectedValues[1]"'
             - 'no info at "$ci.selectedValues[2]"'

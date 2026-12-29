@@ -5711,12 +5711,6 @@ expectedFailures:
         fails:
             - 'no info at "$b.currentResponses.c2[1]"'
             - 'no info at "$c.currentResponses.c2[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$b.currentResponses.c2[1]"'
-            - 'no info at "$c.currentResponses.c2[1]"'
 ```
 
 ```yaml case

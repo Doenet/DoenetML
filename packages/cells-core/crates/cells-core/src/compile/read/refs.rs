@@ -2670,6 +2670,20 @@ impl<'a> SourceReader<'a> {
                             written()
                         )
                     }
+                    // What a reader has chosen in a choice input that
+                    // chooses several: as few as none (#5180).
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && plan.prop.as_ref().is_some_and(|p| {
+                                matches!(&*p.name(), "selectedValues" | "selectedIndices")
+                            })
+                            && self.selects_multiple(rt, *x) =>
+                    {
+                        format!(
+                            "'${}' names nothing while a reader has chosen fewer: it shows a blank then",
+                            written()
+                        )
+                    }
                     // What a pattern's placeholders matched, where the
                     // math matched, the pattern or the parameters are what
                     // a reader enters: it may match fewer (#5180).
@@ -2720,6 +2734,19 @@ impl<'a> SourceReader<'a> {
                         .is_some_and(|a| d.attr_children(a).contains(&m))
             })
             .unwrap_or(m)
+    }
+
+    /// Whether choice input `x` of template `t` is written with
+    /// `selectMultiple` on: a reader chooses as many as they like.
+    fn selects_multiple(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = self.elem(t, x);
+        let (d, node) = (self.dast, el.written());
+        node != NodeId::NONE
+            && el.component_type.tag().ends_with("hoiceInput")
+            && d.attr_peek(node, "selectMultiple").is_some_and(|a| {
+                !matches!(d.attr_children(a), &[k]
+                    if d.kind(k) == NodeKind::Text && d.str(k).trim().eq_ignore_ascii_case("false"))
+            })
     }
 
     /// Whether `<matchesPattern>` `x` of template `t` matches what a

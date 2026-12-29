@@ -243,3 +243,16 @@ fn a_module_attribute_from_an_input_is_an_info() {
     );
     assert!(codes_of(r#"<setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module></setup><number name="a">2</number><module copy="$m" n="$a+1"/>"#).is_empty());
 }
+
+/// With selectMultiple, an entry of what is chosen is an info at load
+/// (#5180).
+#[test]
+fn an_entry_of_several_chosen_is_an_info() {
+    assert_eq!(
+        codes_of(
+            r#"<choiceInput name="ci" selectMultiple><choice>yes</choice><choice>no</choice></choiceInput><p>$ci.selectedValues[1]</p>"#
+        ),
+        ["doenet-i0054"]
+    );
+    assert!(codes_of(r#"<choiceInput name="ci"><choice>yes</choice><choice>no</choice></choiceInput><p>$ci.selectedValues[1]</p>"#).is_empty());
+}
