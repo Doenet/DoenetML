@@ -1492,6 +1492,81 @@ impl Dast {
         }
     }
 
+    /// Writes the one reference a `<matrixInput>` holds as its child, with
+    /// no `bindValueTo` written, as its `bindValueTo`: a child binds the
+    /// input as that attribute does (INTERACTION-1.1, #4937). The version
+    /// hash stays the document's.
+    pub(crate) fn write_matrix_input_children(&mut self) {
+        let found = self.matrix_input_children();
+        if found.is_empty() {
+            return;
+        }
+        self.bind_matrix_input_children(found);
+    }
+
+    /// Each `<matrixInput>` with no `bindValueTo` whose one child is a
+    /// reference, with that reference.
+    pub(crate) fn matrix_input_children(&self) -> Vec<(NodeId, NodeId)> {
+        NodeId::below(self.len())
+            .filter(|&n| {
+                self.kind(n) == NodeKind::Element
+                    && self.str(n) == "matrixInput"
+                    && self.attr(n, "bindValueTo").is_none()
+            })
+            .filter_map(|n| {
+                // Its label and descriptions aside.
+                let mut refs = self.children(n).iter().copied().filter(|&c| {
+                    !(self.kind(c) == NodeKind::Text && self.str(c).trim().is_empty())
+                        && !(self.kind(c) == NodeKind::Element
+                            && matches!(self.str(c), "label" | "shortDescription" | "description"))
+                });
+                let m = refs.next()?;
+                (refs.next().is_none() && self.kind(m) == NodeKind::Macro).then_some((n, m))
+            })
+            .collect()
+    }
+
+    fn bind_matrix_input_children(&mut self, found: Vec<(NodeId, NodeId)>) {
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+        let bind = self.intern_late("bindValueTo");
+        for (n, m) in found {
+            let i = n.index();
+            let (s, c) = (self.a_start[i] as usize, self.a_count[i] as usize);
+            self.a_start[i] = self.attr_name.len() as u32;
+            self.a_count[i] = (c + 1) as u32;
+            for a in s..s + c {
+                self.attr_name.push(self.attr_name[a]);
+                self.attr_c_start.push(self.attr_c_start[a]);
+                self.attr_c_count.push(self.attr_c_count[a]);
+                self.attr_read.push();
+                if self.attr_read.get(a) {
+                    self.attr_read.mark(self.attr_name.len() - 1);
+                }
+            }
+            self.attr_name.push(bind);
+            self.attr_read.push();
+            self.attr_c_start.push(self.children.len() as u32);
+            self.attr_c_count.push(1);
+            self.children.push(m);
+            // Its other children, the reference left out.
+            let kept: Vec<NodeId> = self
+                .children(n)
+                .iter()
+                .copied()
+                .filter(|&c| c != m)
+                .collect();
+            self.c_start[i] = self.children.len() as u32;
+            self.c_count[i] = kept.len() as u32;
+            self.children.extend(kept);
+        }
+    }
+
     /// The id of `s` in the string table, written there if it is new: a
     /// walk of the table, for the few strings loading changes.
     fn intern_late(&mut self, s: &str) -> StrId {
