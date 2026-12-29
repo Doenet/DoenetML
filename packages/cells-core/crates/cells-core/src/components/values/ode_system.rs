@@ -31,7 +31,9 @@ component! {
     /// core's does, each value rounded as its display attributes say. The
     /// numbered names of the right-hand sides and initial conditions
     /// (`rhs2`, `initialCondition2`) are not supported: `rhss[2]` and
-    /// `initialConditions[2]` are; nor is the equation `number` attribute.
+    /// `initialConditions[2]` are. With `number` (a literal) it is
+    /// numbered among the document's equations: its `equationTag` is its
+    /// number as text, which tags the first line of its `latex`.
     tags: ["odeSystem"],
     flags: [copyable],
     default_prop: latex,
@@ -54,8 +56,12 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
-        // Attributes read back as the current core shows them (ADR 0124).
-        number: echo("false"),
+        // Whether it is numbered, as its literal `number` says.
+        number: by_planner,
+        numbered: by_planner { unnamed },
+        equationNumber: aggregate(Count, Equations) { unnamed },
+        // Its number as text, numbered; empty otherwise.
+        equationTag: by_planner { text },
     }
     list {
         names: [numericalSolutions],
@@ -76,6 +82,7 @@ component! {
         tolerance: Scalar,
         maxIterations: Scalar,
         hideInitialCondition: Content,
+        number: LiteralFlag,
     }
     planner: Plan(plan),
 }
@@ -83,6 +90,9 @@ component! {
 /// The most equations: the operators read each input's kind in two bits
 /// of a `u128`.
 const MAX_EQUATIONS: usize = (64 - crate::program::ODE_FIXED) / 3;
+
+/// The most equations of a numbered one, whose LaTeX reads its number too.
+const MAX_NUMBERED_EQUATIONS: usize = (63 - crate::program::ODE_FIXED) / 3;
 
 /// Its equations from its `<rightHandSide>` children, its variables, its
 /// initial conditions, and one `SymKind::OdeSolution` per equation and
@@ -92,9 +102,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let children = ctx.children_playing(Role::RightHandSide);
     let n = children.len();
-    if n > MAX_EQUATIONS {
+    // Whether it is numbered decides what each equation after it counts:
+    // a literal.
+    let numbered = match attrs.number {
+        Some(Some(on)) => on,
+        Some(None) => {
+            return Err(Error::Unsupported(
+                "'number' on an <odeSystem> must be a literal true or false: \
+                 it decides what the equations after it count"
+                    .into(),
+            ));
+        }
+        None => false,
+    };
+    let max = if numbered {
+        MAX_NUMBERED_EQUATIONS
+    } else {
+        MAX_EQUATIONS
+    };
+    if n > max {
         return Err(Error::Unsupported(format!(
-            "an <odeSystem> of more than {MAX_EQUATIONS} equations"
+            "an <odeSystem> of more than {max} equations"
         )));
     }
     let mut wiring = ElemWiring::with_list(ctx.component_type(), n);
@@ -205,7 +233,36 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ))
         })
         .collect();
-    let latex = Source::computed(OpSpec::Sym(SymKind::OdeLatex { n: n8, kinds: 0 }), inputs);
+    let (tag, latex) = if numbered {
+        let mut tagged = inputs;
+        tagged.push(at.equationNumber);
+        (
+            Source::computed(
+                crate::components::containers::equation::TAG,
+                vec![at.equationNumber],
+            ),
+            Source::computed(
+                OpSpec::Sym(SymKind::OdeLatex {
+                    n: n8,
+                    kinds: 0,
+                    tagged: true,
+                }),
+                tagged,
+            ),
+        )
+    } else {
+        (
+            Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))),
+            Source::computed(
+                OpSpec::Sym(SymKind::OdeLatex {
+                    n: n8,
+                    kinds: 0,
+                    tagged: false,
+                }),
+                inputs,
+            ),
+        )
+    };
 
     let own = |ports: &[Port]| ports.iter().map(|&p| Wire::own(p)).collect::<Vec<_>>();
     let first = |ports: &[Port]| ports.first().map_or_else(Wire::absent, |&p| Wire::own(p));
@@ -225,6 +282,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         rhs: first(&rhss),
         initialCondition: first(&ics),
         latex: latex.into(),
+        number: Wire::constant(f64::from(numbered)),
+        numbered: Wire::constant(f64::from(numbered)),
+        equationTag: tag.into(),
     });
     Ok(wiring)
 }

@@ -1508,16 +1508,6 @@ steps:
     - { do: drag, name: P, to: [7, 8], expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
     - { do: drag, name: poly, part: 2, to: [2, 2], expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
     - { do: reload, expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
-expectedFailures:
-    cells:
-        ref: "#4439"
-        reason: "a copyWithState of an extend of a list of maths shows an entry written as text as a number (\"7\" for \"s\"), not what was typed into it"
-        fails:
-            - 'after step 5 (setBoolean): shows "[a]\na, q, s\n[q][s]\na, q, s\na, q, s\n[graph: point, polygon]\n5, 6\n( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n[true]\n\n  a, q, 7 | a, q, 7 | a, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[a] a, q, s [q][s] a, q, s a, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [true] a, q, s | a, q, s | a, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
-            - 'after step 6 (typeMath): shows "[b]\nb, q, s\n[q][s]\nb, q, s\nb, q, s\n[graph: point, polygon]\n5, 6\n( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n[true]\n\n  b, q, 7 | b, q, 7 | b, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 5, 6 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
-            - 'after step 7 (drag): shows "[b]\nb, q, s\n[q][s]\nb, q, s\nb, q, s\n[graph: point, polygon]\n7, 8\n( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n[true]\n\n  b, q, 7 | b, q, 7 | b, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (3, 0), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
-            - 'after step 8 (drag): shows "[b]\nb, q, s\n[q][s]\nb, q, s\nb, q, s\n[graph: point, polygon]\n7, 8\n( 1, 1 ), ( 2, 2 ), ( 0, 4 )\n[true]\n\n  b, q, 7 | b, q, 7 | b, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
-            - 'after step 9 (reload): shows "[b]\nb, q, s\n[q][s]\nb, q, s\nb, q, s\n[graph: point, polygon]\n7, 8\n( 1, 1 ), ( 2, 2 ), ( 0, 4 )\n[true]\n\n  b, q, 7 | b, q, 7 | b, q, 7 | 5, 6 | ( 1, 1 ), ( 3, 0 ), ( 0, 4 )\n", expected "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)"'
 ```
 
 ```yaml case
@@ -4737,14 +4727,6 @@ expect: { showsOf: [{ name: p, shows: "3: ＿, 7, 8" }] }
 steps:
     - { do: typeMath, name: mi2, value: "z", expect: { showsOf: [{ name: p, shows: "3: z, 7, 8" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "3: z, 7, 8" }] } }
-expectedFailures:
-    cells:
-        ref: "#4965"
-        reason: "the source's response is left out"
-        fails:
-            - 'after the load: p shows'
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (reload): p shows'
 ```
 
 ```yaml case

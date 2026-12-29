@@ -5173,15 +5173,6 @@ doenetML: |
     <setup><m name="e">x^2</m><label name="lb">hi</label><function name="f">x^2</function></setup>
     <p name="f1"><math extend="$f"/></p><p name="m1"><math extend="$e"/></p><p name="m2"><text extend="$e"/></p><p name="l1"><text extend="$lb"/></p>
 expect: { showsOf: [{ name: f1, shows: "x^{2}" }, { name: m1, shows: "x^{2}" }, { name: m2, shows: "x²" }, { name: l1, shows: hi }] }
-expectedFailures:
-    cells:
-        ref: "#4511"
-        reason: "a math from a function, and a math or a text from an m, are refused"
-        fails:
-            - "after the load: f1 shows"
-            - "after the load: m2 shows"
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$f\"/>"'
-            - 'after the load: unexpected error doenet-e0063 at "<text extend=\"$e\"/>"'
 ```
 
 ```yaml case

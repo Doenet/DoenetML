@@ -1310,7 +1310,10 @@ pub(crate) mod evaluate {
             // `<math>`'s: its entries match in any order.
             unordered: Flag(false),
             // How the text of its `input` is read, as a `<math>`'s (ADR
-            // 0083, 0104), as the current core's.
+            // 0083, 0104), as the current core's; its `format`, which reads
+            // only a math's own text, and an `<evaluate>` has none, changes
+            // nothing: accepted and read back (#2866).
+            format: Text,
             splitSymbols: Bool(true),
             functionSymbols: Text,
             parseScientificNotation: Bool(false),
@@ -2091,7 +2094,8 @@ pub(crate) mod clamp_number {
             // `parseScientificNotation` reads `1E3` as one number. The
             // others change no number (a symbol in it is NaN however it
             // is read): accepted and read back, as the current core's
-            // (#2866). `format` is not taken yet.
+            // (#2866). `format="latex"` reads its text as LaTeX.
+            format: Text,
             parseScientificNotation: Bool(false),
             splitSymbols: Bool(true),
             functionSymbols: Text,

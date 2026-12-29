@@ -2386,9 +2386,20 @@ impl<'a> Planning<'a> {
         }
         for &k in considered {
             self.check_considered(t, e, k, responses)?;
-            let n = self
+            let mut n = self
                 .rd
                 .considered_count(self.rd.owned_row(t, e, k).written());
+            // A copy's (or an extend's) source's first (COPIES-1.10, #4965).
+            if let Some(p) = self.rd.owned_row(t, e, k).extend
+                && let Some((rt, rx)) = self.rd.static_target(&self.ar, t, p)
+                && rt == t
+                && rx != k
+                && (self.rd.referent_row(rt, rx).component_type).plays(Role::ConsiderAsResponses)
+            {
+                n += self
+                    .rd
+                    .considered_count(self.rd.referent_row(rt, rx).written());
+            }
             let mut w = ElemWiring::of(Role::ConsiderAsResponses.ty());
             let repeats: Vec<ElemId> = self.rd.elem_children(t, k);
             let num = self.count_with_iterations(t, e, n, Some(&repeats), &mut w);

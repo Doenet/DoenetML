@@ -2825,13 +2825,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<point name="P" x="3">$m</point>' }
               - { level: warning, marks: '<point name="A">[5,6]</point>' }
-expectedFailures:
-    cells:
-        ref: "#4855"
-        reason: "the copy repeats the warning its source's content gives"
-        fails:
-            - 'after the load: unexpected warning doenet-i0053 at "<point copy=\"$A\" name=\"A2\"/>"'
-            - 'after step 1 (reload): unexpected warning doenet-i0053 at "<point copy=\"$A\" name=\"A2\"/>"'
 ```
 
 ```yaml case
@@ -2859,13 +2852,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<vector name="P" x="3">$m</vector>' }
               - { level: warning, marks: '<vector name="A">[5,6]</vector>' }
-expectedFailures:
-    cells:
-        ref: "#4855"
-        reason: "the copy repeats the warning its source's content gives"
-        fails:
-            - 'after the load: unexpected warning doenet-i0053 at "<vector copy=\"$A\" name=\"A2\"/>"'
-            - 'after step 1 (reload): unexpected warning doenet-i0053 at "<vector copy=\"$A\" name=\"A2\"/>"'
 ```
 
 ```yaml case
@@ -4670,18 +4656,6 @@ expectedFailures:
             - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[1].bad.latex"'
             - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[0][1]"'
             - 'after step 1 (drag): unexpected warning doenet-w0104 at "$l.points[1][0]"'
-    cells:
-        ref: "#3075"
-        reason: "an index past a point's coordinates is a blank with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$l.points[1][3]"'
-            - 'after the load: no error at "$l.points[1].xs[3]"'
-            - 'after the load: no error at "$l.points[1].xs[3].latex"'
-            - 'after step 1 (drag): p shows'
-            - 'after step 1 (drag): no error at "$l.points[1][3]"'
-            - 'after step 1 (drag): no error at "$l.points[1].xs[3]"'
-            - 'after step 1 (drag): no error at "$l.points[1].xs[3].latex"'
 ```
 
 ```yaml case
@@ -4753,14 +4727,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "<number extend=\"$l.points[1][0]\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[1][3]\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<number extend=\"$l.points[3][1]\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "a third coordinate of a point is a silent blank"
-        fails:
-            - 'after the load: a shows'
-            - 'after the load: no error at "$l.points[1].xs[3]"'
-            - 'after the load: no error at "$l.points[1].xs[3].latex"'
-            - 'after the load: no error at "$l.points[1][3]"'
 ```
 
 ```yaml case

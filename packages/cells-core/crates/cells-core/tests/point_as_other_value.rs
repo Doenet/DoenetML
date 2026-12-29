@@ -88,3 +88,18 @@ fn a_copy_of_a_list_of_points_from_a_property_holds_them() {
         assert_eq!(text(&doc, "p"), "(0, 0), (3, 0), (0, 4)", "{copy}");
     }
 }
+
+/// A copy or an extend of a point or a vector whose content is no
+/// coordinates doesn't say so again: its source does (#4855).
+#[test]
+fn a_copy_reports_nothing_again_of_its_sources_content() {
+    for tag in ["point", "vector"] {
+        let doc = load(&format!(
+            r#"<graph><{tag} name="A">[5,6]</{tag}><{tag} copy="$A" name="A2"/><{tag} extend="$A" name="A3"/></graph>
+            <p name="p">$A2 | $A3</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "＿ | ＿", "{tag}");
+        assert_eq!(said(&doc), ["doenet-i0053"], "{tag}");
+    }
+}

@@ -885,9 +885,9 @@ left out.
 
 Silent wrong values:
 
-- tags/curve.md, both #4778 cases: the unwritten range adds a tenth of the
-  graph's width, and a written range is drawn past the function's domain.
-  Fixed by C12.
+- tags/curve.md, both #4778 cases: the unwritten range added a tenth of
+  the graph's width, and a written range was drawn past the function's
+  domain. Fixed in 3f191002.
 - interaction.md "a point with a coordinate that isn't a number isn't moved
   by a drag" (#4775): the drag moves it and loses the coordinate.
 - inheritance.md "an action on the styleNumber a circle takes from its

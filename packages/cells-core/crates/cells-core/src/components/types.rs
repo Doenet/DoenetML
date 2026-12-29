@@ -502,8 +502,14 @@ impl ComponentType {
                 prop: "submitted",
                 ty: Boolean,
             })),
+            // A function made into a math is its formula (REFERENCES-2.2,
+            // #4511), and into nothing else.
+            Function => {
+                const FUNCTION: &[Converts] = &[one_way(Math)];
+                Named(Typing::of(Object).converts_to(FUNCTION))
+            }
             Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
-            | Function | Answer | UpdateValue | CallAction | TriggerSet
+            | Answer | UpdateValue | CallAction | TriggerSet
             | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
             | ConstrainToGraph | ConstrainToInterior | ConstrainToAngles | AttractToAngles
             | BezierControls | ControlVectors
@@ -590,11 +596,19 @@ impl ComponentType {
                 ty: Text,
             })),
             // An `<m>` shows its math: read where a value is, it is the
-            // math of its LaTeX (#4267).
-            InlineMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
-                prop: "math",
-                ty: Math,
-            })),
+            // math of its LaTeX (#4267). Made into a text, it is the text of
+            // that math (REFERENCES-2.2, #4511).
+            InlineMath => {
+                const INLINE_MATH: &[Converts] = &[one_way(Text)];
+                Named(
+                    Typing::of(Content)
+                        .stands_in(StandsIn::Shows {
+                            prop: "math",
+                            ty: Math,
+                        })
+                        .converts_to(INLINE_MATH),
+                )
+            }
             // A `<latex>` is the math its LaTeX writes, and that math's
             // number (VALUES-2.7, #4516).
             Latex => Named(Typing::of(Content).stands_in(StandsIn::IsItsValue {
@@ -912,6 +926,8 @@ impl Conversion {
             return None;
         };
         let prop = match (from, to) {
+            (C::Function, C::Math) => "formula",
+            (C::InlineMath, C::Text) => "text",
             (C::Math, C::Number) => return x_type.default_prop(),
             // The text, which the number reads as the number it writes
             // (`SymKind::TextAsNumber`; REFERENCES-2.2).

@@ -843,9 +843,12 @@ impl ComponentType {
                 ("dx", Is(Number)),
             ],
             OdeSystem => &[
-                // An echo (ADR 0124): whether it numbers its equations, not
-                // the count COMMON says `number` is.
+                // Whether it numbers its equations, not the count COMMON
+                // says `number` is.
                 ("number", Is(Boolean)),
+                ("numbered", Is(Boolean)),
+                ("equationNumber", Is(Integer)),
+                ("equationTag", Is(Text)),
                 ("independentVariable", Is(Math)),
                 ("initialIndependentVariableValue", Is(Number)),
                 ("chunkSize", Is(Number)),

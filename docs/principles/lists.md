@@ -2269,11 +2269,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$bc.closed"'
             - 'after the load: unexpected warning doenet-w0200 at "$cs.forceNumeric"'
             - 'after the load: unexpected warning doenet-w0200 at "$si.sortVectorsBy"'
-    cells:
-        ref: "#3003, #4175, #4361"
-        reason: "the sort of points gives infos with no place, and forceSymbolic is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "forceSymbolic"'
 ```
 
 ```yaml case

@@ -103,6 +103,9 @@ component! {
         // shows its pieces as written, so they change no value of it.
         simplify: Text,
         expand: Bool(false),
+        // The slopes at its through points, which it has none of: the
+        // current core's takes it and changes nothing (#2866).
+        throughSlopes: Entries,
         // Whether a point constrained to it goes to the nearest point of its
         // graph, rather than the one over it.
         nearestPointAsCurve: LiteralFlag,

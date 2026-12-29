@@ -1310,12 +1310,16 @@ pub enum SymKind {
     /// The system's LaTeX (a string id), as the current core's `latex`
     /// writes it: `\frac{dx}{dt} &=  f\notag`, a line per equation, then,
     /// unless `hideInitialCondition`, `x(t0) &= x0\notag` per variable,
-    /// each number rounded as the display settings ask.
+    /// each number rounded as the display settings ask. Tagged, one more
+    /// input, the system's equation number, tags its first line
+    /// `\tag{N}` instead, as the current core's numbered system.
     OdeLatex {
         /// How many equations.
         n: u8,
         /// What each input holds, filled in when it is bound.
         kinds: u128,
+        /// Whether its first line carries its equation number.
+        tagged: bool,
     },
 }
 
@@ -2546,8 +2550,9 @@ impl OpSpec {
             OpSpec::Sym(SymKind::GroupedText) => 2,
             OpSpec::Sym(SymKind::SplitJoined) => 2,
             OpSpec::Sym(SymKind::Pluralized { .. }) => 3,
-            OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
-                ODE_FIXED + 3 * *n as usize
+            OpSpec::Sym(SymKind::OdeSolution { n, .. }) => ODE_FIXED + 3 * *n as usize,
+            OpSpec::Sym(SymKind::OdeLatex { n, tagged, .. }) => {
+                ODE_FIXED + 3 * *n as usize + *tagged as usize
             }
             OpSpec::Sym(SymKind::PeriodicSet { .. }) => 6,
             _ => unreachable!(),
@@ -3025,7 +3030,11 @@ mod arity {
                 k: 0,
                 kinds: 0,
             }),
-            OpSpec::Sym(SymKind::OdeLatex { n: 1, kinds: 0 }),
+            OpSpec::Sym(SymKind::OdeLatex {
+                n: 1,
+                kinds: 0,
+                tagged: false,
+            }),
             OpSpec::Sym(SymKind::LiveList {
                 n: 2,
                 width: 2,
