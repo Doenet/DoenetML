@@ -1162,11 +1162,11 @@ cases to add the info.
 
 ## 30. A spreadsheet's cells by address and its grid properties (#3367, 3 markers)
 
-**Owner:** C1 (claimed 2026-12-29).
+**Owner:** C1 (claimed 2026-12-29). Done (899ef488f): a whole row or column by an index follows it, and isn't there past the end; the third is a divergence.
 
-- `tags/spreadsheet.md#what a reader types is read through the cell as its text, its math and its number`: a number read from a cell's blank math shows the blank, not NaN, and a sum with a blank is drawn with spaces (`1 + ＿`).
-- `tags/spreadsheet.md#a cell copied by an index from an input follows the input, and is missing while the index is past the end`: an extend of a cell by an index, and of a whole row or column by an index, is refused.
-- `tags/spreadsheet.md#a cell extended from a place of a grid that empties is missing while the place isn't there, and back when it is`: a spreadsheet has none of its grid's properties.
+- ~~`tags/spreadsheet.md#what a reader types is read through the cell as its text, its math and its number`~~: a divergence naming #5567 (a number of a blank is ＿ by VALUES; the spacing of `1 + ＿`).
+- ~~`tags/spreadsheet.md#a cell copied by an index from an input follows the input, and is missing while the index is past the end`~~: an extend of a cell by an index, and of a whole row or column by an index, is refused.
+- ~~`tags/spreadsheet.md#a cell extended from a place of a grid that empties is missing while the place isn't there, and back when it is`~~: a spreadsheet has none of its grid's properties.
 
 ## 31. An index past a collected entry (`$c[1][2]`, 1 marker)
 

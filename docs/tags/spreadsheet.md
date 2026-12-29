@@ -1283,8 +1283,8 @@ steps:
           shows: " B; ＿+1; NaN; ＿+5; NaN"
 expectedFailures:
     cells:
-        ref: "#3367"
-        reason: "a number read from a cell's blank math shows the blank, not NaN, and a sum with a blank is drawn with spaces (1 + ＿)"
+        ref: "#5567"
+        reason: "accepted divergence: a number computed from a blank is a blank, not NaN, as VALUES says (values.md); and a sum with a blank is drawn with spaces (1 + ＿), as README.md shows a written blank. The case's NaN and spacing are open in #5567"
         fails:
             - "after the load: shows"
             - "after step 6 (typeCell): shows"
