@@ -1240,8 +1240,8 @@ expect:
         - { ref: "$f[1]", value: 1 }
 expectedFailures:
     cells:
-        ref: "#4348"
-        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is; past the end of $h is an error"
+        ref: "#4348, #5254"
+        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is; past the end of $h is an error, as DIAGNOSTICS-2.2 says (spec question #5254)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-no-entry at "$h[1001]"'
@@ -1419,8 +1419,8 @@ expect:
           code: doenet-i0027
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "no info that some variants may repeat"
+        ref: "#5254"
+        reason: "no info that some variants may repeat: CHOICES-2.10 gives a selection in error none (spec question)"
         fails:
             - 'after the load: no info at "<selectFromSequence name=\"a\"'
 ```
