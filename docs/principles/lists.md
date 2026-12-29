@@ -7604,11 +7604,6 @@ expectedFailures:
             - 'after the load: p shows'
             - 'no info at "$mi"'
             - 'no info at "$mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi"'
 ```
 
 ```yaml case
@@ -10972,11 +10967,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "$l"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l"'
 ```
 
 ```yaml case

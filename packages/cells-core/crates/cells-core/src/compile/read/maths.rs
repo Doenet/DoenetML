@@ -2436,6 +2436,10 @@ impl SourceReader<'_> {
                 .flatten()?;
             Some((self.template_up(rt, hops), e))
         };
+        // A list input a reader may leave empty (LISTS-2.9, DIAGNOSTICS-2.9).
+        if self.is_list_input(rt, x) {
+            return true;
+        }
         match self.dast.str(el.node) {
             "repeat" => named("for").is_some_and(|(t, e)| self.may_be_empty_list(t, e, depth + 1)),
             "collect" => named("from").is_some_and(|(t, e)| {

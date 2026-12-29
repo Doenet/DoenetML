@@ -3466,7 +3466,7 @@ impl<'a> SourceReader<'a> {
 
     /// Whether element `x` of template `t` is an input of a list a reader
     /// enters (`<mathInput list>`).
-    fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
+    pub(in crate::compile) fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
         let el = self.elem(t, x);
         el.component_type.is_input()
             && el.node != NodeId::NONE
