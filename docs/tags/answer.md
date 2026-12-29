@@ -5345,6 +5345,24 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3x^2] [answer] 0", references: [{ ref: $a.submittedResponse, value: 3x^2 }] } }
 ```
 
+```yaml case
+principle: ANSWERS-1.2
+name: a list of points and a list of vectors are a response each, and a reference to the responses in a graph draws their points and vectors
+doenetML: |
+    <graph><list name="pl" type="point">(1,2) (3,4)</list><list name="vl" type="vector">(5,6)</list></graph>
+    <answer name="a"><award referencesAreResponses="$pl $vl"><when>$pl = (1,2), (3,4) and $vl = (5,6)</when></award></answer>
+    <p name="p">$a.numResponses</p><graph name="g">$a.currentResponses</graph>
+expect:
+    shows: "[graph: point, point, vector] [answer] 2 [graph: point, point, vector]"
+expectedFailures:
+    cells:
+        ref: "#5323"
+        reason: "the answer is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"$pl $vl\"><when>$pl = (1,2), (3,4) and $vl = (5,6)</when></award></answer>"'
+```
+
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
 
 **Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the

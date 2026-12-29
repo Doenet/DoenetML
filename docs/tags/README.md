@@ -513,6 +513,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
 - `a step for <matrixInput>`: entering a matrix input's entries.
+- `a step that switches an endpoint`: a reader's click that opens or closes an `<endpoint>` written
+  with `switchable`, which its `open` reports.
 - `statistics over draws`: a check of how values drawn at random are distributed, over many
   variants or many draws, which a case can't make: it checks only that each draw is one the
   statement allows.

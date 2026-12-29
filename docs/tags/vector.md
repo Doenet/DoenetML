@@ -2414,6 +2414,22 @@ steps:
     - { do: drag, name: v, part: whole, to: [[4, 1], [5, 3]], expect: { showsOf: [{ name: p, shows: "(4,1); (4,1); (8,2)" }] } }
 ```
 
+```yaml case
+name: a head dragged alone keeps the tail of a vector of three components too, written with its head and displacement
+doenetML: <graph><vector name="v" head="(1,2,3)" displacement="(1,1,1)"/><vector name="w" tail="(0,0,1)" displacement="(1,2,3)"/></graph><p name="p">$v.tail $v.head</p><p name="q">$w.tail $w.head</p>
+expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (1, 2, 3)" }, { name: q, shows: "(0, 0, 1) (1, 2, 4)" }] }
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: q, shows: "(0, 0, 1) (5, 6, 4)" }] } }
+    - { do: drag, name: v, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (5, 6, 3)" }] } }
+    - { do: drag, name: v, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(1, 1, 2) (5, 6, 3)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5326"
+        reason: "the tail follows the head"
+        fails:
+            - "after step 2 (drag): p shows"
+```
+
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end
 
 **Statement.** `draggable="false"` refuses the reader's drag of the whole vector, and
@@ -2916,6 +2932,25 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0106 at "$v.value[2]"'
             - 'after the load: unexpected error doenet-e0106 at "$w.value[2]"'
+```
+
+```yaml case
+name: an index past the last component of a head written in two is an error
+doenetML: <vector name="v" head="(1,2)"/><p name="q">$v.head[3]</p><p name="r">$v.head[2]</p>
+expect: { showsOf: [{ name: q, shows: "⟦⟧" }, { name: r, shows: "2" }], diagnostics: [{ level: error, marks: "$v.head[3]" }] }
+expectedFailures:
+    js:
+        ref: "#5333"
+        reason: "a blank, with no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - 'no error at "$v.head[3]"'
+    cells:
+        ref: "#5333"
+        reason: "a blank, with no diagnostic"
+        fails:
+            - "after the load: q shows"
+            - 'no error at "$v.head[3]"'
 ```
 
 ## Its value

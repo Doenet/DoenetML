@@ -45,12 +45,10 @@ prefigure/graph-prefigure-live-validation.test.ts
 prefigure/graph-prefigure-text.test.ts
 prefigure/grid.test.ts
 prefigure/style.test.ts
-tagSpecific/addChildren.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
 tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
 tagSpecific/clickTarget.test.ts
-tagSpecific/compositesInTypedContainers.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
 tagSpecific/endpoint.test.ts
@@ -59,8 +57,6 @@ tagSpecific/functionAndListLeftovers.test.ts
 tagSpecific/intersection.test.ts
 tagSpecific/intervallist.test.ts
 tagSpecific/latex.test.ts
-tagSpecific/listOfObjects.test.ts
-tagSpecific/listcomponentpointlists.test.ts
 tagSpecific/lorem.test.ts
 tagSpecific/matrix.test.ts
 tagSpecific/page.test.ts

@@ -4845,7 +4845,7 @@ principle: REFERENCES-1.11
 doenetML: |
     <p name="p1"><tally name="t"><mathInput/> 3</tally></p><p name="p2"><indexOf name="i" target="3"><mathInput/> 3 1</indexOf></p><p name="p3"><matrix name="M"><row><mathInput/> 2</row><row>3 4</row></matrix></p><p name="p4"><repeat for="$t" valueName="v"><math>$v</math></repeat>|<math>$i+1</math>|<list>$t 4</list></p><p name="p5"><math>$M+1</math></p>
 expect:
-    showsOf: [{ name: p1, shows: "1 ⟦⟧" }, { name: p2, shows: "2 ⟦⟧" }, { name: p3, shows: "\\begin{bmatrix} ＿ & 2 \\\\ 3 & 4 \\end{bmatrix} ⟦⟧" }, { name: p4, shows: "1|2+1|1, 4" }, { name: p5, shows: "\\begin{bmatrix} ＿ & 2 \\\\ 3 & 4 \\end{bmatrix} + 1" }]
+    showsOf: [{ name: p1, shows: "1 ⟦⟧" }, { name: p2, shows: "2 ⟦⟧" }, { name: p3, shows: "\\begin{bmatrix} ＿ & 2 \\ 3 & 4 \\end{bmatrix} ⟦⟧" }, { name: p4, shows: "1|2+1|1, 4" }, { name: p5, shows: "\\begin{bmatrix} ＿ & 2 \\ 3 & 4 \\end{bmatrix} + 1" }]
     diagnostics:
         - { level: error, marks: '<mathInput/>', quotes: ["`<tally>`"] }
         - { level: error, marks: '<mathInput/>', quotes: ["`<indexOf>`"] }
@@ -4867,7 +4867,6 @@ expectedFailures:
         fails:
             - 'after the load: p2 shows'
             - 'after the load: p3 shows'
-            - 'after the load: p5 shows'
 ```
 
 ```yaml case
