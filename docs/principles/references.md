@@ -3387,7 +3387,7 @@ steps:
 
 ```yaml case
 name: children written inside an extend of a group, in an option or a repeat's template, come after the group's, by reference too
-principle: NAMES-1.7
+principle: [REFERENCES-1.2, NAMES-1.7]
 doenetML: |
     <setup><group name="g"><math>1</math></group></setup>
     <p name="p"><select name="s"><option><group extend="$g"><math>5</math></group></option></select>|$s</p>

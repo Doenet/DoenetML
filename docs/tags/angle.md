@@ -772,7 +772,6 @@ steps:
       expect:
           renders: { a: { arc: null }, p: { arc: null }, d: { arc: [0, 30] }, b: { arc: null } }
           references: [{ ref: $p.radians, value: x }]
-
 expectedFailures:
     js:
         ref: "#3949"

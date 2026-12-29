@@ -56,7 +56,7 @@ expectedFailures:
 
 ### latex.change: a change to it goes to the one thing in it
 
-**Statement.** A `<latex>` takes a change as a `<text>` does (INTERACTION-1.2): one with text, one
+**Statement.** A `<latex>` takes a change as a `<text>` does (text.change, INTERACTION-1.2): one with text, one
 value or nothing in it takes what an input bound to it is given, as its own text or as that value's. One made from
 several pieces takes none (INTERACTION-2.2).
 

@@ -357,6 +357,22 @@ steps:
     - { do: submit, name: p, expect: { showsOf: [{ name: r, shows: "1|0|1|true|0" }] } }
 ```
 
+```yaml case
+name: a pretzel's own maxNumAttempts limits it
+principle: ANSWERS-1.4
+doenetML: |
+    <pretzel name="p" mode="circuit" maxNumAttempts="2"><problem><statement>P1</statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem></pretzel>
+    <p name="r">$p.maxNumAttempts|$p.numAttemptsLeft|$p.numSubmissions|$p.disabled|$p.creditAchieved</p>
+expect: { showsOf: [{ name: r, shows: "2|2|0|false|0" }] }
+steps:
+    - { do: typeText, name: p, beside: P2, value: "2", expect: {} }
+    - { do: submit, name: p, expect: { showsOf: [{ name: r, shows: "2|1|1|false|1" }] } }
+    - { do: typeText, name: p, beside: P2, value: "7", expect: {} }
+    - { do: submit, name: p, expect: { showsOf: [{ name: r, shows: "2|0|2|true|0" }] } }
+    - { do: typeText, name: p, beside: P2, value: "2", expect: { showsOf: [{ name: p, shows: "A2 [1] P1 A1 [7] P2" }] } }
+    - { do: submit, name: p, expect: { showsOf: [{ name: r, shows: "2|0|2|true|0" }] } }
+```
+
 ## References and copies
 
 ### pretzel.extend: a reference or an extend is the same pretzel again, and can't have problems or a mode of its own

@@ -4184,8 +4184,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
 ```
 
----
-
 ```yaml case
 name: convertBoolean counts a membership, by its words or its symbol, as 1 or 0
 doenetML: <setup><boolean name="b">true</boolean><number name="k">3</number></setup><p><number convertBoolean>$b elementof {1,2}</number>|<number convertBoolean>$b notelementof {1,2}</number>|<number convertBoolean>($k elementof {1,2}) + 1</number>|<number convertBoolean>($k ∉ {1,2}) + 1</number>|<number convertBoolean>$k ∈ {2,3}</number></p>
@@ -4198,6 +4196,8 @@ principle: [VALUES-1.2, VALUES-2.3]
 doenetML: <setup><number name="n"><boolean>true</boolean></number></setup><p>$n|$n.text|<text>$n</text>|<math>$n</math></p>
 expect: { shows: ＿|＿|＿|＿, diagnostics: [{ level: warning, marks: <boolean>true</boolean> }] }
 ```
+
+---
 
 ## What a value tag reads from what is written
 

@@ -3450,7 +3450,8 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
 An object's own label is not its content, nor part of its value. So a label may read its object, bare
 or inside a child the label takes, such as an `<em>`: a point shows its coordinates there, a line its
 equation, and a circle, which has nothing to show there, is a blank with a warning (VALUES-1.4). It
-may also read an extend of the object, and a paragraph or another container that shows one. Inside a
+may also read an extend of the object, a group that holds the object alone, which stands for it
+(LISTS-2.4), and a paragraph or another container that shows an extend. Inside a
 child the label doesn't take, such as a `<section>`, a reference to the object is an error; whether as
 a cycle or as another error is not specified. A child a tag doesn't take is no part of it either: a
 math written in an `<evaluate>` that reads the `<evaluate>` is only the warning about the misplaced
@@ -3509,11 +3510,11 @@ cores: a reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an in
 `<collect>` in what it gathers from aren't one error at the reference), #5189 (the cells core: a
 math in an `<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or
 a copy is marked at the tag, not at the reference), #5414 (the cells core: a repeat made from a name
-in a copy that is a cycle is a second error), #5515 and #5517 (the cells core: false cycles in a
-point's label, through a text in an `<em>`, a group of the point alone, a collect or a list), #5516
-(the JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512 and
-#5518 (the cells core: a collect in a label is a type mix, and a `<p>` named in an option of a
-select is refused), #5546 (the JavaScript core: nothing at a group, an extend or an inner collect a
+in a copy that is a cycle is a second error), #5517 (the cells core: false cycles in a point's
+label, through a group of the point alone, and a sort or a module's extend that is in error), #5516
+(the JavaScript core: a sort by `text` of a text that holds the container is a cycle), #5512, #5515
+and #5518 (the cells core: a collect in a label and an `<em>` in a text are type mixes, and a `<p>`
+named in an option of a select is refused), #5546 (the JavaScript core: nothing at a group, an extend or an inner collect a
 cycle through a collect goes on by). Whether a copy, in a point's label, of a text that reads its
 container is a cycle is open (#5511).
 

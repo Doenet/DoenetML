@@ -1447,9 +1447,10 @@ expectedFailures:
 
 **Rule.** Every component written in the DoenetML has a `doenetML`, a text: its own tag as the author
 wrote it, with everything in it. It is what is written, not what x is now, so a value typed into an
-input, or a drag, doesn't change it, and nothing can be written to it. On a tag written with `extend` or `copy` it is that tag, not
-its source's. In an extend or a copy of what holds x, x's counterpart has the same one. The indentation
-that the lines of the tag share is dropped, as `<displayDoenetML>` drops it.
+input, or a drag, doesn't change it, and nothing can be written to it (INTERACTION-2.2). On a tag
+written with `extend` or `copy` it is that tag, not its source's. In an extend or a copy of what holds
+x, x's counterpart has the same one. The indentation that the lines of the tag share is dropped, as
+`<displayDoenetML>` drops it (`displayDoenetML.content`).
 
 **Examples.**
 | Written | Result |
@@ -1471,18 +1472,26 @@ principle: INTERACTION-2.2
 doenetML: |
     <mathInput name="mi" prefill="1"/><p name="p">Hello $mi <math>1+1</math></p><p name="e"/><p name="f" />
     <p name="d">$p.doenetML|$mi.doenetML|$e.doenetML|$f.doenetML</p><p name="s">$sec.doenetML</p><section name="sec"><title>T</title></section>
-    <textInput name="ti" bindValueTo="$p.doenetML" disabled/>
-expect: &written
+    <textInput name="ti" bindValueTo="$p.doenetML"/>
+expect:
     showsOf:
         - { name: d, shows: '<p name="p">Hello $mi <math>1+1</math></p>|<mathInput name="mi" prefill="1"/>|<p name="e"/>|<p name="f" />' }
         - { name: s, shows: '<section name="sec"><title>T</title></section>' }
+    diagnostics: [{ level: warning, marks: <textInput name="ti" bindValueTo="$p.doenetML"/> }]
 steps:
+    - { do: typeText, name: ti, value: x, expect: { showsOf: [{ name: ti, shows: '[<p name="p">Hello $mi <math>1+1</math></p>]' }, { name: d, shows: '<p name="p">Hello $mi <math>1+1</math></p>|<mathInput name="mi" prefill="1"/>|<p name="e"/>|<p name="f" />' }] } }
     - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: Hello 2 1+1 }, { name: d, shows: '<p name="p">Hello $mi <math>1+1</math></p>|<mathInput name="mi" prefill="1"/>|<p name="e"/>|<p name="f" />' }] } }
 expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the input"
+        fails:
+            - 'no warning at "<textInput name=\"ti\" bindValueTo=\"$p.doenetML\"/>"'
     cells:
         ref: "#2982"
         reason: "no component has a doenetML"
         fails:
+            - 'no warning at "<textInput name=\"ti\" bindValueTo=\"$p.doenetML\"/>"'
             - 'after the load: d shows'
             - 'after the load: s shows'
             - 'unexpected error doenet-e0106 at "$p.doenetML"'
@@ -1490,7 +1499,9 @@ expectedFailures:
             - 'unexpected error doenet-e0106 at "$e.doenetML"'
             - 'unexpected error doenet-e0106 at "$f.doenetML"'
             - 'unexpected error doenet-e0106 at "$sec.doenetML"'
-            - 'after step 1 (typeMath): d shows'
+            - 'after step 1 (typeText): ti shows'
+            - 'after step 1 (typeText): d shows'
+            - 'after step 2 (typeMath): d shows'
 ```
 
 ```yaml case

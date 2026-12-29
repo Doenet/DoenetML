@@ -14,7 +14,7 @@ drawn, so that a repeat by chance is negligible.
 
 **Statement.** A `<lorem>` writes that many words or sentences where it is written, or that many paragraphs. The number may come
 from an input, or from a section's number (PROPERTIES-1.4) before or after the section, and the lorem
-writes as many as it is now, none for 0. A number of them that is no number is an error at its attribute, and nothing is written (ATTRIBUTES-1.1). While the numbers it reads stay as they are, so do its words.
+writes as many as it is now, none for 0. Text written for one of them that isn't a number is an error at the attribute, and nothing is written (ATTRIBUTES-1.1). While the numbers it reads stay as they are, so do its words.
 An index after it picks a word, a sentence or a paragraph. With none of the three it writes nothing.
 
 ```yaml case

@@ -39,3 +39,4 @@ expect: { shows: a Previous|Next|Page|Back|On|Question }
 
 - **What the controls draw, and a click on them**: no `renders` field describes them, and no step
   clicks them. A case turns pages with a `<callAction>`.
+- **The words in another language**: no case checks the labels not written of a `<document lang="es">` yet.

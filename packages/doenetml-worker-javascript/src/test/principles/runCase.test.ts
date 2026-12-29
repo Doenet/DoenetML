@@ -2328,7 +2328,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
 
             it("a number typed into a pretzel's box, found by the statement beside it", async () => {
                 const doenetML =
-                    '<pretzel name="p" mode="circuit"><problem><statement><p>P 1</p></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>same</statement><answer>A3</answer></problem><problem><statement>same</statement><answer>A4</answer></problem></pretzel><textInput name="ti"/>';
+                    '<pretzel name="p" mode="circuit"><problem><statement><p>P 1</p></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>same</statement><answer>A3</answer></problem><problem><statement>same</statement><answer>A4</answer></problem></pretzel><textInput name="ti"/><pretzel name="h" hide><problem><statement>P5</statement><answer>A5</answer></problem></pretzel>';
                 const typed = (name: string, beside: string, shows?: string) =>
                     failures(
                         {
@@ -2363,6 +2363,9 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
                 expect(await typed("ti", "P2")).toMatch(
                     /"ti" is a <textInput>: only a pretzel has boxes beside statements/,
+                );
+                expect(await typed("h", "P5")).toMatch(
+                    /can't type into "h": it isn't drawn/,
                 );
             });
 
