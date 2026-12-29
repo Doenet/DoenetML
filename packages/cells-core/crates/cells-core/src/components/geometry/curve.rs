@@ -372,6 +372,17 @@ type Evaluated = (Wire, [Wire; 2]);
 /// The function `$f` that the math tokens `toks` are, as a coordinate: none
 /// for what is no reference to a function.
 fn named_coordinate(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<Coordinate>> {
+    // A function returning a pair, named or applied, is no one coordinate:
+    // read as one it would draw no curve and hold no point (#5258).
+    for t in toks {
+        if let Token::Cell(p) = t
+            && returns_pair(ctx, *p)?
+        {
+            return Err(Error::Unsupported(
+                "a <curve> of a <function> returning a pair, by a reference: write the pair in the curve, `(t^2, t)`, or each coordinate's <function> in it".into(),
+            ));
+        }
+    }
     let [Token::Cell(p)] = toks else {
         return Ok(None);
     };
@@ -379,6 +390,25 @@ fn named_coordinate(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<
         let spline = e.spline.map_or_else(no_spline, |s| s.map(Wire::from));
         (expr, parts, Some((Wire::from(e.eval), spline)))
     }))
+}
+
+/// Whether reference `p` names a `<function>` whose formula is a pair.
+fn returns_pair(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
+    // An evaluation of one (`$$g(t)`): the function it applies.
+    if ctx.reference_type(p)? == Some(ComponentType::Evaluate)
+        && let Some((_, record)) = ctx.target_record(p)?
+        && let Some(f) = crate::components::values::evaluate::Attrs::of(&record).function
+    {
+        return returns_pair(ctx, f);
+    }
+    if ctx.reference_type(p)? != Some(ComponentType::Function) {
+        return Ok(false);
+    }
+    Ok(match ctx.target_record(p)? {
+        Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?
+            .is_some_and(|e| e.len() >= 2),
+        None => false,
+    })
 }
 
 /// The variable a curve gives its children (`variableForChild`): `x`,
@@ -523,7 +553,7 @@ fn children_coordinates(
         // The function each entry names, `$f` alone or in `($f, $g)`, else
         // its formula.
         let (toks, _) = ctx.math_tokens(nodes)?;
-        let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
+        let entries = tuple_entries(unwrapped(&toks)).unwrap_or_else(|| vec![toks.clone()]);
         for entry in entries {
             out.push(match named_coordinate(ctx, &entry)? {
                 Some(f) => f,
@@ -535,6 +565,37 @@ fn children_coordinates(
         }
     }
     Ok(out)
+}
+
+/// Math `toks` without parentheses that wrap all of it: an evaluation
+/// inlined is wrapped in its own (`$$g(t)` of a pair is `((t^2, t))`),
+/// and is a pair all the same (#5258).
+fn unwrapped(toks: &[Token]) -> &[Token] {
+    let mut inner = toks;
+    while let [Token::LParen, rest @ .., Token::RParen] = inner
+        && tuple_entries(inner).is_none_or(|e| e.len() == 1)
+        && wraps_all(rest)
+    {
+        inner = rest;
+    }
+    inner
+}
+
+/// Whether `toks` is balanced: the parentheses around it close only at
+/// its end.
+fn wraps_all(toks: &[Token]) -> bool {
+    let mut depth = 0i32;
+    for t in toks {
+        if t.opens() {
+            depth += 1;
+        } else if t.closes() {
+            depth -= 1;
+            if depth < 0 {
+                return false;
+            }
+        }
+    }
+    depth == 0
 }
 
 /// A coordinate's formula `toks`, and what an evaluation of it reads where
@@ -865,9 +926,10 @@ pub(crate) fn constrain_target(
     }
     let mut n = 0;
     let mut count = |ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]| -> Result<()> {
-        let text = ctx.math_text(nodes)?;
-        let toks = text.tokens();
-        n += tuple_entries(toks).map_or(usize::from(!toks.is_empty()), |e| e.len());
+        // As the planner reads them (`children_coordinates`).
+        let (toks, _) = ctx.math_tokens(nodes)?;
+        let toks = &toks[..];
+        n += tuple_entries(unwrapped(toks)).map_or(usize::from(!toks.is_empty()), |e| e.len());
         Ok(())
     };
     match attrs.children.as_deref() {
