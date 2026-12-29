@@ -212,10 +212,10 @@ expect: { showsOf: [{ name: p, shows: "＿ ＿ 0 \\sin(10 y)|＿ 0 0 \\sin(10 y)
 symbolic function puts the inputs in its formula and simplifies the result as the function's
 `simplify` and `expand` say: `simplify="none"` keeps `sin(0)`, and `expand` expands. An evaluation
 of a numerical function (`symbolic="false"`) is a number, and `NaN` where a symbol is left in it, a
-variable that isn't the function's included (VALUES-2.3); a function whose formula is a tuple gives
-a tuple of them. On an `<evaluate>`, `forceSymbolic` evaluates it symbolically whatever the
-function's `symbolic` says, and `forceNumeric` numerically. `$$f(…)` and an extend of an evaluate
-are evaluated as the evaluate they stand for.
+variable that isn't the function's included, or where the formula is `0/0` there (VALUES-2.3); a
+function whose formula is a tuple gives a tuple of them. On an `<evaluate>`, `forceSymbolic`
+evaluates it symbolically whatever the function's `symbolic` says, and `forceNumeric` numerically.
+`$$f(…)` and an extend of an evaluate are evaluated as the evaluate they stand for.
 
 ```yaml case
 name: a symbolic and a numerical function, forced either way, as the input, the variable and the formula change
@@ -340,6 +340,25 @@ doenetML: |
     <setup><function name="f" variables="s t" symbolic simplify expand>st^2</function><function name="g" variables="t s" simplify expand>$f.formula</function><function name="fn" variables="s t" symbolic="false">st^2</function><function name="gn" variables="t s" symbolic="false">$fn.formula</function></setup>
     <p name="p">$$f(u, v+w)|$$f(a+b, c)|$$g(u, v+w)|$$g(a+b, c)|$$fn(2, -3)|$$gn(2, -3)</p>
 expect: { showsOf: [{ name: p, shows: "u v^{2} + 2 u v w + u w^{2}|a c^{2} + b c^{2}|u^{2} v + u^{2} w|a^{2} c + 2 a b c + b^{2} c|18|-12" }] }
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a numerical function where its formula is 0/0 is NaN, as a symbolic one is
+doenetML: |
+    <setup>
+      <function name="z" symbolic="false">x/x</function><function name="q" symbolic="false">x^2/x</function>
+      <function name="k" symbolic="false">0/x</function><function name="s">x/x</function>
+    </setup>
+    <p name="p">$$z(0) $$q(0) $$k(0) $$s(0)</p><p name="r">$$z(2) $$q(2) $$k(2)</p>
+expect:
+    showsOf: [{ name: p, shows: "NaN NaN NaN NaN" }, { name: r, shows: "1 2 0" }]
+expectedFailures:
+    cells:
+        ref: "#5288"
+        reason: "1, 0 and 0"
+        fails:
+            - "after the load: p shows"
 ```
 
 ## Display
