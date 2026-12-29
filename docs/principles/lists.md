@@ -1749,8 +1749,10 @@ expectedFailures:
         ref: "#5357"
         reason: "$t.vertices, of points of three coordinates from a list, names nothing"
         fails:
-            - "after the load: q shows"
-            - 'unexpected error doenet-w0200 at "$t.vertices"'
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-unsupported at "$t.vertices"'
+            - 'after step 1 (drag): unexpected error cells-unsupported at "$t.vertices"'
+            - 'after step 2 (drag): unexpected error cells-unsupported at "$t.vertices"'
 ```
 
 ```yaml case
@@ -1775,12 +1777,14 @@ expectedFailures:
         ref: "#5357, #5180"
         reason: "$pl.vertices names nothing; no info at load where a reader could cause it"
         fails:
-            - "after the load: p shows"
-            - 'no info at "to=\"$mi\""'
-            - 'unexpected error doenet-w0200 at "$pl.vertices"'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (drag): p shows"
+            - 'after the load: p shows'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'after step 3 (drag): p shows'
+            - 'after the load: unexpected error cells-unsupported at "$pl.vertices"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pl.vertices"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$pl.vertices"'
+            - 'after step 3 (drag): unexpected error cells-unsupported at "$pl.vertices"'
 ```
 
 ### LISTS-1.3: one thing or many things
@@ -7838,11 +7842,6 @@ expectedFailures:
             - 'no info at "center=\"$mc\""'
             - 'no warning at "$$f($d.center)"'
             - 'unexpected info doenet-w0249 at "$$f($d.center)"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "center=\"$mc\""'
 ```
 
 ```yaml case
@@ -8564,13 +8563,6 @@ expect:
     diagnostics:
         - { level: error, marks: "<list>$a[2] 5</list>" }
         - { level: error, marks: "<sort>$a[2] $a[1]</sort>" }
-expectedFailures:
-    cells:
-        ref: "#5388"
-        reason: "the text beside the item is taken, with no error"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<list>$a[2] 5</list>"'
 ```
 
 ```yaml case

@@ -1215,7 +1215,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): p shows'
             - 'after step 4 (setBoolean): p shows'
             - 'after step 6 (setBoolean): p shows'
-            - 'no info at "to=\"$n\""'
             - 'unexpected warning doenet-w0203 at "$g"'
             - 'unexpected warning doenet-w0203 at "$h"'
 ```
@@ -1476,7 +1475,6 @@ expectedFailures:
             - 'after the load: no error at "<booleanInput/>"'
             - 'after the load: no error at "<textInput prefill=\"w\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"math\"><mathInput/></collect>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<matrix><repeat for=\"1\" valueName=\"v\"><row><mathInput/> $v</row></repeat></matrix>"'
             - 'after the load: unexpected error cells-unsupported at "<boolean><booleanInput/></boolean>"'
             - 'after the load: unexpected error cells-unsupported at "<point><mathInput/></point>"'
             - 'after the load: unexpected error cells-unsupported at "<when><textInput prefill=\"w\"/></when>"'

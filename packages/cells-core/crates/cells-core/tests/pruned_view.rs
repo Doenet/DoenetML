@@ -143,22 +143,12 @@ const KNOWN_PANICS: &[&str] = &[
 /// its line, which moves), until the core is fixed. One that no longer does, or
 /// is no longer there, is to be taken out.
 const KNOWN_CASE_PANICS: &[(&str, &str)] = &[
-    // A `<point>` made from an input's math in a case an input decides (#5387).
-    (
-        "docs/principles/diagnostics.md",
-        "a point made from an input's math, in a case that may be hidden and in one not shown yet, has its info at load, which stays as the cases change, through a reload",
-    ),
 ];
 
 /// Spec cases whose two views are known to differ, by file and the case's
 /// `name:` (not its line, which moves), until the core is fixed. One that no
 /// longer differs, or is no longer there, is to be taken out.
 const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
-    // A property that is `NaN` is null in the pruned load (#5283).
-    (
-        "docs/tags/parabola.md",
-        "too many points, the first three are used, or the vertex and the first, with a warning at through",
-    ),
     // The third coordinate of a vector in a `<setup>` is null in the pruned
     // load (#5369).
     (

@@ -2711,11 +2711,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$m[2]"'
             - 'after the load: unexpected warning doenet-w0100 at "$m[2]"'
-    cells:
-        ref: "#5378"
-        reason: "no info at an index into a math made from an input"
-        fails:
-            - 'after the load: no info at "$i[2]"'
 ```
 
 ```yaml case
@@ -7497,11 +7492,6 @@ expectedFailures:
             - 'after step 2 (reload): no info at "<point name=\"P\" extend=\"$g\"/>"'
             - 'after step 3 (typeMath): no info at "<point name=\"P\" extend=\"$g\"/>"'
             - 'after step 4 (setBoolean): no info at "<point name=\"P\" extend=\"$g\"/>"'
-    cells:
-        ref: "#5387, #5180"
-        reason: "the core stops as the document loads; before that, no info at load where a reader could cause it"
-        fails:
-            - "does not load: RuntimeError: unreachable: The cells core stopped"
 ```
 
 ---

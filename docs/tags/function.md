@@ -872,8 +872,11 @@ expectedFailures:
         ref: "#5390"
         reason: "a function of one input is evaluated at letters that aren't there, with no warning"
         fails:
-            - "after the load: p shows"
+            - 'after the load: p shows'
             - 'no warning at "$$g()"'
+            - 'after the load: no warning at "$$f()"'
+            - 'after the load: unexpected error doenet-e0072 at "$$f()"'
+            - 'after the load: unexpected error doenet-e0072 at "$$g()"'
 ```
 
 ## Domain

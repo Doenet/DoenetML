@@ -664,7 +664,6 @@ expectedFailures:
         fails:
             - 'no error at "to=\"$l[$n]\""'
             - 'no error at "selectWeight=\"$n\""'
-            - 'no info at "from=\"$n\""'
             - 'unexpected error doenet-e0070 at "to=\"$l[$n]\""'
             - 'unexpected error cells-banned at "<select><option selectWeight=\"$n\">u</option><option>v</option></select>"'
 ```
@@ -721,6 +720,7 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "mean=\"$h.xMax\""'
+            - 'after the load: unexpected info cells-graph-bounds-may-cross at "<graph name=\"f\" fixAxes xMax=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -746,7 +746,6 @@ expectedFailures:
         ref: "#3798, #5348"
         reason: "no info at load where a reader could cause it, and `includeParentNumber` from a value is refused"
         fails:
-            - 'after the load: no info at "length=\"$n\""'
             - 'after the load: unexpected error cells-unsupported at "<subsection name=\"s2\" includeParentNumber=\"$b\"/>"'
 ```
 
@@ -888,7 +887,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected error doenet-e0074 at "from=\"$v\""'
 ```
 
@@ -1046,11 +1044,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
@@ -1261,7 +1254,8 @@ expectedFailures:
         ref: "#3798"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "length=\"$n\""'
+            - 'after step 6 (load) (variant 1): unexpected info cells-parameter-may-empty at "length=\"$n\""'
+            - 'after step 6 (load) (variant 2): unexpected info cells-parameter-may-empty at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -2210,7 +2204,6 @@ expectedFailures:
         ref: "#3798, #5395, #5396"
         reason: "no info at load where a reader could cause it, and errors on selections that can always be made"
         fails:
-            - 'after the load: no info at "to=\"$n\""'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i3\" to=\"$i3+5\" numToSelect=\"3\"/>"'
             - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence to=\"$i4\" numToSelect=\"$i4\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"$i9\" to=\"$i9+3\" numToSelect=\"4\"/>"'

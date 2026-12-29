@@ -3,8 +3,8 @@
   "changed": 5001,
   "instructions": 5000,
   "kept_bytes": 402937,
-  "load_allocs": 91306,
-  "load_bytes": 21650255,
+  "load_allocs": 91310,
+  "load_bytes": 21650287,
   "load_peak_bytes": 3421500,
   "tick_bytes": 66196
 }

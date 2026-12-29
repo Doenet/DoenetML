@@ -2023,9 +2023,8 @@ expectedFailures:
         ref: "#5332, #5180"
         reason: "a drag through an extend writes the drop point, not where the constraint puts it; no info at load where a reader could cause it"
         fails:
-            - 'no info at "dx=\"$d\""'
-            - "after step 3 (drag): p shows"
-            - "after step 4 (typeMath): p shows"
+            - 'after step 3 (drag): p shows'
+            - 'after step 4 (typeMath): p shows'
 ```
 
 ### point.attraction: an attraction moves a point only when it is near

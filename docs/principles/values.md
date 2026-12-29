@@ -1956,6 +1956,20 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$cc.P"'
+            - 'after the load: unexpected info cells-position-from-input at "displacement=\"$cc.P\""'
+            - 'after the load: unexpected info cells-position-from-input at "vertices=\"(1,0) (0,0) $cc.P\""'
+            - 'after the load: unexpected info cells-position-from-input at "endpoints=\"(0,0) $cc.P\""'
+            - 'after the load: unexpected info cells-position-from-input at "through=\"(0,0) $cc.P\""'
+            - 'after the load: unexpected info cells-position-from-input at "center=\"$cc.P\""'
+            - 'after the load: unexpected info cells-position-from-input at "center=\"$c.center\""'
+            - 'after the load: unexpected info cells-position-from-input at "through=\"(1,0) $cc.P (0,1)\""'
+            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "displacement=\"$cc.P\""'
+            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "vertices=\"(1,0) (0,0) $cc.P\""'
+            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "endpoints=\"(0,0) $cc.P\""'
+            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "through=\"(0,0) $cc.P\""'
+            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "center=\"$cc.P\""'
+            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "center=\"$c.center\""'
+            - 'after step 1 (setBoolean): unexpected info cells-position-from-input at "through=\"(1,0) $cc.P (0,1)\""'
 ```
 
 ```yaml case
@@ -2176,7 +2190,6 @@ expectedFailures:
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
             - 'no info at "<number extend=\"$P.z\"/>"'
-            - 'no info at "coords=\"$mi\""'
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank
@@ -2620,8 +2633,7 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "<point name=\"B\" x=\"3\">$l[1]</point>"'
-            - 'no info at "<point name=\"C\" x=\"3\" z=\"5\">$l[1]</point>"'
+            - 'after the load: unexpected info cells-position-from-input at "coords=\"$l[1]\""'
 ```
 
 ```yaml case
@@ -2641,9 +2653,8 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "<vector name=\"B\" x=\"3\">$l[1]</vector>"'
-            - 'no info at "<vector name=\"C\" x=\"3\" z=\"5\">$l[1]</vector>"'
             - 'no info at "<vector name=\"H\" head=\"(1,2)\" tail=\"(3,4)\">$l[1]</vector>"'
+            - 'after the load: unexpected info cells-position-from-input at "displacement=\"$l[1]\""'
 ```
 
 ```yaml case

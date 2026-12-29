@@ -3958,13 +3958,6 @@ expectedFailures:
             - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
             - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
             - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "an info at the extend once it is clicked"
-        fails:
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
 ```
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before

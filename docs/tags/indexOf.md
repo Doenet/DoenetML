@@ -270,11 +270,6 @@ expectedFailures:
             - 'no info at "<number extend=\"$r[2].i[1]\"/>"'
             - 'no info at "$r[1].i"'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case

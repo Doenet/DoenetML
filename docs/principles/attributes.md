@@ -726,11 +726,6 @@ expectedFailures:
             - 'no info at "$r[1].P"'
             - 'no info at "$r[2].P"'
             - 'no info at "$r[3].P"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case
@@ -780,7 +775,6 @@ expectedFailures:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "equation=\"y = $a x + 1\""'
             - 'no info at "parMin=\"$a - 4\""'
             - 'no info at "parMax=\"2 $a\""'
 ```
@@ -797,12 +791,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "anchor=\"($P.x/2, $a)\""'
-            - 'no info at "<vector name=\"v\">($a, $P.y)</vector>"'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "anchor=\"($P.x/2, $a)\""'
