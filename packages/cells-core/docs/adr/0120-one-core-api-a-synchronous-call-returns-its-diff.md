@@ -1166,7 +1166,7 @@ None remain open.
 ## Amendment: the tree a consumer holds, named from the consumer's side (2026-12-28)
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
-decisions on its questions (A6–A15). Nothing is implemented yet. It changes the
+decisions on its questions (A6–A15, A17; A16 is proposed). Nothing is implemented yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1310,6 +1310,7 @@ The renames:
 | `RefusedRequest { prop }`, `CallResult.refusedRequests` | `RefusedRequest { property }`, `CallResult.refusedRequests` (A14) |
 | `CallResult.stateChanged` | `CallResult.savedStateChanged` |
 | `notWritable` (a refusal's reason) | `notEditable` (A14) |
+| `CallResult`, `.changes`, `.score` | `Update`, `.tree`, `.credit` (A17) |
 | `CallResult.requests`, `HostRequest` | `questions`, `HostQuestion` (A14) |
 
 `savedStateChanged` keeps the word "state" because it names what
@@ -1740,6 +1741,74 @@ student enters or drags to", by type, by path.
 - Every use of `getChildren` is covered.
 - Problem 3: a test that loads a document with hidden parts and checks
   the shown elements' ids for gaps.
+
+#### A17. What a call returns is an update to what the consumer holds
+
+Decided by the maintainer, 2026-12-29, for implementation with the
+diagnostics change (step D). It renames and reshapes `CallResult`;
+everything it carries is as before unless said here.
+
+**Context.** "CallResult" named the API's mechanics, not what a consumer
+gets, and the object was neither a self-contained outcome nor a clean
+delta. Some fields need the consumer to remember earlier results (the
+tree's changes, the answers that changed, `score` sent only when it
+changed, `diagnostics` sent only when the list changed) and some do not
+(`questions`, `refusedRequests`); and an absent field meant "unchanged"
+for `score` and `diagnostics` but "never" for `nextWakeAt`, in one object.
+ADR 0146's rule for elements (an absent field means one stated thing)
+did not hold for the object that carries them.
+
+**Decision.**
+
+1. **`CallResult` is `Update`**: what changed since the consumer's last
+   call, plus what this call caused. `doc.call(c: Call): Update`, and
+   every method returns one. "Outcome" was rejected because it reads as
+   self-contained when the object is relative to what came before;
+   "Response" because in DoenetML a response is a student's answer;
+   "Result" as the vaguest name, and Rust's.
+2. **Small state is sent whole, in every update.** Nobody has to remember
+   it:
+   - `credit` (was `score`): the document's credit as last submitted;
+   - `nextWakeAt: number | null`: when to call `setTime` next, `null` for
+     never;
+   - `savedStateChanged: boolean` (`snapshotChanged` if A16 is accepted).
+3. **Large state is a delta, under one rule: absent means unchanged.**
+   - `tree?: TreeChanges` (was `changes`): what changed in the tree;
+     never present for a document made with `render: false`;
+   - `answers?: AnswerChange[]`: the answers whose credit or submissions
+     changed, each whole.
+   A consumer that ignores everything but the tree loses nothing: credit
+   and the wake time are on every update.
+4. **Events are about this call alone**, always present, empty when
+   nothing happened: `questions` (A14) and `refusedRequests` (with the
+   messages a call causes, under step D).
+5. **What comes only from a load** stays as step D decides: `diagnostics`
+   only on a call that compiles (a load, or a call that reloads), and
+   `unresolvedExternals` after a load. `ok` and the failure type of a
+   fatal call are as step D gives them.
+
+```ts
+interface Update {
+    ok: boolean;
+    // small state, whole, every time
+    credit: DocumentCredit;
+    nextWakeAt: number | null;
+    savedStateChanged: boolean;
+    // large state, deltas: absent means unchanged
+    tree?: TreeChanges;
+    answers?: AnswerChange[];
+    // events of this call
+    questions: HostQuestion[];
+    refusedRequests: RefusedRequest[];
+    // from a load only (step D)
+    diagnostics?: Diagnostic[];
+    unresolvedExternals?: ExternalReference[];
+}
+```
+
+**Renames:** `CallResult` → `Update`, `CallResult.changes` → `tree`,
+`CallResult.score` → `credit`. The reads that re-read the state an update
+carries are unchanged by this entry (A16 proposes their names).
 
 ### Migration
 
