@@ -159,6 +159,12 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
         "docs/tags/parabola.md",
         "too many points, the first three are used, or the vertex and the first, with a warning at through",
     ),
+    // The third coordinate of a vector in a `<setup>` is null in the pruned
+    // load (#5369).
+    (
+        "docs/tags/vector.md",
+        "xs of a vector given by its displacement, its xs or in three dimensions, whose entries are numbered by an index alone",
+    ),
     // A `<matrixInput>` whose description holds an input (#5389).
     (
         "docs/principles/references.md",

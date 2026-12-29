@@ -674,8 +674,10 @@ constraint. One with no object it can use, as written (`<constrainTo/>`, or one 
 can never act: it is an error at the constraint, and the point is drawn without it (DIAGNOSTICS-2.1,
 DIAGNOSTICS-2.5), as decided on #3250. One that a value leaves with no object for now (a `<repeat>`
 with no items yet) doesn't constrain until it has one, with an info at the constraint, at load
-(DIAGNOSTICS-2.9). A constraint in a list of points constrains each of them; anywhere else outside a
-point it does nothing, with a warning at the constraint (DIAGNOSTICS-2.1).
+(DIAGNOSTICS-2.9). A constraint in a list of points constrains each of them, applying to the
+coordinates of the list's points as one in a point does to its own: a `<point>` written in the list
+keeps those it was written with, or where a drag last left it. Anywhere else outside a point a
+constraint does nothing, with a warning at the constraint (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: constrained to a grid
@@ -2020,6 +2022,32 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (drag): p shows"
+```
+
+```yaml case
+name: a point written in a list with a constraint keeps the coordinates it was written with, which the constraint applies to again, until a drag of a point extending its entry writes where the entry was put
+doenetML: |
+    <mathInput name="d" prefill="1"/><graph name="g"><list name="pl" type="point"><constrainToGrid dx="$d" dy="1"/><point name="A">(4.6,2.1)</point></list></graph><graph><point name="E" extend="$pl[1]"/></graph>
+    <p name="p">$pl | $A</p>
+expect: { showsOf: [{ name: p, shows: "(5, 2) | (4.6, 2.1)" }], diagnostics: &d [{ level: info, marks: 'dx="$d"' }] }
+steps:
+    - { do: typeMath, name: d, value: "3", expect: { showsOf: [{ name: p, shows: "(6, 2) | (4.6, 2.1)" }], diagnostics: *d } }
+    - { do: typeMath, name: d, value: "1", expect: { showsOf: [{ name: p, shows: "(5, 2) | (4.6, 2.1)" }], diagnostics: *d } }
+    - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1)" }], diagnostics: *d } }
+    - { do: typeMath, name: d, value: "3", expect: { showsOf: [{ name: p, shows: "(6, -1) | (7, -1)" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "dx=\"$d\""'
+    cells:
+        ref: "#5332, #5180"
+        reason: "a drag through an extend writes the drop point, not where the constraint puts it; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "dx=\"$d\""'
+            - "after step 3 (drag): p shows"
+            - "after step 4 (typeMath): p shows"
 ```
 
 ### point.attraction: an attraction moves a point only when it is near

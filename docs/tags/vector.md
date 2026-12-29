@@ -728,7 +728,7 @@ expect:
         - { level: warning, marks: '<list name="lv" type="vector">(1,2) [5,6]</list>' }
 expectedFailures:
     cells:
-        ref: "#3445"
+        ref: "#4868"
         reason: "doenet-i0053 is an info, as everywhere else (REFERENCES-2.2); the case and the JS core give a warning here"
         fails:
             - "after the load: no warning at"
@@ -2403,12 +2403,6 @@ steps:
     - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: q, shows: "(0, 0, 1) (5, 6, 4)" }] } }
     - { do: drag, name: v, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, 2) (5, 6, 3)" }] } }
     - { do: drag, name: v, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(1, 1, 2) (5, 6, 3)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5326"
-        reason: "the tail follows the head"
-        fails:
-            - "after step 2 (drag): p shows"
 ```
 
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end
@@ -2932,6 +2926,43 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'no error at "$v.head[3]"'
+```
+
+```yaml case
+name: xs of a vector given by its displacement, its xs or in three dimensions, whose entries are numbered by an index alone
+principle: PROPERTIES-1.1
+doenetML: |
+    <setup><vector name="d" displacement="(3,4)"/><vector name="x" xs="6 -1"/><vector name="v">(1,2,3)</vector></setup>
+    <p name="p">$d.xs|$x.xs|$v.xs|$v.xs[3]|$d.xsEntry1</p>
+expect: { showsOf: [{ name: p, shows: "3, 4|6, -1|1, 2, 3|3|⟦⟧" }], diagnostics: [{ level: error, marks: $d.xsEntry1 }] }
+```
+
+```yaml case
+name: a change to xs, whole by an action or an entry through a list made from it, or a drag of a point written from its entries, changes the displacement and keeps the tail, and an action giving it one coordinate is an error
+principle: [INTERACTION-1.2, INTERACTION-1.6]
+doenetML: |
+    <graph><vector name="v" displacement="(1,2)"/><vector name="w" head="(5,7)" tail="(1,2)"/><point name="P" x="$w.xs[1]" y="$w.xs[2]"/></graph>
+    <updateValue name="u" target="$v.xs" newValue="(3,4)"/><updateValue name="u2" target="$v.xs" newValue="3"/><setup><list name="l" extend="$v.xs"/></setup><mathInput name="mi" bindValueTo="$l[2]"/>
+    <p name="p">$v.xs|$v.displacement|$w.xs|$w.tail|$w.head</p>
+expect: { showsOf: [{ name: p, shows: "1, 2|(1, 2)|4, 5|(1, 2)|(5, 7)" }], diagnostics: [{ level: error, marks: '<updateValue name="u2" target="$v.xs" newValue="3"/>' }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "3, 4|(3, 4)|4, 5|(1, 2)|(5, 7)" }] } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "3, 4|(3, 4)|4, 5|(1, 2)|(5, 7)" }] } }
+    - { do: typeMath, name: mi, value: "9", expect: { showsOf: [{ name: p, shows: "3, 9|(3, 9)|4, 5|(1, 2)|(5, 7)" }] } }
+    - { do: drag, name: P, to: [6, 1], expect: { showsOf: [{ name: p, shows: "3, 9|(3, 9)|6, 1|(1, 2)|(7, 3)" }] } }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        fails:
+            - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+    cells:
+        ref: "#4120"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused"
+        fails:
+            - 'no error at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"u2\" target=\"$v.xs\" newValue=\"3\"/>"'
 ```
 
 ## Its value

@@ -1625,7 +1625,9 @@ dimension beside points of another.
 **Related.** LISTS-1.3, LISTS-2.5.
 
 **Status.** Known violations: #2569 (`<collect fixed|disabled|hide>` passes them to what it
-collects in one build; a name after a collect differs between the builds).
+collects in one build; a name after a collect differs between the builds), #5357 (the cells core:
+`$p.vertices` names nothing where a polygon's vertices are a repeat of points or a list of points of
+three coordinates).
 
 **Cases.**
 
@@ -1769,6 +1771,56 @@ expect:
     shows: "«a», «b», «c»|«b» «d», «e», «f»|«e» «g», «h», «i»|«h» «j», «k», «l»|«k» «m», «n», «o»|«n» «p», «q», «r»|«q»"
 ```
 
+```yaml case
+name: a polygon and a polyline whose vertices are one list of points move its entries, dragged whole or by a vertex, and their vertices may be a list and a point beside it, a list of points of three coordinates, or an empty one
+principle: INTERACTION-1.2
+doenetML: |
+    <graph><list name="l" type="point">(1,2) (3,4) (5,1)</list><polygon name="pg" vertices="$l"/><polyline name="pl" vertices="$l"/></graph>
+    <setup><list name="l3" type="point">(1,2,3) (3,4,5)</list><polyline name="t" vertices="$l3"/><point name="A">(7,7)</point><polyline name="o" vertices="$l $A"/><list name="l0" type="point"/><polyline name="z" vertices="$l0"/></setup>
+    <p name="p">$l|$pl.vertices</p><p name="q">$t.vertices|$o.vertices|[$z.vertices]|$z.numVertices</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2), (3, 4), (5, 1)|(1, 2), (3, 4), (5, 1)" }, { name: q, shows: "(1, 2, 3), (3, 4, 5)|(1, 2), (3, 4), (5, 1), (7, 7)|[]|0" }] }
+steps:
+    - { do: drag, name: pg, to: [[2, 3], [4, 5], [6, 2]], expect: { showsOf: [{ name: p, shows: "(2, 3), (4, 5), (6, 2)|(2, 3), (4, 5), (6, 2)" }] } }
+    - { do: drag, name: pl, part: 2, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(2, 3), (7, 8), (6, 2)|(2, 3), (7, 8), (6, 2)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5357"
+        reason: "$t.vertices, of points of three coordinates from a list, names nothing"
+        fails:
+            - "after the load: q shows"
+            - 'unexpected error doenet-w0200 at "$t.vertices"'
+```
+
+```yaml case
+name: a polyline whose vertices are a repeat of points follows it as it grows and shrinks, and one whose vertices are a collect moves the points collected
+principle: INTERACTION-1.2
+doenetML: |
+    <mathInput name="mi" prefill="3"/><graph name="g"><point name="A">(1,2)</point><point name="B">(3,4)</point></graph>
+    <graph><repeatForSequence name="r" from="1" to="$mi" valueName="v"><point>($v, $v^2)</point></repeatForSequence><polyline name="pl" vertices="$r"/><collect name="c" componentType="point" from="$g"/><polyline name="pc" vertices="$c"/></graph>
+    <p name="p">$pl.vertices|$pc.vertices|$A $B</p>
+expect: { showsOf: [{ name: p, shows: "(1, 1), (2, 4), (3, 9)|(1, 2), (3, 4)|(1, 2) (3, 4)" }], diagnostics: [{ level: info, marks: 'to="$mi"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "4", expect: { showsOf: [{ name: p, shows: "(1, 1), (2, 4), (3, 9), (4, 16)|(1, 2), (3, 4)|(1, 2) (3, 4)" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "(1, 1)|(1, 2), (3, 4)|(1, 2) (3, 4)" }] } }
+    - { do: drag, name: pc, to: [[5, 6], [7, 8]], expect: { showsOf: [{ name: p, shows: "(1, 1)|(5, 6), (7, 8)|(5, 6) (7, 8)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
+    cells:
+        ref: "#5357, #5180"
+        reason: "$pl.vertices names nothing; no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "to=\"$mi\""'
+            - 'unexpected error doenet-w0200 at "$pl.vertices"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (drag): p shows"
+```
+
 ### LISTS-1.3: one thing or many things
 
 **Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to
@@ -1833,7 +1885,7 @@ with no error box), #4191 (an `<indexOf>` or `<searchSorted>` of one target is a
 JavaScript core), #3984 (one of a list target is one number on the cells core), #3241 (`.x` of a
 scalar, on the JavaScript core, or of a matrix is the whole value, or a matrix's first row, with no
 error; `.z` past the last coordinate is a silent blank; a matrix's row is a 1×n matrix in
-JavaScript, not a vector, and a `<matrix>` of `<row>`s fails to load on cells), #5155 (the cells
+JavaScript, not a vector), #5155 (the cells
 core: `.x` of a transposed vector is the whole vector).
 
 **Cases.**
@@ -2104,6 +2156,19 @@ expectedFailures:
         reason: "x is the whole vector, and y a blank"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: a point made from the vertices of a polygon with none is an error at load, as from those of one with several
+principle: DIAGNOSTICS-1.1
+doenetML: |
+    <setup><polygon name="poly"/><triangle name="t" vertices="(0,0) (1,0) (0,1)"/></setup>
+    <p name="p"><point extend="$t.vertices"/>|<point extend="$poly.vertices"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '<point extend="$t.vertices"/>', quotes: [$t.vertices, <point>] }
+        - { level: error, marks: '<point extend="$poly.vertices"/>', quotes: [$poly.vertices, <point>] }
 ```
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
@@ -3525,7 +3590,8 @@ reference in error, and at a cycle), #5009 (a component in error, or that holds 
 among what a group holds), #5234 (both cores: a warning, or nothing, where the diagnostic is an
 error at the attribute), #5276 (the cells core: a property of a module holding one component is an
 error; the JavaScript core: one of a module holding several isn't), #5286 (both cores: an index
-after a module holding one component is a warning, or an error).
+after a module holding one component is a warning, or an error), #5355 (the cells core: a group
+holding a list by reference is refused as a function's argument).
 
 **Cases.**
 
@@ -5353,6 +5419,22 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0193 at "<number extend=\"$g.x\"/>"'
 ```
 
+```yaml case
+name: a group of one list, written there, by reference or in a group, gives a function the list's items
+principle: LISTS-1.7
+doenetML: |
+    <setup><function name="f" variables="x y">10x+y</function><list type="math" name="ml">1 2</list><group name="g"><list type="math">1 2</list></group><group name="gr">$ml</group><group name="gn"><group><list type="math">1 2</list></group></group></setup>
+    <p name="p">$$f($g)|$$f($gr)|$$f($gn)</p>
+expect: { showsOf: [{ name: p, shows: "12|12|12" }] }
+expectedFailures:
+    cells:
+        ref: "#5355"
+        reason: "a group holding a reference to a list is refused"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-unsupported at "$$f($gr)"'
+```
+
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
 **Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and of every tag that computes
@@ -7005,7 +7087,12 @@ value, with no warning), #4655 (the cells core gives a function a function or an
 value, with no warning), #4581 (the cells core refuses a function given an atom, an ion or a list of
 functions), #3312 (the JavaScript core: no commas between the items of a list of labels, groups or
 `<m>`s), #2857 (the JavaScript core: the error box of an input's `list` written with a reference
-takes the input's place).
+takes the input's place), #2851 (the JavaScript core: `$$f()` of a function of one input is given a
+blank, and a circle's center given as one argument is an info where the center comes from an input),
+#5353 (the cells core: too few arguments in a point's coordinate or a function's formula refuses the
+point or the function), #5354 (the cells core: no warning where the function's `variables` is a
+reference), #5382 (both cores: a point whose `coords` is a list is a blank), #5383 (the cells core refuses
+a `numInputs` that a reader can change).
 
 **Cases.**
 
@@ -7798,6 +7885,147 @@ expect:
         - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
         - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
         - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
+```
+
+```yaml case
+name: a list as the content of a point or a vector, and a group of a list or of a repeat in a math, are a blank with a warning; a group of one math is that math
+principle: [LISTS-1.3, LISTS-2.4]
+doenetML: |
+    <setup><list name="l" type="math">1 2</list><group name="g"><list type="math">1 2</list></group><group name="h"><repeat for="1 2" valueName="v">$v</repeat></group><group name="k"><math>5</math></group><point name="P">$l</point><vector name="V">$l</vector></setup>
+    <p>$P|$V|<math>$g</math>|<math>$h</math>|<math>$k+1</math></p>
+expect: { shows: "＿|＿|＿|＿|5 + 1", diagnostics: [{ level: warning, marks: $l }, { level: warning, marks: $l }, { level: warning, marks: $g }, { level: warning, marks: $h }] }
+```
+
+```yaml case
+name: a point, a vector, a math holding a tuple, a point's coords and a circle's center are each one argument, too few for a function of two, a warning wherever they are dragged
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.2]
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><math name="m">(2,3)</math></setup><mathInput name="mc" prefill="(1,2)"/>
+    <graph><point name="P">(2,3)</point><vector name="v">(1,2)</vector><circle name="c" center="(1,2)"/><circle name="d" center="$mc"/></graph>
+    <p name="p">$$f($P)|$$f($v)|$$f($m)|$$f($P.coords)|$$f($c.center)|$$f($d.center)|$$f($P.x)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿|＿|＿" }]
+    diagnostics:
+        - { level: info, marks: 'center="$mc"' }
+        - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
+        - { level: warning, marks: "$$f($v)", code: doenet-w0249 }
+        - { level: warning, marks: "$$f($m)", code: doenet-w0249 }
+        - { level: warning, marks: "$$f($P.coords)", code: doenet-w0249 }
+        - { level: warning, marks: "$$f($c.center)", code: doenet-w0249 }
+        - { level: warning, marks: "$$f($d.center)", code: doenet-w0249 }
+        - { level: warning, marks: "$$f($P.x)", code: doenet-w0249 }
+expectedFailures:
+    js:
+        ref: "#2851, #3949"
+        reason: "an info where the circle's center comes from an input, though it always has two coordinates; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "center=\"$mc\""'
+            - 'no warning at "$$f($d.center)"'
+            - 'unexpected info doenet-w0249 at "$$f($d.center)"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "center=\"$mc\""'
+```
+
+```yaml case
+name: an evaluation with too few arguments in a point's coordinate or in another function's formula is a blank there, with a warning at it
+principle: DIAGNOSTICS-2.5
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="g" variables="x y">$$f((x, y))</function></setup>
+    <graph name="gr"><point name="Q">($$f(1), 2)</point></graph>
+    <p name="p">$$g(1,2)</p><p name="q">$Q</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "(＿, 2)" }]
+    diagnostics:
+        - { level: warning, marks: "$$f((x, y))", code: doenet-w0249 }
+        - { level: warning, marks: "$$f(1)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#5353"
+        reason: "the point and the function are refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'no warning at "$$f((x, y))"'
+            - 'no warning at "$$f(1)"'
+            - 'unexpected error cells-unsupported at "<function name=\"g\" variables=\"x y\">$$f((x, y))</function>"'
+            - 'unexpected error cells-unsupported at "<point name=\"Q\">($$f(1), 2)</point>"'
+```
+
+```yaml case
+name: a function whose variable is a reference takes one argument, so two are a warning, or an info where an input gives the variable
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-2.2]
+doenetML: |
+    <setup><text name="v">x</text><function name="f" variables="$v">2x</function><function name="g" variables="$vi">2x</function></setup>
+    <mathInput name="vi" prefill="x"/>
+    <p name="p">$$f(3)|$$g(3)|$$f(2, 3)|$$g(2, 3)</p>
+expect:
+    showsOf: [{ name: p, shows: "6|6|＿|＿" }]
+    diagnostics:
+        - { level: info, marks: 'variables="$vi"' }
+        - { level: warning, marks: "$$f(2, 3)", code: doenet-w0249 }
+        - { level: info, marks: "$$g(2, 3)", code: doenet-w0249 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variables=\"$vi\""'
+    cells:
+        ref: "#5354"
+        reason: "no diagnostic for the count"
+        fails:
+            - 'no warning at "$$f(2, 3)"'
+            - 'no info at "$$g(2, 3)"'
+```
+
+```yaml case
+name: a point whose coords is a list is made as if coords weren't written, with a warning at the reference
+principle: LISTS-1.3
+doenetML: |
+    <setup><list name="l" type="math">1 2</list><point name="P" coords="$l"/><point name="Q"/></setup><p name="p">$P|$Q</p>
+expect: { showsOf: [{ name: p, shows: "(0, 0)|(0, 0)" }], diagnostics: [{ level: warning, marks: $l }] }
+expectedFailures:
+    js:
+        ref: "#5382"
+        reason: "the point is a blank"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5382"
+        reason: "the point is a blank"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a count of arguments is an info where an input gives the function's numInputs
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="n" prefill="2"/><setup><function name="f" numInputs="$n">x+y</function></setup><p name="p">$$f(1,2)|$$f(1)</p>
+expect: { showsOf: [{ name: p, shows: "3|＿" }], diagnostics: [{ level: info, marks: 'numInputs="$n"' }, { level: info, marks: "$$f(1,2)" }, { level: info, marks: "$$f(1)" }] }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "＿|y + 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'no info at "$$f(1,2)"'
+            - 'no info at "$$f(1)"'
+    cells:
+        ref: "#5383, #5180"
+        reason: "the function is refused; no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "numInputs=\"$n\""'
+            - 'no info at "$$f(1,2)"'
+            - 'no info at "$$f(1)"'
+            - 'unexpected error cells-banned at "<function name=\"f\" numInputs=\"$n\">x+y</function>"'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
@@ -11203,6 +11431,12 @@ expectedFailures:
             - 'no info at "$l"'
             - 'no info at "$c"'
             - 'no info at "length=\"$n\""'
+```
+
+```yaml case
+name: an empty sort or shuffle in braces in a math adds no entry
+doenetML: <p>[<math>{<sort/>, 7}</math>|<math>(<shuffle/>, 7, 8)</math>]</p>
+expect: { shows: "[\\{ 7 \\}|(7, 8)]" }
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
