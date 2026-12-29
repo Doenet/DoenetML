@@ -365,11 +365,14 @@ jobs:
             - name: Checkout sources
               uses: actions/checkout@v6
 
+            # Pinned to the version `main` pins in its rust-toolchain.toml. A new
+            # stable release can add lints that fail code nobody changed, as
+            # 1.101 did.
             - name: Install toolchain
               run: |
                   rustup set profile minimal
-                  rustup toolchain install stable --component rustfmt --component clippy
-                  rustup default stable
+                  rustup toolchain install 1.97.1 --component rustfmt --component clippy
+                  rustup default 1.97.1
 
             - name: Cargo fmt
               working-directory: ./packages/doenetml-worker-rust
