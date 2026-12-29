@@ -8,13 +8,5 @@
             "no warning at \"width=\\\"$s\\\"\"",
             "no info at \"width=\\\"$w px\\\"\""
         ]
-    },
-    "concepts/essentialConcepts.mdx#ee51b5b618": {
-        "ref": "#5234",
-        "reason": "a percentage past 100% is a warning, not an error",
-        "fails": [
-            "no error at \"width=\\\"150%\\\"\"",
-            "unexpected warning doenet-w0220 at \"width=\\\"150%\\\"\""
-        ]
     }
 }
