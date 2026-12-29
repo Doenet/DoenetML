@@ -2562,8 +2562,20 @@ impl<'a> SourceReader<'a> {
                     // Past what a collect's group always holds (#3798).
                     ([Step::Elem(x), Step::Item(Collection::Gathered, ip)], true) => (|| {
                         let at = ip.constant_value()?;
-                        let (fixed, length) = self.list_counted_by_input(rt, *x)?;
-                        (at > fixed as i64).then_some(length)
+                        if let Some((fixed, length)) = self.list_counted_by_input(rt, *x) {
+                            return (at > fixed as i64).then_some(length);
+                        }
+                        // A collect from a repeat a reader counts: as few
+                        // as none (#3798).
+                        let el = self.elem(rt, *x);
+                        if el.node == NodeId::NONE
+                            || el.extend.is_some()
+                            || self.dast.str(el.node) != "collect"
+                        {
+                            return None;
+                        }
+                        let (st, r) = self.attr_named(rt, *x, "from")?;
+                        self.length_from_input(st, r, REPEAT_COUNT_ATTRS)
                     })(
                     ),
                     _ => None,

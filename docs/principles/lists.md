@@ -849,11 +849,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n\""'
             - 'no info at "<mathInput name=\"e\" extend=\"$col[1]\"/>"'
-    cells:
-        ref: "#3798, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<mathInput name=\"e\" extend=\"$col[1]\"/>"'
 ```
 
 ```yaml case

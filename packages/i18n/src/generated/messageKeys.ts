@@ -967,6 +967,7 @@ export type MessageKey =
     | "coordinate-third-dropped"
     | "coordinate-third-zero"
     | "legend-label-not-drawn"
+    | "legend-label-may-not-be-drawn"
     | "cascade-message-not-shown"
     | "not-supported-yet"
     | "not-allowed-here"
@@ -2025,6 +2026,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "coordinate-third-dropped",
     "coordinate-third-zero",
     "legend-label-not-drawn",
+    "legend-label-may-not-be-drawn",
     "cascade-message-not-shown",
     "not-supported-yet",
     "not-allowed-here",

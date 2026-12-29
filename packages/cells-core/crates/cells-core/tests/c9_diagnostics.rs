@@ -126,3 +126,39 @@ fn a_target_that_does_not_parse_is_an_error_at_it() {
     assert_eq!(common::text(&doc, "s"), "0");
     assert_eq!(common::text(&doc, "b"), "0");
 }
+
+/// A legend's labels past the objects surely drawn, where a repeat a
+/// reader counts draws others, are an info at load (DIAGNOSTICS-2.2,
+/// #3798); with a fixed count, none.
+#[test]
+fn a_legend_label_a_reader_may_leave_unpaired_is_an_info() {
+    let count = |src: &str| {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-legend-label-may-be-unpaired")
+            .count()
+    };
+    let graph = |length: &str| {
+        format!(
+            r#"<mathInput name="n" prefill="1"/><graph><line through="(0,0) (1,1)"/><repeatForSequence length="{length}" valueName="v"><line through="(0,$v) (1,$v)" styleNumber="2"/></repeatForSequence><legend><label>a</label><label>b</label></legend></graph>"#
+        )
+    };
+    assert_eq!(count(&graph("$n")), 1);
+    assert_eq!(count(&graph("1")), 0);
+}
+
+/// An index into a collect from a repeat a reader counts may name nothing:
+/// an info at load (DIAGNOSTICS-2.9, #3798).
+#[test]
+fn an_index_into_a_collect_of_a_repeat_a_reader_counts_is_an_info() {
+    let doc = load(r#"<mathInput name="n" prefill="1"/><p><repeatForSequence length="$n" name="r"><mathInput name="mi"/></repeatForSequence></p><p><collect name="col" componentType="mathInput" from="$r"/></p><p><mathInput name="e" extend="$col[1]"/></p>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "doenet-i0054" && d.message.contains("$col[1]")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

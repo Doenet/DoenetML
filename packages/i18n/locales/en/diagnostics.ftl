@@ -4367,6 +4367,12 @@ legend-label-not-drawn =
        *[noStyleLeft] This `<label>` isn't drawn: the other labels of the legend have taken every style in the graph.
     }
 
+# A `<label>` in a `<legend>` whose graph draws objects a repeat makes as
+# many of as a reader enters: while there are too few for it, the label isn't
+# drawn. An info at load (DIAGNOSTICS-2.2).
+legend-label-may-not-be-drawn =
+    How many objects this `<label>`'s graph draws is what a reader enters: while there are too few, this `<label>` isn't drawn.
+
 cascade-message-not-shown =
     { $place ->
         [beforeFirstStep] A `<cascadeMessage>` before the first step of a `<cascade>` is never shown, because no gap comes before that step.

@@ -302,12 +302,6 @@ expectedFailures:
             - 'no info at "<label>b</label>"'
             - 'no info at "length=\"$n\""'
             - 'no info at "<label>a</label>"'
-    cells:
-        ref: "#4081, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<label>b</label>"'
-            - 'no info at "<label>a</label>"'
 ```
 
 ```yaml case
@@ -375,14 +369,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-            - 'no info at "<label>hi</label>"'
-            - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
-            - 'no info at "<label>only this</label>"'
-            - 'no info at "<label><m>x^2</m></label>"'
-    cells:
-        ref: "#3798, #4081"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "<label>hi</label>"'
             - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
             - 'no info at "<label>only this</label>"'
