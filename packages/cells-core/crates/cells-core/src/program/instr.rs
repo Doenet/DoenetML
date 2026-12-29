@@ -456,7 +456,9 @@ pub enum SymKind {
     /// with `remembers`, input 1 is the largest grid the value has had
     /// (a bound matrix input's, ADR 0094): an entry the resize adds is
     /// its entry there, and the inverse writes it too, the value merged
-    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)).
+    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)),
+    /// and input 2 is what an entry it adds holds where the grid has none
+    /// (its `defaultEntry`, or missing; #5249).
     MatrixSize {
         /// Columns rather than rows.
         cols: bool,
@@ -2465,7 +2467,7 @@ impl OpSpec {
             }
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
-            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
+            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + 2 * *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextListEquals { typed, n, .. }) => {

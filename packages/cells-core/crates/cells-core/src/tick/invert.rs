@@ -78,6 +78,11 @@ pub struct Inversion {
     /// keeps such a write only where the cell is a lowered math's value;
     /// a `<number>` takes no math.
     pub symbolic_leaves: Vec<CellIdx>,
+    /// A matrix input's grid asked for a matrix of another size, as (the
+    /// grid's cell, the matrix): the inversion writes the size alone, and
+    /// the document asks the grid for the matrix again after the rebuild
+    /// the size makes, when its boxes are there (#5249).
+    pub regrids: Vec<(CellIdx, f64)>,
 }
 
 /// Whether two values written to one essential cell are the same: equal
@@ -1736,39 +1741,51 @@ impl RequestEngine<'_> {
                     }
                 }
                 // A matrix input's grid (#4549): a desired matrix of its
-                // size writes each box whose entry changes; one of
-                // another size is refused.
+                // size writes each box whose entry changes. One of another
+                // size (a tuple a column) writes the size alone, and the
+                // document writes the matrix again once the rebuild has made
+                // the boxes (#5249, `Inversion::regrids`).
                 Op::Sym(n_in, _, s, start)
                     if self.program.syms[s.index()].kind == SymKind::Grid =>
                 {
                     let inputs = self.program.operands_at(start, n_in as usize);
-                    let [rows, cols, boxes @ ..] = inputs else {
+                    let [rows_cell, cols_cell, boxes @ ..] = inputs else {
                         unreachable!("a grid reads its size first")
                     };
-                    let [rows, cols] = [rows, cols].map(|c| self.cells[c.index()] as u32);
+                    let [rows, cols] = [rows_cell, cols_cell].map(|c| self.cells[c.index()] as u32);
                     let d = desired[0].expect("the first output is asked: checked above");
                     let want = (!d.is_nan())
                         .then(|| {
                             let h = Handle::from_value(d);
-                            self.sym.engine.matrix_entries(h, rows, cols)
+                            self.sym.engine.grid_entries(h, rows, cols)
                         })
                         .flatten();
-                    match want {
-                        Some(want) if want.len() == boxes.len() => {
-                            for (&w, &c) in want.iter().zip(boxes) {
-                                let now = self.cells[c.index()];
-                                let same = if now.is_nan() {
-                                    self.sym.engine.is_blank(w)
-                                } else {
-                                    self.sym.engine.equals_syntax(Handle::from_value(now), w)
-                                };
-                                if !same {
-                                    produced.write(c, w.to_value());
+                    let resized = (want.is_none() && !d.is_nan())
+                        .then(|| self.sym.engine.matrix_size(Handle::from_value(d)))
+                        .filter(|&size| size != (rows, cols));
+                    if let Some((r, c)) = resized {
+                        produced.write(*rows_cell, f64::from(r));
+                        produced.write(*cols_cell, f64::from(c));
+                        self.inversion.regrids.push((ins.out, d));
+                        true
+                    } else {
+                        match want {
+                            Some(want) if want.len() == boxes.len() => {
+                                for (&w, &c) in want.iter().zip(boxes) {
+                                    let now = self.cells[c.index()];
+                                    let same = if now.is_nan() {
+                                        self.sym.engine.is_blank(w)
+                                    } else {
+                                        self.sym.engine.equals_syntax(Handle::from_value(now), w)
+                                    };
+                                    if !same {
+                                        produced.write(c, w.to_value());
+                                    }
                                 }
+                                true
                             }
-                            true
+                            _ => false,
                         }
-                        _ => false,
                     }
                 }
                 // A number read as math (a sort's number operand among
@@ -2633,12 +2650,19 @@ impl RequestEngine<'_> {
                         unreachable!("matched above")
                     };
                     let d = desired[0].expect("the first output is asked: checked above");
-                    let inputs = self.program.operands_at(start, 1 + usize::from(remembers));
+                    let inputs = self
+                        .program
+                        .operands_at(start, 1 + 2 * usize::from(remembers));
                     let cur = self.cells[inputs[0].index()];
                     // The largest grid it has had (ADR 0094), when it keeps one.
                     let memory = remembers
                         .then(|| self.cells[inputs[1].index()])
                         .filter(|m| !m.is_nan())
+                        .map(Handle::from_value);
+                    // What an entry the resize adds holds, when it keeps a grid (#5249).
+                    let default = remembers
+                        .then(|| self.cells[inputs[2].index()])
+                        .filter(|d| !d.is_nan())
                         .map(Handle::from_value);
                     let engine = &mut *self.sym.engine;
                     let h = if cur.is_nan() {
@@ -2651,7 +2675,7 @@ impl RequestEngine<'_> {
                         let (r, c) = if cols { (r, d as u32) } else { (d as u32, c) };
                         if remembers {
                             let merged = engine.remember_grid(memory, h);
-                            let resized = engine.resize_matrix_from(h, r, c, Some(merged));
+                            let resized = engine.resize_matrix_from(h, r, c, Some(merged), default);
                             produced.write(inputs[0], resized.to_value());
                             produced.write(inputs[1], merged.to_value());
                         } else {

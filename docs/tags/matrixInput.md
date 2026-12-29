@@ -681,12 +681,6 @@ expect: { showsOf: [{ name: p, shows: "(a,b)" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(a,b,0)" }] } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p2, shows: "(a,b,＿)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5249"
-        reason: "the new entry is a blank"
-        fails:
-            - "after step 1 (click): p shows"
 ```
 
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
@@ -1077,13 +1071,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "\\begin{bmatrix} 5 & 6 & 7 \\end{bmatrix}|1|3" }
-expectedFailures:
-    cells:
-        ref: "#4939"
-        reason: "an updateValue of a matrix input changes nothing"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (reload): p shows"
 ```
 
 ```yaml case
@@ -1139,11 +1126,6 @@ expectedFailures:
         reason: "the update changes nothing"
         fails:
             - "after step 1 (click): p shows"
-    cells:
-        ref: "#5249"
-        reason: "the update changes nothing"
-        fails:
-            - "after step 1 (click): p shows"
 ```
 
 ```yaml case
@@ -1153,12 +1135,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "2 1" }] }
 steps:
     - { do: typeMath, name: mi, value: '\begin{bmatrix}3 & 4 & 5\end{bmatrix}', expect: { showsOf: [{ name: p, shows: "1 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5249"
-        reason: "the entry changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

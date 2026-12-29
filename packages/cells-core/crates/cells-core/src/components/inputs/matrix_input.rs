@@ -116,9 +116,9 @@ pub(crate) mod bound {
         /// read as a matrix (a tuple or vector a column, a transposed one
         /// a row), and each box its entry there. A request on the size
         /// writes `bound` resized, and typing into a box writes `bound`
-        /// with that entry replaced. `numRows`, `numColumns`, `prefill`
-        /// and `defaultEntry` are read and ignored, as in the current
-        /// core.
+        /// with that entry replaced; an entry a resize adds is
+        /// `defaultEntry` (#5249). `numRows`, `numColumns` and `prefill`
+        /// are read and ignored, as in the current core.
         tags: ["matrixInput"],
         flags: [copyable, internal, worked, derived_items],
         reads_as: Math,
@@ -181,13 +181,15 @@ pub(crate) mod bound {
             numRows: Written,
             numColumns: Written,
             prefill: Written,
-            defaultEntry: Written,
-            format: Written,
+            // As the matrix input's, read for what an entry a resize adds
+            // holds (#5249).
+            defaultEntry: Content,
+            format: Text,
             // As the matrix input's (`Document::parse_math_latex_for`).
             unionFromU: Written,
-            splitSymbols: Written,
-            functionSymbols: Written,
-            parseScientificNotation: Written,
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
         }
         actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
         params { VALUE_CHANGED, MEMORY, FOCUSED }
@@ -210,13 +212,23 @@ pub(crate) mod bound {
         // a resize fills the entries it adds from, as the current core's
         // boxes keep what was typed into them.
         let memory = wiring.hidden_wire(Wire::given_math(GivenId::Param(param::MEMORY), None));
+        // What an entry a resize adds holds where that grid has none (#5249).
+        let opts = super::super::boxes_reading(
+            attrs.format.as_deref(),
+            attrs.splitSymbols,
+            attrs.functionSymbols.as_deref(),
+            attrs.parseScientificNotation,
+        );
+        let default_entry =
+            super::given_math(ctx, attrs.defaultEntry.as_ref(), &opts, "defaultEntry")?;
+        let default_entry = wiring.hidden(Source::Leaf(Leaf::given_math(default_entry)));
         let size = |cols| {
             Wire::computed(
                 OpSpec::Sym(SymKind::MatrixSize {
                     cols,
                     remembers: true,
                 }),
-                vec![at.bound, memory],
+                vec![at.bound, memory, default_entry],
             )
         };
         let min_width =
@@ -379,7 +391,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     cols,
                     remembers: true,
                 }),
-                vec![Arg::Own(at.prefill), Arg::Const(crate::program::MISSING)],
+                vec![
+                    Arg::Own(at.prefill),
+                    Arg::Const(crate::program::MISSING),
+                    Arg::Const(crate::program::MISSING),
+                ],
             ));
             let held = wiring.hidden_wire(raw);
             Source::vector(VecOp::Follow, vec![entered, of_prefill, held]).into()

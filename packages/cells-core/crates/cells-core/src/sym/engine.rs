@@ -1460,27 +1460,31 @@ impl Engine {
     /// for, a transposed one while one row is; anything else becomes a
     /// matrix, as the current core's matrix input resizes a bound value.
     pub fn resize_matrix(&mut self, h: Handle, rows: u32, cols: u32) -> Handle {
-        self.resize_matrix_from(h, rows, cols, None)
+        self.resize_matrix_from(h, rows, cols, None, None)
     }
 
     /// `h` made `rows` by `cols` as [`Engine::resize_matrix`] makes it, an
     /// entry the resize adds taken from `memory` at its row and column
-    /// where it has one (a bound matrix input's largest grid, ADR 0094),
-    /// else blank.
+    /// where it has one that isn't blank (a bound matrix input's largest
+    /// grid, ADR 0094), else `default` (its `defaultEntry`, #5249), else
+    /// blank.
     pub fn resize_matrix_from(
         &mut self,
         h: Handle,
         rows: u32,
         cols: u32,
         memory: Option<Handle>,
+        default: Option<Handle>,
     ) -> Handle {
         let e = self.exprs[h.index()].clone();
         let memory = memory.map(|m| self.exprs[m.index()].clone());
+        let default = default.map_or(Expr::Blank, |d| self.exprs[d.index()].clone());
         let fill = |r: u32, c: u32| {
             memory
                 .as_ref()
                 .and_then(|m| grid_entry(m, r, c))
-                .unwrap_or(Expr::Blank)
+                .filter(|e| !matches!(e, Expr::Blank))
+                .unwrap_or_else(|| default.clone())
         };
         let resized = |xs: Vec<Expr>, n: u32, at: &dyn Fn(u32) -> Expr| -> Vec<Expr> {
             let mut xs = xs;
@@ -1871,6 +1875,22 @@ impl Engine {
         }
         let xs = m.entries().to_vec();
         Some(xs.into_iter().map(|e| self.push(e)).collect())
+    }
+
+    /// The entries of `h`, by row, when it is a `rows` by `cols` matrix, or
+    /// a tuple or vector read as a column, or one transposed as a row, as a
+    /// matrix input reads a value written whole to it (#5249).
+    pub fn grid_entries(&mut self, h: Handle, rows: u32, cols: u32) -> Option<Vec<Handle>> {
+        let e = &self.exprs[h.index()];
+        if matches!(grid_of(e), Grid::One(_)) || self.matrix_size(h) != (rows, cols) {
+            return None;
+        }
+        let e = e.clone();
+        let xs: Option<Vec<Expr>> = (0..rows)
+            .flat_map(|r| (0..cols).map(move |c| (r, c)))
+            .map(|(r, c)| grid_entry(&e, r, c))
+            .collect();
+        Some(xs?.into_iter().map(|e| self.push(e)).collect())
     }
 
     /// The `rows` by `cols` matrix whose entries, by row, are the
