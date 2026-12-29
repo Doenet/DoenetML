@@ -1999,7 +1999,8 @@ An extremum is a number in the function's domain where its value is greater, or 
 numbers near it, so a stretch where it is constant has none, and neither has a pole. At an end the
 domain includes there is one only where the function would have it if it went on past the end:
 `cos(x)` on `[-π,2π]` has a maximum at `2π`, and `x^2` on `[1,3]` has no extremum. With no domain
-written, a formula's extrema are looked for from `-100` to `100`, each times its `xScale`.
+written, a formula's extrema are looked for from `-100` to `100`, each times its `xScale`; those of a
+function through points are found wherever they are.
 
 They are shown with the function's display settings (INHERITANCE-1.8), and a point or a list made from
 one keeps them. It has the usual style, not the function's: a property's value has none
@@ -2155,6 +2156,21 @@ doenetML: |
     <setup><function name="f">cos(pi x/40)</function><function name="g" xScale="0.5">cos(pi x/40)</function></setup>
     <p name="p">$f.maxima|$g.maxima</p>
 expect: { showsOf: [{ name: p, shows: "( -80, 1 ), ( 0, 1 ), ( 80, 1 )|( 0, 1 )" }] }
+```
+
+```yaml case
+principle: function.interpolated
+name: of a function through points far from 0, with no domain
+doenetML: |
+    <setup><function name="f" minima="(-7,7)" maxima="(120,9)"/><function name="g" minima="(500,1)" maxima="(-300,7)"/></setup>
+    <p name="p">$f.minima|$f.maxima|$g.minima|$g.maxima</p>
+expect: { showsOf: [{ name: p, shows: "( -7, 7 )|( 120, 9 )|( 500, 1 )|( -300, 7 )" }] }
+expectedFailures:
+    cells:
+        ref: "#5227"
+        reason: "missed"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2338,8 +2354,6 @@ steps:
   The JavaScript core gives an info at the function meanwhile, the cells core none.
 - **An `xScale` or a `yScale` that isn't positive**: not stated. The JavaScript core computes with it
   (`xScale="0"` gives `NaN`), the cells core as with `1`, neither with a diagnostic.
-- **The extrema of a function through points far from 0, with no domain written**: not stated. Of
-  `minima="(-7,7)" maxima="(120,9)"` the JavaScript core gives both, the cells core neither.
 - **The global extrema of a formula whose domain has no end on one side, or of one with a pole**, but
   for one at an extremum it has: not stated (#5212). Both cores look at a range of numbers only, so
   `$f.globalSupremum` of `x^2` is `(-100, 10000)`, and the global maximum of `1/x` is a large number

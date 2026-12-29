@@ -416,6 +416,9 @@ expectedFailures:
 - **The value at a number no piece holds**, `NaN` or a blank: #5199.
 - **`symbolic` written on a piecewiseFunction**: not stated. On the JavaScript core every evaluation
   is then a blank, which the author docs say; the cells core evaluates it as without it.
+- **What a piecewiseFunction with no piece that holds a number shows**, and one whose pieces of one
+  formula together hold every number: not stated. For the first the JavaScript core shows an empty
+  brace, the cells core a blank; for the second both cores show `x if x ∈ R`.
 - **`$f.formula`**: not stated. The JavaScript core gives a blank; the cells core its cases.
 - **A piece whose domain has a letter for an end, as shown**: not stated. The JavaScript core shows
   its line (`if s < x < t`), the cells core leaves it out. It holds no number on either
