@@ -2133,6 +2133,139 @@ impl SourceReader<'_> {
         Ok(p)
     }
 
+    /// Reference `p` of template `t`, or, where it ends at the pick of a
+    /// select that picks one, not by a reader, among options that each hold
+    /// one component, what that pick shows (CHOICES-1.8, #5015): read
+    /// through the one option, or, where every option holds one reference
+    /// to the same component and nothing else, that reference as read from
+    /// `t`. And so on through the picks and groups that names.
+    pub(in crate::compile) fn through_picks_of_one(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        mut p: RefId,
+    ) -> Result<RefId> {
+        for _ in 0..16 {
+            p = self.through_groups_of_a_ref(ar, t, p)?;
+            let plan = ar.refs[p.index()].clone();
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                break;
+            }
+            let n = plan.steps.len();
+            let [.., Step::Elem(x), Step::Item(Collection::Picks, ref ip)] = plan.steps[..] else {
+                break;
+            };
+            if ip.constant_value() != Some(1) {
+                break;
+            }
+            // The select's template: through the options read so far.
+            let mut st = self.template_up(t, plan.hops);
+            let mut plain = true;
+            for s in &plan.steps[..n - 1] {
+                match s {
+                    Step::Elem(_) | Step::Item(Collection::Picks, _) => {}
+                    Step::InOption(b) => {
+                        st = *b;
+                        plain = false;
+                    }
+                    _ => return Ok(p),
+                }
+            }
+            let Body::Choice(cid) = self.outlined(st).elems[x.index()].body else {
+                break;
+            };
+            let def = self.choice(cid);
+            if def.reactive || def.num_to_select != Some(1) || def.branches.is_empty() {
+                break;
+            }
+            // One option holding one component: that component, read
+            // through the option.
+            // Only a choice there: a plain component is the pick the select
+            // already stands for, its `hide` the select's.
+            if let [b] = def.branches[..]
+                && let Some(y) = self.one_elem(b)
+                && matches!(self.outlined(b).elems[y.index()].body, Body::Choice(_))
+            {
+                let mut q = plan.clone();
+                q.steps.push(Step::InOption(b));
+                q.steps.push(Step::Elem(y));
+                // A select there that picks one: its pick, read on.
+                let inner = match self.outlined(b).elems[y.index()].body {
+                    Body::Choice(c) => {
+                        let d = self.choice(c);
+                        !d.reactive && d.num_to_select == Some(1)
+                    }
+                    _ => false,
+                };
+                if inner {
+                    q.steps
+                        .push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+                }
+                p = ar.push_ref(q);
+                if inner {
+                    continue;
+                }
+                break;
+            }
+            // A reference in an option is read from the option's template,
+            // which a path through options doesn't reach.
+            if !plain {
+                break;
+            }
+            // Each option one reference to the same component.
+            let mut same: Option<RefPlan> = None;
+            let mut all = true;
+            for &b in &def.branches {
+                let read = self.option_ref(ar, b).and_then(|qp| {
+                    (qp.hops >= 1
+                        && qp.prop.is_none()
+                        && qp.entries.is_empty()
+                        && qp.steps.iter().all(|s| match s {
+                            Step::Elem(_) => true,
+                            Step::Item(Collection::Picks, ix) => ix.constant_value().is_some(),
+                            _ => false,
+                        }))
+                    .then_some(qp)
+                });
+                match (read, &same) {
+                    (Some(qp), None) => same = Some(qp),
+                    (Some(qp), Some(s)) if qp.hops == s.hops && qp.steps == s.steps => {}
+                    _ => {
+                        all = false;
+                        break;
+                    }
+                }
+            }
+            let (true, Some(mut q)) = (all, same) else {
+                break;
+            };
+            // Read from the option, one level below the select's template.
+            q.hops = q.hops - 1 + plan.hops;
+            p = ar.push_ref(q);
+        }
+        Ok(p)
+    }
+
+    /// The one reference option `b` holds, nothing else beside it, as
+    /// planned from the option.
+    fn option_ref(&self, ar: &Arenas, b: TemplateId) -> Option<RefPlan> {
+        let mut kids = self.outlined(b).children.iter().filter(|c| match c {
+            Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+            c => !self.never_shown(b, c),
+        });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let child = self.outlined(b).ref_children[id.index()];
+        if child.owner.is_some() {
+            return None;
+        }
+        // Planned apart: the option's own plan reports it.
+        let mut apart = ar.apart();
+        let q = self.plan_ref(&mut apart, b, ROOT_SCOPE, child.node).ok()?;
+        Some(apart.refs[q.index()].clone())
+    }
+
     /// Reference `p`, planned from `t`, naming a repeat bare whose
     /// iterations each hold several components, made to read its
     /// `products` (ADR 0136).

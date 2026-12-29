@@ -6640,17 +6640,6 @@ expect: { showsOf: [{ name: p, shows: "3" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "1" }] } }
-expectedFailures:
-    cells:
-        ref: "#5015"
-        reason: "a math from a pick that holds a conditional is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
-            - 'after step 2 (reload): p shows'
-            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -6674,13 +6663,6 @@ doenetML: |
     <select name="s"><option><select><option><math>5</math></option></select></option></select>
     <p name="p"><math extend="$s"/></p>
 expect: { showsOf: [{ name: p, shows: "5" }] }
-expectedFailures:
-    cells:
-        ref: "#5015"
-        reason: "a math from a pick that holds a select is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -6881,13 +6863,6 @@ doenetML: |
     <setup><select name="s3"><option><math>x</math></option></select><select name="s2"><option>$s3</option><option>$s3</option></select><select name="s1"><option>$s2</option><option>$s2</option></select></setup>
     <p name="p"><math extend="$s1"/></p>
 expect: { showsOf: [{ name: p, shows: "x" }] }
-expectedFailures:
-    cells:
-        ref: "#5015"
-        reason: "a math from a select whose options hold a reference is refused"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$s1\"/>"'
 ```
 
 ```yaml case

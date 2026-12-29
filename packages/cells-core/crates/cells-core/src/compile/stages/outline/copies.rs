@@ -2783,11 +2783,8 @@ impl Outlining<'_> {
         // that names (LISTS-2.4, #3714).
         let own = self.outlined(t).elems[e.index()].component_type;
         if !own.container() && own.choice_prop().is_none() {
-            p = Reader::new(self.dast, &self.settled).through_groups_of_a_ref(
-                &mut self.ar,
-                t,
-                p,
-            )?;
+            // And from a pick of one that shows one component (#5015).
+            p = Reader::new(self.dast, &self.settled).through_picks_of_one(&mut self.ar, t, p)?;
             // One made from a pick whose options' types join is made from
             // what the pick shows, of that type (CHOICES-1.5, #3856).
             let plan = &self.ar.refs[p.index()];
