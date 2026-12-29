@@ -257,7 +257,8 @@ no circle: the circle isn't drawn, and its center, radius and the measures from 
 `through`; when a reader could change it, by any drag, an info there, which stays once they make a
 circle (DIAGNOSTICS-2.9). Three points that make a circle at load are an info only where a reader
 can set their coordinates exactly, as for a line (line.degenerate): only an exact coincidence of
-free drags would put them in a line.
+free drags would put them in a line. Two points a reader can drag, beside a written radius, are an
+info wherever they start: dragging them too far apart takes no exact coincidence.
 
 ```yaml case
 name: three points written in a line make no circle, with a warning
@@ -377,16 +378,45 @@ expectedFailures:
             - 'no info at "through=\"(0,0) (2,0) $D\""'
 ```
 
+```yaml case
+name: two points a reader can drag, near enough for the radius written, are an info at load, and make no circle once they are too far apart
+doenetML: |
+    <graph>
+      <point name="A">(0,0)</point><point name="B">(2,0)</point><circle name="c" radius="2" through="$A $B"/>
+      <point name="F" fixed>(0,0)</point><point name="G" fixed>(2,0)</point><circle name="d" radius="2" through="$F $G" fixed/>
+    </graph>
+expect:
+    renders: { c: { center: [1, -1.7320508] } }
+    diagnostics: [{ level: info, marks: 'through="$A $B"' }]
+steps:
+    - { do: drag, name: B, to: [9, 0], expect: { renders: { c: { center: [null, null] } } } }
+    - { do: drag, name: B, to: [4, 0], expect: { renders: { c: { center: [2, 0], radius: 2 } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load, and one comes once they are too far apart"
+        fails:
+            - "after the load: renders c: center"
+            - 'no info at "through=\"$A $B\""'
+            - 'after step 1 (drag): unexpected info doenet-w0031 at "<circle name=\"c\" radius=\"2\" through=\"$A $B\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - "after the load: renders c: center"
+            - 'no info at "through=\"$A $B\""'
+```
+
 ### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points
 
 **Statement.** An empty `center` or `radius` (`center=""`) is read as not written, with a warning at
 it (DIAGNOSTICS-2.8): the center is the origin, the radius 1, or what the rest written makes. An
 empty `through` (`through=""`) is a list of no points, a value a circle takes, with no diagnostic:
 what it lacks comes from the defaults, as for any list too short to make the circle, so it is the
-circle written with no points, and a `center` and `radius` written beside it are used as written.
-A `center` or `radius` written as a
-reference that is blank for now (an empty input) is blank until it has a value: the circle isn't
-drawn, and once the value is there, it is drawn from it.
+circle written with no points, and a `center` and `radius` written beside it are used as written. A
+`center` or `radius` written as a reference that is blank for now (an empty input) is blank until it
+has a value: the circle isn't drawn, and once the value is there, it is drawn from it. A `radius` a
+reader can clear has an info at it, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: an empty center and an empty radius are as if not written, with a warning
@@ -442,6 +472,8 @@ expect:
         c: { center: [null, null], radius: 2 }
         d: { center: [0, 0], radius: null }
         e: { center: [null, null], radius: 2 }
+    diagnostics:
+        - { level: info, marks: 'radius="$mr"' }
 steps:
     - do: typeMath
       name: mc
@@ -496,6 +528,17 @@ steps:
           renders:
               c: { center: [5, 4], radius: 2 }
               e: { center: [5, 4], radius: 2 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "radius=\"$mr\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radius=\"$mr\""'
 ```
 
 ### circle.point-not-a-point: a point written as a number is an error; one written as a symbol keeps its math
@@ -847,11 +890,13 @@ expectedFailures:
 point moves, and so does the point it is written from; through points move by the same amount, and
 so do the points they are written from; a radius written from an input keeps its value, and still
 sets the radius after the drag. A center or a through point written from a point constrained to a
-grid moves the whole circle by where that point lands (point.drag-constrained). A circle whose center is a symbol can't move,
-so it doesn't (INTERACTION-1.4). `fixed`, `fixLocation` and `draggable="false"` hold it
-(INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3), and a reload restores it where the drag left it
-(SAVING-2.1). The cases of INTERACTION-1.2, INTERACTION-1.4, INHERITANCE-1.1 and INHERITANCE-1.3
-have circles among them.
+grid moves the whole circle by where that point lands (point.drag-constrained). Where the center and
+a through point read one value (`center="($x,0)" through="($x,2)"`), the center is written first,
+and the value follows it (INTERACTION-2.4). A circle whose center is a symbol can't move, so it
+doesn't (INTERACTION-1.4). `fixed`, `fixLocation` and `draggable="false"` hold it (INHERITANCE-1.1,
+INHERITANCE-1.2, INHERITANCE-1.3), and a reload restores it where the drag left it (SAVING-2.1). The
+cases of INTERACTION-1.2, INTERACTION-1.4, INHERITANCE-1.1 and INHERITANCE-1.3 have circles among
+them.
 
 ```yaml case
 name: dragged by its center, and restored after a reload
@@ -932,6 +977,8 @@ doenetML: |
 expect:
     renders:
         c: { center: [0, 0], radius: 2 }
+    diagnostics:
+        - { level: info, marks: 'radius="$r"' }
 steps:
     - do: drag
       name: c
@@ -949,6 +996,17 @@ steps:
       expect:
           renders:
               c: { center: [3, 3], radius: 4 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "radius=\"$r\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radius=\"$r\""'
 ```
 
 ```yaml case
@@ -1235,6 +1293,8 @@ expect:
         - { ref: $ri, value: 2 }
         - { ref: $rn, value: 2 }
         - { ref: $dr, value: 2 }
+    diagnostics:
+        - { level: info, marks: 'radius="$dr"' }
 steps:
     - do: drag
       name: c
@@ -1340,6 +1400,17 @@ steps:
               - { ref: $ri, value: 7 }
               - { ref: $rn, value: 7 }
               - { ref: $dr, value: 7 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "radius=\"$dr\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radius=\"$dr\""'
 ```
 
 ```yaml case
@@ -1364,6 +1435,8 @@ expect:
         - { ref: $ri, value: 3 }
         - { ref: $rn, value: 3 }
         - { ref: $dr, value: 3 }
+    diagnostics:
+        - { level: info, marks: 'radius="$dr"' }
 steps:
     - do: drag
       name: c
@@ -1491,6 +1564,17 @@ steps:
               - { ref: $ri, value: 7 }
               - { ref: $rn, value: 7 }
               - { ref: $dr, value: 7 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "radius=\"$dr\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radius=\"$dr\""'
 ```
 
 ```yaml case
@@ -1750,6 +1834,8 @@ expect:
         - { ref: $ri, value: 13 }
         - { ref: $rn, value: 13 }
         - { ref: $dr, value: 13 }
+    diagnostics:
+        - { level: info, marks: 'radius="$dr"' }
 steps:
     - do: drag
       name: c
@@ -1877,6 +1963,17 @@ steps:
               - { ref: $ri, value: 7 }
               - { ref: $rn, value: 7 }
               - { ref: $dr, value: 7 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "radius=\"$dr\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radius=\"$dr\""'
 ```
 
 ```yaml case
@@ -2783,4 +2880,14 @@ steps:
               c: { center: [1, -4], radius: 1 }
               P: { coords: [-4, 1] }
               C: { coords: [1, -4] }
+```
+
+```yaml case
+name: a circle whose center and through point read one value, dragged by its center, writes the center first
+principle: INTERACTION-2.4
+doenetML: |
+    <number name="x">1</number><graph><circle name="c" center="($x,0)" through="($x,2)"/></graph>
+expect: { renders: { c: { center: [1, 0], radius: 2 } } }
+steps:
+    - { do: drag, name: c, to: [4, 3], expect: { renders: { c: { center: [4, 3], radius: 2 } }, references: [{ ref: $x, value: 4 }] } }
 ```

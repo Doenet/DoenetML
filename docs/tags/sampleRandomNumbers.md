@@ -1363,15 +1363,15 @@ steps:
 
 ### sampleRandomNumbers.select-num-to-select: a `numToSelect` from another selection selects as many values as it picks
 
-**Statement.** A `<selectRandomNumbers>`'s `numToSelect` may be another selection
-(CHOICES-2.1): in each variant it selects as many values as that selection picks there. An index
-past its values is decided by the range the load proves for `numToSelect` (CHOICES-2.5): past
-every count the range allows, it is an error at load, at the reference; within the range but past
-this variant's count, it is a blank, with an info at the reference (DIAGNOSTICS-2.2). A
-`numToSelect` that reads a reference stops the count of unique variants of a selection of a
-discrete `type` (`discreteUniform`, `binomial`, `poisson` or `hypergeometric`), whose values may
-repeat, so that selection has the info that some variants may repeat (CHOICES-2.10); a continuous
-`type` has none.
+**Statement.** A `<selectRandomNumbers>`'s `numToSelect` may be another selection (CHOICES-2.1): in
+each variant it selects as many values as that selection picks there. An index past its values is
+decided by the range the load proves for `numToSelect` (CHOICES-2.5): past every count the range
+allows, it is an error at load, at the reference; within the range but past this variant's count, it
+is a blank, with an info at the reference (DIAGNOSTICS-2.2), in every variant (DIAGNOSTICS-1.1). A
+`numToSelect` that reads a reference stops the count of unique variants of a selection of a discrete
+`type` (`discreteUniform`, `binomial`, `poisson` or `hypergeometric`), whose values may repeat, so
+that selection has the info that some variants may repeat (CHOICES-2.10); a continuous `type` has
+none.
 
 ```yaml case
 name: an index past this variant's count is a blank with an info

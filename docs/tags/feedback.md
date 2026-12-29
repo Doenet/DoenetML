@@ -360,11 +360,24 @@ steps:
 name: a feedback in a list item, in a paragraph that also holds a graph, follows the answer it reads
 doenetML: |
     <text>a</text><p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>
-expect: { shows: "a [graph] x: [answer] ＿", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] }
+expect: { shows: "a [graph] x: [answer] ＿", diagnostics: [{ level: warning, marks: <graph /> }] }
 steps:
-    - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] ＿", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
-    - { do: typeMath, name: mi, value: y, expect: { diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
-    - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] You answered at least twice y", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
+    - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] ＿", diagnostics: [{ level: warning, marks: <graph /> }] } }
+    - { do: typeMath, name: mi, value: y, expect: { diagnostics: [{ level: warning, marks: <graph /> }] } }
+    - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] You answered at least twice y", diagnostics: [{ level: warning, marks: <graph /> }] } }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'no warning at "<graph />"'
+            - 'unexpected warning doenet-w0107 at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput name=\"mi\" />x</answer> <feedback condition=\"$ans.numSubmissions > 1\">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'no warning at "<graph />"'
+            - 'unexpected warning doenet-w0107 at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput name=\"mi\" />x</answer> <feedback condition=\"$ans.numSubmissions > 1\">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>"'
 ```
 
 ### feedback.award-condition: a condition reading an award changes with what the award was awarded
@@ -986,7 +999,8 @@ appears that you made a sign error.") and `twoSignErrors` ("Credit reduced becau
 you made two sign errors."). A code takes the text of the definition nearest around the award or
 choice: one in a section (or its `<setup>`) wins inside that section over one in the document, and
 one in the document over a built-in code; a sibling section doesn't see it. A code that names no
-text gives none, and is a warning at `feedbackCodes`: it does nothing (DIAGNOSTICS-2.1).
+text gives none, and is an error at `feedbackCodes` (DIAGNOSTICS-2.8); the other codes written there
+are read.
 
 ```yaml case
 name: codes defined in the document, in a setup or not, in any case
@@ -1060,7 +1074,7 @@ steps:
 ```
 
 ```yaml case
-name: a code naming no text gives none, and is a warning
+name: a code naming no text gives none, and is an error at feedbackCodes, the other codes read
 doenetML: |
     <setup><feedbackDefinition code="lostPI" text="You lost pi" /></setup>
     <answer name="ans">
@@ -1069,28 +1083,36 @@ doenetML: |
     </answer>
     <div>$aw.feedbacks | $aw.numFeedbacks</div>
 expect:
-    shows: "[answer] | 0"
+    shows: "[answer] ⟦⟧ | 0"
     diagnostics:
-        - { level: warning, marks: 'feedbackCodes="lostpiBAD goodJob"' }
+        - { level: error, marks: 'feedbackCodes="lostpiBAD goodJob"' }
 steps:
     - do: typeMath
       name: mi
       value: x
-      expect: { diagnostics: [{ level: warning, marks: 'feedbackCodes="lostpiBAD goodJob"' }] }
+      expect: { diagnostics: [{ level: error, marks: 'feedbackCodes="lostpiBAD goodJob"' }] }
     - do: submit
       name: ans
       expect:
-          shows: "[answer] Good job! | 1"
+          shows: "[answer] ⟦⟧ Good job! | 1"
           diagnostics:
-              - { level: warning, marks: 'feedbackCodes="lostpiBAD goodJob"' }
+              - { level: error, marks: 'feedbackCodes="lostpiBAD goodJob"' }
 expectedFailures:
     js:
-        ref: "#3769"
-        reason: "a code naming no text gets no warning"
+        ref: "#5234, #3769"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
-            - 'after step 1 (typeMath): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
-            - 'after step 2 (submit): no warning at "feedbackCodes=\"lostpiBAD goodJob\""'
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "feedbackCodes=\"lostpiBAD goodJob\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "feedbackCodes=\"lostpiBAD goodJob\""'
+            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"lostpiBAD goodJob\""'
 ```
 
 ```yaml case
@@ -1099,16 +1121,26 @@ doenetML: |
     <answer name="ans"><mathInput name="mi"/><award name="aw" credit="0.7" feedbackCodes="noSuchCode"><math>x</math></award></answer>
     <feedback extend="$aw.feedback" name="f"/>
     <p>$aw.numFeedbacks $ans.numFeedbacks $ans.creditAchieved</p>
-expect: { shows: "[answer] 0 0 0", diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] }
+expect: { shows: "[answer] ⟦⟧ 0 0 0", diagnostics: [{ level: error, marks: 'feedbackCodes="noSuchCode"' }] }
 steps:
-    - { do: typeMath, name: mi, value: x, expect: { diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] } }
-    - { do: submit, name: ans, expect: { shows: "[answer] 0 0 0.7", diagnostics: [{ level: warning, marks: 'feedbackCodes="noSuchCode"' }] } }
+    - { do: typeMath, name: mi, value: x, expect: { diagnostics: [{ level: error, marks: 'feedbackCodes="noSuchCode"' }] } }
+    - { do: submit, name: ans, expect: { shows: "[answer] ⟦⟧ 0 0 0.7", diagnostics: [{ level: error, marks: 'feedbackCodes="noSuchCode"' }] } }
 expectedFailures:
     js:
-        ref: "#3769"
-        reason: "a code naming no text gets no warning"
+        ref: "#5234, #3769"
+        reason: "no diagnostic"
         fails:
-            - 'no warning at "feedbackCodes=\"noSuchCode\""'
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "feedbackCodes=\"noSuchCode\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "feedbackCodes=\"noSuchCode\""'
+            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"noSuchCode\""'
 ```
 
 

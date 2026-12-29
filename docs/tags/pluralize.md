@@ -13,7 +13,8 @@ word list, so a case keeps to common nouns.
 ### pluralize.noun: one noun is made plural, irregular plurals included
 
 **Statement.** A pluralize of one noun shows its plural, with the common irregular plurals of
-English (`mouse` is `mice`, `goose` is `geese`, `pony` is `ponies`).
+English (`mouse` is `mice`, `goose` is `geese`, `pony` is `ponies`). A word that isn't a noun, such as
+`only`, stays as it is, with a count or `basedOnNumber` too.
 
 ```yaml case
 name: one noun is made plural
@@ -21,12 +22,26 @@ doenetML: <p><pluralize>dog</pluralize>|<pluralize>mouse</pluralize>|<pluralize>
 expect: { shows: "dogs|mice|buses|geese|ponies" }
 ```
 
+```yaml case
+name: a word that isn't a noun stays as it is
+principle: [pluralize.count, pluralize.based-on-number]
+doenetML: <p><pluralize>only</pluralize>, <pluralize basedOnNumber="2">only</pluralize>, <pluralize>2 only</pluralize></p>
+expect: { shows: "only, only, 2 only" }
+expectedFailures:
+    cells:
+        ref: "#5248, #3005"
+        reason: "any word is made plural"
+        fails:
+            - "after the load: shows"
+```
+
 ### pluralize.count: a count and a noun: the noun is plural unless the count is 1
 
 **Statement.** When its text is a count and then a noun, the noun is made plural unless the count is
 `1`: `1 dog` and `one dog` stay, and `2 dog`, `zero dog`, `0.5 bus`, `-1 goose` and
 `one thousand bus` are plural. A count is written in digits or in words. A count from a reference is
-read as if written there (VALUES-1.1), and the plural follows it.
+read as if written there (VALUES-1.1), and the plural follows it. With several counts and nouns, each
+noun follows the count before it: `one dog three cat` is `one dog three cats`.
 
 ```yaml case
 name: a count other than 1, in digits or words, makes the noun plural
@@ -52,6 +67,12 @@ steps:
       name: t
       value: "three"
       expect: { shows: "[three] three geese" }
+```
+
+```yaml case
+name: of several counts and nouns, each noun follows the count before it
+doenetML: <p><pluralize>one dog three cat</pluralize>, <pluralize>2 dog 1 cat</pluralize></p>
+expect: { shows: "one dog three cats, 2 dogs 1 cat" }
 ```
 
 ### pluralize.based-on-number: `basedOnNumber` decides instead of the count
@@ -116,7 +137,8 @@ expect: { shows: "cheetahs|cheetahs|one dog|two cheetahs|0.5 cheetahs|1 bus dog|
 
 **Statement.** In a document written in another language than English (`lang` on its
 `<document>`), a pluralize with no `pluralForm` shows its text unchanged, with a warning at it. With
-`pluralForm`, a pluralize of one word shows `pluralForm`, or its text when `basedOnNumber` is 1.
+`pluralForm`, a pluralize of one word shows `pluralForm`, or its text when `basedOnNumber` is 1, and one of
+a count and a word reads the count, as in English: `1 perro` stays, and `3 perro` is `3 perros`.
 
 ```yaml case
 name: in Spanish, the text is unchanged, with a warning, and pluralForm still works
@@ -135,15 +157,15 @@ expectedFailures:
             - 'after the load: no warning at "<pluralize>perro</pluralize>"'
 ```
 
-## Open items
-
-- **A word that isn't a noun**: not stated. Alone, or with `basedOnNumber` other than 1,
-  `<pluralize>only</pluralize>` is `only` on the JavaScript core and `onlies` on the cells core.
-  With `pluralForm`, both cores replace it.
-- **A phrase of several counts and nouns**: not stated. The reference page describes one noun, or a
-  count and a noun. The JavaScript core makes each noun plural by the count before it
-  (`one dog three cat` is `one dog three cats`); the cells core refuses any text but one word or a
-  count and a word (#3005).
-- **A count and a word in another language, with `pluralForm`**: not stated. In a document with
-  `lang="es"`, `<pluralize pluralForm="perros">1 perro</pluralize>` is `perros` on the JavaScript
-  core, the count ignored, and `1 perro` on the cells core.
+```yaml case
+name: pluralForm in another language reads the count
+doenetML: |
+    <document lang="es"><p><pluralize pluralForm="perros">1 perro</pluralize>, <pluralize pluralForm="perros">3 perro</pluralize></p></document>
+expect: { shows: "1 perro, 3 perros" }
+expectedFailures:
+    js:
+        ref: "#5248"
+        reason: "the count is ignored"
+        fails:
+            - "after the load: shows"
+```

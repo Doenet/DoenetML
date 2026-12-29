@@ -1074,23 +1074,27 @@ names, is matched the same way.
 | `<select name="s" type="Text">a b</select><point extend="$s"/>` | warning at `type="Text"`; the values are texts, so error at `<point extend="$s"/>` |
 | `<p><sequence type="LETTERS" from="a" to="c"/></p>` | shows `a, b, c`, a warning at `type="LETTERS"` |
 
-**Exceptions.** Three attributes named `type` choose a kind of something, not a type, and are
-keywords that may be one reference (ATTRIBUTES-1.2), like `simplify`: `<chart type>` (`bar`, …),
-a sampler's distribution (`<sampleRandomNumbers type="uniform">`) and `<extractMath type>`.
+**Exceptions.** The `type` of a `<chart>` (`bar`, …), of a sampler (`<sampleRandomNumbers
+type="uniform">`) and of an `<extractMath>` chooses a kind of something, not a type, so it is a
+keyword, matched without case (ATTRIBUTES-1.1). It is written literally too: a reference there is an
+error at the attribute, as in every attribute named `type`. To let a reader choose the distribution or
+the kind of chart, write one for each case of a `<conditionalContent>`.
 
 **Why.** So every type is in what is written (TYPES-2.1), and an author meets one rule wherever a
-type is named.
+type is named. A sampler's `type` decides which of its other attributes are read, so a parameter that
+does nothing (`type="uniform" mean="3"`) is always known at load.
 
 **Related.** TYPES-2.1, NAMES-1.1, DIAGNOSTICS-2.8, ATTRIBUTES-1.2.
 
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take a
 reference; a type in another case is `w0145` and read as no type, or, on an `<answer>` or an
-`<updateValue>`, applied with no warning), #2756 (`selectMultiple` takes a
-reference), #3482 (a `<math>`'s `format`, `splitSymbols`, `functionSymbols` and
-`parseScientificNotation`, and an `<answer>`'s or an `<award>`'s `splitSymbols` and
-`parseScientificNotation`, take a reference), #3629 (a `<mathInput>`'s reading settings take a
-reference), #4566 and #4567 (a type in another case has no warning: of a `<sequence>` and the tags
-like it in the JavaScript core, and of any but a `<list>` in the cells core).
+`<updateValue>`, applied with no warning), #2756 (`selectMultiple` takes a reference), #3482 (a
+`<math>`'s `format`, `splitSymbols`, `functionSymbols` and `parseScientificNotation`, and an
+`<answer>`'s or an `<award>`'s `splitSymbols` and `parseScientificNotation`, take a reference),
+#3629 (a `<mathInput>`'s reading settings take a reference), #4566 and #4567 (a type in another case
+has no warning: of a `<sequence>` and the tags like it in the JavaScript core, and of any but a
+`<list>` in the cells core), #5251 (the JavaScript core: `type` takes a reference on a chart, a
+sampler or an `<extractMath>`).
 
 **Cases.**
 
@@ -1208,6 +1212,29 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"Text\">b a</sort>"'
 ```
 
+```yaml case
+name: the type of a chart, a sampler or an extractMath written with a reference is an error at the attribute
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup><text name="t">bar</text><text name="u">gaussian</text><text name="o">numOperands</text></setup>
+    <chart name="c" type="$t"><shortDescription>S</shortDescription>1 2</chart>
+    <p name="p"><sampleRandomNumbers name="s" type="$u" from="3" to="3"/></p><p><selectRandomNumbers type="$u" from="4" to="4"/></p><p><extractMath type="$o">x+y</extractMath></p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'type="$t"' }
+        - { level: error, marks: 'type="$u"' }
+        - { level: error, marks: 'type="$u"' }
+        - { level: error, marks: 'type="$o"' }
+expectedFailures:
+    js:
+        ref: "#5251"
+        reason: "a reference is taken"
+        fails:
+            - 'after the load: no error at "type=\"$t\""'
+            - 'after the load: no error at "type=\"$u\""'
+            - 'after the load: no error at "type=\"$o\""'
+```
+
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load
 
 **Rule.** Plain text written as a list's items is cut into pieces and typed when the document
@@ -1221,7 +1248,8 @@ by value, before those without, which compare by their text. A math keeps its va
 is `7`. `type="number"` asks for numbers, and words need `type="text"`: as maths, `apple` is a
 product of letters. A piece that doesn't parse (`x²`) is a blank with the diagnostic the same text
 gives in a `<math>` (VALUES-1.2, DIAGNOSTICS-2.2): a warning, at the tag holding the piece, which
-has no tag of its own. A piece `＿` is a blank with no diagnostic, as `<math>＿</math>` is.
+has no tag of its own, or, where the text is an attribute (`target="x²"`), an error at the
+attribute (DIAGNOSTICS-2.8). A piece `＿` is a blank with no diagnostic, as `<math>＿</math>` is.
 
 Components in those tags are typed by their tags, and a `<number>` beside a `<text>` in a
 `<markers>`, or in a `<tally>` with no `type`, is an error at the tag, as LISTS-2.5 makes it for
@@ -1248,18 +1276,17 @@ is never such a mix.
 - In an `<answer>`'s awards, plain text is read as the answer's type: ANSWERS-1.3.
 - A `<sort>` or `<shuffle>` of components of more than one type, and a `type` written on one: LISTS-2.5.
 - How text is cut into pieces: LISTS-1.6.
-- A `target` of `<searchSorted>` or `<indexOf>` that doesn't parse has its one warning at `target`,
-  the text that causes it (DIAGNOSTICS-2.4), not at the tag: LISTS-2.12. "At the tag" is for a
-  piece of the tag's content, which has nothing smaller to mark.
+- What a `<searchSorted>` or an `<indexOf>` gives for a `target` that doesn't parse: LISTS-2.12.
 
 **Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, LISTS-1.8, LISTS-2.12, REPEATS-2.1, ANSWERS-1.3.
 
 **Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core reads the pieces
-in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<indexOf>` of them
-shows nothing; a number beside a text in a `<tally>` is counted, not an error), #2581 (the
-JavaScript core gives no warning for a piece that doesn't parse), #4616 (the cells core: no
-warning for a piece that doesn't parse in a `<tally>` or a `<sort>`, and a warning for `＿` in an
-`<indexOf>` or a `<searchSorted>`), #1965 (both cores place a `<searchSorted>`'s blank target).
+in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<indexOf>` of them shows
+nothing; a number beside a text in a `<tally>` is counted, not an error), #2581 (the JavaScript core
+gives no warning for a piece that doesn't parse), #4616 (the cells core: no warning for a piece that
+doesn't parse in a `<tally>` or a `<sort>`, and a warning for `＿` in an `<indexOf>` or a
+`<searchSorted>`), #1965 (both cores place a `<searchSorted>`'s blank target), #5234 (both cores: a
+warning, or nothing, where the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -1396,7 +1423,7 @@ steps:
 
 ```yaml case
 principle: [VALUES-1.2, DIAGNOSTICS-2.2, LISTS-2.5]
-name: a piece that doesn't parse is a blank, with a warning at the tag holding it, and a piece ＿ a blank with none, through a reload
+name: a piece that doesn't parse is a blank, with a warning at the tag holding it, or an error at the attribute, and a piece ＿ a blank with none, through a reload
 doenetML: |
     <setup><math name="e"/></setup>
     <p name="i1"><indexOf target="x²">＿ y</indexOf></p>
@@ -1417,7 +1444,7 @@ doenetML: |
     <p name="o4"><sortIndices>＿ a+＿ x² b</sortIndices></p>
 expect:
     showsOf:
-        - { name: i1, shows: "0" }
+        - { name: i1, shows: "0⟦⟧" }
         - { name: i2, shows: "0" }
         - { name: i3, shows: "2, 0" }
         - { name: t1, shows: "1" }
@@ -1425,23 +1452,23 @@ expect:
         - { name: c1, shows: "0" }
         - { name: c2, shows: "1, 0" }
         - { name: c3, shows: "0, 0" }
-        - { name: c4, shows: "0, 0" }
-        - { name: c5, shows: "0" }
-        - { name: s1, shows: "0" }
+        - { name: c4, shows: "0, 0⟦⟧" }
+        - { name: c5, shows: "0⟦⟧" }
+        - { name: s1, shows: "0⟦⟧" }
         - { name: s2, shows: "3" }
         - { name: o1, shows: "1, a, ＿, ＿" }
         - { name: o2, shows: "2, 4, 1, 3" }
         - { name: o3, shows: "b, a + ＿" }
         - { name: o4, shows: "4, 1, 2, 3" }
     diagnostics:
-        - { level: warning, marks: 'target="x²"' }
+        - { level: error, marks: 'target="x²"' }
         - { level: warning, marks: '<indexOf target="y ＿">x² y</indexOf>' }
         - { level: warning, marks: '<tally>x² ＿ x</tally>' }
         - { level: warning, marks: '<tally categories="＿">x² ＿ $e</tally>' }
         - { level: warning, marks: '<tally categories="x ＿">x ＿ x²</tally>' }
-        - { level: warning, marks: '<tally type="math" categories="＿ x²">＿</tally>' }
-        - { level: warning, marks: '<tally categories="x²">＿ $e</tally>' }
-        - { level: warning, marks: 'target="x²"' }
+        - { level: error, marks: 'categories="＿ x²"' }
+        - { level: error, marks: 'categories="x²"' }
+        - { level: error, marks: 'target="x²"' }
         - { level: warning, marks: '<searchSorted target="1" side="right">1 1 x²</searchSorted>' }
         - { level: warning, marks: '<sort>x² 1 ＿ a</sort>' }
         - { level: warning, marks: '<sortIndices>x² 1 ＿ a</sortIndices>' }
@@ -1455,7 +1482,7 @@ steps:
     - do: reload
       expect:
           showsOf:
-              - { name: i1, shows: "0" }
+              - { name: i1, shows: "0⟦⟧" }
               - { name: i2, shows: "0" }
               - { name: i3, shows: "2, 0" }
               - { name: t1, shows: "1" }
@@ -1463,23 +1490,23 @@ steps:
               - { name: c1, shows: "0" }
               - { name: c2, shows: "1, 0" }
               - { name: c3, shows: "0, 0" }
-              - { name: c4, shows: "0, 0" }
-              - { name: c5, shows: "0" }
-              - { name: s1, shows: "0" }
+              - { name: c4, shows: "0, 0⟦⟧" }
+              - { name: c5, shows: "0⟦⟧" }
+              - { name: s1, shows: "0⟦⟧" }
               - { name: s2, shows: "3" }
               - { name: o1, shows: "1, a, ＿, ＿" }
               - { name: o2, shows: "2, 4, 1, 3" }
               - { name: o3, shows: "b, a + ＿" }
               - { name: o4, shows: "4, 1, 2, 3" }
           diagnostics:
-              - { level: warning, marks: 'target="x²"' }
+              - { level: error, marks: 'target="x²"' }
               - { level: warning, marks: '<indexOf target="y ＿">x² y</indexOf>' }
               - { level: warning, marks: '<tally>x² ＿ x</tally>' }
               - { level: warning, marks: '<tally categories="＿">x² ＿ $e</tally>' }
               - { level: warning, marks: '<tally categories="x ＿">x ＿ x²</tally>' }
-              - { level: warning, marks: '<tally type="math" categories="＿ x²">＿</tally>' }
-              - { level: warning, marks: '<tally categories="x²">＿ $e</tally>' }
-              - { level: warning, marks: 'target="x²"' }
+              - { level: error, marks: 'categories="＿ x²"' }
+              - { level: error, marks: 'categories="x²"' }
+              - { level: error, marks: 'target="x²"' }
               - { level: warning, marks: '<searchSorted target="1" side="right">1 1 x²</searchSorted>' }
               - { level: warning, marks: '<sort>x² 1 ＿ a</sort>' }
               - { level: warning, marks: '<sortIndices>x² 1 ＿ a</sortIndices>' }
@@ -1491,75 +1518,59 @@ steps:
               - { level: info, marks: '<tally categories="x²">＿ $e</tally>', code: doenet-i0050 }
 expectedFailures:
     js:
-        ref: "#2581, #1965"
-        reason: "no warning for a piece that doesn't parse; a blank target is placed, 2, with no warning at target"
+        ref: "#2581, #1965, #5234"
+        reason: "no diagnostic for a piece that doesn't parse, and a searchSorted of such a target gives 2"
         fails:
+            - "after the load: i1 shows"
+            - "after step 1 (reload): i1 shows"
+            - "after the load: c4 shows"
+            - "after step 1 (reload): c4 shows"
+            - "after the load: c5 shows"
+            - "after step 1 (reload): c5 shows"
             - "after the load: s1 shows"
-            - 'after the load: no warning at "target=\"x²\""'
             - "after step 1 (reload): s1 shows"
-            - 'after step 1 (reload): no warning at "target=\"x²\""'
-            - 'after the load: no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
-            - 'after the load: no warning at "<tally>x² ＿ x</tally>"'
-            - 'after the load: no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
-            - 'after the load: no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
-            - 'after the load: no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
-            - 'after the load: no warning at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'after the load: no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
-            - 'after the load: no warning at "<sort>x² 1 ＿ a</sort>"'
-            - 'after the load: no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
-            - 'after the load: no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
-            - 'after step 1 (reload): no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
-            - 'after step 1 (reload): no warning at "<tally>x² ＿ x</tally>"'
-            - 'after step 1 (reload): no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
-            - 'after step 1 (reload): no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
-            - 'after step 1 (reload): no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
-            - 'after step 1 (reload): no warning at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'after step 1 (reload): no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
-            - 'after step 1 (reload): no warning at "<sort>x² 1 ＿ a</sort>"'
-            - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
-            - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
+            - 'no error at "target=\"x²\""'
+            - 'no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
+            - 'no warning at "<tally>x² ＿ x</tally>"'
+            - 'no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'no error at "categories=\"＿ x²\""'
+            - 'no error at "categories=\"x²\""'
+            - 'no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
+            - 'no warning at "<sort>x² 1 ＿ a</sort>"'
+            - 'no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
+            - 'no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
     cells:
-        ref: "#4616, #4624, #1965"
-        reason: "a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿, and none at target"
+        ref: "#4616, #4624, #1965, #5234"
+        reason: "no warning at the tag, or none at all, for a piece that doesn't parse, and no error at an attribute"
         fails:
-            - 'after the load: no warning at "target=\"x²\""'
-            - 'after step 1 (reload): no warning at "target=\"x²\""'
-            - 'after the load: no warning at "<tally>x² ＿ x</tally>"'
-            - 'after the load: no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
-            - 'after the load: no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
-            - 'after the load: no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
-            - 'after the load: no warning at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'after the load: no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
-            - 'after the load: no warning at "<sort>x² 1 ＿ a</sort>"'
-            - 'after the load: no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
-            - 'after the load: no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
-            - 'after the load: no info at "<tally categories=\"＿\">x² ＿ $e</tally>"'
-            - 'after the load: no info at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
-            - 'after the load: no info at "<tally categories=\"＿ ＿\">＿</tally>"'
-            - 'after the load: no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
-            - 'after the load: no info at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after step 1 (reload): no warning at "<tally>x² ＿ x</tally>"'
-            - 'after step 1 (reload): no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
-            - 'after step 1 (reload): no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
-            - 'after step 1 (reload): no warning at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
-            - 'after step 1 (reload): no warning at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'after step 1 (reload): no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
-            - 'after step 1 (reload): no warning at "<sort>x² 1 ＿ a</sort>"'
-            - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
-            - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
-            - 'after step 1 (reload): no info at "<tally categories=\"＿\">x² ＿ $e</tally>"'
-            - 'after step 1 (reload): no info at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
-            - 'after step 1 (reload): no info at "<tally categories=\"＿ ＿\">＿</tally>"'
-            - 'after step 1 (reload): no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
-            - 'after step 1 (reload): no info at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after the load: unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
-            - 'after step 1 (reload): unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
-            - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
-            - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
-            - 'after the load: no warning at "<indexOf target=\"y ＿\">x² y</indexOf>'
-            - 'after step 1 (reload): no warning at "<indexOf target=\"y ＿\">x² y</indexOf>'
+            - "after the load: i1 shows"
+            - "after step 1 (reload): i1 shows"
+            - "after the load: c4 shows"
+            - "after step 1 (reload): c4 shows"
+            - "after the load: c5 shows"
+            - "after step 1 (reload): c5 shows"
+            - "after the load: s1 shows"
+            - "after step 1 (reload): s1 shows"
+            - 'no error at "target=\"x²\""'
+            - 'no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
+            - 'no warning at "<tally>x² ＿ x</tally>"'
+            - 'no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'no error at "categories=\"＿ x²\""'
+            - 'no error at "categories=\"x²\""'
+            - 'no warning at "<searchSorted target=\"1\" side=\"right\">1 1 x²</searchSorted>"'
+            - 'no warning at "<sort>x² 1 ＿ a</sort>"'
+            - 'no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
+            - 'no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
+            - 'no info at "<tally categories=\"＿\">x² ＿ $e</tally>"'
+            - 'no info at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
+            - 'no info at "<tally categories=\"＿ ＿\">＿</tally>"'
+            - 'no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
+            - 'no info at "<tally categories=\"x²\">＿ $e</tally>"'
+            - 'unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
+            - 'unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
+            - 'unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
 ```
 
 ---

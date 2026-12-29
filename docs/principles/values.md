@@ -701,10 +701,10 @@ change, `$a.submittedResponse` before a submission, a component shown as an erro
 `＿` inline and isn't drawn in a graph, so a blank point can't be dragged. A tag made from a blank
 is a blank, and `hide` still hides it. `＿` is one value, "no usable value", whatever produced it:
 a reference that names nothing now, a math that doesn't parse, an empty math input, a response not
-yet given. A reference to a collection (a list, a repeat, a `<group>`) gives its members, possibly
-none; that, an empty case that is shown, and a `<conditionalContent>` with no case shown are the
-only ways a reference shows nothing, as where they are written. A tag made from one of those is a
-blank, since a tag needs one component. It is the same in a repeat or a group as anywhere else.
+yet given. A reference to what holds nothing (an empty
+list, a `<group>` or a case with nothing in it, a repeat with no iterations, a
+`<conditionalContent>` with no case shown) shows nothing instead, as where it is written
+(VALUES-1.7). It is the same in a repeat or a group as anywhere else.
 
 **Examples.**
 | Written | Result |
@@ -727,8 +727,8 @@ DIAGNOSTICS-2.2.
 **Why.** A reference that always shows something surprises an author less than one that shows
 nothing and appears later; a blank shows where something is expected.
 
-**Related.** VALUES-1.3, VALUES-2.3, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1, LISTS-2.4,
-ANSWERS-1.2.
+**Related.** VALUES-1.7, VALUES-1.3, VALUES-2.3, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1,
+LISTS-2.4, ANSWERS-1.2.
 
 **Status.** Known violations: #2581 (a `<math>` the author wrote that doesn't parse has no
 diagnostic).
@@ -822,12 +822,23 @@ expect: { shows: "false []" }
 ```yaml case
 name: an empty math input makes a point written from it a blank
 doenetML: <mathInput name="mi"/><point name="P">$mi</point>
-expect: { shows: "[] ＿" }
+expect: { shows: "[] ＿", diagnostics: [{ level: info, marks: '<point name="P">$mi</point>' }] }
 steps:
     - do: typeMath
       name: mi
       value: (1,2)
       expect: { shows: "[(1,2)] (1,2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">$mi</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">$mi</point>"'
 ```
 
 ```yaml case
@@ -1005,6 +1016,109 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "$l[$i]"'
+```
+
+### VALUES-1.7: something that holds nothing acts as if nothing were written there
+
+**Rule.** An empty `<group>`, an empty list, a repeat with no iterations and a
+`<conditionalContent>` with no case shown hold nothing, and act as if nothing were written where
+they are. In a paragraph they show nothing. In a list, or in a repeat's `for`, they are no entry,
+not a blank one either. Among what a `<group>` holds, they aren't counted: a group holding an empty
+group and a `<math>` holds one component, the math, and stands for it (LISTS-2.4).
+
+A blank is the opposite: it is one thing that is missing (VALUES-1.2), so it shows as `＿` and keeps
+its place, as an entry of a list, an item of a `for`, and a component of a group.
+
+A tag made from a `<group>` or a `<conditionalContent>` that holds nothing is a blank, with an info,
+since a tag needs one component.
+
+Whether a `<group>` or a case holds one component is decided at load, so a `<conditionalContent>`
+that could show something counts there also while it shows nothing.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<group name="e"/><mathInput name="mi"/><p><list>1 $e $mi 2</list></p>` | shows `[] 1, ＿, 2`: the empty group is no entry, and the empty input is a blank |
+| `<group name="e"/><p><repeat for="1 $e 2" valueName="v">[$v]</repeat></p>` | shows `[1], [2]` |
+| `<setup><group name="g"><group/><math>7</math></group></setup><math extend="$g"/>` | shows `7` |
+| `<setup><group name="h"><group/><group/></group></setup><math extend="$h"/>` | shows `＿`, with an info at the `<math>` |
+| `<booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>5</math></case></conditionalContent><math>7</math></group></setup><math extend="$g"/>` | an error at the `<math>`, whatever `b` is: the group holds two components |
+
+**Exceptions.** A tag of one component made from a list or a repeat is an error at load, however
+many items it has (LISTS-1.3, REFERENCES-2.2). In brackets, an empty list adds no items, and in
+an interval it leaves a blank (LISTS-2.9).
+
+**Why.** Nothing has no place to keep. A blank stands for a value the author or a reader still has
+to give, so what comes after it must not move when it is given.
+
+**Related.** VALUES-1.2, LISTS-2.4, LISTS-2.5, REPEATS-2.1, PLACEMENT-1.2.
+
+**Status.** Known violations: #5009 (both cores: what holds nothing, or is in error, is counted among
+what a group holds), #5253 (the cells core: a `<conditionalContent>` with no case shown is a blank
+item of a `for`).
+
+**Cases.**
+
+```yaml case
+name: what holds nothing shows nothing, and is no entry of a list and no item of a for
+doenetML: |
+    <booleanInput name="b"/><setup><group name="e"/><list name="l0" type="math"/><repeat name="r0" for="$l0" valueName="v"><math>$v</math></repeat><conditionalContent name="cc"><case condition="$b"><math>5</math></case></conditionalContent><math name="m">()</math></setup>
+    <p name="p">[$e][$l0][$r0][$cc]</p>
+    <p name="q"><list name="l">1 $e $l0 $r0 $cc 2</list></p><p name="n">$l.numItems</p>
+    <p name="f"><repeat for="1 $e $l0 $r0 $cc 2" valueName="v">[$v]</repeat></p>
+expect:
+    showsOf: [{ name: p, shows: "[][][][]" }, { name: q, shows: "1, 2" }, { name: n, shows: "2" }, { name: f, shows: "[1], [2]" }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[][][][5]" }, { name: q, shows: "1, 5, 2" }, { name: n, shows: "3" }, { name: f, shows: "[1], [5], [2]" }] } }
+expectedFailures:
+    cells:
+        ref: "#5253"
+        reason: "a conditional with no case shown is a blank item of a for"
+        fails:
+            - "after the load: f shows"
+```
+
+```yaml case
+name: a blank keeps its place in a list and in a for
+doenetML: |
+    <mathInput name="mi"/><p name="q"><list name="l">1 $mi 2</list></p><p name="n">$l.numItems</p><p name="f"><repeat for="1 $mi 2" valueName="v">[$v]</repeat></p>
+expect:
+    showsOf: [{ name: q, shows: "1, ＿, 2" }, { name: n, shows: "3" }, { name: f, shows: "[1], [＿], [2]" }]
+```
+
+```yaml case
+name: what holds nothing isn't counted among what a group holds, so a tag is made from the one component beside it, and is a blank with an info when there is none
+doenetML: |
+    <setup><group name="g"><group/><math>7</math></group><group name="h"><group/><group/></group><group name="k"><list/><math>8</math></group><list name="l0" type="math"/><group name="r"><repeat for="$l0" valueName="v"><math>$v</math></repeat><math>9</math></group><group name="c"><conditionalContent><case condition="false"><text>a</text></case></conditionalContent><math>6</math></group></setup>
+    <p name="p"><math extend="$g"/>|<math extend="$h"/>|<math extend="$k"/>|<math extend="$r"/>|<math extend="$c"/></p>
+expect: { showsOf: [{ name: p, shows: "7|＿|8|9|6" }], diagnostics: [{ level: info, marks: '<math extend="$h"/>' }] }
+expectedFailures:
+    js:
+        ref: "#5009"
+        reason: "what holds nothing is counted: a math from such a group is a blank or an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$r\"/>"'
+            - 'after the load: unexpected error doenet-e0064 at "<math extend=\"$c\"/>"'
+    cells:
+        ref: "#5009"
+        reason: "what holds nothing is counted: a math from such a group is a blank or an error"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no info at "<math extend=\"$h\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$h\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$k\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$c\"/>"'
+```
+
+```yaml case
+name: a conditional that could show something counts among what a group holds while it shows nothing
+doenetML: |
+    <booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>5</math></case></conditionalContent><math>7</math></group></setup>
+    <p name="p"><math extend="$g"/></p>
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }], diagnostics: [{ level: error, marks: '<math extend="$g"/>' }] }
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
@@ -1462,18 +1576,28 @@ doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
     <graph><point name="P5"><label>A $cc.P B</label></point><point name="P1"><label>A $cc.m B</label></point><point name="P2"><label>A <number extend="$cc.n"/> B</label></point><point name="P3"><label>A <text extend="$cc.t"/> B</label></point><point name="P4"><label>A <boolean extend="$cc.B"/> B</label></point><label name="L">A $cc.m B</label></graph><mathInput name="mi"><label>A <text extend="$cc.t"/> B</label></mathInput>
     <p name="p"><text>x $cc.t y</text>|<text>x <text extend="$cc.t" hide/></text>|<text>x <text extend="$cc.t"/></text>|<text>x <text hide>y</text></text></p>
-expect: { showsOf: [{ name: p, shows: "x ＿ y|x ＿|x ＿|x y" }], renders: { L: { text: "A ＿ B" }, P2: { label: "A ＿ B" }, P3: { label: "A ＿ B" }, P4: { label: "A false B" }, P5: { label: "A ＿ B" }, mi: { label: "A ＿ B" } }, diagnostics: [{ level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<text extend="$cc.t" hide/>' }, { level: info, marks: '<text extend="$cc.t"/>' }] }
+expect: { showsOf: [{ name: p, shows: "x ＿ y|x ＿|x ＿|x y" }], renders: { L: { text: "A ＿ B" }, P2: { label: "A ＿ B" }, P3: { label: "A ＿ B" }, P4: { label: "A false B" }, P5: { label: "A ＿ B" }, mi: { label: "A ＿ B" } }, diagnostics: [{ level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<text extend="$cc.t" hide/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.m' }, { level: info, marks: '$cc.m' }, { level: info, marks: '$cc.t' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "x a y|x a|x a|x y" }], renders: { L: { text: "A 1 B" }, P1: { label: 'A \(1\) B' }, P2: { label: "A 2 B" }, P3: { label: "A a B" }, P4: { label: "A true B" }, mi: { label: "A a B" } } } }
 expectedFailures:
     js:
-        ref: "#3235"
-        reason: "a tag made from a name in a case not shown has no info"
+        ref: "#3235, #3949"
+        reason: "a tag made from a name in a case not shown has no info; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<number extend=\"$cc.n\"/>"'
             - 'no info at "<text extend=\"$cc.t\"/>"'
             - 'no info at "<boolean extend=\"$cc.B\"/>"'
             - 'no info at "<text extend=\"$cc.t\" hide/>"'
+            - 'no info at "$cc.P"'
+            - 'no info at "$cc.m"'
+            - 'no info at "$cc.t"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.P"'
+            - 'no info at "$cc.m"'
+            - 'no info at "$cc.t"'
 ```
 
 ```yaml case
@@ -1507,10 +1631,21 @@ doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><point name="P">(3,4)</point></case></conditionalContent></setup>
     <graph name="g"><list type="point" name="q">$cc.P <point name="Q">(5,6)</point> (7,1)</list></graph><graph name="k"><collect name="c" from="$g" componentType="point"/></graph>
     <p name="p">$q|$q[1]|$q[1].x|$q[2]|$c[1]</p><p name="r"><repeat for="$q" valueName="e">$e.y</repeat></p>
-expect: { showsOf: [{ name: p, shows: "＿, (5, 6), (7, 1)|＿|＿|(5, 6)|＿" }, { name: r, shows: "＿, 6, 1" }] }
+expect: { showsOf: [{ name: p, shows: "＿, (5, 6), (7, 1)|＿|＿|(5, 6)|＿" }, { name: r, shows: "＿, 6, 1" }], diagnostics: [{ level: info, marks: '$cc.P' }] }
 steps:
     - { do: drag, name: Q, to: [-1, -2], expect: { showsOf: [{ name: p, shows: "＿, (-1, -2), (7, 1)|＿|＿|(-1, -2)|＿" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(3, 4), (-1, -2), (7, 1)|(3, 4)|3|(-1, -2)|(3, 4)" }, { name: r, shows: "4, -2, 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.P"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.P"'
 ```
 
 ```yaml case
@@ -1520,9 +1655,20 @@ doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><vector name="V">(3,4)</vector></case></conditionalContent></setup>
     <graph name="g"><list type="vector" name="q">(1,2) $cc.V</list><vector name="v" extend="$q[2]"/></graph>
     <p name="p">$q|$q[2]</p><p name="s">$v</p>
-expect: { showsOf: [{ name: p, shows: "(1,2), ＿|＿" }, { name: s, shows: "＿" }] }
+expect: { showsOf: [{ name: p, shows: "(1,2), ＿|＿" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '$cc.V' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(1,2), (3,4)|(3,4)" }, { name: s, shows: "(3,4)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.V"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.V"'
 ```
 
 ```yaml case
@@ -1617,9 +1763,20 @@ principle: VALUES-1.3
 doenetML: |
     <mathInput name="mi"/><booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><boolean name="B">true</boolean></case></conditionalContent><boolean name="k">$cc.B</boolean></setup>
     <p name="p"><function>$mi</function>|<function>$mi + 1</function></p><p name="q">$k|<boolean>$k = $k</boolean>|<boolean>not $k</boolean></p>
-expect: { showsOf: [{ name: p, shows: "＿|＿+1" }, { name: q, shows: "false|true|true" }] }
+expect: { showsOf: [{ name: p, shows: "＿|＿+1" }, { name: q, shows: "false|true|true" }], diagnostics: [{ level: info, marks: '$cc.B' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "true|true|false" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.B"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.B"'
 ```
 
 ```yaml case
@@ -1775,7 +1932,7 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿" }]
     renders: { Q: { coords: [null, null] }, v: { head: [null, null] }, pg: { vertices: [[1, 0], [0, 0], [null, null]] }, s: { endpoints: [[0, 0], [null, null]] }, l: { points: [[0, 0], [null, null]] }, E: { through: [null, null] }, F: { endpoint: [null, null] }, c: { center: [null, null] }, d: { center: [null, null] }, e: { center: [null, null] } }
-    diagnostics: [{ level: info, marks: '<point name="Q" extend="$cc.P"/>' }]
+    diagnostics: [{ level: info, marks: '<point name="Q" extend="$cc.P"/>' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }]
 steps:
     - do: setBoolean
       name: b
@@ -1785,18 +1942,24 @@ steps:
           renders: { Q: { coords: [5, 1] }, v: { head: [5, 1] }, pg: { vertices: [[1, 0], [0, 0], [5, 1]] }, s: { endpoints: [[0, 0], [5, 1]] }, l: { points: [[0, 0], [5, 1]] }, E: { through: [5, 1] }, F: { endpoint: [-4, 0] }, c: { center: [5, 1] }, d: { center: [5, 1] }, e: { center: [2.5, 2.5] } }
 expectedFailures:
     js:
-        ref: "#3235"
-        reason: "the flat document gives a missing point the coordinates (0, 0), and a missing vector or ray none, and a tag made from a name in a case not shown has no info"
+        ref: "#3235, #3949"
+        reason: "the flat document gives a missing point the coordinates (0, 0), and a missing vector or ray none, and a tag made from a name in a case not shown has no info; no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: renders Q: coords'
-            - 'after the load: renders v: head'
-            - 'after the load: renders pg: vertices'
-            - 'after the load: renders s: endpoints'
-            - 'after the load: renders l: points'
-            - 'after the load: renders E: through'
-            - 'after the load: renders F: endpoint'
-            - 'after the load: renders e: center'
+            - "after the load: renders Q: coords"
+            - "after the load: renders v: head"
+            - "after the load: renders pg: vertices"
+            - "after the load: renders s: endpoints"
+            - "after the load: renders l: points"
+            - "after the load: renders E: through"
+            - "after the load: renders F: endpoint"
+            - "after the load: renders e: center"
             - 'no info at "<point name=\"Q\" extend=\"$cc.P\"/>"'
+            - 'no info at "$cc.P"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.P"'
 ```
 
 ```yaml case
@@ -1995,6 +2158,7 @@ expect:
         - { level: info, marks: "$P[3]" }
         - { level: info, marks: "$P.xs[3]" }
         - { level: info, marks: '<number extend="$P.z"/>' }
+        - { level: info, marks: 'coords="$mi"' }
 steps:
     - { do: typeMath, name: mi, value: "(3,4,5)", expect: { showsOf: [{ name: p, shows: "[5] [5] [5] [5]" }] } }
 expectedFailures:
@@ -2002,11 +2166,12 @@ expectedFailures:
         ref: "#3210, #3949"
         reason: "no info at load, and the number made from $P.z is NaN"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'no info at "$P.z"'
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
             - 'no info at "<number extend=\"$P.z\"/>"'
+            - 'no info at "coords=\"$mi\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
@@ -2015,6 +2180,7 @@ expectedFailures:
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
             - 'no info at "<number extend=\"$P.z\"/>"'
+            - 'no info at "coords=\"$mi\""'
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank
@@ -2338,13 +2504,15 @@ coordinate it uses is one. A vector takes the same order, with `displacement` in
 | `<vector x="3">(5,6)</vector><vector x="3"/>` | shows `(3, 6) (3, 0)` |
 
 **Exceptions.** An array given as coordinates (`<point>[5,6]</point>`) is a blank coordinate with a
-warning, suggesting a tuple: DIAGNOSTICS-2.2 says when it is an info.
+warning, suggesting a tuple, or an error where an attribute is written so (DIAGNOSTICS-2.8):
+DIAGNOSTICS-2.2 says when it is an info.
 
 **Related.** VALUES-2.3, INTERACTION-1.4.
 
 **Status.** Known violations: #3210 (a point whose content is a blank list entry, beside `x`, is
 one-dimensional in the JavaScript core), #4569 and #4570 (attributes are lost beside an invalid tag
-in the content: a vector's in the JavaScript core, `x` and `y` in the cells core).
+in the content: a vector's in the JavaScript core, `x` and `y` in the cells core), #5234 (both
+cores: a warning, or nothing, where the diagnostic is an error at the attribute).
 
 **Cases.**
 
@@ -2420,10 +2588,7 @@ expect:
         - { ref: $c1.numDimensions, value: 1 }
         - { ref: $d1.numDimensions, value: 1 }
     diagnostics:
-        - level: warning
-          marks: <vector name="xh" x="3" head="5"/>
-          quotes: ["`x`", "`head`"]
-          code: doenet-w0008
+        - { level: error, marks: '<vector name="xh" x="3" head="5"/>' }
 steps:
     - do: drag
       name: vx
@@ -2432,10 +2597,20 @@ steps:
           showsOf:
               - { name: p, shows: "(4,6) (0,3) (0,0,3) 7 3" }
           diagnostics:
-              - level: warning
-                marks: <vector name="xh" x="3" head="5"/>
-                quotes: ["`x`", "`head`"]
-                code: doenet-w0008
+              - { level: error, marks: '<vector name="xh" x="3" head="5"/>' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the vector, with no error box"
+        fails:
+            - 'no error at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
+            - 'unexpected warning doenet-w0008 at "<vector name=\"xh\" x=\"3\" head=\"5\"/>"'
 ```
 
 ```yaml case
@@ -2901,7 +3076,9 @@ expectedFailures:
 **Rule.** A boolean is not a number, and a number, a math, a text, a point or a vector is not a
 boolean. Where one is
 read as the other (in a tag's content, an operator, an attribute), it is a type mix: a blank in its
-place, with a warning at it that says how to ask. A word or a symbol written as a `<boolean>`'s
+place, with a warning at it that says how to ask. Written so in a boolean attribute (`hide="1"`,
+`condition="not 1"`), it is a value the attribute can't use, an error at the attribute
+(DIAGNOSTICS-2.8). A word or a symbol written as a `<boolean>`'s
 content that isn't `true` or `false` (`hello`, `x`, `ture`) is read as a math, so it is a type mix
 too, `false`, with the warning at the `<boolean>`. `<number convertBoolean>` counts every boolean
 in its expression as `1` or `0`, and a comparison (`$n != 0`, `$t = true`) decides a boolean.
@@ -2919,6 +3096,7 @@ asks for the count: `true` is full credit and `false` none.
 | `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, a warning at `$n` |
 | `<boolean>1</boolean>` | shows `false`, a warning at the `<boolean>` |
 | `<boolean>hello</boolean>` | shows `false`, a warning at the `<boolean>` |
+| `<p hide="1">hi</p>` | shows `hi`, then an error box; an error at `hide="1"` |
 | `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, a warning at `$P` |
 | `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
 | `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
@@ -2940,10 +3118,11 @@ programming notation, not math.
 **Status.** Known violations: #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
-warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such as
-`abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a value tag can't read is an
-error or has no warning), #4542 (and a number in
-`<and>`, `<or>` or `<not>` as true).
+warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such
+as `abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a
+value tag can't read is an error or has no warning), #4542 (and a number in `<and>`, `<or>` or
+`<not>` as true), #5234 (both cores: a warning, or nothing, where the diagnostic is an error at the
+attribute).
 
 **Cases.**
 
@@ -3511,16 +3690,16 @@ doenetML: |
     <conditionalContent><case condition="1">A</case><else>B</else></conditionalContent>
     <answer name="a"><award><when>not 1</when></award></answer><p name="c">$a.creditAchieved</p>
 expect:
-    shows: "true|true|true|false|false x2 B [answer] 0"
+    shows: "true|true|true|false|false x1 ⟦⟧ x2 ⟦⟧ B ⟦⟧ [answer] 0"
     diagnostics:
         - { level: warning, marks: <boolean>not 1</boolean> }
         - { level: warning, marks: <boolean>not 0</boolean> }
         - { level: warning, marks: <boolean>1 or true</boolean> }
         - { level: warning, marks: <boolean>1 and true</boolean> }
         - { level: warning, marks: <boolean>2</boolean> }
-        - { level: warning, marks: hide="not 1" }
-        - { level: warning, marks: hide="1" }
-        - { level: warning, marks: condition="1" }
+        - { level: error, marks: 'hide="not 1"' }
+        - { level: error, marks: 'hide="1"' }
+        - { level: error, marks: 'condition="1"' }
         - { level: warning, marks: <when>not 1</when> }
 steps:
     - do: submit
@@ -3533,10 +3712,33 @@ steps:
               - { level: warning, marks: <boolean>1 or true</boolean> }
               - { level: warning, marks: <boolean>1 and true</boolean> }
               - { level: warning, marks: <boolean>2</boolean> }
-              - { level: warning, marks: hide="not 1" }
-              - { level: warning, marks: hide="1" }
-              - { level: warning, marks: condition="1" }
+              - { level: error, marks: 'hide="not 1"' }
+              - { level: error, marks: 'hide="1"' }
+              - { level: error, marks: 'condition="1"' }
               - { level: warning, marks: <when>not 1</when> }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning at hide and condition, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'no error at "hide=\"not 1\""'
+            - 'no error at "hide=\"1\""'
+            - 'no error at "condition=\"1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"1\""'
+            - 'unexpected warning doenet-w0203 at "condition=\"1\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at hide and condition, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'no error at "hide=\"not 1\""'
+            - 'no error at "hide=\"1\""'
+            - 'no error at "condition=\"1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"not 1\""'
+            - 'unexpected warning doenet-w0203 at "hide=\"1\""'
+            - 'unexpected warning doenet-w0203 at "condition=\"1\""'
 ```
 
 ```yaml case

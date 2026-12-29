@@ -194,9 +194,10 @@ JavaScript core: before the first submission, the record of one response shows n
 boolean response `false`), #4383 (the JavaScript core: an input named also by
 `referencesAreResponses`, or read twice by the awards, counts twice), #4482 (the JavaScript core: an
 input's name is no error when the response is its entry), #2991 (the cells core: no `numResponses`),
-#3886 (the JavaScript core: an error in the reference of an `extend` is marked at the tag). Open:
-#3192. `numResponses`, a boolean response before a submission, and an input as one response: decided
-on #3250.
+#3886 (the JavaScript core: an error in the reference of an `extend` is marked at the tag), #5234
+(both cores: a warning, or nothing, where the diagnostic is an error at the attribute). Open: #3192.
+`numResponses`, a boolean response before a submission, and an input as one response: decided on
+#3250.
 
 **Cases.**
 
@@ -313,34 +314,47 @@ doenetML: |
 expect:
     showsOf: [{ name: n, shows: "1 2 2 2 2 1 2" }]
     diagnostics:
-        - { level: warning, marks: forAnswer="$m" }
+        - { level: error, marks: 'forAnswer="$m"' }
 steps:
-    - { do: typeMath, name: oi, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: o, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: wm, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: w, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: f1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: f, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: d1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: d, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: r2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: r, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: v2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: v, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: submit, name: c, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: oi, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: o, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: wm, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: w, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: f1, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: f, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: d1, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: d, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: r2, value: y, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: r, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: v2, value: y, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: v, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: submit, name: c, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
     - do: setBoolean
       name: bi
       value: true
       expect:
           showsOf: [{ name: n, shows: "1 2 2 2 2 1 2" }]
           diagnostics:
-              - { level: warning, marks: forAnswer="$m" }
+              - { level: error, marks: 'forAnswer="$m"' }
     - do: submit
       name: c
       expect:
           showsOf: [{ name: n, shows: "1 2 2 2 2 1 2" }]
           diagnostics:
-              - { level: warning, marks: forAnswer="$m" }
+              - { level: error, marks: 'forAnswer="$m"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
 ```
 
 ```yaml case
@@ -936,7 +950,8 @@ the input never comes or goes. Authors write `type` only when nothing else decid
 matched exactly, after trimming, as a name is (NAMES-1.1): for one release, a type written in
 another case is read as the type it names, with a warning at `type`.
 - A written `type` that disagrees with the input is an error at load, at `type`, and is ignored.
-  A `type` that names no type is a warning at `type`.
+  So is a
+  `type` that names no type (DIAGNOSTICS-2.8).
 - Award content of another type than the input can never earn credit: a warning at load at the
   content. So is a collection whose entries are all of such a type, as a `<collect>` of texts beside
   a math input. Where the same content is also a boolean–number mix, this is the one warning. A
@@ -977,7 +992,9 @@ DIAGNOSTICS-2.4.
 error, has no input), #2580 (an answer adds a `<mathInput>` for a copied award whose source isn't
 known at load), #2647 (`type` in another case has no `w0197` yet), #3670 (a `type` that names no
 type is also an info at the whole answer when the answer adds a math input), #2825 (no error box
-after an answer whose `type` is in error).
+after an answer whose `type` is in error), #5234 (both cores: a warning, or nothing, where the
+diagnostic is an error at the attribute), #5232 (both cores: the warning for a misplaced tag is at
+what holds it, not at the tag).
 
 **Cases.**
 
@@ -1297,36 +1314,56 @@ steps:
 ```
 
 ```yaml case
-name: a type that names no type is a warning at type, and the input or content decides
+name: a type that names no type is an error at type, and the input or content decides
 doenetML: |
     <answer name="a" type="bogus"><textInput name="ti"/>hello</answer>
     <answer name="b" type="bad"><shortDescription>bad type</shortDescription>x</answer>
     <answer name="c" type="banana"><choice credit="1">x</choice></answer>
     <p>$a.creditAchieved $b.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] 0 0"
+    shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0"
     diagnostics:
-        - { level: warning, marks: type="bogus" }
-        - { level: warning, marks: type="bad" }
-        - { level: warning, marks: type="banana" }
+        - { level: error, marks: 'type="bogus"' }
+        - { level: error, marks: 'type="bad"' }
+        - { level: error, marks: 'type="banana"' }
 steps:
-    - { do: typeText, name: ti, value: hello, expect: { diagnostics: [{ level: warning, marks: type="bogus" }, { level: warning, marks: type="bad" }, { level: warning, marks: type="banana" }] } }
-    - { do: typeMath, name: b, value: x, expect: { diagnostics: [{ level: warning, marks: type="bogus" }, { level: warning, marks: type="bad" }, { level: warning, marks: type="banana" }] } }
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: type="bogus" }, { level: warning, marks: type="bad" }, { level: warning, marks: type="banana" }] } }
+    - { do: typeText, name: ti, value: hello, expect: { diagnostics: [{ level: error, marks: 'type="bogus"' }, { level: error, marks: 'type="bad"' }, { level: error, marks: 'type="banana"' }] } }
+    - { do: typeMath, name: b, value: x, expect: { diagnostics: [{ level: error, marks: 'type="bogus"' }, { level: error, marks: 'type="bad"' }, { level: error, marks: 'type="banana"' }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: 'type="bogus"' }, { level: error, marks: 'type="bad"' }, { level: error, marks: 'type="banana"' }] } }
     - do: submit
       name: b
       expect:
-          shows: "[answer] [answer] [answer] 1 1"
+          shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 1 1"
           diagnostics:
-              - { level: warning, marks: type="bogus" }
-              - { level: warning, marks: type="bad" }
-              - { level: warning, marks: type="banana" }
+              - { level: error, marks: 'type="bogus"' }
+              - { level: error, marks: 'type="bad"' }
+              - { level: error, marks: 'type="banana"' }
 expectedFailures:
     js:
-        ref: "#3670"
-        reason: "an answer with no input written in it reports a type that names no type twice: also an info at the whole answer"
+        ref: "#5234, #3670"
+        reason: "a warning, with no error box, and an info at the whole answer when it adds a math input"
         fails:
-            - 'unexpected info doenet-i0051 at "<answer name=\"b\" type=\"bad\">'
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
+            - 'no error at "type=\"bogus\""'
+            - 'no error at "type=\"bad\""'
+            - 'no error at "type=\"banana\""'
+            - 'unexpected warning doenet-w0078 at "type=\"bogus\""'
+            - 'unexpected warning doenet-w0078 at "type=\"bad\""'
+            - 'unexpected warning doenet-w0078 at "type=\"banana\""'
+            - 'unexpected info doenet-i0051 at "<answer name=\"b\" type=\"bad\"><shortDescription>bad type</shortDescription>x</answer>"'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
+            - 'no error at "type=\"bogus\""'
+            - 'no error at "type=\"bad\""'
+            - 'no error at "type=\"banana\""'
+            - 'unexpected warning doenet-w0078 at "type=\"bogus\""'
+            - 'unexpected warning doenet-w0078 at "type=\"bad\""'
+            - 'unexpected warning doenet-w0078 at "type=\"banana\""'
 ```
 
 ```yaml case
@@ -1456,10 +1493,21 @@ doenetML: |
     <p>$c.creditAchieved</p>
 expect:
     shows: "[answer] [answer] [answer] 0"
-    diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <answer><textInput/> <award><text>hello</text></award> <math>x</math></answer> }, { level: warning, marks: <answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer> }, { level: warning, marks: <answer name="c"><text>hello</text><award><text>hi</text></award><math>y</math></answer> }]
+    diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }]
 steps:
-    - { do: typeText, name: c, value: hi, expect: { diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <answer><textInput/> <award><text>hello</text></award> <math>x</math></answer> }, { level: warning, marks: <answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer> }, { level: warning, marks: <answer name="c"><text>hello</text><award><text>hi</text></award><math>y</math></answer> }] } }
-    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1", diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <answer><textInput/> <award><text>hello</text></award> <math>x</math></answer> }, { level: warning, marks: <answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer> }, { level: warning, marks: <answer name="c"><text>hello</text><award><text>hi</text></award><math>y</math></answer> }] } }
+    - { do: typeText, name: c, value: hi, expect: { diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }] } }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1", diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }] } }
+expectedFailures:
+    js: &runFails
+        ref: "#5232"
+        reason: "the warning is at the answer that holds the misplaced math, not at it"
+        fails:
+            - 'no warning at "<math>x</math>"'
+            - 'no warning at "<math>y</math>"'
+            - 'unexpected warning doenet-w0107 at "<answer><textInput/> <award><text>hello</text></award> <math>x</math></answer>"'
+            - 'unexpected warning doenet-w0107 at "<answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>"'
+            - 'unexpected warning doenet-w0107 at "<answer name=\"c\"><text>hello</text><award><text>hi</text></award><math>y</math></answer>"'
+    cells: *runFails
 ```
 
 ```yaml case
@@ -1612,7 +1660,20 @@ expect:
         - { level: warning, marks: <award><group copy="$g"/></award> }
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
-        - { level: warning, marks: <p><when>true</when></p> }
+        - { level: warning, marks: <when>true</when> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<when>true</when>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><when>true</when></p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<when>true</when>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><when>true</when></p>"'
 ```
 
 ```yaml case
@@ -2048,6 +2109,8 @@ rule composes: a container holding only empty containers is empty itself.
   isn't one of the parts of the container around it, nor one of the document's items: the rest is
   scored as if it weren't written. An answer that still works beside an error in it (DIAGNOSTICS-2.5)
   counts as any answer does.
+- **An answer inside a `<solution>` is left out of the document's credit,** opened or not: it is part
+  of what the author shows, not of what is asked.
 - **A section with nothing to score is complete,** its title in the completed color, unless it
   has `colorCorrectness="false"`, which turns off its title's completion color as it turns off
   the correctness colors of the answers in it.
@@ -2070,7 +2133,7 @@ nothing to answer shouldn't change the score around it.
 **Status.** Known violations: #2811 (a section that doesn't aggregate reads `creditAchieved` `0`),
 #2757 (`colorCorrectness="false"` doesn't turn off a section title's completion color), #4818 (the
 cells core: beside an answer broken by an error, the document's credit is 1 until another is
-submitted).
+submitted), #5236 (both cores: an answer in a `<solution>` counts).
 
 **Cases.**
 
@@ -2353,6 +2416,32 @@ expectedFailures:
         reason: "the document's credit is 1 at the load, before the answer that isn't broken is submitted"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: an answer inside a solution is left out of the document's credit
+doenetML: |
+    <document name="d"><answer name="a"><mathInput name="ma"/><award>1</award></answer><solution name="s"><answer name="b"><mathInput name="mb"/><award>2</award></answer></solution><p name="p">$d.creditAchieved</p></document>
+expect: { showsOf: [{ name: p, shows: "0" }] }
+steps:
+    - { do: typeMath, name: ma, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: open, name: s, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#5236"
+        reason: "the answer in the solution counts in the credit once the solution is opened"
+        fails:
+            - "after step 3 (open): p shows"
+            - "after step 4 (submit): p shows"
+    cells:
+        ref: "#5236"
+        reason: "the answer in the solution counts in the credit"
+        fails:
+            - "after step 2 (submit): p shows"
+            - "after step 3 (open): p shows"
+            - "after step 4 (submit): p shows"
 ```
 
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set

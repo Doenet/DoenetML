@@ -265,7 +265,7 @@ expect:
 or a `<case>` (PLACEMENT-1.2), selects the palette of that division: everything in it, written
 before or after the palette, and in the divisions inside it, unless one selects its own. It doesn't
 reach outside the division. Written anywhere else (in a `<p>`, a `<div>` or a `<graph>`, or in a
-`<setup>` inside one of them) it selects nothing, and is a warning (DIAGNOSTICS-2.1).
+`<setup>` inside one of them) it selects nothing, with a warning at it (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a palette styles its division, before or after it, and the divisions in it; not outside
@@ -336,9 +336,26 @@ expect:
     renders:
         P: { style: { markerColor: "#1f5dff" } }
     diagnostics:
-        - { level: warning, marks: <p><stylePalette palette="okabeIto"/>a</p> }
-        - { level: warning, marks: '<graph><stylePalette palette="okabeIto"/><point name="P">(1,2)</point></graph>' }
-        - { level: warning, marks: <div><stylePalette palette="okabeIto"/>b</div> }
+        - { level: warning, marks: '<stylePalette palette="okabeIto"/>' }
+        - { level: warning, marks: '<stylePalette palette="okabeIto"/>' }
+        - { level: warning, marks: '<stylePalette palette="okabeIto"/>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<stylePalette palette=\"okabeIto\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><stylePalette palette=\"okabeIto\"/>a</p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><stylePalette palette=\"okabeIto\"/><point name=\"P\">(1,2)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<div><stylePalette palette=\"okabeIto\"/>b</div>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<stylePalette palette=\"okabeIto\"/>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p><stylePalette palette=\"okabeIto\"/>a</p>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<graph><stylePalette palette=\"okabeIto\"/><point name=\"P\">(1,2)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<div><stylePalette palette=\"okabeIto\"/>b</div>"'
 ```
 
 ```yaml case
