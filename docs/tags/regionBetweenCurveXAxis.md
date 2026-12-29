@@ -126,8 +126,8 @@ expectedFailures:
 point in it as regionBetweenCurves.constraint states, with the x-axis as the second function: its
 `x` is put into the interval, then its `y` between the function's value at that `x` and 0. A point
 inside stays where it is. A point with a coordinate that is a blank, or isn't a number, keeps its
-coordinates: it isn't constrained until the coordinate is a number. The constraint follows what the region is written from, and an extend of the region
-holds a point as the region it is.
+coordinates: it isn't constrained until the coordinate is a number. The constraint follows what the
+region is written from, and an extend of the region holds a point as the region it is.
 
 ```yaml case
 name: points held between y = x - 2 and the x-axis, over an interval written backward

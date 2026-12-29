@@ -645,11 +645,11 @@ expect: { renders: { t: { numColumns: 1, columns: [{ width: "20%", topBorder: ma
 
 **Statement.** A tabular is built row by row: a `<cell>` written in a `<column>` of a tabular is not
 drawn, with a warning at the `<cell>` (DIAGNOSTICS-2.1). Cells a `<conditionalContent>` or another
-tag whose content can change makes in a `<column>` are an info instead, at the `<column>`, at load, whether or not the
-cells are there then (DIAGNOSTICS-2.9). Its settings still apply to the column's cells. (In a
-`<spreadsheet>` a `<column>`'s cells fill its column; that is the spreadsheet's spec.) `<col>` is
-not a tag: a column is written `<column>`, and `<col>` is an error, an error box in its place
-(DIAGNOSTICS-1.2).
+tag whose content can change makes in a `<column>` are an info instead, at the `<column>`, at load,
+whether or not the cells are there then (DIAGNOSTICS-2.9). Its settings still apply to the column's
+cells. (In a `<spreadsheet>` a `<column>`'s cells fill its column; that is the spreadsheet's spec.)
+`<col>` is not a tag: a column is written `<column>`, and `<col>` is an error, an error box in its
+place (DIAGNOSTICS-1.2).
 
 ```yaml case
 name: the cells of a column aren't drawn, a warning at each; the column's settings apply

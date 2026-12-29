@@ -266,18 +266,18 @@ doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
     <p name="e">[<text/>][<number/>][<boolean/>][<point/>]</p>
     <p name="p">$cc.m|$cc.n|$cc.t|$cc.B|$cc.P</p><p name="q"><math extend="$cc.m"/>|<number extend="$cc.n"/>|<text extend="$cc.t"/>|<math extend="$cc.n"/>|<text extend="$cc.n"/>|<number extend="$cc.n.value"/>|<math extend="$cc.P.x"/></p><p name="r"><boolean extend="$cc.B"/></p><p name="s"><point extend="$cc.P"/></p>
-expect: { showsOf: [{ name: e, shows: "[][NaN][false][(0, 0)]" }, { name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }, { name: r, shows: "false" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }] }
+expect: { showsOf: [{ name: e, shows: "[][NaN][false][(0, 0)]" }, { name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }, { name: r, shows: "false" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '<math extend="$cc.m"/>' }, { level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<math extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.n"/>' }, { level: info, marks: '<number extend="$cc.n.value"/>' }, { level: info, marks: '<math extend="$cc.P.x"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<point extend="$cc.P"/>' }, { level: info, marks: '$cc.m' }, { level: info, marks: '$cc.n' }, { level: info, marks: '$cc.t' }, { level: info, marks: '$cc.B' }, { level: info, marks: '$cc.P' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "1|2|a|true|(3, 4)" }, { name: q, shows: "1|2|a|2|2|2|3" }, { name: r, shows: "true" }, { name: s, shows: "(3, 4)" }] } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿|＿" }, { name: q, shows: "＿|＿|＿|＿|＿|＿|＿" }] } }
 expectedFailures:
     js:
-        ref: "#3235"
-        reason: "the flat document shows a missing number as NaN, a missing text as nothing and a missing point as (0, 0), and a tag made from a name in a case not shown has no info"
+        ref: "#3235, #3949"
+        reason: "the flat document shows a missing number as NaN, a missing text as nothing and a missing point as (0, 0), and a tag made from a name in a case not shown has no info; no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: q shows'
-            - 'after the load: s shows'
-            - 'after step 2 (setBoolean): q shows'
+            - "after the load: q shows"
+            - "after step 2 (setBoolean): q shows"
+            - "after the load: s shows"
             - 'no info at "<math extend=\"$cc.m\"/>"'
             - 'no info at "<number extend=\"$cc.n\"/>"'
             - 'no info at "<text extend=\"$cc.t\"/>"'
@@ -287,6 +287,20 @@ expectedFailures:
             - 'no info at "<math extend=\"$cc.P.x\"/>"'
             - 'no info at "<boolean extend=\"$cc.B\"/>"'
             - 'no info at "<point extend=\"$cc.P\"/>"'
+            - 'no info at "$cc.m"'
+            - 'no info at "$cc.n"'
+            - 'no info at "$cc.t"'
+            - 'no info at "$cc.B"'
+            - 'no info at "$cc.P"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.m"'
+            - 'no info at "$cc.n"'
+            - 'no info at "$cc.t"'
+            - 'no info at "$cc.B"'
+            - 'no info at "$cc.P"'
 ```
 
 ```yaml case

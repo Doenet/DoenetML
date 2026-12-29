@@ -14,10 +14,11 @@ a value follows it (ATTRIBUTES-1.2).
 
 **Statement.** Each number in its math whose size is below `threshold` (`10^(-14)` by default) is
 made `0`, a negative one too; a number at the threshold or above is kept, so
-`<setSmallToZero>10^(-14)</setSmallToZero>` is `10^(-14)` and `10^(-15)` is `0`. A term that becomes 0 is dropped from its sum:
-`0.05 x + 0.2` with `threshold="0.1"` is `0.2`. In a tuple each entry is treated alike, and a `<number>` inside is treated as its value. Its value
-follows its content, and `threshold` is as written. An input bound to one writes to its content
-what is typed, with its small numbers made `0` (INTERACTION-2.3).
+`<setSmallToZero>10^(-14)</setSmallToZero>` is `10^(-14)` and `10^(-15)` is `0`. A term that becomes
+0 is dropped from its sum: `0.05 x + 0.2` with `threshold="0.1"` is `0.2`. In a tuple each entry is
+treated alike, and a `<number>` inside is treated as its value. Its value follows its content, and
+`threshold` is as written. An input bound to one writes to its content what is typed, with its small
+numbers made `0` (INTERACTION-2.3).
 
 ```yaml case
 name: below the threshold is 0, at it is kept

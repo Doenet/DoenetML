@@ -209,9 +209,9 @@ expectedFailures:
 
 **Statement.** `categories` names the chart's positions, in order: words written in it, split at
 spaces, or a reference to a list of texts, which it follows. `$c.categories` is the name of each
-position, and `$c.categories[2]` the second's (PROPERTIES-1.5). A reference to one text is one category, whatever spaces
-the text holds. A chart with no `categories` has its positions numbered, so its `categories` are `1`, `2`, and so on, one per value of its longest
-series.
+position, and `$c.categories[2]` the second's (PROPERTIES-1.5). A reference to one text is one
+category, whatever spaces the text holds. A chart with no `categories` has its positions numbered,
+so its `categories` are `1`, `2`, and so on, one per value of its longest series.
 
 ```yaml case
 name: categories written as words, by reference, or none
@@ -238,14 +238,16 @@ expect: { showsOf: [{ name: p, shows: "x y, 2" }] }
 ### chart.type: `type` names the chart drawn; with none, the chart is an error
 
 **Statement.** `type` names the chart drawn: `bar`, `line`, `scatter`, `pie`, `box` or `histogram`,
-a keyword read in any letter case (ATTRIBUTES-1.1). `$c.type` is the type, in lower case. `type` is written literally: a
-reference there is an error at the attribute, read as not written (TYPES-2.5). To let a reader choose
-the kind of chart, write one for each case of a `<conditionalContent>`. A chart can't be drawn without
-a `type`: one with none is an error at the chart, with an error box in its place (DIAGNOSTICS-2.1). An extend
-of a chart has its source's type and data, and can't change the type: a `type` on it is an error at
-the attribute, as on an extend of a list (REFERENCES-1.9). A `copy` can. A `type` that names no chart is an error at the attribute, and one written empty a
-warning there (DIAGNOSTICS-2.8): either is the one diagnostic, the chart draws nothing, and `$c.type` is a
-blank (VALUES-2.3), while its data and the rest of its properties are what they would be with a type.
+a keyword read in any letter case (ATTRIBUTES-1.1). `$c.type` is the type, in lower case. `type` is
+written literally: a reference there is an error at the attribute, read as not written (TYPES-2.5).
+To let a reader choose the kind of chart, write one for each case of a `<conditionalContent>`. A
+chart can't be drawn without a `type`: one with none is an error at the chart, with an error box in
+its place (DIAGNOSTICS-2.1). An extend of a chart has its source's type and data, and can't change
+the type: a `type` on it is an error at the attribute, as on an extend of a list (REFERENCES-1.9). A
+`copy` can. A `type` that names no chart is an error at the attribute, and one written empty a
+warning there (DIAGNOSTICS-2.8): either is the one diagnostic, the chart draws nothing, and
+`$c.type` is a blank (VALUES-2.3), while its data and the rest of its properties are what they would
+be with a type.
 
 ```yaml case
 name: the type is a keyword in any letter case

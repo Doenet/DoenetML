@@ -1715,7 +1715,7 @@ doenetML: |
     <list name="ww"><conditionalContent><case condition="$n=1"><list name="m2" type="math">6 7</list></case></conditionalContent></list><mathInput list name="iww">$ww</mathInput>
     <select name="sel"><option><list name="m3" type="math">1 2</list></option></select><list name="wsel">$sel</list><mathInput list name="isel">$wsel</mathInput>
     <p>$w|$m1|$mi|$m2|$m3</p>
-expect: { shows: "[1]1, 2[3, 4, 5]1, 2 1, 2 1, 2[1, 2] 6, 7[6, 7] 1, 21, 2[1, 2] 1, 2|1, 2|3, 4, 5|6, 7|1, 2" }
+expect: { shows: "[1]1, 2[3, 4, 5]1, 2 1, 2 1, 2[1, 2] 6, 7[6, 7] 1, 21, 2[1, 2] 1, 2|1, 2|3, 4, 5|6, 7|1, 2", diagnostics: [{ level: info, marks: '$m2' }] }
 steps:
     - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "[1]5, 6, 7[3, 4, 5]1, 2 5, 6, 7 5, 6, 7[5, 6, 7] 6, 7[6, 7] 1, 21, 2[1, 2] 5, 6, 7|5, 6, 7|3, 4, 5|6, 7|1, 2" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2]5, 6, 7[3, 4, 5]1, 2 3, 4, 5 3, 4, 5[3, 4, 5] [] 1, 21, 2[1, 2] 3, 4, 5|5, 6, 7|3, 4, 5||1, 2" } }
@@ -1732,40 +1732,32 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2]2[8]1, 2 8 8[8] [] 44[4] 8|2|8||4" } }
     - { do: typeMath, name: iw, value: "6, 6", expect: { shows: "[2]2[6, 6]1, 2 6, 6 6, 6[6, 6] [] 44[4] 6, 6|2|6, 6||4" } }
 expectedFailures:
-    cells:
-        ref: "#4273"
-        reason: "a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), and an input bound to it is one of its own; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 5 (typeMath): shows'
-            - 'after step 5 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 6 (typeMath): shows'
-            - 'after step 6 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 7 (typeMath): shows'
-            - 'after step 7 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 8 (typeMath): shows'
-            - 'after step 8 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 9 (typeMath): shows'
-            - 'after step 9 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 10 (typeMath): shows'
-            - 'after step 10 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 11 (reload): shows'
-            - 'after step 11 (reload): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 12 (typeMath): shows'
-            - 'after step 12 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 13 (typeMath): shows'
-            - 'after step 13 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after step 14 (typeMath): shows'
-            - 'after step 14 (typeMath): unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
+            - 'no info at "$m2"'
+    cells:
+        ref: "#4273, #5180"
+        reason: "a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), and an input bound to it is one of its own; $m2 in a case not shown is two blanks; and a list in a conditional in a list takes no other count; no info at load where a reader could cause it"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (typeMath): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - "after step 9 (typeMath): shows"
+            - "after step 10 (typeMath): shows"
+            - "after step 11 (reload): shows"
+            - "after step 12 (typeMath): shows"
+            - "after step 13 (typeMath): shows"
+            - "after step 14 (typeMath): shows"
+            - 'no info at "$m2"'
+            - 'unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
 ```
 
 ```yaml case
@@ -2061,7 +2053,7 @@ steps:
 ```yaml case
 name: a point follows its source through one, two and three coordinates, and so do its extends
 doenetML: <mathInput name="m" prefill="(1,2)"/><point name="P" coords="$m"/><point name="Q" extend="$P"/><p name="n">$P.numDimensions $Q.numDimensions</p>
-expect: { shows: "[(1,2)] (1,2) (1,2) 2 2" }
+expect: { shows: "[(1,2)] (1,2) (1,2) 2 2", diagnostics: [{ level: info, marks: 'coords="$m"' }] }
 steps:
     - do: typeMath
       name: m
@@ -2071,6 +2063,17 @@ steps:
       name: m
       value: (1,2,3)
       expect: { shows: "[(1,2,3)] (1,2,3) (1,2,3) 3 3" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$m\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$m\""'
 ```
 
 ```yaml case
@@ -2456,6 +2459,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "(1,2) (1,2) (1,2) 2" }
+    diagnostics:
+        - { level: info, marks: 'coords="$m"' }
+        - { level: info, marks: '<point name="Pc"><math>$m</math></point>' }
 steps:
     - do: typeMath
       name: im
@@ -2482,13 +2488,21 @@ steps:
           showsOf:
               - { name: p, shows: "(1,2) (1,2) (1,2) 2" }
 expectedFailures:
-    cells:
-        ref: "#3480, #3444"
-        reason: "the math refuses a tuple of another size; a point whose content is a <math> holding a reference to a tuple is an error"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after step 1 (typeMath): p shows'
-            - 'after step 2 (typeMath): p shows'
-            - 'after step 3 (typeMath): p shows'
+            - 'no info at "coords=\"$m\""'
+            - 'no info at "<point name=\"Pc\"><math>$m</math></point>"'
+    cells:
+        ref: "#3480, #3444, #5180"
+        reason: "the math refuses a tuple of another size; a point whose content is a <math> holding a reference to a tuple is an error; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$m\""'
+            - 'no info at "<point name=\"Pc\"><math>$m</math></point>"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -2764,6 +2778,7 @@ expect:
         - { level: error, marks: '<updateValue name="uQ" target="$P" newValue="$Q"/>' }
         - { level: info, marks: '<updateValue name="uPmi" target="$Pmi" newValue="(4,5,6)"/>' }
         - { level: info, marks: '<updateValue name="uNv" target="$P" newValue="$nv"/>' }
+        - { level: info, marks: 'coords="$mi"' }
 steps:
     - do: click
       name: uPmi
@@ -2782,27 +2797,31 @@ expectedFailures:
         ref: "#4120, #3949"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (click): b shows"
             - 'no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uQ\" target=\"$P\" newValue=\"$Q\"/>"'
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
-            - 'no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'no info at "coords=\"$mi\""'
     cells:
         ref: "#4120, #5179"
         reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (click): b shows"
             - 'no error at "<updateValue name=\"uPc\" target=\"$Pc\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
-            - 'no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
+            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
@@ -2833,6 +2852,8 @@ expect:
         - { level: error, marks: '<updateValue name="u5" target="$l5" newValue="$Q $Q3"/>', quotes: ["entry 1"] }
         - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="(1,2,3) (5,6,7)"/>', quotes: ["entry 1"] }
         - { level: info, marks: '<updateValue name="u6" target="$l6" newValue="$nvl"/>', quotes: ["entry 1"] }
+        - { level: info, marks: 'coords="$mi"' }
+        - { level: info, marks: 'coords="$mi2"' }
 steps:
     - do: click
       name: u4
@@ -2851,29 +2872,35 @@ expectedFailures:
         ref: "#4120, #3949"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (click): b shows"
             - 'no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
             - 'after the load: no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
-            - 'no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
+            - 'after the load: no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
+            - 'after step 1 (click): no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
+            - 'no info at "coords=\"$mi\""'
+            - 'no info at "coords=\"$mi2\""'
     cells:
         ref: "#4106, #5179"
         reason: "a list whose entries come from elsewhere is an arity error as a target; no info at load where a reader could cause it"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (click): b shows"
             - 'no error at "<updateValue name=\"u1\" target=\"$l1\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'no error at "<updateValue name=\"u2\" target=\"$l2\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'no error at "<updateValue name=\"u3\" target=\"$l3\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 2"]'
             - 'no error at "<updateValue name=\"u5\" target=\"$l5\" newValue=\"$Q $Q3\"/>" quoting ["entry 1"]'
             - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
             - 'no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
+            - 'no info at "coords=\"$mi\""'
+            - 'no info at "coords=\"$mi2\""'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>"'
 ```
 
@@ -3979,6 +4006,7 @@ expect:
         - { level: error, marks: '<updateValue name="b5" target="$l5" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
         - { level: error, marks: '<updateValue name="b6" target="$l6" newValue="(5,6) (1,2,3)"/>', quotes: ["entry 2"] }
         - { level: info, marks: '<updateValue name="a4" target="$l4" newValue="(1,2,3) (5,6)"/>', quotes: ["entry 1"] }
+        - { level: info, marks: 'coords="$mPmi"' }
 steps:
     - do: click
       name: a4
@@ -4069,20 +4097,20 @@ expectedFailures:
         ref: "#4120, #3949"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 6 (typeMath): b shows'
-            - 'after step 7 (typeMath): b shows'
-            - 'after step 8 (click): b shows'
-            - 'after step 9 (click): b shows'
-            - 'after step 10 (click): b shows'
-            - 'after step 11 (click): b shows'
-            - 'after step 12 (click): b shows'
-            - 'after step 13 (click): b shows'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (typeMath): b shows"
+            - "after step 3 (typeMath): b shows"
+            - "after step 4 (typeMath): b shows"
+            - "after step 5 (typeMath): b shows"
+            - "after step 6 (typeMath): b shows"
+            - "after step 7 (typeMath): b shows"
+            - "after step 8 (click): b shows"
+            - "after step 9 (click): b shows"
+            - "after step 10 (click): b shows"
+            - "after step 11 (click): b shows"
+            - "after step 12 (click): b shows"
+            - "after step 13 (click): b shows"
             - 'no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
             - 'no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
             - 'no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
@@ -4095,24 +4123,25 @@ expectedFailures:
             - 'no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'no info at "coords=\"$mPmi\""'
     cells:
         ref: "#4106, #5179"
         reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input; no info at load where a reader could cause it"
         fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 6 (typeMath): b shows'
-            - 'after step 7 (typeMath): b shows'
-            - 'after step 8 (click): b shows'
-            - 'after step 9 (click): b shows'
-            - 'after step 10 (click): b shows'
-            - 'after step 11 (click): b shows'
-            - 'after step 12 (click): b shows'
-            - 'after step 13 (click): b shows'
+            - "after the load: b shows"
+            - "after step 1 (click): b shows"
+            - "after step 2 (typeMath): b shows"
+            - "after step 3 (typeMath): b shows"
+            - "after step 4 (typeMath): b shows"
+            - "after step 5 (typeMath): b shows"
+            - "after step 6 (typeMath): b shows"
+            - "after step 7 (typeMath): b shows"
+            - "after step 8 (click): b shows"
+            - "after step 9 (click): b shows"
+            - "after step 10 (click): b shows"
+            - "after step 11 (click): b shows"
+            - "after step 12 (click): b shows"
+            - "after step 13 (click): b shows"
             - 'no error at "<updateValue name=\"a1\" target=\"$l1\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
             - 'no error at "<updateValue name=\"a2\" target=\"$l2\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
             - 'no error at "<updateValue name=\"a3\" target=\"$l3\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
@@ -4125,7 +4154,20 @@ expectedFailures:
             - 'no error at "<updateValue name=\"b5\" target=\"$l5\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'no error at "<updateValue name=\"b6\" target=\"$l6\" newValue=\"(5,6) (1,2,3)\"/>" quoting ["entry 2"]'
             - 'no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'no info at "coords=\"$mPmi\""'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 4 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 5 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 6 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 7 (typeMath): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 8 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 9 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 10 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 11 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 12 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
+            - 'after step 13 (click): unexpected info doenet-w0223 at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>"'
 ```
 
 ```yaml case
@@ -5591,7 +5633,7 @@ doenetML: |
     <mathInput name="c" prefill="(1,2)"/><mathInput name="d" prefill="(1,2)"/>
     <point name="P" coords="$c"/><point name="Q" coords="$d.immediateValue"/>
     <mathInput name="px" bindValueTo="$P.x"/><mathInput name="qy" bindValueTo="$Q.y"/>
-expect: { shows: "[(1, 2)] [(1, 2)] (1, 2) (1, 2) [1] [2]" }
+expect: { shows: "[(1, 2)] [(1, 2)] (1, 2) (1, 2) [1] [2]", diagnostics: [{ level: info, marks: 'coords="$c"' }, { level: info, marks: 'coords="$d.immediateValue"' }] }
 steps:
     - do: typeMath
       name: px
@@ -5601,6 +5643,19 @@ steps:
       name: qy
       value: "4"
       expect: { shows: "[(3, 2)] [(1, 4)] (3, 2) (1, 4) [3] [4]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$c\""'
+            - 'no info at "coords=\"$d.immediateValue\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$c\""'
+            - 'no info at "coords=\"$d.immediateValue\""'
 ```
 
 ```yaml case
@@ -5928,6 +5983,8 @@ doenetML: |
     <graph><point name="P" coords="$mi"/><point name="Q" extend="$P" x="2$n-1"/></graph>
 expect:
     renders: { P: { coords: [3, 1] }, Q: { coords: [1, 1] } }
+    diagnostics:
+        - { level: info, marks: 'coords="$mi"' }
 steps:
     - do: drag
       name: Q
@@ -5941,6 +5998,17 @@ steps:
       expect:
           references: [{ ref: $n, value: 2.5 }]
           renders: { P: { coords: [6, 9] }, Q: { coords: [4, 9] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
@@ -9641,10 +9709,10 @@ expectedFailures:
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
 
 **Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`,
-`<wrapNumberPeriodic>`, `<abs>`, `<setSmallToZero>`, a slider's `step`) runs backward by writing to its source the
-value it shows: what was entered, snapped. A slider does this whether it is dragged or its value is
-written by another input bound to the same value. An author who wants the raw entry reads it from
-the input.
+`<wrapNumberPeriodic>`, `<abs>`, `<setSmallToZero>`, a slider's `step`) runs backward by writing to
+its source the value it shows: what was entered, snapped. A slider does this whether it is dragged
+or its value is written by another input bound to the same value. An author who wants the raw entry
+reads it from the input.
 
 **Examples.**
 | Written | Result |
@@ -9663,8 +9731,8 @@ a source value that gives exactly what is shown: nothing is guessed, unlike `$a+
 **Related.** INTERACTION-1.3, INTERACTION-2.2.
 
 **Status.** Known violations: #3220 (the JavaScript core writes the value typed through `<round>`,
-`<floor>`, `<ceil>` and `<setSmallToZero>`, and both cores keep a value another input writes to a slider's value
-unsnapped).
+`<floor>`, `<ceil>` and `<setSmallToZero>`, and both cores keep a value another input writes to a
+slider's value unsnapped).
 
 **Cases.**
 

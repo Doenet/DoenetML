@@ -333,6 +333,8 @@ expect:
     references:
         - { ref: $coords.text, value: "(1, 2)" }
         - { ref: $ss.cellA1.text, value: "(1, 2)" }
+    diagnostics:
+        - { level: info, marks: 'coords="$(coords.math)"' }
 steps:
     - do: typeMath
       name: x1
@@ -347,6 +349,17 @@ steps:
           shows: "[graph: point] [3]"
           references:
               - { ref: $coords.text, value: "(3, 2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
 ```
 
 ```yaml case
@@ -361,6 +374,8 @@ expect:
     references:
         - { ref: $coords.text, value: "(1, 2)" }
         - { ref: $A1.text, value: "(1, 2)" }
+    diagnostics:
+        - { level: info, marks: 'coords="$(coords.math)"' }
 steps:
     - do: typeMath
       name: x1
@@ -370,6 +385,17 @@ steps:
           references:
               - { ref: $coords.text, value: "(3, 2)" }
               - { ref: $A1.text, value: "(3, 2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
 ```
 
 ```yaml case

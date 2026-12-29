@@ -2508,10 +2508,23 @@ doenetML: |
       <p name="e" copy="$P"/>
     </conditionalContent>
     <p>$cc.d.h | $cc.e.h</p>
-expect: { shows: "[false] x, 2 x ＿ | ＿" }
+expect: { shows: "[false] x, 2 x ＿ | ＿", diagnostics: [{ level: info, marks: '$cc.d.h' }, { level: info, marks: '$cc.e.h' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] x, 2 x x, 2 x x | x" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] x, 2 x ＿ | ＿" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.d.h"'
+            - 'no info at "$cc.e.h"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.d.h"'
+            - 'no info at "$cc.e.h"'
 ```
 
 ```yaml case
@@ -3845,7 +3858,7 @@ expect:
 ```
 
 ```yaml case
-name: a point in a conditional in a group extending the group is a cycle, an error at the extend, and the rest is shown
+name: a point in a conditional in a group extending the group is a cycle, an error at the extend's reference, and the rest is shown
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <p name="p"><group name="h"><conditionalContent><case condition="true"><point extend="$h"/></case></conditionalContent></group></p><p name="q">after</p>
@@ -3866,7 +3879,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: maths in two groups, each extending the other's group, are a cycle, an error at each extend, and the rest is shown
+name: maths in two groups, each extending the other's group, are a cycle, an error at each extend's reference, and the rest is shown
 principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
 doenetML: |
     <p name="p"><group name="k"><math extend="$l"/></group><group name="l"><math extend="$k"/></group></p><p name="q">after</p>
@@ -3891,7 +3904,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a math in a select's option extending the select is a cycle, an error at the extend, and the rest is shown
+name: a math in a select's option extending the select is a cycle, an error at the extend's reference, and the rest is shown
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <p name="p"><select name="s"><option><math extend="$s"/></option></select></p><p name="q">after</p>
@@ -3912,7 +3925,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a math in a group of two extending the group is an error at the extend, once, and the rest is shown
+name: a math in a group of two extending the group is an error at it, once, and the rest is shown
 principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
 doenetML: |
     <p name="p"><group name="g"><text>a</text><math extend="$g"/></group></p><p name="q">after</p>
@@ -3920,7 +3933,7 @@ expect: { showsOf: [{ name: p, shows: "a⟦⟧" }, { name: q, shows: after }], d
 ```
 
 ```yaml case
-name: a math in a repeat extending the repeat is an error at the extend, once, and the rest is shown
+name: a math in a repeat extending the repeat is an error at it, once, and the rest is shown
 principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
 doenetML: |
     <p name="p"><repeat name="r" for="1 2"><math extend="$r"/></repeat></p><p name="q">after</p>
@@ -4038,7 +4051,7 @@ expect: { showsOf: [{ name: q, shows: "after" }], diagnostics: [{ level: error, 
 ```
 
 ```yaml case
-name: maths in the cases of two conditionals, each extending the other conditional, are a cycle, an error at each extend at load, and the else of each is shown
+name: maths in the cases of two conditionals, each extending the other conditional, are a cycle, an error at each extend's reference at load, and the else of each is shown
 principle: DIAGNOSTICS-1.1
 doenetML: |
     <booleanInput name="b"/><p name="p2">[<conditionalContent name="c1"><case condition="$b"><math extend="$c2"/></case><else><math>1</math></else></conditionalContent>|<conditionalContent name="c2"><case condition="$b"><math extend="$c1"/></case><else><math>2</math></else></conditionalContent>]</p>
@@ -4070,7 +4083,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: maths in three groups, each extending the next group, are a cycle, an error at each extend
+name: maths in three groups, each extending the next group, are a cycle, an error at each extend's reference
 doenetML: |
     <p name="p3">[<group name="k1"><math extend="$k2"/></group>|<group name="k2"><math extend="$k3"/></group>|<group name="k3"><math extend="$k1"/></group>]</p>
 expect: { showsOf: [{ name: p3, shows: "[⟦⟧|⟦⟧|⟦⟧]" }], diagnostics: [{ level: error, marks: $k2 }, { level: error, marks: $k3 }, { level: error, marks: $k1 }] }
@@ -4097,7 +4110,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a math extending itself, and two, three and four extending each other in a ring, are an error at each extend, while a chain from a name that names nothing is one error and blanks
+name: a math extending itself, and two, three and four extending each other in a ring, are an error at each extend's reference, while a chain from a name that names nothing is one error and blanks
 principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
 doenetML: |
     <math extend="$a1" name="a1" />
@@ -4190,7 +4203,7 @@ expect:
 ```
 
 ```yaml case
-name: a text holding a text that extends it, and two or three texts holding extends of each other in a ring, are an error at each extend
+name: a text holding a text that extends it, and two or three texts holding extends of each other in a ring, are an error at each extend's reference
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <text name="v1"><text extend="$v1"/></text>

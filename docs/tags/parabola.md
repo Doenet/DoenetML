@@ -780,9 +780,10 @@ expectedFailures:
 
 ### parabola.constraint: a point constrained to a parabola goes to its nearest point
 
-**Statement.** A parabola is an object a point can be constrained to: `<constrainTo>` puts the
-point at the parabola's nearest point, as point.constraints states for every object (a point with a
-coordinate that isn't a number keeps its coordinates), and a drag rests where the constraint puts the drop point (point.drag-constrained).
+**Statement.** A parabola is an object a point can be constrained to: `<constrainTo>` puts the point
+at the parabola's nearest point, as point.constraints states for every object (a point with a
+coordinate that isn't a number keeps its coordinates), and a drag rests where the constraint puts
+the drop point (point.drag-constrained).
 
 ```yaml case
 name: a point goes to the nearest point of y = x², and a drag rests on it
@@ -843,8 +844,9 @@ expectedFailures:
 
 ## Open items
 
-- **The vertex and the equation where `a` is 0, or from a blank point**: not stated. Where `a` is 0 (three points on a line),
-  the JavaScript core gives the vertex `(＿, ＿)`, the cells core `(NaN, NaN)`; from a blank point the
-  cells core gives the equation `y = ＿ x^{2} + ＿ x + ＿`. Points no parabola passes through are decided (parabola.no-parabola).
+- **The vertex and the equation where `a` is 0, or from a blank point**: not stated. Where `a` is 0
+  (three points on a line), the JavaScript core gives the vertex `(＿, ＿)`, the cells core
+  `(NaN, NaN)`; from a blank point the cells core gives the equation `y = ＿ x^{2} + ＿ x + ＿`. Points
+  no parabola passes through are decided (parabola.no-parabola).
 - **What a graph lists it as**: not stated. In `shows`, the JavaScript core lists a parabola among
   a graph's kinds as `parabola`, the cells core as `curve`.

@@ -206,12 +206,12 @@ steps:
 
 **Statement.** A `<cascadeMessage>` serves only a cascade. Written anywhere but directly in a
 cascade or directly in a division step of one (at the top of a document, in a `<div>`, in a `<p>`,
-in a section that isn't a step, or deeper in a step), it isn't drawn, with a warning at it (DIAGNOSTICS-2.1). A `<group>`, a `<repeat>` or a shown `<case>` is transparent: a message it
-puts directly in a cascade or a step is in its place, and one it puts elsewhere is misplaced.
-Written in a `<setup>`, it gives no warning, and a reference to it acts as the message written where
-the reference is; a step referenced into a cascade keeps its own message. What a message in a
-section written outside a cascade and referenced into one as a step does where it is written is
-open.
+in a section that isn't a step, or deeper in a step), it isn't drawn, with a warning at it
+(DIAGNOSTICS-2.1). A `<group>`, a `<repeat>` or a shown `<case>` is transparent: a message it puts
+directly in a cascade or a step is in its place, and one it puts elsewhere is misplaced. Written in
+a `<setup>`, it gives no warning, and a reference to it acts as the message written where the
+reference is; a step referenced into a cascade keeps its own message. What a message in a section
+written outside a cascade and referenced into one as a step does where it is written is open.
 
 ```yaml case
 name: a message at the top of a document isn't drawn, with a warning

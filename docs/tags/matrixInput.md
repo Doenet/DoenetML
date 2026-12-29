@@ -693,10 +693,10 @@ expectedFailures:
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
 
 **Statement.** A `<vector>` keeps its dimension (INTERACTION-1.6) and a `<matrix>` its size, and
-nothing bound to one can change it, so a matrix input bound to one shows its entries and doesn't draw its size
-controls. Unless `showSizeControls="false"` is written, an info at the input, at load, says why. An action
-that sets its size can never work: an error at load, at the action (ACTIONS-1.4). No case checks that the
-controls aren't drawn, which no `renders` field describes.
+nothing bound to one can change it, so a matrix input bound to one shows its entries and doesn't
+draw its size controls. Unless `showSizeControls="false"` is written, an info at the input, at load,
+says why. An action that sets its size can never work: an error at load, at the action
+(ACTIONS-1.4). No case checks that the controls aren't drawn, which no `renders` field describes.
 
 ```yaml case
 name: bound to a vector or a matrix, there is an info that its size controls aren't drawn, unless showSizeControls is written false, and an action that sets its size is an error at load
@@ -1248,31 +1248,34 @@ expectedFailures:
 
 **Statement.** `minComponentWidth` works for each of its boxes as `minWidth` does for a
 `<mathInput>` (`mathInput.min-width`), as decided on #3250: a box is never narrower, and grows wider
-as what is typed needs. It is a size, a number of pixels or a length with a unit, and one that can't
-be read, or is negative, is an error at the attribute, and the input is made as if it weren't
-written. `$mi.minComponentWidth` shows the size in its normal form (`120px`).
+as what is typed needs. It is 20 pixels unless written, room for one or two characters, where a
+`<mathInput>`'s `minWidth` is 50. It is a size, a number of pixels or a length with a unit, and one
+that can't be read, or is negative, is an error at the attribute, and the input is made as if it
+weren't written. `$mi.minComponentWidth` shows the size in its normal form (`120px`).
 
 ```yaml case
-name: minComponentWidth is a size, shown in pixels
+name: minComponentWidth is a size, shown in pixels, and 20px unless written
 doenetML: |
-    <matrixInput name="a" minComponentWidth="120"/><matrixInput name="b" minComponentWidth="80px"/><matrixInput name="c"/><p name="p">$a.minComponentWidth $b.minComponentWidth</p>
-expect: { showsOf: [{ name: p, shows: "120px 80px" }] }
+    <matrixInput name="a" minComponentWidth="120"/><matrixInput name="b" minComponentWidth="80px"/><matrixInput name="c"/><p name="p">$a.minComponentWidth $b.minComponentWidth $c.minComponentWidth</p>
+expect: { showsOf: [{ name: p, shows: "120px 80px 20px" }] }
 expectedFailures:
     js:
         ref: "#5192"
         reason: "it is no property, and isn't read as a size"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
             - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
+            - 'after the load: unexpected error doenet-e0106 at "$c.minComponentWidth"'
     cells:
         ref: "#5192"
         reason: "it is no property, and isn't read as a size"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: unexpected error doenet-i0051 at "minComponentWidth=\"80px\""'
             - 'after the load: unexpected error doenet-e0106 at "$a.minComponentWidth"'
             - 'after the load: unexpected error doenet-e0106 at "$b.minComponentWidth"'
+            - 'after the load: unexpected error doenet-e0106 at "$c.minComponentWidth"'
 ```
 
 ```yaml case
@@ -1308,5 +1311,3 @@ expectedFailures:
   `0.000000000700`.
 - **How wide a box is drawn with `minComponentWidth`**: not checked; `renders` doesn't describe a box
   (`a renders field`).
-- **The width where no `minComponentWidth` is written**: not stated. A `<mathInput>` has 50px; the
-  JavaScript core has 0 here.

@@ -29,13 +29,13 @@ With unique variants, two variants never draw the same, so `«≠a»` in another
 
 ### variantControl.num-variants: `numVariants` is how many variants there are, 100 unless it or `variantNames` is written
 
-**Statement.** `numVariants="5"` gives a document five variants, or as many as there are combinations
-of its selections, when those are fewer (CHOICES-2.10): `numVariants="10"` for a letter from `x` to
-`z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100, unless `variantNames` is
-written: then it is the number of names, whether or not the combinations are counted (CHOICES-2.10). It
-is read as any number is (ATTRIBUTES-1.1): `2+2` is 4, and a digit written as a character reference
-(`&#51;`) is that digit. Written with no value, it is an error at it, and read as not written (ATTRIBUTES-1.1,
-CHOICES-2.9).
+**Statement.** `numVariants="5"` gives a document five variants, or as many as there are
+combinations of its selections, when those are fewer (CHOICES-2.10): `numVariants="10"` for a letter
+from `x` to `z` gives three. With no `numVariants`, or no `<variantControl>`, it is 100, unless
+`variantNames` is written: then it is the number of names, whether or not the combinations are
+counted (CHOICES-2.10). It is read as any number is (ATTRIBUTES-1.1): `2+2` is 4, and a digit
+written as a character reference (`&#51;`) is that digit. Written with no value, it is an error at
+it, and read as not written (ATTRIBUTES-1.1, CHOICES-2.9).
 
 ```yaml case
 principle: CHOICES-2.10

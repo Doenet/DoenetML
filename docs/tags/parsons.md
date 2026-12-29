@@ -331,10 +331,10 @@ No case checks this yet beyond an answer's submission (`parsons.correct`): no st
 `layout`, `vertical` or `horizontal`, `vertical` unless written; `horizontalAlign`, how each block's
 content is aligned, `left`, `center` or `right`, `left` unless written; and `maxIndent`, the deepest
 indentation the reader can give a block, one more than the largest `indent` written unless written
-itself. A `maxIndent` that isn't whole is rounded (`2.5` is 3), with no diagnostic, `0` means the reader
-can't indent, and a negative one is an error at the attribute, read as not written (DIAGNOSTICS-2.8). A
-problem has no `creditAchieved`: the answer that grades it does. `layout` and `horizontalAlign` are read in any letter case and are lowercase. `label` is its
-`<label>`.
+itself. A `maxIndent` that isn't whole is rounded (`2.5` is 3), with no diagnostic, `0` means the
+reader can't indent, and a negative one is an error at the attribute, read as not written
+(DIAGNOSTICS-2.8). A problem has no `creditAchieved`: the answer that grades it does. `layout` and
+`horizontalAlign` are read in any letter case and are lowercase. `label` is its `<label>`.
 
 ```yaml case
 name: the properties of a problem, written and by default

@@ -88,11 +88,11 @@ expectedFailures:
 ### m.answer: an `<answer>` in typeset math isn't drawn, with a warning
 
 **Statement.** An `<answer>` written inside typeset math (an `<m>`, an `<me>`, or an `<mrow>` of an
-`<md>`) isn't drawn, nor any input it holds or makes, and there is a warning (DIAGNOSTICS-2.1) at the
-`<answer>`, as for a block tag (`m.block-tags`): an answer can't be typeset inside LaTeX. The warning suggests what works: the input written in the math, naming the
-answer with `forAnswer`, and the `<answer>` outside the math, comparing that input in a `<when>`.
-That input is drawn in the math (`m.inputs`), and shows the answer's correctness once it is
-submitted:
+`<md>`) isn't drawn, nor any input it holds or makes, and there is a warning (DIAGNOSTICS-2.1) at
+the `<answer>`, as for a block tag (`m.block-tags`): an answer can't be typeset inside LaTeX. The
+warning suggests what works: the input written in the math, naming the answer with `forAnswer`, and
+the `<answer>` outside the math, comparing that input in a `<when>`. That input is drawn in the math
+(`m.inputs`), and shows the answer's correctness once it is submitted:
 
 ```xml
 <m>x = <mathInput name="mi" forAnswer="$ans"/> + 3</m>

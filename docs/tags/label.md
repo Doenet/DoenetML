@@ -16,12 +16,11 @@ as `[answer]` and an input its value in brackets.
 
 **Statement.** A `<label>` with `for` naming an input, or an answer with the input it makes, is
 drawn where it is written, in a `<p>` or a `<div>`, with its markup, and labels that input (which
-the cases don't check: `renders` doesn't read an input's accessible label). It gives no diagnostic. A `for` naming an
-answer whose inputs are written inside it is an error at `for`: name the input instead. So is a `for`
-naming anything else, or more than one component (DIAGNOSTICS-2.8): the label is drawn, and labels
-nothing. A `for` on a label
-in a graph, or on the label of an object in one, does nothing, with a warning at the label
-(DIAGNOSTICS-2.8).
+the cases don't check: `renders` doesn't read an input's accessible label). It gives no diagnostic.
+A `for` naming an answer whose inputs are written inside it is an error at `for`: name the input
+instead. So is a `for` naming anything else, or more than one component (DIAGNOSTICS-2.8): the label
+is drawn, and labels nothing. A `for` on a label in a graph, or on the label of an object in one,
+does nothing, with a warning at the label (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: a label for an answer is drawn in its paragraph

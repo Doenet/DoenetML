@@ -14,10 +14,10 @@ What it shares with other tags is the principles': its pieces are shown with com
 
 **Statement.** A split cuts its text into pieces, each a text. By default, and with
 `splitBy="letter"`, each character is a piece, a space and a punctuation mark included. With
-`splitBy="word"` it drops the spaces at the ends and cuts at each run of spaces, so a piece is a word
-with its punctuation (`abc,def`), and none is empty. With `splitBy="comma"` it cuts at each comma, and the spaces around a comma are
-dropped. The pieces are shown separated by commas (LISTS-1.1), and `$s[2]` is the second piece
-(LISTS-1.2).
+`splitBy="word"` it drops the spaces at the ends and cuts at each run of spaces, so a piece is a
+word with its punctuation (`abc,def`), and none is empty. With `splitBy="comma"` it cuts at each
+comma, and the spaces around a comma are dropped. The pieces are shown separated by commas
+(LISTS-1.1), and `$s[2]` is the second piece (LISTS-1.2).
 
 ```yaml case
 name: by letter by default, by word, or by comma

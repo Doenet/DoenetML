@@ -10,9 +10,9 @@ that check it, run on the JavaScript core and the cells core.
 
 **Statement.** A pre shows its content as a block of its own, in a fixed-width font, with its
 spaces, indentation and line breaks as written. What is written inside, text, markup, math or a
-reference, shows there as it would elsewhere. An extend of it shows it again (REFERENCES-1.2). In a `<p>`, which doesn't
-take a block, it is shown, with a warning at it (DIAGNOSTICS-2.1). No
-case checks the spaces and line breaks, which `shows` reads alike, nor the font.
+reference, shows there as it would elsewhere. An extend of it shows it again (REFERENCES-1.2). In a
+`<p>`, which doesn't take a block, it is shown, with a warning at it (DIAGNOSTICS-2.1). No case
+checks the spaces and line breaks, which `shows` reads alike, nor the font.
 
 ```yaml case
 name: its content shows, a reference and math included, and an extend shows it again

@@ -470,7 +470,8 @@ expectedFailures:
 `<setup>`, or put there by a `<group>`, a `<repeat>` or a `<case>` (PLACEMENT-1.2), changes its
 style for everything in that division, written before or after it, and in the divisions inside,
 which may change it again for themselves. It doesn't reach outside the division. Written anywhere
-else (in a `<p>` or a `<graph>`, or in a `<setup>` inside one of them) it changes nothing, with a warning at it (DIAGNOSTICS-2.1).
+else (in a `<p>` or a `<graph>`, or in a `<setup>` inside one of them) it changes nothing, with a
+warning at it (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: a definition styles its division, before or after it, and the divisions in it, which may change it again; not outside

@@ -11,8 +11,9 @@ core.
 
 ### description.stray: a description written where nothing takes it isn't drawn, with a warning
 
-**Statement.** A `<description>` written directly where nothing takes it, as in a `<p>` or directly in a
-`<document>`, is a child that isn't taken: it isn't drawn, with a warning at it (DIAGNOSTICS-2.1). A reference to a description where nothing takes one acts exactly as a
+**Statement.** A `<description>` written directly where nothing takes it, as in a `<p>` or directly
+in a `<document>`, is a child that isn't taken: it isn't drawn, with a warning at it
+(DIAGNOSTICS-2.1). A reference to a description where nothing takes one acts exactly as a
 description written there, whatever it holds: it isn't drawn, with a warning at the reference.
 
 ```yaml case

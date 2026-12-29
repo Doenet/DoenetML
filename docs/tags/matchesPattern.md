@@ -321,11 +321,11 @@ expectedFailures:
 `patternMatches`, where it matches a blank, and is a warning at `parameters`. An entry of
 `parameters` that isn't a variable name (a number, an expression such as `x^2`, a blank `()`, a
 primed name such as `f'`) is no parameter: the pattern is matched as if that entry weren't written,
-so a blank in the pattern stays one to match as written. Such an entry is an error at
-`parameters`, as one bad entry of any list attribute is (ATTRIBUTES-1.1), and an error box follows the
-matchesPattern (DIAGNOSTICS-1.2). Several are one error, which names each. Where a reader could make the pattern lack a parameter, as
-`parameters` or `pattern` comes from an input, it is an info at `parameters` instead, at load
-(DIAGNOSTICS-2.9).
+so a blank in the pattern stays one to match as written. Such an entry is an error at `parameters`,
+as one bad entry of any list attribute is (ATTRIBUTES-1.1), and an error box follows the
+matchesPattern (DIAGNOSTICS-1.2). Several are one error, which names each. Where a reader could make
+the pattern lack a parameter, as `parameters` or `pattern` comes from an input, it is an info at
+`parameters` instead, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a parameter the pattern lacks matches a blank, with a warning

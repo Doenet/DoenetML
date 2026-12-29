@@ -969,7 +969,8 @@ steps:
 
 ### slider.placement: a slider is a block of its own; in a graph it isn't drawn, and in a `<p>` it is, with a warning
 
-**Statement.** A slider stands on its own on the page. In a `<graph>` it isn't drawn, with a warning at the slider (graph.children), and its value is still what `$s` reads. A `<p>` doesn't hold one: it
+**Statement.** A slider stands on its own on the page. In a `<graph>` it isn't drawn, with a warning
+at the slider (graph.children), and its value is still what `$s` reads. A `<p>` doesn't hold one: it
 is drawn there, with a warning at the slider (DIAGNOSTICS-2.1).
 
 ```yaml case

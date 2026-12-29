@@ -22,11 +22,12 @@ what the author wrote, and stays. Nothing a reader does (an entry, a click, a dr
 changes and no case shown adds or removes one. So an author who opens a document sees everything it
 will ever report, without trying what a reader might do.
 
-Every variant has the same errors. Only what is written counts: `numToSelect="3"` decides an error,
-a `$n` whose value is 3 doesn't. A problem that depends on values or the variant is not an error:
-the component is missing (VALUES-1.2), with an info, or a warning when the author should write
-something else (DIAGNOSTICS-2.2). An info says at load what a reader could cause, whatever the value
-is then (DIAGNOSTICS-2.9).
+Every variant has the same diagnostics, infos and warnings too: a problem that only some variants
+have is reported in each. Only what is written counts: `numToSelect="3"` decides an error, a `$n`
+whose value is 3 doesn't. A problem that depends on values or the variant is not an error: the
+component is missing (VALUES-1.2), with an info, or a warning when the author should write something
+else (DIAGNOSTICS-2.2). An info says at load what a reader could cause, whatever the value is then
+(DIAGNOSTICS-2.9).
 
 **Examples.**
 
@@ -35,6 +36,7 @@ is then (DIAGNOSTICS-2.9).
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><p>$nothing</p></case></conditionalContent>` | `e0104` at `$nothing` at load, though the case isn't shown. Checking `b` adds no error          |
 | `<selectFromSequence from="1" to="2" numToSelect="3"/>`                                                        | `e0036` at the tag, in every variant                                                            |
 | `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a" numToSelect="3"/>`         | `e0073` at the second tag, in every variant: "when `$a` = 1, it has 1 value to select 3 from"   |
+| `<list name="l">1 2</list><selectFromSequence name="s" from="2" to="3"/><p>$l[$s]</p>`                          | an info at `$l[$s]` in every variant, though only the one that draws 3 shows `＿`                |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>`                                                | no error: shows `＿`, with an info `w0104` at `$l[$i]`. Typing `2` shows `2`, and the info stays |
 
 **Exceptions.**
@@ -600,6 +602,26 @@ expectedFailures:
             - 'no info at "length=\"$n\""'
 ```
 
+```yaml case
+name: an index from a random choice that names nothing in some variants has the same info in every variant
+doenetML: |
+    <list name="l">1 2</list><selectFromSequence name="s" from="2" to="3"/><p name="p">$l[$s]</p><p name="q"><boolean>$s = 2</boolean></p>
+expect: { diagnostics: [{ level: info, marks: "$l[$s]" }] }
+steps:
+    - { do: load, variant: 2, expect: { diagnostics: [{ level: info, marks: "$l[$s]" }] } }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "no info: an index past an end that can change is silent"
+        fails:
+            - 'no info at "$l[$s]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$l[$s]"'
+```
+
 ### DIAGNOSTICS-1.2: every error shows as an error box
 
 **Rule.** An error is meant to be obvious, so that an author fixes every error before the document
@@ -822,15 +844,15 @@ expectedFailures:
 **Rule.** A `<graph>`, an `<image>`, a `<video>`, a `<chart>` or an input (a `<textInput>`, a
 `<mathInput>`, a `<booleanInput>`, a `<choiceInput>`, a `<matrixInput>`, a `<fractionInput>`, a
 `<slider>`, or the input an `<answer>` makes), a `<matching>`, a `<cardSort>` or a `<parsons>`
-(which a reader operates as an input) that has no short description and no label, and isn't `decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
+(which a reader operates as an input) that has no short description and no label, and isn't
+`decorative`, gets an accessibility diagnostic at its opening tag (`<graph`), of level 1: a reader
 using a screen reader would meet it with no name. A short description or a label with no text in it
 (empty or blank) is none. So is one that is a reference whose value is blank at load, and it stays
-none when the reader fills it in. A `<label
-for>` naming the input is its label (one that is a graph object's label, in a graph, isn't), and so
-is `labelIsName` on an input that has a name. A copy or an extend that
-has its source's short description has one (`shortDescription.copy`). The input an answer makes is
-reported at the `<answer`. A `<video>` has no label and isn't `decorative`: only a short description
-names it.
+none when the reader fills it in. A `<label for>` naming the input is its label (one that is a graph
+object's label, in a graph, isn't), and so is `labelIsName` on an input that has a name. A copy or
+an extend that has its source's short description has one (`shortDescription.copy`). The input an
+answer makes is reported at the `<answer`. A `<video>` has no label and isn't `decorative`: only a
+short description names it.
 
 An input written in an `<m>`, an `<me>` or an `<md>` (a `<mathInput>` or a `<textInput>`,
 `m.inputs`, or an `inline` `<choiceInput>`, though how one is drawn there is open) is named by the
@@ -1455,13 +1477,14 @@ read as the document runs, so it is a warning (DIAGNOSTICS-2.2).
 A tag placed where no parent uses it is a warning at that tag, not at what holds it, one for each,
 whether it is written there or put there by a `<group>` or a `<repeat>` (a reference that puts one
 there is marked itself); the editor's schema check is a hint, and the core's warning is what
-decides. Loose text where none is used has no tag of its own, so its warning is at the tag it is in. A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a `<spreadsheet>` and a
-`<matrix>` aside) are warnings too. So are a `<table>`, a `<tabular>` and a
-`<spreadsheet>` in a `<p>`: a paragraph holds what is drawn within its lines, and a table is a block
-of its own (#3250). A `<slider>` is one too (`slider.placement`). So is anything in a
-`<sideBySide>` but a block component, each of which is a panel: an `<answer>`, an input, a
-`<math>`, a displayed equation, loose text; the warning says to put it in a `<stack>`, which is one
-panel and holds anything (`sideBySide.panels`, #3250).
+decides. Loose text where none is used has no tag of its own, so its warning is at the tag it is in.
+A `<cell>` outside a `<row>` and a `<row>` outside a `<tabular>` (a `<spreadsheet>` and a `<matrix>`
+aside) are warnings too. So are a `<table>`, a `<tabular>` and a `<spreadsheet>` in a `<p>`: a
+paragraph holds what is drawn within its lines, and a table is a block of its own (#3250). A
+`<slider>` is one too (`slider.placement`). So is anything in a `<sideBySide>` but a block
+component, each of which is a panel: an `<answer>`, an input, a `<math>`, a displayed equation,
+loose text; the warning says to put it in a `<stack>`, which is one panel and holds anything
+(`sideBySide.panels`, #3250).
 
 Whether such a tag is still drawn depends on the tag: one that means something on its own is drawn
 where it is (a `<p>` written directly in an `<ol>`, a `<section>` in a `<p>`, a `<table>`, a
@@ -2516,9 +2539,10 @@ expectedFailures:
 
 **Rule.** A diagnostic marks the text that causes it: a reference, also one inside an `extend` or
 `copy` attribute (`$z` in `<math name="z" extend="$z"/>`); an attribute; or the tag. A misplaced tag
-is marked itself, not what holds it (DIAGNOSTICS-2.1). A cycle is marked at each reference on it. An error is
-reported once, at its cause. A reference to a component in error shows a blank (DIAGNOSTICS-2.5),
-and a copy of content holding one shows the error box again; neither reports anything more.
+is marked itself, not what holds it (DIAGNOSTICS-2.1). A cycle is marked at each reference on it. An
+error is reported once, at its cause. A reference to a component in error shows a blank
+(DIAGNOSTICS-2.5), and a copy of content holding one shows the error box again; neither reports
+anything more.
 
 **Examples.**
 
@@ -5424,7 +5448,8 @@ expectedFailures:
   gives `true` no meaning (ATTRIBUTES-1.1). An empty `name`, and an empty `for` on a repeat, are
   errors: a component's name and a repeat's items can't be nothing.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
-  overspecifies (`w0007`, `w0202`), or one written twice (`w0201`). On a tag that doesn't exist, only the unknown tag is an error.
+  overspecifies (`w0007`, `w0202`), or one written twice (`w0201`). On a tag that doesn't exist,
+  only the unknown tag is an error.
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
   warning saying which mode reads it (`w0217`), never silence.
 - **An empty attribute read as a number, a math or a point** (`slope=""`) is read as not written,
@@ -6327,7 +6352,13 @@ an iteration not made yet.
 
 - **An entry the input itself can't take is no diagnostic:** a word typed for a `<number>`, which
   snaps back (INTERACTION-1.1), or a list typed into a plain `<mathInput>`, which is a blank
-  (LISTS-1.7).
+  (LISTS-1.7). An entry the input takes, but that what reads it can't use, has an info: `[5,6]`,
+  where `<point coords="$mi"/>` reads the input.
+- **A setting a reader can clear has one, also where a blank has a meaning of its own.** With
+  `<constrainToGrid dx="$dx"/>`, clearing `dx` leaves `x` unconstrained (point.constraints): the blank
+  keeps that meaning, and there is an info at `dx="$dx"`, at load.
+- **A name in a case that isn't always shown has one**, at each reference to it, as at a tag made
+  from it: it is a blank until the case is shown (CHOICES-1.5).
 
 **Examples.**
 
@@ -6338,6 +6369,7 @@ an iteration not made yet.
 | `<list name="l">1 2 3</list><slider name="i" from="1" to="3" step="1"/><p>$l[$i]</p>` | no diagnostic: the slider takes only 1, 2 and 3 |
 | `<list name="l">1 2 3</list><slider name="i" from="1" to="4" step="1"/><p>$l[$i]</p>` | info at `$l[$i]`: a reader can slide to 4 |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | info `w0072`, which stays when `b` is checked |
+| `<mathInput name="mi" prefill="(1,2)"/><point coords="$mi"/>` | info at `coords="$mi"`: a reader can type `[5,6]` |
 | `<graph><point name="A">(1,2)</point><point name="B">(3,4)</point><line through="$A $B"/></graph>` | no diagnostic: only free drags could bring `A` and `B` together |
 | the same, with `<constrainToGrid/>` in each point | info at `through="$A $B"`: a reader can put both points at one place |
 

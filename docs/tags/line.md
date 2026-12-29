@@ -125,6 +125,8 @@ expect:
         - { ref: $g.slope, value: .inf }
         - { ref: $h.slope, value: .inf }
         - { ref: $i.slope, value: .inf }
+    diagnostics:
+        - { level: info, marks: 'slope="$mi"' }
 steps:
     - do: typeMath
       name: mi
@@ -144,12 +146,18 @@ steps:
               - { ref: $l.slope, value: .inf }
 expectedFailures:
     js:
-        ref: "#4423"
-        reason: "a slope of -Infinity reads -Infinity"
+        ref: "#4423, #3949"
+        reason: "a slope of -Infinity reads -Infinity; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: $g.slope is"
             - "after the load: $i.slope is"
+            - 'no info at "slope=\"$mi\""'
             - "after step 1 (typeMath): $l.slope is"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "slope=\"$mi\""'
 ```
 
 ### line.equation: a line written as an equation
@@ -441,7 +449,6 @@ measures are blank. So does one that doesn't parse (`/2`). Written as the line's
 warning at the line, and as `equation` an error at the attribute (DIAGNOSTICS-2.1).
 
 ```yaml case
-# Pinning: no principle decides where an equation's warning goes; both cores put it at the line.
 name: an equation that isn't linear is a blank line, with a warning at the line
 doenetML: |
     <graph><line name="l">y = x^2</line></graph>
@@ -582,9 +589,10 @@ expectedFailures:
 it (DIAGNOSTICS-2.8, whose cases have a line with only an empty `slope` or `equation`): the line is
 the one the rest of what is written makes. An empty `through` (`through=""`) is a list of no points,
 a value a line takes, with no diagnostic: the points it lacks come from line.defaults, as for any
-list too short to make a line, so it is the line written with no points. A
-`slope` or `equation` written as a reference that is blank for now (an empty input) is blank until
-it has a value: the line isn't drawn, and once the value is there, the line is drawn from it.
+list too short to make a line, so it is the line written with no points. A `slope` or `equation`
+written as a reference that is blank for now (an empty input) is blank until it has a value: the
+line isn't drawn, and once the value is there, the line is drawn from it. A `slope` a reader can
+clear has an info at it, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: an empty slope beside a point, and an empty equation beside two points, are as if not written, with a warning
@@ -639,6 +647,8 @@ expect:
     renders:
         l: { points: [[1, 2], [null, null]] }
         m: { points: [[null, null], [null, null]] }
+    diagnostics:
+        - { level: info, marks: 'slope="$ms"' }
 steps:
     - do: typeMath
       name: ms
@@ -652,6 +662,17 @@ steps:
       expect:
           references:
               - { ref: $m.slope, value: 3 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "slope=\"$ms\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "slope=\"$ms\""'
 ```
 
 ### line.degenerate: a line through one point twice is no line, with a warning or an info
@@ -1309,6 +1330,8 @@ expect:
     references:
         - { ref: $l.slope, value: 3 }
         - { ref: $k.slope, value: 2 }
+    diagnostics:
+        - { level: info, marks: 'slope="$m"' }
 steps:
     - do: drag
       name: l
@@ -1341,6 +1364,17 @@ steps:
       expect:
           renders:
               k: { points: [[1, 0], [1.1961161351381842, 0.9805806756909202]] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "slope=\"$m\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "slope=\"$m\""'
 ```
 
 ```yaml case

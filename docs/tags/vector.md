@@ -22,16 +22,16 @@ of the document (or inside `at`) without changing it.
 
 **Statement.** A vector has a tail, a head and a displacement, the head minus the tail. It is
 written with any two of them: `tail` and `head`, `tail` and its displacement, or `head` and its
-displacement (its displacement written as its content or in `displacement`, `xs`, `x`, `y` or
-`z`, vector.displacement). What isn't written is taken from what is: the tail is the origin when
-neither it nor the head and the displacement together give it, and the displacement is (1, 0)
-when neither it nor the tail and the head together give it. So `<vector/>` goes from (0, 0) to
-(1, 0), `<vector head="(2,3)"/>` from the origin, and `<vector tail="(3,4)"/>` to (4, 4). Given all
-three, the head is ignored, with a warning at `head` (DIAGNOSTICS-2.2). When what is written gives
-different numbers of coordinates (`tail="(3,4,5)"` with `head="(1,2)"`), the vector has no value, with an error at the vector that names both, as attributes
-that contradict each other can't be used (DIAGNOSTICS-2.8), or a warning there where one of the two is its
-content. One part may be written from another of the
-vector's own (`head="$(v.tail)"`): it is that part, and follows it.
+displacement (its displacement written as its content or in `displacement`, `xs`, `x`, `y` or `z`,
+vector.displacement). What isn't written is taken from what is: the tail is the origin when neither
+it nor the head and the displacement together give it, and the displacement is (1, 0) when neither
+it nor the tail and the head together give it. So `<vector/>` goes from (0, 0) to (1, 0),
+`<vector head="(2,3)"/>` from the origin, and `<vector tail="(3,4)"/>` to (4, 4). Given all three,
+the head is ignored, with a warning at `head` (DIAGNOSTICS-2.2). When what is written gives
+different numbers of coordinates (`tail="(3,4,5)"` with `head="(1,2)"`), the vector has no value,
+with an error at the vector that names both, as attributes that contradict each other can't be used
+(DIAGNOSTICS-2.8), or a warning there where one of the two is its content. One part may be written
+from another of the vector's own (`head="$(v.tail)"`): it is that part, and follows it.
 
 ```yaml case
 name: nothing written is from the origin to (1,0)
@@ -2748,11 +2748,11 @@ expect:
 ### vector.properties: its tail, head and displacement are its properties, and an index selects a component
 
 **Statement.** `$v.tail`, `$v.head` and `$v.displacement` are its tail, its head and its
-displacement. `$v.x`, `$v.y` and `$v.z` are its displacement's components, `$v.xs` the list of
-them (a change to it changes the displacement), and an index selects one: `$v[2]` and
-`$v.xs[2]` are its second. So does an index into its value, `$v.value[2]`, however the vector is
-written, as `$P.value[2]` of a point does. `$v.numDimensions` is how many it has. `$v.magnitude` is its length; a
-change to it scales the vector from its tail, keeping its direction, and a negative one is
+displacement. `$v.x`, `$v.y` and `$v.z` are its displacement's components, `$v.xs` the list of them
+(a change to it changes the displacement), and an index selects one: `$v[2]` and `$v.xs[2]` are its
+second. So does an index into its value, `$v.value[2]`, however the vector is written, as
+`$P.value[2]` of a point does. `$v.numDimensions` is how many it has. `$v.magnitude` is its length;
+a change to it scales the vector from its tail, keeping its direction, and a negative one is
 refused.
 
 The names `$v.x1`, `$v.x2`, `$v.x3` are not part of this statement: they are entry names,

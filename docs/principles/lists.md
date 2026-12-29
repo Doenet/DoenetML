@@ -3192,6 +3192,12 @@ wrapper of what it holds.
 - **None:** the wrapper holds nothing, and acts as if nothing were written there (VALUES-1.7).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
 
+A `<module>` that holds one component, apart from its `<moduleAttributes>`, passes a property to it
+the same way: `$M.selectedIndex`, where `M` holds a `<choiceInput>`. An attribute the module
+declares comes first, so `$M.x` of a module that declares an `x` is that attribute, and not the `x`
+of the point it holds (module.attributes). Of a module that holds several components, a property
+neither it nor its attributes have names nothing: an error, as for a group.
+
 A `<conditionalContent>` or a selection that picks one stands for what it shows, a wrapper. Where
 every branch holds one component, a property after it that some branch's component lacks is a
 warning at load, at the reference, and a blank while that branch is shown. Where a branch holds
@@ -4930,6 +4936,49 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (setBoolean): p shows"
             - 'unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
+```
+
+```yaml case
+name: a property of a module holding one component is that component's, and a name the module declares comes first
+doenetML: |
+    <module name="M"><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput></module>
+    <module name="Q"><setup><math name="z">3</math></setup> <point>(3,4)</point></module>
+    <module name="D"><moduleAttributes><math name="x">9</math></moduleAttributes><point>(3,4)</point></module>
+    <module name="E" copy="$D" x="8"/>
+    <p name="p">$M.selectedIndex</p><p name="q">$Q.x|$Q.y|$Q.hide</p><p name="r">$D.x|$D.y|$E.x|$E.y</p>
+expect: { showsOf: [{ name: q, shows: "3|4|false" }, { name: r, shows: "9|4|8|4" }] }
+steps:
+    - do: choose
+      name: ci
+      text: b
+      expect: { showsOf: [{ name: p, shows: "2" }] }
+expectedFailures:
+    cells:
+        ref: "#5276"
+        reason: "a property isn't read from what a module holds"
+        fails:
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - 'unexpected error doenet-e0106 at "$M.selectedIndex"'
+            - 'unexpected error doenet-e0106 at "$Q.x"'
+            - 'unexpected error doenet-e0106 at "$Q.y"'
+            - 'unexpected error doenet-e0106 at "$D.y"'
+            - 'unexpected error doenet-e0106 at "$E.y"'
+            - "after step 1 (choose): p shows"
+```
+
+```yaml case
+name: a property of a module holding several components names nothing, an error at the reference
+doenetML: |
+    <module name="M"><point>(3,4)</point><math>1</math></module><p name="p">[$M.x]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $M.x }] }
+expectedFailures:
+    js:
+        ref: "#5276"
+        reason: "a property of a module holding several is read from each"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$M.x"'
 ```
 
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load

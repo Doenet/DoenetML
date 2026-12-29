@@ -727,8 +727,8 @@ DIAGNOSTICS-2.2.
 **Why.** A reference that always shows something surprises an author less than one that shows
 nothing and appears later; a blank shows where something is expected.
 
-**Related.** VALUES-1.7, VALUES-1.3, VALUES-2.3, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1, LISTS-2.4,
-ANSWERS-1.2.
+**Related.** VALUES-1.7, VALUES-1.3, VALUES-2.3, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1,
+LISTS-2.4, ANSWERS-1.2.
 
 **Status.** Known violations: #2581 (a `<math>` the author wrote that doesn't parse has no
 diagnostic).
@@ -822,12 +822,23 @@ expect: { shows: "false []" }
 ```yaml case
 name: an empty math input makes a point written from it a blank
 doenetML: <mathInput name="mi"/><point name="P">$mi</point>
-expect: { shows: "[] ＿" }
+expect: { shows: "[] ＿", diagnostics: [{ level: info, marks: '<point name="P">$mi</point>' }] }
 steps:
     - do: typeMath
       name: mi
       value: (1,2)
       expect: { shows: "[(1,2)] (1,2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">$mi</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">$mi</point>"'
 ```
 
 ```yaml case
@@ -1565,18 +1576,28 @@ doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><number name="n">2</number><text name="t">a</text><boolean name="B">true</boolean><point name="P">(3,4)</point></case></conditionalContent></setup>
     <graph><point name="P5"><label>A $cc.P B</label></point><point name="P1"><label>A $cc.m B</label></point><point name="P2"><label>A <number extend="$cc.n"/> B</label></point><point name="P3"><label>A <text extend="$cc.t"/> B</label></point><point name="P4"><label>A <boolean extend="$cc.B"/> B</label></point><label name="L">A $cc.m B</label></graph><mathInput name="mi"><label>A <text extend="$cc.t"/> B</label></mathInput>
     <p name="p"><text>x $cc.t y</text>|<text>x <text extend="$cc.t" hide/></text>|<text>x <text extend="$cc.t"/></text>|<text>x <text hide>y</text></text></p>
-expect: { showsOf: [{ name: p, shows: "x ＿ y|x ＿|x ＿|x y" }], renders: { L: { text: "A ＿ B" }, P2: { label: "A ＿ B" }, P3: { label: "A ＿ B" }, P4: { label: "A false B" }, P5: { label: "A ＿ B" }, mi: { label: "A ＿ B" } }, diagnostics: [{ level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<text extend="$cc.t" hide/>' }, { level: info, marks: '<text extend="$cc.t"/>' }] }
+expect: { showsOf: [{ name: p, shows: "x ＿ y|x ＿|x ＿|x y" }], renders: { L: { text: "A ＿ B" }, P2: { label: "A ＿ B" }, P3: { label: "A ＿ B" }, P4: { label: "A false B" }, P5: { label: "A ＿ B" }, mi: { label: "A ＿ B" } }, diagnostics: [{ level: info, marks: '<number extend="$cc.n"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<boolean extend="$cc.B"/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '<text extend="$cc.t" hide/>' }, { level: info, marks: '<text extend="$cc.t"/>' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.m' }, { level: info, marks: '$cc.m' }, { level: info, marks: '$cc.t' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "x a y|x a|x a|x y" }], renders: { L: { text: "A 1 B" }, P1: { label: 'A \(1\) B' }, P2: { label: "A 2 B" }, P3: { label: "A a B" }, P4: { label: "A true B" }, mi: { label: "A a B" } } } }
 expectedFailures:
     js:
-        ref: "#3235"
-        reason: "a tag made from a name in a case not shown has no info"
+        ref: "#3235, #3949"
+        reason: "a tag made from a name in a case not shown has no info; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<number extend=\"$cc.n\"/>"'
             - 'no info at "<text extend=\"$cc.t\"/>"'
             - 'no info at "<boolean extend=\"$cc.B\"/>"'
             - 'no info at "<text extend=\"$cc.t\" hide/>"'
+            - 'no info at "$cc.P"'
+            - 'no info at "$cc.m"'
+            - 'no info at "$cc.t"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.P"'
+            - 'no info at "$cc.m"'
+            - 'no info at "$cc.t"'
 ```
 
 ```yaml case
@@ -1610,10 +1631,21 @@ doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><point name="P">(3,4)</point></case></conditionalContent></setup>
     <graph name="g"><list type="point" name="q">$cc.P <point name="Q">(5,6)</point> (7,1)</list></graph><graph name="k"><collect name="c" from="$g" componentType="point"/></graph>
     <p name="p">$q|$q[1]|$q[1].x|$q[2]|$c[1]</p><p name="r"><repeat for="$q" valueName="e">$e.y</repeat></p>
-expect: { showsOf: [{ name: p, shows: "＿, (5, 6), (7, 1)|＿|＿|(5, 6)|＿" }, { name: r, shows: "＿, 6, 1" }] }
+expect: { showsOf: [{ name: p, shows: "＿, (5, 6), (7, 1)|＿|＿|(5, 6)|＿" }, { name: r, shows: "＿, 6, 1" }], diagnostics: [{ level: info, marks: '$cc.P' }] }
 steps:
     - { do: drag, name: Q, to: [-1, -2], expect: { showsOf: [{ name: p, shows: "＿, (-1, -2), (7, 1)|＿|＿|(-1, -2)|＿" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(3, 4), (-1, -2), (7, 1)|(3, 4)|3|(-1, -2)|(3, 4)" }, { name: r, shows: "4, -2, 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.P"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.P"'
 ```
 
 ```yaml case
@@ -1623,9 +1655,20 @@ doenetML: |
     <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><vector name="V">(3,4)</vector></case></conditionalContent></setup>
     <graph name="g"><list type="vector" name="q">(1,2) $cc.V</list><vector name="v" extend="$q[2]"/></graph>
     <p name="p">$q|$q[2]</p><p name="s">$v</p>
-expect: { showsOf: [{ name: p, shows: "(1,2), ＿|＿" }, { name: s, shows: "＿" }] }
+expect: { showsOf: [{ name: p, shows: "(1,2), ＿|＿" }, { name: s, shows: "＿" }], diagnostics: [{ level: info, marks: '$cc.V' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(1,2), (3,4)|(3,4)" }, { name: s, shows: "(3,4)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.V"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.V"'
 ```
 
 ```yaml case
@@ -1720,9 +1763,20 @@ principle: VALUES-1.3
 doenetML: |
     <mathInput name="mi"/><booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><boolean name="B">true</boolean></case></conditionalContent><boolean name="k">$cc.B</boolean></setup>
     <p name="p"><function>$mi</function>|<function>$mi + 1</function></p><p name="q">$k|<boolean>$k = $k</boolean>|<boolean>not $k</boolean></p>
-expect: { showsOf: [{ name: p, shows: "＿|＿+1" }, { name: q, shows: "false|true|true" }] }
+expect: { showsOf: [{ name: p, shows: "＿|＿+1" }, { name: q, shows: "false|true|true" }], diagnostics: [{ level: info, marks: '$cc.B' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "true|true|false" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.B"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.B"'
 ```
 
 ```yaml case
@@ -1878,7 +1932,7 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿" }]
     renders: { Q: { coords: [null, null] }, v: { head: [null, null] }, pg: { vertices: [[1, 0], [0, 0], [null, null]] }, s: { endpoints: [[0, 0], [null, null]] }, l: { points: [[0, 0], [null, null]] }, E: { through: [null, null] }, F: { endpoint: [null, null] }, c: { center: [null, null] }, d: { center: [null, null] }, e: { center: [null, null] } }
-    diagnostics: [{ level: info, marks: '<point name="Q" extend="$cc.P"/>' }]
+    diagnostics: [{ level: info, marks: '<point name="Q" extend="$cc.P"/>' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }, { level: info, marks: '$cc.P' }]
 steps:
     - do: setBoolean
       name: b
@@ -1888,18 +1942,24 @@ steps:
           renders: { Q: { coords: [5, 1] }, v: { head: [5, 1] }, pg: { vertices: [[1, 0], [0, 0], [5, 1]] }, s: { endpoints: [[0, 0], [5, 1]] }, l: { points: [[0, 0], [5, 1]] }, E: { through: [5, 1] }, F: { endpoint: [-4, 0] }, c: { center: [5, 1] }, d: { center: [5, 1] }, e: { center: [2.5, 2.5] } }
 expectedFailures:
     js:
-        ref: "#3235"
-        reason: "the flat document gives a missing point the coordinates (0, 0), and a missing vector or ray none, and a tag made from a name in a case not shown has no info"
+        ref: "#3235, #3949"
+        reason: "the flat document gives a missing point the coordinates (0, 0), and a missing vector or ray none, and a tag made from a name in a case not shown has no info; no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: renders Q: coords'
-            - 'after the load: renders v: head'
-            - 'after the load: renders pg: vertices'
-            - 'after the load: renders s: endpoints'
-            - 'after the load: renders l: points'
-            - 'after the load: renders E: through'
-            - 'after the load: renders F: endpoint'
-            - 'after the load: renders e: center'
+            - "after the load: renders Q: coords"
+            - "after the load: renders v: head"
+            - "after the load: renders pg: vertices"
+            - "after the load: renders s: endpoints"
+            - "after the load: renders l: points"
+            - "after the load: renders E: through"
+            - "after the load: renders F: endpoint"
+            - "after the load: renders e: center"
             - 'no info at "<point name=\"Q\" extend=\"$cc.P\"/>"'
+            - 'no info at "$cc.P"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.P"'
 ```
 
 ```yaml case
@@ -2098,6 +2158,7 @@ expect:
         - { level: info, marks: "$P[3]" }
         - { level: info, marks: "$P.xs[3]" }
         - { level: info, marks: '<number extend="$P.z"/>' }
+        - { level: info, marks: 'coords="$mi"' }
 steps:
     - { do: typeMath, name: mi, value: "(3,4,5)", expect: { showsOf: [{ name: p, shows: "[5] [5] [5] [5]" }] } }
 expectedFailures:
@@ -2105,11 +2166,12 @@ expectedFailures:
         ref: "#3210, #3949"
         reason: "no info at load, and the number made from $P.z is NaN"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'no info at "$P.z"'
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
             - 'no info at "<number extend=\"$P.z\"/>"'
+            - 'no info at "coords=\"$mi\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
@@ -2118,6 +2180,7 @@ expectedFailures:
             - 'no info at "$P[3]"'
             - 'no info at "$P.xs[3]"'
             - 'no info at "<number extend=\"$P.z\"/>"'
+            - 'no info at "coords=\"$mi\""'
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank

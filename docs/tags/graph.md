@@ -2171,21 +2171,21 @@ expectedFailures:
 
 ### graph.children: a graph draws the graphical objects in it, and what it can place at an anchor
 
-**Statement.** A graph draws the graphical objects written in it (points, lines, curves, …),
-those in a `<group>` in it (PLACEMENT-1.2), what it can place at an anchor, its axis labels and
-its legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is a `<text>`, a
-`<math>`, an `<m>`, an `<md>`, a `<number>`, an `<image>`, a `<label>`, a `<textInput>`, a
-`<mathInput>`, a `<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>`
-(each a button). An input placed there takes typing as it does anywhere, and what follows it
-outside the graph follows it; a button placed there acts when clicked. Where each is drawn, and how
-a reader drags it, is graph.anchor. Other content (text, a
-`<p>`, a `<section>`) isn't drawn, with a warning at the tag, or at the graph for text: an exception, in DIAGNOSTICS-2.1,
-to its rule that a misplaced tag that means something on its own is still drawn. A graph written inside a graph is
-drawn in the outer graph, in the outer graph's region: its objects are drawn there, and
-navigating it, or changing its bounds or scales through an input bound to them, changes the outer
-graph's. Bounds written on the inner graph are ignored, since it is drawn on the outer graph's axes:
-its bounds are the outer graph's, and each bound written on it is a warning at that bound
-(DIAGNOSTICS-2.8), as decided on #3250.
+**Statement.** A graph draws the graphical objects written in it (points, lines, curves, …), those
+in a `<group>` in it (PLACEMENT-1.2), what it can place at an anchor, its axis labels and its
+legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is a `<text>`, a `<math>`,
+an `<m>`, an `<md>`, a `<number>`, an `<image>`, a `<label>`, a `<textInput>`, a `<mathInput>`, a
+`<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>` (each a button). An
+input placed there takes typing as it does anywhere, and what follows it outside the graph follows
+it; a button placed there acts when clicked. Where each is drawn, and how a reader drags it, is
+graph.anchor. Other content (text, a `<p>`, a `<section>`) isn't drawn, with a warning at the tag,
+or at the graph for text: an exception, in DIAGNOSTICS-2.1, to its rule that a misplaced tag that
+means something on its own is still drawn. A graph written inside a graph is drawn in the outer
+graph, in the outer graph's region: its objects are drawn there, and navigating it, or changing its
+bounds or scales through an input bound to them, changes the outer graph's. Bounds written on the
+inner graph are ignored, since it is drawn on the outer graph's axes: its bounds are the outer
+graph's, and each bound written on it is a warning at that bound (DIAGNOSTICS-2.8), as decided on
+#3250.
 
 ```yaml case
 name: the objects in it, in a group, and what it places at an anchor
@@ -4616,9 +4616,9 @@ expect:
 ### graph.in-paragraph: a graph in a `<p>` is drawn, with a warning
 
 **Statement.** A graph is a block of its own, and a `<p>` doesn't take one: a graph written in a
-`<p>` is drawn where it is written, with a warning at the graph, as a table in a `<p>` is: by DIAGNOSTICS-2.1,
-a misplaced tag that means something on its own is still drawn, and a graph does. The warning is as
-decided on #3250.
+`<p>` is drawn where it is written, with a warning at the graph, as a table in a `<p>` is: by
+DIAGNOSTICS-2.1, a misplaced tag that means something on its own is still drawn, and a graph does.
+The warning is as decided on #3250.
 
 ```yaml case
 name: a graph in a paragraph, with a warning

@@ -192,9 +192,9 @@ matches (`a step for <matching>`).
 ### matching.properties: the counts, the orders, the credit, and the attributes as written or their defaults
 
 **Statement.** Beside `numPremises` and `numResponses` (matching.key), `premiseOrder` and
-`responseOrder` (matching.order), and `currentResponses` and `submittedResponses`
-(matching.reader, matching.saving), a matching has `creditAchieved`, `numSubmissions`,
-`numSubmittedResponses` and `responseHasBeenSubmitted`, as an answer does. `premisesLabel` and `responsesLabel` are the headings
+`responseOrder` (matching.order), and `currentResponses` and `submittedResponses` (matching.reader,
+matching.saving), a matching has `creditAchieved`, `numSubmissions`, `numSubmittedResponses` and
+`responseHasBeenSubmitted`, as an answer does. `premisesLabel` and `responsesLabel` are the headings
 of the two columns, `Items` and `Matches` unless written. `matchPartial` is `true` unless written,
 and `allowMultipleMatches` and `showItemFeedback` `false`. `label` is its `<label>`.
 
