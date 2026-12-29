@@ -5486,14 +5486,14 @@ An index into a selection of several whose
 options differ in type (`$sel[1]`) has no one type, so among these items it is an error at the
 reference, decided at load, by the every-option, one-type rule (CHOICES-1.5). The types are:
 
-- **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, any other tag whose value
-  is one of these, as a `<sum>`'s, a `<latex>`'s or an `<and>`'s is, and a reference to an
-  input, `$mi`) has its value's type. **Integer, number and math are one type**, the widest
-  present (a math, if any item is one); so they are wherever one type is asked for: a list, a
+- **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, a reference to an input,
+  `$mi`, and, as an item, any other tag whose value is one of these and that is no object or content
+  below, such as a `<sum>`, a `<latex>` or an `<and>`) has its value's type. **Integer, number and
+  math are one type**, the widest present (a math, if any item is one); so they are wherever one type is asked for: a list, a
   `<sort>`, a repeat's `for`, the branches of a choice (CHOICES-1.5), an `<updateValue>`'s target;
 - **an object** (`<point>`, `<line>`, `<circle>`, `<function>`, `<interval>`, `<matrix>`,
-  `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it (a `<triangle>` is
-  a `<polygon>`). Items of one tag are of that tag, and items of a tag and of tags built on it are
+  `<subsetOfReals>`, `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it
+  (a `<triangle>` is a `<polygon>`). Items of one tag are of that tag, and items of a tag and of tags built on it are
   of that tag: two `<rectangle>`s are a list of rectangles, and a `<rectangle>` beside a
   `<polygon>` a list of polygons, whose entries have only a polygon's properties (LISTS-2.8).
   Items of tags that differ but are all built on one common tag are of the nearest such tag: a
@@ -5578,7 +5578,9 @@ refuses a `<sort>` of a referenced list of objects), #5150 (the cells core: a re
 number or a math is no error), #5328 (an `<indexOf>` or a `<searchSorted>` among points: the
 JavaScript core finds one by its first coordinate, and the cells core refuses the `<indexOf>`), #5594
 (the cells core: a `<latex>` beside a text, or a reference to an `<m>` beside a paragraph, is a type
-mix). Open: which tags are built on which (#3867).
+mix). Open: which tags are built on which (#3867), and whether a name that is a `<sum>` in one
+branch of a choice and a `<math>` in another has one type, as the two have as items, or two, as a
+part's type is its tag (REFERENCES-2.2).
 
 **Cases.**
 
@@ -5775,16 +5777,16 @@ expect:
 name: "each tag whose value is a math or a number is of one type with a math"
 doenetML: |
     <setup><function name="f">x^2</function><math name="s">3x</math></setup>
-    <p><list name="l"><math>x</math> <number>8</number> <integer>3</integer> <coords>(1,2)</coords> <evaluate function="$f" input="3"/> <extractMath type="operand" operandNumber="1">$s</extractMath></list></p>
+    <p><list name="l"><math>x</math> <number>8</number> <integer>3</integer> <coords>(1,2)</coords> <evaluate function="$f" input="3"/> <extractMath type="operand" operandNumber="1">$s</extractMath> <electronConfiguration>1s^2</electronConfiguration></list></p>
     <p><list name="k"><math>x</math> <abs>-1</abs> <ceil>1.5</ceil> <floor>1.5</floor> <round>2.4</round> <sign>-2</sign> <setSmallToZero>10^(-20)</setSmallToZero> <mod>7 3</mod> <gcd>4 6</gcd> <lcm>4 6</lcm> <clampNumber>5</clampNumber> <wrapNumberPeriodic lowerValue="0" upperValue="5">7</wrapNumberPeriodic></list></p>
     <p><list name="m"><math>x</math> <count>1 2</count> <sum>1 2</sum> <product>2 3</product> <mean>1 3</mean> <median>1 2 3</median> <min>1 2</min> <max>1 2</max> <argMin>1 3</argMin> <argMax>1 3</argMax> <variance>1 2 3</variance> <standardDeviation>1 2 3</standardDeviation></list></p>
     <p name="p">$l.numItems $k.numItems $m.numItems</p>
 expect:
     showsOf:
-        - { name: l, shows: "x, 8, 3, (1, 2), 9, 3" }
+        - { name: l, shows: "x, 8, 3, (1, 2), 9, 3, 1s^{2}" }
         - { name: k, shows: "x, 1, 2, 1, 2, -1, 0, 1, 2, 12, 1, 2" }
         - { name: m, shows: "x, 2, 3, 6, 2, 2, 1, 2, 1, 2, 1, 1" }
-        - { name: p, shows: "6 12 12" }
+        - { name: p, shows: "7 12 12" }
 ```
 
 ```yaml case
