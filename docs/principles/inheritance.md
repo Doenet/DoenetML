@@ -1527,8 +1527,9 @@ graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-1.10, ACTIONS-1.1, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a
-graphical object ignores it; a fixed input is drawn as if it took input).
+**Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a graphical
+object ignores it; a fixed input is drawn as if it took input), #5548 (the cells core: a changed
+`disabled` doesn't reach an extend when its container writes one).
 
 **Cases.**
 
@@ -1772,6 +1773,46 @@ steps:
       expect: { shows: "[] [] [b]" }
 ```
 
+```yaml case
+name: a reader's change to disabled is the input's own, beats its container's either way, and reaches the extends that don't write their own
+principle: [INHERITANCE-1.5, ATTRIBUTES-2.4]
+doenetML: |
+    <section name="s"><title>T</title><textInput name="t1" prefill="a"/><textInput name="t2" prefill="b" disabled/><textInput name="t3" prefill="c" disabled="false"/></section>
+    <textInput name="e1" extend="$t1"/><textInput name="e2" extend="$t2"/><textInput name="f1" extend="$t1" disabled="false"/>
+    <booleanInput name="bs" bindValueTo="$s.disabled"/><booleanInput name="b1" bindValueTo="$t1.disabled"/><booleanInput name="b2" bindValueTo="$t2.disabled"/><booleanInput name="b3" bindValueTo="$t3.disabled"/>
+    <p name="p">$s.disabled|$t1.disabled $t2.disabled $t3.disabled|$t1 $t2 $t3</p>
+expect: { showsOf: [{ name: p, shows: "false|false true false|a b c" }] }
+steps:
+    - { do: typeText, name: t1, value: d, expect: { showsOf: [{ name: p, shows: "false|false true false|d b c" }] } }
+    - { do: setBoolean, name: bs, value: true, expect: { showsOf: [{ name: p, shows: "true|true true false|d b c" }] } }
+    - { do: typeText, name: t1, value: x, expect: { showsOf: [{ name: p, shows: "true|true true false|d b c" }] } }
+    - { do: typeText, name: t3, value: f, expect: { showsOf: [{ name: p, shows: "true|true true false|d b f" }] } }
+    - { do: setBoolean, name: b1, value: false, expect: { showsOf: [{ name: p, shows: "true|false true false|d b f" }] } }
+    - { do: setBoolean, name: b2, value: false, expect: { showsOf: [{ name: p, shows: "true|false false false|d b f" }] } }
+    - { do: setBoolean, name: b3, value: true, expect: { showsOf: [{ name: p, shows: "true|false false true|d b f" }] } }
+    - { do: setBoolean, name: bs, value: false, expect: { showsOf: [{ name: p, shows: "false|false false true|d b f" }] } }
+    - { do: typeText, name: e2, value: g, expect: { showsOf: [{ name: p, shows: "false|false false true|d g f" }] } }
+    - { do: setBoolean, name: b2, value: true, expect: { showsOf: [{ name: p, shows: "false|false true true|d g f" }] } }
+    - { do: typeText, name: e2, value: h, expect: { showsOf: [{ name: p, shows: "false|false true true|d g f" }] } }
+```
+
+```yaml case
+name: a change to the disabled of an input whose section writes one reaches its extend
+principle: REFERENCES-1.5
+doenetML: <section disabled="false"><title>T</title><textInput name="t" prefill="a"/></section><textInput name="e" extend="$t"/><booleanInput name="b" bindValueTo="$t.disabled"/><p name="p">$t.disabled $e.disabled</p>
+expect: { showsOf: [{ name: p, shows: false false }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: true true }] } }
+    - { do: typeText, name: e, value: z, expect: { references: [{ ref: $e, value: a }] } }
+expectedFailures:
+    cells:
+        ref: "#5548"
+        reason: "the extend keeps its own disabled"
+        fails:
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 2 (typeText): $e'
+```
+
 ### INHERITANCE-1.12: `hide`: the component isn't drawn, and nothing else about it changes
 
 **Rule.** A hidden component isn't drawn, and neither is anything inside it (INHERITANCE-1.5).
@@ -1824,8 +1865,8 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violation: #3947 (on the JavaScript core, a hidden container's `text` leaves out
-what is hidden only through it).
+**Status.** Known violations: #3947 (on the JavaScript core, a hidden container's `text` leaves out
+what is hidden only through it), #4771 (the cells core: a button that changes `hidden` is an error).
 
 **Cases.**
 
@@ -2001,6 +2042,33 @@ doenetML: |
     <p>$c.numVertices $r.width</p>
 expect:
     shows: "[graph: point] 3 3"
+```
+
+```yaml case
+name: a button that changes an input's hidden hides it and shows it again, the entry kept, through a reload
+principle: [INTERACTION-1.2, SAVING-2.1]
+doenetML: |
+    <p name="p"><textInput name="ti" prefill="a"/></p>
+    <updateValue name="h" type="boolean" target="$ti.hidden" newValue="true"><label>hide</label></updateValue><updateValue name="s" type="boolean" target="$ti.hidden" newValue="false"><label>show</label></updateValue>
+    <p name="r">$ti.hidden|$ti</p>
+expect: { showsOf: [{ name: p, shows: "[a]" }, { name: r, shows: false|a }] }
+steps:
+    - { do: typeText, name: ti, value: b, expect: { showsOf: [{ name: r, shows: false|b }] } }
+    - { do: click, name: h, expect: { showsOf: [{ name: p, shows: "" }, { name: r, shows: true|b }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "" }, { name: r, shows: true|b }] } }
+    - { do: click, name: s, expect: { showsOf: [{ name: p, shows: "[b]" }, { name: r, shows: false|b }] } }
+    - { do: typeText, name: ti, value: c, expect: { showsOf: [{ name: p, shows: "[c]" }, { name: r, shows: false|c }] } }
+expectedFailures:
+    cells:
+        ref: "#4771"
+        reason: "the button \"can never act\", an error"
+        fails:
+            - 'unexpected error cells-action-never-acts at "<updateValue name=\"h\" type=\"boolean\" target=\"$ti.hidden\" newValue=\"true\"><label>hide</label></updateValue>"'
+            - 'unexpected error cells-action-never-acts at "<updateValue name=\"s\" type=\"boolean\" target=\"$ti.hidden\" newValue=\"false\"><label>show</label></updateValue>"'
+            - 'after step 2 (click): p shows'
+            - 'after step 2 (click): r shows'
+            - 'after step 3 (reload): p shows'
+            - 'after step 3 (reload): r shows'
 ```
 
 ## How they are inherited
@@ -3157,6 +3225,27 @@ expectedFailures:
         fails:
             - 'no error at "<updateValue name=\"u\" target=\"$P.styleNumber\" newValue=\"0\"/>"'
             - 'no info at "<updateValue name=\"v\" target=\"$P.styleNumber\" newValue=\"$mi\"/>"'
+```
+
+```yaml case
+name: a change to a graph's fixed holds and frees the point that writes none, and a change to a point's own is kept whatever the graph's becomes
+principle: INHERITANCE-1.1
+doenetML: |
+    <graph name="g"><point name="A">(1,2)</point><point name="B" fixed="false">(3,4)</point><point name="C" fixed>(5,6)</point></graph>
+    <booleanInput name="bg" bindValueTo="$g.fixed"/><booleanInput name="ba" bindValueTo="$A.fixed"/><booleanInput name="bb" bindValueTo="$B.fixed"/>
+    <p name="p">$g.fixed|$A.fixed $B.fixed $C.fixed|$A $B $C</p>
+expect: { showsOf: [{ name: p, shows: "false|false false true|(1,2) (3,4) (5,6)" }] }
+steps:
+    - { do: drag, name: A, to: [2, 2], expect: { showsOf: [{ name: p, shows: "false|false false true|(2,2) (3,4) (5,6)" }] } }
+    - { do: drag, name: C, to: [2, 2], expect: { showsOf: [{ name: p, shows: "false|false false true|(2,2) (3,4) (5,6)" }] } }
+    - { do: setBoolean, name: bg, value: true, expect: { showsOf: [{ name: p, shows: "true|true false true|(2,2) (3,4) (5,6)" }] } }
+    - { do: drag, name: A, to: [9, 9], expect: { showsOf: [{ name: p, shows: "true|true false true|(2,2) (3,4) (5,6)" }] } }
+    - { do: drag, name: B, to: [8, 8], expect: { showsOf: [{ name: p, shows: "true|true false true|(2,2) (8,8) (5,6)" }] } }
+    - { do: setBoolean, name: ba, value: false, expect: { showsOf: [{ name: p, shows: "true|false false true|(2,2) (8,8) (5,6)" }] } }
+    - { do: setBoolean, name: bb, value: true, expect: { showsOf: [{ name: p, shows: "true|false true true|(2,2) (8,8) (5,6)" }] } }
+    - { do: drag, name: A, to: [7, 7], expect: { showsOf: [{ name: p, shows: "true|false true true|(7,7) (8,8) (5,6)" }] } }
+    - { do: drag, name: B, to: [1, 1], expect: { showsOf: [{ name: p, shows: "true|false true true|(7,7) (8,8) (5,6)" }] } }
+    - { do: setBoolean, name: bg, value: false, expect: { showsOf: [{ name: p, shows: "false|false true true|(7,7) (8,8) (5,6)" }] } }
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
@@ -5579,8 +5668,11 @@ principle: [INHERITANCE-1.7]
 doenetML: |
     <graph fixed><point name="P">(1,2)</point></graph>
     <graph fixed="false"><point extend="$P" name="Q"/><point copy="$P" name="R"/></graph>
-    <p name="p">$Q.fixed $R.fixed</p>
-expect: { showsOf: [{ name: p, shows: "true false" }] }
+    <p name="p">$Q.fixed $R.fixed|$P $R</p>
+expect: { showsOf: [{ name: p, shows: "true false|(1,2) (1,2)" }] }
+steps:
+    - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "true false|(1,2) (1,2)" }] } }
+    - { do: drag, name: R, to: [5, 6], expect: { showsOf: [{ name: p, shows: "true false|(1,2) (5,6)" }] } }
 ```
 
 ```yaml case
@@ -5593,6 +5685,28 @@ expect: { showsOf: [{ name: p, shows: "(1, 2) (1, 2) true false" }] }
 steps:
     - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(1, 2) (1, 2) true false" }] } }
     - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4) (3, 4) true false" }] } }
+```
+
+```yaml case
+name: a point fixed and freed as the document runs holds and frees its extend, one written fixed="false" too, and an extend of an input a group fixes takes no typing
+principle: INHERITANCE-1.1
+doenetML: |
+    <graph><point name="A"/><point name="C" fixed>(3,4)</point></graph><graph><point extend="$A" name="A2"/><point extend="$C" name="C2"/><point extend="$A" name="A3" fixed="false"/><point extend="$C" name="C3" fixed="false"/></graph>
+    <booleanInput name="ba" bindValueTo="$A.fixed"/><booleanInput name="bc" bindValueTo="$C.fixed"/><group fixed><mathInput name="mi" prefill="x"/></group><mathInput name="mj" extend="$mi"/>
+    <p name="p">$A.fixed $C.fixed $A2.fixed $C2.fixed|$A $C|$mi $mj.fixed</p>
+expect: { showsOf: [{ name: p, shows: "false true false true|(0,0) (3,4)|x true" }] }
+steps:
+    - { do: drag, name: A2, to: [1, 2], expect: { showsOf: [{ name: p, shows: "false true false true|(1,2) (3,4)|x true" }] } }
+    - { do: drag, name: A3, to: [2, 2], expect: { showsOf: [{ name: p, shows: "false true false true|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: C2, to: [5, 6], expect: { showsOf: [{ name: p, shows: "false true false true|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: C3, to: [5, 6], expect: { showsOf: [{ name: p, shows: "false true false true|(2,2) (3,4)|x true" }] } }
+    - { do: typeMath, name: mj, value: y, expect: { showsOf: [{ name: p, shows: "false true false true|(2,2) (3,4)|x true" }] } }
+    - { do: setBoolean, name: ba, value: true, expect: { showsOf: [{ name: p, shows: "true true true true|(2,2) (3,4)|x true" }] } }
+    - { do: setBoolean, name: bc, value: false, expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: A2, to: [7, 7], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: A3, to: [7, 7], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (3,4)|x true" }] } }
+    - { do: drag, name: C2, to: [8, 8], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (8,8)|x true" }] } }
+    - { do: drag, name: C3, to: [9, 9], expect: { showsOf: [{ name: p, shows: "true false true false|(2,2) (9,9)|x true" }] } }
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -5744,6 +5858,21 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
+```
+
+```yaml case
+name: an input disabled as the document runs disables its extend, not one written disabled="false"
+principle: INHERITANCE-1.4
+doenetML: |
+    <textInput name="t" prefill="a"/><textInput name="e" extend="$t"/><textInput name="f" extend="$t" disabled="false"/><booleanInput name="b" bindValueTo="$t.disabled"/>
+    <p name="p">$t.disabled $e.disabled $f.disabled|$t</p>
+expect: { showsOf: [{ name: p, shows: "false false false|a" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "true true false|a" }] } }
+    - { do: typeText, name: e, value: x, expect: { showsOf: [{ name: p, shows: "true true false|a" }] } }
+    - { do: typeText, name: f, value: k, expect: { showsOf: [{ name: p, shows: "true true false|k" }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p, shows: "false false false|k" }] } }
+    - { do: typeText, name: e, value: y, expect: { showsOf: [{ name: p, shows: "false false false|y" }] } }
 ```
 
 ```yaml case

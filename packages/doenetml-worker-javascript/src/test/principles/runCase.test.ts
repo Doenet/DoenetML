@@ -2432,6 +2432,49 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 }
             });
 
+            it("a number typed into a pretzel's box, found by the statement beside it", async () => {
+                const doenetML =
+                    '<pretzel name="p" mode="circuit"><problem><statement><p>P 1</p></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>same</statement><answer>A3</answer></problem><problem><statement>same</statement><answer>A4</answer></problem></pretzel><textInput name="ti"/><pretzel name="h" hide><problem><statement>P5</statement><answer>A5</answer></problem></pretzel>';
+                const typed = (name: string, beside: string, shows?: string) =>
+                    failures(
+                        {
+                            doenetML,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "typeText",
+                                    name,
+                                    beside,
+                                    value: "7",
+                                    expect:
+                                        shows === undefined ? {} : { shows },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const box = (value: string) => `«a»[${value}] P2«b»`;
+                expect(await typed("p", "P2", box("7"))).eq("");
+                expect(await typed("p", "P2", box("8"))).toMatch(
+                    /^after step 1 \(typeText\): shows /,
+                );
+                // Whitespace is ignored, as in `shows`; a circuit's first
+                // box takes nothing.
+                expect(await typed("p", "P1", "«a»[1] P1«b»")).eq("");
+                expect(await typed("p", "P3")).toMatch(
+                    /after step 1 \(typeText\): .*draws no box beside a statement that shows "P3"/,
+                );
+                expect(await typed("p", "same")).toMatch(
+                    /draws 2 boxes beside a statement that shows "same"/,
+                );
+                expect(await typed("ti", "P2")).toMatch(
+                    /"ti" is a <textInput>: only a pretzel has boxes beside statements/,
+                );
+                expect(await typed("h", "P5")).toMatch(
+                    /can't type into "h": it isn't drawn/,
+                );
+            });
+
             it("a case's flags reach the core, at the load, a reload and a load step", async () => {
                 /** `x` typed into `mi` after the load (and again after a
                  * reload), with the host's `flags`, claimed to show

@@ -42,9 +42,11 @@ import type {
     HeadlessCoreFactory,
     HeadlessCoreOptions,
     HeadlessFlatDast,
+    HeadlessFlatDastElement,
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import {
+    canonicalShows,
     shows,
     showsMatch,
     showsOf,
@@ -1576,6 +1578,94 @@ export async function answersOwnInput(
     return inputs[0];
 }
 
+/** Reach the component `target` from `from` by reading children
+ * (`getChildren`), as `answersOwnInput` reaches an answer's input: a core may
+ * take an action only on a component a path or a children read named to it,
+ * as the cells core's does, and one found in the flat DAST wasn't. Throws
+ * when it isn't below `from`. */
+async function reachByChildren(
+    core: HeadlessCore,
+    from: number,
+    target: number,
+): Promise<void> {
+    const seen = new Set<number>([from]);
+    const toRead = [from];
+    for (let next = toRead.pop(); next !== undefined; next = toRead.pop()) {
+        for (const { componentIdx } of await core.getChildren(next)) {
+            if (componentIdx === target) return;
+            if (seen.has(componentIdx)) continue;
+            seen.add(componentIdx);
+            toRead.push(componentIdx);
+        }
+    }
+    throw Error(`component ${target} isn't below component ${from}`);
+}
+
+/** The box of the pretzel `componentIdx` drawn beside the statement that
+ * shows `beside` (read as `shows` is, whitespace ignored): the boxes have no
+ * names, and which place a problem is drawn at is drawn at random, so a
+ * step finds its box as a reader does. The JavaScript core sends a pretzel's
+ * children in the order drawn, each problem's answer, box (a `textInput`)
+ * and statement; the cells core names them by element id in `places`.
+ * Throws when it is no pretzel drawn now, or when no box, or more than one,
+ * is beside such a statement. */
+export function pretzelBox(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+    componentType: string,
+    name: string,
+    beside: string,
+): { componentIdx: number; componentType: string } {
+    if (componentType !== "pretzel") {
+        throw Error(
+            `"${name}" is a <${componentType}>: only a pretzel has boxes beside statements`,
+        );
+    }
+    const pretzel = elementDrawn(flatDast, componentIdx);
+    if (pretzel === null) {
+        throw Error(`can't type into "${name}": it isn't drawn`);
+    }
+    const elementAt = (id: unknown): HeadlessFlatDastElement | null => {
+        const element = typeof id === "number" ? flatDast.elements[id] : null;
+        return element?.type === "element"
+            ? (element as HeadlessFlatDastElement)
+            : null;
+    };
+    const boxes: { box: HeadlessFlatDastElement; statement: number }[] = [];
+    const places = (pretzel.data?.props as Record<string, unknown> | undefined)
+        ?.places;
+    if (Array.isArray(places)) {
+        for (const { response, statement } of places) {
+            const box = elementAt(response);
+            if (box !== null && typeof statement === "number") {
+                boxes.push({ box, statement });
+            }
+        }
+    } else {
+        const ids = pretzel.children.flatMap((c) =>
+            typeof c === "string" ? [] : [c.id],
+        );
+        for (const [i, id] of ids.entries()) {
+            const box = elementAt(id);
+            if (box?.name === "textInput" && i + 1 < ids.length) {
+                boxes.push({ box, statement: ids[i + 1] });
+            }
+        }
+    }
+    const found = boxes.filter(
+        ({ statement }) =>
+            canonicalShows(showsOfElement(flatDast, statement)) ===
+            canonicalShows(beside),
+    );
+    if (found.length !== 1) {
+        throw Error(
+            `the pretzel "${name}" draws ${found.length === 0 ? "no box" : `${found.length} boxes`} beside a statement that shows ${JSON.stringify(beside)}`,
+        );
+    }
+    const { box } = found[0];
+    return { componentIdx: box.data!.id, componentType: box.name };
+}
+
 /** Throw unless `componentIdx` is a spreadsheet drawn now as a grid, and
  * `cell` is a cell of it drawn (in the grid, not in a hidden row or
  * column), one a reader could click into. Whether the core takes an edit to a cell drawn
@@ -1686,6 +1776,17 @@ export async function takeStep(
             idx,
             step.name,
         ));
+    }
+    if (step.do === "typeText" && step.beside !== undefined) {
+        const pretzel = idx;
+        ({ componentIdx: idx, componentType } = pretzelBox(
+            await core.getFlatDast(),
+            pretzel,
+            componentType,
+            step.name,
+            step.beside,
+        ));
+        await reachByChildren(core, pretzel, idx);
     }
     if (
         checkDrag &&

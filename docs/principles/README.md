@@ -466,7 +466,7 @@ runner refuses an expected failure with no `fails`, or one that isn't a list of 
 |---|---|---|
 | `typeMath` | `name`, `value` (text) | types `value` into the math input `name` and enters it |
 | `editMath` | `name`, `value` (text) | types `value` into the math input `name` and doesn't enter it: no Enter, and the input keeps focus |
-| `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
+| `typeText` | `name`, `value` (text), `beside` (optional) | types `value` into the text input `name` and enters it; with `beside`, into the box of the pretzel `name` beside the statement that shows `beside` (`beside: What is 1+1?`), read as a `shows` is, as the boxes have no names and the order of the problems is drawn at random (the step fails where no box, or more than one, is beside such a statement) |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `slide` | `name`, `to` | moves the handle of the slider `name` to `to`, a number (or the text, in a slider of texts), and lets go; the slider goes to the nearest value it takes, and takes no text it doesn't hold |
@@ -1048,7 +1048,8 @@ The rendered document as one line of text, in document order:
 - A value (a math, a number, a text, a list) shows its text, `＿` for a blank. So does an operator
   whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), a
   function (`<function>`, `<derivative>`), drawn as its formula, and any other element drawn as
-  math (`<interval>`, `<atom>`, a `<line>` outside a graph, the names in a line's `variables`).
+  math (`<interval>`, `<atom>`, a `<line>` outside a graph, the names in a line's `variables`). A
+  `<displayDoenetML>` shows its DoenetML as characters.
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
   input. A `<choiceInput>` shows the texts of the choices selected, in the order it sends them,
   with `, ` between them (`[dog]`, `[cat, dog]`), and `[]` with none selected: its choices
