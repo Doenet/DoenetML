@@ -5,10 +5,9 @@ yet. Every decision is the maintainer's, made 2026-12-28 in the core-API
 discussion: the three principles (an element type describes meaning, not
 pixels; specialized widgets stay types of their own; a renderer does not
 see the author's component type), Decisions 5 to 7 as drafted, and
-Decisions 8 to 13 as each was settled. Decision 10 is under revision:
-a proposal to replace it ("Decision 10, revised", proposed 2026-12-29)
-follows it, and Decision 10 is not to be implemented until that is
-decided. It refines ADR 0120's
+Decisions 8 to 13 as each was settled. Decision 10 is superseded by
+"Decision 10, revised", accepted 2026-12-29: styles are the renderer's,
+and the core sends what the document says. It refines ADR 0120's
 Decision 3 ("the schema describes props by type and by context") and its
 2026-12-28 amendment, and supersedes ADR 0020's decision that a
 component's props are "whatever its prototype component renderer
@@ -116,7 +115,7 @@ interface PointElement {
     type: "point";
     id: ComponentIdx;
     anchor?: string;
-    style: StyleId;
+    style: ElementStyle; // { number, table, overrides? }: Decision 10, revised
     properties: {
         coordinates: number[]; // in graph coordinates
         coordinatesMath: MathValue;
@@ -338,8 +337,8 @@ Two examples of meaning over today's shape:
 
 ### 10. Styles are resolved by the core, sent once, and referenced by id
 
-*Under revision (2026-12-29): see "Decision 10, revised" below. Not to be
-implemented until that proposal is decided.*
+*Superseded 2026-12-29 by "Decision 10, revised" below. Kept as the record
+of what was decided first; not to be implemented.*
 
 Decided by the maintainer, 2026-12-28.
 
@@ -413,13 +412,11 @@ in style 1 send the same style twenty times.
 This replaces `selectedStyle` and every `…DarkMode`, `…Word` and title
 color property on elements.
 
-### 10, revised (proposed). Styles are the renderer's; the core sends what the document says
+### 10, revised. Styles are the renderer's; the core sends what the document says
 
-Status: proposed 2026-12-29 to replace Decision 10, for the maintainer's
-decision, except point 5 and the overriding rule in point 2, which are
-the maintainer's (2026-12-29). Step 1's
-style work (the interned styles and their forgetting) is held until it is
-decided.
+Status: accepted by the maintainer 2026-12-29 for implementation,
+replacing Decision 10. Point 5 and the overriding rule in point 2 were
+decided first, the rest with the whole.
 
 **Context.** The maintainer wants styles to be mainly a renderer's
 concern: in the future a student switches between themes, and nothing of
@@ -453,7 +450,7 @@ text "blue" as it computes, so the word is fixed before any renderer knows
 the theme, and a theme that draws style 1 in red leaves the text saying
 "blue".
 
-**Proposal.**
+**Decision.**
 
 1. **The core sends what the document says, and resolves no colors.**
    An element drawn in a style carries its style as the document gives
@@ -545,18 +542,17 @@ element's language) and words the color in it. So a renderer translates
 style words, from its theme's names for its own colors, and does not
 translate a boolean's words, which arrive translated.
 
-**To decide with it.**
-- Revisiting point 2's rule later: ordinary themes under the author's
+**With it.**
+- The `document` type has a `language` property, which a renderer reads
+  to word a `styleWord`.
+- An element's `style` is beside its properties, and `ElementChange` has
+  `style?` for an element that moves to another style number, table or
+  overrides; `TreeChanges` has a `styleTables` channel, each table whole.
+  Tables are forgotten with A5's walk, as elements are; until A5 lands an
+  unreferenced table is kept, which is harmless.
+- To revisit later: point 2's rule (ordinary themes under the author's
   choices and accessibility themes over them, and a way for an author to
-  fix a style's colors (to match an image), were discussed and set aside
-  for now.
-- The `document` element's language, which the renderer needs for style
-  words, as a property of the `document` type.
-- P2's step-1 questions: question 2 (the style beside the properties, and
-  `style?` in `ElementChange`) and question 5 (`schemars`) hold as they
-  are. Questions 1, 3 and 4 no longer arise: a table is keyed by its
-  scope, a changed definition changes one table and no element, and the
-  tables are forgotten with A5 as elements are.
+  fix a style's colors to match an image), set aside for now.
 
 ### 11. A boolean is sent with the document's word for it
 
@@ -703,7 +699,7 @@ API. They may stay in the core for an exporter that wants them.
   "the graph of f(x) = x²" from a path, and PreTeXt cannot emit PreFigure
   from one. Rejected by Decision 2.
 - **Styles resolved on every element** (today's `selectedStyle`). As
-  simple for a renderer as Decision 10, but every element repeats its
+  simple for a renderer as the first Decision 10, but every element repeats its
   style, and a changed definition re-sends every element drawn in it.
   Rejected by the maintainer.
 - **Send the style tables, numbers and overrides, and let the renderer
@@ -712,7 +708,10 @@ API. They may stay in the core for an exporter that wants them.
   number's inheritance, overrides through references, a chart series
   taking the next number, derived words and dark-mode colors), which about
   33 principle cases test in the core today. Rejected by the maintainer:
-  it is logic every consumer has to understand.
+  it is logic every consumer has to understand. (Decision 10, revised,
+  takes a lighter form of it: the core still settles each element's
+  number and which table and overrides apply, so a renderer only looks a
+  number up and lays the author's settings over its theme.)
 - **A math value with a text form**, the core's text notation or a spoken
   form. The text notation has no reader among the renderers; a spoken form
   would need a speech engine in the core (none exists in Rust, and the
@@ -762,15 +761,20 @@ After ADR 0120's amendment step 1 (the rename), since both rewrite the same
 contracts and renderers. Each step is a PR and leaves the prototype
 working.
 
-1. **The shared parts and the tree's styles.** `MathValue`, `BooleanValue`
-   (its `text` from `boolean_word` with the document's words), labels as
-   elements and placement in `api.rs`, with their TypeScript and JSON
-   Schema generated. `StyleId`, `Style`, the tree's `styles` and the
-   `styles` channel of `TreeChanges` (Decision 10): the view interns each
-   resolved style per call, sends an element's `style` beside its
-   `selectedStyle` until its family moves, and forgets unnamed styles
-   with A5's walk; a test that a changed `<styleDefinition>` value sends
-   one style and no element.
+1. **The shared parts and the tree's style tables.** `MathValue`,
+   `BooleanValue` (its `text` from `boolean_word` with the document's
+   words), labels as elements and placement in `api.rs`, with their
+   TypeScript and JSON Schema generated. `ElementStyle`, `StyleTableId`,
+   `StyleTable`, `StyleSettings`, the tree's `styleTables` and the
+   `styleTables` channel of `TreeChanges` (Decision 10, revised): the
+   view sends each scope's table as the author wrote it and an element's
+   `style` beside its `selectedStyle` until its family moves; a test that
+   a changed `<styleDefinition>` value sends one table and no change of
+   any element's `style`. A style value computed with is an error at load
+   (point 5), with a diagnostic at the reference; a shown one becomes a
+   `styleWord` element with the family that shows it. `selectedStyle`,
+   the `…Word` and `…DarkMode` properties and the core's derived colors
+   go as each family moves.
 2. **One family at a time.** For each family of Decision 9 (values, then
    structure, inline, lists, revealable, graph, inputs, media, widgets):
    declare its types' structs, make the view's contracts map components
