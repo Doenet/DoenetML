@@ -5366,10 +5366,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#5323"
-        reason: "the answer is refused"
+        reason: "the responses read whole in a graph are drawn as a text, not as their points and vectors"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"$pl $vl\"><when>$pl = (1,2), (3,4) and $vl = (5,6)</when></award></answer>"'
 ```
 
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated

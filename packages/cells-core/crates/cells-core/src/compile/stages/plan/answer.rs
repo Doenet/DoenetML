@@ -4176,7 +4176,11 @@ impl<'a> Planning<'a> {
             .rd
             .value_responses_of(t, answer_e)
             .iter()
-            .filter_map(|&(p, _)| self.rd.value_key(&self.ar, t, p))
+            .filter_map(|&(p, _)| {
+                (self.rd.value_key(&self.ar, t, p))
+                    .or_else(|| self.rd.considered_key(&self.ar, t, p))
+                    .or_else(|| self.rd.entries_key(&self.ar, t, p))
+            })
             .collect();
         for &n in d.attr_children(a) {
             match d.kind(n) {
@@ -4191,11 +4195,16 @@ impl<'a> Planning<'a> {
                     // outlining made all the same; one no reference in a
                     // when names is none, nor refused (#3705).
                     let input = named.is_some();
+                    // A list, one response holding it (#5323).
+                    let list = || {
+                        (self.rd.considered_key(&self.ar, t, p))
+                            .or_else(|| self.rd.entries_key(&self.ar, t, p))
+                            .is_some_and(|v| values.contains(&v))
+                    };
                     let value = named.is_none()
-                        && self
-                            .rd
-                            .value_key(&self.ar, t, p)
-                            .is_some_and(|v| matches!(v, ValueKey::Path(_)) || values.contains(&v));
+                        && (self.rd.value_key(&self.ar, t, p).is_some_and(|v| {
+                            matches!(v, ValueKey::Path(_)) || values.contains(&v)
+                        }) || list());
                     if !input && !value {
                         return Err(refused());
                     }

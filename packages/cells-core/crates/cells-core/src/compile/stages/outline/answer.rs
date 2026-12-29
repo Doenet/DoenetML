@@ -1224,7 +1224,11 @@ impl Outlining<'_> {
                 (self.rd().considered_key(&self.ar, t, p))
                     .or_else(|| self.rd().entries_key(&self.ar, t, p))
             } else {
-                self.value_key(t, p)
+                // A list one response holding it, as a considered one is
+                // (ANSWERS-1.2, #5323).
+                (self.value_key(t, p))
+                    .or_else(|| self.rd().considered_key(&self.ar, t, p))
+                    .or_else(|| self.rd().entries_key(&self.ar, t, p))
             };
             if let Some(key) = key {
                 if considering(&scope) {
@@ -1372,7 +1376,20 @@ impl Outlining<'_> {
                     }
                     continue;
                 }
-                None => continue,
+                // A list `referencesAreResponses` names: one response
+                // holding it (ANSWERS-1.2, #5323).
+                None => {
+                    let key = (self.rd().considered_key(&self.ar, t, p))
+                        .or_else(|| self.rd().entries_key(&self.ar, t, p));
+                    if let Some(key) = key
+                        && named.iter().any(|(k, _)| *k == key)
+                        && !values.iter().any(|(k, _)| *k == key)
+                    {
+                        let r = self.add_value_response(t, e, p);
+                        values.push((key, r));
+                    }
+                    continue;
+                }
             };
             if any_response
                 && !named.iter().any(|(k, _)| *k == key)
