@@ -240,20 +240,22 @@ pub(super) fn round_to_digits(a: f64, digits: f64) -> f64 {
 }
 
 /// `a mod b`, as the math library's `mod`: `a - b * floor(a / b)`, the
-/// quotient taken as the integer it is within a relative 1e-12 of, and `a`
-/// when `b` is 0.
+/// remainder taking the sign of `b`, and `a` when `b` is 0. The quotient
+/// is taken as the integer it is within a relative 1e-15 of, as `<floor>`
+/// takes a value (#4720), and a remainder roundoff leaves of the other
+/// sign is 0: by 1, `3 - 10^(-12)` is `0.999999999999`, never negative
+/// (math.md, #4889).
 pub(crate) fn modulo(a: f64, b: f64) -> f64 {
     if b == 0.0 {
         return a;
     }
     let q = a / b;
-    let r = q.round();
-    let q = if q == r || (q - r).abs() <= 1e-12 * q.abs().max(r.abs()) {
-        r
+    let r = a - b * snap_to_integer(q, f64::floor);
+    if r != 0.0 && r.is_sign_negative() != b.is_sign_negative() {
+        0.0
     } else {
-        q.floor()
-    };
-    a - b * q
+        r
+    }
 }
 
 /// `a` to the power `b`, as the current core evaluates math text

@@ -1729,6 +1729,10 @@ pub struct Flags {
     /// so what it rounds to can be seen: a `<round>` (the current core's
     /// `displayDigitsDefault: 14`).
     pub shows_rounded_digits: bool,
+    /// Its value of a tuple is a tuple of as many entries, the operation
+    /// on each, so a tuple written as its content tells how many entries
+    /// its `list` has (LISTS-1.2, #4872): a `<round>`.
+    pub keeps_entries: bool,
     /// Its number display settings are its own or the default, never a
     /// sole child's: the current core's
     /// `returnNumberDisplayStateVariableDefinitions()` with no

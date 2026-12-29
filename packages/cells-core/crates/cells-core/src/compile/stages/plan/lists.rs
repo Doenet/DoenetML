@@ -1573,7 +1573,8 @@ impl<'a> Planning<'a> {
         if let Some(rp) = plan.prop
             && plan.entries.is_empty()
             && is_entries_list(Some(rp))
-            && let Some(n) = self.rd.held_entries(&self.ar, rt, x)
+            && let Some(n) =
+                (self.rd.held_entries(&self.ar, rt, x)).or_else(|| self.rd.kept_entries(rt, x))
         {
             return Splice::Entries(n);
         }
@@ -4484,6 +4485,14 @@ impl<'a> Planning<'a> {
             if let Ok(q) = self.rd.plan_entry(&mut self.ar, t, whole, k as i64) {
                 return q;
             }
+            // Of a value it holds in no cells of its own (a `<round>` of a
+            // tuple): that entry inside the value (#4872).
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k as i64),
+                width: EntryIndex::IN_HANDLE,
+            });
+            return self.ar.push_ref(plan);
         }
         let mut plan = self.ar.refs[p.index()].clone();
         // A `<functionIterates>`' entry `k` is entry `k` inside the list

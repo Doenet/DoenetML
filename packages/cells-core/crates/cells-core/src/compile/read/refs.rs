@@ -10579,6 +10579,23 @@ impl<'a> SourceReader<'a> {
             .then_some(n)
     }
 
+    /// How many entries the value of element `e` of template `t` has,
+    /// where it is an operator on each entry of a tuple written as its
+    /// content (a `<round>` of `(1.4, 2.2)`): its `list` has as many
+    /// (LISTS-1.2, #4872). None for any other.
+    pub(in crate::compile) fn kept_entries(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let el = self.elem(t, e);
+        if el.node == NodeId::NONE
+            || el.component_type != el.planned_as
+            || !el.component_type.def().flags.keeps_entries
+        {
+            return None;
+        }
+        let mt = self.math_text(self.dast.children(el.node)).ok()?;
+        let entries = expr::tuple_entries(mt.tokens())?;
+        Some(entries.len()).filter(|&n| crate::components::values::math::holds_entries(n))
+    }
+
     /// An entry of the entries element `e` of template `t` holds, by
     /// `index`: the prop that is the named sequence `entries`, its index an
     /// entry step on it (as `$s.means[2]`, ADR 0086). A literal past them is

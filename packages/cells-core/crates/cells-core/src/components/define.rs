@@ -579,6 +579,7 @@ pub(super) const fn definition(
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
             shows_rounded_digits: false,
+            keeps_entries: false,
             own_display_settings: false,
             math_in_math: false,
             compares_nothing: false,
@@ -952,6 +953,12 @@ impl ComponentDef {
     /// ([`super::Flags::warns_at_blank_content`]).
     pub(super) const fn warns_at_blank_content(mut self) -> Self {
         self.flags.warns_at_blank_content = true;
+        self
+    }
+    /// A tuple written as its content tells how many entries it has
+    /// ([`super::Flags::keeps_entries`]).
+    pub(super) const fn keeps_entries(mut self) -> Self {
+        self.flags.keeps_entries = true;
         self
     }
     /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).

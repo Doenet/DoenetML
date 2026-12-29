@@ -356,6 +356,47 @@ impl<'a> Planning<'a> {
         // Two lists of texts compared (`<list type="text">$a $b</list> =
         // <list type="text">x y</list>`): entry by entry, each text one
         // entry (answer.text-list).
+        if let Some(port) = self.text_lists_compared(clauses, spelled, wiring)? {
+            return Ok(Some(port));
+        }
+        // A list beside a text, plain text or another list, compared or
+        // in a membership (boolean.lists, boolean.compare-text, #3536).
+        if let Some(port) = self.list_relation(t, scope, spelled, refs, compare, wiring)? {
+            return Ok(Some(port));
+        }
+        // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
+        // general parser's: no text is compared.
+        // A list of texts in a clause of an `and` or an `or` (#4880).
+        if !placeholders(spelled).any(|k| {
+            let m = refs[k];
+            (self.reads_text(t, scope, m) && !only_in_isblank(spelled, k))
+                || self.chosen_texts(t, scope, m).is_some()
+                || self.names_text_list(t, scope, m)
+        }) {
+            return Ok(None);
+        }
+        match Clause::parse(spelled) {
+            Clause::Leaf(_) => self.text_clause(clauses, spelled, wiring).map(Some),
+            tree => self.plan_clause(clauses, &tree, wiring).map(Some),
+        }
+    }
+
+    /// `spelled`, a part of the text `clauses` is of, where it compares two
+    /// lists of texts, each written alone on its side: the comparison,
+    /// negated for `!=` ([`Self::text_list_condition`]).
+    fn text_lists_compared(
+        &mut self,
+        clauses: &Clauses<'_>,
+        spelled: &str,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Port>> {
+        let &Clauses {
+            t,
+            scope,
+            refs,
+            compare,
+            ..
+        } = clauses;
         let lone = |s: &str| {
             s.trim()
                 .strip_prefix('\u{0}')
@@ -373,24 +414,24 @@ impl<'a> Planning<'a> {
                 port
             }));
         }
-        // A list beside a text, plain text or another list, compared or
-        // in a membership (boolean.lists, boolean.compare-text, #3536).
-        if let Some(port) = self.list_relation(t, scope, spelled, refs, compare, wiring)? {
-            return Ok(Some(port));
-        }
-        // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
-        // general parser's: no text is compared.
-        if !placeholders(spelled).any(|k| {
-            let m = refs[k];
-            (self.reads_text(t, scope, m) && !only_in_isblank(spelled, k))
-                || self.chosen_texts(t, scope, m).is_some()
-        }) {
-            return Ok(None);
-        }
-        match Clause::parse(spelled) {
-            Clause::Leaf(_) => self.text_clause(clauses, spelled, wiring).map(Some),
-            tree => self.plan_clause(clauses, &tree, wiring).map(Some),
-        }
+        Ok(None)
+    }
+
+    /// Whether `n`, a reference or an element in a value position, names
+    /// a list of texts.
+    fn names_text_list(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> bool {
+        let refs = self.ar.refs.len();
+        let found = self
+            .rd
+            .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
+            .ok()
+            .and_then(|p| self.rd.static_target(&self.ar, t, p))
+            .is_some_and(|(rt, x)| {
+                self.rd.own_row(rt, x).component_type.list_entry()
+                    == Some(crate::components::EntryKind::Text)
+            });
+        self.ar.truncate_refs(refs);
+        found
     }
 
     /// Lists of texts `sides` (each a reference or a `<list>` written in a
@@ -734,6 +775,10 @@ impl<'a> Planning<'a> {
     ) -> Result<Port> {
         match tree {
             Clause::Leaf(s) => {
+                // Two lists of texts, compared as they are alone (#4880).
+                if let Some(port) = self.text_lists_compared(c, s, wiring)? {
+                    return Ok(port);
+                }
                 // A list of texts, the values chosen in a choice input
                 // among them, compared as it is alone (#3691).
                 if let Some(port) =
