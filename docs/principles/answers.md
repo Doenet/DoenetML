@@ -547,11 +547,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no info at "$a.submittedResponses.mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.submittedResponses.mi[2]"'
 ```
 
 ```yaml case
@@ -729,11 +724,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'no info at "$a.submittedResponses.ci[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.submittedResponses.ci[2]"'
 ```
 
 ```yaml case
@@ -832,14 +822,6 @@ expectedFailures:
             - 'no info at "$a.submittedResponse[2]"'
             - 'unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
             - 'unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.currentResponse[1]"'
-            - 'no info at "$a.currentResponse[2]"'
-            - 'no info at "$a.submittedResponse[1]"'
-            - 'no info at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -873,13 +855,6 @@ expectedFailures:
             - 'no info at "<text extend=\"$a.currentResponse[1]\"/>"'
             - 'no info at "$a.submittedResponse[2]"'
             - 'unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$a.currentResponse[1]"'
-            - 'no info at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'no info at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case

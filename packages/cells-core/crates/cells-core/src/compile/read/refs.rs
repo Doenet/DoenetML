@@ -2623,6 +2623,36 @@ impl<'a> SourceReader<'a> {
                             written()
                         )
                     }
+                    // An entry of a response a reader enters or submits,
+                    // or of the feedbacks shown for it.
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && plan.prop.as_ref().is_some_and(|p| {
+                                matches!(
+                                    &*p.name(),
+                                    "response"
+                                        | "responseTexts"
+                                        | "submitted"
+                                        | "submittedTexts"
+                                        | "_feedbacks[]"
+                                )
+                            })
+                            && matches!(
+                                self.elem(rt, *x).component_type.tag(),
+                                "answer" | "choice" | "choiceInput" | "award"
+                            )
+                            && plan.entries.first().is_none_or(|e| {
+                                e.index.constant_value().is_none_or(|k| {
+                                    self.most_entered(rt, *x)
+                                        .is_none_or(|most| k <= most as i64)
+                                })
+                            }) =>
+                    {
+                        format!(
+                            "'${}' names nothing while what a reader has entered has nothing there: it shows a blank then",
+                            written()
+                        )
+                    }
                     // A matrix input has a first row and column always.
                     (None, [Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
@@ -3132,6 +3162,49 @@ impl<'a> SourceReader<'a> {
                                 .is_some()
                     })
         })
+    }
+
+    /// The most entries a response or the feedbacks of element `x` of
+    /// template `t` can come to, where they are bounded: an answer's or
+    /// a choice input's choices, a choice's feedback codes and text. None:
+    /// unbounded (a tuple typed). An index past it names nothing ever:
+    /// no info.
+    fn most_entered(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+        let el = self.elem(t, x);
+        let d = self.dast;
+        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        match el.component_type.tag() {
+            "choice" => {
+                let codes = d
+                    .attr_peek(el.node, "feedbackCodes")
+                    .and_then(|a| self.attr_text(a))
+                    .map_or(0, |v| v.split_whitespace().count());
+                let text = d.attr_peek(el.node, "feedbackText").is_some() as usize;
+                Some(codes + text)
+            }
+            "answer" | "choiceInput" => {
+                let mut stack = vec![el.node];
+                let mut choices = 0;
+                while let Some(n) = stack.pop() {
+                    for &k in d.children(n) {
+                        if d.kind(k) == NodeKind::Element {
+                            match d.str(k) {
+                                "choice" => choices += 1,
+                                // Another input's: unbounded.
+                                "mathInput" | "textInput" | "matrixInput" | "booleanInput" => {
+                                    return None;
+                                }
+                                _ => stack.push(k),
+                            }
+                        }
+                    }
+                }
+                (choices > 0).then_some(choices)
+            }
+            _ => None,
+        }
     }
 
     /// Whether reference `m` is written in an attribute of an action
