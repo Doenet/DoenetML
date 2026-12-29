@@ -3970,19 +3970,6 @@ expect: &a
         - { level: error, marks: '<point name="z" extend="$g.vertices[1]">(3,4)</point>', quotes: ["$g.vertices[1]"] }
 steps:
     - { do: reload, expect: *a }
-expectedFailures:
-    cells:
-        ref: "#4730"
-        reason: "the error quotes the reference without its index"
-        fails:
-            - 'after the load: no error at "<math name=\"y\" extend=\"$ml[1]\">+1</math>" quoting ["$ml[1]"]'
-            - 'after the load: no error at "<point name=\"z\" extend=\"$g.vertices[1]\">(3,4)</point>" quoting ["$g.vertices[1]"]'
-            - 'after the load: unexpected error doenet-e0057 at "<math name=\"y\" extend=\"$ml[1]\">+1</math>"'
-            - 'after the load: unexpected error doenet-e0057 at "<point name=\"z\" extend=\"$g.vertices[1]\">(3,4)</point>"'
-            - 'after step 1 (reload): no error at "<math name=\"y\" extend=\"$ml[1]\">+1</math>" quoting ["$ml[1]"]'
-            - 'after step 1 (reload): no error at "<point name=\"z\" extend=\"$g.vertices[1]\">(3,4)</point>" quoting ["$g.vertices[1]"]'
-            - 'after step 1 (reload): unexpected error doenet-e0057 at "<math name=\"y\" extend=\"$ml[1]\">+1</math>"'
-            - 'after step 1 (reload): unexpected error doenet-e0057 at "<point name=\"z\" extend=\"$g.vertices[1]\">(3,4)</point>"'
 ```
 
 ```yaml case

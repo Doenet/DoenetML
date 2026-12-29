@@ -1695,8 +1695,14 @@ impl<'a> Planning<'a> {
         if !written {
             return Ok(());
         }
+        // The reference as written, its index too (`$ml[1]`, #4730).
+        let node = self.ar.refs[p.index()].node;
+        let referent = match node != NodeId::NONE && d.kind(node) == crate::dast::NodeKind::Macro {
+            true => d.macro_written(node),
+            false => self.ar.ref_display(d, p).to_string(),
+        };
         Err(Error::ExtendChildrenChangeContent {
-            referent: format!("${}", self.ar.ref_display(d, p)),
+            referent: format!("${referent}"),
             tag: d.str(row.node).to_string(),
         })
     }
