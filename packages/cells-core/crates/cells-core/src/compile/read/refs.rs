@@ -5578,6 +5578,10 @@ impl<'a> SourceReader<'a> {
         let mut at = At::Elem(e0);
         // A name after an item that is a record (`$d.P`) names that
         // component of the iteration the item stands for (CHOICES-1.5).
+        // The list of components a literal index last picked an item of,
+        // and that item: what props the item has is the list's type's
+        // (#4719).
+        let mut item_of: Option<(TemplateId, ElemId, ElemId)> = None;
         let mut hops = hops;
         if e0 == ElemId::new(0)
             && let Some(record) = self.settled.records.get(&cur_t)
@@ -6970,6 +6974,31 @@ impl<'a> SourceReader<'a> {
                                 component_type.def().list.is_none()
                                     || self.tag_has_prop(cur_t, e, component_type, name)
                             });
+                            // An item of a list of components by an index
+                            // has the props of the list's type only: a
+                            // rectangle's width is none in a list of
+                            // polygons (LISTS-2.8, #4719).
+                            let list = match item_of {
+                                Some((lt, le, x)) if x == e => Some((lt, le)),
+                                _ if matches!(
+                                    steps.last(),
+                                    Some(Step::Item(Collection::Items, _))
+                                ) =>
+                                {
+                                    Some((cur_t, e))
+                                }
+                                _ => None,
+                            };
+                            let sel = match (sel, list) {
+                                (Some(_), Some((lt, le)))
+                                    if self.items_type(ar, lt, le).is_some_and(|ty| {
+                                        ty != component_type && ty.named_prop(name).is_none()
+                                    }) =>
+                                {
+                                    None
+                                }
+                                (sel, _) => sel,
+                            };
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).
@@ -8522,6 +8551,7 @@ impl<'a> SourceReader<'a> {
                         Some(Child::Elem(x)) => {
                             steps.push(Step::Elem(x));
                             at = At::Elem(x);
+                            item_of = Some((cur_t, e, x));
                         }
                         // An item written as a reference: what it names,
                         // from the list, where that is an element of the
@@ -8541,6 +8571,7 @@ impl<'a> SourceReader<'a> {
                             };
                             steps = plan.steps.clone();
                             at = At::Elem(x);
+                            item_of = Some((cur_t, e, x));
                         }
                         // Past its items (DIAGNOSTICS-2.7).
                         _ => {

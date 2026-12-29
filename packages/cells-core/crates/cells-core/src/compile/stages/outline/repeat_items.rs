@@ -418,11 +418,22 @@ impl Outlining<'_> {
                         })
                         .collect();
                     // Of several types that are all of one (a rectangle
-                    // beside a triangle), a list of that one (LISTS-2.8).
-                    if let Some(first) = types
-                        .into_iter()
-                        .collect::<Option<Vec<_>>>()
-                        .and_then(|types| crate::components::types::join(&types))
+                    // beside a triangle), a list of that one (LISTS-2.8);
+                    // of the type the list writes, where it writes one
+                    // they all are (TYPES-2.1, #4719).
+                    let written = self.rd().written_items_type(rt, re);
+                    if let Some(first) =
+                        types
+                            .into_iter()
+                            .collect::<Option<Vec<_>>>()
+                            .and_then(|types| {
+                                let joined = crate::components::types::join(&types)?;
+                                Some(
+                                    written
+                                        .filter(|&w| crate::components::types::is_a(joined, w))
+                                        .unwrap_or(joined),
+                                )
+                            })
                     {
                         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
                         let it = &mut self.outlined_mut(sub).elems[0];
