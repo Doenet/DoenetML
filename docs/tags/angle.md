@@ -956,13 +956,11 @@ expect:
 expectedFailures:
     js:
         ref: "#5544"
-        reason: "the points and the lines replace the measure, with no warning"
+        reason: "drawn as the points or the lines give it, though its radians stays, with no warning"
         fails:
             - 'renders p: arc'
             - 'renders q: arc'
             - 'renders r: arc'
-            - '$p.radians is'
-            - '$q.radians is'
             - 'no warning at "through=\"(1,1) (0,0) (-1,1)\""'
             - 'no warning at "betweenLines=\"$l1 $l2\""'
             - 'no warning at "through=\"(1,0) (0,0) (-1,1)\""'
