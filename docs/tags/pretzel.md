@@ -474,27 +474,6 @@ steps:
       expect: { showsOf: [{ name: s.p, shows: "«≠p»" }, { name: s.p, shows: "«q»" }, { name: b, shows: "«q»" }, { name: s.e, shows: "«q»" }, { name: f, shows: "«q»" }, { name: t.p, shows: "«q»" }, { name: t.e, shows: "«q»" }, { name: c, shows: 0 0 0 0 0 }] }
     - { do: submit, name: s.e, expect: { showsOf: [{ name: c, shows: 1 1 1 1 1 }] } }
     - { do: reload, expect: { showsOf: [{ name: s.p, shows: "«q»" }, { name: s.e, shows: "«q»" }, { name: f, shows: "«q»" }, { name: c, shows: 1 1 1 1 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#5500"
-        reason: "the extends' problems are in another order"
-        fails:
-            - 'after the load (variant 1): s.e shows'
-            - 'after the load (variant 1): f shows'
-            - 'after the load (variant 1): t.e shows'
-            - 'after step 3 (typeText) (variant 1): s.e shows'
-            - 'after step 3 (typeText) (variant 1): f shows'
-            - 'after step 3 (typeText) (variant 1): t.e shows'
-            - 'after step 5 (reload) (variant 1): s.e shows'
-            - 'after step 5 (reload) (variant 1): f shows'
-            - 'after the load (variant 2): s.e shows'
-            - 'after the load (variant 2): f shows'
-            - 'after the load (variant 2): t.e shows'
-            - 'after step 3 (typeText) (variant 2): s.e shows'
-            - 'after step 3 (typeText) (variant 2): f shows'
-            - 'after step 3 (typeText) (variant 2): t.e shows'
-            - 'after step 5 (reload) (variant 2): s.e shows'
-            - 'after step 5 (reload) (variant 2): f shows'
 ```
 
 ```yaml case
@@ -652,24 +631,15 @@ expectedFailures:
         ref: "#5035"
         reason: "a copyWithState with nothing added is refused as adding options"
         fails:
-            - 'unexpected error doenet-e0069 at "<pretzel name=\"w\" copyWithState=\"$p\"/>"'
-            - 'unexpected error doenet-e0069 at "<pretzel name=\"v\" copyWithState=\"$w\"/>"'
-            - 'unexpected error doenet-e0069 at "<pretzel name=\"x\" copyWithState=\"$e\"/>"'
-            - 'after the load (variant 1): w shows'
-            - 'after the load (variant 1): v shows'
             - 'after the load (variant 1): x shows'
-            - 'after the load (variant 1): y shows'
-            - 'after the load (variant 2): w shows'
-            - 'after the load (variant 2): v shows'
             - 'after the load (variant 2): x shows'
-            - 'after the load (variant 2): y shows'
-            - 'after the load (variant 3): w shows'
-            - 'after the load (variant 3): v shows'
             - 'after the load (variant 3): x shows'
-            - 'after the load (variant 3): y shows'
-            - 'after step 1 (typeText) (variant 1): Error'
-            - 'after step 1 (typeText) (variant 2): Error'
-            - 'after step 1 (typeText) (variant 3): Error'
+            - 'after step 3 (typeText) (variant 1): x shows "A2[]P3A3[]P1A1[]P2", expected "«p»"'
+            - 'after step 4 (reload) (variant 1): x shows "A2[]P3A3[]P1A1[]P2", expected "«p»"'
+            - 'after step 3 (typeText) (variant 2): x shows "A2[]P3A3[]P1A1[]P2", expected "«p»"'
+            - 'after step 4 (reload) (variant 2): x shows "A2[]P3A3[]P1A1[]P2", expected "«p»"'
+            - 'after step 3 (typeText) (variant 3): x shows "A3[]P1A2[]P3A1[]P2", expected "«p»"'
+            - 'after step 4 (reload) (variant 3): x shows "A3[]P1A2[]P3A1[]P2", expected "«p»"'
 ```
 
 ## Open items

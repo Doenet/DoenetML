@@ -248,9 +248,8 @@ expectedFailures:
         ref: "#5463, #5180"
         reason: "a blank coordinate makes the line blank, and no info at load where a reader could cause it"
         fails:
-            - 'no info at "<point name=\"C\">(5,$i)</point>"'
             - 'no info at "data=\"$A $B $C\""'
-            - "after step 2 (typeMath): p shows"
+            - 'after step 2 (typeMath): p shows'
 ```
 
 ```yaml case

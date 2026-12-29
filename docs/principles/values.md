@@ -2655,10 +2655,7 @@ expectedFailures:
         ref: "#5180, #4071"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "<vector name=\"B\" x=\"3\">$l[1]</vector>"'
-            - 'no info at "<vector name=\"C\" x=\"3\" z=\"5\">$l[1]</vector>"'
             - 'no info at "<vector name=\"H\" head=\"(1,2)\" tail=\"(3,4)\">$l[1]</vector>"'
-            - 'no info at "displacement=\"$l[1]\""'
 ```
 
 ```yaml case
