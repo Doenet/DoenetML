@@ -1565,6 +1565,23 @@ impl<'c> Stamp<'c> {
                         Some(_) => self.no_value_to_read(c),
                         None => None,
                     };
+                    // A repeat whose iterations each show a conditional
+                    // (`<sum><repeat …><conditionalContent>…` ): no value of
+                    // an iteration follows the case shown yet (#3822).
+                    let error = error.or_else(|| {
+                        let repeat = matches!(c, Comp::Elem(t, e)
+                            if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }));
+                        (repeat
+                            && self.shown_children(c).iter().any(|&k| {
+                                self.component_type(k).def().machinery
+                                    == Some(crate::components::Machinery::Choice)
+                            }))
+                        .then(|| {
+                            Error::Unsupported(
+                                "a repeat whose iterations hold a <conditionalContent>, read as a list of values: write each iteration's conditional in a <number> or a <math>".into(),
+                            )
+                        })
+                    });
                     let error = error.unwrap_or_else(|| Error::NoDefaultProp(self.comp_label(c)));
                     self.fail(error);
                     return none(label);
