@@ -2837,9 +2837,6 @@ expectedFailures:
         reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
         fails:
             - 'no info at "coords=\"$mi\""'
-            - 'after step 1 (click): no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
-            - 'after step 2 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
 ```
 
 ```yaml case

@@ -660,9 +660,7 @@ expectedFailures:
         reason: "a resize of a matrix input bound to another one changes nothing"
         fails:
             - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - "after step 1 (click): p shows"
             - 'after step 1 (click): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - "after step 2 (reload): p shows"
             - 'after step 2 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
 

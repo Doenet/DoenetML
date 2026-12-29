@@ -3,7 +3,7 @@ an extend of a list passes the write to the list: cells 22 · essential 1 · con
 another count, both fixed by the DoenetML, can never act: cells 16 · essential 2 · constant 12 · instrs 2 · components 9
 a list of points with a sum of a reference takes as many as it has: cells 49 · essential 2 · constant 22 · instrs 25 · components 8
 a count a value decides is left to the click: cells 38 · essential 9 · constant 23 · instrs 6 · components 13
-past a maxNumber written, a fixed count can never act, and a live one is left to the click: cells 20 · essential 1 · constant 12 · instrs 7 · components 7
+past a maxNumber written, a fixed count can never act, and a live one is an info at load: cells 20 · essential 1 · constant 12 · instrs 7 · components 7
 with no type, a text target takes its new value as text (ACTIONS-1.3): cells 25 · essential 7 · constant 15 · instrs 3 · components 8
 its new value may be math, or a condition: cells 19 · essential 2 · constant 13 · instrs 4 · components 13
 an expression is set on a math's expression, simplified as asked: cells 15 · essential 2 · constant 9 · instrs 4 · components 7

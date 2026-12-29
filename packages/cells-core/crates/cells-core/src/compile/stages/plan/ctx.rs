@@ -2013,7 +2013,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let named = |name: StrId| name != StrId::NONE && names.contains(&Some(name));
         let d = self.p.rd.dast;
         names.iter().flatten().any(|&name| name != StrId::NONE)
-            && (0..d.len()).map(NodeId::from_index).any(|n| {
+            && (0..d.len() as u32).map(NodeId::new).any(|n| {
                 d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if named(*part))
             })
     }
@@ -5486,6 +5486,59 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             _ => None,
         }
+    }
+
+    /// Whether the list that bare reference `p` names has a count that
+    /// something in the document can change: its entries are its own (no
+    /// reference written in it), and an `<updateValue>` sets it, or an
+    /// input is bound to it, by its name (#5179). (An input's list is left
+    /// to the info about its entries' dimensions.) Names are
+    /// matched as written, which may count a list of the same name
+    /// elsewhere: an info too many, never one too few.
+    pub(crate) fn ref_count_may_change(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (node, d) = (row.node, self.p.rd.dast);
+        if node == NodeId::NONE {
+            return false;
+        }
+        if !d.str(node).eq_ignore_ascii_case("list")
+            || d.children(node)
+                .iter()
+                .any(|&k| d.kind(k) != NodeKind::Text)
+        {
+            return false;
+        }
+        let Some(name) = d
+            .attr_peek(node, "name")
+            .and_then(|a| match d.attr_children(a) {
+                [k] if d.kind(*k) == NodeKind::Text => Some(d.str(*k).trim()),
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        (0..d.len() as u32).map(NodeId::new).any(|n| {
+            if d.kind(n) != NodeKind::Element {
+                return false;
+            }
+            let attr = match d.str(n) {
+                t if t.eq_ignore_ascii_case("updateValue") => "target",
+                t if t.eq_ignore_ascii_case("mathInput") || t.eq_ignore_ascii_case("textInput") => {
+                    "bindValueTo"
+                }
+                _ => return false,
+            };
+            d.attr_peek(n, attr)
+                .is_some_and(|a| match d.attr_children(a) {
+                    [m] if d.is_macro(*m) && !d.macro_has_index(*m) => d
+                        .macro_path(*m)
+                        .last()
+                        .is_some_and(|&last| d.strings.get(last).trim() == name),
+                    _ => false,
+                })
+        })
     }
 
     /// The tag written for the element reference `p` names by a path of

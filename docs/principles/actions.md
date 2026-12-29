@@ -2107,14 +2107,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
-            - 'after step 2 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
-            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
 ```
 
 ```yaml case
@@ -2354,13 +2346,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
-            - 'after step 2 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
 ```
 
 ```yaml case

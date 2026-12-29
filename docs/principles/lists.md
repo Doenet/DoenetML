@@ -8305,10 +8305,7 @@ expectedFailures:
         ref: "#5320"
         reason: "an entry of a list of objects or content is refused in another list"
         fails:
-            - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: t shows'
-            - 'unexpected error cells-no-default-prop at "<list name=\"l8\">$c[2] $c[1]</list>"'
             - 'after the load: unexpected error cells-path-too-deep at "$l2[1].name"'
 ```
 

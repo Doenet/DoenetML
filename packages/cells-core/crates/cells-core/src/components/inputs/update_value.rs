@@ -313,6 +313,43 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             }
         }
+        // A count a value decides, given to a list that takes a count the
+        // DoenetML fixes (its entries from elsewhere) or at most a
+        // `maxNumber` written: an info at load, there for good, as a click
+        // with another count changes nothing (#5179, ACTIONS-1.4).
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && let Some(v) = attrs.newValue.as_ref()
+            && fixed_count(ctx, Some(v))?.is_none()
+            && count_may_change(ctx, v)?
+        {
+            let list = ctx.ref_written(*p);
+            let items = ctx.ref_written_items(*p).filter(|_| whole);
+            let why = if whole && items.is_none() {
+                (ctx.ref_written_text(*p, "maxNumber"))
+                    .and_then(|max| max.trim().parse::<f64>().ok())
+                    .map(|max| {
+                        format!(
+                            "the `maxNumber` of `{list}` is {max}, and a value that can change decides how many entries its newValue has"
+                        )
+                    })
+            } else {
+                items
+                    .or_else(|| ctx.reference_entries(*p).map(|entries| entries.len()))
+                    .map(|takes| {
+                        format!(
+                            "`{list}` takes {takes} entries, one for each it reads from elsewhere, and a value that can change decides how many its newValue has"
+                        )
+                    })
+            };
+            if let Some(why) = why {
+                ctx.info_at_attribute(
+                    None,
+                    "doenet-w0223",
+                    &format!("this <updateValue> may change nothing: {why}"),
+                    &[("target", list)],
+                );
+            }
+        }
         // An entry from elsewhere keeps its dimension: a new value whose
         // entry has another, both as the DoenetML writes them, can never
         // act, and the first such entry is named (ACTIONS-1.4,
@@ -775,6 +812,19 @@ fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<O
             }
             Some(n)
         }
+    })
+}
+
+/// Whether a value that can change decides how many entries `newValue`
+/// has: it reads a list that an action resizes (#5179).
+fn count_may_change(ctx: &mut PlanCtx<'_, '_>, v: &ValueChildren) -> Result<bool> {
+    Ok(match &v.value {
+        ChildValue::Reference(p) => ctx.ref_count_may_change(*p),
+        ChildValue::Math => ctx
+            .list_pieces(&v.nodes)?
+            .into_iter()
+            .any(|piece| matches!(piece, ListPiece::Reference(p) if ctx.ref_count_may_change(p))),
+        _ => false,
     })
 }
 

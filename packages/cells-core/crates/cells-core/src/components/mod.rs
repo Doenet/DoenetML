@@ -3721,7 +3721,9 @@ mod tests {
         // `content_reads_an_input`: an operator over items a reader can
         // leave none is an info at load (#4235).
         // `attr_fixed_text`: a size fixed through references (#5253).
-        const PLAN_CTX_METHODS: usize = 337;
+        // `ref_count_may_change`: a count a value decides, given to a list
+        // that takes a fixed count, is an info at load (#5179).
+        const PLAN_CTX_METHODS: usize = 338;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
