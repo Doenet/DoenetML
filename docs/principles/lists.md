@@ -2891,13 +2891,11 @@ expectedFailures:
             - 'after step 4 (typeMath): shows'
             - 'no error at "$c.displayDigits"'
             - 'no error at "$c.styleNumber"'
-            - 'no info at "$c[$i].value"'
             - 'no info at "$c[2].displayDigits"'
             - 'no info at "$c[2].fixed"'
             - 'no info at "$c[2].hidden"'
             - 'no info at "$c[2].styleNumber"'
             - 'no info at "$c[2].anchor"'
-            - 'no info at "$s[$i].text"'
             - 'no info at "$c[1].fixed"'
             - 'no info at "displayDigits=\"$dd\""'
 ```

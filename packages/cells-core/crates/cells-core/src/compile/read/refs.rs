@@ -2545,6 +2545,23 @@ impl<'a> SourceReader<'a> {
                     // An entry of what a reader types in a math or a
                     // matrix input, or of a math that is it: the math
                     // typed may have none there.
+                    // A coordinate by name of what a reader types in a math
+                    // input, read where a blank is no operand: not through
+                    // a math, nor in a condition (DIAGNOSTICS-2.9).
+                    (None, [Step::Elem(x)], true)
+                        if plan
+                            .prop
+                            .as_ref()
+                            .is_some_and(|p| matches!(&*p.name(), "x" | "y" | "z"))
+                            && self.elem(rt, *x).component_type.tag() == "mathInput"
+                            && !self.is_list_input(rt, *x)
+                            && !self.inside_when(m) =>
+                    {
+                        format!(
+                            "'${}' names nothing while what a reader enters has nothing there: it shows a blank then",
+                            written()
+                        )
+                    }
                     // A matrix input has a first row and column always.
                     (None, [Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
@@ -2909,6 +2926,24 @@ impl<'a> SourceReader<'a> {
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.attr_peek(el.node, "list").is_some()
+    }
+
+    /// Whether node `m` is inside a `<when>`, where a blank is an operand.
+    fn inside_when(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        fn holds(d: &crate::dast::Dast, n: NodeId, m: NodeId, depth: u32) -> bool {
+            n == m
+                || depth < 64
+                    && (d.children(n).iter().any(|&k| holds(d, k, m, depth + 1))
+                        || (d.kind(n) == NodeKind::Element
+                            && d.attrs(n).any(|a| {
+                                d.attr_children(a)
+                                    .iter()
+                                    .any(|&k| holds(d, k, m, depth + 1))
+                            })))
+        }
+        NodeId::below(d.len())
+            .any(|n| d.kind(n) == NodeKind::Element && d.str(n) == "when" && holds(d, n, m, 0))
     }
 
     /// Whether element `x` of template `t` is an input, or a math or a

@@ -800,12 +800,6 @@ expectedFailures:
             - 'after step 2 (typeMath): shows'
             - 'no info at "$mi.x"'
             - 'no info at "$mi.y"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi.x"'
-            - 'no info at "$mi.y"'
 ```
 
 ```yaml case
@@ -838,11 +832,6 @@ expectedFailures:
         fails:
             - 'no info at "$mi.vector[$i]"'
             - 'no info at "$mi.matrix[$i]"'
-            - 'no info at "$mi.z"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$mi.z"'
 ```
 
