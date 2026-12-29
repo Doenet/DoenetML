@@ -4365,6 +4365,11 @@ pub(crate) fn list_tuple_arithmetic(new: &Expr, like: &Expr) -> Option<Expr> {
     changed.then_some(Expr::Seq(SeqKind::List, out))
 }
 
+/// The blank expression, `＿`, as a value written (#3988).
+pub(crate) fn blank_expr() -> Expr {
+    Expr::Blank
+}
+
 pub(crate) fn number(v: f64) -> Expr {
     if v == f64::INFINITY {
         Expr::Const(me::MathConst::Inf)

@@ -154,6 +154,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         *p = q;
     }
+    // Its `hidden` is set through its own `hide`, as the current core
+    // sets it (INTERACTION-1.2, #4771): what an ancestor hides stays
+    // hidden.
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
+        && ctx.ref_prop_name(*p).is_some_and(|n| n == "hidden")
+        && let Some(q) = ctx.ref_of_elem(*p).and_then(|e| ctx.ref_prop(e, "hide"))
+    {
+        *p = q;
+    }
     // A wrapper of several names no one component to change (#4120,
     // ACTIONS-1.6).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
@@ -1002,6 +1011,12 @@ fn list_new_value(
     crate::components::values::list::entries_op(ctx, wiring, &entries, list)
 }
 
+/// Whether `text` is `()` alone, a blank as a list's content reads it
+/// (there is no empty tuple, #3988).
+fn is_blank_tuple(text: &str) -> bool {
+    text.chars().filter(|c| !c.is_whitespace()).eq("()".chars())
+}
+
 /// Its `newValue`: a literal (`true` and `false` are 1 and 0), one
 /// reference, a condition as a `<boolean>`'s content is (`not $b`), or
 /// else math text: with `post` (`simplify`), for a target that may hold
@@ -1081,6 +1096,8 @@ fn new_value(
             }
         }
         ChildValue::Reference(p) => Source::reference(*p).into(),
+        // `()` is a blank, as in a list's content (#3988).
+        ChildValue::Text { text, .. } if is_blank_tuple(text) => Wire::absent(),
         ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("true") => given(1.0),
         ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("false") => given(0.0),
         // A condition (`not $b`, `$n > 2`) where it reads as one, else
@@ -1251,11 +1268,14 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         // A number for a target that holds an expression (a math list's
         // entry, `$l[2]`, whose value is its expression): that number as
         // the expression (#3163).
+        // The missing value, a blank (`()`, #3988).
         (false, true) => {
-            view.request_math(
-                at.targetExpr,
-                crate::sym::engine::number(view.value(at.newValue)),
-            );
+            let new = view.value(at.newValue);
+            let e = match new.is_nan() {
+                true => crate::sym::engine::blank_expr(),
+                false => crate::sym::engine::number(new),
+            };
+            view.request_math(at.targetExpr, e);
             return Vec::new();
         }
         // No number (a blank, a math of a symbol) is refused.

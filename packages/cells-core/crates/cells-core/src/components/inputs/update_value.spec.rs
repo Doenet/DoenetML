@@ -16,6 +16,36 @@ spec! {
         expect { "n.value" = 3 }
     }
 
+    // `()` is a blank, as in a list's content (#3988): an entry blanked,
+    // a list of one blank entry.
+    case "a newValue of () blanks a math list's entry, and makes the list one blank" {
+        doenet r#"<list name="l">1 2 3</list>
+                  <updateValue name="v" target="$l[2]" newValue="()"><label>Clear 2</label></updateValue>
+                  <updateValue name="u" target="$l" newValue="()"><label>Reset</label></updateValue>
+                  <text name="t">$l</text>"#;
+        diagnostics[]
+        act("v", "updateValue")
+        expect { "t.value" = "1, ＿, 3" }
+        act("u", "updateValue")
+        expect { "t.value" = "＿" }
+    }
+
+    // A target's `hidden` is set through its `hide` (#4771): what an
+    // ancestor hides stays hidden.
+    case "a press sets a graph object's hidden through its hide" {
+        doenet r#"<graph decorative><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/></graph>
+                  <group hide><point name="P" hide>(1,1)</point></group>
+                  <updateValue name="u" target="$pg.hidden" newValue="true"><label>hide</label></updateValue>
+                  <updateValue name="v" target="$P.hidden" newValue="false"><label>show</label></updateValue>
+                  <boolean name="a">$pg.hidden</boolean><boolean name="b">$P.hidden</boolean><boolean name="c">$P.hide</boolean>"#;
+        diagnostics[]
+        expect { "a.value" = 0 }
+        act("u", "updateValue")
+        expect { "a.value" = 1 }
+        act("v", "updateValue")
+        expect { "c.value" = 0, "b.value" = 1 }
+    }
+
     // #4106: a bare extend of a list passes the write to the list it
     // extends, a new count included; the two stay one list.
     case "an extend of a list passes the write to the list" {
