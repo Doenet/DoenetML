@@ -72,18 +72,30 @@ doenetML: |
     <callAction name="add" target="$g" actionName="addChildren"><point>(1,1)</point><point>(2,3)</point></callAction>
     <graph><bestFitLine name="l" data="$ps"/></graph>
     <p name="p">$l.equation</p>
-expect: { showsOf: [{ name: p, shows: ＿ }] }
+expect: { showsOf: [{ name: p, shows: ＿ }], diagnostics: [{ level: info, marks: 'data="$ps"' }] }
 steps:
     - do: click
       name: add
       expect: { showsOf: [{ name: p, shows: "y = 2 x - 1" }] }
+expectedFailures:
+    js:
+        ref: "#5462"
+        reason: "no info"
+        fails:
+            - 'no info at "data=\"$ps\""'
+    cells:
+        ref: "#5462"
+        reason: "no info"
+        fails:
+            - 'no info at "data=\"$ps\""'
 ```
 
 ### bestFitLine.no-data: with no points there is no line
 
 **Statement.** A best-fit line can't work without `data`: with none written it is an error at the tag
 (DIAGNOSTICS-2.1). With no points, its equation, its slope and its intercepts are blanks, and it isn't
-drawn (VALUES-1.2).
+drawn (VALUES-1.2): an info at `data` where a value or a button can change how many there are
+(DIAGNOSTICS-2.9), as for a mean with no items (mean.value).
 
 ```yaml case
 name: no data is an error at the tag, and the line is blank
@@ -115,7 +127,7 @@ doenetML: |
     <number name="n">0</number><updateValue name="u" target="$n" newValue="2"/>
     <graph><repeatForSequence name="r" length="$n" valueName="v"><point>($v, $v)</point></repeatForSequence><bestFitLine name="l" data="$r"/></graph>
     <p name="p">$l.equation | $l.slope</p>
-expect: { showsOf: [{ name: p, shows: "＿ | ＿" }] }
+expect: { showsOf: [{ name: p, shows: "＿ | ＿" }], diagnostics: [{ level: info, marks: 'data="$r"' }] }
 steps:
     - do: click
       name: u
@@ -123,13 +135,15 @@ steps:
 expectedFailures:
     js:
         ref: "#5462"
-        reason: "the slope isn't a blank"
+        reason: "the slope isn't a blank, and there is no info"
         fails:
             - "after the load: p shows"
+            - 'no info at "data=\"$r\""'
     cells:
-        ref: "#5464"
-        reason: "an error at the line, which stays blank"
+        ref: "#5464, #5462"
+        reason: "an error at the line, which stays blank, and no info"
         fails:
+            - 'no info at "data=\"$r\""'
             - 'unexpected error cells-arity-mismatch at "<bestFitLine name=\"l\" data=\"$r\"/>"'
             - "after step 1 (click): p shows"
 ```
