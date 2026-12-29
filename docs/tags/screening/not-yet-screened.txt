@@ -38,15 +38,8 @@ prefigure/graph-prefigure-live-validation.test.ts
 prefigure/graph-prefigure-text.test.ts
 prefigure/grid.test.ts
 prefigure/style.test.ts
-tagSpecific/bestfitline.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
-tagSpecific/endpoint.test.ts
-tagSpecific/intersection.test.ts
-tagSpecific/intervallist.test.ts
-tagSpecific/pegboard.test.ts
-tagSpecific/slopeField.test.ts
-tagSpecific/subsetofreals.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
 utils/deferredRendererUpdates.test.ts

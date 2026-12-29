@@ -1,0 +1,96 @@
+# `<vectorField>`
+
+What a `<vectorField>` does: an arrow of `F(x, y)` at each point of a lattice over a graph. This is a
+tag spec ([README](README.md)): each statement has an id from what it says, `vectorField.arrows`, and
+under it the cases that check it, run on the JavaScript core and the cells core. Its function, its
+`variables` and its lattice are as a `<slopeField>`'s ([slopeField.md](slopeField.md)), with two outputs in
+place of one.
+
+A case checks a field by `renders`: `marks`, each `[x, y, [u, v]]`, the vector whose arrow starts at a
+point of its lattice, or `null` where it draws none.
+
+### vectorField.arrows: an arrow at each point of its lattice, along its function's vector there
+
+**Statement.** The function's two outputs are the horizontal and vertical parts of the vector at a
+point, whose arrow starts there. None is drawn where the vector has no value, or no length. With
+`normalize` every arrow has the same length; without it, the longest is `markLength` pixels long, 24 by
+default.
+
+```yaml case
+name: an expression, and a function by reference, by its own variables
+doenetML: |
+    <setup><function name="F" variables="u v">(v, -2u)</function></setup>
+    <graph><vectorField name="a">(y, -x)</vectorField><vectorField name="b">$F</vectorField><vectorField name="c" variables="s t">(t, -s)</vectorField></graph>
+expect:
+    renders:
+        a: { kind: vectorField, marks: [[3, 5, [5, -3]], [0, 0, null]] }
+        b: { marks: [[3, 5, [5, -6]]] }
+        c: { marks: [[3, 5, [5, -3]]] }
+```
+
+```yaml case
+name: normalize, off unless written, and the length of an arrow
+doenetML: <graph><vectorField name="a">(y, -x)</vectorField><vectorField name="b" normalize>(y, -x)</vectorField></graph>
+expect:
+    renders:
+        a: { normalize: false, markLength: 24, dx: 1, dy: 1, maxMarks: 2500 }
+        b: { normalize: true }
+    references:
+        - { ref: $a.normalize, value: false }
+        - { ref: $b.normalize, value: true }
+```
+
+### vectorField.not-its-function: it needs one function, with two outputs
+
+**Statement.** With one output it draws no arrows, with a warning at the tag that names
+`<slopeField>`; with nothing in it, none, with a warning at the tag, and at `variables` when it is
+written, as for a slope field (slopeField.not-its-function).
+
+```yaml case
+name: a function of one output, written or a reference to one, draws no arrows, with a warning at the field
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <setup><function name="f">x^2</function></setup>
+    <graph><vectorField name="a">x*y</vectorField><vectorField name="b">$f</vectorField></graph>
+expect:
+    renders:
+        a: { marks: [[1, 1, null]] }
+        b: { marks: [[1, 1, null]] }
+    diagnostics:
+        - { level: warning, marks: '<vectorField name="a">x*y</vectorField>', code: doenet-w0122 }
+        - { level: warning, marks: '<vectorField name="b">$f</vectorField>', code: doenet-w0122 }
+expectedFailures:
+    js:
+        ref: "#5466"
+        reason: "an info at the one by reference, not a warning"
+        fails:
+            - 'after the load: no warning at "<vectorField name=\"b\">$f</vectorField>"'
+            - 'after the load: unexpected info doenet-w0122 at "<vectorField name=\"b\">$f</vectorField>"'
+    cells:
+        ref: "#5466"
+        reason: "no diagnostic for the one by reference"
+        fails:
+            - 'after the load: no warning at "<vectorField name=\"b\">$f</vectorField>"'
+```
+
+```yaml case
+name: nothing in it, with variables, draws no arrows, with a warning at each
+principle: DIAGNOSTICS-2.1
+doenetML: <graph><vectorField name="a" variables="u v"/></graph>
+expect:
+    renders: { a: { marks: [[1, 1, null]] } }
+    diagnostics:
+        - { level: warning, marks: '<vectorField name="a" variables="u v"/>' }
+        - { level: warning, marks: 'variables="u v"', code: doenet-w0124 }
+expectedFailures:
+    js:
+        ref: "#5461"
+        reason: "no warning at the field"
+        fails:
+            - 'after the load: no warning at "<vectorField name=\"a\" variables=\"u v\"/>"'
+    cells:
+        ref: "#5461"
+        reason: "no warning at the field"
+        fails:
+            - 'after the load: no warning at "<vectorField name=\"a\" variables=\"u v\"/>"'
+```

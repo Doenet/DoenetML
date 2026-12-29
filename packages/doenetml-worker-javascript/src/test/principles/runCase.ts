@@ -1205,7 +1205,9 @@ export async function roundTrip(
 
 /** What a document draws, as a renderer walks it from the root: each
  * element with its name and props and what it holds, its ids left out (a
- * reload may number them anew). */
+ * reload may number them anew). A section's title isn't among its children:
+ * its `title` is the id of the title's element (`titleOf`), which is walked
+ * before them. */
 type Drawn = string | { element: string; props: unknown; children: Drawn[] };
 
 function drawnTree(flat: HeadlessFlatDast): Drawn[] {
@@ -1221,24 +1223,39 @@ function drawnTree(flat: HeadlessFlatDast): Drawn[] {
             if (e.type === "error") {
                 return [{ element: "error", props: e.message, children: [] }];
             }
+            const title = titleOf(e.data.props);
             return [
                 {
                     element: e.name,
                     props: withoutIds(e.data.props),
-                    children: walk(e.children ?? []),
+                    children: walk([
+                        ...(title === null ? [] : [{ id: title }]),
+                        ...(e.children ?? []),
+                    ]),
                 },
             ];
         });
     return walk(flat.children ?? []);
 }
 
+/** The id of the element of a section's, a table's, a hint's or a document's
+ * title, or null: the JavaScript core sends some titles as text. */
+function titleOf(props: unknown): number | null {
+    const title = (props as { title?: unknown } | null | undefined)?.title;
+    return typeof title === "number" ? title : null;
+}
+
 /** `props` without those that hold another element's id (a label's
- * `labelElementId`), which a reload may number anew, as it does the
- * elements' own. */
+ * `labelElementId`, a `title` by its id), which a reload may number anew, as
+ * it does the elements' own. */
 function withoutIds(props: unknown): unknown {
     if (!props || typeof props !== "object") return props;
     return Object.fromEntries(
-        Object.entries(props).filter(([key]) => !key.endsWith("ElementId")),
+        Object.entries(props).filter(
+            ([key]) =>
+                !key.endsWith("ElementId") &&
+                !(key === "title" && titleOf(props) !== null),
+        ),
     );
 }
 

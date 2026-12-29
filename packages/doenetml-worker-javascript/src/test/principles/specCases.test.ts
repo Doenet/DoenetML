@@ -1016,6 +1016,22 @@ describe("Spec-file cases", () => {
             "expect: renders f: passesThrough is not a list of points [x, y] (y null where it isn't drawn)",
         ]);
         expect(
+            problems({
+                f: {
+                    marks: [
+                        [0, 1, 2],
+                        [0, 1, [2, 3]],
+                        [0, 1, null],
+                    ],
+                },
+            }),
+        ).eqls([]);
+        for (const marks of [3, [[0, 1]], [[0, null, 1]], [[0, 1, [2]]]]) {
+            expect(problems({ f: { marks } })).eqls([
+                "expect: renders f: marks is not a list of marks [x, y, mark] (a slope, a vector [u, v], or null for none drawn)",
+            ]);
+        }
+        expect(
             problems({ a: { arc: [270, 0], square: true, vertex: [0, null] } }),
         ).eqls([]);
         expect(problems({ a: { arc: null } })).eqls([]);

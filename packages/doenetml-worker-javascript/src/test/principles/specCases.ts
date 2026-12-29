@@ -50,6 +50,7 @@ import {
     RENDERS_FIELDS,
     RENDERS_STYLE_FIELDS,
 } from "./graphics";
+import { isMarkList } from "./fields";
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
@@ -1109,6 +1110,10 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: passesThrough is not a list of points [x, y] (y null where it isn't drawn)`,
+                );
+            } else if (field === "marks" && !isMarkList(value)) {
+                problems.push(
+                    `${where}: renders ${name}: marks is not a list of marks [x, y, mark] (a slope, a vector [u, v], or null for none drawn)`,
                 );
             } else if (
                 field === "handles" &&

@@ -211,12 +211,19 @@ name: with a vertex written but blank the length is blank
 doenetML: <graph><polyline name="c" vertices="(0,0) ( , ) (4,3)"/></graph><p>$c.numVertices $c.length</p>
 expect:
     shows: "[graph] 3 ＿"
+    diagnostics: [{ level: warning, marks: 'vertices="(0,0) ( , ) (4,3)"' }]
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the length is NaN"
+        ref: "#3210, #5482"
+        reason: "the length is NaN, and no warning at a point written with a blank coordinate"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
 ```
 
 ```yaml case
