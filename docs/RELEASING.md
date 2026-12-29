@@ -15,7 +15,7 @@ At any time there is one **current line**, developed on `main`, and at most one
 | branch | `main` | `0.7` |
 | takes | everything | patch-only backports |
 | stable tag | `latest` | `0.7-stable` |
-| prerelease tag | `dev`, on every green CI run | `0.7-dev`, on demand only |
+| prerelease tag | `dev`, on every green CI run; `alpha`, `beta` or `rc`, on a prerelease | `0.7-dev`, on demand only |
 | VS Code extension | published | **not** published |
 | PyPI `doenetml-to-pretext` | published | published |
 | `@doenet/prefigure` | published from here | never |
@@ -32,10 +32,11 @@ is not maintained.
 
 | event | runs | publishes |
 |---|---|---|
-| push to `main`, CI green | `publish.yml` → `dev-release` | `X.Y.Z-dev.<run>` under `dev` |
+| push to `main`, CI green | `publish.yml` → `dev-release` | `X.Y.Z-dev.<run>` under `dev` (`X.Y.Z-alpha.N.dev.<run>` while `main` is on an alpha) |
 | a `dev-release` publish on `main` | `purge-jsdelivr-dev.yml` | nothing; moves jsDelivr's `@dev` URLs to that release once npm serves it |
 | daily, 07:17 UTC | `vscode-prerelease.yml` | a Marketplace and Open VSX **pre-release** of `main`'s tip, versioned `X.Y.<hours since the Unix epoch>` — only when its build differs from the last one published |
 | GitHub Release on `main` | `publish.yml` → `production-release` | `X.Y.Z` under `latest`, plus the stable extension on both registries |
+| GitHub Release of `X.Y.Z-alpha.N` on `main` | `publish.yml` → `production-release` | `X.Y.Z-alpha.N` under `alpha`; no extension |
 | GitHub Release on `0.7` | `publish.yml` → `production-release` | `0.7.Z` under `0.7-stable`; no extension |
 | GitHub Release on either | `publish-doenetml-to-pretext-python.yml` | the PyPI wheel |
 | `packages/prefigure/package.json` version changes on `main` | `publish-prefigure.yml` | `@doenet/prefigure` under `latest` |
@@ -81,8 +82,8 @@ Every floating form is its own CDN cache entry with a 12-hour TTL, so a release
 must purge each one it wants fresh. `purge-jsdelivr.sh <dist-tag> [version]
 [extra-spec…]` waits on the registry dist-tag and then purges the tag plus each
 extra spec; `production-release` derives the line from the version it is
-publishing and passes it. A **prerelease** version gets the dist-tag alone — no
-semver range matches a prerelease, so no range URL tracks one.
+publishing and passes it. A **prerelease** version gets its own dist-tag alone
+(`alpha`) — no semver range matches a prerelease, so no range URL tracks one.
 
 On `main`, `dev-release` does not purge in its own job. It starts
 `purge-jsdelivr-dev.yml` with the version it published and finishes. That
@@ -116,6 +117,28 @@ Guards that run before anything is published, and what they mean if they fail:
 | `verify-ci.mjs` | CI has not succeeded for that exact commit. It waits out a run still in progress, so a genuine failure here is a red or absent CI run. |
 | `validate-tag-versions.mjs` | the tag does not match all **seven** manifests (five npm packages plus both VS Code manifests) |
 | "tag commit is on `<branch>`" | the tag was cut from somewhere that branch cannot reach |
+
+## Cutting a prerelease
+
+An alpha, beta or release candidate of the next version, such as `0.8.0-alpha.1`.
+The steps are those of a stable release, with these differences:
+
+1. **Put Changesets in prerelease mode first**, in a PR: run
+   `npx changeset pre enter alpha`, and set every package of the fixed group to
+   `X.Y.0-alpha.0` in the same commit. Changesets numbers prereleases from 0, so
+   the version PR then makes `alpha.1`, and `alpha.2` after that release.
+   `npx changeset pre exit` leads to the stable `X.Y.0`.
+2. **Mark the GitHub Release as a pre-release.**
+3. **The dist-tag comes from the version.** `release-channel.mjs` turns
+   `0.8.0-alpha.1` into `alpha`, and accepts only `alpha`, `beta` and `rc`.
+   `latest` doesn't move.
+4. **The VS Code extension isn't published**, because both registries accept only
+   `X.Y.Z`. The daily pre-release already ships `main`.
+5. **The PyPI wheel is published**, as `0.8.0a1`. `pip` skips it unless asked for
+   a prerelease.
+
+Tell testers to pin the exact version. `@0.8` matches no prerelease, and
+`^0.8.0-alpha.1` also matches dev builds.
 
 ## Backporting to the maintenance line
 
@@ -361,6 +384,7 @@ Consequences worth knowing:
 |---|---|
 | release workflow | `.github/workflows/publish.yml` |
 | CI gate | `.github/scripts/verify-ci.mjs` |
+| dist-tag for a version | `.github/scripts/release-channel.mjs` |
 | tag/version check | `.github/scripts/validate-tag-versions.mjs` |
 | publish wrapper | `.github/scripts/npm-publish-with-retry.mjs` |
 | CDN purge | `.github/scripts/purge-jsdelivr.sh`, `jsdelivr-purge-lib.sh`; for dev releases, `.github/workflows/purge-jsdelivr-dev.yml` |
