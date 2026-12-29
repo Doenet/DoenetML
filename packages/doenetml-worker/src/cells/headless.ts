@@ -736,6 +736,19 @@ function runAction(
         case "curve.moveThroughPoint":
         case "curve.moveControlVector":
             return rendererAction(doc, { componentIdx: c, actionName, args });
+        // An equilibrium point is dragged as a point and an equilibrium
+        // line as a line, and a click switches either, or an equilibrium
+        // curve, while it is `switchable`; a cobweb is dragged by one of
+        // its vertices. The bridge gates each as the JavaScript core does.
+        case "equilibriumPoint.move":
+        case "equilibriumPoint.switchPoint":
+        case "equilibriumPoint.pointClicked":
+        case "equilibriumLine.moveLine":
+        case "equilibriumLine.switchLine":
+        case "equilibriumLine.lineClicked":
+        case "equilibriumCurve.switchCurve":
+        case "cobwebPolyline.movePolyline":
+            return rendererAction(doc, { componentIdx: c, actionName, args });
         case "mathInput.updateValue": {
             if (args.text !== undefined) {
                 return request({ property: "value", value: String(args.text) });
@@ -870,11 +883,6 @@ function runAction(
                 { property: "yMin", value: args.yMin },
                 { property: "yMax", value: args.yMax },
             );
-        case "equilibriumCurve.switchCurve":
-            return request({
-                property: "stable",
-                value: !doc.readProperties(c, ["stable"]).stable,
-            });
         // A division a reader opens and closes (ADR 0084, #4084): its own
         // open state (its `open`, which the core writes to it), which shows
         // while it is collapsible.
