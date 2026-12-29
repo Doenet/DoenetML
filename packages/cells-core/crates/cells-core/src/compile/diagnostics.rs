@@ -204,6 +204,10 @@ pub(crate) enum Meanwhile<'a> {
     Blank,
     /// It is read as not written.
     Unwritten,
+    /// What a `<substitute>` makes while it is blank: `"kept"`, nothing
+    /// replaced; `"blankEach"`, each match a blank; `"deleted"`, each
+    /// match deleted; `"betweenLetters"`, the replacement between letters.
+    Substitute(&'static str),
 }
 
 /// The values of `cells-setting-default` for attribute `attr`, read as
@@ -213,6 +217,7 @@ pub(crate) fn meanwhile_args(attr: &str, meanwhile: Meanwhile<'_>) -> Vec<(&'sta
         Meanwhile::Default(v) => ("true", v),
         Meanwhile::Blank => ("blank", ""),
         Meanwhile::Unwritten => ("unwritten", ""),
+        Meanwhile::Substitute(what) => (what, ""),
     };
     vec![
         ("attribute", attr.to_string()),

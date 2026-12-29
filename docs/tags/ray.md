@@ -117,11 +117,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "direction=\"$d\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "direction=\"$d\""'
 ```
 
 ```yaml case
@@ -307,7 +302,6 @@ expectedFailures:
         ref: "#5458, #5180"
         reason: "it is still drawn in the plane, and there is no info at load where a reader could cause it"
         fails:
-            - 'no info at "direction=\"$d\""'
             - "after step 1 (typeMath): renders r: endpoint"
             - "after step 1 (typeMath): renders r: through"
 ```
@@ -667,11 +661,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"($af$o.through.x, $af$o.through.y)\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"($af$o.through.x, $af$o.through.y)\""'

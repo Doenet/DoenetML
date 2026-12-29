@@ -140,7 +140,6 @@ expectedFailures:
         ref: "#5180, #5448"
         reason: "no info at load where a reader could cause it, and a count that is no number is NaN"
         fails:
-            - 'no info at "numSides=\"$n\""'
             - "after step 3 (typeMath): p shows"
 ```
 
@@ -823,11 +822,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3949"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "circumRadius=\"$r\""'
-    cells:
-        ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "circumRadius=\"$r\""'

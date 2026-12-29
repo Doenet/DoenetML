@@ -272,3 +272,22 @@ fn one_value_from_a_choice_input_that_chooses_several_is_an_error() {
     assert!(errors[0].contains("`$ci.selectedValues[1]`"), "{errors:?}");
     assert_eq!(common::text(&doc, "q"), "[＿]");
 }
+
+/// A substitute's match or replacement read from an input is an info at it,
+/// at load (DIAGNOSTICS-2.9, #5180).
+#[test]
+fn a_substitute_reading_an_input_is_an_info() {
+    assert_eq!(
+        codes_of(
+            r#"<mathInput name="m"/><mathInput name="r"/><substitute match="$m" replacement="$r">x+y</substitute>"#
+        ),
+        ["cells-setting-default", "cells-setting-default"]
+    );
+    assert_eq!(
+        codes_of(
+            r#"<textInput name="m"/><substitute type="text" match="$m" replacement="a">abc</substitute>"#
+        ),
+        ["cells-setting-default"]
+    );
+    assert!(codes_of(r#"<substitute match="x" replacement="y">x+y</substitute>"#).is_empty());
+}

@@ -4238,6 +4238,10 @@ attribute-default-while-unusable =
         [true] `{ $attribute }` is read from what a reader enters. While that is no value it takes, `{ $default }` is used.
         [blank] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the result is a blank, `＿`.
         [unwritten] `{ $attribute }` is read from what a reader enters. While that is no value it takes, it is read as not written.
+        [kept] `{ $attribute }` is read from what a reader enters. While that is blank, nothing is replaced.
+        [blankEach] `{ $attribute }` is read from what a reader enters. While that is blank, each match is replaced with a blank, `＿`.
+        [deleted] `{ $attribute }` is read from what a reader enters. While that is blank, each match is deleted.
+        [betweenLetters] `{ $attribute }` is read from what a reader enters. While that is blank, the replacement is put before, between and after the letters.
        *[other] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the style's own is used.
     }
 
