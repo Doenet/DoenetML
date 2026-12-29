@@ -1845,18 +1845,6 @@ steps:
     - { do: drag, name: "c[1]", to: [5, 7], expect: { shows: "1 more 1 2 [graph: number, number, number] [graph: text, text, text]", references: [{ ref: "$c[1].anchor", value: "(5,7)" }] } }
     - { do: click, name: u, expect: &m { shows: "4 more 1 2, 1 2, 1 2, 1 2 [graph: number, number, number] [graph: text, text, text]", references: [{ ref: "$c[1]", value: "1" }, { ref: "$c[2]", value: "2" }, { ref: "$c[3]", value: "3" }, { ref: "$c[1].anchor", value: "(5,7)" }, { ref: "$c[2].anchor", value: "(0,0)" }, { ref: "$c[3].anchor", value: "(0,0)" }] } }
     - { do: reload, expect: *m }
-expectedFailures:
-    cells:
-        ref: "#4378"
-        reason: "needs per-row essential anchor state (state.rs): a sorted row has no anchor of its own, so a property after an index into it is refused"
-        fails:
-            - 'after step 1 (drag): $c[1].anchor is'
-            - 'after step 2 (click): $c[1].anchor is'
-            - 'after step 2 (click): $c[2].anchor is'
-            - 'after step 2 (click): $c[3].anchor is'
-            - 'after step 3 (reload): $c[1].anchor is'
-            - 'after step 3 (reload): $c[2].anchor is'
-            - 'after step 3 (reload): $c[3].anchor is'
 ```
 
 ```yaml case

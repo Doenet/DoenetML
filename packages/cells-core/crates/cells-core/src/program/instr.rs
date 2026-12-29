@@ -479,6 +479,11 @@ pub enum SymKind {
         /// Input 1 is the largest grid, which a resize fills from.
         remembers: bool,
     },
+    /// The anchor `(x, y)` of row `k` (input 1) a sort or a shuffle makes,
+    /// from the list of anchors input 0 holds (its private `rowAnchors`,
+    /// #4378), `(0, 0)` where it holds none: two outputs. Its inverse
+    /// writes input 0 with that row's anchor set, the list grown to hold it.
+    RowAnchor,
     /// The numerator (or, with `den`, the denominator) of the value input
     /// 0 holds, as a bound `<fractionInput>`'s box shows it
     /// ([`Engine::fraction_part`](crate::sym::Engine::fraction_part)).
@@ -1863,6 +1868,7 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::PackLists { n, .. } => n as usize,
             SymKind::LineCoeffs | SymKind::FitPoints => 3,
+            SymKind::RowAnchor => 2,
             SymKind::IterateFunction { n } => 1 + n as usize,
             SymKind::IntervalEnds { vars, .. } => 4 * vars as usize,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
@@ -1965,6 +1971,8 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
+            // A made row's anchor, the sort's list of them (#4378).
+            SymKind::RowAnchor => 1,
             // A matrix input's boxes, not its size (#4549).
             SymKind::Grid => !0b11,
             SymKind::Substitute { .. }
@@ -2488,6 +2496,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + 2 * *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
+            OpSpec::Sym(SymKind::RowAnchor) => 2,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextListEquals { typed, n, .. }) => {
                 (if *typed == 0 { 1 } else { *typed as usize }) + *n as usize
@@ -2999,6 +3008,7 @@ mod arity {
             OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
+            OpSpec::Sym(SymKind::RowAnchor),
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
@@ -3201,6 +3211,7 @@ mod arity {
                     SymKind::LineCoeffs => 53,
                     SymKind::Tuple { .. } => 54,
                     SymKind::FractionPart { .. } => 55,
+                    SymKind::RowAnchor => 169,
                     SymKind::TextAsNumber { .. } => 56,
                     SymKind::TextAsMath => 57,
                     SymKind::TextAsMathIn(_) => 160,
@@ -3313,7 +3324,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 197;
+    const N_TAGS: usize = 198;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

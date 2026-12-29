@@ -1617,6 +1617,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             });
             out[0] = f64::from(if cols { c } else { r });
         }
+        SymKind::RowAnchor => {
+            let k = v(1);
+            let k = if k.is_finite() && k >= 1.0 {
+                k as usize
+            } else {
+                0
+            };
+            let (x, y) = engine.row_anchor(handle(v(0)), k);
+            out[0] = x;
+            out[1] = y;
+        }
         // The blank (a NaN math cell) has blank parts.
         SymKind::FractionPart { den } => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());

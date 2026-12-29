@@ -3436,6 +3436,13 @@ impl<'a> PlanCtx<'_, 'a> {
         node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
     }
 
+    /// Whether a graph above the element may draw and drag what it makes,
+    /// or a reference names an `anchor`: else where it is drawn costs no
+    /// state, as an anchor's doesn't (ADR 0019, 0047).
+    pub(crate) fn draws_in_graph(&self) -> bool {
+        self.p.anchor_named || self.p.rd.under_graph(self.t, self.e)
+    }
+
     /// Whether the element's children as written are spaces or line
     /// breaks alone, one at least (`<text>   </text>`, VALUES-2.10).
     pub(crate) fn writes_only_spaces(&self) -> bool {

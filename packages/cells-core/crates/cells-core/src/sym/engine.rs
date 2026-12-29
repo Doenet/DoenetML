@@ -2194,6 +2194,40 @@ impl Engine {
         }
     }
 
+    /// Row `k`'s anchor (1-based) in `anchors`, the list of `(x, y)`
+    /// tuples a sort or a shuffle keeps for the rows it makes (#4378):
+    /// `(0, 0)` where it holds none, or none there.
+    pub fn row_anchor(&mut self, anchors: Option<Handle>, k: usize) -> (f64, f64) {
+        let item = anchors
+            .and_then(|h| Self::list_items(&self.exprs[h.index()]).map(<[Expr]>::to_vec))
+            .and_then(|xs| xs.get(k.checked_sub(1)?).cloned());
+        match item {
+            Some(Expr::Seq(_, xy)) if xy.len() == 2 => {
+                let v = self.values_of(&xy);
+                let or_zero = |v: f64| if v.is_nan() { 0.0 } else { v };
+                (or_zero(v[0]), or_zero(v[1]))
+            }
+            _ => (0.0, 0.0),
+        }
+    }
+
+    /// `anchors` with row `k`'s anchor `(x, y)`, as [`Engine::row_anchor`]
+    /// reads it: the list grown with `(0, 0)`s to hold it.
+    pub fn with_row_anchor(&mut self, anchors: Option<Handle>, k: usize, x: f64, y: f64) -> Handle {
+        let mut xs = anchors
+            .and_then(|h| Self::list_items(&self.exprs[h.index()]).map(<[Expr]>::to_vec))
+            .unwrap_or_default();
+        let tuple =
+            |x: f64, y: f64| Expr::Seq(me::expr::SeqKind::Tuple, vec![number(x), number(y)]);
+        while xs.len() < k {
+            xs.push(tuple(0.0, 0.0));
+        }
+        if k >= 1 {
+            xs[k - 1] = tuple(x, y);
+        }
+        self.push(Expr::Seq(me::expr::SeqKind::List, xs))
+    }
+
     /// `h` with entry `k` (1-based), read as a list's, replaced by `d`:
     /// the list with that item replaced, or `d` itself for entry 1 of
     /// what is no list. None for an index that names no entry.
