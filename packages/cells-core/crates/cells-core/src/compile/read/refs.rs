@@ -3086,6 +3086,11 @@ impl<'a> SourceReader<'a> {
                     }
                     todo.extend(d.children(n).iter().map(|&c| (t, scope, c)));
                     for a in d.attrs(n) {
+                        // A condition decides whether a value is there,
+                        // not what it is: a case it hides says so itself.
+                        if values_only && d.attr_name(a).eq_ignore_ascii_case("condition") {
+                            continue;
+                        }
                         todo.extend(d.attr_children(a).iter().map(|&c| (t, scope, c)));
                     }
                 }

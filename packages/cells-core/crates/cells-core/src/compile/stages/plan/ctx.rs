@@ -8274,7 +8274,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn content_refs_reading_an_input(&self) -> Vec<(NodeId, String)> {
         let node = self.node();
         let rd = &self.p.rd;
-        if node == NodeId::NONE {
+        if node == NodeId::NONE || !self.p.input_written {
             return Vec::new();
         }
         let scope = rd.own_row(self.t, self.e).name_scope;
@@ -8296,32 +8296,32 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn position_reads_an_input(&self, attr: Option<&str>) -> bool {
         let node = self.node();
         let rd = &self.p.rd;
-        if node == NodeId::NONE {
+        if node == NodeId::NONE || !self.p.input_written {
             return false;
         }
-        let scope = rd.own_row(self.t, self.e).name_scope;
         let d = rd.dast;
-        let nodes: Vec<NodeId> = match attr {
+        use crate::dast::NodeKind;
+        // Text reads nothing: only a reference, or an element written in
+        // an attribute, a function macro's evaluation in the content
+        // (`$$f(3)`), and not the tags beside the content (a `<label>`, a
+        // constraint, a case of them).
+        let written: &[NodeId] = match attr {
             Some(name) => match d.attr(node, name) {
-                Some(a) => d.attr_children(a).to_vec(),
+                Some(a) => d.attr_children(a),
                 None => return false,
             },
-            // Its value's text and references, a function macro's
-            // evaluation among them (`$$f(3)`), not the tags beside it (a
-            // `<label>`, a constraint, a case of them).
-            None => d
-                .children(node)
-                .iter()
-                .copied()
-                .filter(|&n| {
-                    matches!(
-                        d.kind(n),
-                        crate::dast::NodeKind::Text | crate::dast::NodeKind::Macro
-                    ) || (d.kind(n) == crate::dast::NodeKind::Element
-                        && d.is_from_function_macro(n))
-                })
-                .collect(),
+            None => d.children(node),
         };
+        let reads = |n: NodeId| match d.kind(n) {
+            NodeKind::Macro => true,
+            NodeKind::Element => attr.is_some() || d.is_from_function_macro(n),
+            _ => false,
+        };
+        if !written.iter().any(|&n| reads(n)) {
+            return false;
+        }
+        let nodes: Vec<NodeId> = written.iter().copied().filter(|&n| reads(n)).collect();
+        let scope = rd.own_row(self.t, self.e).name_scope;
         rd.values_read_an_input(self.t, scope, &nodes)
     }
 

@@ -117,6 +117,10 @@ struct Planning<'a> {
     /// Whether a reference names an `anchor`, which is then planned outside
     /// a graph too.
     anchor_named: bool,
+    /// Whether the source has an input: where it has none, nothing reads
+    /// what a reader enters, and no chain of references is followed to
+    /// find one (DIAGNOSTICS-2.9).
+    input_written: bool,
     /// How deep `referent_flag` is in the references a list's entries are
     /// (`written_entry_reference`), which it bounds.
     entry_flag_depth: u8,
@@ -277,7 +281,9 @@ impl<'a> Planning<'a> {
         // anchor planned outside a graph is shown nowhere.
         let anchor_named = rd.dast.mentions_part_or_site("anchor");
         let style_written = rd.dast.writes_attr("styleNumber");
+        let input_written = rd.settled_types().any(|ty| ty.is_input());
         Planning {
+            input_written,
             style_written,
             style_named: style::named_with(rd.dast, "styleNumber"),
             flags_named,

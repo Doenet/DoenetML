@@ -829,6 +829,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
 /// else.
 fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
     const POSITION: &str = "cells-position-from-input";
+    if !list.iter().any(|d| d.code == POSITION) {
+        return;
+    }
     let told =
         |d: &Diagnostic| d.code != POSITION && d.kind != crate::DiagnosticKind::Accessibility;
     let elements: crate::fx::HashSet<Option<NodeId>> =

@@ -17,9 +17,14 @@ use crate::error::Result;
 /// segment's `endpoints`, vertices, a vector's head, tail and
 /// displacement, points a curve goes through.
 pub(crate) fn info_if_position_from_input(ctx: &mut PlanCtx<'_, '_>, attr: Option<&str>) {
-    if !ctx.position_reads_an_input(attr) {
-        return;
+    if ctx.position_reads_an_input(attr) {
+        info_position_from_input(ctx, attr);
     }
+}
+
+/// [`info_if_position_from_input`]'s info, where the position at `attr`
+/// is known to read an input.
+pub(crate) fn info_position_from_input(ctx: &mut PlanCtx<'_, '_>, attr: Option<&str>) {
     let tag = ctx.component_type().tag();
     let message = match attr {
         Some(name) => format!(
