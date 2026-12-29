@@ -567,6 +567,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-preselect-no-choice": "choice-input-preselect-names-none",
     "cells-quotes-compared": "text-compared-with-quotes",
     "cells-ref-no-text": "ref-no-text",
+    "cells-reader-unmakes-shape": "shape-reader-can-unmake",
     "cells-region-extra-function": "region-between-curves-function-ignored",
     "cells-region-needs-two-functions":
         "region-between-curves-needs-two-functions",
@@ -668,6 +669,9 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         // An attribute a tag doesn't have is the error `e0004` on a `copy`,
         // `copyWithState` or `extend` too, as written plainly (DIAGNOSTICS-2.8, #2675).
         "doenet-w0187",
+        // How many build passes a repeat costs is the core's own work, which
+        // no author can change, so it is no diagnostic (#4875).
+        "cells-repeat-count-reads-iterations",
     ]);
 
 /**

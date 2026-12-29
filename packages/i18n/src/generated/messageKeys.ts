@@ -945,6 +945,7 @@ export type MessageKey =
     | "choice-parameter-may-change"
     | "graph-bounds-cross"
     | "position-from-input"
+    | "shape-reader-can-unmake"
     | "coords-overridden-now"
     | "chart-value-from-input"
     | "graph-bounds-may-cross"
@@ -2011,6 +2012,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "choice-parameter-may-change",
     "graph-bounds-cross",
     "position-from-input",
+    "shape-reader-can-unmake",
     "coords-overridden-now",
     "chart-value-from-input",
     "graph-bounds-may-cross",

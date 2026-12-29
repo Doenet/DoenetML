@@ -4180,6 +4180,14 @@ position-from-input =
        *[other] `{ $attribute }` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` isn't drawn.
     }
 
+# $componentType is `line` or `circle`: a reader can drag the points it
+# goes through to where they make none (two at one place, three in a line).
+shape-reader-can-unmake =
+    { $componentType ->
+        [circle] A reader can drag the three points this `<circle>` goes through into one line, where no circle goes through them: while they are in one line, the circle is blank.
+       *[other] A reader can drag the two points this `<line>` goes through to one place, where they make no line: while they are there, the line is blank.
+    }
+
 # $componentType is the tag, such as `point`.
 coords-overridden-now = `x` and `y` give every coordinate of this `<{ $componentType }>` now, so `coords`, which is read from what a reader enters, isn't used unless it gives more coordinates.
 
