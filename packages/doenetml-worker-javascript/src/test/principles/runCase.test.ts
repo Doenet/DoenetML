@@ -1271,6 +1271,95 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a curve's point and its controls, each a handle it is drawn with", async () => {
+                const run = async (
+                    part: number | [number, number] | undefined,
+                    to: [number, number],
+                    shows: string,
+                    attribute = "",
+                ) =>
+                    (
+                        await failures(
+                            {
+                                doenetML: `<graph><curve name="c" through="(0,0) (3,3) (6,0)" ${attribute}><bezierControls>(1,0) (-1,0)</bezierControls></curve></graph><p name="p">$c.throughPoints[2] $c.controlVectors[2][1] $c.controlVectors[2][2]</p>`,
+                                expect: {},
+                                steps: [
+                                    {
+                                        do: "drag",
+                                        name: "c",
+                                        part,
+                                        to,
+                                        expect: {
+                                            showsOf: [{ name: "p", shows }],
+                                        },
+                                    },
+                                ],
+                            },
+                            core,
+                        )
+                    )
+                        // The cells core loses a control's drag in the
+                        // save and reload that ends a run (#5264).
+                        .replace(/^after a save and reload: .*$/ms, "")
+                        .trim();
+                expect(await run(2, [4, 5], "(4,5) (-1,0) (1,0)")).eq("");
+                expect(await run([2, 1], [-2, 1], "(3,3) (-2,1) (2,-1)")).eq(
+                    "",
+                );
+                expect(await run([2, 2], [-2, 1], "(3,3) (2,-1) (-2,1)")).eq(
+                    "",
+                );
+                expect(
+                    await run([2, 2], [-2, 1], "(3,3) (-1,0) (1,0)"),
+                ).toMatch(/^after step 1 \(drag\): p shows [^\n]*$/);
+                // A held curve's drags are the core's to refuse.
+                expect(
+                    await run(
+                        2,
+                        [4, 5],
+                        "(3,3) (-1,0) (1,0)",
+                        'draggable="false"',
+                    ),
+                ).eq("");
+                expect(await run(4, [1, 1], "")).toMatch(
+                    /^after step 1 \(drag\): Error: a curve drawn through 3 points has no point 4 to drag$/,
+                );
+                expect(await run([1, 1], [1, 1], "")).toMatch(
+                    /^after step 1 \(drag\): Error: point 1 of the curve is drawn with no handle for its control toward the previous point \(its handles: next\)$/,
+                );
+                expect(await run([3, 1], [1, 1], "")).toMatch(
+                    /^after step 1 \(drag\): Error: point 3 of the curve is drawn with no handle for its control toward the previous point \(its handles: none\)$/,
+                );
+                expect(await run(undefined, [1, 1], "")).toMatch(
+                    /^after step 1 \(drag\): Error: a <curve> is dragged by a part: /,
+                );
+                expect(await run(1, [[1, 1]] as any, "")).toMatch(
+                    /^after step 1 \(drag\): Error: a curve's point is dragged to a point, /,
+                );
+                // A function's curve goes through no points to drag.
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<graph><curve name="c">x^2</curve></graph>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "c",
+                                    part: 1,
+                                    to: [1, 1],
+                                    expect: {},
+                                },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a curve that isn't drawn through points has none to drag$/,
+                );
+            });
+
             it("a vertex that refuses a drag, beside a whole drag that moves", async () => {
                 const run = (claim: number[][]) =>
                     failures(

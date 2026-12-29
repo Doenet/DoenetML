@@ -11,40 +11,54 @@ core.
 
 ### description.stray: a description written where nothing takes it isn't drawn, with a warning
 
-**Statement.** A `<description>` written directly where nothing takes it, as in a `<p>` or directly in a
-`<document>`, is a child that isn't taken: it isn't drawn, with a warning at the tag it is in
+**Statement.** A `<description>` written directly where nothing takes it, as in a `<p>` or directly
+in a `<document>`, is a child that isn't taken: it isn't drawn, with a warning at it
 (DIAGNOSTICS-2.1). A reference to a description where nothing takes one acts exactly as a
 description written there, whatever it holds: it isn't drawn, with a warning at the reference.
 
 ```yaml case
-name: a description in a paragraph isn't drawn, with a warning at the paragraph
+name: a description in a paragraph isn't drawn, with a warning at it
 doenetML: <p>And <description>A desc</description> here.</p>
 expect:
     shows: And here.
     diagnostics:
-        - { level: warning, marks: "<p>And <description>A desc</description> here.</p>", code: doenet-w0107 }
+        - { level: warning, marks: <description>A desc</description> }
 expectedFailures:
     js:
-        ref: "#4127"
-        reason: "the description is drawn"
+        ref: "#4127, #5232"
+        reason: "the description is drawn, and the warning is at the paragraph"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "<description>A desc</description>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>And <description>A desc</description> here.</p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<description>A desc</description>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p>And <description>A desc</description> here.</p>"'
 ```
 
 ```yaml case
-name: a description directly in a document isn't drawn, with a warning at the document
+name: a description directly in a document isn't drawn, with a warning at it
 doenetML: <document><title>T</title><description>A desc</description><p>b</p></document>
 expect:
     shows: T b
     diagnostics:
-        - { level: warning, marks: "<document><title>T</title><description>A desc</description><p>b</p></document>", code: doenet-w0107 }
+        - { level: warning, marks: <description>A desc</description> }
 expectedFailures:
     js:
         ref: "#4127"
         reason: "the description is drawn, with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<document><title>T</title><description>A desc</description><p>b</p></document>"'
+            - 'after the load: no warning at "<description>A desc</description>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<description>A desc</description>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<document><title>T</title><description>A desc</description><p>b</p></document>"'
 ```
 
 ```yaml case

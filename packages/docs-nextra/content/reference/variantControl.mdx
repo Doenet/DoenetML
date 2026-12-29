@@ -87,8 +87,8 @@ different, which is useful when assigning the document to a small class.
 With no `numVariants` and no `variantNames`, a document has at most 100
 variants. Write a larger
 `numVariants` to allow more, up to 1000. A number that isn't whole is rounded
-(`numVariants="3.5"` gives four variants), one below 1 gives one variant, and
-one above 1000 gives 1000.
+(`numVariants="3.5"` gives four variants), and one below 1 or above 1000 is
+ignored, with an error.
 
 
 
@@ -212,7 +212,7 @@ not variants: in the `uniqueVariants` example above, with six variants,
 
 An empty `variantsToInclude=""` is ignored, with an error, as is a
 `numVariants` that isn't a number (`numVariants="abc"`), or that is written
-with no value (`numVariants`, the same as `numVariants="true"`). An empty
+with no value (`numVariants`). An empty
 `numVariants=""` is reported too, and read as if it weren't written. If the
 names left
 no variant at all (`variantsToExclude` naming every variant, or every one
@@ -272,7 +272,7 @@ variant 3 new numbers, and variants 1, 2 and 4 are what they were without
 `seeds`. A seed can be any word or number.
 
 Write as many seeds as there are variants: as many as `numVariants` says, or as
-there are `variantNames` if you don't write it (100 with neither). If there are fewer, none of them is used. The seeds go
+there are `variantNames` if you don't write it (100 with neither). If there are fewer, none of them is used, and it is an error. The seeds go
 with the variants as they are before `variantsToInclude` or
 `variantsToExclude` picks among them.
 

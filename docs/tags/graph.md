@@ -174,43 +174,53 @@ expectedFailures:
             - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
-### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
+### graph.crossed-bounds: reversed bounds draw the axis reversed, with an info, and equal ones are an error
 
-**Statement.** Bounds that cross, an `xMin` that isn't less than `xMax` (or a `yMin` that isn't less
-than `yMax`), are kept as written, and the graph is drawn with them, with a warning at the graph
-(DIAGNOSTICS-2.1). When a value that can change could make them cross, it is an info instead, at
-load (DIAGNOSTICS-2.9). A bound not written keeps its default even when a bound written crosses it:
-`xMin="20"` alone leaves `xMax` at 10.
+**Statement.** Bounds that are reversed, an `xMin` greater than `xMax` (or a `yMin` greater than
+`yMax`), are kept as written, and the axis is drawn reversed, from the larger number to the smaller,
+with an info at the graph, at load. A bound not written keeps its default, so `xMin="20"` alone,
+which leaves `xMax` at 10, is reversed too. Bounds that are equal leave no range to draw: an error at
+the graph, with an error box in its place (DIAGNOSTICS-2.1). Where a reader could make the bounds
+reversed or equal by typing or choosing a value, there is an info at the graph, at load
+(DIAGNOSTICS-2.9).
 
 ```yaml case
-name: bounds written crossed or equal are kept, with a warning at the graph
+name: reversed bounds are kept as written, with an info at the graph
 doenetML: |
     <graph name="g1" xMin="5" xMax="-5"/>
-    <graph name="g2" yMin="3" yMax="3"/>
+    <graph name="g2" yMin="3" yMax="-1"/>
 expect:
     shows: "[graph] [graph]"
     renders:
         g1: { xMin: 5, xMax: -5, yMin: -10, yMax: 10 }
-        g2: { xMin: -10, xMax: 10, yMin: 3, yMax: 3 }
+        g2: { xMin: -10, xMax: 10, yMin: 3, yMax: -1 }
     references:
         - { ref: $g1.xMin, value: 5 }
         - { ref: $g1.xMax, value: -5 }
-        - { ref: $g2.yMax, value: 3 }
+        - { ref: $g2.yMax, value: -1 }
     diagnostics:
-        - { level: warning, marks: '<graph name="g1" xMin="5" xMax="-5"/>' }
-        - { level: warning, marks: '<graph name="g2" yMin="3" yMax="3"/>' }
+        - { level: info, marks: '<graph name="g1" xMin="5" xMax="-5"/>' }
+        - { level: info, marks: '<graph name="g2" yMin="3" yMax="-1"/>' }
 expectedFailures:
     js:
         ref: "#4079"
-        reason: "no warning"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: no warning at "<graph name=\"g2\" yMin=\"3\" yMax=\"3\"/>"'
+            - 'after the load: no info at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no info at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "a warning, not an info"
+        fails:
+            - 'after the load: no info at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: no info at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g2\" yMin=\"3\" yMax=\"-1\"/>"'
 ```
 
 ```yaml case
 # Pinning: as decided on #3250, writing only xMin past xMax's default leaves xMax at its default
-# (both cores agree); the warning for the crossed bounds is what graph.crossed-bounds states.
+# (both cores agree); the info for the reversed bounds is what graph.crossed-bounds states.
 name: an xMin written past xMax's default doesn't move xMax
 doenetML: <graph name="g" xMin="20"/>
 expect:
@@ -220,13 +230,19 @@ expect:
         - { ref: $g.xMin, value: 20 }
         - { ref: $g.xMax, value: 10 }
     diagnostics:
-        - { level: warning, marks: '<graph name="g" xMin="20"/>' }
+        - { level: info, marks: '<graph name="g" xMin="20"/>' }
 expectedFailures:
     js:
         ref: "#4079"
-        reason: "no warning"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<graph name=\"g\" xMin=\"20\"/>"'
+            - 'after the load: no info at "<graph name=\"g\" xMin=\"20\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "a warning, not an info"
+        fails:
+            - 'after the load: no info at "<graph name=\"g\" xMin=\"20\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" xMin=\"20\"/>"'
 ```
 
 ```yaml case
@@ -266,6 +282,34 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+```
+
+```yaml case
+name: equal bounds are an error at the graph, an error box in its place
+doenetML: |
+    <graph name="g" yMin="3" yMax="3"/><graph xMin="1" xMax="1"/><p>after</p>
+expect:
+    shows: ⟦⟧ ⟦⟧ after
+    diagnostics:
+        - { level: error, marks: '<graph name="g" yMin="3" yMax="3"/>' }
+        - { level: error, marks: '<graph xMin="1" xMax="1"/>' }
+expectedFailures:
+    js:
+        ref: "#4079"
+        reason: "no diagnostic, and the graph is drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
+            - 'after the load: no error at "<graph xMin=\"1\" xMax=\"1\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "a warning, with no error box, and the graph is drawn"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
+            - 'after the load: no error at "<graph xMin=\"1\" xMax=\"1\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph name=\"g\" yMin=\"3\" yMax=\"3\"/>"'
+            - 'after the load: unexpected warning cells-graph-bounds-cross at "<graph xMin=\"1\" xMax=\"1\"/>"'
 ```
 
 ## Navigation
@@ -2118,21 +2162,21 @@ expectedFailures:
 
 ### graph.children: a graph draws the graphical objects in it, and what it can place at an anchor
 
-**Statement.** A graph draws the graphical objects written in it (points, lines, curves, …),
-those in a `<group>` in it (PLACEMENT-1.2), what it can place at an anchor, its axis labels and
-its legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is a `<text>`, a
-`<math>`, an `<m>`, an `<md>`, a `<number>`, an `<image>`, a `<label>`, a `<textInput>`, a
-`<mathInput>`, a `<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>`
-(each a button). An input placed there takes typing as it does anywhere, and what follows it
-outside the graph follows it; a button placed there acts when clicked. Where each is drawn, and how
-a reader drags it, is graph.anchor. Other content (text, a
-`<p>`, a `<section>`) isn't drawn, with a warning at the graph: an exception, in DIAGNOSTICS-2.1,
-to its rule that a misplaced tag that means something on its own is still drawn. A graph written inside a graph is
-drawn in the outer graph, in the outer graph's region: its objects are drawn there, and
-navigating it, or changing its bounds or scales through an input bound to them, changes the outer
-graph's. Bounds written on the inner graph are ignored, since it is drawn on the outer graph's axes:
-its bounds are the outer graph's, and each bound written on it is a warning at that bound
-(DIAGNOSTICS-2.8), as decided on #3250.
+**Statement.** A graph draws the graphical objects written in it (points, lines, curves, …), those
+in a `<group>` in it (PLACEMENT-1.2), what it can place at an anchor, its axis labels and its
+legend. What it places at an anchor (`anchor`, with `positionFromAnchor`) is a `<text>`, a `<math>`,
+an `<m>`, an `<md>`, a `<number>`, an `<image>`, a `<label>`, a `<textInput>`, a `<mathInput>`, a
+`<booleanInput>`, and an `<updateValue>`, a `<callAction>` and a `<triggerSet>` (each a button). An
+input placed there takes typing as it does anywhere, and what follows it outside the graph follows
+it; a button placed there acts when clicked. Where each is drawn, and how a reader drags it, is
+graph.anchor. Other content (text, a `<p>`, a `<section>`) isn't drawn, with a warning at the tag,
+or at the graph for text: an exception, in DIAGNOSTICS-2.1, to its rule that a misplaced tag that
+means something on its own is still drawn. A graph written inside a graph is drawn in the outer
+graph, in the outer graph's region: its objects are drawn there, and navigating it, or changing its
+bounds or scales through an input bound to them, changes the outer graph's. Bounds written on the
+inner graph are ignored, since it is drawn on the outer graph's axes: its bounds are the outer
+graph's, and each bound written on it is a warning at that bound (DIAGNOSTICS-2.8), as decided on
+#3250.
 
 ```yaml case
 name: the objects in it, in a group, and what it places at an anchor
@@ -2196,7 +2240,22 @@ doenetML: <graph><point>(1,2)</point>hello<p>para</p><section>sec</section></gra
 expect:
     shows: "[graph: point]"
     diagnostics:
-        - { level: warning, marks: "<graph><point>(1,2)</point>hello<p>para</p><section>sec</section></graph>" }
+        - { level: warning, marks: '<graph><point>(1,2)</point>hello<p>para</p><section>sec</section></graph>' }
+        - { level: warning, marks: <p>para</p> }
+        - { level: warning, marks: <section>sec</section> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<p>para</p>"'
+            - 'after the load: no warning at "<section>sec</section>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<p>para</p>"'
+            - 'after the load: no warning at "<section>sec</section>"'
 ```
 
 ```yaml case
@@ -4547,9 +4606,9 @@ expect:
 ### graph.in-paragraph: a graph in a `<p>` is drawn, with a warning
 
 **Statement.** A graph is a block of its own, and a `<p>` doesn't take one: a graph written in a
-`<p>` is drawn where it is written, with a warning, as a table in a `<p>` is: by DIAGNOSTICS-2.1,
-a misplaced tag that means something on its own is still drawn, and a graph does. The warning is as
-decided on #3250.
+`<p>` is drawn where it is written, with a warning at the graph, as a table in a `<p>` is: by
+DIAGNOSTICS-2.1, a misplaced tag that means something on its own is still drawn, and a graph does.
+The warning is as decided on #3250.
 
 ```yaml case
 name: a graph in a paragraph, with a warning
@@ -4557,5 +4616,18 @@ doenetML: <p name="p">a <graph><point>(1,2)</point></graph> b</p>
 expect:
     shows: "a [graph: point] b"
     diagnostics:
-        - { level: warning, marks: '<p name="p">a <graph><point>(1,2)</point></graph> b</p>' }
+        - { level: warning, marks: '<graph><point>(1,2)</point></graph>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<graph><point>(1,2)</point></graph>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <graph><point>(1,2)</point></graph> b</p>"'
 ```

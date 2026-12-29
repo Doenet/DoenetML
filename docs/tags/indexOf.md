@@ -119,6 +119,19 @@ expectedFailures:
             - 'after the load: no error at "<indexOf target=\"2\"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></indexOf>"'
 ```
 
+```yaml case
+name: true is found among maths as any word is
+principle: TYPES-2.6
+doenetML: <p><indexOf target="true">a true</indexOf> <indexOf target="hello">a hello</indexOf> <indexOf target="b">a b</indexOf></p>
+expect: { shows: "2 2 2" }
+expectedFailures:
+    cells:
+        ref: "#5253"
+        reason: "0: true is not found among maths"
+        fails:
+            - "after the load: shows"
+```
+
 ### indexOf.targets: one position for each target, in the order of the targets
 
 **Statement.** A `target` of several values, or a reference to a collection, gives one position
@@ -238,33 +251,55 @@ expectedFailures:
             - 'no info at "<indexOf target=\"2\">$mi</indexOf>"'
 ```
 
-### indexOf.no-target: with no `target`, it gives 0, with a warning
+### indexOf.no-target: with no `target`, it is an error
 
-**Statement.** An indexOf with no `target` written has nothing to look for: it gives `0`, a warning at the indexOf.
-A `target` written with no value isn't this: it is `target="true"` (ATTRIBUTES-1.1), looked for as
-any target is, so among numbers it gives `0`, with no diagnostic.
+**Statement.** An indexOf can't work without a `target`: one with none written is an error at the
+indexOf, with an error box in its place (DIAGNOSTICS-2.1). A `target` written with no value isn't this:
+the error is at the attribute (ATTRIBUTES-1.1), once (DIAGNOSTICS-2.4), and the indexOf gives `0`.
 
 ```yaml case
-name: no target is a warning, and gives 0
+name: no target is an error at the tag, an error box in its place
 doenetML: <p><indexOf>1 3 5</indexOf></p>
 expect:
-    shows: "0"
+    shows: ⟦⟧
     diagnostics:
-        - { level: warning, marks: <indexOf>1 3 5</indexOf> }
+        - { level: error, marks: <indexOf>1 3 5</indexOf> }
+expectedFailures:
+    js:
+        ref: "#5235"
+        reason: "0, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<indexOf>1 3 5</indexOf>"'
+            - 'after the load: unexpected warning doenet-w0134 at "<indexOf>1 3 5</indexOf>"'
+    cells:
+        ref: "#5235"
+        reason: "0, with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<indexOf>1 3 5</indexOf>"'
+            - 'after the load: unexpected warning doenet-w0134 at "<indexOf>1 3 5</indexOf>"'
 ```
 
 ```yaml case
 principle: ATTRIBUTES-1.1
-name: a target written with no value is the target true, looked for as any target, so among numbers 0
+name: a target written with no value is an error at it, and nothing more
 doenetML: |
     <list type="number" name="l">100 300</list>
     <p name="p"><indexOf name="io" target>$l</indexOf></p>
-expect: { showsOf: [{ name: p, shows: "0" }] }
+expect: { showsOf: [{ name: p, shows: "0⟦⟧" }], diagnostics: [{ level: error, marks: target }] }
 expectedFailures:
     js:
         ref: "#5065"
         reason: "an error at the whole tag, an error box in place of the indexOf"
         fails:
             - "after the load: p shows"
+            - 'after the load: no error at "target"'
             - 'after the load: unexpected error doenet-e0072 at "<indexOf name=\"io\" target>$l</indexOf>"'
+    cells:
+        ref: "#5065"
+        reason: "read as written empty: an empty list of positions, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "target"'
 ```

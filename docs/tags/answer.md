@@ -1949,21 +1949,22 @@ steps:
 `matchPartial`) may be written on an `<answer>`, an `<award>` or a `<when>`. One written on the
 answer applies to each of its awards, a shortcut award or a written one, and one written on an award
 to its content's comparison and its `<when>`, unless written again nearer: the `<when>`'s replaces
-the award's, and the award's the answer's. A `<when>` inside another `<when>` takes the outer one's
-settings unless it writes its own. A copied award (`<award copy="$aw" credit="0.8"
-allowedErrorInNumbers="0.0001"/>`) takes its source's settings, those written on the copy replacing
-them (COPIES-1.9). Each means what it means for a `<boolean>`
+the award's, and the award's the answer's. One on the answer that every award writes again has no
+diagnostic: it is the default for the awards. A `<when>` inside another `<when>` takes the outer
+one's settings unless it writes its own. A copied award
+(`<award copy="$aw" credit="0.8" allowedErrorInNumbers="0.0001"/>`) takes its source's settings,
+those written on the copy replacing them (COPIES-1.9). Each means what it means for a `<boolean>`
 (`boolean.symbolic-equality`, `boolean.allowed-error`, `boolean.case-insensitive`,
 `boolean.match-blanks`, `boolean.sign-errors`, `boolean.lists`), and `matchPartial` gives partial
 credit (answer.match-partial). `simplifyOnCompare` and `expandOnCompare` act only under
-`symbolicEquality`: where it doesn't apply, one written changes nothing and is a warning at it, as an
-attribute that does nothing as written (DIAGNOSTICS-2.8). `matchByExactPositions` makes a comparison
-ordered, with or without `matchPartial`: a response matches an `unordered` value only in the same
-order, and an `unorderedCompare` written beside it is ignored, a warning at `unorderedCompare`.
-Without `matchPartial`, and with nothing unordered to compare (no `unordered` value written, no
-`unorderedCompare`), it changes nothing and is a warning at it (DIAGNOSTICS-2.8). A set's elements
-have no positions, so a set compares as a set under it (ANSWERS-1.6), in whole or in part, and
-where only sets are compared it changes nothing: a warning at it.
+`symbolicEquality`: where it doesn't apply, one written changes nothing and is a warning at it, as
+an attribute that does nothing as written (DIAGNOSTICS-2.8). `matchByExactPositions` makes a
+comparison ordered, with or without `matchPartial`: a response matches an `unordered` value only in
+the same order, and an `unorderedCompare` written beside it is ignored, a warning at
+`unorderedCompare`. Without `matchPartial`, and with nothing unordered to compare (no `unordered`
+value written, no `unorderedCompare`), it changes nothing and is a warning at it (DIAGNOSTICS-2.8).
+A set's elements have no positions, so a set compares as a set under it (ANSWERS-1.6), in whole or
+in part, and where only sets are compared it changes nothing: a warning at it.
 
 ```yaml case
 name: simplifyOnCompare and expandOnCompare without symbolicEquality change nothing, with a warning
@@ -3198,6 +3199,31 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5 | 0 0.5 | 0 1" } }
     - { do: typeMath, name: ans, value: x^2+2x-3, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0 | 0 0 | 0 0" } }
+```
+
+```yaml case
+name: a setting on an answer that every award writes again is a default for them, with no diagnostic
+doenetML: |
+    <answer name="a1" matchPartial><mathInput name="i1"/><award matchPartial="false"><when>$i1 = (2,3)</when></award></answer>
+    <answer name="a2" symbolicEquality><mathInput name="i2"/><award symbolicEquality="false">2x</award><award symbolicEquality="false" credit="0.5">3x</award></answer>
+    <answer name="a3" allowedErrorInNumbers="0.5"><mathInput name="i3"/><award allowedErrorInNumbers="0.01">10</award></answer>
+    <p name="p">$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0 0 0" }], diagnostics: [] }
+steps:
+    - { do: typeMath, name: i1, value: "(2,5)", expect: {} }
+    - { do: typeMath, name: i2, value: x+x, expect: {} }
+    - { do: typeMath, name: i3, value: "12", expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: "0 1 0" }] } }
+expectedFailures:
+    cells:
+        ref: "#5219"
+        reason: "the setting on the answer is an error, as one the core does not read"
+        fails:
+            - 'unexpected error cells-unsupported-attribute at "matchPartial"'
+            - 'unexpected error cells-unsupported-attribute at "symbolicEquality"'
+            - 'unexpected error cells-unsupported-attribute at "allowedErrorInNumbers=\"0.5\""'
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -4743,10 +4769,11 @@ steps:
 
 **Statement.** An award's `credit` may be a formula of the responses (`credit="$$f($x)"`), computed
 when the answer is submitted, from the responses then (ANSWERS-1.1). A credit below 0 counts as 0,
-one above 1 as 1, and one that is blank or isn't a number as 0. A credit the DoenetML alone shows is
-never a number (`credit="y"`, or a blank written on purpose, `()`, given by reference) is a warning
-at the attribute; one that isn't a number because of a value that can change, such as a formula of a
-response, is an info there, at load (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
+one above 1 as 1, and one that is blank or isn't a number as 0. A credit written as what is never a
+number (`credit="y"`) is an error at the attribute (DIAGNOSTICS-2.8), and one a reference fixes as
+such (a blank written on purpose, `()`) a warning there; one that isn't a number because of a value
+that can change, such as a formula of a response, is an info there, at load (DIAGNOSTICS-2.2,
+DIAGNOSTICS-2.9).
 
 ```yaml case
 name: a credit computed from the response, at submission, counted between 0 and 1
@@ -4818,25 +4845,42 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a credit that isn't a number counts as 0, with a warning where it is written so
+name: a credit that isn't a number counts as 0, with an error where it is written so
 doenetML: |
     <answer name="a"><award credit="y"><when>true</when></award></answer>
     <answer name="b"><award credit="2"><when>true</when></award></answer>
     <answer name="c"><award credit="-1"><when>true</when></award></answer>
     <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] 0 0 0"
+    shows: "[answer] ⟦⟧ [answer] [answer] 0 0 0"
     diagnostics:
-        - { level: warning, marks: credit="y" }
+        - { level: error, marks: 'credit="y"' }
 steps:
-    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: credit="y" }] } }
-    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: credit="y" }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: 'credit="y"' }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: error, marks: 'credit="y"' }] } }
     - do: submit
       name: c
       expect:
-          shows: "[answer] [answer] [answer] 0 1 0"
+          shows: "[answer] ⟦⟧ [answer] [answer] 0 1 0"
           diagnostics:
-              - { level: warning, marks: credit="y" }
+              - { level: error, marks: 'credit="y"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "credit=\"y\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "credit=\"y\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
 ```
 
 ```yaml case
@@ -5439,11 +5483,22 @@ doenetML: |
     <conditionalContent><case condition="$b"><mathInput name="m2"/></case></conditionalContent>
     <answer name="a"><mathInput name="m1"/><considerAsResponses>$m2</considerAsResponses><award><when>$m1 = 1</when></award></answer>
     <p>$a.currentResponses.m2</p>
-expect: { shows: "[false] [answer] ＿" }
+expect: { shows: "[false] [answer] ＿", diagnostics: [{ level: info, marks: '$m2' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [] [answer] ＿" } }
     - { do: typeMath, name: m2, value: "3", expect: { shows: "[true] [3] [answer] 3" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [answer] ＿" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$m2"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$m2"'
 ```
 
 ```yaml case
@@ -5472,9 +5527,22 @@ doenetML: |
     <booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="ml" list/><choiceInput name="cl" selectMultiple><choice>p</choice><choice>q</choice></choiceInput></case></conditionalContent>
     <answer name="a"><mathInput name="m"/><considerAsResponses>$ml $cl</considerAsResponses><award><when>$m = 1</when></award></answer>
     <p name="p">[$a.currentResponses.ml] [$a.submittedResponses.cl]</p>
-expect: {}
+expect: { diagnostics: [{ level: info, marks: '$ml' }, { level: info, marks: '$cl' }] }
 steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[] []" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$ml"'
+            - 'no info at "$cl"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$ml"'
+            - 'no info at "$cl"'
 ```
 
 ```yaml case
@@ -5610,8 +5678,8 @@ expect:
 second response. With several, each is a response, beside the references `referencesAreResponses`
 names. An input with `forAnswer` in a case is a response while
 the case is shown: the inputs shown now give the current responses, and the submitted ones stay as
-submitted. A `forAnswer` naming something that isn't an answer does nothing: the input is for no
-answer, and a warning at `forAnswer` says so (DIAGNOSTICS-2.1); one naming nothing is an error at
+submitted. A `forAnswer` naming something that isn't an answer is an error at `forAnswer`
+(DIAGNOSTICS-2.8), and the input is for no answer; one naming nothing is an error at
 the reference (DIAGNOSTICS-2.7).
 
 ```yaml case
@@ -5673,25 +5741,42 @@ steps:
 ```
 
 ```yaml case
-name: a forAnswer naming what isn't an answer is a warning, and the input is for no answer
+name: a forAnswer naming what isn't an answer is an error at it, and the input is for no answer
 doenetML: |
     <mathInput name="mi1" forAnswer="$m" /> <mathInput name="mi2" forAnswer="$a" />
     <math name="m">x</math>
     <answer name="a"><award><when>$mi1 = x and $mi2 = y</when></award></answer>
     <p>$a.submittedResponse $a.creditAchieved</p>
 expect:
-    shows: "[] [] x [answer] ＿ 0"
+    shows: "[] ⟦⟧ [] x [answer] ＿ 0"
     diagnostics:
-        - { level: warning, marks: forAnswer="$m" }
+        - { level: error, marks: 'forAnswer="$m"' }
 steps:
-    - { do: typeMath, name: mi1, value: x, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
-    - { do: typeMath, name: mi2, value: y, expect: { diagnostics: [{ level: warning, marks: forAnswer="$m" }] } }
+    - { do: typeMath, name: mi1, value: x, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
+    - { do: typeMath, name: mi2, value: y, expect: { diagnostics: [{ level: error, marks: 'forAnswer="$m"' }] } }
     - do: submit
       name: a
       expect:
-          shows: "[x] [y] x [answer] y 1"
+          shows: "[x] ⟦⟧ [y] x [answer] y 1"
           diagnostics:
-              - { level: warning, marks: forAnswer="$m" }
+              - { level: error, marks: 'forAnswer="$m"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 3 (submit): shows"
+            - 'no error at "forAnswer=\"$m\""'
+            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
 ```
 
 ```yaml case
@@ -6338,9 +6423,24 @@ doenetML: |
     </choiceInput>
     <p>$aw1.credit, $aw2.credit, $aw3.credit, $aw4.credit, $aw5.credit, $c1.credit, $c2.credit, $c3.credit, $c4.credit</p>
 expect:
-    shows: "[answer] [answer] [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
+    shows: "[answer] [answer] ⟦⟧ [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "credit=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "credit=\"abc\""'
+            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ```yaml case
@@ -7169,23 +7269,33 @@ doenetML: |
     </answer>
     <p>$ans.creditAchieved: $cA.disabled $cB.disabled</p>
 expect:
-    shows: "[answer] 0: false false"
+    shows: "[answer] ⟦⟧ 0: false false"
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
 steps:
-    - { do: choose, name: ans, text: A, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
+    - { do: choose, name: ans, text: A, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
     - do: submit
       name: ans
       expect:
-          shows: "[answer] 0: true false"
+          shows: "[answer] ⟦⟧ 0: true false"
           diagnostics:
-              - { level: warning, marks: credit="abc" }
+              - { level: error, marks: 'credit="abc"' }
 expectedFailures:
     js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
+        ref: "#5234, #3733"
+        reason: "no diagnostic"
         fails:
-            - 'no warning at "credit=\"abc\"'
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7324,10 +7434,10 @@ doenetML: |
     </answer>
 expect:
     diagnostics:
-        - { level: warning, marks: credit="abc" }
+        - { level: error, marks: 'credit="abc"' }
 steps:
-    - { do: typeMath, name: mi1, value: y, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
-    - { do: typeMath, name: mi2, value: w, expect: { diagnostics: [{ level: warning, marks: credit="abc" }] } }
+    - { do: typeMath, name: mi1, value: y, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
+    - { do: typeMath, name: mi2, value: w, expect: { diagnostics: [{ level: error, marks: 'credit="abc"' }] } }
     - do: submit
       name: ans
       expect:
@@ -7336,7 +7446,20 @@ steps:
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
           diagnostics:
-              - { level: warning, marks: credit="abc" }
+              - { level: error, marks: 'credit="abc"' }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'no error at "credit=\"abc\""'
+            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ```yaml case

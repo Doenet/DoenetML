@@ -10,9 +10,6 @@ graph in its style with its label (function.graph), its display settings (functi
 extrema as properties (function.extrema, function.global-extrema), and a point constrained to it
 (function.constrain-to). The cases check what is particular to one made of pieces.
 
-What a piecewiseFunction shows at a number none of its pieces hold is not stated (#5199): both cores
-show `NaN`, where a function with a formula shows a blank outside its domain (function.domain).
-
 ## The pieces
 
 ### piecewiseFunction.pieces: its children are functions, and the first whose domain holds a number gives the value
@@ -21,10 +18,11 @@ show `NaN`, where a function with a formula shows a blank outside its domain (fu
 `<function>`, a reference to one, an extend with a domain of its own, a function interpolated
 through points. Its value at a number is that of the first piece, in the order written, whose
 `domain` holds the number, so where two domains overlap the piece written first decides, and a piece
-written after one that holds every number is never used. A piece with no domain holds every number (but for
-one that is itself a piecewiseFunction, piecewiseFunction.nested): written last, it is what the
-function is everywhere else. An empty interval holds none, and neither
-does one with an end that isn't a number (`domain="(s,t)"`). A domain read from values follows them
+written after one that holds every number is never used. A piece with no domain holds every number
+(but for one that is itself a piecewiseFunction, piecewiseFunction.nested): written last, it is what
+the function is everywhere else. An empty interval holds none, and neither does one with an end that
+isn't a number (`domain="(s,t)"`). At a number none of its pieces holds its value is a blank, as
+outside any function's domain (function.domain). A domain read from values follows them
 (VALUES-1.1). Pieces a `<repeat>` or a `<conditionalContent>` gives are pieces in its place
 (PLACEMENT-1.1, PLACEMENT-1.2).
 
@@ -99,6 +97,26 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<piecewiseFunction name=\"g\"><conditionalContent><case condition=\"$b\"><function domain=\"(0,1)\">5</function></case></conditionalContent><function>2</function></piecewiseFunction>"'
 ```
 
+```yaml case
+principle: function.domain
+name: at a number no piece holds it is a blank
+doenetML: |
+    <setup><piecewiseFunction name="f"><function domain="[0,1)">x+1</function><function domain="(1,2]">5</function></piecewiseFunction><piecewiseFunction name="g"><function domain="(s,t)">x</function></piecewiseFunction><piecewiseFunction name="h" domain="[0,1]"><function>x</function></piecewiseFunction></setup>
+    <p name="p">$$f(0) $$f(1) $$f(2) $$f(3)|$$g(1)|$$h(1) $$h(2)|<evaluate function="$f" input="3"/> <number>$$f(3)</number></p>
+expect: { showsOf: [{ name: p, shows: "1 ＿ 5 ＿|＿|1 ＿|＿ ＿" }] }
+expectedFailures:
+    js:
+        ref: "#5268"
+        reason: "NaN, not a blank"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5268"
+        reason: "NaN, not a blank"
+        fails:
+            - "after the load: p shows"
+```
+
 ### piecewiseFunction.domain: its own `domain` limits every piece
 
 **Statement.** `domain` written on a piecewiseFunction limits the whole of it, as it does any
@@ -148,7 +166,8 @@ expect:
 
 **Statement.** A piecewiseFunction is numerical (evaluate.symbolic) unless it writes `symbolic`: its
 value is a number, in a paragraph, in a `<number>`, by an `<evaluate>` and in another function's
-formula, and `NaN` at a symbol, as no piece is known to hold it. `$f.symbolic` is `false`.
+formula, and `NaN` at a symbol, as no piece is known to hold it. `$f.symbolic` is `false`. With
+`symbolic="true"` it is evaluated at a number all the same.
 
 ```yaml case
 principle: evaluate.symbolic
@@ -164,6 +183,22 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "5|5|5|0|1|5|0|NaN" }]
     references: [{ ref: $f.symbolic, value: false }]
+```
+
+```yaml case
+name: with symbolic written true it is evaluated too
+doenetML: |
+    <setup><piecewiseFunction name="f" symbolic="true"><function domain="(-infinity,0)">-x</function><function>x^2</function></piecewiseFunction></setup>
+    <p name="p">$$f(3) $$f(-2) <evaluate function="$f" input="3"/> <number>$$f(3)</number></p>
+expect:
+    showsOf: [{ name: p, shows: "9 2 9 9" }]
+    references: [{ ref: $f.symbolic, value: true }]
+expectedFailures:
+    js:
+        ref: "#5271"
+        reason: "a blank at every number"
+        fails:
+            - "after the load: p shows"
 ```
 
 ### piecewiseFunction.nested: a piecewiseFunction may be a piece, or a function's content
@@ -244,14 +279,17 @@ expect:
 ### piecewiseFunction.shown: outside a graph it is its cases, each with where it is used
 
 **Statement.** Outside a graph a piecewiseFunction is drawn as a brace of cases, a line for each
-piece that holds a number no piece before it holds: its formula in the function's variable, then `if`
-and those numbers: an inequality, `x = 2` for a
-single number, several joined by `or`. Pieces with one formula share a line, where the first of them
-is, their numbers joined where they meet. The last line is `otherwise` when it is a piece that
-holds every number, and the pieces with its formula share that line. When no piece before that one
-holds a number, its formula is shown alone. The piecewiseFunction's own `domain` changes none of this. Its display settings are
-those its formulas and numbers are shown with (function.text), whatever its
-pieces write. A piece with no formula is function.piecewise-piece's.
+piece that holds a number no piece before it holds: its formula in the function's variable, then
+`if` and those numbers: an inequality, `x = 2` for a single number, several joined by `or`. Pieces
+with one formula share a line, where the first of them is, their numbers joined where they meet
+(with a letter in a domain, see the open items). The last line is `otherwise` when it is a piece
+that holds every number, and the pieces with its formula share that line. A piece whose domain has a
+letter for an end has a line too (`if s < x < t`), though it holds no number
+(piecewiseFunction.pieces), unless a piece before it holds every number. When no piece before the
+one that holds every number has a line, its formula is shown alone. The piecewiseFunction's own
+`domain` changes none of this. Its display settings are those its formulas and numbers are shown
+with (function.text), whatever its pieces write. A piece with no formula is
+function.piecewise-piece's.
 
 ```yaml case
 name: each kind of end, one number, and otherwise
@@ -335,6 +373,38 @@ expect:
         - { name: p, shows: "\\begin{cases} 7 10^{-12} & \\text{if } x < 0\\\\ 2 10^{21} & \\text{otherwise} \\end{cases}|\\begin{cases} 0.000000000007 & \\text{if } x < 0\\\\ 2000000000000000000000 & \\text{otherwise} \\end{cases}" }
 ```
 
+```yaml case
+name: a piece whose domain has letters is among the cases
+doenetML: |
+    <p name="p"><piecewiseFunction name="f"><function domain="(s,t)">x</function><function domain="(0,1)">x^2</function><function>5</function></piecewiseFunction></p>
+    <p name="q">$$f(0.5) $$f(3)</p>
+    <p name="r"><piecewiseFunction name="g"><function domain="(0,1)">5</function><function>6</function><function domain="(s,t)">x</function></piecewiseFunction></p>
+expect:
+    showsOf:
+        - { name: p, shows: '\begin{cases} x & \text{if } {s} < x < t\\ x^{2} & \text{if } 0 < x < 1\\ 5 & \text{otherwise} \end{cases}' }
+        - { name: q, shows: "0.25 5" }
+        - { name: r, shows: '\begin{cases} 5 & \text{if } 0 < x < 1\\ 6 & \text{otherwise} \end{cases}' }
+expectedFailures:
+    cells:
+        ref: "#5272"
+        reason: "the piece is left out"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a piece with letters before one that holds every number has its line, and the other is otherwise
+doenetML: <p name="p"><piecewiseFunction><function domain="(s,t)">x^2</function><function>x</function></piecewiseFunction></p>
+expect:
+    showsOf: [{ name: p, shows: '\begin{cases} x^{2} & \text{if } {s} < x < t\\ x & \text{otherwise} \end{cases}' }]
+expectedFailures:
+    cells:
+        ref: "#5272"
+        reason: "the piece is left out"
+        fails:
+            - "after the load: p shows"
+```
+
 ## Extrema
 
 ### piecewiseFunction.extrema: its extrema are those of the whole, where its pieces meet too
@@ -414,6 +484,27 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "-2.282056|-11.681168, 3.2319992, 9.7312243" }] }
 ```
 
+```yaml case
+principle: function.global-extrema
+name: the global extrema of pieces that go on without end
+doenetML: |
+    <setup><piecewiseFunction name="f"><function domain="(-infinity,0)">0</function><function>1</function></piecewiseFunction><piecewiseFunction name="g"><function domain="(-infinity,0)">x^3</function><function domain="[0,2]">x</function></piecewiseFunction></setup>
+    <p name="p">$f.globalMinimum[2] $f.globalMaximum[2]</p><p name="q">$g.globalMinimum[2]|$g.globalMaximum|$g.globalInfimum|$g.globalSupremum</p>
+expect:
+    showsOf: [{ name: p, shows: "0 1" }, { name: q, shows: '＿|(2, 2)|(-\infty, -\infty)|(2, 2)' }]
+expectedFailures:
+    js:
+        ref: "#5269"
+        reason: "a number from a search over a range"
+        fails:
+            - "after the load: q shows"
+    cells:
+        ref: "#5269"
+        reason: "a number from a search over a range"
+        fails:
+            - "after the load: q shows"
+```
+
 ## Children that are no piece
 
 ### piecewiseFunction.not-a-piece: a child that isn't a function is a warning at it, and the others make the function
@@ -448,9 +539,6 @@ expectedFailures:
 
 ## Open items
 
-- **The value at a number no piece holds**, `NaN` or a blank: #5199.
-- **`symbolic` written on a piecewiseFunction**: not stated. On the JavaScript core every evaluation
-  is then a blank, which the author docs say; the cells core evaluates it as without it.
 - **What a piecewiseFunction with no piece that holds a number shows**, and one whose pieces of one
   formula hold every number together, none of them alone: not stated. For the first the JavaScript core shows an empty
   brace, the cells core a blank; for the second both cores show `x if x ∈ R`.
@@ -463,12 +551,12 @@ expectedFailures:
   With another piece on `(0,1)`, the JavaScript core leaves the empty one out, and the cells core holds
   the gap up to it too; with no other piece the first holds every number, the second none.
 - **`$f.formula`**: not stated. The JavaScript core gives a blank; the cells core its cases.
-- **A piece whose domain has a letter for an end, as shown**: not stated. The JavaScript core shows
-  its line (`if s < x < t`), the cells core leaves it out. It holds no number on either
-  (piecewiseFunction.pieces).
+- **How pieces with one formula share a line when a piece whose domain has a letter for an end is
+  among them, or between them**: not stated. The JavaScript core joins a piece with a letter only to
+  the line just before it, and joins no piece to a line that comes before a line with a letter; the
+  cells core leaves out a piece with a letter.
 - **Whether the piecewiseFunction's own `domain` should be written among its cases**: neither core
   writes it (piecewiseFunction.shown); #368 asks for it.
 - **The line of a piece that is a piecewiseFunction itself**: not stated. The JavaScript core shows
   `＿` on it; the cells core a blank for the whole.
-- **Global extrema on an unbounded domain**: as for a function (#5212).
 - **Pieces with several inputs or outputs**: not stated (#439).

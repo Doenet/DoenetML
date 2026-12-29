@@ -46,7 +46,8 @@ INHERITANCE-1.6, LISTS-1.4.
 **Status.** Known violations: #3180 (a point made from `$P.coords` drops the display settings),
 #2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index), #4419
 (the cells core ignores the display settings of a point or a vector given by a reference), #4451
-(`$m.value` of an unordered math is compared in any order).
+(`$m.value` of an unordered math is compared in any order), #5242 (the cells core: a number made
+from a `value` keeps its source's `renderAsMath`).
 
 **Cases.**
 
@@ -193,6 +194,20 @@ expectedFailures:
             - 'after the load: r shows'
 ```
 
+```yaml case
+name: a number made from a number's value keeps its display digits, and not its renderAsMath
+doenetML: |
+    <number name="n" renderAsMath displayDigits="3">1.23456</number><number name="m" extend="$n.value"/><number name="k" extend="$n"/>
+    <p name="p">$m.renderAsMath $k.renderAsMath</p>
+expect: { shows: "1.23 1.23 1.23 false true" }
+expectedFailures:
+    cells:
+        ref: "#5242"
+        reason: "renderAsMath follows the value"
+        fails:
+            - "after the load: shows"
+```
+
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
 **Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that
@@ -318,6 +333,8 @@ expect:
     references:
         - { ref: $coords.text, value: "(1, 2)" }
         - { ref: $ss.cellA1.text, value: "(1, 2)" }
+    diagnostics:
+        - { level: info, marks: 'coords="$(coords.math)"' }
 steps:
     - do: typeMath
       name: x1
@@ -332,6 +349,17 @@ steps:
           shows: "[graph: point] [3]"
           references:
               - { ref: $coords.text, value: "(3, 2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
 ```
 
 ```yaml case
@@ -346,6 +374,8 @@ expect:
     references:
         - { ref: $coords.text, value: "(1, 2)" }
         - { ref: $A1.text, value: "(1, 2)" }
+    diagnostics:
+        - { level: info, marks: 'coords="$(coords.math)"' }
 steps:
     - do: typeMath
       name: x1
@@ -355,6 +385,17 @@ steps:
           references:
               - { ref: $coords.text, value: "(3, 2)" }
               - { ref: $A1.text, value: "(3, 2)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "coords=\"$(coords.math)\""'
 ```
 
 ```yaml case

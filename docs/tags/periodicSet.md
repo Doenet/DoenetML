@@ -19,7 +19,11 @@ the same numbers, whichever offsets name them: an offset shifted by a multiple o
 offsets in another order, an offset written twice, or a smaller period with the offsets it needs
 (`0` with period `pi` is `0` and `pi` with period `2 pi`). In an `<answer>`, an award that compares
 the set a reader enters with the right one earns its credit when they are the same set, and
-without `matchPartial`, nothing for another set, or for an offset that isn't a math.
+without `matchPartial`, nothing for another set, or for an offset that isn't a math. With
+`matchPartial`, a set that holds some of the right numbers earns part of it: `30, 211` against
+`30, 150`, with period `180`, earns 0.5, and `30, 150, 210, 211` earns 0.75. `minIndex` and `maxIndex` are
+the smallest and the largest whole number of periods added; the set goes on without end on a side
+where none is written.
 
 ```yaml case
 name: the same set, whichever offsets name it, is equal
@@ -111,6 +115,28 @@ steps:
       expect: { shows: "Offsets: [-\\pi/4, 5\\pi/4, (] Period: [\\pi] [answer] 0" }
 ```
 
+```yaml case
+name: with matchPartial, a set that holds some of the right numbers earns part of the credit
+principle: ANSWERS-1.1
+doenetML: |
+    <setup><periodicSet name="right" offsets="30 150" period="180"/></setup>
+    <mathInput name="o" list/><answer name="a" matchPartial><award><when><periodicSet offsets="$o" period="180"/> = $right</when></award></answer><p name="p">$a.creditAchieved</p>
+expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [] }
+steps:
+    - { do: typeMath, name: o, value: "30, 211", expect: { } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.5" }] } }
+    - { do: typeMath, name: o, value: "30, 150, 210, 211", expect: { } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.75" }] } }
+```
+
+```yaml case
+name: minIndex and maxIndex limit the set, so a set cut on one side isn't the whole one
+doenetML: |
+    <periodicSet name="a" offsets="0" period="1"/><periodicSet name="b" offsets="0" period="1" minIndex="0"/>
+    <p>$a.minIndex $a.maxIndex $b.minIndex $b.maxIndex <boolean>$a = $b</boolean></p>
+expect: { shows: "-∞ ∞ 0 ∞ false" }
+```
+
 ### periodicSet.blank: with no offsets or no period it is a blank
 
 **Statement.** A periodic set with no offsets, or no period, is a blank, so it equals nothing, not
@@ -140,8 +166,8 @@ expectedFailures:
 numbers between two `…`: the offsets, each shifted into one period and in increasing order, an
 offset that differs from another by a multiple of the period listed once, then the same shifted
 by each multiple of the period from `minIndexAsList` to `maxIndexAsList` (`-1` and `1` by default).
-With `minIndexAsList` past `maxIndexAsList` it is the two `…` alone. When the period or an offset
-has no numerical value, `asList` is empty.
+With `minIndexAsList` past `maxIndexAsList` it is the two `…` alone. With no period or no offsets, or
+when the period or an offset has no numerical value, `asList` is empty.
 
 ```yaml case
 name: it shows nothing; asList lists its numbers from period -1 to 1
@@ -164,11 +190,29 @@ doenetML: |
 expect: { shows: "\\ldots, -6, -5, -4, 1, 2, 3, 8, 9, 10, \\ldots|\\ldots, 22, 23, 24, 29, 30, 31, \\ldots|\\ldots, \\ldots||" }
 ```
 
+```yaml case
+name: with no period, or no offsets, asList is empty
+doenetML: <periodicSet name="e" offsets="3"/><periodicSet name="f" period="7"/><p>[$e.asList] [$f.asList]</p>
+expect: { shows: "[] []" }
+expectedFailures:
+    js:
+        ref: "#5248"
+        reason: "with no offsets, the two … are listed"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4933"
+        reason: "asList is NaN"
+        fails:
+            - "after the load: shows"
+```
+
 ## Properties
 
 ### periodicSet.properties: its offsets, its period, whether an offset is redundant, and the range of `asList`
 
-**Statement.** `offsets` and `period` are as written; `redundantOffsets` is true when two offsets
+**Statement.** `offsets` and `period` are as written; `numOffsets` counts the offsets written, a
+redundant one too; `redundantOffsets` is true when two offsets
 differ by a multiple of the period, and follows them; `minIndexAsList` and `maxIndexAsList` are
 as written, `-1` and `1` by default. An extend of a periodic set is the same set, with the same
 properties (REFERENCES-1.9).
@@ -202,14 +246,8 @@ steps:
       expect: { shows: "[\\frac{\\pi}{4}, \\frac{3 \\pi}{4}] [\\pi/2] true true true" }
 ```
 
-## Open items
-
-- **Partial credit**: not stated. With `matchPartial`, the JavaScript core gives part credit for a
-  set that holds some of the right numbers (`30, 211` against `30, 150` with period `180`: `0.5`;
-  `30, 150, 210, 211`: `0.75`), the cells core none.
-- **`numOffsets`**: not stated. The reference page says it counts the distinct offsets in one
-  period; both cores count the offsets written, a redundant one too (`3 1 8 79` with period `7`
-  is `4`).
-- **`asList` of a set with no period or no offsets**: not stated. The JavaScript core gives an empty
-  list, the cells core `NaN`.
-- **`minIndex` and `maxIndex`**: not stated. The reference page doesn't describe them.
+```yaml case
+name: numOffsets counts the offsets written
+doenetML: <periodicSet name="s" offsets="3 1 8 79" period="7"/><p>$s.numOffsets</p>
+expect: { shows: "4" }
+```

@@ -146,8 +146,9 @@ An array in square brackets, such as `[5,6]`, isn't coordinates: the content of
 brackets, `⟨5,6⟩`, gives the coordinates `5` and `6`.
 An entry of a list of points written as an array, such as `[3,4]` in
 `<lineSegment endpoints="[3,4] (1,2)"/>{:dn}` or in a `<list type="point">{:dn}`, is blank in
-the same way, with a warning at the list, and so is a point written as an
-attribute, such as `<ray endpoint="[3,4]"/>{:dn}`, with a warning at the attribute.
+the same way, and so is a point written as an attribute, such as
+`<ray endpoint="[3,4]"/>{:dn}`. In a `<list>{:dn}` it is a warning at the list, and in an
+attribute an error at the attribute.
 When the array comes from a value that can change, such as a `<mathInput/>{:dn}` in
 `<point>$mi</point>{:dn}` or an entry `$mi` of a `<list type="point">{:dn}`, it is an info
 instead. A blank coordinate takes no drag: dragging the point leaves what the array

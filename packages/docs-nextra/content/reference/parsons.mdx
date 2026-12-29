@@ -41,7 +41,8 @@ math in `<m>{:dn}`, or code in `<c>{:dn}`.
 
 Doenet shows a warning, rather than an error, for a problem that students could not solve
 or could not tell apart. For example: no blocks that belong in the solution, only one,
-an empty block, two blocks with the same content, or an `indent` larger than `maxIndent`.
+an empty block, or two blocks with the same content. An `indent` larger than `maxIndent`,
+which no student could give the block, is an error.
 
 
 <AttrPropDisplay name='parsons'/>
@@ -159,7 +160,7 @@ The content of each block is aligned to the `left` (the default), `center` or `r
 ```
 
 Students can indent a block up to `maxIndent` levels. By default this is one more than the
-largest `indent` you wrote, so a student can over-indent by one level. Raise it so that the
+largest `indent` you wrote, so a student can over-indent by one level. With `maxIndent="0"` students can't indent. Raise it so that the
 correct indentation is less obvious.
 
 ---

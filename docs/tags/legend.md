@@ -224,8 +224,8 @@ expectedFailures:
 
 ### legend.unpaired-labels: a label with no style left to take isn't drawn, with a warning at it
 
-**Statement.** A label for which the graph has no style left to take (more labels than styles, a
-graph with no objects, or a `forObject` naming an object the graph doesn't draw) isn't drawn, with a
+**Statement.** A label for which the graph has no style left to take (more labels than styles, or a graph
+with no objects) isn't drawn, with a
 warning at the label (DIAGNOSTICS-2.1). When the objects come from a value that can change (a repeat
 over an input), so that the label may pair or not, it is an info instead, at load (DIAGNOSTICS-2.9),
 and the label is drawn while it pairs.
@@ -432,9 +432,8 @@ expect:
 
 **Statement.** A `<label>` in a legend with `forObject` takes the style of the object it names,
 wherever it is written in the legend; the other labels take the styles left, in order. A label
-whose `forObject` names an object the legend's graph doesn't draw (one drawn only in another
-graph) has no style to take: it isn't drawn, with a warning at the label, as
-`legend.unpaired-labels` says.
+whose `forObject` names an object the legend's graph doesn't have (one drawn only in another
+graph) has no style to take: it isn't drawn, with an error at `forObject` (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: forObject chooses the object
@@ -473,7 +472,7 @@ expect:
 
 ```yaml case
 principle: legend.unpaired-labels
-name: forObject naming an object drawn only in another graph isn't drawn, with a warning at the label
+name: forObject naming an object drawn only in another graph isn't drawn, with an error at forObject
 doenetML: |
     <graph><point name="P">(1,2)</point></graph>
     <graph>
@@ -483,13 +482,19 @@ doenetML: |
 expect:
     renders: { lg: { entries: [] } }
     diagnostics:
-        - { level: warning, marks: <label forObject="$P">elsewhere</label> }
+        - { level: error, marks: 'forObject="$P"' }
 expectedFailures:
     js:
-        ref: "#4707"
-        reason: "the label isn't drawn, with no warning"
+        ref: "#5234, #4707"
+        reason: "no diagnostic"
         fails:
-            - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
+            - 'after the load: no error at "forObject=\"$P\""'
+    cells:
+        ref: "#5234"
+        reason: "a warning at the label"
+        fails:
+            - 'after the load: no error at "forObject=\"$P\""'
+            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$P\">elsewhere</label>"'
 ```
 
 ## Placement
@@ -633,7 +638,8 @@ expectedFailures:
 ### legend.children: a legend holds labels; anything else in it isn't drawn, with a warning
 
 **Statement.** A legend draws only its `<label>`s. Other content written in it (text, a point)
-isn't drawn, in the legend or in the graph, with a warning at the legend: an exception, in
+isn't drawn, in the legend or in the graph, with a warning at the tag, or at the legend for text: an
+exception, in
 DIAGNOSTICS-2.1, to its rule that a misplaced tag that means something on its own is still drawn.
 
 ```yaml case
@@ -651,12 +657,25 @@ expect:
                 - { label: a }
     diagnostics:
         - { level: warning, marks: '<legend name="lg">text<point>(1,2)</point><label>a</label></legend>' }
+        - { level: warning, marks: '<point>(1,2)</point>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
 ```
 
 ### legend.outside-graph: a legend outside a graph isn't drawn, with a warning
 
 **Statement.** A legend is a child of a graph. Written anywhere else, it isn't drawn, with a
-warning at the legend: a parent that doesn't take a child warns of it (DIAGNOSTICS-2.1).
+warning at the legend: a parent that doesn't take a child warns of it (DIAGNOSTICS-2.1), whether or not a
+reference to it puts it in a graph. One in a `<setup>` gives none, as a `<label>` there.
 
 ```yaml case
 name: a legend outside a graph isn't drawn, with a warning
@@ -667,6 +686,20 @@ expect:
     shows: "a"
     diagnostics:
         - { level: warning, marks: "<legend><label>b</label></legend>" }
+```
+
+```yaml case
+name: a legend in a setup gives no warning, and one anywhere else outside a graph does, whether or not a reference puts it in one
+doenetML: |
+    <setup><legend name="a"><label>b</label></legend></setup><graph><point>(1,2)</point>$a</graph>
+    <section><legend name="c"><label>d</label></legend></section><graph><point>(1,2)</point>$c</graph>
+expect: { diagnostics: [{ level: warning, marks: '<legend name="c"><label>d</label></legend>' }] }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "no warning at a legend in a section"
+        fails:
+            - 'after the load: no warning at "<legend name=\"c\"><label>d</label></legend>"'
 ```
 
 ## Open items

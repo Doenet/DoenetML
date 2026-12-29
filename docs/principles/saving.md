@@ -140,7 +140,7 @@ steps:
 principle: VALUES-1.2
 name: a property read from outside a case withheld at a reload is a blank, and the case comes back with what was typed in it
 doenetML: <booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent><p name="o">$cc.mi.value</p>
-expect: { shows: "[true] [] ＿" }
+expect: { shows: "[true] [] ＿", diagnostics: [{ level: info, marks: '$cc.mi.value' }] }
 steps:
     - { do: typeMath, name: cc.mi, value: x, expect: { shows: "[true] [x] x" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] ＿" } }
@@ -148,10 +148,16 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [x] x" } }
 expectedFailures:
     js:
-        ref: "#4497"
-        reason: "after the reload, the property of the input in the withheld case shows nothing, not a blank"
+        ref: "#4497, #3949"
+        reason: "after the reload, the property of the input in the withheld case shows nothing, not a blank; no info: a reader could leave something missing, and nothing says so at load"
         fails:
+            - 'no info at "$cc.mi.value"'
             - "after step 3 (reload): shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.mi.value"'
 ```
 
 ```yaml case
@@ -248,7 +254,7 @@ doenetML: |
       </case></conditionalContent>
     </section>
     <p name="o">$cc.ans.justSubmitted</p>
-expect: { showsOf: [{ name: o, shows: "false" }] }
+expect: { showsOf: [{ name: o, shows: "false" }], diagnostics: [{ level: info, marks: '$cc.ans.justSubmitted' }] }
 steps:
     - do: submit
       name: sec
@@ -273,6 +279,17 @@ steps:
           references:
               - { ref: $cc.ans.creditAchieved, value: 0.5 }
               - { ref: $cc.ans.numSubmissions, value: 2 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.ans.justSubmitted"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.ans.justSubmitted"'
 ```
 
 ### SAVING-2.1: a reload restores exactly what the reader saw
@@ -1305,7 +1322,7 @@ doenetML: |
     <graph><point name="P">(0,0)</point></graph>
     <conditionalContent name="cc"><case condition="$P.x > 1"><mathInput name="c" copyWithState="$mi"/></case></conditionalContent>
     <p>$mi</p>
-expect: { shows: "[1] [graph] 1" }
+expect: { shows: "[1] [graph] 1", diagnostics: [{ level: info, marks: '$cc.c.value' }] }
 steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [graph] 1" } }
     - do: drag
@@ -1314,6 +1331,17 @@ steps:
       expect:
           shows: "[4] [graph] [4] 4"
           references: [{ ref: $mi.disabled, value: true }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.c.value"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.c.value"'
 ```
 
 ```yaml case

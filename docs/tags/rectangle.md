@@ -5726,7 +5726,8 @@ steps:
 turn it: dragged by its first corner, a `rigid` rectangle is translated so that corner is where it
 was dropped, and one with `preserveSimilarity` is scaled about its center, or about the vertex or
 the point `rotateAround` names (`rotationVertex`, `rotationCenter`), and only down to where the
-dragged corner is `minShrink` from that center (INTERACTION-1.4). A drag that no such move can end,
+dragged corner is `minShrink` from that center (INTERACTION-1.4). Dropped off the line that corner
+can move along, the corner goes to the place on it nearest to the drop. A drag that no such move can end,
 as when a corner is written from a point held in place, leaves it where it was. Which corners offer a handle is
 open (#3804), so the cases drag only the first corner and check no `verticesMovable`.
 
@@ -5821,6 +5822,16 @@ steps:
       expect:
           renders:
               r: { vertices: [[0, 0], [2, 0], [2, 2], [0, 2]] }
+```
+
+```yaml case
+name: with preserveSimilarity, a corner dropped off its diagonal goes to the nearest place on it
+doenetML: |
+    <graph><rectangle name="s" preserveSimilarity center="(0,0)" width="2" height="2"/><rectangle name="t" preserveSimilarity rotateAround="vertex" rotationVertex="2" vertices="(0,0) (2,2)"/></graph>
+expect: { renders: { s: { vertices: [[-1, -1], [1, -1], [1, 1], [-1, 1]] } } }
+steps:
+    - { do: drag, name: s, part: 1, to: [-3, -1], expect: { renders: { s: { vertices: [[-2, -2], [2, -2], [2, 2], [-2, 2]] } } } }
+    - { do: drag, name: t, part: 1, to: [-2, 1], expect: { renders: { t: { vertices: [[-2, 0], [2, 0], [2, 4], [-2, 4]] } } } }
 ```
 
 ## Drawing

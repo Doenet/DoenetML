@@ -13,16 +13,17 @@ limits, since a boolean is never blank (VALUES-1.3).
 of `limits`, written in either order, the limits themselves included. With `strict` the limits
 aren't included, so equal limits hold no value. It is `false` when its value has no number: `NaN`
 (`0/0`), or a math with a letter in it, read as written as isNumber reads it (VALUES-2.9), so `x-x`
-and `0y` aren't between `-1` and `5` though they would cancel to `0`; and it is `false` when a
-limit given by reference has no number, a blank or a letter.
-With no `limits` it is `false`. It follows its value, its limits and `strict` as they change.
+and `0y` aren't between `-1` and `5` though they would cancel to `0`; and it is `false` when a limit
+given by reference has no number, a blank or a letter: where a reader could make it so, there is an
+info at `limits`, at load (DIAGNOSTICS-2.9). With no `limits` it is `false`. It follows its value,
+its limits and `strict` as they change.
 
 ```yaml case
 name: between limits in either order, included or strict, as the value, the limits and strict change
 doenetML: |
     <mathInput name="x"/><mathInput name="x1"/><mathInput name="x2"/><booleanInput name="strict"/>
     <p name="p"><isBetween limits="$x1 $x2" strict="$strict">$x</isBetween></p>
-expect: { showsOf: [{ name: p, shows: "false" }] }
+expect: { showsOf: [{ name: p, shows: "false" }], diagnostics: [{ level: info, marks: 'limits="$x1 $x2"' }] }
 steps:
     - { do: typeMath, name: x, value: "3", expect: { showsOf: [{ name: p, shows: "false" }] } }
     - { do: typeMath, name: x1, value: "3", expect: { showsOf: [{ name: p, shows: "false" }] } }
@@ -40,6 +41,17 @@ steps:
     - { do: typeMath, name: x1, value: "y", expect: { showsOf: [{ name: p, shows: "false" }] } }
     - { do: typeMath, name: x1, value: "8", expect: { showsOf: [{ name: p, shows: "true" }] } }
     - { do: typeMath, name: x, value: "0/0", expect: { showsOf: [{ name: p, shows: "false" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "limits=\"$x1 $x2\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "limits=\"$x1 $x2\""'
 ```
 
 ```yaml case

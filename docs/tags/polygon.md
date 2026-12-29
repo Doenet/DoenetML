@@ -598,7 +598,9 @@ constraints land elsewhere than dropped, every vertex moves by where they land. 
 reader may drag: `draggable` holds the whole polygon and `verticesDraggable` each vertex alone,
 `verticesDraggable` being `draggable` unless written (INHERITANCE-1.3); `fixed` and `fixLocation` hold both
 (INHERITANCE-1.1, INHERITANCE-1.2). A reload restores the polygon where the drag left it
-(SAVING-2.1). The cases of those principles have polygons among them.
+(SAVING-2.1). A polygon that extends a `<rectangle>`, a `<triangle>` or a `<regularPolygon>` has its
+source's state (REFERENCES-1.2), so a vertex dragged on it is that vertex dragged on the source, which
+stays a rectangle or a regular polygon. The cases of those principles have polygons among them.
 
 ```yaml case
 name: whole, then by one vertex
@@ -861,6 +863,37 @@ steps:
               g1.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
               g2.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
               g3.pg: { vertices: [[14, -4], [7, 7], [-3, 8]] }
+```
+
+```yaml case
+name: a polygon that extends a rectangle or a regular polygon has its source's state, so a vertex dragged on it is a vertex dragged on the source
+principle: REFERENCES-1.2
+doenetML: |
+    <graph><rectangle name="r" vertices="(0,0) (4,2)"/></graph><graph><polygon name="p" extend="$r"/></graph>
+    <graph><regularPolygon name="g" center="(0,0)" vertices="(2,0)" numVertices="4"/></graph><graph><polygon name="q" extend="$g"/></graph>
+expect: { renders: { p: { vertices: [[0, 0], [4, 0], [4, 2], [0, 2]] } } }
+steps:
+    - { do: drag, name: p, part: 3, to: [6, 5], expect: { renders: { p: { vertices: [[0, 0], [6, 0], [6, 5], [0, 5]] }, r: { vertices: [[0, 0], [6, 0], [6, 5], [0, 5]] } } } }
+    - { do: drag, name: q, part: 1, to: [0, 3], expect: { renders: { q: { vertices: [[0, 3], [-3, 0], [0, -3], [3, 0]] }, g: { vertices: [[0, 3], [-3, 0], [0, -3], [3, 0]] } } } }
+expectedFailures:
+    js:
+        ref: "#5108"
+        reason: "the polygon has no vertices, with a warning"
+        fails:
+            - "after the load: renders p: vertices"
+            - "after step 1 (drag): renders p: vertices"
+            - 'unexpected warning doenet-w0107 at "<polygon name=\"p\" extend=\"$r\"/>"'
+            - 'unexpected warning doenet-w0107 at "<polygon name=\"q\" extend=\"$g\"/>"'
+            - "after step 1 (drag): renders r: vertices"
+            - "after step 2 (drag): renders q: vertices"
+            - "after step 2 (drag): renders g: vertices"
+    cells:
+        ref: "#5109"
+        reason: "the polygon is refused"
+        fails:
+            - "after the load: renders p: it"
+            - 'after the load: unexpected error doenet-e0065 at "<polygon name=\"p\" extend=\"$r\"/>"'
+            - "after step 1 (drag): Error: a <_error> has no part 3 to drag"
 ```
 
 ### polygon.rigid: `rigid` and `preserveSimilarity` keep its shape

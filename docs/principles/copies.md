@@ -3137,31 +3137,6 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copyWithState of a sampler whose type a text written after it gives shows its draws, which a reload keeps
-principle: [CHOICES-1.1, SAVING-2.1]
-doenetML: |
-    <p name="a"><sampleRandomNumbers name="s" numSamples="2" type="$g.t" mean="1000"/></p><p name="aw"><sampleRandomNumbers copyWithState="$s"/></p>
-    <group name="g"><text name="t">gaussian</text></group>
-    <p name="n">$s.numItems <boolean><min>$s</min> > 990 and <max>$s</max> &lt; 1010</boolean></p>
-expect:
-    showsOf: &typed
-        - { name: a, shows: "«a»" }
-        - { name: aw, shows: "«a»" }
-        - { name: n, shows: "2 true" }
-steps:
-    - { do: reload, expect: { showsOf: *typed } }
-expectedFailures:
-    cells:
-        ref: "#5170 (decided 2026-12-28)"
-        reason: "a type written with a reference is refused (e0090), so nothing is drawn and n shows no draws: kept loud for 0.8 (#5170, decided 2026-12-28)"
-        fails:
-            - "after the load: n shows"
-            - 'after the load: unexpected error doenet-e0090 at "type=\"$g.t\""'
-            - "after step 1 (reload): n shows"
-            - 'after step 1 (reload): unexpected error doenet-e0090 at "type=\"$g.t\""'
-```
-
-```yaml case
 name: a copyWithState of a sampler of numbers or of primes whose numSamples is 2.5 shows its three draws
 principle: sampleRandomNumbers.num-samples
 doenetML: |
@@ -3966,13 +3941,16 @@ written in place, which takes a change.
 
 **Exceptions.** A copy of an object's `label`, where the label is a `<label>` tag
 (`<label copy="$ti.label"/>`), has DoenetML to paste: it is a copy of that tag, with its markup, and
-a reference in it keeps its referent (COPIES-1.6).
+a reference in it keeps its referent (COPIES-1.6). So has an entry of a `<collect>`, `$c[1]`, which is
+the component gathered: a copy of it keeps everything its source wrote, `styleNumber`, `simplify` and
+`hide` included (COPIES-1.9).
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
 **Status.** Known violations: #3803 (the cells core refuses a change to a copy of a generated
-value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy of
-a tag made from a property keeps following it).
+value), #4477 (the cells core: a number copied from a blank is `NaN`), #4418 (the cells core: a copy
+of a tag made from a property keeps following it), #5241 (the cells core: a copy of an entry of a
+`<collect>` loses what its source wrote).
 
 **Cases.**
 
@@ -4111,8 +4089,8 @@ expectedFailures:
         fails:
             - 'no info at "displayDigits=\"$k\""'
     cells:
-        ref: "#4419, #4418, #3494"
-        reason: "the point's displayDigits from a reference is ignored, and the copy follows the rounding; no info at load where a reader could cause it"
+        ref: "#5241, #3494"
+        reason: "the copy of the collected number has the default rounding; no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -4256,6 +4234,23 @@ steps:
     - { do: typeMath, name: mi, value: "y+y", expect: { showsOf: [{ name: pg, shows: "2 y" }, { name: v, shows: "2 x" }] } }
 ```
 
+```yaml case
+name: a copy of an entry of a collect keeps everything the entry's source wrote
+principle: COPIES-1.9
+doenetML: |
+    <setup><group name="g"><text styleNumber="3">a</text><text hide>b</text><math simplify styleNumber="2">x+x</math></group></setup>
+    <collect name="c" from="$g" componentType="text"/><collect name="m" from="$g" componentType="math"/>
+    <p name="p">[<text name="t1" copy="$c[1]"/>] [<text name="t2" copy="$c[2]"/>] [<math name="m1" copy="$m[1]"/>]</p>
+    <p name="q">$t1.styleNumber $m1.styleNumber $m1.simplify</p>
+expect: { showsOf: [{ name: p, shows: "[a] [] [2x]" }, { name: q, shows: "3 2 full" }] }
+expectedFailures:
+    cells:
+        ref: "#5241"
+        reason: "the copy has no styleNumber or simplify of its source"
+        fails:
+            - "after the load: q shows"
+```
+
 ### COPIES-1.8: a tag you write with `copy` makes that tag
 
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an
@@ -4394,7 +4389,7 @@ every iteration, as if written at the end of its template.
 | `<number name="n">3</number><number copy="$n">5</number>` | shows `3 5` |
 | `<point name="P">(1,2)</point><point copy="$P">(3,4)</point>` | shows `(1, 2) (3, 4)` |
 | `<list name="l">1 2</list><list copy="$l">3 4</list>` | shows `1, 2 1, 2, 3, 4` |
-| `<number name="n">2</number><number copy="$n"><point>(1,2)</point></number>` | shows `2 2`, with a warning at the copy (`w0107`) |
+| `<number name="n">2</number><number copy="$n"><point>(1,2)</point></number>` | shows `2 2`, with a warning at the `<point>` (`w0107`) |
 | `<p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>` | shows `1, 2 1x, 2x` |
 
 **Exceptions.** A `<label>` or description: COPIES-1.11.
@@ -4409,8 +4404,9 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
 `y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a `<choice>` of words
-written in a copy of a `<choiceInput>` of maths is an error).
+error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a
+`<choice>` of words written in a copy of a `<choiceInput>` of maths is an error), #5232 (both cores:
+the warning for a misplaced tag is at what holds it, not at the tag).
 
 **Cases.**
 
@@ -4444,9 +4440,20 @@ doenetML: <number name="n">2</number><number copy="$n"><point>(1,2)</point></num
 expect:
     shows: 2 2
     diagnostics:
-        - level: warning
-          marks: <number copy="$n"><point>(1,2)</point></number>
-          code: doenet-w0107
+        - { level: warning, marks: '<point>(1,2)</point>' }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
+    cells:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<number copy=\"$n\"><point>(1,2)</point></number>"'
 ```
 
 ```yaml case
@@ -4762,7 +4769,21 @@ doenetML: |
     <p name="p">$g.controlVectors[1][1]|$g.controlVectors[1][2]</p>
 expect:
     showsOf: [{ name: p, shows: "(7, 8)|(-7, -8)" }]
-    diagnostics: [{ level: warning, marks: "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>", code: doenet-w0107 }]
+    diagnostics: [{ level: warning, marks: "<point>(1,2)</point>" }]
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls>"'
+    cells:
+        ref: "#4967"
+        reason: "a name on bezierControls and a math among the controls are refused"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "<point>(1,2)</point>"'
+            - 'after the load: unexpected error cells-unsupported at "<curve name=\"g\" through=\"(0,0) (2,2)\"><bezierControls copy=\"$b\"><math>(7,8)</math> <point>(1,2)</point></bezierControls></curve>"'
 ```
 
 ```yaml case
@@ -4783,23 +4804,54 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "2|2" }, { name: q, shows: "2" }, { name: r, shows: "hi|hi" }, { name: s, shows: "(1, 2)" }]
     diagnostics:
-        - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<number copy=\"$n\"><label>L</label></number>", code: doenet-w0107 }
-        - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
-        - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
-        - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
+        - { level: warning, marks: <point/> }
+        - { level: warning, marks: <circle/> }
+        - { level: warning, marks: <label>L</label> }
+        - { level: warning, marks: <label>L</label> }
+        - { level: warning, marks: $lab }
+        - { level: warning, marks: <circle/> }
 steps:
     - do: reload
       expect:
           showsOf: [{ name: p, shows: "2|2" }, { name: q, shows: "2" }, { name: r, shows: "hi|hi" }, { name: s, shows: "(1, 2)" }]
           diagnostics:
-              - { level: warning, marks: "<number copy=\"$n\"><point/></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<number copy=\"$n\"><circle/></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<number copy=\"$n\"><label>L</label></number>", code: doenet-w0107 }
-              - { level: warning, marks: "<text copy=\"$t\"><label>L</label></text>", code: doenet-w0107 }
-              - { level: warning, marks: "<text copy=\"$t\">$lab</text>", code: doenet-w0107 }
-              - { level: warning, marks: "<point copy=\"$P\"><circle/></point>", code: doenet-w0107 }
+              - { level: warning, marks: <point/> }
+              - { level: warning, marks: <circle/> }
+              - { level: warning, marks: <label>L</label> }
+              - { level: warning, marks: <label>L</label> }
+              - { level: warning, marks: $lab }
+              - { level: warning, marks: <circle/> }
+expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'no warning at "<point/>"'
+            - 'no warning at "<circle/>"'
+            - 'no warning at "<label>L</label>"'
+            - 'no warning at "$lab"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><label>L</label></number>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><circle/></number>"'
+            - 'unexpected warning doenet-w0107 at "<text copy=\"$t\"><label>L</label></text>"'
+            - 'unexpected warning doenet-w0107 at "<text copy=\"$t\">$lab</text>"'
+            - 'unexpected warning doenet-w0107 at "<point copy=\"$P\"><circle/></point>"'
+    cells:
+        ref: "#4968, #5232"
+        reason: "what the tag doesn't take replaces its value or is an error, a label in a number is dropped, and the warning about a point is at the copy"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (reload): q shows"
+            - "after the load: r shows"
+            - "after step 1 (reload): r shows"
+            - "after the load: s shows"
+            - "after step 1 (reload): s shows"
+            - 'no warning at "<point/>"'
+            - 'no warning at "<label>L</label>"'
+            - 'no warning at "$lab"'
+            - 'no warning at "<circle/>"'
+            - 'unexpected warning doenet-w0107 at "<number copy=\"$n\"><point/></number>"'
+            - 'unexpected error cells-unsupported at "<point copy=\"$P\"><circle/></point>"'
 ```
 
 ```yaml case

@@ -434,9 +434,10 @@ the parentheses.
 
 `$$` is only for evaluating a function: `$$f(2)` (function.evaluate). `$$s` that isn't a function
 being evaluated, with no arguments in parentheses after it (`$$s`, `$$s[1]`), is an error at the
-reference, shown as an error box; it is never read as `$s`. In `copy="$$s"` and `extend="$$s"` it
-is an error too; where that error is marked, at the tag or at the attribute, is open (the
-`<function>` spec's Open items).
+reference, shown as an error box; it is never read as `$s`. So are `$$n(2)`, where `n` is a number or
+anything else that isn't a function, and `$$$t`. `$$5`, and a `$` alone, are text: no name starts
+with a digit. In `copy="$$s"` and `extend="$$s"` it
+is an error at the reference too (DIAGNOSTICS-2.4).
 
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
 `$l[$i]` follows `i`. An index may be any expression that is a number (`$l[2*$k]`,
@@ -484,11 +485,13 @@ action's target with an index after a property, an index then a property, a vect
 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
 matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
 the iteration, not by its value), #4546 (an index after an entry of a list of points is a silent
-blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response is
-refused), #4572 (a `<callAction>` that moves a point, named through an extend or a copy too, is a
+blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response
+is refused), #4572 (a `<callAction>` that moves a point, named through an extend or a copy too, is a
 warning, `w0102`), #4895 (a child whose name is also a property's isn't found by a bare reference
-through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates nothing as `$s`),
-#5118 (the cells core makes it a blank with no diagnostic, or an error that doesn't quote it).
+through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates nothing as
+`$s`), #5118 (the cells core makes it a blank with no diagnostic, or an error that doesn't quote
+it), #5252 and #5253 (`$$n(2)` of a number in the JavaScript core, and `$$$t` in both, are read as
+something else, not an error).
 
 **Cases.**
 
@@ -1974,6 +1977,55 @@ steps:
     - { do: typeMath, name: w2, value: '(5,6)', expect: { showsOf: [{ name: p, shows: '1 2 5 6|1 2 3 4' }, { name: q, shows: 'true true true' }] } }
 ```
 
+```yaml case
+name: $$s that isn't a function being evaluated, in a copy or an extend, is an error at the reference
+principle: DIAGNOSTICS-2.4
+doenetML: |
+    <math name="s">x+1</math><p name="a">[<math copy="$$s"/>]</p><p name="b">[<math extend="$$s"/>]</p>
+expect:
+    showsOf: [{ name: a, shows: "[＿⟦⟧]" }, { name: b, shows: "[＿⟦⟧]" }]
+    diagnostics: [{ level: error, marks: $$s }, { level: error, marks: $$s }]
+expectedFailures:
+    js:
+        ref: "#5117"
+        reason: "each is read with one $, with no diagnostic"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - 'after the load: no error at "$$s"'
+    cells:
+        ref: "#5118"
+        reason: "an error of another kind, at the attribute or the tag, and its box in place of the tag"
+        fails:
+            - "after the load: a shows"
+            - "after the load: b shows"
+            - 'after the load: no error at "$$s"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<math copy=\"$$s\"/>"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "extend=\"$$s\""'
+```
+
+```yaml case
+name: a function reference to a number, and three dollar signs, are errors at the reference, and before a digit or alone a dollar sign is text
+doenetML: |
+    <setup><number name="n">3</number><text name="t">a</text></setup><p name="p">[$$n(2)] [$$$t] [$$5] [$] [$5]</p>
+expect: { showsOf: [{ name: p, shows: "[⟦⟧] [⟦⟧] [$$5] [$] [$5]" }], diagnostics: [{ level: error, marks: "$$n(2)" }, { level: error, marks: "$$$t" }] }
+expectedFailures:
+    js:
+        ref: "#5252"
+        reason: "$$n(2) is read as the number, and $$$t as $ and the text"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$$n(2)"'
+            - 'after the load: no error at "$$$t"'
+    cells:
+        ref: "#5253"
+        reason: "$$$t is read as $ and $$t"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$$$t"'
+            - 'after the load: unexpected error doenet-e0106 at "$$t"'
+```
+
 ---
 
 ```yaml case
@@ -2408,10 +2460,23 @@ doenetML: |
       <p name="e" copy="$P"/>
     </conditionalContent>
     <p>$cc.d.h | $cc.e.h</p>
-expect: { shows: "[false] x, 2 x ＿ | ＿" }
+expect: { shows: "[false] x, 2 x ＿ | ＿", diagnostics: [{ level: info, marks: '$cc.d.h' }, { level: info, marks: '$cc.e.h' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] x, 2 x x, 2 x x | x" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] x, 2 x ＿ | ＿" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$cc.d.h"'
+            - 'no info at "$cc.e.h"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.d.h"'
+            - 'no info at "$cc.e.h"'
 ```
 
 ```yaml case
@@ -3028,7 +3093,7 @@ A reference inside one branch reads only that branch's names.
 | Written | Result |
 |---|---|
 | `<math name="m">$m+1</math><p>a</p>` | an error at `$m` (`e0005`), and `a` shows |
-| `<math name="z" extend="$z"/><p>a</p>` | an error at the tag |
+| `<math name="z" extend="$z"/><p>a</p>` | an error at `$z` |
 | `<number name="n">$n.value</number><p>a</p>` | an error at `$n.value` |
 | `<number name="n" convertBoolean>$n.hide</number>` | shows `0`: `hide` isn't made from the content |
 | `<graph><point name="P">(1, $P.x)<constrainToGraph/></point></graph>` | no error: `P` is at (1, 1) |
@@ -3069,12 +3134,13 @@ one error of two for a point held to a line through it), #5129, #5130, #5132, #5
 #5136 (the cells core: false cycles, through a name in another branch and an index from a fixed
 number), #5143 (the cells core: a `copyWithState` of itself, or a `copy` of the group it is in,
 never finishes loading), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber`
-or a display setting read in its own content is a cycle), #5177 (the cells core: a slider's `initialValue` that reads its
-value is no error), #5186 (the JavaScript core: a label that reads its object in an `<em>`, or a
-paragraph that shows an extend of the object, is a cycle), #5188 (both cores: a reference to a
-`<setup>` in it, a `<controlVectors>`'s `hide` and an index into a `<collect>` in what it gathers from
-aren't one error at the reference), #5189 (the cells core: a math in an `<evaluate>` that reads it is
-a cycle).
+or a display setting read in its own content is a cycle), #5177 (the cells core: a slider's
+`initialValue` that reads its value is no error), #5186 (the JavaScript core: a label that reads its
+object in an `<em>`, or a paragraph that shows an extend of the object, is a cycle), #5188 (both
+cores: a reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an index into a
+`<collect>` in what it gathers from aren't one error at the reference), #5189 (the cells core: a
+math in an `<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or
+a copy is marked at the tag, not at the reference).
 
 **Cases.**
 
@@ -3113,7 +3179,20 @@ name: an extend of itself
 doenetML: <math name="z" extend="$z"/><p>a</p>
 expect:
     diagnostics:
-        - { level: error, marks: <math name="z" extend="$z"/>, code: doenet-e0005 }
+        - { level: error, marks: $z, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$z"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" extend=\"$z\"/>"'
+    cells:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$z"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" extend=\"$z\"/>"'
 ```
 
 ```yaml case
@@ -3638,9 +3717,30 @@ doenetML: |
 expect:
     showsOf: [{ name: end, shows: "1, 1 + 1, 2 + 1, 1 + 1, 2 + 1" }]
     diagnostics:
-        - { level: error, marks: '<list extend="$a"/>', code: doenet-e0005 }
-        - { level: error, marks: '<list extend="$c"/>', code: doenet-e0005 }
-        - { level: error, marks: '<list extend="$b"/>', code: doenet-e0005 }
+        - { level: error, marks: $a, code: doenet-e0005 }
+        - { level: error, marks: $c, code: doenet-e0005 }
+        - { level: error, marks: $b, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$a"'
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$b\"/>"'
+    cells:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$a"'
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$b\"/>"'
 ```
 
 ```yaml case
@@ -3691,31 +3791,74 @@ expect:
 ```
 
 ```yaml case
-name: a point in a conditional in a group extending the group is a cycle, an error at the extend, and the rest is shown
+name: a point in a conditional in a group extending the group is a cycle, an error at the extend's reference, and the rest is shown
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <p name="p"><group name="h"><conditionalContent><case condition="true"><point extend="$h"/></case></conditionalContent></group></p><p name="q">after</p>
-expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<point extend="$h"/>', code: doenet-e0005 }] }
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: $h, code: doenet-e0005 }] }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$h"'
+            - 'after the load: unexpected error doenet-e0005 at "<point extend=\"$h\"/>"'
+    cells:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$h"'
+            - 'after the load: unexpected error doenet-e0005 at "<point extend=\"$h\"/>"'
 ```
 
 ```yaml case
-name: maths in two groups, each extending the other's group, are a cycle, an error at each extend, and the rest is shown
+name: maths in two groups, each extending the other's group, are a cycle, an error at each extend's reference, and the rest is shown
 principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
 doenetML: |
     <p name="p"><group name="k"><math extend="$l"/></group><group name="l"><math extend="$k"/></group></p><p name="q">after</p>
-expect: { showsOf: [{ name: p, shows: "⟦⟧⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$l"/>', code: doenet-e0005 }, { level: error, marks: '<math extend="$k"/>', code: doenet-e0005 }] }
+expect: { showsOf: [{ name: p, shows: "⟦⟧⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: $l, code: doenet-e0005 }, { level: error, marks: $k, code: doenet-e0005 }] }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$l"'
+            - 'after the load: no error at "$k"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$l\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
+    cells:
+        ref: "#5013, #5233"
+        reason: "one error of several, at a tag, not one at each reference"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no error at "$l"'
+            - 'after the load: no error at "$k"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$l\"/>"'
 ```
 
 ```yaml case
-name: a math in a select's option extending the select is a cycle, an error at the extend, and the rest is shown
+name: a math in a select's option extending the select is a cycle, an error at the extend's reference, and the rest is shown
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <p name="p"><select name="s"><option><math extend="$s"/></option></select></p><p name="q">after</p>
-expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: '<math extend="$s"/>', code: doenet-e0005 }] }
+expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: $s, code: doenet-e0005 }] }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$s"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$s\"/>"'
+    cells:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$s"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$s\"/>"'
 ```
 
 ```yaml case
-name: a math in a group of two extending the group is an error at the extend, once, and the rest is shown
+name: a math in a group of two extending the group is an error at it, once, and the rest is shown
 principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
 doenetML: |
     <p name="p"><group name="g"><text>a</text><math extend="$g"/></group></p><p name="q">after</p>
@@ -3723,7 +3866,7 @@ expect: { showsOf: [{ name: p, shows: "a⟦⟧" }, { name: q, shows: after }], d
 ```
 
 ```yaml case
-name: a math in a repeat extending the repeat is an error at the extend, once, and the rest is shown
+name: a math in a repeat extending the repeat is an error at it, once, and the rest is shown
 principle: [REFERENCES-2.2, DIAGNOSTICS-2.5]
 doenetML: |
     <p name="p"><repeat name="r" for="1 2"><math extend="$r"/></repeat></p><p name="q">after</p>
@@ -3775,14 +3918,30 @@ doenetML: |
     <p name="x"><conditionalContent name="X"><case condition="$b">$c</case><else><text>t</text></else></conditionalContent></p>
     <p name="y"><conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent></p>
     <p name="p">[<math name="c" extend="$Y"/>]</p>
-expect: { showsOf: [{ name: x, shows: "⟦⟧t" }, { name: y, shows: "⟦⟧2" }, { name: w, shows: "3" }, { name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }, { level: error, marks: '<text extend="$W"/>' }] }
+expect: { showsOf: [{ name: x, shows: "⟦⟧t" }, { name: y, shows: "⟦⟧2" }, { name: w, shows: "3" }, { name: p, shows: "[⟦⟧]" }, { name: q, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: $Y }, { level: error, marks: $W }] }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no box at the place of a case not shown"
+        ref: "#2825, #5233"
+        reason: "no box at the place of the branch not shown, and the errors are at the tags, not at the references"
         fails:
-            - 'after the load: x shows'
-            - 'after the load: y shows'
+            - "after the load: x shows"
+            - "after the load: y shows"
+            - 'after the load: no error at "$Y"'
+            - 'after the load: no error at "$W"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"c\" extend=\"$Y\"/>"'
+            - 'after the load: unexpected error doenet-e0066 at "<text extend=\"$W\"/>"'
+    cells:
+        ref: "#5013, #5233"
+        reason: "another error, or one of several, at a tag or a conditional, not at each reference"
+        fails:
+            - "after the load: x shows"
+            - "after the load: y shows"
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$X"'
+            - 'after the load: no error at "$Y"'
+            - 'after the load: no error at "$W"'
+            - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$W\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math name=\"c\" extend=\"$Y\"/>"'
 ```
 
 ```yaml case
@@ -3793,14 +3952,26 @@ doenetML: |
     <p name="x"><conditionalContent name="X"><case condition="$b">$c</case><else><text>t</text></else></conditionalContent></p>
     <p name="y"><conditionalContent name="Y"><case condition="$b">$X</case><else><math>2</math></else></conditionalContent></p>
     <p name="p">[<math name="c" extend="$Y"/>]</p>
-expect: { showsOf: [{ name: x, shows: "⟦⟧t" }, { name: y, shows: "⟦⟧2" }, { name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: '<math name="c" extend="$Y"/>' }] }
+expect: { showsOf: [{ name: x, shows: "⟦⟧t" }, { name: y, shows: "⟦⟧2" }, { name: p, shows: "[⟦⟧]" }], diagnostics: [{ level: error, marks: $c }, { level: error, marks: $X }, { level: error, marks: $Y }] }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no box at the place of a case not shown"
+        ref: "#2825, #5233"
+        reason: "no box at the place of the branch not shown, and the errors are at the tags, not at the references"
         fails:
-            - 'after the load: x shows'
-            - 'after the load: y shows'
+            - "after the load: x shows"
+            - "after the load: y shows"
+            - 'after the load: no error at "$Y"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"c\" extend=\"$Y\"/>"'
+    cells:
+        ref: "#5013, #5233"
+        reason: "another error, or one of several, at a tag or a conditional, not at each reference"
+        fails:
+            - "after the load: x shows"
+            - "after the load: y shows"
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$X"'
+            - 'after the load: no error at "$Y"'
+            - 'after the load: unexpected error doenet-e0065 at "<math name=\"c\" extend=\"$Y\"/>"'
 ```
 
 ```yaml case
@@ -3812,32 +3983,66 @@ expect: { showsOf: [{ name: q, shows: "after" }], diagnostics: [{ level: error, 
 ```
 
 ```yaml case
-name: maths in the cases of two conditionals, each extending the other conditional, are a cycle, an error at each extend at load, and the else of each is shown
+name: maths in the cases of two conditionals, each extending the other conditional, are a cycle, an error at each extend's reference at load, and the else of each is shown
 principle: DIAGNOSTICS-1.1
 doenetML: |
     <booleanInput name="b"/><p name="p2">[<conditionalContent name="c1"><case condition="$b"><math extend="$c2"/></case><else><math>1</math></else></conditionalContent>|<conditionalContent name="c2"><case condition="$b"><math extend="$c1"/></case><else><math>2</math></else></conditionalContent>]</p>
-expect: { showsOf: [{ name: p2, shows: "[⟦⟧1|⟦⟧2]" }], diagnostics: &d8 [{ level: error, marks: '<math extend="$c2"/>' }, { level: error, marks: '<math extend="$c1"/>' }] }
+expect: { showsOf: [{ name: p2, shows: "[⟦⟧1|⟦⟧2]" }], diagnostics: &d8 [{ level: error, marks: $c2 }, { level: error, marks: $c1 }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p2, shows: "[⟦⟧|⟦⟧]" }], diagnostics: *d8 } }
     - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: p2, shows: "[⟦⟧1|⟦⟧2]" }], diagnostics: *d8 } }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no box at the place of a case not shown"
+        ref: "#2825, #5233"
+        reason: "no box at the place of the branch not shown, and the errors are at the tags, not at the references"
         fails:
-            - 'after the load: p2 shows'
-            - 'after step 2 (setBoolean): p2 shows'
+            - "after the load: p2 shows"
+            - "after step 2 (setBoolean): p2 shows"
+            - 'no error at "$c2"'
+            - 'no error at "$c1"'
+            - 'unexpected error doenet-e0005 at "<math extend=\"$c2\"/>"'
+            - 'unexpected error doenet-e0005 at "<math extend=\"$c1\"/>"'
+    cells:
+        ref: "#5013, #5233"
+        reason: "another error, or one of several, at a tag or a conditional, not at each reference"
+        fails:
+            - "after the load: p2 shows"
+            - "after step 1 (setBoolean): p2 shows"
+            - "after step 2 (setBoolean): p2 shows"
+            - 'no error at "$c2"'
+            - 'no error at "$c1"'
+            - 'unexpected error doenet-e0005 at "<conditionalContent name=\"c1\"><case condition=\"$b\"><math extend=\"$c2\"/></case><else><math>1</math></else></conditionalContent>"'
 ```
 
 ```yaml case
-name: maths in three groups, each extending the next group, are a cycle, an error at each extend
+name: maths in three groups, each extending the next group, are a cycle, an error at each extend's reference
 doenetML: |
     <p name="p3">[<group name="k1"><math extend="$k2"/></group>|<group name="k2"><math extend="$k3"/></group>|<group name="k3"><math extend="$k1"/></group>]</p>
-expect: { showsOf: [{ name: p3, shows: "[⟦⟧|⟦⟧|⟦⟧]" }], diagnostics: [{ level: error, marks: '<math extend="$k2"/>' }, { level: error, marks: '<math extend="$k3"/>' }, { level: error, marks: '<math extend="$k1"/>' }] }
+expect: { showsOf: [{ name: p3, shows: "[⟦⟧|⟦⟧|⟦⟧]" }], diagnostics: [{ level: error, marks: $k2 }, { level: error, marks: $k3 }, { level: error, marks: $k1 }] }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$k2"'
+            - 'after the load: no error at "$k3"'
+            - 'after the load: no error at "$k1"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k2\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k3\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k1\"/>"'
+    cells:
+        ref: "#5013, #5233"
+        reason: "one error of several, at a tag, not one at each reference"
+        fails:
+            - "after the load: p3 shows"
+            - 'after the load: no error at "$k2"'
+            - 'after the load: no error at "$k3"'
+            - 'after the load: no error at "$k1"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k2\"/>"'
 ```
 
 ```yaml case
-name: a math extending itself, and two, three and four extending each other in a ring, are an error at each extend, while a chain from a name that names nothing is one error and blanks
+name: a math extending itself, and two, three and four extending each other in a ring, are an error at each extend's reference, while a chain from a name that names nothing is one error and blanks
 principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
 doenetML: |
     <math extend="$a1" name="a1" />
@@ -3857,17 +4062,60 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "＿ ＿ ＿" }]
     diagnostics:
-        - { level: error, marks: '<math extend="$a1" name="a1" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$b1" name="b2" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$b2" name="b1" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$c1" name="c2" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$c2" name="c3" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$c3" name="c1" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$d1" name="d2" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$d2" name="d3" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$d3" name="d4" />', code: doenet-e0005 }
-        - { level: error, marks: '<math extend="$d4" name="d1" />', code: doenet-e0005 }
+        - { level: error, marks: $a1, code: doenet-e0005 }
+        - { level: error, marks: $b1, code: doenet-e0005 }
+        - { level: error, marks: $b2, code: doenet-e0005 }
+        - { level: error, marks: $c1, code: doenet-e0005 }
+        - { level: error, marks: $c2, code: doenet-e0005 }
+        - { level: error, marks: $c3, code: doenet-e0005 }
+        - { level: error, marks: $d1, code: doenet-e0005 }
+        - { level: error, marks: $d2, code: doenet-e0005 }
+        - { level: error, marks: $d3, code: doenet-e0005 }
+        - { level: error, marks: $d4, code: doenet-e0005 }
         - { level: error, marks: $e1, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$a1"'
+            - 'after the load: no error at "$b1"'
+            - 'after the load: no error at "$b2"'
+            - 'after the load: no error at "$c1"'
+            - 'after the load: no error at "$c2"'
+            - 'after the load: no error at "$c3"'
+            - 'after the load: no error at "$d1"'
+            - 'after the load: no error at "$d2"'
+            - 'after the load: no error at "$d3"'
+            - 'after the load: no error at "$d4"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$a1\" name=\"a1\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$b1\" name=\"b2\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$b2\" name=\"b1\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c1\" name=\"c2\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c2\" name=\"c3\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c3\" name=\"c1\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d1\" name=\"d2\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d2\" name=\"d3\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d3\" name=\"d4\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d4\" name=\"d1\" />"'
+    cells:
+        ref: "#5013, #5233"
+        reason: "one error of several, at a tag, not one at each reference"
+        fails:
+            - 'after the load: no error at "$a1"'
+            - 'after the load: no error at "$b1"'
+            - 'after the load: no error at "$b2"'
+            - 'after the load: no error at "$c1"'
+            - 'after the load: no error at "$c2"'
+            - 'after the load: no error at "$c3"'
+            - 'after the load: no error at "$d1"'
+            - 'after the load: no error at "$d2"'
+            - 'after the load: no error at "$d3"'
+            - 'after the load: no error at "$d4"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$a1\" name=\"a1\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$b1\" name=\"b2\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c1\" name=\"c2\" />"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d1\" name=\"d2\" />"'
 ```
 
 ```yaml case
@@ -3887,7 +4135,7 @@ expect:
 ```
 
 ```yaml case
-name: a text holding a text that extends it, and two or three texts holding extends of each other in a ring, are an error at each extend
+name: a text holding a text that extends it, and two or three texts holding extends of each other in a ring, are an error at each extend's reference
 principle: DIAGNOSTICS-2.5
 doenetML: |
     <text name="v1"><text extend="$v1"/></text>
@@ -3897,12 +4145,29 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "c" }]
     diagnostics:
-        - { level: error, marks: '<text extend="$v1"/>', code: doenet-e0005 }
-        - { level: error, marks: '<text extend="$w2"/>', code: doenet-e0005 }
-        - { level: error, marks: '<text extend="$w1"/>', code: doenet-e0005 }
-        - { level: error, marks: '<text extend="$x2"/>', code: doenet-e0005 }
-        - { level: error, marks: '<text extend="$x3"/>', code: doenet-e0005 }
-        - { level: error, marks: '<text extend="$x1"/>', code: doenet-e0005 }
+        - { level: error, marks: $v1, code: doenet-e0005 }
+        - { level: error, marks: $w2, code: doenet-e0005 }
+        - { level: error, marks: $w1, code: doenet-e0005 }
+        - { level: error, marks: $x2, code: doenet-e0005 }
+        - { level: error, marks: $x3, code: doenet-e0005 }
+        - { level: error, marks: $x1, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference in its extend"
+        fails:
+            - 'after the load: no error at "$v1"'
+            - 'after the load: no error at "$w2"'
+            - 'after the load: no error at "$w1"'
+            - 'after the load: no error at "$x2"'
+            - 'after the load: no error at "$x3"'
+            - 'after the load: no error at "$x1"'
+            - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$v1\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$w2\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$w1\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x2\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x3\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x1\"/>"'
 ```
 
 ```yaml case
@@ -5044,10 +5309,11 @@ expect:
     diagnostics: [{ level: error, marks: $m }, { level: error, marks: $b }, { level: error, marks: "$l[1]" }]
 expectedFailures:
     cells:
-        ref: "#3535"
-        reason: "symbolicEquality isn't read"
+        ref: "#3010, #3535"
+        reason: "simplify from a reference is refused, and symbolicEquality isn't read"
         fails:
             - 'after the load: no error at "$b"'
+            - 'after the load: unexpected error doenet-e0090 at "simplify=\"$m\""'
 ```
 
 ```yaml case
@@ -5179,14 +5445,20 @@ doenetML: |
     <setup><function name="f">x+1</function></setup><p name="p"><evaluate name="e" function="$f" input="1"><math>$e</math></evaluate></p>
 expect:
     showsOf: [{ name: p, shows: "2" }]
-    diagnostics: [{ level: warning, marks: <evaluate name="e" function="$f" input="1"><math>$e</math></evaluate> }]
+    diagnostics: [{ level: warning, marks: <math>$e</math> }]
 expectedFailures:
+    js:
+        ref: "#5232"
+        reason: "the warning is at the tag that holds the misplaced one, not at it"
+        fails:
+            - 'after the load: no warning at "<math>$e</math>"'
+            - 'after the load: unexpected warning doenet-w0107 at "<evaluate name=\"e\" function=\"$f\" input=\"1\"><math>$e</math></evaluate>"'
     cells:
         ref: "#5189"
         reason: "the math is a cycle, with an error box, and there is no warning about the child"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "<evaluate name=\"e\" function=\"$f\" input=\"1\"><math>$e</math></evaluate>"'
+            - "after the load: p shows"
+            - 'after the load: no warning at "<math>$e</math>"'
             - 'after the load: unexpected error doenet-e0005 at "$e"'
 ```
 

@@ -441,12 +441,12 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a declared number written with no value is true, which it doesn't take, so an error at it and the default holds, and a declared text so written is the text true
+name: a declared number or text written with no value is an error at it, and the default holds
 principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.8]
 doenetML: <module name="m"><moduleAttributes><number name="n">1</number><text name="t">a</text></moduleAttributes><p>$n $t</p></module><module copy="$m" n t/>
 expect:
-    shows: 1 a 1 true ⟦⟧
-    diagnostics: [{ level: error, marks: n }]
+    shows: 1 a 1 a ⟦⟧ ⟦⟧
+    diagnostics: [{ level: error, marks: n }, { level: error, marks: t }]
 expectedFailures:
     js:
         ref: "#5065"
@@ -454,6 +454,15 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "n"'
+            - 'after the load: no error at "t"'
+    cells:
+        ref: "#5065"
+        reason: "read as written empty: a warning at the number, and nothing at the text, which is empty"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "n"'
+            - 'after the load: no error at "t"'
+            - 'after the load: unexpected warning doenet-e0072 at "n"'
 ```
 
 ```yaml case

@@ -111,6 +111,42 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("drags a point of a curve, and a control vector of one, as its renderer drags them", async () => {
+        const core = await factory.create({
+            doenetML: `<graph><curve name="c" through="(1,2) (3,4) (-5,6)"><bezierControls>(3,1) (-1,5) (5,3)</bezierControls></curve><curve name="held" through="(1,2) (3,4)" draggable="false" /></graph>
+<p><number name="px" extend="$c.throughPoints[1][1]" /> <number name="py" extend="$c.throughPoints[1][2]" /></p>
+<p><number name="hx" extend="$held.throughPoints[1][1]" /></p>
+<p><number name="v1" extend="$c.controlVectors[2][1].x" /> <number name="v2" extend="$c.controlVectors[2][2].x" /></p>`,
+        });
+        const c = await componentIdx(core, "c");
+        const value = async (name: string) =>
+            (
+                await core.readProperties(await componentIdx(core, name), [
+                    "value",
+                ])
+            ).value;
+        await core.dispatchAction({
+            componentIdx: c,
+            actionName: "moveThroughPoint",
+            args: { throughPointInd: 0, throughPoint: [7, -2] },
+        });
+        expect([await value("px"), await value("py")]).toEqual([7, -2]);
+        await core.dispatchAction({
+            componentIdx: c,
+            actionName: "moveControlVector",
+            args: { controlVectorInds: [1, 1], controlVector: [4, -1] },
+        });
+        expect([await value("v1"), await value("v2")]).toEqual([-4, 4]);
+        // The core refuses it for a curve that isn't draggable.
+        await core.dispatchAction({
+            componentIdx: await componentIdx(core, "held"),
+            actionName: "moveThroughPoint",
+            args: { throughPointInd: 0, throughPoint: [7, -2] },
+        });
+        expect(await value("hx")).toBe(1);
+        await core.terminate();
+    });
+
     it("gives a matrix input's boxes as its children, row by row, typed into as its renderer types", async () => {
         const core = await factory.create({
             doenetML: `<matrixInput name="m" numRows="2" numColumns="2"/><math name="v">$m</math>`,
