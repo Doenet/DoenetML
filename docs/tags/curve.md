@@ -1757,6 +1757,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a pointNumber given by reference names the point, and follows it
+doenetML: |
+    <mathInput name="n" prefill="2"><label>n</label></mathInput>
+    <graph name="g"><curve name="c" through="(1,2) (3,4)"><bezierControls><controlVectors pointNumber="$n">(1,0)</controlVectors></bezierControls></curve></graph>
+    <p name="p">$c.controlVectors[1][1] $c.controlVectors[2][1]</p>
+expect: { showsOf: [{ name: p, shows: "(-0.533, -0.533) (1, 0)" }] }
+steps:
+    - { do: typeMath, name: n, value: "1", expect: { showsOf: [{ name: p, shows: "(1, 0) (-0.533, -0.533)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5336"
+        reason: "the pointNumber is ignored, and the vector is the first point's"
+        fails: ["after the load: p shows"]
+```
+
+```yaml case
 name: a `<controlVectors>` is one point's control, not a list, so its numDimensions is its own
 doenetML: |
     <graph><curve through="(1,2) (3,4)"><bezierControls><controlVectors name="cv">(1,0)</controlVectors></bezierControls></curve></graph>
