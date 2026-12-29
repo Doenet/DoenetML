@@ -1549,8 +1549,8 @@ cells core: nor for a `<slider>` there), #4359 (the cells core: nor for what a `
 doesn't take directly), #4384 (the JavaScript core: that warning doesn't say to use a `<stack>`, and
 a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its
 `to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
-the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an attribute
-it can't work without, are warnings, or silent).
+the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an
+attribute it can't work without, are warnings, or silent).
 
 **Cases.**
 

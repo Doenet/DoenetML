@@ -6,5 +6,15 @@
             "after the load: renders lineA: label",
             "after the load: renders lineB: label"
         ]
+    },
+    "reference/line.mdx#34f34f0205": {
+        "ref": "#3949",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"equation=\\\"$userEq\\\"\""]
+    },
+    "reference/line.mdx#872152341a": {
+        "ref": "#3949",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"equation=\\\"$userEq\\\"\""]
     }
 }

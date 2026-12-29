@@ -3249,6 +3249,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list that copies itself is an error at the reference, and the rest renders
+doenetML: |
+    <list name="l">1 2</list>
+    <list name="c" copy="$c"/>
+    <p>$l</p>
+expect: { shows: "1, 2 ⟦⟧ 1, 2", diagnostics: [{ level: error, marks: $c }] }
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$c"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"c\" copy=\"$c\"/>"'
+```
+
+```yaml case
 name: a property made from itself
 doenetML: <number name="n">$n.value</number><p>a</p>
 expect:
