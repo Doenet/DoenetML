@@ -2758,6 +2758,37 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 /renders f: extent is null, expected \[10,null\]/,
             );
         });
+        it("reads no height at an end the domain leaves out, whatever kind of function it is", async () => {
+            const got = await failures(
+                {
+                    doenetML: `
+                        <setup><function name="k" domain="(0,2)">x+1</function></setup>
+                        <graph>
+                          <function name="f" domain="(0,2)">x+1</function>
+                          <function name="g">$$k(x)</function>
+                          <function name="h" domain="(0,2)" through="(0,1) (2,3)"/>
+                          <piecewiseFunction name="p">$k</piecewiseFunction>
+                          <clampFunction name="c" upperValue="9">$k</clampFunction>
+                        </graph>`,
+                    expect: {
+                        renders: Object.fromEntries(
+                            ["f", "g", "h", "p", "c"].map((name) => [
+                                name,
+                                {
+                                    passesThrough: [
+                                        [0, null],
+                                        [1, 2],
+                                        [2, null],
+                                    ],
+                                },
+                            ]),
+                        ),
+                    },
+                },
+                core,
+            );
+            expect(got).toBe("");
+        });
         it("finds no curve for a function in a graph that isn't drawn, though a reference or another tag draws its formula", async () => {
             for (const drawn of [
                 "$f",

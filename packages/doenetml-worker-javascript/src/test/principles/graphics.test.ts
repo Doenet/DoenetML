@@ -1727,7 +1727,7 @@ describe("describeCurve", () => {
         }
     });
 
-    it("reads the heights of a function with no formula from its definition", () => {
+    it("reads the heights of each kind of function from its definition", () => {
         // The line through (3, 4) and (4, 5), as the JavaScript core sends
         // it.
         const interpolated = {
@@ -1790,11 +1790,33 @@ describe("describeCurve", () => {
                 ],
             }).passesThrough(1),
         ).toBe(null);
-        // A definition of another kind can't be read.
+        // At an end the domain leaves out, one with a formula has none.
+        const open = describeCurve({
+            ...jsProps,
+            fDefinitions: [
+                {
+                    ...jsProps.fDefinitions[0],
+                    domain: [
+                        ["interval", ["tuple", 0, 2], ["tuple", false, true]],
+                    ],
+                },
+            ],
+        });
+        expect(open.passesThrough(0)).toBe(null);
+        expect(open.passesThrough(1)).toBe(2);
+        expect(open.passesThrough(2)).toBe(5);
+        // A definition of another kind can't be read, nor one no function
+        // can be made from.
         expect(
             describeCurve({
                 ...jsProps,
                 fDefinitions: [{ functionType: "bezier" }],
+            }).passesThrough(1),
+        ).toBe(undefined);
+        expect(
+            describeCurve({
+                ...jsProps,
+                fDefinitions: [{ functionType: "piecewise" }],
             }).passesThrough(1),
         ).toBe(undefined);
     });

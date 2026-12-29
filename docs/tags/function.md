@@ -406,8 +406,9 @@ is what it would be with none named, `numInputs="4" variables="x y z"` having th
 `$f.variables` are the count and the names. An extend that writes `numInputs` has that many
 (REFERENCES-1.5), and so has a function made from another (function.from-function): it keeps the
 other's variables and their intervals, those added come after them, and those left out are
-constants. `domain` is then a list of intervals, one per input in order, and an evaluation is
-a blank when any input is outside its interval (function.domain). A list with fewer intervals than
+constants. `domain` is then a list of intervals, one per input in order, and an evaluation at
+numbers is a blank when any of them is outside its interval; with a symbol for any input it is the
+formula (function.domain). A list with fewer intervals than
 inputs, or with an entry that isn't an interval, is an error at `domain`, and the function is defined
 everywhere (function.domain-invalid).
 
@@ -480,8 +481,8 @@ doenetML: |
       <function name="f" variables="q r" domain="(-4,2] [1,3)">q+r</function>
       <function name="g" variables="q r s" domain="(2,5) [-4,4] [-3,-1)">q+r+s</function>
     </setup>
-    <p name="p">$$f(-4,2) $$f(3,2) $$f(0,3) $$f(2,1) $$f(-3,2)|$$g(5,3,-3) $$g(4,3,-3) $$g(3,2,-1) $$g(3,2,-2)</p>
-expect: { showsOf: [{ name: p, shows: "＿ ＿ ＿ 3 -1|＿ 4 ＿ 3" }] }
+    <p name="p">$$f(-4,2) $$f(3,2) $$f(0,3) $$f(2,1) $$f(-3,2) $$f(-4,w)|$$g(5,3,-3) $$g(4,3,-3) $$g(3,2,-1) $$g(3,2,-2)</p>
+expect: { showsOf: [{ name: p, shows: "＿ ＿ ＿ 3 -1 w - 4|＿ 4 ＿ 3" }] }
 ```
 
 ```yaml case
@@ -2311,6 +2312,8 @@ steps:
 - **`domain` written on a function made from another that has one** (`<function
   domain="[0,3]">$f</function>`, `f` on `[0,1]`): not stated. At 2 the JavaScript core gives a blank,
   the cells core `f`'s formula there.
+- **A formula written with `through`, `minima` or the like** (`<function maxima="(5,4)">x^2</function>`):
+  not stated. Both cores make the function from the points and ignore the formula.
 - **An extremum written with neither coordinate** (`maxima="(,)"`): not stated. Both cores make the
   function without it, the JavaScript core with a warning at the function, the cells core with none.
 - **A slope or a coordinate a reader can leave blank, or make something that isn't a number**

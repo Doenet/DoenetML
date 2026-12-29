@@ -928,11 +928,14 @@ function drawnNowhere(
     return false;
 }
 
-/** The kinds of function with no formula of their own that the JavaScript
- * core sends the definition of: one interpolated through points, a
+/** The kinds of function that the JavaScript core sends the definition of
+ * for a function's curve: one with a formula, one whose formula evaluates a
+ * function with a domain, one interpolated through points, a
  * `<piecewiseFunction>`, and one made from another (a `<clampFunction>`, a
- * `<wrapFunctionPeriodic>`). */
-const COMPUTED_FUNCTIONS = new Set([
+ * `<wrapFunctionPeriodic>`, the `<derivative>` of one with no formula). */
+const FUNCTION_DEFINITIONS = new Set([
+    "formula",
+    "reevaluatedFormula",
     "interpolated",
     "piecewise",
     "functionOperator",
@@ -940,10 +943,10 @@ const COMPUTED_FUNCTIONS = new Set([
 
 /** The heights of a function's curve as the JavaScript core sends it
  * (`curveType` `function`, one entry in `fDefinitions`), over `parMin` to
- * `parMax`, its domain: its formula evaluated at `x`, or, where it has none
- * (`COMPUTED_FUNCTIONS`), the function its renderer makes from the
- * definition (`createFunctionFromDefinition`). `undefined` for a curve drawn
- * any other way. */
+ * `parMax`: the values of the function its renderer makes from the
+ * definition (`createFunctionFromDefinition`), none outside its domain or
+ * at an end the domain leaves out. `undefined` for a curve drawn any other
+ * way. */
 function heightsFromDefinition(props: Record<string, any>): CurveHeights {
     const definition = Array.isArray(props.fDefinitions)
         ? props.fDefinitions[0]
@@ -951,28 +954,14 @@ function heightsFromDefinition(props: Record<string, any>): CurveHeights {
     if (
         props.curveType !== "function" ||
         props.fDefinitions?.length !== 1 ||
-        !(
-            definition?.functionType === "formula" ||
-            COMPUTED_FUNCTIONS.has(definition?.functionType)
-        ) ||
+        !FUNCTION_DEFINITIONS.has(definition?.functionType) ||
         props.flipFunction === true
     ) {
         return () => undefined;
     }
     let heightAt: (x: number) => unknown;
     try {
-        if (definition.functionType === "formula") {
-            const variable = definition.variables?.[0] ?? "x";
-            const expression = me.fromAst(definition.formula);
-            heightAt = (x) =>
-                expression
-                    .substitute({ [variable]: me.fromAst(x) })
-                    .evaluate_to_constant();
-        } else {
-            heightAt = createFunctionFromDefinition(definition) as (
-                x: number,
-            ) => unknown;
-        }
+        heightAt = createFunctionFromDefinition(definition);
     } catch {
         return () => undefined;
     }
