@@ -436,16 +436,6 @@ expectedFailures:
             - 'after step 1 (typeMath): r shows'
             - 'after step 2 (reload): p shows'
             - 'after step 2 (reload): r shows'
-    cells:
-        ref: "#4592, #4480, #4957"
-        reason: "a point from an entry of a list has no info"
-        fails:
-            - 'after the load: no info at "<point extend=\"$l[1]\"/>"'
-            - 'after the load: no info at "<point extend=\"$l2[1]\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$l[1]\"/>"'
-            - 'after step 1 (typeMath): no info at "<point extend=\"$l2[1]\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$l[1]\"/>"'
-            - 'after step 2 (reload): no info at "<point extend=\"$l2[1]\"/>"'
 ```
 
 ```yaml case
@@ -7980,11 +7970,6 @@ expectedFailures:
         reason: "the flat document shows a missing point as (0, 0)"
         fails:
             - 'after the load: p shows'
-    cells:
-        ref: "#4592, #4480"
-        reason: "the missing point is shown as (＿, ＿), and there is no info"
-        fails:
-            - 'after the load: no info at "<point extend=\"$a.submittedResponses\"/>"'
 ```
 
 ```yaml case

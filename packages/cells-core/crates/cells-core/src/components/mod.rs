@@ -3760,7 +3760,9 @@ mod tests {
         // is an error at it (#5234).
         // `ref_named_tags`: a target whose type a value decides may lack the
         // action, an info at load (#5179).
-        const PLAN_CTX_METHODS: usize = 350;
+        // `extended_entry_start`: a point made from a list's entry of a
+        // math input is missing, with an info, while it is no tuple (#4480).
+        const PLAN_CTX_METHODS: usize = 351;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

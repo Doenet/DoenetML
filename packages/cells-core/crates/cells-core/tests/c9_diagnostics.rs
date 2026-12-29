@@ -162,3 +162,18 @@ fn an_index_into_a_collect_of_a_repeat_a_reader_counts_is_an_info() {
         doc.diagnostics()
     );
 }
+
+/// A point from an entry of a list of math inputs, or from an answer's
+/// submitted responses, is missing at load with an info (#4480).
+#[test]
+fn a_point_from_a_list_entry_or_submitted_responses_is_an_info_while_missing() {
+    let doc = load(r#"<mathInput name="mi" prefill="1"/><list name="l" type="math">$mi</list><answer name="a"><award><when>$mi=1</when></award></answer><p name="p"><point extend="$l[1]"/>|<point extend="$a.submittedResponses"/></p>"#).unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0053" || d.code == "doenet-i0061")
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["doenet-i0053", "doenet-i0061"]);
+    assert_eq!(common::text(&doc, "p"), "＿|＿");
+}

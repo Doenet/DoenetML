@@ -824,10 +824,10 @@ pub(super) fn referent_not_coordinates(
 /// and from a choice input with nothing chosen, `doenet-i0061`. Said at the
 /// load, of what is written there (ADR 0013, #4480).
 pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: ComponentType) {
+    let tag = component_type.tag();
     let Some((p, source, source_type)) = ctx.extended_value() else {
         return;
     };
-    let tag = component_type.tag();
     if crate::components::is_choice_input(source_type) && ctx.nothing_chosen(p) {
         let message = format!(
             "`{source}` holds no value now, so this `<{tag}>` is missing until it holds one."
@@ -841,8 +841,6 @@ pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: Component
         ctx.info_at_attribute(None, "doenet-i0061", &message, &args);
         return;
     }
-    // Nothing is said of what may be a tuple once it is read: one in
-    // brackets of any kind, or LaTeX.
     let starts = match crate::components::is_choice_input(source_type) {
         true => ctx.chosen_at_load(p),
         false => ctx.starts_as(p),
@@ -850,8 +848,30 @@ pub(super) fn info_no_tuple(ctx: &mut PlanCtx<'_, '_>, component_type: Component
     let Some(text) = starts else {
         return;
     };
+    say_no_tuple(ctx, tag, source, source_type, &text);
+}
+
+/// [`info_no_tuple`] of a point or a vector made from an entry of a list
+/// whose pieces are each a math input or a math (`extend="$l[1]"`), which
+/// is planned from the entry (#4480).
+pub(crate) fn info_no_tuple_entry(ctx: &mut PlanCtx<'_, '_>, component_type: ComponentType) {
+    if let Some((source, source_type, text)) = ctx.extended_entry_start() {
+        say_no_tuple(ctx, component_type.tag(), source, source_type, &text);
+    }
+}
+
+/// `doenet-i0053` at a point or a vector made from `source`, which starts
+/// as `text`, unless that may be a tuple once read: one in brackets of
+/// any kind, or LaTeX.
+fn say_no_tuple(
+    ctx: &mut PlanCtx<'_, '_>,
+    tag: &str,
+    source: String,
+    source_type: ComponentType,
+    text: &str,
+) {
     let brackets = |c| matches!(c, '(' | '[' | '{' | '⟨' | '\\' | ',');
-    if text.contains(brackets) && crate::compile::tuple_dims(&text) != Some(1) {
+    if text.contains(brackets) && crate::compile::tuple_dims(text) != Some(1) {
         return;
     }
     let value = match text.trim() {

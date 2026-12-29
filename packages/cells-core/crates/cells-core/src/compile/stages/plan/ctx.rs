@@ -7526,6 +7526,73 @@ impl<'a> PlanCtx<'_, 'a> {
         own.then_some(row.node)
     }
 
+    /// For an element made from an entry of a `<list>` (`extend="$l[1]"`),
+    /// a literal index into a list whose pieces are each a reference to
+    /// one math or math input: the reference as written, the type that
+    /// entry names, and the text it starts as ([`Self::starts_as`]), which
+    /// a point made from it reads (#4480).
+    pub(crate) fn extended_entry_start(&mut self) -> Option<(String, ComponentType, String)> {
+        let p = self.elem().extend?;
+        let plan = self.p.ar.refs[p.index()].clone();
+        let [entry] = &plan.entries[..] else {
+            return None;
+        };
+        // The list's own entries, by its default property or none.
+        let other_prop = plan
+            .prop
+            .is_some_and(|rp| rp.of.default_sel() != Some(rp.sel));
+        if other_prop || plan.node == NodeId::NONE {
+            return None;
+        }
+        let k = usize::try_from(entry.index.constant_value()?)
+            .ok()?
+            .checked_sub(1)?;
+        let mut whole = plan.clone();
+        whole.entries = Vec::new();
+        whole.prop = None;
+        let list = self.p.ar.push_ref(whole);
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let (lt, le) = rd.static_target(&self.p.ar, self.t, list)?;
+        let row = rd.referent_row(lt, le);
+        if row.node == NodeId::NONE || d.str(row.node) != "list" {
+            return None;
+        }
+        // Each piece one reference, planned in the list's template: a
+        // typed list keeps what is written as its own.
+        let mut pieces = Vec::new();
+        for &n in d.children(row.node) {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Macro => pieces.push(
+                    (0..self.p.ar.refs.len())
+                        .map(RefId::from_index)
+                        .find(|&q| self.p.ar.refs[q.index()].node == n && self.fits(lt, q))?,
+                ),
+                _ => return None,
+            }
+        }
+        let rd = &self.p.rd;
+        let one_math = |q: RefId| {
+            let r = &self.p.ar.refs[q.index()];
+            r.entries.is_empty()
+                && r.prop.is_none()
+                && rd.static_target(&self.p.ar, lt, q).is_some_and(|(t, e)| {
+                    let ty = rd.referent_row(t, e).component_type;
+                    ty.is_input() && ty.tag() == "mathInput"
+                        || crate::components::values::math::is_math(ty)
+                })
+        };
+        if !pieces.iter().all(|&q| one_math(q)) {
+            return None;
+        }
+        let q = *pieces.get(k)?;
+        let (t, e) = rd.static_target(&self.p.ar, lt, q)?;
+        let ty = rd.referent_row(t, e).component_type;
+        let start = self.starts_as_within(lt, q, 8)?;
+        Some((format!("${}", d.macro_written(plan.node)), ty, start))
+    }
+
     /// The text of the math that `p` names starts as, where it is written
     /// in the element there and nothing else gives it: empty for none.
     pub(crate) fn starts_as(&self, p: RefId) -> Option<String> {

@@ -200,6 +200,43 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
+        // A point or a vector made from an entry of a list of math inputs
+        // or maths: missing, with an info, while it starts as no tuple
+        // (#4480).
+        let coords = matches!(
+            component_type.text_kind(),
+            Some(crate::components::TextKind::Coords(..))
+        );
+        if coords && self.ar.refs[p.index()].entries.len() == 1 {
+            let record = self.parsed.record(t, e)?;
+            let mut ctx = PlanCtx::new(self, t, e, record, Vec::new(), None);
+            crate::components::geometry::point::info_no_tuple_entry(&mut ctx, component_type);
+        }
+        // From an answer's submitted responses, which hold none until a
+        // submission: missing, with an info, until they hold one (#4480).
+        let plan = &self.ar.refs[p.index()];
+        if coords
+            && plan.entries.is_empty()
+            && plan.node != NodeId::NONE
+            && plan.prop.is_some()
+            && (self.rd.dast.macro_path(plan.node).last())
+                .is_some_and(|&s| self.rd.dast.strings.get(s).trim() == "submittedResponses")
+        {
+            let source = format!("${}", self.rd.dast.macro_written(plan.node));
+            let tag = component_type.tag();
+            let message = format!(
+                "`{source}` holds no value now, so this `<{tag}>` is missing until it holds one."
+            );
+            let args = [
+                ("componentType", tag.to_string()),
+                ("source", source),
+                ("count", "0".to_string()),
+                ("holds", "none".to_string()),
+            ];
+            let record = self.parsed.record(t, e)?;
+            let mut ctx = PlanCtx::new(self, t, e, record, Vec::new(), None);
+            ctx.info_at_attribute(None, "doenet-i0061", &message, &args);
+        }
         // A math of any number of entries as a point or a vector: one with
         // the reference as its content (#2989).
         let plan = &self.ar.refs[p.index()];
