@@ -3482,6 +3482,29 @@ impl<'a> PlanCtx<'_, 'a> {
         depth == 0 && comma
     }
 
+    /// The live count (`numItems`) of the element of its own type that
+    /// this one, writing no `attr` of its own, extends or copies: a count
+    /// its referent reads from a value, which this one's record holds as
+    /// the error reading it met (a `copyWithState` of a sampler whose
+    /// count a conditional gives, #3011).
+    pub(crate) fn copied_live_count(&self, attr: &str) -> Option<Source> {
+        if self.written_attr_nodes(attr).is_some() {
+            return None;
+        }
+        let x = self.elem().extend?;
+        let plan = &self.p.ar.refs[x.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let ty = self.elem().component_type;
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, x)?;
+        if self.p.rd.referent_row(rt, re).component_type != ty {
+            return None;
+        }
+        Some(Source::port_of(x, ty.prop_index("numItems")?))
+    }
+
+    /// The nodes of attribute `name` as written on the element itself.
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -5464,7 +5487,109 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         plan.prop = None;
+        let hops = plan.hops;
         let q = self.p.ar.push_ref(plan);
+        let row = self.ref_written_row(q)?;
+        // An entry of a `<collect>` of a list's points or vectors, gathering
+        // nothing else: that list's entry (#4120, #4850).
+        if row.component_type.gathers_components() {
+            let (node, scope) = (row.node, row.name_scope);
+            let d = self.p.rd.dast;
+            let gathers = d.attr_peek(node, "componentType").map(|a| {
+                self.p
+                    .rd
+                    .attr_text(a)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_ascii_lowercase()
+            })?;
+            if node == NodeId::NONE
+                || !d.children(node).is_empty()
+                || !d
+                    .attrs(node)
+                    .all(|a| matches!(d.attr_name(a), "name" | "componentType" | "from"))
+            {
+                return None;
+            }
+            let &[m] = d.attr_children(d.attr_peek(node, "from")?) else {
+                return None;
+            };
+            if d.kind(m) != NodeKind::Macro {
+                return None;
+            }
+            let t = self.p.rd.template_up(self.t, hops);
+            let r = self.p.rd.plan_ref(&mut self.p.ar, t, scope, m).ok()?;
+            if self.p.ar.refs[r.index()].hops != 0 {
+                return None;
+            }
+            let list = self.ref_written_row(r)?.component_type;
+            let item = match list.tag() {
+                "vectorList" => Some("vector"),
+                "pointList" => Some("point"),
+                _ => None,
+            };
+            if let Some(item) = item {
+                return (gathers == item).then(|| self.list_entry_dims(r, k))?;
+            }
+            // Of an element's points or vectors, none in a repeat or a
+            // case: the `k`th it holds, in order.
+            let (rt, re) = self.p.rd.static_target(&self.p.ar, t, r)?;
+            let mut found = Vec::new();
+            if !self.gathered_in_order(rt, re, &gathers, &mut found) {
+                return None;
+            }
+            let &(gt, ge) = found.get(k as usize - 1)?;
+            let row = self.p.rd.referent_row(gt, ge);
+            let planned = row
+                .component_type
+                .prop_index("numDimensions")
+                .and_then(|n| {
+                    match self.p.tables[gt.index()]
+                        .plans
+                        .get(ge.index())?
+                        .props
+                        .get(n)?
+                    {
+                        Source::Leaf(Leaf::Const(v)) if *v >= 1.0 => Some(*v as usize),
+                        _ => None,
+                    }
+                });
+            return planned.or_else(|| self.p.rd.written_dims(gt, ge));
+        }
+        self.list_entry_dims(q, k)
+    }
+
+    /// The elements of tag `tag` under element `e` of template `t`, in
+    /// order, into `found`, as a collect gathers them; false where one may
+    /// come or go (a repeat, a case, another collect) or the walk is deep.
+    fn gathered_in_order(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        tag: &str,
+        found: &mut Vec<(TemplateId, ElemId)>,
+    ) -> bool {
+        let row = self.p.rd.referent_row(t, e);
+        if !matches!(row.body, Body::Plain) || found.len() > 64 {
+            return false;
+        }
+        for child in &row.children {
+            let Child::Elem(k) = child else {
+                continue;
+            };
+            let kid = self.p.rd.referent_row(t, *k);
+            if kid.component_type.tag().eq_ignore_ascii_case(tag) {
+                found.push((t, *k));
+            } else if !self.gathered_in_order(t, *k, tag, found) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The count of coordinates of entry `k` (1-based) of the list of points
+    /// or vectors `q` names, written as pieces of text or decided at the load.
+    fn list_entry_dims(&mut self, q: RefId, k: i64) -> Option<usize> {
         let row = self.ref_written_row(q)?;
         if !(row.component_type.lists_points()
             || matches!(row.component_type.tag(), "pointList" | "vectorList"))

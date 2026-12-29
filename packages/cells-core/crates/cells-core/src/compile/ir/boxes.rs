@@ -403,9 +403,12 @@ impl Boxes<'_> {
         // A variants info is the document's, not the element's: kept here,
         // and dropped by the compile's loop from a box no cycle made
         // (`plan_and_check`, #4346).
+        // So is a setting written as a reference to a point, an error at
+        // its attribute reported beside the box's (DIAGNOSTICS-2.8, #3072).
         warnings.retain(|d| {
             d.node.is_none_or(|n| !boxes.contains(&n))
                 || crate::compile::variants::is_variant_stop(d.code)
+                || (d.code == "doenet-w0106" && d.attribute.is_some())
         });
     }
 

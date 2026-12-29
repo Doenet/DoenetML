@@ -167,7 +167,14 @@ pub(super) fn picks(
                     Ok((held, Some(ctx.scalar_of(&nodes)?)))
                 }
                 Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
-                None => Err(error),
+                // A copy writing none follows its referent's count.
+                None => match ctx.copied_live_count(attr) {
+                    Some(count) if sampler => {
+                        Ok((ctx.live_cap_up_to(MAX_LIVE_ITEMS, most), Some(count)))
+                    }
+                    Some(count) => Ok((MAX_PICKS, Some(count))),
+                    None => Err(error),
+                },
             }
         }
         n => Ok((draw_count(attr, n, most)?, None)),

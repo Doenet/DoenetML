@@ -1797,7 +1797,21 @@ impl<'s, 'a> Types<'s, 'a> {
                                     self.to_math_rows.insert((from, p), *component_type);
                                 }
                                 lands &= varies;
-                                elems.extend(items);
+                                // Gathered where none comes and goes, in
+                                // order: a constant index names one of them
+                                // (#4120, #4850).
+                                let one = match step {
+                                    Step::Item(_, index) if !varies => index
+                                        .constant_value()
+                                        .and_then(|k| usize::try_from(k).ok())
+                                        .filter(|&k| k >= 1)
+                                        .and_then(|k| items.get(k - 1).copied()),
+                                    _ => None,
+                                };
+                                match one {
+                                    Some(item) => elems.push(item),
+                                    None => elems.extend(items),
+                                }
                             }
                             (Step::Item(Collection::ListPoints, _), _) => {
                                 points = true;
