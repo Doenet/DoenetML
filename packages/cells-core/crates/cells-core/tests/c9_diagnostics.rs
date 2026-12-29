@@ -1,6 +1,8 @@
 //! Stream C9's native checks of diagnostics (#5253 and others), kept apart
 //! from tests/diagnostics.rs so concurrent additions don't collide.
 
+mod common;
+
 use cells_core::testing::test_utils::load;
 
 fn codes(src: &str) -> Vec<&'static str> {
@@ -83,4 +85,16 @@ fn an_index_into_a_vectors_value_is_its_component() {
     assert!(found.is_empty(), "{found:?}");
     assert_eq!(doc.value("a", "value"), Some(4.0));
     assert_eq!(doc.value("b", "value"), Some(3.0));
+}
+
+/// A conditional of one case in a `for` is no item while it shows nothing,
+/// and its value while it shows it (VALUES-2.5, #5253).
+#[test]
+fn a_conditional_showing_nothing_is_no_item_of_a_for() {
+    let mut doc = load(r#"<booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math>5</math></case></conditionalContent><conditionalContent name="ce"><case condition="$b"><math>5</math></case><else><math>7</math></else></conditionalContent></setup><p name="f"><repeat for="1 $cc 2" valueName="v">[$v]</repeat></p><p name="g"><repeat for="1 $ce 2" valueName="v">[$v]</repeat></p>"#).unwrap();
+    assert_eq!(common::text(&doc, "f"), "[1], [2]");
+    assert_eq!(common::text(&doc, "g"), "[1], [7], [2]");
+    common::set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "f"), "[1], [5], [2]");
+    assert_eq!(common::text(&doc, "g"), "[1], [5], [2]");
 }

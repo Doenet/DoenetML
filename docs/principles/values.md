@@ -1065,12 +1065,6 @@ expect:
     showsOf: [{ name: p, shows: "[][][][]" }, { name: q, shows: "1, 2" }, { name: n, shows: "2" }, { name: f, shows: "[1], [2]" }]
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[][][][5]" }, { name: q, shows: "1, 5, 2" }, { name: n, shows: "3" }, { name: f, shows: "[1], [5], [2]" }] } }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "a conditional with no case shown is a blank item of a for"
-        fails:
-            - "after the load: f shows"
 ```
 
 ```yaml case
