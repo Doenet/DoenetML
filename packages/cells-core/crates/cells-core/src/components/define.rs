@@ -634,6 +634,7 @@ pub(super) const fn definition(
         list_item: None,
         scored: None,
         constrain_target: None,
+        refine_target: None,
         drag: super::DragDecl::NONE,
         read_once: super::DESCRIBING,
         params: &[],
@@ -701,6 +702,10 @@ impl ComponentDef {
     }
     pub(super) const fn constrain_target(mut self, target: super::ConstrainTarget) -> Self {
         self.constrain_target = Some(target);
+        self
+    }
+    pub(super) const fn refine_target(mut self, refine: super::ByElementTarget) -> Self {
+        self.refine_target = Some(refine);
         self
     }
     /// The roles the type plays for the core ([`super::Role`]).
@@ -1801,6 +1806,7 @@ macro_rules! component {
             $(by_element: $ctby:ident)?
             $(polygon: $ctclosed:literal $(, vertices: $ctcount:literal)?)? $(,)?
         })?
+        $(refine_target: $refine:ident,)?
         $(drag {
             $(anchors { $($anfrom:ident : [$($anto:ident),+ $(,)?]),* $(,)? })?
             $(renames { $($rnfrom:ident : $rnto:ident),* $(,)? })?
@@ -1951,6 +1957,7 @@ macro_rules! component {
                     $(by_element $ctby)?
                     $(polygon $ctclosed $($ctcount)?)?
                 )))?
+                $(.refine_target($crate::components::ByElementTarget($refine)))?
                 $(.drag($crate::components::DragDecl {
                     anchors: &[$($((stringify!($anfrom), &[$(stringify!($anto)),+])),*)?],
                     renames: &[$($((stringify!($rnfrom), stringify!($rnto))),*)?],

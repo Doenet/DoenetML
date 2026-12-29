@@ -2028,13 +2028,50 @@ fn on_parametric(
     p: RefId,
     scales: [Arg; 2],
 ) -> Result<[Wire; 2]> {
-    let mut port = |wiring: &mut ElemWiring, name: &'static str| -> Result<Port> {
-        Ok(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)))
+    let port = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name: &'static str| {
+        Ok::<_, Error>(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)))
     };
     let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
     args.extend(scales);
+    // A function returning a pair: its graph a curve from -10 to 10, as a
+    // curve's parameter runs where none is written, each coordinate an
+    // entry of its formula in its variable and over its domain.
+    if ctx.reference_type(p)? == Some(ComponentType::Function) {
+        let entries = match ctx.target_record(p)? {
+            Some((_, record)) => crate::components::values::curve::tuple_coordinates(ctx, &record)?,
+            None => None,
+        };
+        let Some(entries) = entries.filter(|e| e.len() == 2) else {
+            return Err(Error::Unsupported("constrainTo this <function>".into()));
+        };
+        args.extend([Arg::Const(-10.0), Arg::Const(10.0)]);
+        let var = wiring.hidden(Source::reference(ctx.with_prop(p, "variable")?));
+        let mut domain = Vec::with_capacity(4);
+        for name in &crate::components::FUNCTION_PROPS[1..] {
+            domain.push(wiring.hidden(Source::reference(ctx.with_prop(p, name)?)));
+        }
+        let domain: [Port; 4] = domain.try_into().expect("four domain props");
+        for entry in entries {
+            // Its formula read here: a reference in it would be read from
+            // where the point is, so one is refused.
+            if entry.iter().any(|t| matches!(t, Token::Cell(_))) {
+                return Err(Error::Unsupported(
+                    "constrainTo a <function> of a pair whose formula holds a reference".into(),
+                ));
+            }
+            let expr = ctx.sym_tokens(&entry)?;
+            let expr = wiring.hidden(expr);
+            let of = crate::components::values::curve::one_piece(wiring, expr, var, domain);
+            args.extend(of.into_iter().map(Arg::Own));
+        }
+        let at = wiring.hidden(Source::op(OpSpec::Sym(SymKind::NearestOnCurve), args));
+        return Ok([
+            Wire::own(at),
+            Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(at, 1)))),
+        ]);
+    }
     for name in ["parMin", "parMax"] {
-        args.push(Arg::Own(port(wiring, name)?));
+        args.push(Arg::Own(port(ctx, wiring, name)?));
     }
     // Each coordinate's function: its expression, variable and domain.
     const FUNCTIONS: [[&str; 6]; 2] = [
@@ -2056,12 +2093,12 @@ fn on_parametric(
         ],
     ];
     for [expr, var, lo, hi, lo_closed, hi_closed] in FUNCTIONS {
-        let (expr, var) = (port(wiring, expr)?, port(wiring, var)?);
+        let (expr, var) = (port(ctx, wiring, expr)?, port(ctx, wiring, var)?);
         let domain = [
-            port(wiring, lo)?,
-            port(wiring, hi)?,
-            port(wiring, lo_closed)?,
-            port(wiring, hi_closed)?,
+            port(ctx, wiring, lo)?,
+            port(ctx, wiring, hi)?,
+            port(ctx, wiring, lo_closed)?,
+            port(ctx, wiring, hi_closed)?,
         ];
         let of = crate::components::values::curve::one_piece(wiring, expr, var, domain);
         args.extend(of.into_iter().map(Arg::Own));

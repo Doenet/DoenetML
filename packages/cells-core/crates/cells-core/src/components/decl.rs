@@ -161,6 +161,10 @@ pub struct ComponentDef {
     /// How a point is constrained to a component of the type: a type without
     /// one is no constraint target.
     pub constrain_target: Option<ConstrainTarget>,
+    /// What an element of the type is as a constraint target where its
+    /// record decides other than [`Self::constrain_target`] says: a
+    /// `<function>` returning a pair is a parametric curve (#5258).
+    pub refine_target: Option<ByElementTarget>,
     /// What a reader's drag of the type's props holds and where it writes
     /// (ADR 0125): read by the core API, which takes a drag as requests
     /// on the props dragged.

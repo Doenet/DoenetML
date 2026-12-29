@@ -435,12 +435,11 @@ expectedFailures:
             - 'no info at "parMin=\"$lo\""'
             - 'no info at "parMax=\"$hi\""'
     cells:
-        ref: "#5258, #5180"
-        reason: "a constraint to a <function> of two coordinates isn't held at its parametrized curve's nearest point (#5258), and no info at load (#5180)"
+        ref: "#5180"
+        reason: "no info at load"
         fails:
             - 'no info at "parMin=\"$lo\""'
             - 'no info at "parMax=\"$hi\""'
-            - "after the load: r shows"
 ```
 
 ```yaml case

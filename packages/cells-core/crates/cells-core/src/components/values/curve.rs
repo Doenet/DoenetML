@@ -149,6 +149,8 @@ component! {
     // takes its style, as a `<piecewiseFunction>`'s.
     presentation { lineStyle, lineWidth, applyStyleToLabel }
     constrain_target { function: expr }
+    // One returning a pair is drawn as a parametric curve, and ridden so.
+    refine_target: function_target,
     attributes {
         variables: Entries,
         variable: Entries,
@@ -1660,6 +1662,46 @@ fn named_points(
         });
     }
     Ok(())
+}
+
+/// What a point constrained to the `<function>` of record `record` rides:
+/// its graph, or, where it returns a pair, the parametric curve it is
+/// drawn as (#5258).
+fn function_target(
+    ctx: &mut PlanCtx<'_, '_>,
+    record: &crate::compile::ir::record::Record,
+) -> Result<ConstrainTarget> {
+    match tuple_coordinates(ctx, record)? {
+        None => Ok(ConstrainTarget::Graph {
+            expr: "expr",
+            function: true,
+            flipped: false,
+        }),
+        Some(entries) if entries.len() == 2 => Ok(ConstrainTarget::Parametric),
+        Some(entries) => Err(Error::Unsupported(format!(
+            "constrainTo a <function> returning {} values",
+            entries.len()
+        ))),
+    }
+}
+
+/// The entries of the tuple a `<function>` of record `record` returns, its
+/// formula written as `(a, b)`: each a coordinate of the curve its graph
+/// draws (#5258). None for one returning one value, or given by points
+/// (a spline).
+pub(crate) fn tuple_coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    record: &crate::compile::ir::record::Record,
+) -> Result<Option<Vec<Vec<Token>>>> {
+    let f = Attrs::of(record);
+    if is_interpolated(&f) {
+        return Ok(None);
+    }
+    let Some(nodes) = f.children.as_deref() else {
+        return Ok(None);
+    };
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    Ok(tuple_entries(&toks).filter(|e| e.len() > 1))
 }
 
 /// Whether a `<function>` is given by points it passes through, maxima,

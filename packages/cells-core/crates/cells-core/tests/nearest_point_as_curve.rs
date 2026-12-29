@@ -122,3 +122,35 @@ fn a_point_goes_to_the_nearest_point_of_a_spline_and_of_a_copy() {
     move_point(&mut doc, "P", 3.0, 4.0);
     near_to(&doc, "P", 4.0, 2.0, 1e-6);
 }
+
+/// A function returning a pair is drawn as a parametric curve, its
+/// parameter from -10 to 10, and a point constrained to it goes to that
+/// curve's nearest point, within the function's domain (#5258); one whose
+/// pair holds a reference is refused.
+#[test]
+fn a_point_goes_to_the_nearest_point_of_a_function_of_a_pair() {
+    let doc = load(
+        r#"<graph><shortDescription>g</shortDescription>
+             <function name="f" variables="s">(s^3,s)</function>
+             <function name="g" domain="[0,1]" variables="t">(t,t^2)</function>
+             <point name="R" x="9" y="-1"><constrainTo>$f</constrainTo></point>
+             <point name="S" x="3" y="5"><constrainTo>$g</constrainTo></point></graph>"#,
+    )
+    .unwrap();
+    // s^3 nearest (9, -1) where 3s^5 + s = 27s^2 - 1 has its root near 2.06.
+    near_to(&doc, "R", 8.76, 2.06, 1e-2);
+    near_to(&doc, "S", 1.0, 1.0, 1e-6);
+    let refused = load(
+        r#"<number name="a">2</number><graph><shortDescription>g</shortDescription>
+             <function name="f" variables="s">(s^3,$a s)</function>
+             <point name="R" x="9" y="-1"><constrainTo>$f</constrainTo></point></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        refused
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "a pair holding a reference is refused"
+    );
+}

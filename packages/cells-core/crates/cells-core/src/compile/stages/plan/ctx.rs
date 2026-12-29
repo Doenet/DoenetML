@@ -3262,6 +3262,13 @@ impl<'a> PlanCtx<'_, 'a> {
             .constrain_target
             .or(pieces)
             .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
+        // Where the type's record decides otherwise (a function returning a
+        // pair, #5258).
+        if let Some(refine) = target.def().refine_target
+            && let Some((_, record)) = self.target_record(p)?
+        {
+            return (refine.0)(self, &record);
+        }
         let ConstrainTarget::ByElement(decide) = declared else {
             return Ok(declared);
         };
