@@ -13396,9 +13396,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
-            - 'after the load: unexpected error cells-unsupported at "$m3[1]"'
 ```
 
 ```yaml case

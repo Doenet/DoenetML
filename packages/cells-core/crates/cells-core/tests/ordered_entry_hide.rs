@@ -366,3 +366,31 @@ fn an_entry_from_a_hidden_repeat_is_hidden_and_has_its_own_hide() {
         "{s}"
     );
 }
+
+/// An entry a collect in a typed list gives, where its source says what
+/// it gathers, is that component: shown by a reference, of no hide of its
+/// own, and hidden where the collect is (INHERITANCE-2.4, #2982). One
+/// whose component writes its own `hide` stays refused.
+#[test]
+fn an_entry_from_a_collect_in_a_list_is_hidden_where_the_collect_is() {
+    let doc = |list: &str| {
+        shown(&format!(
+            r#"<setup><section name="s"><text>q</text></section></setup><p>{list}</p><p name="p">$m[1]|$m[2]|$m|$m[1].hide $m[1].hidden $m[2].hide $m[2].hidden</p>"#
+        ))
+    };
+    assert_eq!(
+        doc(r#"<textList name="m"><collect hide componentType="text" from="$s"/> r</textList>"#),
+        "q|r|r|false true false false"
+    );
+    assert_eq!(
+        doc(r#"<textList name="m"><collect componentType="text" from="$s"/> r</textList>"#),
+        "q|r|q, r|false false false false"
+    );
+    assert_eq!(
+        doc(r#"<textList name="m" hide><collect componentType="text" from="$s"/> r</textList>"#),
+        "q|r||false true false true"
+    );
+    refused(
+        r#"<setup><section name="s"><text hide>q</text></section></setup><p><textList name="m"><collect componentType="text" from="$s"/> r</textList></p><p name="p">$m[1].hide</p>"#,
+    );
+}

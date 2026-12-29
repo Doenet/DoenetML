@@ -3485,6 +3485,77 @@ impl<'a> SourceReader<'a> {
                     .all(|&c| matches!(d.kind(c), NodeKind::Text)))
     }
 
+    /// What gives entry `k` (1 the first) of typed list `e` of template
+    /// `t` holding plain words and at least one collect whose source says
+    /// what it gathers: the collect, where the component it gathers there
+    /// writes no `hide`, or none for a word of the list's own text. None
+    /// for anything else.
+    fn gathered_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: i64,
+    ) -> Option<Option<ElemId>> {
+        let d = self.dast;
+        let el = self.outlined(t).elems[e.index()].clone();
+        if !crate::components::values::list::holds_sources(el.component_type)
+            || el.extend.is_some()
+            || el.cloned
+            || el.node == NodeId::NONE
+            || el.source() != NodeId::NONE
+        {
+            return None;
+        }
+        let mut k = usize::try_from(k).ok()?.checked_sub(1)?;
+        // Whether entry `k` is a word, and whether a collect is written.
+        let (mut word, mut collects) = (false, false);
+        for &c in d.children(el.node) {
+            match d.kind(c) {
+                NodeKind::Text => {
+                    let text = d.str(c);
+                    if !text
+                        .chars()
+                        .all(|ch| ch.is_alphanumeric() || ch.is_whitespace())
+                    {
+                        return None;
+                    }
+                    let n = text.split_whitespace().count();
+                    if k < n {
+                        word = true;
+                    }
+                    k = k.saturating_sub(n);
+                }
+                NodeKind::Element => {
+                    let x = el.children.iter().find_map(|ch| match ch {
+                        Child::Elem(x) if self.outlined(t).elems[x.index()].node == c => Some(*x),
+                        _ => None,
+                    })?;
+                    if !matches!(self.outlined(t).elems[x.index()].body, Body::Collect { .. }) {
+                        return None;
+                    }
+                    let members = self.gathered_members(ar, t, x)?;
+                    collects = true;
+                    if word {
+                        continue;
+                    }
+                    if k < members.len() {
+                        let (mt, me) = members[k];
+                        let member = &self.outlined(mt).elems[me.index()];
+                        if member.node == NodeId::NONE || d.attr_peek(member.node, "hide").is_some()
+                        {
+                            return None;
+                        }
+                        return Some(Some(x));
+                    }
+                    k -= members.len();
+                }
+                _ => return None,
+            }
+        }
+        (word && collects).then_some(None)
+    }
+
     /// The reference written `k`-th in typed list row `el`, written in
     /// place with nothing but references, each naming one component that
     /// is no list or group: its plan, the `k`-th entry's source (#4378).
@@ -3837,6 +3908,40 @@ impl<'a> SourceReader<'a> {
                 words: None,
                 is_number: false,
             });
+            return Some(r);
+        }
+        // An entry a collect written in this list gives, where its source
+        // says what it gathers (`<textList><collect hide .../> r</textList>`,
+        // #2982): the gathered component's, of no hide of its own unless
+        // it writes one, which isn't read here, and hidden where the
+        // collect is (INHERITANCE-2.4); or a word of the list's text
+        // beside it, hidden with the list.
+        if !list_ty.def().flags.takes_no_whole_write
+            && let [only] = &plan.entries[..]
+            && let Some(k) = only.index.constant_value()
+            && let Some(x) = self.gathered_entry(ar, rt, e, k)
+        {
+            // A word of the list's own text beside: hidden with the list.
+            let x = x.unwrap_or(e);
+            let ty = self.outlined(rt).elems[x.index()].component_type;
+            let hidden = RefProp::named(ty, "hidden")?;
+            let plan = &mut ar.refs[r.index()];
+            plan.node = m;
+            if name == "hidden" {
+                *plan.steps.last_mut()? = Step::Elem(x);
+                plan.entries.clear();
+                plan.prop = Some(hidden);
+            } else {
+                plan.then = Some(ValueText {
+                    latex: false,
+                    boolean: false,
+                    number: false,
+                    hide: true,
+                    entry_hide: None,
+                    words: None,
+                    is_number: false,
+                });
+            }
             return Some(r);
         }
         // An entry a list written in this one makes from its text: no
