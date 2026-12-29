@@ -4046,7 +4046,7 @@ doenetML: |
     <p name="p">A <selectFromSequence name="s" to="$a" numToSelect="3"/> B</p>
     <p name="q"><selectFromSequence copy="$s"/>|<selectFromSequence extend="$s"/></p>
     <p name="r">C <selectFromSequence to="$s[1]" numToSelect="2"/></p>
-    <p name="t">D <selectFromSequence name="g" to="$$f(3)"/> E</p>
+    <p name="t">D <selectFromSequence name="g" to="$$f($a)"/> E</p>
     <p name="u">F <selectFromSequence to="$g" numToSelect="2"/></p>
 variants: [1, 2]
 expect:
@@ -4056,15 +4056,15 @@ expect:
         - { name: t, shows: "D ⟦⟧ E" }
     diagnostics:
         - { level: error, marks: '<selectFromSequence name="s" to="$a" numToSelect="3"/>' }
-        - { level: error, marks: 'to="$$f(3)"', quotes: ['$$f(3)'] }
+        - { level: error, marks: 'to="$$f($a)"', quotes: ['$$f($a)'] }
 expectedFailures:
     cells:
         ref: "#5397, #5398"
         reason: "the selections that read one in error are errors too, and the error for the function names `evaluate`"
         fails:
-            - 'no error at "to=\"$$f(3)\""'
+            - 'no error at "to=\"$$f($a)\""'
             - 'unexpected error doenet-e0074 at "to=\"$s[1]\""'
-            - 'unexpected error doenet-e0074 at "to=\"$$f(3)\""'
+            - 'unexpected error doenet-e0074 at "to=\"$$f($a)\""'
             - 'unexpected error doenet-e0074 at "to=\"$g\""'
 ```
 
@@ -7313,10 +7313,13 @@ doenetML: |
         <selectFromSequence name="a1" from="1" to="3"/>
         <selectFromSequence name="a2" from="1" to="3"/>
         <selectFromSequence name="a3" from="1" to="3"/>
+        <selectFromSequence name="a4" from="1" to="3"/>
     </setup>
     <p name="p1"><selectFromSequence from="1" to="$a1*"/></p>
     <p name="p2"><selectFromSequence from="1" to="($a2"/></p>
     <p name="p3"><select numToSelect="$a3+"><option>x</option><option>y</option></select></p>
+    <p><selectFromSequence from="1" to="4" exclude="$a4+"/></p>
+    <p><selectFromSequence from="1" to="3+"/></p>
 variants: [1, 2]
 expect:
     showsOf:
@@ -7327,22 +7330,30 @@ expect:
         - { level: error, marks: 'to="$a1*"' }
         - { level: error, marks: 'to="($a2"' }
         - { level: error, marks: 'numToSelect="$a3+"' }
+        - { level: error, marks: 'exclude="$a4+"' }
+        - { level: error, marks: 'to="3+"' }
 expectedFailures:
     js:
-        ref: "#5401"
-        reason: "the errors are at the whole tags"
+        ref: "#5401, #5226"
+        reason: "the errors are at the whole tags, and there is none for the exclude"
         fails:
             - 'no error at "to=\"$a1*\""'
             - 'no error at "to=\"($a2\""'
             - 'no error at "numToSelect=\"$a3+\""'
+            - 'no error at "exclude=\"$a4+\""'
+            - 'no error at "to=\"3+\""'
+            - 'unexpected info doenet-i0014 at "<selectFromSequence from=\"1\" to=\"3+\"/>"'
+            - 'unexpected error doenet-e0036 at "<selectFromSequence from=\"1\" to=\"3+\"/>"'
             - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"$a1*\"/>"'
             - 'unexpected error doenet-e0073 at "<selectFromSequence from=\"1\" to=\"($a2\"/>"'
             - 'unexpected error doenet-e0073 at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
     cells:
         ref: "#5401"
-        reason: "the error for the select is at the whole tag"
+        reason: "the errors for the select and the exclude are at the whole tags"
         fails:
             - 'no error at "numToSelect=\"$a3+\""'
+            - 'no error at "exclude=\"$a4+\""'
+            - 'unexpected error cells-bad-math at "<selectFromSequence from=\"1\" to=\"4\" exclude=\"$a4+\"/>"'
             - 'unexpected error cells-bad-math at "<select numToSelect=\"$a3+\"><option>x</option><option>y</option></select>"'
 ```
 
@@ -7350,14 +7361,15 @@ expectedFailures:
 name: a numToSelect, a to or a length of a selection written empty is read as not written, with a warning at it
 doenetML: |
     <p name="p"><select numToSelect="">u u</select></p>
-    <setup><selectFromSequence name="s" from="1" to="" numToSelect="10"/><selectPrimeNumbers name="q" from="2" to="20" numToSelect=""/></setup>
-    <p name="r">$s.numItems, $q.numItems</p>
+    <setup><selectFromSequence name="s" from="1" to="" numToSelect="10"/><selectPrimeNumbers name="q" from="2" to="20" numToSelect=""/><selectFromSequence name="t" length="" numToSelect="10"/></setup>
+    <p name="r">$s.numItems, $q.numItems, $t.numItems</p>
 expect:
-    showsOf: [{ name: p, shows: u }, { name: r, shows: "10, 1" }]
+    showsOf: [{ name: p, shows: u }, { name: r, shows: "10, 1, 10" }]
     diagnostics:
         - { level: warning, marks: 'numToSelect=""' }
         - { level: warning, marks: 'to=""' }
         - { level: warning, marks: 'numToSelect=""' }
+        - { level: warning, marks: 'length=""' }
 expectedFailures:
     js:
         ref: "#5400"
@@ -7367,11 +7379,14 @@ expectedFailures:
             - 'after the load: r shows'
             - 'after the load: no warning at "numToSelect=\"\""'
             - 'after the load: no warning at "to=\"\""'
+            - 'after the load: no warning at "length=\"\""'
             - 'after the load: unexpected info doenet-i0023 at "<select numToSelect=\"\">u u</select>"'
             - 'after the load: unexpected error doenet-e0075 at "<select numToSelect=\"\">u u</select>"'
             - 'after the load: unexpected info doenet-i0014 at "<selectFromSequence name=\"s\" from=\"1\" to=\"\" numToSelect=\"10\"/>"'
             - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence name=\"s\" from=\"1\" to=\"\" numToSelect=\"10\"/>"'
             - 'after the load: unexpected error doenet-e0075 at "<selectPrimeNumbers name=\"q\" from=\"2\" to=\"20\" numToSelect=\"\"/>"'
+            - 'after the load: unexpected info doenet-i0012 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
+            - 'after the load: unexpected error doenet-e0036 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
     cells:
         ref: "#5400"
         reason: "errors, with no warning"
@@ -7380,8 +7395,10 @@ expectedFailures:
             - 'after the load: r shows'
             - 'after the load: no warning at "numToSelect=\"\""'
             - 'after the load: no warning at "to=\"\""'
+            - 'after the load: no warning at "length=\"\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"\""'
             - 'after the load: unexpected error doenet-e0074 at "to=\"\""'
+            - 'after the load: unexpected error doenet-e0074 at "<selectFromSequence name=\"t\" length=\"\" numToSelect=\"10\"/>"'
 ```
 
 ---
