@@ -2822,12 +2822,13 @@ impl<'a> Planning<'a> {
     /// The error of reading one by one the items of what reference `p` of
     /// template `t` names by its path alone, where each is a list: a repeat
     /// ([`Self::repeat_of_collections`]) or a collect of lists (LISTS-2.11).
-    pub(super) fn list_of_lists(&self, t: TemplateId, p: RefId) -> Option<Error> {
+    pub(super) fn list_of_lists(&mut self, t: TemplateId, p: RefId) -> Option<Error> {
+        if self.repeat_of_collections(t, p) {
+            let shown = display_of(self.rd.dast, &self.ar.refs[p.index()]);
+            return Some(Error::RepeatOfLists(format!("`${shown}`")));
+        }
         let plan = &self.ar.refs[p.index()];
         let shown = || format!("${}", display_of(self.rd.dast, plan));
-        if self.repeat_of_collections(t, p) {
-            return Some(Error::RepeatOfLists(format!("`{}`", shown())));
-        }
         if plan.prop.is_some()
             || !plan.entries.is_empty()
             || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
@@ -2845,7 +2846,7 @@ impl<'a> Planning<'a> {
     /// Whether reference `p`, planned from template `t`, names a repeat
     /// by its path alone whose iterations each hold a collection
     /// ([`Self::is_collection`]): its items would be lists (LISTS-2.11).
-    fn repeat_of_collections(&self, t: TemplateId, p: RefId) -> bool {
+    fn repeat_of_collections(&mut self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
@@ -2861,10 +2862,40 @@ impl<'a> Planning<'a> {
         let Body::Repeat { template } = self.rd.referent_row(rt, x).body else {
             return false;
         };
-        self.rd
+        if self
+            .rd
             .template_elems(template)
             .into_iter()
             .any(|y| self.is_collection(self.rd.referent_row(template, y)))
+        {
+            return true;
+        }
+        // An iteration holding only a reference to one (`$x` of a list).
+        let mut kids = self
+            .rd
+            .template_children(template)
+            .iter()
+            .filter(|c| match c {
+                Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
+                _ => true,
+            });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return false;
+        };
+        let node = self.rd.ref_children(template)[id.index()].node;
+        let n = self.ar.refs.len();
+        let named = self
+            .rd
+            .plan_ref(&mut self.ar, template, ROOT_SCOPE, node)
+            .ok()
+            .filter(|&q| {
+                let q = &self.ar.refs[q.index()];
+                q.prop.is_none() && q.entries.is_empty()
+            })
+            .and_then(|q| self.rd.static_target(&self.ar, template, q))
+            .is_some_and(|(qt, y)| self.is_collection(self.rd.referent_row(qt, y)));
+        self.ar.truncate_refs(n);
+        named
     }
 
     /// Whether `el` holds any number of components: a repeat, a collect, a
