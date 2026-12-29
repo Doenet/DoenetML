@@ -6390,11 +6390,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #4717"
-        reason: "$l[1].width reads the rectangle's width; a sort of a list of polygons is refused"
+        ref: "#4717"
+        reason: "a sort of a list of polygons is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
             - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
@@ -6427,11 +6426,10 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #4717"
-        reason: "$l[1].width reads the rectangle's width; a sort of a list of polygons is refused"
+        ref: "#4717"
+        reason: "a sort of a list of polygons is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
             - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
@@ -9305,14 +9303,12 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #4717"
-        reason: "$l[1].width reads the rectangle's width; a sort of a list of rectangles is refused"
+        ref: "#4717"
+        reason: "a sort of a list of rectangles is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: no error at "$v.width'
             - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
             - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
