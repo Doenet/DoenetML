@@ -3547,6 +3547,14 @@ fn rereads_text(name: &str) -> bool {
         .any(|a| a.eq_ignore_ascii_case(name))
 }
 
+/// What an entry of a list a copy names is ([`Planning::copied_entry`]).
+enum CopiedEntry {
+    /// An element written in the list.
+    Element(ElemId),
+    /// Text.
+    Text,
+}
+
 #[cfg(test)]
 mod tests {
     use crate::testing::dast::{document, el, load, mac};
@@ -3728,12 +3736,4 @@ mod tests {
         request(&mut doc, "v.value", 0.0);
         assert_eq!((hide(&doc, "r"), hide(&doc, "rCopy")), (0.0, 0.0));
     }
-}
-
-/// What an entry of a list a copy names is ([`Planning::copied_entry`]).
-enum CopiedEntry {
-    /// An element written in the list.
-    Element(ElemId),
-    /// Text.
-    Text,
 }
