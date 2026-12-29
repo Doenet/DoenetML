@@ -2523,6 +2523,18 @@ impl Outlining<'_> {
                         // One value of a whole repeat is an error, even of
                         // one iteration (REFERENCES-2.2, #5013).
                         Body::Repeat { .. } if !whole => false,
+                        // The repeat over the picks of a select whose count
+                        // only the check knows, which stands for it
+                        // (LISTS-2.5, #4531, #5018).
+                        Body::Repeat { .. }
+                            if self
+                                .settled
+                                .pick_repeats
+                                .iter()
+                                .any(|(&(pt, _), &r)| pt == rt_t && r == re) =>
+                        {
+                            true
+                        }
                         Body::Repeat { template } => {
                             matches!(rt.structure_kind(), Some(StructureKind::Repeat { .. }))
                                 && (self
@@ -2553,10 +2565,11 @@ impl Outlining<'_> {
                         {
                             true
                         }
-                        // A select of several picks (LISTS-2.5).
+                        // A select of several picks, or of as many as a
+                        // value gives (LISTS-2.5, #5018).
                         Body::Choice(cid) => {
                             let def = &self.settled.choices[cid.index()];
-                            !def.reactive && def.num_to_select.is_some_and(|n| n > 1)
+                            !def.reactive && def.num_to_select.is_none_or(|n| n > 1)
                         }
                         // A group holding a collection alone: refused as
                         // the list's one item, as `<list>$g</list>` is
