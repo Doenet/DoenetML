@@ -249,6 +249,7 @@ describe("flatDastUpdateFromJS: the component an element was adapted from @group
         expect(updates[13].newFlatDastElement?.data).toEqual({
             id: 13,
             props: { curveType: "function" },
+            action_names: [],
             adapted_from: 2,
         });
         // The graph is known: an update, which carries no element data.

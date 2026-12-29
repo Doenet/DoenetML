@@ -2215,13 +2215,25 @@ doenetML: |
     <choiceInput copyWithState="$x"><label>Pick one</label><choice extend="$c"/></choiceInput>
     <choiceInput copy="$x"><label>Pick one</label><choice>d</choice></choiceInput>
 expect:
-    shows: "[] ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ []"
+    shows: "[] ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ []"
     diagnostics:
         - { level: error, marks: '<choiceInput copyWithState="$x"><choice>d</choice></choiceInput>' }
         - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice>d</choice></choiceInput>' }
         - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice copy="$c"/></choiceInput>' }
         - { level: error, marks: '<choiceInput copyWithState="$x"><label>Pick one</label><choice extend="$c"/></choiceInput>' }
         - { level: error, marks: '<choice extend="$c"/>' }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the two errors, of the input that isn't made and of the choice in it"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4943, #3075"
+        reason: "only the input is an error where the choice is an extend, with one box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<choice extend=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -2641,7 +2653,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a copyWithState of a section holding a pretzel, and a copy of it with a problem added, keeps the order of the problems in each, through a reload
+name: a copyWithState of a section holding a pretzel, and a copy of it with a problem added, keeps the order of the problems in each, through a reload, and has its own boxes
 principle: COPIES-1.1
 variants: [1, 2, 3]
 doenetML: |
@@ -2660,6 +2672,7 @@ expect:
         - { name: n, shows: "5 6 5 6" }
 steps:
     - { do: reload, expect: { showsOf: *orders } }
+    - { do: typeText, name: s2.p, beside: P2, value: "7", expect: { showsOf: [{ name: s.p, shows: "«a»" }, { name: s2.p, shows: "«≠a»" }] } }
 ```
 
 ```yaml case

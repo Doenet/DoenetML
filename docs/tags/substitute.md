@@ -21,7 +21,7 @@ isn't replaced in `x_1`, and `x_1` is replaced by a match of `x_1`. A function's
 too. `match` is one symbol, with or without a subscript. Anything else written there, a number, a
 power, a product or a sum, is an error at `match` (DIAGNOSTICS-2.8), with an error box in the
 substitute's place; where a reader could make it something else, there is an info at load
-(DIAGNOSTICS-2.9). The result isn't simplified unless `simplify` says so (substitute.display). A
+(DIAGNOSTICS-2.9), and while it isn't one symbol the substitute shows its content unchanged. The result isn't simplified unless `simplify` says so (substitute.display). A
 substitute in a substitute replaces in what the inner one makes. Content written as a tag, a
 `<math>` or a `<text>`, is read as a math the same way.
 
@@ -85,8 +85,17 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "z + y + x_{1}" }], diagnostics: [{ level: info, marks: 'match="$mi"' }] }
 steps:
     - { do: typeMath, name: mi, value: "x_1", expect: { showsOf: [{ name: p, shows: "x + y + z" }] } }
+    - { do: typeMath, name: mi, value: "x+y", expect: { showsOf: [{ name: p, shows: "x + y + x_{1}" }] } }
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "x + y + x_{1}" }] } }
+    - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "x + y + x_{1}" }] } }
+    - { do: typeMath, name: mi, value: "y", expect: { showsOf: [{ name: p, shows: "x + z + x_{1}" }] } }
 expectedFailures:
     js:
+        ref: "#5420"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "match=\"$mi\""'
+    cells:
         ref: "#5420"
         reason: "no info at load where a reader could cause it"
         fails:
@@ -506,8 +515,6 @@ expectedFailures:
 
 ## Open items
 
-- **What a substitute shows while the value its `match` reads isn't one symbol**: not stated. Both cores
-  show its content, with nothing replaced.
 - **A substitute with nothing in it** (`<substitute match="x" replacement="y"/>`): not stated. Both cores
   show a blank, with no diagnostic.
 - **An index after a reference to a substitute** (`$s[1]`): not stated. The JavaScript core shows what the

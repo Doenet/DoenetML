@@ -916,6 +916,32 @@ expectedFailures:
 ```
 
 ```yaml case
+principle: LISTS-2.3
+name: lists of intervals and of numbers, unordered as an input says, in an extend and a copy too
+doenetML: |
+    <booleanInput name="u" prefill="true"/>
+    <p name="p"><boolean><list type="interval" name="a" unordered="$u">(1,-4) (-8,3) (0,0)</list> = <list type="interval" name="b">(0,0) (1,-4) (-8,3)</list></boolean> <boolean>$a = $b</boolean> <boolean><list extend="$a" name="c"/> = $b</boolean> <boolean><list copy="$a" name="d"/> = $b</boolean> <boolean><list type="number" unordered="$u">1 2 3</list> = <list type="number">3 1 2</list></boolean></p>
+    <p name="q">$a.unordered $c.unordered $d.unordered</p>
+expect: { showsOf: [{ name: p, shows: "true true true true true" }, { name: q, shows: "true true true" }] }
+steps:
+    - do: setBoolean
+      name: u
+      value: false
+      expect: { showsOf: [{ name: p, shows: "false false false false false" }, { name: q, shows: "false false false" }] }
+expectedFailures:
+    cells:
+        ref: "#5468"
+        reason: "a list of intervals has no unordered property, and the input isn't followed"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'unexpected error doenet-e0106 at "$a.unordered"'
+            - 'unexpected error doenet-e0106 at "$c.unordered"'
+            - 'unexpected error doenet-e0106 at "$d.unordered"'
+            - "after step 1 (setBoolean): q shows"
+```
+
+```yaml case
 principle: [VALUES-2.3, VALUES-1.2]
 name: a blank entry from an index past the end counts, so a list holding one doesn't equal the list without it
 doenetML: |

@@ -807,7 +807,7 @@ shows the input), #5342 (the cells core: a number made from a group of one text 
 wrong number), #5350 (the cells core: a group holding a conditional gives no value in a text, one
 with a `<setup>` gives none or shows the setup's content too, and an extend of a group of one input
 is the input in a list), #5377 (the JavaScript core: a text reading a group of several leaves out an
-input in it).
+input in it), #5547 (the cells core: an index into a collect of paragraphs or divs is refused).
 
 **Cases.**
 
@@ -820,6 +820,21 @@ steps:
       name: mi
       value: y
       expect: { shows: "[y] y [y]" }
+```
+
+```yaml case
+name: an index into a collect of paragraphs or divs shows the one gathered
+doenetML: <section name="w"><title>W</title><p>a</p><div>d</div></section><setup><collect name="c" from="$w" componentType="p"/><collect name="d" from="$w" componentType="div"/></setup><div name="i">$c[1]</div><div name="j">$d[1]</div>
+expect: { showsOf: [{ name: i, shows: a }, { name: j, shows: d }] }
+expectedFailures:
+    cells:
+        ref: "#5547"
+        reason: "an index into a collect of paragraphs or divs is refused"
+        fails:
+            - 'after the load: i shows'
+            - 'after the load: j shows'
+            - 'unexpected error cells-uncopyable-type at "$c[1]"'
+            - 'unexpected error cells-uncopyable-type at "$d[1]"'
 ```
 
 ```yaml case
@@ -3098,7 +3113,8 @@ Children inside the extend of a value or an object: REFERENCES-1.9. On a copy: C
 
 **Status.** Known violations: #2594 (a `<function>`'s formula written as a reference to a `<group>`
 isn't recognized as its formula), #5033 (the cells core: in an extend of a container, a copy written
-in a repeat or a conditional shows the child written in it twice).
+in a repeat or a conditional shows the child written in it twice), #5513 (the cells core: a child
+added to an extended group is doubled, or refused by reference).
 
 **Cases.**
 
@@ -3318,6 +3334,25 @@ steps:
     - { do: reload, expect: { renders: { h.P: { coords: [5, 6] } } } }
 ```
 
+```yaml case
+name: children written inside an extend of a group, in an option or a repeat's template, come after the group's, by reference too
+principle: [REFERENCES-1.2, NAMES-1.7]
+doenetML: |
+    <setup><group name="g"><math>1</math></group></setup>
+    <p name="p"><select name="s"><option><group extend="$g"><math>5</math></group></option></select>|$s</p>
+    <p name="q"><select name="t"><option><group><group extend="$g"><number>5</number></group></group></option></select></p>
+    <p name="r"><repeat name="u" for="1"><group extend="$g"><math>5</math></group></repeat></p><p name="v">$u</p>
+expect: { showsOf: [{ name: p, shows: "1 5|1 5" }, { name: q, shows: 1 5 }, { name: r, shows: 1 5 }, { name: v, shows: 1 5 }] }
+expectedFailures:
+    cells:
+        ref: "#5513"
+        reason: "a reference to the select is refused, and one to the repeat has the child twice"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: v shows'
+            - 'unexpected error cells-uncopyable-type at "$s"'
+```
+
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
 
 **Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>` (a `<table>`'s
@@ -3325,7 +3360,9 @@ and a `<document>`'s `<title>` included), a `<figure>` one `<caption>`, an `<awa
 A `<matrix>` given by a `<math>` uses one, and a `<graph>` one `<xLabel>` and one `<yLabel>`. When
 more than one is written, the last is used, and there is an info at each one that isn't: writing
 another is a standard way to replace the one before it, so it isn't the warning DIAGNOSTICS-2.1 gives
-what is ignored. Children written inside an `extend` come after the source's (REFERENCES-1.6), so one
+what is ignored. The info is for one that is replaced whatever the values are. One that a later one
+replaces only while a value says so, a second `<title>` in a `<conditionalContent>`, or in a repeat whose
+count a value decides, has none: replacing it is the point of writing it. Children written inside an `extend` come after the source's (REFERENCES-1.6), so one
 written there replaces the source's, and one written in a `copy` does too (COPIES-1.10, COPIES-1.11):
 neither gives an info. A `<legend>` takes one `<label>` per item, and is not such a child.
 
@@ -3366,6 +3403,42 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after the load: no info at "<label>A</label>"'
+```
+
+```yaml case
+name: a title that a later one replaces only while a condition holds, or while a repeat has a copy, has no info
+doenetML: |
+    <booleanInput name="b"/><number name="n">0</number><updateValue name="u" target="$n" newValue="1"/>
+    <hint name="h"><title>A</title><conditionalContent condition="$b"><title>B</title></conditionalContent><p>x</p></hint>
+    <section name="k"><title>C</title><repeatForSequence length="$n"><title>D</title></repeatForSequence><p>y</p></section>
+expect: { showsOf: [{ name: h, shows: A }, { name: k, shows: C y }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: h, shows: B }] } }
+    - { do: click, name: u, expect: { showsOf: [{ name: k, shows: D y }] } }
+    - { do: setBoolean, name: b, value: false, expect: { showsOf: [{ name: h, shows: A }] } }
+```
+
+```yaml case
+name: a title that one of two cases replaces whichever is shown has an info
+doenetML: |
+    <booleanInput name="b"/>
+    <hint name="h"><title>A</title><conditionalContent><case condition="$b"><title>B</title></case><else><title>C</title></else></conditionalContent><p>x</p></hint>
+expect:
+    showsOf: [{ name: h, shows: C }]
+    diagnostics: [{ level: info, marks: "<title>A</title>" }]
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: h, shows: B }] } }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'no info at "<title>A</title>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'no info at "<title>A</title>"'
 ```
 
 ```yaml case
@@ -6599,7 +6672,7 @@ doenetML: |
     </setup>
     <p name="q"><math extend="$r[1]"/>|<math extend="$r2[1]"/>|<math extend="$r3[1]"/>|<math extend="$h"/>|<math extend="$h[1]"/>|<math extend="$r2[1][2]"/>|<math extend="$cc3"/>|<math extend="$cc3[1]"/>|<math extend="$g"/>|<math extend="$r6[1]"/>|<math extend="$g1"/>|<math extend="$cc2"/>|<math extend="$s"/>|<math extend="$s[1]"/>|<list name="e" extend="$rr"/>|$e.numItems|<conditionalContent><case condition="$b"><repeat name="r4" for="1" valueName="v">$x</repeat><math extend="$r4[1]"/></case></conditionalContent>|after</p>
 expect:
-    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|1|2|⟦⟧|1|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿⟦⟧|1, 2, 3, 1, 2, 3|6||after" }]
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|1|2|⟦⟧|1|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|＿⟦⟧|1, 2, 3, 1, 2, 3|6|⟦⟧|after" }]
     diagnostics: &d7
         - { level: error, marks: '<math extend="$r[1]"/>', quotes: ['$r[1]', <math>] }
         - { level: error, marks: '<math extend="$r2[1]"/>', quotes: ['$r2[1]', <math>] }
@@ -6638,11 +6711,6 @@ expectedFailures:
             - 'after step 2 (reload): q shows'
             - 'after step 2 (reload): no error at "$s[1]" quoting ["$s[1]","<math>"]'
             - 'after step 2 (reload): unexpected error doenet-e0095 at "<math extend=\"$s[1]\"/>"'
-    cells:
-        ref: "#4795"
-        reason: "the error at the extend of $r4[1] in a case not shown is drawn as its box, as DIAGNOSTICS-1.2 has it, where the case expects nothing"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case

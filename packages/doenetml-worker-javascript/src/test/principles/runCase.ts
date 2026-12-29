@@ -42,9 +42,11 @@ import type {
     HeadlessCoreFactory,
     HeadlessCoreOptions,
     HeadlessFlatDast,
+    HeadlessFlatDastElement,
 } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import {
+    canonicalShows,
     shows,
     showsMatch,
     showsOf,
@@ -75,6 +77,10 @@ import { describeMade, describeValue, valueMatches } from "./values";
 import { describeCorrectness, elementDrawn } from "./correctness";
 import { descriptionOf } from "./descriptions";
 import { SECTIONING } from "./divisions";
+import {
+    describeOrbitalDiagram,
+    orbitalDiagramDifferences,
+} from "./orbitalDiagrams";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
 import {
@@ -146,6 +152,19 @@ function clickAction(componentType: string): string {
     }
 }
 
+/** What a click on an equilibrium object sends first: the switch of its
+ * stability (`point.tsx`, `line.tsx`, `curve.tsx`), which the renderers send
+ * only while it is `switchable`. The step sends it always: the core, not the
+ * step, refuses it for one that isn't, as it refuses a drag. The point's
+ * renderer and the line's then send the click itself; a curve's step sends
+ * the switch alone, as the cells core has no click on an
+ * `<equilibriumCurve>` to pass on. */
+const SWITCHES: Record<string, { switch: string; click?: string }> = {
+    equilibriumPoint: { switch: "switchPoint", click: "pointClicked" },
+    equilibriumLine: { switch: "switchLine", click: "lineClicked" },
+    equilibriumCurve: { switch: "switchCurve" },
+};
+
 /** A click step's actions. A component a core refused (`_error`, an
  * error box with no button) takes none: a reader's click on the box does
  * nothing, so a case may click an action it expects boxed, and its
@@ -156,6 +175,15 @@ function clickActions(
 ): HeadlessAction[] {
     if (componentType === "_error") {
         return [];
+    }
+    if (componentType in SWITCHES) {
+        const { switch: actionName, click } = SWITCHES[componentType];
+        return [
+            { componentIdx, actionName, args: {} },
+            ...(click
+                ? [{ componentIdx, actionName: click, args: { componentIdx } }]
+                : []),
+        ];
     }
     return [
         {
@@ -338,6 +366,13 @@ const VERTEX_DRAGS: Record<string, string> = {
     polyline: "movePolyline",
 };
 
+/** The kind an equilibrium object is dragged as: the point's renderer drags
+ * an equilibrium point, the line's an equilibrium line. */
+const DRAGGED_AS: Record<string, string> = {
+    equilibriumPoint: "point",
+    equilibriumLine: "line",
+};
+
 /** What a drag of something placed at an anchor sends, the same on both
  * cores: its move, with where its anchor ends (`x`, `y`). */
 const ANCHOR_DRAGS: Record<string, string> = {
@@ -391,7 +426,8 @@ function drag(
     path?: number[][],
 ) => HeadlessAction[] {
     const released = dragReleased(pointAction);
-    return (componentIdx, componentType, to, part, path) => {
+    return (componentIdx, writtenType, to, part, path) => {
+        const componentType = DRAGGED_AS[writtenType] ?? writtenType;
         if (path === undefined) {
             return released(componentIdx, componentType, to, part);
         }
@@ -448,6 +484,9 @@ function dragReleased(
     return (componentIdx, componentType, to, part) => {
         if (componentType === "curve") {
             return curveDrag(componentIdx, to, part);
+        }
+        if (componentType === "cobwebPolyline") {
+            return cobwebDrag(componentIdx, to, part);
         }
         const numbered =
             componentType in VERTEX_DRAGS || componentType === "lineSegment";
@@ -602,6 +641,34 @@ function curveDrag(
     throw Error(
         "a <curve> is dragged by a part: the number of a point it goes through, or [point, side], a control of one",
     );
+}
+
+/** A drag of a cobweb's vertex, by its number from 1, released: its renderer
+ * (`cobwebPolyline.tsx`) sends the vertex by its index, from 0, as a
+ * polyline's does. It has no drag of the whole. */
+function cobwebDrag(
+    componentIdx: number,
+    to: number[] | number[][],
+    part: DragPart | number | [number, number] | undefined,
+): HeadlessAction[] {
+    if (typeof part !== "number") {
+        throw Error(
+            "a <cobwebPolyline> is dragged by a vertex, its part a number, from 1",
+        );
+    }
+    if (!isPoint(to)) {
+        throw Error("a cobweb's vertex is dragged to a point, [x, y]");
+    }
+    return [
+        {
+            componentIdx,
+            actionName: "movePolyline",
+            args: {
+                pointCoords: { [part - 1]: to },
+                sourceDetails: { vertex: part - 1 },
+            },
+        },
+    ];
 }
 
 /** Whether `to` is one point, `[x, y]` (or `[x, y, z]`), of numbers. */
@@ -1073,6 +1140,17 @@ async function check(
                 }
                 continue;
             }
+            // An orbital diagram: its rows (`./orbitalDiagrams.ts`).
+            const diagram = outside ? describeOrbitalDiagram(outside) : null;
+            if (diagram) {
+                for (const difference of orbitalDiagramDifferences(
+                    want,
+                    diagram,
+                )) {
+                    failures.push(`${when}: renders ${name}: ${difference}`);
+                }
+                continue;
+            }
             const described = element
                 ? describeDrawn(
                       element,
@@ -1219,7 +1297,9 @@ export async function roundTrip(
 
 /** What a document draws, as a renderer walks it from the root: each
  * element with its name and props and what it holds, its ids left out (a
- * reload may number them anew). */
+ * reload may number them anew). A section's title isn't among its children:
+ * its `title` is the id of the title's element (`titleOf`), which is walked
+ * before them. */
 type Drawn = string | { element: string; props: unknown; children: Drawn[] };
 
 function drawnTree(flat: HeadlessFlatDast): Drawn[] {
@@ -1235,24 +1315,39 @@ function drawnTree(flat: HeadlessFlatDast): Drawn[] {
             if (e.type === "error") {
                 return [{ element: "error", props: e.message, children: [] }];
             }
+            const title = titleOf(e.data.props);
             return [
                 {
                     element: e.name,
                     props: withoutIds(e.data.props),
-                    children: walk(e.children ?? []),
+                    children: walk([
+                        ...(title === null ? [] : [{ id: title }]),
+                        ...(e.children ?? []),
+                    ]),
                 },
             ];
         });
     return walk(flat.children ?? []);
 }
 
+/** The id of the element of a section's, a table's, a hint's or a document's
+ * title, or null: the JavaScript core sends some titles as text. */
+function titleOf(props: unknown): number | null {
+    const title = (props as { title?: unknown } | null | undefined)?.title;
+    return typeof title === "number" ? title : null;
+}
+
 /** `props` without those that hold another element's id (a label's
- * `labelElementId`), which a reload may number anew, as it does the
- * elements' own. */
+ * `labelElementId`, a `title` by its id), which a reload may number anew, as
+ * it does the elements' own. */
 function withoutIds(props: unknown): unknown {
     if (!props || typeof props !== "object") return props;
     return Object.fromEntries(
-        Object.entries(props).filter(([key]) => !key.endsWith("ElementId")),
+        Object.entries(props).filter(
+            ([key]) =>
+                !key.endsWith("ElementId") &&
+                !(key === "title" && titleOf(props) !== null),
+        ),
     );
 }
 
@@ -1414,6 +1509,12 @@ async function checkVertex(
             `a <${drawn.kind}> drawn with ${drawn.vertices.length} vertices has no vertex ${vertex} to drag`,
         );
     }
+    // A cobweb draws a handle on its last vertex alone.
+    if (drawn.kind === "cobwebPolyline" && vertex !== drawn.vertices.length) {
+        throw Error(
+            `a <cobwebPolyline> drawn with ${drawn.vertices.length} vertices has a handle on the last alone, not on vertex ${vertex}`,
+        );
+    }
 }
 
 /** Throws unless the curve `componentIdx` is drawn with the handle `part`
@@ -1491,6 +1592,94 @@ export async function answersOwnInput(
         );
     }
     return inputs[0];
+}
+
+/** Reach the component `target` from `from` by reading children
+ * (`getChildren`), as `answersOwnInput` reaches an answer's input: a core may
+ * take an action only on a component a path or a children read named to it,
+ * as the cells core's does, and one found in the flat DAST wasn't. Throws
+ * when it isn't below `from`. */
+async function reachByChildren(
+    core: HeadlessCore,
+    from: number,
+    target: number,
+): Promise<void> {
+    const seen = new Set<number>([from]);
+    const toRead = [from];
+    for (let next = toRead.pop(); next !== undefined; next = toRead.pop()) {
+        for (const { componentIdx } of await core.getChildren(next)) {
+            if (componentIdx === target) return;
+            if (seen.has(componentIdx)) continue;
+            seen.add(componentIdx);
+            toRead.push(componentIdx);
+        }
+    }
+    throw Error(`component ${target} isn't below component ${from}`);
+}
+
+/** The box of the pretzel `componentIdx` drawn beside the statement that
+ * shows `beside` (read as `shows` is, whitespace ignored): the boxes have no
+ * names, and which place a problem is drawn at is drawn at random, so a
+ * step finds its box as a reader does. The JavaScript core sends a pretzel's
+ * children in the order drawn, each problem's answer, box (a `textInput`)
+ * and statement; the cells core names them by element id in `places`.
+ * Throws when it is no pretzel drawn now, or when no box, or more than one,
+ * is beside such a statement. */
+export function pretzelBox(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+    componentType: string,
+    name: string,
+    beside: string,
+): { componentIdx: number; componentType: string } {
+    if (componentType !== "pretzel") {
+        throw Error(
+            `"${name}" is a <${componentType}>: only a pretzel has boxes beside statements`,
+        );
+    }
+    const pretzel = elementDrawn(flatDast, componentIdx);
+    if (pretzel === null) {
+        throw Error(`can't type into "${name}": it isn't drawn`);
+    }
+    const elementAt = (id: unknown): HeadlessFlatDastElement | null => {
+        const element = typeof id === "number" ? flatDast.elements[id] : null;
+        return element?.type === "element"
+            ? (element as HeadlessFlatDastElement)
+            : null;
+    };
+    const boxes: { box: HeadlessFlatDastElement; statement: number }[] = [];
+    const places = (pretzel.data?.props as Record<string, unknown> | undefined)
+        ?.places;
+    if (Array.isArray(places)) {
+        for (const { response, statement } of places) {
+            const box = elementAt(response);
+            if (box !== null && typeof statement === "number") {
+                boxes.push({ box, statement });
+            }
+        }
+    } else {
+        const ids = pretzel.children.flatMap((c) =>
+            typeof c === "string" ? [] : [c.id],
+        );
+        for (const [i, id] of ids.entries()) {
+            const box = elementAt(id);
+            if (box?.name === "textInput" && i + 1 < ids.length) {
+                boxes.push({ box, statement: ids[i + 1] });
+            }
+        }
+    }
+    const found = boxes.filter(
+        ({ statement }) =>
+            canonicalShows(showsOfElement(flatDast, statement)) ===
+            canonicalShows(beside),
+    );
+    if (found.length !== 1) {
+        throw Error(
+            `the pretzel "${name}" draws ${found.length === 0 ? "no box" : `${found.length} boxes`} beside a statement that shows ${JSON.stringify(beside)}`,
+        );
+    }
+    const { box } = found[0];
+    return { componentIdx: box.data!.id, componentType: box.name };
 }
 
 /** Throw unless `componentIdx` is a spreadsheet drawn now as a grid, and
@@ -1604,6 +1793,17 @@ export async function takeStep(
             step.name,
         ));
     }
+    if (step.do === "typeText" && step.beside !== undefined) {
+        const pretzel = idx;
+        ({ componentIdx: idx, componentType } = pretzelBox(
+            await core.getFlatDast(),
+            pretzel,
+            componentType,
+            step.name,
+            step.beside,
+        ));
+        await reachByChildren(core, pretzel, idx);
+    }
     if (
         checkDrag &&
         step.do === "drag" &&
@@ -1619,6 +1819,7 @@ export async function takeStep(
         (componentType in VERTEX_DRAGS ||
             componentType === "lineSegment" ||
             componentType === "line" ||
+            componentType === "equilibriumLine" ||
             componentType === "ray")
     ) {
         await checkTranslation(core, idx, step.to);

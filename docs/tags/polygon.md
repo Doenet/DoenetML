@@ -170,15 +170,58 @@ expectedFailures:
 ```
 
 ```yaml case
-# Pinning: no principle decides what a vertex written as a tuple with no coordinates is. Both cores
-# keep it as a vertex that isn't drawn, counted in its place.
-name: a blank vertex keeps its place
+name: a blank vertex keeps its place, with a warning at vertices
+principle: DIAGNOSTICS-2.1
 doenetML: <graph><polygon name="pg" vertices="(1,2) (3,4) ( , ) (5,0)"/></graph>
 expect:
     renders:
         pg: { vertices: [[1, 2], [3, 4], [null, null], [5, 0]] }
     references:
         - { ref: $pg.numVertices, value: 4 }
+    diagnostics: [{ level: warning, marks: 'vertices="(1,2) (3,4) ( , ) (5,0)"' }]
+expectedFailures:
+    js:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "vertices=\"(1,2) (3,4) ( , ) (5,0)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "vertices=\"(1,2) (3,4) ( , ) (5,0)\""'
+```
+
+```yaml case
+name: a triangle, a rectangle and a regular polygon with a blank coordinate in a vertex aren't drawn, with a warning at vertices
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <graph><triangle name="t" vertices="(,1)"/><rectangle name="r" vertices="(,1) (2,3)"/><regularPolygon name="g" vertices="(,1)"/></graph>
+expect:
+    shows: "[graph: triangle, rectangle, regularPolygon]"
+    renders:
+        t: { vertices: [[null, 1], [1, 0], [0, 0]] }
+        r: { vertices: [[null, 1], [2, 1], [2, 3], [null, 3]] }
+        g: { vertices: [[null, null], [null, null], [null, null]] }
+    diagnostics:
+        - { level: warning, marks: 'vertices="(,1)"' }
+        - { level: warning, marks: 'vertices="(,1) (2,3)"' }
+        - { level: warning, marks: 'vertices="(,1)"' }
+expectedFailures:
+    js:
+        ref: "#5482, #4408"
+        reason: "no warning at a point written with a blank coordinate, and a vertex with one is sent with both coordinates null"
+        fails:
+            - "after the load: renders t: vertices"
+            - "after the load: renders r: vertices"
+            - 'after the load: no warning at "vertices=\"(,1)\""'
+            - 'after the load: no warning at "vertices=\"(,1) (2,3)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "vertices=\"(,1)\""'
+            - 'after the load: no warning at "vertices=\"(,1) (2,3)\""'
 ```
 
 ```yaml case
@@ -196,7 +239,9 @@ its place, and not drawn (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5). One written as a sy
 math that isn't a point (`vertices="(1,2) A (5,6)"`) keeps its math as the vertex, isn't drawn,
 and has no diagnostic, as a vector's part that isn't numbers (vector.not-numbers). A vertex with a
 coordinate that is blank or isn't a number (`(a,4)`) isn't drawn, and is given to the renderer with
-`null` for that coordinate and the other kept (`[null, 4]`); its value is checked with a reference.
+`null` for that coordinate and the other kept (`[null, 4]`); its value is checked with a reference. One
+written with a blank coordinate (`( , )`, `(,4)`) keeps its place too, with a warning at `vertices`
+(DIAGNOSTICS-2.1), also in a `<triangle>`, a `<rectangle>`, a `<regularPolygon>` and a `<polyline>`.
 
 ```yaml case
 name: a vertex written as a number is an error at vertices, and the vertex is blank
@@ -421,12 +466,19 @@ name: with a vertex written but blank the area and the perimeter are blank
 doenetML: <graph><polygon name="x" vertices="(0,0) ( , ) (4,3)"/></graph><p>$x.numVertices $x.area $x.perimeter</p>
 expect:
     shows: "[graph] 3 ＿ ＿"
+    diagnostics: [{ level: warning, marks: 'vertices="(0,0) ( , ) (4,3)"' }]
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the area and the perimeter are NaN"
+        ref: "#3210, #5482"
+        reason: "the area and the perimeter are NaN, and no warning at a point written with a blank coordinate"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "vertices=\"(0,0) ( , ) (4,3)\""'
 ```
 
 ```yaml case

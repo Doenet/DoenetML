@@ -335,7 +335,8 @@ DIAGNOSTICS-2.5), as a polygon's vertex (polygon.vertex-not-a-point). One writte
 another math that isn't a point (`through="A B"`) keeps its math, isn't drawn, and has no
 diagnostic. A point with a coordinate that isn't a number (`(a,2)`) keeps it. A point written from
 a reference that names nothing is blank, with the error at the reference (DIAGNOSTICS-2.7), and a
-point written blank (`( , )`) is blank: the line isn't drawn.
+point written with a blank coordinate (`( , )`, `(,5)`) is blank there, with a warning at `through`
+(DIAGNOSTICS-2.1): the line isn't drawn.
 
 ```yaml case
 name: a point written as a number is an error at through, and the point is blank
@@ -382,7 +383,7 @@ expect:
 ```
 
 ```yaml case
-name: a point from a reference that names nothing, and a point written blank, are blank
+name: a point from a reference that names nothing, and a point written blank, with a warning, are blank
 doenetML: |
     <graph>
       <line name="l" through="$P (1,2)"/>
@@ -395,12 +396,19 @@ expect:
         m: { points: [[null, null], [1, 2]] }
     diagnostics:
         - { level: error, marks: $P }
+        - { level: warning, marks: 'through="( , ) (1,2)"' }
 expectedFailures:
     js:
-        ref: "#4064"
-        reason: "the point that names nothing is drawn at (0, 0)"
+        ref: "#4064, #5482"
+        reason: "the point that names nothing is drawn at (0, 0), and no warning at a point written with a blank coordinate"
         fails:
             - "after the load: renders l: points"
+            - 'after the load: no warning at "through=\"( , ) (1,2)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "through=\"( , ) (1,2)\""'
 ```
 
 ```yaml case
@@ -1518,6 +1526,8 @@ doenetML: |
 expect:
     references:
         - { ref: "$l.points[1]", value: "(a,2)" }
+    diagnostics:
+        - { level: warning, marks: 'through="(1,2) ( , )"' }
 steps:
     - do: drag
       name: l
@@ -1538,6 +1548,17 @@ steps:
       expect:
           renders:
               free: { points: [[1, 0], [2, 1]] }
+expectedFailures:
+    js:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'no warning at "through=\"(1,2) ( , )\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'no warning at "through=\"(1,2) ( , )\""'
 ```
 
 ```yaml case

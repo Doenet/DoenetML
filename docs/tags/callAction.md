@@ -52,7 +52,8 @@ inside the `<callAction>` (its `<label>` aside) to the end of the target's child
 acts: they are drawn as children written there are, an extend of the target shows them too, and a
 reload keeps them, with where a reader dragged them. `actionName="deleteChildren"` with `number="n"`
 takes back the last `n` times `addChildren` acted, the last first: it removes every child each of
-those added, so `number="1"` removes both points that one click added. It never removes a child
+those added, so `number="1"` removes both points that one click added. With no `number` it takes back
+one time, as `number="1"` does. It never removes a child
 written in the target, so with none added it does nothing. (Whether `number` should count the
 children instead is to be discussed, #5327.) A child removed and added again
 comes back as the `<callAction>` writes it, not where it was dragged before. The targets that take
@@ -159,6 +160,30 @@ steps:
       expect:
           showsOf:
               - { name: ps, shows: "(1, 2)" }
+```
+
+```yaml case
+name: deleteChildren with no number takes back one time addChildren acted
+doenetML: |
+    <graph name="g"><point>(0,0)</point></graph><p name="ps"><collect componentType="point" from="$g"/></p>
+    <callAction name="add" target="$g" actionName="addChildren"><label>Add</label><point>(1,2)</point><point>(3,4)</point></callAction>
+    <callAction name="add2" target="$g" actionName="addChildren"><label>Add2</label><point>(5,6)</point></callAction>
+    <callAction name="del" target="$g" actionName="deleteChildren"><label>Del</label></callAction>
+expect: { showsOf: [{ name: ps, shows: "(0,0)" }] }
+steps:
+    - { do: click, name: add, expect: { showsOf: [{ name: ps, shows: "(0,0), (1,2), (3,4)" }] } }
+    - { do: click, name: add2, expect: { showsOf: [{ name: ps, shows: "(0,0), (1,2), (3,4), (5,6)" }] } }
+    - { do: click, name: del, expect: { showsOf: [{ name: ps, shows: "(0,0), (1,2), (3,4)" }] } }
+    - { do: click, name: del, expect: { showsOf: [{ name: ps, shows: "(0,0)" }] } }
+    - { do: click, name: del, expect: { showsOf: [{ name: ps, shows: "(0,0)" }] } }
+expectedFailures:
+    js:
+        ref: "#5476"
+        reason: "nothing is removed"
+        fails:
+            - "after step 3 (click): ps shows"
+            - "after step 4 (click): ps shows"
+            - "after step 5 (click): ps shows"
 ```
 
 ```yaml case

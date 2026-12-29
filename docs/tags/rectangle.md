@@ -40,7 +40,36 @@ what is written of these:
 `width` and `height` are 1 unless written or worked out from what is written. A negative `width`
 goes to the left, and a negative `height` down. A corner written as a reference to a point is that
 point (ATTRIBUTES-1.2), and `width`, `height` and `center` written as one reference are that
-reference.
+reference. A corner or a center written with a blank coordinate (`(,1)`) has a warning at its attribute
+(DIAGNOSTICS-2.1), as a polygon's vertex has (polygon.vertex-not-a-point): the rectangle isn't drawn.
+
+```yaml case
+name: a center written with a blank coordinate, with a warning at center
+principle: DIAGNOSTICS-2.1
+doenetML: <graph><rectangle name="a" center="(,1)"/><rectangle name="b" center="(1,)" width="4" height="2"/></graph>
+expect:
+    renders:
+        a: { vertices: [[null, 0.5], [null, 0.5], [null, 1.5], [null, 1.5]] }
+        b: { vertices: [[-1, null], [3, null], [3, null], [-1, null]] }
+    diagnostics:
+        - { level: warning, marks: 'center="(,1)"' }
+        - { level: warning, marks: 'center="(1,)"' }
+expectedFailures:
+    js:
+        ref: "#5482, #4408"
+        reason: "no warning at a point written with a blank coordinate, and every vertex is sent with both coordinates null"
+        fails:
+            - "after the load: renders a: vertices"
+            - "after the load: renders b: vertices"
+            - 'after the load: no warning at "center=\"(,1)\""'
+            - 'after the load: no warning at "center=\"(1,)\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "center=\"(,1)\""'
+            - 'after the load: no warning at "center=\"(1,)\""'
+```
 
 ```yaml case
 name: the default rectangle

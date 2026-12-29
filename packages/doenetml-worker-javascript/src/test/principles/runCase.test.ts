@@ -1190,6 +1190,112 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a cobweb's last vertex dragged, and no other", async () => {
+                const dragged = (part: number, claim: unknown) =>
+                    failures(
+                        {
+                            doenetML: `<setup><function name="f">x/2</function></setup>
+<graph><cobwebPolyline name="s" function="$f" numPoints="2" initialPoint="(4,0)"/></graph>`,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "s",
+                                    part,
+                                    to: [7, 7],
+                                    expect: {
+                                        renders: { s: { vertices: claim } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const moved = [
+                    [4, 0],
+                    [7, 7],
+                ];
+                expect(await dragged(2, moved)).eq("");
+                expect(await dragged(2, [[4, 0]])).toMatch(
+                    /^after step 1 \(drag\): renders s: vertices is [^\n]*$/,
+                );
+                expect(await dragged(1, moved)).toMatch(
+                    /^after step 1 \(drag\): Error: a <cobwebPolyline> drawn with 2 vertices has a handle on the last alone, not on vertex 1$/,
+                );
+                expect(await dragged(3, moved)).toMatch(
+                    /has no vertex 3 to drag$/,
+                );
+            });
+
+            it("an equilibrium object clicked, which switches one that is switchable alone, and an equilibrium point and line dragged", async () => {
+                const steps = (
+                    doenetML: string,
+                    taken: Partial<Step>[],
+                    stable: boolean,
+                ) =>
+                    failures(
+                        {
+                            doenetML: `<graph>${doenetML}</graph>`,
+                            expect: {},
+                            steps: taken.map((step) => ({
+                                name: "s",
+                                ...step,
+                                expect: {
+                                    ...(step.expect ?? {}),
+                                    references: [
+                                        { ref: "$s.stable", value: stable },
+                                    ],
+                                },
+                            })) as Step[],
+                        },
+                        core,
+                    );
+                const clicked: Partial<Step>[] = [{ do: "click" }];
+                for (const [tag, content] of [
+                    ["equilibriumPoint", 'coords="(1,2)"'],
+                    ["equilibriumLine", 'through="(0,0) (1,2)"'],
+                    ["equilibriumCurve", 'through="(0,0) (1,2)"'],
+                ]) {
+                    const switchable = `<${tag} name="s" switchable ${content}/>`;
+                    const not = `<${tag} name="s" ${content}/>`;
+                    expect(await steps(switchable, clicked, false)).eq("");
+                    expect(await steps(not, clicked, true)).eq("");
+                    expect(await steps(not, clicked, false)).toMatch(
+                        /^after step 1 \(click\): \$s\.stable is [^\n]*$/,
+                    );
+                }
+                expect(
+                    await steps(
+                        '<equilibriumPoint name="s">(1,2)</equilibriumPoint>',
+                        [
+                            {
+                                do: "drag",
+                                to: [3, 4],
+                                expect: { renders: { s: { coords: [3, 4] } } },
+                            } as Partial<Step>,
+                        ],
+                        true,
+                    ),
+                ).eq("");
+                const to = [
+                    [1, 0],
+                    [2, 2],
+                ];
+                expect(
+                    await steps(
+                        '<equilibriumLine name="s" through="(0,0) (1,2)"/>',
+                        [
+                            {
+                                do: "drag",
+                                to,
+                                expect: { renders: { s: { points: to } } },
+                            } as Partial<Step>,
+                        ],
+                        true,
+                    ),
+                ).eq("");
+            });
+
             it("one vertex of a polygon or a polyline, or one end of a segment, dragged", async () => {
                 const run = (
                     doenetML: string,
@@ -2326,6 +2432,49 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 }
             });
 
+            it("a number typed into a pretzel's box, found by the statement beside it", async () => {
+                const doenetML =
+                    '<pretzel name="p" mode="circuit"><problem><statement><p>P 1</p></statement><answer>A1</answer></problem><problem><statement>P2</statement><answer>A2</answer></problem><problem><statement>same</statement><answer>A3</answer></problem><problem><statement>same</statement><answer>A4</answer></problem></pretzel><textInput name="ti"/><pretzel name="h" hide><problem><statement>P5</statement><answer>A5</answer></problem></pretzel>';
+                const typed = (name: string, beside: string, shows?: string) =>
+                    failures(
+                        {
+                            doenetML,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "typeText",
+                                    name,
+                                    beside,
+                                    value: "7",
+                                    expect:
+                                        shows === undefined ? {} : { shows },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                const box = (value: string) => `«a»[${value}] P2«b»`;
+                expect(await typed("p", "P2", box("7"))).eq("");
+                expect(await typed("p", "P2", box("8"))).toMatch(
+                    /^after step 1 \(typeText\): shows /,
+                );
+                // Whitespace is ignored, as in `shows`; a circuit's first
+                // box takes nothing.
+                expect(await typed("p", "P1", "«a»[1] P1«b»")).eq("");
+                expect(await typed("p", "P3")).toMatch(
+                    /after step 1 \(typeText\): .*draws no box beside a statement that shows "P3"/,
+                );
+                expect(await typed("p", "same")).toMatch(
+                    /draws 2 boxes beside a statement that shows "same"/,
+                );
+                expect(await typed("ti", "P2")).toMatch(
+                    /"ti" is a <textInput>: only a pretzel has boxes beside statements/,
+                );
+                expect(await typed("h", "P5")).toMatch(
+                    /can't type into "h": it isn't drawn/,
+                );
+            });
+
             it("a case's flags reach the core, at the load, a reload and a load step", async () => {
                 /** `x` typed into `mi` after the load (and again after a
                  * reload), with the host's `flags`, claimed to show
@@ -2583,6 +2732,34 @@ describe("a drag step with a path", () => {
     });
 });
 
+describe("a drag step on a cobweb", () => {
+    const drag = (part: number | undefined, to: number[] | number[][]) =>
+        stepActions(
+            "js",
+            { do: "drag", name: "c", to, part, expect: {} },
+            3,
+            "cobwebPolyline",
+        );
+    it("sends one vertex, by its index from 0", () => {
+        expect(drag(2, [4, 5])).toEqual([
+            {
+                componentIdx: 3,
+                actionName: "movePolyline",
+                args: {
+                    pointCoords: { 1: [4, 5] },
+                    sourceDetails: { vertex: 1 },
+                },
+            },
+        ]);
+    });
+    it("refuses a drag of the whole, or to what isn't a point", () => {
+        expect(() => drag(undefined, [[4, 5]])).toThrow(
+            /is dragged by a vertex/,
+        );
+        expect(() => drag(2, [[4, 5]])).toThrow(/is dragged to a point/);
+    });
+});
+
 describe("a navigate step", () => {
     const step = {
         do: "navigate",
@@ -2634,6 +2811,25 @@ describe("a click step's action", () => {
                 ),
             ).toEqual([{ componentIdx: 7, actionName, args }]);
         }
+    });
+
+    it("sends an equilibrium object's switch, then a point's or a line's click", () => {
+        const clicked = (componentType: string) =>
+            stepActions(
+                "js",
+                { do: "click", name: "x", expect: {} },
+                7,
+                componentType,
+            ).map((action) => action.actionName);
+        expect(clicked("equilibriumPoint")).toEqual([
+            "switchPoint",
+            "pointClicked",
+        ]);
+        expect(clicked("equilibriumLine")).toEqual([
+            "switchLine",
+            "lineClicked",
+        ]);
+        expect(clicked("equilibriumCurve")).toEqual(["switchCurve"]);
     });
 
     it("refuses an object it has no click for", () => {
@@ -2821,6 +3017,42 @@ describe("the cells core's save and reload of an edit not entered", () => {
         expect(await edited("[hello]")).eq("");
         expect(await edited("[hello] hello")).toMatch(
             /^after step 1 \(editText\): shows /,
+        );
+    });
+});
+
+describe("the save and reload round trip, on elements a reload numbers anew", () => {
+    const element = (name: string, props: object, children: unknown[]) => ({
+        type: "element",
+        name,
+        attributes: {},
+        children,
+        data: { props },
+    });
+    /** A section titled `text`, its title's element with the id `id`, which
+     * no core sends among the section's children. */
+    const section = (id: number, text: string, title: number | null = id) => ({
+        children: [{ id: 0 }],
+        elements: {
+            0: element("division", { title }, ["x"]),
+            [id]: element("title", {}, [text]),
+        },
+    });
+    const trip = (before: unknown, after: unknown) =>
+        roundTrip(
+            {
+                getFlatDast: async () => after,
+                serializeState: async () => ({}),
+            } as any,
+            before as any,
+            {},
+            "at",
+        );
+    it("compares a title by what it holds, not by its id", async () => {
+        expect(await trip(section(5, "A"), section(7, "A"))).toEqual([]);
+        expect(await trip(section(5, "A"), section(5, "B"))).toHaveLength(1);
+        expect(await trip(section(5, "A"), section(5, "A", null))).toHaveLength(
+            1,
         );
     });
 });
@@ -3080,6 +3312,28 @@ const STYLE_COLOR: Record<number, string> = {
     3: "#a6510c",
 };
 for (const core of ["js", "cells"] as CoreName[]) {
+    describe(`renders an <odeSystem>'s solution (${core})`, () => {
+        it("compares the points its curve is drawn through", async () => {
+            const drawn = async (at: number) =>
+                (
+                    await runCase(
+                        {
+                            doenetML: `<odeSystem name="o" initialConditions="1"><rightHandSide>x</rightHandSide></odeSystem>
+<graph xMin="-1" xMax="3"><function name="f" extend="$o.numericalSolution"/></graph>`,
+                            expect: {
+                                renders: { f: { passesThrough: [[1, at]] } },
+                            },
+                        },
+                        core,
+                    )
+                ).join("\n");
+            expect(await drawn(Math.E)).toBe("");
+            expect(await drawn(3)).toMatch(
+                /^after the load: renders f: passesThrough: /,
+            );
+        });
+    });
+
     describe(`finds a function's curve by its own link (${core})`, () => {
         const drawn = (style: number) => ({
             kind: "curve",

@@ -50,7 +50,9 @@ import {
     RENDERS_FIELDS,
     RENDERS_STYLE_FIELDS,
 } from "./graphics";
+import { isMarkList } from "./fields";
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
+import { orbitalsProblems } from "./orbitalDiagrams";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
@@ -131,7 +133,14 @@ export type Expectation = {
 export type Step = (
     | { do: "typeMath"; name: string; value: string }
     | { do: "editMath"; name: string; value: string }
-    | { do: "typeText"; name: string; value: string }
+    | {
+          do: "typeText";
+          name: string;
+          value: string;
+          /** In a `<pretzel>`, whose boxes have no names: what the statement
+           * beside the box typed into shows. */
+          beside?: string;
+      }
     | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
     /** A reader typing `value` into the cell at `cell` (`B3`) of the
@@ -171,7 +180,8 @@ export type Step = (
            * the point of that number it goes through, dragged to `to`, and
            * a pair, `[2, 1]`, is a control of that point, on the side toward
            * the previous point (1) or the next (2), whose handle is dragged
-           * until its control vector is `to`. */
+           * until its control vector is `to`. For a cobweb, always the
+           * number of its last vertex, the one drawn with a handle. */
           part?: DragPart | number | [number, number];
           /** For a point, the places one drag passes through, in order,
            * before it is let go at `to`: `[[x1, y1], [x2, y2], …]`. */
@@ -447,6 +457,17 @@ export function caseProblems(c: any): string[] {
             problems.push(...typeCellProblems(step, i));
         } else if (step?.cell !== undefined) {
             problems.push(`step ${i + 1}: only a typeCell step has a cell`);
+        }
+        if (step?.beside !== undefined) {
+            if (step.do !== "typeText") {
+                problems.push(
+                    `step ${i + 1}: only a typeText step has a beside`,
+                );
+            } else if (typeof step.beside !== "string" || step.beside === "") {
+                problems.push(
+                    `step ${i + 1} (typeText): beside is not the text of a pretzel's statement (quote a number)`,
+                );
+            }
         }
         if (step?.do === "choose") {
             problems.push(...chooseProblems(step, i));
@@ -949,7 +970,13 @@ function rendersProblems(renders: unknown, where: string): string[] {
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {
-            if (
+            if (field === "orbitals") {
+                problems.push(
+                    ...orbitalsProblems(value).map(
+                        (p) => `${where}: renders ${name}: ${p}`,
+                    ),
+                );
+            } else if (
                 !RENDERS_FIELDS.has(field) &&
                 !TABLE_RENDERS_FIELDS.has(field)
             ) {
@@ -1091,6 +1118,10 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: passesThrough is not a list of points [x, y] (y null where it isn't drawn)`,
+                );
+            } else if (field === "marks" && !isMarkList(value)) {
+                problems.push(
+                    `${where}: renders ${name}: marks is not a list of marks [x, y, mark] (a slope, a vector [u, v], or null for none drawn)`,
                 );
             } else if (
                 field === "handles" &&

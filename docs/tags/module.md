@@ -327,10 +327,21 @@ principle: PLACEMENT-1.3
 name: attributes named constructor and toString are set by a copy, and an extend setting them is an error for each
 doenetML: <module name="m"><moduleAttributes><text name="constructor">c0</text><text name="toString">t0</text></moduleAttributes><p>$constructor $toString</p></module><module copy="$m" constructor="c1" toString="t1"/><module extend="$m" constructor="c1" toString="t1"/>
 expect:
-    shows: "c0 t0 c1 t1 ⟦⟧"
+    shows: "c0 t0 c1 t1 ⟦⟧ ⟦⟧"
     diagnostics:
         - { level: error, marks: <module extend="$m" constructor="c1" toString="t1"/>, quotes: [constructor], code: doenet-e0060 }
         - { level: error, marks: <module extend="$m" constructor="c1" toString="t1"/>, quotes: [toString], code: doenet-e0060 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "one error box for the two errors of a tag that isn't made"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3075"
+        reason: "one error box for the two errors of a tag that isn't made"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

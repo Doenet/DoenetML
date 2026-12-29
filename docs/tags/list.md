@@ -31,8 +31,10 @@ and the box follows the list (LISTS-2.5, LISTS-2.11). A diagnostic names the tag
 `<conditionalContent>` shows the list of the case it shows. `copy` and `copyWithState` copy a typed
 list as they copy a list. A typed list tag written with `extend` is read as `<list extend>`: it takes
 its source's type, not its own (REFERENCES-1.9), with the deprecation warning. Written with `copy`,
-it is `<list type="…" copy>`, a list of its type made from its source's entries (LISTS-2.5). LISTS's Tier 3 keeps two differences until the converter (#2457):
-`numComponents` beside `numItems`, and a `<group>`'s components read as its items.
+it is `<list type="…" copy>`, a list of its type made from its source's entries (LISTS-2.5). A `<group>`
+of one among its items stands for what it holds (LISTS-2.4), and a group of several components, of a
+list, or of text the list would split, is an error at the group (LISTS-2.11). LISTS's Tier 3 has the
+differences that stay until the converter (#2457), such as `numComponents` beside `numItems`.
 
 ```yaml case
 name: a numberList's items are references and values, read by a computed index in a formula
@@ -160,19 +162,17 @@ expect:
 ```
 
 ```yaml case
-name: a typed list tag reads a group's components as its items, and a piece beside an interval as an interval
+name: a typed list tag reads a group of one as what it holds, and a piece beside an interval as an interval
 doenetML: |
     <p><intervalList>(1,2) <interval>[3,4)</interval></intervalList></p>
     <p><intervalList>(1,2) <group>[3,4]</group></intervalList></p>
-    <p><numberList>5 <group>6 7</group> 8</numberList></p>
-    <p><booleanList>true <group>false true</group></booleanList></p>
+    <p><mathList><group><math>x</math></group> 8</mathList></p>
 expect:
-    shows: "(1, 2), [3, 4)\n(1, 2), [3, 4]\n5, 6, 7, 8\ntrue, false, true"
+    shows: "(1, 2), [3, 4)\n(1, 2), [3, 4]\nx, 8"
     diagnostics:
         - { level: warning, marks: "<intervalList>(1,2) <interval>[3,4)</interval></intervalList>", code: doenet-w0267 }
         - { level: warning, marks: "<intervalList>(1,2) <group>[3,4]</group></intervalList>", code: doenet-w0267 }
-        - { level: warning, marks: "<numberList>5 <group>6 7</group> 8</numberList>", code: doenet-w0267 }
-        - { level: warning, marks: "<booleanList>true <group>false true</group></booleanList>", code: doenet-w0267 }
+        - { level: warning, marks: "<mathList><group><math>x</math></group> 8</mathList>", code: doenet-w0267 }
 expectedFailures:
     cells:
         ref: "#4443"
@@ -180,8 +180,38 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-no-default-prop"
-            - 'after the load: unexpected error cells-list-of-lists at "<group>6 7</group>"'
-            - 'after the load: unexpected error cells-list-of-lists at "<group>false true</group>"'
+```
+
+```yaml case
+principle: LISTS-2.11
+name: a group of several, or of text the list would split, in a typed list tag is an error at the group, written there or by reference
+doenetML: |
+    <group name="g"><math>1</math><math>x</math></group>
+    <p><numberList>5 <group>6 7</group> 8</numberList></p>
+    <p><booleanList>true <group>false true</group></booleanList></p>
+    <p><numberList><group><number>1</number><number>2</number></group> 5</numberList></p>
+    <p><mathList>$g y</mathList></p>
+expect:
+    shows: "1 x\n5, ＿, 8 ⟦⟧\ntrue, ＿ ⟦⟧\n＿, 5 ⟦⟧\n＿, y ⟦⟧"
+    diagnostics:
+        - { level: warning, marks: "<numberList>5 <group>6 7</group> 8</numberList>", code: doenet-w0267 }
+        - { level: error, marks: "<group>6 7</group>" }
+        - { level: warning, marks: "<booleanList>true <group>false true</group></booleanList>", code: doenet-w0267 }
+        - { level: error, marks: "<group>false true</group>" }
+        - { level: warning, marks: "<numberList><group><number>1</number><number>2</number></group> 5</numberList>", code: doenet-w0267 }
+        - { level: error, marks: "<group><number>1</number><number>2</number></group>" }
+        - { level: warning, marks: "<mathList>$g y</mathList>", code: doenet-w0267 }
+        - { level: error, marks: $g }
+expectedFailures:
+    js:
+        ref: "#2847"
+        reason: "the group's components, and its pieces of text, are read as items, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<group>6 7</group>"'
+            - 'after the load: no error at "<group>false true</group>"'
+            - 'after the load: no error at "<group><number>1</number><number>2</number></group>"'
+            - 'after the load: no error at "$g"'
 ```
 
 ```yaml case
@@ -363,6 +393,30 @@ expect:
         - { level: warning, marks: <numberList name="c" displayDecimals="4" displayDigits="3" displaySmallAsZero="false">2345.1535268 0.5 0.000000000000000000006</numberList> }
         - { level: warning, marks: <numberList extend="$a"/> }
         - { level: warning, marks: <numberList copy="$c"/> }
+```
+
+```yaml case
+principle: INHERITANCE-1.8
+name: the display settings reach the ends of the intervals written as text in a list of intervals, and an extend and a copy keep them
+doenetML: |
+    <p><list type="interval" name="a" displayDigits="4">(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</list></p>
+    <p><list type="interval" displayDigits="4" padZeros>(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</list></p>
+    <p><list type="interval" displayDecimals="3">(2345.1535268, 3.52343) (0.5, 0.00000000000052523)</list> | <list type="interval" displayDecimals="3" padZeros>(2345.1535268, 3.52343) (0.5, 0.00000000000052523)</list></p>
+    <p><list type="interval" name="c" displayDecimals="4" displayDigits="3" displaySmallAsZero="false" padZeros>(2345.1535268, 3.52343) (0.5, 0.00000000000052523) (0.000000000000000000006, 0)</list></p>
+    <section name="s"><p><list extend="$a"/></p><p><list copy="$c"/></p></section>
+    <section extend="$s"/><section copy="$s"/>
+expect:
+    shows: |-
+        (2345,3.523), (0.5,5.252 10^{-13}), (0,0)
+        (2345,3.523), (0.5000,5.252 10^{-13}), (0.000,0.000)
+        (2345.154,3.523), (0.5,0) | (2345.154,3.523), (0.500,0.000)
+        (2345.1535,3.5234), (0.5000,5.25 10^{-13}), (6.00 10^{-21},0.0000)
+        (2345,3.523), (0.5,5.252 10^{-13}), (0,0)
+        (2345.1535,3.5234), (0.5000,5.25 10^{-13}), (6.00 10^{-21},0.0000)
+        (2345,3.523), (0.5,5.252 10^{-13}), (0,0)
+        (2345.1535,3.5234), (0.5000,5.25 10^{-13}), (6.00 10^{-21},0.0000)
+        (2345,3.523), (0.5,5.252 10^{-13}), (0,0)
+        (2345.1535,3.5234), (0.5000,5.25 10^{-13}), (6.00 10^{-21},0.0000)
 ```
 
 ```yaml case

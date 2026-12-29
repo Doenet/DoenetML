@@ -775,7 +775,7 @@ LISTS-1.3.
 
 **Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
 
-**Status.** Known violations: #4314 (the JavaScript core: once one drag of a sorted point passes its
+**Status.** Known violations: #4314 (both cores: once one drag of a sorted point passes its
 neighbor, the rest of the drag moves the neighbor), #3178 (the JavaScript core: no warning at an
 input bound to a collected entry that is fixed), #5313 (both cores: a change to the tail of an entry
 that is a vector written with its head moves the vector whole, or does nothing), #4856, #4920 and
@@ -1040,6 +1040,11 @@ expectedFailures:
   js:
     ref: "#4314"
     reason: "once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
+    fails:
+      - "after step 1 (drag): shows"
+  cells:
+    ref: "#4314"
+    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
 ```
@@ -2006,6 +2011,12 @@ expect:
         - { level: error, marks: <math extend="$P7.xs"/>, quotes: [$P7.xs, <math>] }
         - { level: error, marks: <math extend="$P8.xs"/>, quotes: [$P8.xs, <math>] }
         - { level: error, marks: <math extend="$P9.xs"/>, quotes: [$P9.xs, <math>] }
+        - { level: warning, marks: 'xs="5"' }
+        - { level: warning, marks: 'xs="1 2 3"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
+        - { level: warning, marks: 'xs="1 2"' }
 steps:
     - do: reload
       expect:
@@ -2013,8 +2024,8 @@ steps:
           diagnostics: *d8
 expectedFailures:
     js:
-        ref: "#4522, #4734"
-        reason: "a math made from a property of one value is that value, and one whose count the point coords decide at run time is no error"
+        ref: "#4522, #4734, #4071"
+        reason: "a math made from a property of one value is that value, and one whose count the point coords decide at run time is no error; no warning at an xs that coords overrides"
         fails:
             - 'after the load: q shows'
             - 'after the load: no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
@@ -2026,6 +2037,16 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
+            - 'no warning at "xs=\"5\""'
+            - 'no warning at "xs=\"1 2 3\""'
+            - 'no warning at "xs=\"1 2\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning at an xs that coords overrides"
+        fails:
+            - 'no warning at "xs=\"5\""'
+            - 'no warning at "xs=\"1 2 3\""'
+            - 'no warning at "xs=\"1 2\""'
 ```
 
 ```yaml case
@@ -13802,9 +13823,7 @@ steps:
   a `<group asList>` sorted, shuffled or indexed as a list to a `<list>`. Until then each acts as a
   `<list>` of its type, with these differences: it keeps `numComponents` (and `numPoints`,
   `numVectors`, `numValues`, `numIntervals`) beside `numItems`, names that go with the tags
-  (LISTS-2.3); it reads a `<group>`'s components as
-  its items, where a `<list>` takes a group of several as one item (PLACEMENT's Tier 3); a
-  `<tupleList>` checks that each piece is in brackets. A typed list's own entry brackets
+  (LISTS-2.3); a `<tupleList>` checks that each piece is in brackets. A typed list's own entry brackets
   (`excludeCombinations`, a tuple or interval list) take only `( [ {`. Their tests that pin these
   (`listcomponentvaluelists.test.ts`, `listcomponentpointlists.test.ts`) keep their values once
   rewritten with `<list>`.

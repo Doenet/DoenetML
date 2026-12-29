@@ -455,8 +455,9 @@ angle the lines make. Which way a line written as an equation goes isn't stated 
 check only lines written through points. Lines that never meet make no angle, and neither does a line
 with no value, such as one through one point twice: the angle is blank and isn't drawn (VALUES-1.2),
 until they do. Lines that never meet are a warning at `betweenLines` when nothing can turn them, and an
-info there when a reader could, as for points that coincide (angle.degenerate, DIAGNOSTICS-2.9). What two
-lines that are the same line give isn't stated.
+info there when a reader could, as for points that coincide (angle.degenerate, DIAGNOSTICS-2.9). Two
+lines that are the same line don't meet at one point, so they are the same: a blank, with the same
+diagnostic.
 
 ```yaml case
 name: the angle where two lines meet follows them
@@ -545,6 +546,48 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'no info at "betweenLines=\"$l1 $l2\""'
+```
+
+```yaml case
+name: two lines that are the same line, whichever way each goes, have no angle, and have one once a reader turns one
+doenetML: |
+    <graph>
+      <point name="A">(3,3)</point><line name="l" through="(0,0) (1,1)"/><line name="m" through="(2,2) (3,3)"/><line name="n" through="(3,3) (2,2)"/><line name="o" through="(0,0) $A"/>
+      <angle name="a" betweenLines="$l $m"/><angle name="b" betweenLines="$l $n"/><angle name="c" betweenLines="$l $o"/>
+    </graph>
+    <p name="p">$a.degrees, $b.degrees, $c.degrees</p>
+expect:
+    showsOf: [{ name: p, shows: "＿, ＿, ＿" }]
+    renders: { a: { arc: null }, b: { arc: null }, c: { arc: null } }
+    diagnostics:
+        - { level: warning, marks: 'betweenLines="$l $m"' }
+        - { level: warning, marks: 'betweenLines="$l $n"' }
+        - { level: info, marks: 'betweenLines="$l $o"' }
+steps:
+    - do: drag
+      name: A
+      to: [0, 3]
+      expect: { showsOf: [{ name: p, shows: "＿, ＿, 45" }], renders: { c: { arc: [45, 90] } } }
+expectedFailures:
+    js:
+        ref: "#5484, #5472"
+        reason: "the angle is 0 or 180, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders a: arc"
+            - "after the load: renders b: arc"
+            - "after the load: renders c: arc"
+            - 'no warning at "betweenLines=\"$l $m\""'
+            - 'no warning at "betweenLines=\"$l $n\""'
+            - 'no info at "betweenLines=\"$l $o\""'
+            - "after step 1 (drag): p shows"
+    cells:
+        ref: "#5472"
+        reason: "no diagnostic"
+        fails:
+            - 'no warning at "betweenLines=\"$l $m\""'
+            - 'no warning at "betweenLines=\"$l $n\""'
+            - 'no info at "betweenLines=\"$l $o\""'
 ```
 
 ```yaml case
@@ -693,6 +736,50 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an angle extending a submitted angle takes its measure, turned from its own points or line, unless it writes a measure, through a reload
+principle: REFERENCES-1.5
+doenetML: |
+    <mathInput name="mi"/><setup><angle name="A" radians="$mi"/></setup>
+    <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
+    <graph>
+      <line name="l" through="(0,0) (1,1)"/>
+      <angle name="a" extend="$ans.submittedResponse"/>
+      <angle name="p" extend="$ans.submittedResponse" through="(1,1) (0,0)"/>
+      <angle name="d" extend="$ans.submittedResponse" degrees="30"/>
+      <angle name="b" extend="$ans.submittedResponse" betweenLines="$l"/>
+    </graph>
+expect:
+    diagnostics: [{ level: info, marks: 'radians="$mi"' }]
+steps:
+    - { do: typeMath, name: mi, value: \pi/3, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, d: { arc: [0, 30] }, b: { arc: [45, 105] } }
+          references: [{ ref: $a.radians, value: pi/3 }]
+    - do: reload
+      expect:
+          renders: { a: { arc: [0, 60] }, p: { arc: [45, 105] }, d: { arc: [0, 30] }, b: { arc: [45, 105] } }
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          renders: { a: { arc: null }, p: { arc: null }, d: { arc: [0, 30] }, b: { arc: null } }
+          references: [{ ref: $p.radians, value: x }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radians=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "radians=\"$mi\""'
+```
+
+```yaml case
 name: a measure along one line, at its point nearest the origin, as the line changes
 doenetML: |
     <graph>
@@ -718,8 +805,33 @@ ignored, with a warning at the attribute (DIAGNOSTICS-2.1), as a triangle's four
 (triangle.overspecified). Of what gives the measure, an angle uses `radians`, then `degrees`; a measure
 written comes before what the points or the lines give, and places the second side: its first side is
 the one they give (angle.partly-placed). `betweenLines` comes before `through`. What isn't used is
-ignored, with a warning at it (DIAGNOSTICS-2.8). Whether an attribute or the content comes first when
-both give a measure isn't stated.
+ignored, with a warning at it (DIAGNOSTICS-2.8). A measure in `radians` or `degrees` comes before one that
+is the angle's content, which is ignored, with a warning at the angle, as a point's content is
+(point.attribute-order).
+
+```yaml case
+name: a measure in radians or degrees is used before the content, with a warning at the angle
+doenetML: <p name="p"><angle name="a" radians="2">1</angle> <angle name="b" degrees="90">1</angle></p>
+expect:
+    showsOf: [{ name: p, shows: "2 \\frac{\\pi}{2}" }]
+    diagnostics:
+        - { level: warning, marks: '<angle name="a" radians="2">1</angle>' }
+        - { level: warning, marks: '<angle name="b" degrees="90">1</angle>' }
+expectedFailures:
+    js:
+        ref: "#5483"
+        reason: "the content is used, with no diagnostic"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "<angle name=\"a\" radians=\"2\">1</angle>"'
+            - 'after the load: no warning at "<angle name=\"b\" degrees=\"90\">1</angle>"'
+    cells:
+        ref: "#5483"
+        reason: "no warning at the content that is ignored"
+        fails:
+            - 'after the load: no warning at "<angle name=\"a\" radians=\"2\">1</angle>"'
+            - 'after the load: no warning at "<angle name=\"b\" degrees=\"90\">1</angle>"'
+```
 
 ```yaml case
 name: a fourth point is ignored, with a warning
@@ -827,8 +939,24 @@ and one written as a symbol, or with a coordinate that isn't a number (`(a,2)`),
 Either way, a measure worked out from it is a blank, and the angle isn't drawn. A measure written is
 kept, and the angle still isn't drawn, as it has no first side. An angle is drawn in a plane: a point
 written with a third coordinate is taken without it, with a warning at `through`, as a rectangle's
-corner is (rectangle.dimensions). Whether a point written with a blank coordinate (`(,5)`) has a
-diagnostic is open (#5437).
+corner is (rectangle.dimensions). One written with a blank coordinate (`(,5)`) has a warning at `through`
+(DIAGNOSTICS-2.1), as in every shape (line.point-not-a-point).
+
+```yaml case
+name: a point written with a blank coordinate gives no measure, with a warning at through
+principle: DIAGNOSTICS-2.1
+doenetML: <graph><angle name="a" through="(0,1) (0,0) (,5)"/></graph><p name="p">$a.degrees</p>
+expect:
+    showsOf: [{ name: p, shows: ＿ }]
+    renders: { a: { arc: null } }
+    diagnostics: [{ level: warning, marks: 'through="(0,1) (0,0) (,5)"' }]
+expectedFailures:
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "through=\"(0,1) (0,0) (,5)\""'
+```
 
 ```yaml case
 name: a point written as a number or an array is an error at through, and the angle is blank

@@ -558,7 +558,7 @@ doenetML: |
     <p><selectRandomNumbers type="binomial" numTrials="$m" probability="0.5" numToSelect="2"/></p>
     <p><selectRandomNumbers type="logNormal" logMean="$m" logStandardDeviation="$sd" numToSelect="2"/></p>
 expect:
-    shows: "[10] [0.5] ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧"
+    shows: "[10] [0.5] ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧⟦e0070⟧⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧ ⟦e0070⟧⟦e0070⟧"
     diagnostics:
         - { level: error, marks: mean="$m", code: doenet-e0070 }
         - { level: error, marks: standardDeviation="$sd", code: doenet-e0070 }
@@ -573,11 +573,17 @@ expect:
 expectedFailures:
     js:
         ref: "#3919"
-        reason: "only the first parameter that reads an input is an error"
+        reason: "only the first parameter that reads an input is an error, with the one box"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "standardDeviations=\"0 $m\""'
             - 'after the load: no error at "weights=\"1 $m\""'
             - 'after the load: no error at "logStandardDeviation=\"$sd\""'
+    cells:
+        ref: "#3075"
+        reason: "one error box for the errors of a selection that isn't made, however many they are"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -617,7 +623,7 @@ doenetML: |
     <p>a<selectFromSequence withReplacement length="$m" numToSelect="$n"/>b</p>
     <p>c<selectPrimeNumbers to="$m" numToSelect="$n"/>d</p>
 expect:
-    shows: "[2] [3] a⟦e0070⟧b c⟦e0070⟧d"
+    shows: "[2] [3] a⟦e0070⟧⟦e0070⟧b c⟦e0070⟧⟦e0070⟧d"
     diagnostics:
         - { level: error, marks: length="$m", code: doenet-e0070 }
         - { level: error, marks: numToSelect="$n", code: doenet-e0070 }
@@ -626,9 +632,15 @@ expect:
 expectedFailures:
     js:
         ref: "#3919"
-        reason: "an error at length and at to, none at numToSelect"
+        reason: "an error at length and at to, none at numToSelect, so one box for each selection"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "numToSelect=\"$n\""'
+    cells:
+        ref: "#3075"
+        reason: "one error box for the two errors of a selection that isn't made"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4007,7 +4019,8 @@ branch holds a text.
 JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the
 JavaScript core takes a group of several and a group made from an iteration holding a repeat as one
 type), #3949 and #5180 (the JavaScript core and the cells core: no info at load at a name in a case
-that may not be shown).
+that may not be shown), #5514 (the cells core: an index after a choice, a branch of which holds
+nothing).
 
 **Cases.**
 
@@ -7844,6 +7857,82 @@ expect:
         - { level: error, marks: $cc.z, code: doenet-e0094 }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "⟦⟧|1, 3|⟦⟧" }], diagnostics: *d } }
+```
+
+```yaml case
+name: a name inside a group of several made by extend in an option is reached by both names, with a property after it too
+principle: [NAMES-1.4, DIAGNOSTICS-2.3]
+variants: [1, 2]
+doenetML: |
+    <setup><group name="g"><math name="P">1</math><math>2</math></group><group name="k"><point name="P">(1,2)</point><point>(3,4)</point></group></setup>
+    <setup><select name="s"><option><group name="h" extend="$g"/></option><option><group name="h"><math name="P">1</math><math>4</math></group></option></select><select name="t"><option><group name="h" extend="$k"/></option><option><group name="h"><point name="P">(1,6)</point></group></option></select></setup>
+    <p name="p">$s.h.P $t.h.P.x</p>
+expect: { showsOf: [{ name: p, shows: 1 1 }] }
+```
+
+```yaml case
+name: an index after a choice, a branch of which holds nothing, is a blank while that one is shown, with an info
+principle: [DIAGNOSTICS-2.2, VALUES-1.7]
+doenetML: <booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><group/></else></conditionalContent></setup><p name="p">[$cc[1]]</p>
+expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: info, marks: "$cc[1]" }] }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[1]" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "the info goes once the index names an entry"
+        fails:
+            - 'no info at "$cc[1]"'
+    cells:
+        ref: "#5514"
+        reason: "an error, which counts the empty branch as holding several"
+        fails:
+            - 'after the load: p shows'
+            - 'no info at "$cc[1]"'
+            - 'unexpected error doenet-e0095 at "$cc[1]"'
+            - 'after step 1 (setBoolean): p shows'
+```
+
+```yaml case
+name: an index after a select, an option of which holds nothing, has the same info in every variant, through a nested select too, and is an error where every option holds nothing
+principle: [DIAGNOSTICS-1.1, DIAGNOSTICS-2.2, DIAGNOSTICS-2.7]
+doenetML: &one <select name="s"><option><group/></option><option><math>(1,2)</math></option></select><p name="p">[$s[1]]</p>
+expect: { diagnostics: &info [{ level: info, marks: "$s[1]" }] }
+steps:
+    - { do: load, variant: 2, expect: { diagnostics: *info } }
+    - { do: load, doenetML: &two '<select name="s"><option><select><option/><option><math>(1,2)</math></option></select></option><option><math>(1,2)</math></option></select><p name="p">[$s[1]]</p>', expect: { diagnostics: *info } }
+    - { do: load, variant: 2, doenetML: *two, expect: { diagnostics: *info } }
+    - { do: load, variant: 3, doenetML: *two, expect: { diagnostics: *info } }
+    - { do: load, doenetML: &three '<select name="s"><option><group/></option><option><select><option/><option><group/></option></select></option></select><p name="p">[$s[1]]</p>', expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: &err [{ level: error, marks: "$s[1]" }] } }
+    - { do: load, variant: 2, doenetML: *three, expect: { showsOf: [{ name: p, shows: "[⟦⟧]" }], diagnostics: *err } }
+expectedFailures:
+    js:
+        ref: "#3949, #2674"
+        reason: "the info only in a variant that picks the empty option, and a warning where every option is empty"
+        fails:
+            - 'after the load: no info at "$s[1]"'
+            - 'after step 2 (load): no info at "$s[1]"'
+            - 'after step 3 (load): no info at "$s[1]"'
+            - 'after step 5 (load): p shows'
+            - 'after step 5 (load): no error at "$s[1]"'
+            - 'after step 5 (load): unexpected warning doenet-w0188 at "$s[1]"'
+            - 'after step 6 (load): p shows'
+            - 'after step 6 (load): no error at "$s[1]"'
+            - 'after step 6 (load): unexpected warning doenet-w0188 at "$s[1]"'
+    cells:
+        ref: "#5514"
+        reason: "an error, which counts the empty option as holding several"
+        fails:
+            - 'after the load: no info at "$s[1]"'
+            - 'after the load: unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 1 (load): no info at "$s[1]"'
+            - 'after step 1 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 2 (load): no info at "$s[1]"'
+            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 3 (load): no info at "$s[1]"'
+            - 'after step 3 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 4 (load): no info at "$s[1]"'
+            - 'after step 4 (load): unexpected error doenet-e0095 at "$s[1]"'
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show

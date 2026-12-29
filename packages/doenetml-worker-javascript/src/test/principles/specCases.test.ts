@@ -318,6 +318,25 @@ describe("Spec-file cases", () => {
         ).eqls(["step 1: only a choose step has a text or an index"]);
     });
 
+    it("only a typeText step has a beside, a statement's text", () => {
+        const problems = (step: Record<string, unknown>) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ name: "p", value: "1", ...step, expect: {} }],
+            });
+        expect(problems({ do: "typeText", beside: "What is 1+1?" })).eqls([]);
+        for (const beside of ["", 2, ["a"]]) {
+            expect(problems({ do: "typeText", beside })).eqls([
+                "step 1 (typeText): beside is not the text of a pretzel's statement (quote a number)",
+            ]);
+        }
+        expect(problems({ do: "editText", beside: "a" })).eqls([
+            "step 1: only a typeText step has a beside",
+        ]);
+    });
+
     it("a typeCell gives a cell's address and a text, and only it has a cell", () => {
         const problems = (step: any) =>
             caseProblems({
@@ -996,6 +1015,22 @@ describe("Spec-file cases", () => {
             "expect: renders f: extent is not two numbers (null for an end at the graph's edge), or null (drawn over no x range within the graph)",
             "expect: renders f: passesThrough is not a list of points [x, y] (y null where it isn't drawn)",
         ]);
+        expect(
+            problems({
+                f: {
+                    marks: [
+                        [0, 1, 2],
+                        [0, 1, [2, 3]],
+                        [0, 1, null],
+                    ],
+                },
+            }),
+        ).eqls([]);
+        for (const marks of [3, [[0, 1]], [[0, null, 1]], [[0, 1, [2]]]]) {
+            expect(problems({ f: { marks } })).eqls([
+                "expect: renders f: marks is not a list of marks [x, y, mark] (a slope, a vector [u, v], or null for none drawn)",
+            ]);
+        }
         expect(
             problems({ a: { arc: [270, 0], square: true, vertex: [0, null] } }),
         ).eqls([]);

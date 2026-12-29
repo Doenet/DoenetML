@@ -16,11 +16,12 @@
  *
  * A point, a vector, a line, a line segment, a ray, a circle, a polygon
  * (with a triangle, a rectangle and a regular polygon, each its own kind),
- * a polyline, an angle, a curve (a function's) and a legend have
+ * a polyline, a cobweb, an angle, a curve (a function's) and a legend have
  * descriptions so far, and so has a graph itself (`describeGraph`, with its `description`, which `runCase` reads
  * with `./descriptions.ts`, and its `shortDescription` and `decorative`),
  * drawn outside a graph; a graph drawn in a graph
- * is described by its kind. Every other element drawn in a graph is
+ * is described by its kind. A slope field, a vector field and a pegboard are
+ * described by `./fields.ts`. Every other element drawn in a graph is
  * described by its kind alone (`kindOf`).
  */
 import me from "math-expressions";
@@ -35,6 +36,13 @@ import {
 import { describeShortDescription } from "./descriptions";
 import { showsMatch } from "./shows";
 import { createFunctionFromDefinition } from "@doenet/utils";
+import {
+    FIELD_FIELDS,
+    describeField,
+    marksDifferences,
+    type FieldDescription,
+    type LatticeDescription,
+} from "./fields";
 import type {
     HeadlessFlatDast,
     HeadlessFlatDastContent,
@@ -228,6 +236,26 @@ export type PolylineDescription = LineLikeCommon & {
     verticesMovable: boolean[];
 };
 
+/** A `<cobwebPolyline>`'s: the path through its vertices, with the curve of
+ * its function and the diagonal, which every cobweb draws. */
+export type CobwebDescription = {
+    kind: "cobwebPolyline";
+    vertices: (number | null)[][];
+    label: string;
+    labelHasLatex: boolean;
+    /** Whether a reader can drag its last vertex, the one drawn with a
+     * handle; `false` with no vertex. */
+    lastVertexMovable: boolean;
+    /** What its last vertex is labeled with, `(x_{0}, x_{1})`; `""` when
+     * its handle, which the label is on, isn't drawn. */
+    lastVertexLabel: string;
+    /** The heights its function's curve is drawn at. */
+    passesThrough: CurveHeights;
+    /** The path's stroke: its color, width and line style, all that its
+     * renderer (`cobwebPolyline.tsx`) reads of its style. */
+    style: Pick<LineLikeStyle, "lineColor" | "lineWidth" | "lineStyle">;
+};
+
 /** Where a curve is drawn: the `y` it passes through at `x`, `null` where
  * it isn't drawn; `undefined` where what a core sends can't tell. */
 export type CurveHeights = (x: number) => number | null | undefined;
@@ -378,10 +406,13 @@ export type GraphicalDescription =
     | CircleDescription
     | PolygonDescription
     | PolylineDescription
+    | CobwebDescription
     | AngleDescription
     | CurveDescription
     | GraphDescription
     | LegendDescription
+    | LatticeDescription
+    | FieldDescription
     | AnchoredDescription
     | KindOnly;
 
@@ -479,6 +510,23 @@ export const POLYLINE_FIELDS = new Set([
     ...LINE_LIKE_FIELDS,
     "vertices",
     "verticesMovable",
+]);
+/** The fields a `renders` check may name for a cobweb. */
+export const COBWEB_FIELDS = new Set([
+    "kind",
+    "vertices",
+    "label",
+    "labelHasLatex",
+    "lastVertexMovable",
+    "lastVertexLabel",
+    "passesThrough",
+    "style",
+]);
+/** The fields a check may name in a cobweb's `style`. */
+export const COBWEB_STYLE_FIELDS = new Set([
+    "lineColor",
+    "lineWidth",
+    "lineStyle",
 ]);
 /** The fields a `renders` check may name for an angle, and in its `style`. */
 export const ANGLE_FIELDS = new Set([
@@ -602,10 +650,12 @@ export const RENDERS_FIELDS = new Set([
     ...CIRCLE_FIELDS,
     ...POLYGON_FIELDS,
     ...POLYLINE_FIELDS,
+    ...COBWEB_FIELDS,
     ...ANGLE_FIELDS,
     ...CURVE_FIELDS,
     ...GRAPH_FIELDS,
     ...LEGEND_FIELDS,
+    ...FIELD_FIELDS,
 ]);
 export const RENDERS_STYLE_FIELDS = new Set([
     ...POINT_STYLE_FIELDS,
@@ -761,11 +811,13 @@ export function describeVector(props: Record<string, any>): VectorDescription {
 /** A line-like object's style as its renderer draws it: its stroke, as
  * `styleToDash` draws it (dashed, dotted, or else solid), its fill only
  * when `filled` holds, and its label's text color when it has a label.
+ * `dashed` draws it dashed whatever its style, as the line's and the curve's
+ * renderers draw an unstable equilibrium's (`styleToDash`).
  * `{}` from a core that sends no `selectedStyle`. */
 function lineLikeStyle(
     props: Record<string, any>,
     label: string,
-    { filled = false }: { filled?: boolean },
+    { filled = false, dashed = false }: { filled?: boolean; dashed?: boolean },
 ): LineLikeStyle {
     const selected = props.selectedStyle as Record<string, any> | undefined;
     const style: LineLikeStyle = {};
@@ -773,12 +825,13 @@ function lineLikeStyle(
     style.lineColor = selected.lineColor;
     style.lineColorDarkMode = selected.lineColorDarkMode;
     style.lineWidth = selected.lineWidth;
-    style.lineStyle =
-        selected.lineStyle === "dashed" || selected.lineStyle === "dotted"
-            ? selected.lineStyle
-            : selected.lineStyle === undefined
-              ? undefined
-              : "solid";
+    style.lineStyle = dashed
+        ? "dashed"
+        : selected.lineStyle === "dashed" || selected.lineStyle === "dotted"
+          ? selected.lineStyle
+          : selected.lineStyle === undefined
+            ? undefined
+            : "solid";
     style.lineOpacity = selected.lineOpacity;
     if (filled) {
         style.fillColor = selected.fillColor;
@@ -852,7 +905,7 @@ export function describeLine(props: Record<string, any>): LineDescription {
         labelHasLatex,
         labelPosition: String(props.labelPosition ?? "center").toLowerCase(),
         movable: movableWhole(props),
-        style: lineLikeStyle(props, label, {}),
+        style: lineLikeStyle(props, label, { dashed: props.dashed === true }),
     };
 }
 
@@ -1088,13 +1141,14 @@ function drawnNowhere(
 /** The kinds of function that the JavaScript core sends the definition of
  * for a function's curve: one with a formula, one whose formula evaluates a
  * function with a domain, one interpolated through points, a
- * `<piecewiseFunction>`, and one made from another (a `<clampFunction>`, a
+ * `<piecewiseFunction>`, an `<odeSystem>`'s numerical solution, and one made from another (a `<clampFunction>`, a
  * `<wrapFunctionPeriodic>`, the `<derivative>` of one with no formula). */
 const FUNCTION_DEFINITIONS = new Set([
     "formula",
     "reevaluatedFormula",
     "interpolated",
     "piecewise",
+    "ODESolution",
     "functionOperator",
 ]);
 
@@ -1320,11 +1374,72 @@ export function describeCurve(
         labelPosition: String(
             props.labelPosition ?? "upperright",
         ).toLowerCase(),
-        style: lineLikeStyle(props, label, {}),
+        style: lineLikeStyle(props, label, { dashed: props.dashed === true }),
         extent,
         passesThrough,
         handles: controlHandles(props),
     };
+}
+
+/** The label a cobweb's renderer gives its vertex `i`, from 0, in its
+ * variable: `(x_0,0)`, `(x_{0}, x_{1})`, `(x_{1}, x_{1})`. */
+function cobwebVertexLabel(i: number, variable: string): string {
+    if (i === 0) return `(${variable}_0,0)`;
+    const before = Math.floor(i / 2);
+    const after = Math.ceil(i / 2);
+    return `(${variable}_{${before}}, ${variable}_{${after}})`;
+}
+
+/** What a `<cobwebPolyline>`'s element draws (`cobwebPolyline.tsx`): the path
+ * through its vertices, the curve of its function, the diagonal, and a
+ * handle on its last vertex, labeled with the iterates it stands for, while
+ * the cobweb can be dragged. The JavaScript core sends its function's
+ * definition (`fDefinition`) and its variable, from which its renderer
+ * writes the labels; the cells core points along the function's curve
+ * (`numericalCurve`) and the labels (`vertexLabels`). */
+export function describeCobweb(props: Record<string, any>): CobwebDescription {
+    const { label, labelHasLatex } = labelOf(props);
+    const vertices = pointList(props.numericalVertices);
+    const last = vertices.length - 1;
+    const lastVertexMovable =
+        last >= 0 && props.draggable !== false && !held(props);
+    const labels: unknown[] = Array.isArray(props.vertexLabels)
+        ? props.vertexLabels
+        : [];
+    const { lineColor, lineWidth, lineStyle } = lineLikeStyle(props, label, {});
+    return {
+        kind: "cobwebPolyline",
+        vertices,
+        label,
+        labelHasLatex,
+        lastVertexMovable,
+        lastVertexLabel:
+            last < 0 || props.draggable === false
+                ? ""
+                : String(
+                      labels[last] ??
+                          cobwebVertexLabel(last, mathText(props.variable)),
+                  ),
+        passesThrough: Array.isArray(props.numericalCurve)
+            ? heightsFromSamples(pointList(props.numericalCurve))
+            : heightsFromDefinition({
+                  curveType: "function",
+                  fDefinitions: props.fDefinition ? [props.fDefinition] : [],
+              }),
+        style: { lineColor, lineWidth, lineStyle },
+    };
+}
+
+/** A math as a core sends it, as the text its renderer writes
+ * (`toString`): `{ math_object: "x" }`, or its tree (`x_1` for
+ * `["_", "x", 1]`, `θ` for `theta`). */
+function mathText(sent: unknown): string {
+    if (typeof sent === "object" && sent !== null && "math_object" in sent) {
+        return String((sent as any).math_object);
+    }
+    return sent === undefined || sent === null
+        ? ""
+        : me.fromAst(sent as any).toString();
 }
 
 /** A boolean as sent, `undefined` when a core doesn't send one. */
@@ -1473,10 +1588,16 @@ export function describeLegend(props: Record<string, any>): LegendDescription {
 /** Elements a core names after what they are written as but draws as
  * another kind, by their kind: the JavaScript core's `<endpoint>` and
  * `<equilibriumPoint>`, drawn by the point's renderer, which the cells core
- * sends as points. */
+ * sends as points, and its `<bestFitLine>`, drawn by the line's renderer,
+ * which the cells core sends as a line; and an `<equilibriumLine>` and an
+ * `<equilibriumCurve>`, which both cores name for their tags and which the
+ * line's and the curve's renderers draw. */
 const KIND_OF_ELEMENT: Record<string, string> = {
     endpoint: "point",
     equilibriumPoint: "point",
+    bestFitLine: "line",
+    equilibriumLine: "line",
+    equilibriumCurve: "curve",
 };
 
 /** The kind of what `element` draws, the same on every core: its element's
@@ -1520,11 +1641,14 @@ export function describe(
     if (kind === "circle") return describeCircle(propsOf(element));
     if (POLYGON_KINDS.has(kind)) return describePolygon(kind, propsOf(element));
     if (kind === "polyline") return describePolyline(propsOf(element));
+    if (kind === "cobwebPolyline") return describeCobweb(propsOf(element));
     if (kind === "angle") return describeAngle(propsOf(element));
     if (kind === "legend") return describeLegend(propsOf(element));
     if (kind === "curve") {
         return describeCurve(propsOf(element), graph ? propsOf(graph) : {});
     }
+    const field = describeField(element);
+    if (field) return field;
     const anchored = describeAnchored(kind, propsOf(element), textOf);
     if (anchored) return anchored;
     return { kind };
@@ -1692,6 +1816,7 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     lineSegment: { style: LINE_LIKE_STYLE_FIELDS },
     ray: { style: LINE_LIKE_STYLE_FIELDS },
     polyline: { style: LINE_LIKE_STYLE_FIELDS },
+    cobwebPolyline: { style: COBWEB_STYLE_FIELDS },
     curve: { style: LINE_LIKE_STYLE_FIELDS },
     circle: { style: FILLED_STYLE_FIELDS },
     polygon: { style: FILLED_STYLE_FIELDS },
@@ -1701,6 +1826,9 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     angle: { style: ANGLE_STYLE_FIELDS },
     graph: { style: new Set() },
     legend: { style: new Set() },
+    pegboard: { style: new Set() },
+    slopeField: { style: new Set() },
+    vectorField: { style: new Set() },
 };
 
 /** How a check-work button differs from `want`: `null` for none drawn, or
@@ -1999,12 +2127,21 @@ export function rendersDifferences(
             );
             continue;
         }
-        if (field === "passesThrough" && got.kind === "curve") {
+        if (
+            field === "passesThrough" &&
+            (got.kind === "curve" || got.kind === "cobwebPolyline")
+        ) {
             differences.push(
                 ...passesThroughDifferences(
                     value,
-                    (got as CurveDescription).passesThrough,
+                    (got as CurveDescription | CobwebDescription).passesThrough,
                 ),
+            );
+            continue;
+        }
+        if (field === "marks" && typeof gotFields.marks === "function") {
+            differences.push(
+                ...marksDifferences(value, (got as FieldDescription).marks),
             );
             continue;
         }
