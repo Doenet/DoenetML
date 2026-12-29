@@ -900,9 +900,11 @@ Silent wrong values:
 - inheritance.md "an action on the styleNumber a circle takes from its
   graph changes the circle alone…" (#4819): the write goes to the graph.
 - lists.md "one drag of a sorted point past its neighbor keeps moving the
-  point it started on" (#4314): JS's behavior, where the neighbor moves.
+  point it started on" (#4314): JS's behavior, where the neighbor moves. Blocked: a
+  move carries no drag start or end, so the core can't tell one drag from
+  several (asked of the maintainer).
 - diagnostics.md "an array among a shape's points…" (#3327, #4868): read
-  as a point with no warning.
+  as a point with no warning. Fixed in e3ef1b4d.
 - inheritance.md "a copy of a property, and the entries of a property, have
   no label" (#2984).
 
