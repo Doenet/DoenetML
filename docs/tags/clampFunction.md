@@ -51,15 +51,50 @@ doenetML: |
 expect:
     shows: "[graph: curve, curve, curve] 0 0.125 1|-3 1.73 5"
     renders:
-        c: { kind: curve, label: clamp 1 }
+        c: { kind: curve, label: clamp 1, passesThrough: [[-2, 0], [2, 1]] }
+        c2: { passesThrough: [[-2, -3], [3, 5]] }
+```
+
+## Bounds that can't work
+
+### clampFunction.impossible: a lowerValue above upperValue can't work
+
+**Statement.** When the DoenetML shows `lowerValue` above `upperValue`, a default included, it is an
+error at load, at the clampFunction, with an error box in its place, as for a clampNumber
+(clampNumber.impossible). Equal bounds can work: every value is that bound.
+
+```yaml case
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-1.2]
+name: a lowerValue above upperValue, written or by default, is an error, with an error box in its place
+doenetML: |
+    <setup><function name="f">x^3</function><clampFunction name="c" lowerValue="3" upperValue="3">$f</clampFunction></setup>
+    <p>a|<clampFunction lowerValue="5" upperValue="1">$f</clampFunction>|<clampFunction lowerValue="10">$f</clampFunction>|$$c(1) $$c(5)</p>
+expect:
+    shows: "a|⟦⟧|⟦⟧|3 3"
+    diagnostics:
+        - { level: error, marks: '<clampFunction lowerValue="5" upperValue="1">$f</clampFunction>' }
+        - { level: error, marks: '<clampFunction lowerValue="10">$f</clampFunction>' }
+expectedFailures:
+    js:
+        ref: "#5195"
+        reason: "no error; a blank is shown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<clampFunction lowerValue=\"5\" upperValue=\"1\">$f</clampFunction>"'
+            - 'after the load: no error at "<clampFunction lowerValue=\"10\">$f</clampFunction>"'
+    cells:
+        ref: "#5195"
+        reason: "no error; a blank is shown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<clampFunction lowerValue=\"5\" upperValue=\"1\">$f</clampFunction>"'
+            - 'after the load: no error at "<clampFunction lowerValue=\"10\">$f</clampFunction>"'
 ```
 
 ## Open items
 
-- **A `lowerValue` above `upperValue`**: not stated. Both cores give the lower bound everywhere,
-  where a clampNumber's bounds that can't work are an error (clampNumber.impossible).
 - **`$c.formula`, and a clampFunction written outside a graph**: not stated. The JavaScript core
   shows a blank for the formula; the cells core a formula built with absolute values.
-- **The points a clampFunction is drawn through**: not checked. The JavaScript core sends its curve
-  with no heights a case can read.
-- **`numInputs`**: not stated; a function of several inputs is not stated by the function spec yet.
+- **`numInputs` written on a clampFunction**: not stated.
+- **`domain` written on a clampFunction**: not stated. The JavaScript core limits the curve by it but not
+  the values; the cells core refuses it, with an error (#5196, of a wrapFunctionPeriodic).
