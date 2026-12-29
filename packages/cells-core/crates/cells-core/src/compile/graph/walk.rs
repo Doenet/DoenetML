@@ -1487,7 +1487,14 @@ impl<'c> Stamp<'c> {
         }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
-        let c = match self.shown_children(c)[..] {
+        // Its children listed only when read as a value: a prop read of a
+        // component of many (the document's, by each element) stays linear.
+        let shown = if prop.is_none() {
+            self.shown_children(c)
+        } else {
+            Vec::new()
+        };
+        let c = match shown[..] {
             [one]
                 if prop.is_none()
                     && self.component_type(c).value_sel().is_none()
