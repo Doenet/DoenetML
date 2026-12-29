@@ -1046,7 +1046,7 @@ expectedFailures:
       - "after step 1 (drag): shows"
   cells:
     ref: "#4314"
-    reason: "as on the JavaScript core: once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
+    reason: "needs drag id in the move action (P2): once the point grabbed passes its neighbor, the rest of the drag moves the neighbor"
     fails:
       - "after step 1 (drag): shows"
 ```
