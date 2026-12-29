@@ -421,8 +421,8 @@ expectedFailures:
 
 **Statement.** A vertex or a center is a point: one written as a number is an error at its attribute, as
 a polygon's vertex is (polygon.vertex-not-a-point). A vertex, a center or a measure that isn't numbers
-(`vertices="(a,b)"`) has no diagnostic; a vertex written with a blank coordinate (`(,1)`) has a warning
-at `vertices` (polygon.vertex-not-a-point). A regular polygon placed or sized by one isn't drawn, and a
+(`vertices="(a,b)"`) has no diagnostic; a vertex or a center written with a blank coordinate (`(,1)`) has a
+warning at its attribute (polygon.vertex-not-a-point). A regular polygon placed or sized by one isn't drawn, and a
 measure worked out from it is a blank (VALUES-1.2). Whether the center of one placed by symbols keeps
 their math, as a circle's does (circle.point-not-a-point), and whether a measure that doesn't come from
 the symbols is given, isn't stated. A regular polygon is drawn in a plane: a vertex or a center written
@@ -448,6 +448,32 @@ expectedFailures:
         reason: "the measures are NaN, not blanks"
         fails:
             - "after the load: p shows"
+```
+
+```yaml case
+name: a center written with a blank coordinate, with a warning at center
+principle: DIAGNOSTICS-2.1
+doenetML: <graph><regularPolygon name="a" numVertices="4" center="(,1)"/><regularPolygon name="b" numVertices="4" center="( , )" circumRadius="2"/></graph>
+expect:
+    renders:
+        a: { vertices: [[null, null], [null, null], [null, null], [null, null]] }
+        b: { vertices: [[null, null], [null, null], [null, null], [null, null]] }
+    diagnostics:
+        - { level: warning, marks: 'center="(,1)"' }
+        - { level: warning, marks: 'center="( , )"' }
+expectedFailures:
+    js:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "center=\"(,1)\""'
+            - 'after the load: no warning at "center=\"( , )\""'
+    cells:
+        ref: "#5482"
+        reason: "no warning at a point written with a blank coordinate"
+        fails:
+            - 'after the load: no warning at "center=\"(,1)\""'
+            - 'after the load: no warning at "center=\"( , )\""'
 ```
 
 ```yaml case

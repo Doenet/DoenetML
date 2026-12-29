@@ -74,6 +74,8 @@ export const VALUES = new Set([
     "angle",
     "text",
     "latex",
+    // DoenetML shown as text (the cells core sends it as a `text`).
+    "displayDoenetML",
     "boolean",
     "vector",
     "point",

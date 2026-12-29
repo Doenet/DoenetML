@@ -154,8 +154,103 @@ expectedFailures:
 **Statement.** A number in `data` is an error at `data`, as a point of a line written as a number is
 (line.point-not-a-point), and the line is blank. A point's third coordinate is dropped, with a warning
 at `data`, as a circle's is (circle.dimensions). A point that isn't there, as one past the end of a
-list (`$l[3]`), makes the line blank (VALUES-2.3). Whether a point with a coordinate that isn't a number
-is left out or makes the line blank is open (#5463).
+list (`$l[3]`), makes the line blank (VALUES-2.3). One that is there with a coordinate that isn't a
+number, a symbol or a blank, is left out: the line fits the others. There is a warning at `data`, or an
+info there at load where a reader could enter such a coordinate (DIAGNOSTICS-2.1, DIAGNOSTICS-2.9). With
+every point left out there are no points (bestFitLine.no-data).
+
+```yaml case
+name: points with a symbol or a blank for a coordinate are left out, with a warning at data, as the others are dragged
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><collect name="ps" componentType="point" from="$g"/></setup>
+    <graph name="g"><point name="A">(a,b)</point><point name="B">(1,2)</point><point name="C">(c,2)</point><point name="D">(1,6)</point><point name="E">(1,d)</point><point name="F">(7,3)</point><point name="H">(7+f,3+g)</point><point name="J">(7,-1)</point><point name="K">(,-1)</point><bestFitLine name="l" data="$ps"/></graph>
+    <p name="p">$l.equation</p>
+expect:
+    showsOf: [{ name: p, shows: "y = -0.5 x + 4.5" }]
+    diagnostics: [{ level: warning, marks: 'data="$ps"' }]
+steps:
+    - { do: drag, name: B, to: [-5, -8], expect: { showsOf: [{ name: p, shows: "y = 0.606 x - 1.52" }] } }
+    - { do: drag, name: D, to: [3, 5], expect: { showsOf: [{ name: p, shows: "y = 0.75 x - 2.5" }] } }
+    - { do: drag, name: F, to: [-5, -10], expect: { showsOf: [{ name: p, shows: "y = 0.907 x - 3.5" }] } }
+    - { do: drag, name: J, to: [3, 9], expect: { showsOf: [{ name: p, shows: "y = 2 x + 1" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "y = 2 x + 1" }] } }
+expectedFailures:
+    js:
+        ref: "#5463"
+        reason: "no warning"
+        fails:
+            - 'no warning at "data=\"$ps\""'
+    cells:
+        ref: "#5463"
+        reason: "a point with a blank coordinate makes the line blank, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "data=\"$ps\""'
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
+            - "after step 4 (drag): p shows"
+            - "after step 5 (reload): p shows"
+```
+
+```yaml case
+name: points written in data with a symbol or a blank are left out, with a warning, and with no others the line is blank
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <graph><bestFitLine name="l" data="(1,2) (a,5) (3,6) (,4)"/><bestFitLine name="m" data="(a,b) (,1)"/></graph>
+    <p name="p">$l.equation | $m.equation</p>
+expect:
+    showsOf: [{ name: p, shows: "y = 2 x | ＿" }]
+    diagnostics:
+        - { level: warning, marks: 'data="(1,2) (a,5) (3,6) (,4)"' }
+        - { level: warning, marks: 'data="(a,b) (,1)"' }
+expectedFailures:
+    js:
+        ref: "#5463"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "data=\"(1,2) (a,5) (3,6) (,4)\""'
+            - 'after the load: no warning at "data=\"(a,b) (,1)\""'
+    cells:
+        ref: "#5463"
+        reason: "a point with a blank coordinate makes the line blank, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: no warning at "data=\"(1,2) (a,5) (3,6) (,4)\""'
+            - 'after the load: no warning at "data=\"(a,b) (,1)\""'
+```
+
+```yaml case
+name: a point with a coordinate a reader enters is left out while it isn't a number, with an info at data at load
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="i" prefill="4"/>
+    <graph><point name="A">(1,2)</point><point name="B">(3,6)</point><point name="C">(5,$i)</point><bestFitLine name="l" data="$A $B $C"/></graph>
+    <p name="p">$l.equation</p>
+expect:
+    showsOf: [{ name: p, shows: "y = 0.5 x + 2.5" }]
+    diagnostics:
+        - { level: info, marks: '<point name="C">(5,$i)</point>' }
+        - { level: info, marks: 'data="$A $B $C"' }
+steps:
+    - { do: typeMath, name: i, value: "a", expect: { showsOf: [{ name: p, shows: "y = 2 x" }] } }
+    - { do: typeMath, name: i, value: "", expect: { showsOf: [{ name: p, shows: "y = 2 x" }] } }
+    - { do: typeMath, name: i, value: "4", expect: { showsOf: [{ name: p, shows: "y = 0.5 x + 2.5" }] } }
+expectedFailures:
+    js:
+        ref: "#5463, #3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"C\">(5,$i)</point>"'
+            - 'no info at "data=\"$A $B $C\""'
+    cells:
+        ref: "#5463, #5180"
+        reason: "a blank coordinate makes the line blank, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "data=\"$A $B $C\""'
+            - 'after step 2 (typeMath): p shows'
+```
 
 ```yaml case
 name: a number in data, alone or beside points, is an error at it, and the line is blank

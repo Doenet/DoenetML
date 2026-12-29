@@ -826,7 +826,7 @@ shows the input), #5342 (the cells core: a number made from a group of one text 
 wrong number), #5350 (the cells core: a group holding a conditional gives no value in a text, one
 with a `<setup>` gives none or shows the setup's content too, and an extend of a group of one input
 is the input in a list), #5377 (the JavaScript core: a text reading a group of several leaves out an
-input in it).
+input in it), #5547 (the cells core: an index into a collect of paragraphs or divs is refused).
 
 **Cases.**
 
@@ -839,6 +839,21 @@ steps:
       name: mi
       value: y
       expect: { shows: "[y] y [y]" }
+```
+
+```yaml case
+name: an index into a collect of paragraphs or divs shows the one gathered
+doenetML: <section name="w"><title>W</title><p>a</p><div>d</div></section><setup><collect name="c" from="$w" componentType="p"/><collect name="d" from="$w" componentType="div"/></setup><div name="i">$c[1]</div><div name="j">$d[1]</div>
+expect: { showsOf: [{ name: i, shows: a }, { name: j, shows: d }] }
+expectedFailures:
+    cells:
+        ref: "#5547"
+        reason: "an index into a collect of paragraphs or divs is refused"
+        fails:
+            - 'after the load: i shows'
+            - 'after the load: j shows'
+            - 'unexpected error cells-uncopyable-type at "$c[1]"'
+            - 'unexpected error cells-uncopyable-type at "$d[1]"'
 ```
 
 ```yaml case
@@ -3127,7 +3142,8 @@ Children inside the extend of a value or an object: REFERENCES-1.9. On a copy: C
 
 **Status.** Known violations: #2594 (a `<function>`'s formula written as a reference to a `<group>`
 isn't recognized as its formula), #5033 (the cells core: in an extend of a container, a copy written
-in a repeat or a conditional shows the child written in it twice).
+in a repeat or a conditional shows the child written in it twice), #5513 (the cells core: a child
+added to an extended group is doubled, or refused by reference).
 
 **Cases.**
 
@@ -3345,6 +3361,25 @@ steps:
     - { do: drag, name: h.P, to: [5, 6], expect: { renders: { h.P: { coords: [5, 6] } } } }
     - { do: setBoolean, name: b, value: true, expect: { renders: { h.P: { coords: [5, 6] } } } }
     - { do: reload, expect: { renders: { h.P: { coords: [5, 6] } } } }
+```
+
+```yaml case
+name: children written inside an extend of a group, in an option or a repeat's template, come after the group's, by reference too
+principle: [REFERENCES-1.2, NAMES-1.7]
+doenetML: |
+    <setup><group name="g"><math>1</math></group></setup>
+    <p name="p"><select name="s"><option><group extend="$g"><math>5</math></group></option></select>|$s</p>
+    <p name="q"><select name="t"><option><group><group extend="$g"><number>5</number></group></group></option></select></p>
+    <p name="r"><repeat name="u" for="1"><group extend="$g"><math>5</math></group></repeat></p><p name="v">$u</p>
+expect: { showsOf: [{ name: p, shows: "1 5|1 5" }, { name: q, shows: 1 5 }, { name: r, shows: 1 5 }, { name: v, shows: 1 5 }] }
+expectedFailures:
+    cells:
+        ref: "#5513"
+        reason: "a reference to the select is refused, and one to the repeat has the child twice"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: v shows'
+            - 'unexpected error cells-uncopyable-type at "$s"'
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins

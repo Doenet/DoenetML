@@ -1438,6 +1438,124 @@ expectedFailures:
 
 ---
 
+### PROPERTIES-2.3: `$x.doenetML` is the DoenetML x is written in
+
+**Rule.** Every component written in the DoenetML has a `doenetML`, a text: its own tag as the author
+wrote it, with everything in it. It is what is written, not what x is now, so a value typed into an
+input, or a drag, doesn't change it, and nothing can be written to it (INTERACTION-2.2). On a tag
+written with `extend` or `copy` it is that tag, not its source's. In an extend or a copy of what holds
+x, x's counterpart has the same one. The indentation that the lines of the tag share is dropped, as
+`<displayDoenetML>` drops it (`displayDoenetML.content`).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p name="p">Hello <math>1+1</math></p><p>$p.doenetML</p>` | shows `Hello 1+1 <p name="p">Hello <math>1+1</math></p>` |
+| `<math name="m">x+x</math><math name="n" extend="$m" simplify/><p>$n.doenetML</p>` | shows `x+x 2 x <math name="n" extend="$m" simplify/>` |
+
+**Exceptions.** DoenetML shown without being made: `displayDoenetML.content`.
+
+**Related.** PROPERTIES-1.1, NAMES-1.4, REFERENCES-1.4, COPIES-1.1.
+
+**Status.** Known violation: #2982 (the cells core has no `doenetML`).
+
+**Cases.**
+
+```yaml case
+name: a component's doenetML is its tag as written, whatever it shows now, and takes no change
+principle: INTERACTION-2.2
+doenetML: |
+    <mathInput name="mi" prefill="1"/><p name="p">Hello $mi <math>1+1</math></p><p name="e"/><p name="f" />
+    <p name="d">$p.doenetML|$mi.doenetML|$e.doenetML|$f.doenetML</p><p name="s">$sec.doenetML</p><section name="sec"><title>T</title></section>
+    <textInput name="ti" bindValueTo="$p.doenetML"/>
+expect:
+    showsOf:
+        - { name: d, shows: '<p name="p">Hello $mi <math>1+1</math></p>|<mathInput name="mi" prefill="1"/>|<p name="e"/>|<p name="f" />' }
+        - { name: s, shows: '<section name="sec"><title>T</title></section>' }
+    diagnostics: [{ level: warning, marks: <textInput name="ti" bindValueTo="$p.doenetML"/> }]
+steps:
+    - { do: typeText, name: ti, value: x, expect: { showsOf: [{ name: ti, shows: '[<p name="p">Hello $mi <math>1+1</math></p>]' }, { name: d, shows: '<p name="p">Hello $mi <math>1+1</math></p>|<mathInput name="mi" prefill="1"/>|<p name="e"/>|<p name="f" />' }] } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: Hello 2 1+1 }, { name: d, shows: '<p name="p">Hello $mi <math>1+1</math></p>|<mathInput name="mi" prefill="1"/>|<p name="e"/>|<p name="f" />' }] } }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the input"
+        fails:
+            - 'no warning at "<textInput name=\"ti\" bindValueTo=\"$p.doenetML\"/>"'
+    cells:
+        ref: "#2982"
+        reason: "no component has a doenetML"
+        fails:
+            - 'no warning at "<textInput name=\"ti\" bindValueTo=\"$p.doenetML\"/>"'
+            - 'after the load: d shows'
+            - 'after the load: s shows'
+            - 'unexpected error doenet-e0106 at "$p.doenetML"'
+            - 'unexpected error doenet-e0106 at "$mi.doenetML"'
+            - 'unexpected error doenet-e0106 at "$e.doenetML"'
+            - 'unexpected error doenet-e0106 at "$f.doenetML"'
+            - 'unexpected error doenet-e0106 at "$sec.doenetML"'
+            - 'after step 1 (typeText): ti shows'
+            - 'after step 1 (typeText): d shows'
+            - 'after step 2 (typeMath): d shows'
+```
+
+```yaml case
+name: the indentation the lines of a tag share is dropped from its doenetML
+doenetML: |
+    <section>
+        <p name="p">
+          Did you know
+          <math>1 + 1</math>
+        </p>
+        <p name="q"
+        />
+    </section>
+expect: { references: [{ ref: $p.doenetML, value: "<p name=\"p\">\n  Did you know\n  <math>1 + 1</math>\n</p>" }, { ref: $q.doenetML, value: "<p name=\"q\"\n/>" }] }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "no component has a doenetML"
+        fails:
+            - 'after the load: $p.doenetML is'
+            - 'after the load: $q.doenetML is'
+```
+
+```yaml case
+name: the doenetML of an extend or a copy is its own tag, and that of its counterpart in an extend or a copy of what holds it is the same
+principle: [NAMES-1.4, COPIES-1.1]
+doenetML: |
+    <section name="s"><title>S</title><p name="p"><text>Hello</text></p><p name="q" extend="$p"><text>world</text></p><math name="m">x+x</math><math name="n" copy="$m" simplify/></section>
+    <section name="t" extend="$s"/><section name="u" copy="$s"/><group name="g"><p name="r">r</p></group><group name="h" extend="$g"><p name="v">v</p></group>
+    <p name="a">$s.p.doenetML|$s.q.doenetML|$s.n.doenetML</p><p name="b">$t.p.doenetML|$t.q.doenetML|$t.n.doenetML</p><p name="c">$u.p.doenetML|$u.q.doenetML|$u.n.doenetML</p>
+    <p name="d">$h.r.doenetML|$h.v.doenetML</p>
+expect:
+    showsOf:
+        - { name: a, shows: '<p name="p"><text>Hello</text></p>|<p name="q" extend="$p"><text>world</text></p>|<math name="n" copy="$m" simplify/>' }
+        - { name: b, shows: '<p name="p"><text>Hello</text></p>|<p name="q" extend="$p"><text>world</text></p>|<math name="n" copy="$m" simplify/>' }
+        - { name: c, shows: '<p name="p"><text>Hello</text></p>|<p name="q" extend="$p"><text>world</text></p>|<math name="n" copy="$m" simplify/>' }
+        - { name: d, shows: '<p name="r">r</p>|<p name="v">v</p>' }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "no component has a doenetML"
+        fails:
+            - 'after the load: a shows'
+            - 'after the load: b shows'
+            - 'after the load: c shows'
+            - 'after the load: d shows'
+            - 'unexpected error doenet-e0106 at "$s.p.doenetML"'
+            - 'unexpected error doenet-e0106 at "$s.q.doenetML"'
+            - 'unexpected error doenet-e0106 at "$s.n.doenetML"'
+            - 'unexpected error doenet-e0106 at "$t.p.doenetML"'
+            - 'unexpected error doenet-e0106 at "$t.q.doenetML"'
+            - 'unexpected error doenet-e0106 at "$t.n.doenetML"'
+            - 'unexpected error doenet-e0106 at "$u.p.doenetML"'
+            - 'unexpected error doenet-e0106 at "$u.q.doenetML"'
+            - 'unexpected error doenet-e0106 at "$u.n.doenetML"'
+            - 'unexpected error doenet-e0106 at "$h.r.doenetML"'
+            - 'unexpected error doenet-e0106 at "$h.v.doenetML"'
+```
+
 ## Tier 3
 
 - **What a property keeps is declared property by property** in the JavaScript core, by two

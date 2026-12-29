@@ -17,8 +17,9 @@ principle:
 - a reload keeps where a reader left the objects, and so the points (SAVING-2.1).
 
 Not stated here: lines whose points have three coordinates, which the JavaScript core gives no point
-and the cells core the point of their first two coordinates; two segments along one line that share
-only an end; and a `<ray>` or a curve, which it doesn't take yet (#463, #445).
+and the cells core the point of their first two coordinates; a side of a polygon or a polyline that
+shares only an end with a segment or a side along the same line; and a `<ray>` or a curve, which it
+doesn't take yet (#463, #445).
 
 ## The points
 
@@ -29,7 +30,7 @@ only an end; and a `<ray>` or a curve, which it doesn't take yet (#463, #445).
 `<regularPolygon>`) and a `<polyline>`. It is the points where they meet, each once: in a graph the
 points are drawn, and outside one they are their coordinates, with commas between them. A segment,
 and each side of a polygon or a polyline, meets only what crosses it between its ends, its ends
-included. The order of several points is the one the cases show, which an index counts by. Where the
+included; two segments along one line that share only an end meet there. The order of several points is the one the cases show, which an index counts by. Where the
 two don't meet, it is nothing.
 
 ```yaml case
@@ -48,6 +49,31 @@ expect:
         [graph: line, line, lineSegment, lineSegment, circle, circle, line]
         [(1,1)] [(3,3)] [(1,3)]
         [(3,4), (3,-4)] [(3,4), (3,-4)] [] [(3,4), (-3,4)]
+```
+
+```yaml case
+name: two segments along one line that share only an end meet at it, and apart they meet nowhere
+doenetML: |
+    <graph>
+      <lineSegment name="s" endpoints="(0,0) (3,3)"/><lineSegment name="t" endpoints="(3,3) (5,5)"/><lineSegment name="u" endpoints="(5,5) (3,3)"/><lineSegment name="v" endpoints="(4,4) (5,5)"/>
+      <lineSegment name="w" endpoints="(0,0) (0,2)"/><lineSegment name="x" endpoints="(0,2) (0,5)"/>
+    </graph>
+    <p>[<intersection>$s $t</intersection>] [<intersection>$t $s</intersection>] [<intersection>$s $u</intersection>] [<intersection>$w $x</intersection>] [<intersection>$s $v</intersection>]</p>
+expect:
+    shows: |-
+        [graph: lineSegment, lineSegment, lineSegment, lineSegment, lineSegment, lineSegment]
+        [(3,3)] [(3,3)] [(3,3)] [(0,2)] []
+expectedFailures:
+    js:
+        ref: "#5541"
+        reason: "the end they share isn't given"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5541"
+        reason: "the end they share isn't given"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
