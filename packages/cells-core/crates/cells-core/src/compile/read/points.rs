@@ -211,7 +211,10 @@ impl<'a> SourceReader<'a> {
                         }
                         // A repeat of points a value counts: refused, not
                         // read as one point (#4852).
-                        None if !live && self.names_repeat_of_points(ar, t, p) => {
+                        None if !live
+                            && toks.len() > 1
+                            && self.names_repeat_of_points(ar, t, p) =>
+                        {
                             return Err(repeat_beside_points());
                         }
                         None => out.push(GivenPoint::Ref(p)),
