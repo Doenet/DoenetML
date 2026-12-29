@@ -10,7 +10,7 @@ by their cases; a statement here names the principle:
 
 - it acts when clicked or triggered (`triggerWhen`, `triggerWith`, `triggerWhenObjectsClicked`,
   `triggerWhenObjectsFocused`), and not when it is `disabled` or in content that isn't shown; a
-  target that isn't shown gives an info, and what is chained to it still runs (ACTIONS-1.1);
+  target that may not be shown is an info at load, and what is chained to it still runs (ACTIONS-1.1);
 - it runs its target's action, with one `value` read as that action declares; naming an action its
   target's tag doesn't have is an error at `actionName`, with an error box in its place, and
   nothing chained to it runs (ACTIONS-1.5);

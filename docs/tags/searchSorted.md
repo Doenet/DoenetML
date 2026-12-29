@@ -129,11 +129,11 @@ expect: { shows: "ab" }
 
 ### searchSorted.unsorted: items not in ascending order give 0, unless `allowUnsorted`
 
-**Statement.** Items that aren't in ascending order have no place to give, so a searchSorted of
-them gives `0`: a warning at the searchSorted when the DoenetML shows they aren't in order, an info
-when their order comes from a value that can change (DIAGNOSTICS-2.2). With `allowUnsorted`, the
-place is the one the target would take among the items sorted (`3 1 5` is sorted `1, 3, 5`), with
-no diagnostic.
+**Statement.** Items that aren't in ascending order have no place to give, so a searchSorted of them
+gives `0`: a warning at the searchSorted when the DoenetML shows they aren't in order, an info, at
+load, when a value that can change could put them out of order (DIAGNOSTICS-2.9). With
+`allowUnsorted`, the place is the one the target would take among the items sorted (`3 1 5` is
+sorted `1, 3, 5`), with no diagnostic.
 
 ```yaml case
 name: items written out of order give 0 with a warning, and allowUnsorted gives the place among them sorted
@@ -186,18 +186,15 @@ expect: { shows: "2 5 2" }
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: the info lasts while the items are out of order, and the place comes back
+name: items a reader can put out of order are an info at load, and the place comes back once they are in order
 doenetML: <mathInput name="mi" prefill="2"/><setup><list type="number" name="nl">1 $mi 5</list></setup><p><searchSorted target="4">1 $mi 5</searchSorted> <searchSorted target="4">$nl</searchSorted></p>
-expect: { shows: "[2] 3 3" }
+expect: { shows: "[2] 3 3", diagnostics: [{ level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }, { level: info, marks: <searchSorted target="4">$nl</searchSorted> }] }
 steps:
     - do: typeMath
       name: mi
       value: "9"
       expect:
           shows: "[9] 0 0"
-          diagnostics:
-              - { level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }
-              - { level: info, marks: <searchSorted target="4">$nl</searchSorted> }
     - do: typeMath
       name: mi
       value: "3"
@@ -207,18 +204,19 @@ steps:
       value: "0"
       expect:
           shows: "[0] 0 0"
-          diagnostics:
-              - { level: info, marks: <searchSorted target="4">1 $mi 5</searchSorted> }
-              - { level: info, marks: <searchSorted target="4">$nl</searchSorted> }
 expectedFailures:
-    cells:
-        ref: "#4179, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
-            - 'after step 1 (typeMath): no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
-            - 'after step 3 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
-            - 'after step 3 (typeMath): no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
+            - 'no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
+            - 'no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
+    cells:
+        ref: "#4179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
+            - 'no info at "<searchSorted target=\"4\">$nl</searchSorted>"'
 ```
 
 ## Diagnostics
@@ -227,7 +225,7 @@ expectedFailures:
 
 **Statement.** A searchSorted with no items gives `0` for each target, which is no place. It is a
 warning at the searchSorted when the DoenetML shows it has no items, and an info when its items come
-from a value that can change and are none for now (DIAGNOSTICS-2.2).
+from a value that can change and could be none (DIAGNOSTICS-2.9).
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
@@ -251,23 +249,26 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: items from an input that are none for now are an info
+name: items from an input, which may be none, are an info at load
 doenetML: <mathInput name="mi" list prefill="1"/><p>c<searchSorted target="2">$mi</searchSorted>d</p>
-expect: { shows: "[1] c2d" }
+expect: { shows: "[1] c2d", diagnostics: [{ level: info, marks: <searchSorted target="2">$mi</searchSorted> }] }
 steps:
     - do: typeMath
       name: mi
       value: ""
       expect:
           shows: "[] c0d"
-          diagnostics:
-              - { level: info, marks: <searchSorted target="2">$mi</searchSorted> }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while the input's items are none, which they become after the load (decided 2026-12-21; ADR 0013)"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
+            - 'after the load: no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
+    cells:
+        ref: "#4179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<searchSorted target=\"2\">$mi</searchSorted>"'
 ```
 
 ### searchSorted.no-target: with no `target`, it gives 0, with a warning

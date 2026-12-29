@@ -216,12 +216,11 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): no info at "$s[2]"'
     cells:
-        ref: "#3222, #3906; ADR 0013"
-        reason: "no info that variants may repeat, and none at an index past this variant's count, which the diagnostics of the DoenetML alone don't know"
+        ref: "#3222, #3906"
+        reason: "the info that variants may repeat is at the tag, and none at an index past this variant's count"
         fails:
             - 'after the load (variant 1): no info at "$s[2]"'
-            - 'after the load (variant 1): unexpected info doenet-i0023 at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
-            - 'after step 1 (load) (variant 1): unexpected info doenet-i0023 at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
+            - 'unexpected info doenet-i0023 at "<selectPrimeNumbers name=\"s\" to=\"30\" numToSelect=\"$n\"/>"'
 ```
 
 ```yaml case
@@ -313,7 +312,7 @@ doenetML: |
     <mathInput name="n" prefill="2"/><mathInput name="m" prefill="10"/>
     <p><samplePrimeNumbers name="s" from="$m" to="$m+3" numSamples="$n"/></p>
     <p>$s.numItems <boolean>$s[1] >= $m and $s[1] &lt;= $m+3 and $s[2] >= $m and $s[2] &lt;= $m+3</boolean></p>
-expect: { shows: "[2] [10] «a» 2 true" }
+expect: { shows: "[2] [10] «a» 2 true", diagnostics: [{ level: info, marks: 'numSamples="$n"' }, { level: info, marks: 'from="$m"' }, { level: info, marks: 'to="$m+3"' }, { level: info, marks: '$s[1]' }, { level: info, marks: '$s[1]' }, { level: info, marks: '$s[2]' }, { level: info, marks: '$s[2]' }] }
 steps:
     - do: typeMath
       name: m
@@ -323,6 +322,25 @@ steps:
       name: n
       value: "4"
       expect: { shows: "[4] [20] 23, 23, 23, 23 4 true" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
+            - 'no info at "from=\"$m\""'
+            - 'no info at "to=\"$m+3\""'
+            - 'no info at "$s[1]"'
+            - 'no info at "$s[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
+            - 'no info at "from=\"$m\""'
+            - 'no info at "to=\"$m+3\""'
+            - 'no info at "$s[1]"'
+            - 'no info at "$s[2]"'
 ```
 
 ```yaml case
@@ -416,6 +434,9 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "«a»" }
+    diagnostics:
+        - { level: info, marks: 'from="$m"' }
+        - { level: info, marks: 'to="$m+9000"' }
 steps:
     - do: typeMath
       name: m
@@ -423,6 +444,19 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "«≠a»" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "from=\"$m\""'
+            - 'no info at "to=\"$m+9000\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$m\""'
+            - 'no info at "to=\"$m+9000\""'
 ```
 
 ```yaml case
@@ -438,6 +472,13 @@ expect:
     showsOf:
         - { name: q, shows: "«a»" }
         - { name: r, shows: "7, 7, 7" }
+    diagnostics:
+        - { level: info, marks: 'numSamples="$n"' }
+        - { level: info, marks: '$s[1]' }
+        - { level: info, marks: '$s[2]' }
+        - { level: info, marks: '$s[3]' }
+        - { level: info, marks: '$s[4]' }
+        - { level: info, marks: '$s[5]' }
 steps:
     - do: typeMath
       name: n
@@ -452,6 +493,27 @@ steps:
       expect:
           showsOf:
               - { name: r, shows: "5, 5, 5" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
+            - 'no info at "$s[1]"'
+            - 'no info at "$s[2]"'
+            - 'no info at "$s[3]"'
+            - 'no info at "$s[4]"'
+            - 'no info at "$s[5]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numSamples=\"$n\""'
+            - 'no info at "$s[1]"'
+            - 'no info at "$s[2]"'
+            - 'no info at "$s[3]"'
+            - 'no info at "$s[4]"'
+            - 'no info at "$s[5]"'
 ```
 
 ```yaml case

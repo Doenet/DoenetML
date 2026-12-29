@@ -4,7 +4,9 @@ import {
     caseProblems,
     casesFromMarkdown,
     docsExpectationProblems,
+    expectedDiagnostics,
     readCaseFiles,
+    type Step,
 } from "./specCases";
 import { namedFailuresProblem } from "./namedFailures";
 
@@ -183,6 +185,84 @@ describe("Spec-file cases", () => {
                 principle: ["INTERACTION-1.4", 3],
             }),
         ).eqls(["principle is not an id or a list of ids"]);
+    });
+
+    it("a step has the diagnostics its document was loaded with, and can't write others", () => {
+        const a = { level: "info" as const, marks: "$a" };
+        const b = { level: "error" as const, marks: "$b" };
+        const click = (diagnostics?: (typeof a | typeof b)[]): Step => ({
+            do: "click",
+            name: "u",
+            expect: diagnostics ? { diagnostics } : {},
+        });
+        const problems = (diagnostics: unknown, steps: unknown[]) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: { diagnostics },
+                steps,
+            });
+        // Left out, they are the load's; written, they are the same ones, in
+        // any order.
+        expect(
+            expectedDiagnostics({
+                expect: { diagnostics: [a, b] },
+                steps: [click(), click([b, a])],
+            }),
+        ).eqls([
+            [a, b],
+            [b, a],
+        ]);
+        expect(expectedDiagnostics({ expect: {}, steps: [click()] })).eqls([
+            [],
+        ]);
+        expect(problems([a, b], [click(), click([b, a])])).eqls([]);
+        // One that comes, one that goes, one at another level, one twice.
+        const differs = [
+            expect.stringMatching(
+                /^step 1 \(click\): its diagnostics aren't the ones the document was loaded with/,
+            ),
+        ];
+        expect(problems([a], [click([a, b])])).toEqual(differs);
+        expect(problems(undefined, [click([a])])).toEqual(differs);
+        expect(problems([a], [click([])])).toEqual(differs);
+        expect(problems([a], [click([{ ...a, level: "error" }])])).toEqual(
+            differs,
+        );
+        expect(problems([a, a], [click([a])])).toEqual(differs);
+        // A load is a load of its own: the case's document has the case's,
+        // an edit of it what the step writes, or none; a reload is no load.
+        const load = (more: object, expectation: object = {}) =>
+            ({ do: "load", ...more, expect: expectation }) as Step;
+        expect(
+            expectedDiagnostics({
+                expect: { diagnostics: [a] },
+                steps: [
+                    load({ doenetML: "$b" }, { diagnostics: [b] }),
+                    click(),
+                    { do: "reload", expect: {} },
+                    load({ variant: 2 }),
+                    click(),
+                    load({ doenetML: "" }),
+                    click(),
+                ],
+            }),
+        ).eqls([[b], [b], [b], [a], [a], [], []]);
+        expect(
+            problems(
+                [a],
+                [
+                    load({ doenetML: "$b" }, { diagnostics: [b] }),
+                    click([a]),
+                    load({}),
+                    click([b]),
+                ],
+            ),
+        ).toEqual([
+            expect.stringMatching(/^step 2 \(click\)/),
+            expect.stringMatching(/^step 4 \(click\)/),
+        ]);
+        expect(problems("none", [])).eqls(["diagnostics is not a list"]);
     });
 
     it("refuses a choose step that doesn't say what it chooses", () => {

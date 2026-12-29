@@ -12,5 +12,15 @@
             "after the load: $mi2.minWidth is",
             "after the load: $mi3.minWidth is"
         ]
+    },
+    "reference/mathInput.mdx#b3b9fdeb08": {
+        "ref": "#3949",
+        "reason": "no info at load at a value a reader enters",
+        "fails": ["no info at \"anchor=\\\"$userAnchor\\\"\""]
+    },
+    "reference/mathInput.mdx#d84fe8031c": {
+        "ref": "#3949",
+        "reason": "no info at load at an index past the entries a reader enters",
+        "fails": ["no info at \"$roots[1]\""]
     }
 }

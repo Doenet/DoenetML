@@ -387,6 +387,8 @@ expect:
         - { ref: $u.positionFromAnchor, value: center }
         - { ref: $u.fixLocation, value: false }
         - { ref: $u.fixed, value: false }
+    diagnostics:
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: typeText
       name: pos
@@ -476,6 +478,17 @@ steps:
       expect:
           renders:
               u: { anchor: [5, 6] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ## Changes

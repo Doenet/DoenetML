@@ -77,14 +77,15 @@ import { descriptionOf } from "./descriptions";
 import { SECTIONING } from "./divisions";
 import { TABLE_KINDS, describeTableLike, tableDifferences } from "./tables";
 import { splitTextStyle, textStyleFailures } from "./textStyles";
-import type {
-    Case,
-    CaseStyleOverrides,
-    DragPart,
-    ExpectedAccessibility,
-    ExpectedDiagnostic,
-    Expectation,
-    Step,
+import {
+    expectedDiagnostics,
+    type Case,
+    type CaseStyleOverrides,
+    type DragPart,
+    type ExpectedAccessibility,
+    type ExpectedDiagnostic,
+    type Expectation,
+    type Step,
 } from "./specCases";
 import { catalogsFor } from "../utils/test-core";
 
@@ -1732,6 +1733,8 @@ export async function runCase(
             // which a reload enters (SAVING-2.4): the round trip leaves
             // them first. Leaving one with no edit changes nothing.
             const edited = new Set<string>();
+            // A step that writes no diagnostics has the load's.
+            const diagnostics = expectedDiagnostics(c);
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
                 if (step.do === "editMath" || step.do === "editText") {
@@ -1804,7 +1807,7 @@ export async function runCase(
                         core,
                         doenetML,
                         injected,
-                        step.expect,
+                        { ...step.expect, diagnostics: diagnostics[i] },
                         when,
                         bound,
                     )),

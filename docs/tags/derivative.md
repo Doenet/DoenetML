@@ -108,6 +108,8 @@ expect:
         d: { kind: curve, label: slope, passesThrough: [[1, 2], [2, 4]] }
     references:
         - { ref: $P, value: "(3,6)" }
+    diagnostics:
+        - { level: info, marks: 'variable="$v"' }
 steps:
     - do: typeMath
       name: a
@@ -140,6 +142,17 @@ steps:
               - { name: p, shows: "12" }
           references:
               - { ref: $P, value: "(1,4)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variable=\"$v\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variable=\"$v\""'
 ```
 
 ```yaml case
@@ -396,6 +409,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "1 ( 1, -2 )|1 ( -1, 2 )|1 ( 1, -2 ) ( -1, 2 )" }
+    diagnostics:
+        - { level: info, marks: 'variable="$v"' }
 steps:
     - do: typeMath
       name: c
@@ -409,6 +424,17 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "1 ( 2, -16 )|1 ( -2, 16 )|1 ( 2, -16 ) ( -2, 16 )" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variable=\"$v\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variable=\"$v\""'
 ```
 
 ## Open items

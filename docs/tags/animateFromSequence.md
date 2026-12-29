@@ -412,8 +412,8 @@ steps:
 ### animateFromSequence.interval: an `animationInterval` of 0 or less is read as not written, and a change of it applies from the next step
 
 **Statement.** `animationInterval` is a number of milliseconds above 0. One of 0 or less is read as
-not written, 1000: written in the DoenetML, it is an error at the attribute, and one that a value
-that can change gives is an info while it does (DIAGNOSTICS-2.8). `$a.animationInterval` is then
+not written, 1000: written in the DoenetML, it is an error at the attribute, and where a value that
+can change could give one, it is an info there (DIAGNOSTICS-2.8). `$a.animationInterval` is then
 1000 too. A change of `animationInterval` while it runs applies from the next step: the step under
 way is still taken when the interval it began with has passed.
 
@@ -445,29 +445,17 @@ expectedFailures:
         ref: "#4173"
         reason: "no error; the interval stays as written, and it steps every screen frame"
         fails:
-            - "after the load: dpa shows"
-            - "after the load: dpb shows"
-            - "after the load: i shows"
-            - 'after the load: no error at "animationInterval=\"0\""'
-            - 'after the load: no error at "animationInterval=\"-100\""'
-            - "after step 3 (wait): o shows"
-            - "after step 4 (wait): o shows"
-    cells:
-        ref: "#4173"
-        reason: "the errors are decided at load and stay (ADR 0013), where the steps list no diagnostics"
-        fails:
-            - 'after step 1 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
-            - 'after step 1 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
-            - 'after step 2 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
-            - 'after step 2 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
-            - 'after step 3 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
-            - 'after step 3 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
-            - 'after step 4 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
-            - 'after step 4 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
+            - 'after the load: dpa shows'
+            - 'after the load: dpb shows'
+            - 'after the load: i shows'
+            - 'after step 3 (wait): o shows'
+            - 'after step 4 (wait): o shows'
+            - 'no error at "animationInterval=\"0\""'
+            - 'no error at "animationInterval=\"-100\""'
 ```
 
 ```yaml case
-name: an animationInterval that a value gives as 0 or less is read as not written, with an info while it is
+name: an animationInterval that a value gives as 0 or less is read as not written, with an info, which stays
 doenetML: |
     <mathInput name="mi" prefill="0"/>
     <p name="o"><number name="n">1</number></p>
@@ -490,21 +478,20 @@ steps:
       expect:
           showsOf:
               - { name: i, shows: "100" }
-          diagnostics: []
 expectedFailures:
     js:
         ref: "#4173"
         reason: "no info; the interval is 0, and it steps every screen frame"
         fails:
-            - "after the load: i shows"
-            - 'after the load: no info at "animationInterval=\"$mi\""'
-            - "after step 2 (wait): o shows"
-            - "after step 3 (wait): o shows"
+            - 'after the load: i shows'
+            - 'after step 2 (wait): o shows'
+            - 'after step 3 (wait): o shows'
+            - 'no info at "animationInterval=\"$mi\""'
     cells:
         ref: "#4173"
-        reason: "read as not written, but with no info"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "animationInterval=\"$mi\""'
+            - 'no info at "animationInterval=\"$mi\""'
 ```
 
 ```yaml case
@@ -514,7 +501,7 @@ doenetML: |
     <p name="o"><number name="n">1</number></p>
     <animateFromSequence name="a" target="$n" from="1" to="99" animationInterval="$mi"/>
     <callAction name="start" target="$a" actionName="startAnimation"/>
-expect: { showsOf: [{ name: o, shows: "1" }] }
+expect: { showsOf: [{ name: o, shows: "1" }], diagnostics: [{ level: info, marks: 'animationInterval="$mi"' }] }
 steps:
     - { do: click, name: start, expect: {} }
     - { do: wait, ms: 500, expect: { showsOf: [{ name: o, shows: "1" }] } }
@@ -527,16 +514,22 @@ steps:
     - { do: wait, ms: 999, expect: { showsOf: [{ name: o, shows: "4" }] } }
     - { do: wait, ms: 1, expect: { showsOf: [{ name: o, shows: "5" }] } }
 expectedFailures:
-    cells:
-        ref: "#4174"
-        reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after step 4 (wait): o shows"
-            - "after step 5 (wait): o shows"
-            - "after step 6 (wait): o shows"
-            - "after step 8 (wait): o shows"
-            - "after step 9 (wait): o shows"
-            - "after step 10 (wait): o shows"
+            - 'no info at "animationInterval=\"$mi\""'
+    cells:
+        ref: "#4174, #4173"
+        reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late; no info at load where a reader could cause it"
+        fails:
+            - 'after step 4 (wait): o shows'
+            - 'after step 5 (wait): o shows'
+            - 'after step 6 (wait): o shows'
+            - 'after step 8 (wait): o shows'
+            - 'after step 9 (wait): o shows'
+            - 'after step 10 (wait): o shows'
+            - 'no info at "animationInterval=\"$mi\""'
 ```
 
 ## Its settings

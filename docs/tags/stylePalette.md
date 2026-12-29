@@ -213,6 +213,8 @@ doenetML: |
 expect:
     renders:
         a.P: { style: { markerColor: "#0072b2" } }
+    diagnostics:
+        - { level: info, marks: 'palette="$pal"' }
 steps:
     - do: typeText
       name: pal
@@ -221,12 +223,11 @@ steps:
           renders:
               a.P: { style: { markerColor: "#4477aa" } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info that a value typed may be none a palette has is said at load and stays"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info cells-setting-default at "palette=\"$pal\""'
-            - 'after step 1 (typeText): unexpected info cells-setting-default at "palette=\"$pal\""'
+            - 'no info at "palette=\"$pal\""'
 ```
 
 ### stylePalette.default: with no palette, the default palette's styles; `<stylePalette/>` selects it

@@ -239,7 +239,8 @@ expect:
 - **A bare reference to a matching, `$m`**: not stated. The JavaScript core shows its children, the
   cells core an error.
 - **Every premise hidden**: not stated. The JavaScript core warns (`w0241`), the cells core doesn't.
-  Whether a warning may follow a value (`hide` may be one) is #3949's.
+  A diagnostic that depends on a value (`hide` may be one) would be an info at load
+  (DIAGNOSTICS-2.9).
 - **`numPremises` and `numResponses` with a hidden item**: not stated. Both cores count a hidden
   premise, though it takes no part; the statement doesn't say whether it should be counted.
 - **A submission of a `fixed` matching**: not stated. Both cores record none: in a section with

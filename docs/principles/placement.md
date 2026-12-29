@@ -245,7 +245,7 @@ doenetML: |
     <p>|<group name="g1"><repeat for="$s" valueName="x"><math simplify>$x^2</math></repeat></group>|</p>
     <p>|<group extend="$g1" name="g2"/>|</p>
     <p>|<group extend="$g2"/>|</p>
-expect: { shows: "[1] [2] [0] || || ||" }
+expect: { shows: "[1] [2] [0] || || ||", diagnostics: [{ level: info, marks: 'from="$from"' }, { level: info, marks: 'to="$to"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] [2] [1] |1| |1| |1|" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[1] [2] [0] || || ||" } }
@@ -254,6 +254,21 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "[3] [5] [2] |9, 25| |9, 25| |9, 25|" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[3] [5] [0] || || ||" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [5] [3] |9, 16, 25| |9, 16, 25| |9, 16, 25|" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "to=\"$to\""'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "to=\"$to\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -279,7 +294,7 @@ doenetML: |
     <p name="p1">|<group name="g1"><repeat for="$s" valueName="x"><math simplify>$x^2</math></repeat></group>|</p>
     <p name="p2" extend="$p1"/>
     <p extend="$p2"/>
-expect: { shows: "[1] [2] [0] || || ||" }
+expect: { shows: "[1] [2] [0] || || ||", diagnostics: [{ level: info, marks: 'from="$from"' }, { level: info, marks: 'to="$to"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] [2] [1] |1| |1| |1|" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[1] [2] [0] || || ||" } }
@@ -288,6 +303,21 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "[3] [5] [2] |9, 25| |9, 25| |9, 25|" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[3] [5] [0] || || ||" } }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] [5] [3] |9, 16, 25| |9, 16, 25| |9, 16, 25|" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "to=\"$to\""'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "to=\"$to\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

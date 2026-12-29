@@ -191,8 +191,8 @@ steps:
 ### indexOf.nothing-to-search: with no items, it gives 0, with a warning, or an info when a value decides
 
 **Statement.** An indexOf with no items gives `0` for each target, which is no position. It is a
-warning at the indexOf when the DoenetML shows it has no items, and an info when its items come
-from a value that can change and are none for now (DIAGNOSTICS-2.2).
+warning at the indexOf when the DoenetML shows it has no items, and an info when its items come from
+a value that can change and could be none (DIAGNOSTICS-2.9).
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
@@ -216,23 +216,26 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: items from an input that are none for now are an info
+name: items from an input, which may be none, are an info at load
 doenetML: <mathInput name="mi" list prefill="1"/><p>c<indexOf target="2">$mi</indexOf>d</p>
-expect: { shows: "[1] c0d" }
+expect: { shows: "[1] c0d", diagnostics: [{ level: info, marks: <indexOf target="2">$mi</indexOf> }] }
 steps:
     - do: typeMath
       name: mi
       value: ""
       expect:
           shows: "[] c0d"
-          diagnostics:
-              - { level: info, marks: <indexOf target="2">$mi</indexOf> }
 expectedFailures:
-    cells:
-        ref: "#4179, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info when the input's items are none"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 1 (typeMath): no info at "<indexOf target=\"2\">$mi</indexOf>"'
+            - 'after the load: no info at "<indexOf target=\"2\">$mi</indexOf>"'
+    cells:
+        ref: "#4179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<indexOf target=\"2\">$mi</indexOf>"'
 ```
 
 ### indexOf.no-target: with no `target`, it gives 0, with a warning

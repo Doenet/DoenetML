@@ -1432,6 +1432,45 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("diagnostics, after a step that writes none, the ones there at load", async () => {
+                // An error in what is loaded, whatever a reader does.
+                const doenetML =
+                    '<number name="n">1</number><updateValue name="u" target="$n" newValue="2"/><p>$nothing</p>';
+                const after = (atLoad: Expectation, atStep: Expectation) =>
+                    failures(
+                        {
+                            doenetML,
+                            expect: atLoad,
+                            steps: [{ do: "click", name: "u", expect: atStep }],
+                        },
+                        core,
+                    );
+                const there: Expectation = {
+                    diagnostics: [{ level: "error", marks: "$nothing" }],
+                };
+                expect(await after(there, {})).eq("");
+                expect(await after(there, there)).eq("");
+                // None at load: the error is unexpected there, and after the
+                // step.
+                expect(await after({}, {})).toMatch(
+                    /^after the load: unexpected error [^\n]*\nafter step 1 \(click\): unexpected error [^\n]*$/,
+                );
+                // One more at load is missing after the step too.
+                expect(
+                    await after(
+                        {
+                            diagnostics: [
+                                ...there.diagnostics!,
+                                { level: "info", marks: "$n" },
+                            ],
+                        },
+                        {},
+                    ),
+                ).eq(
+                    'after the load: no info at "$n"\nafter step 1 (click): no info at "$n"',
+                );
+            });
+
             it("accessibility diagnostics, checked only where a case writes accessibility", async () => {
                 // A graph with no short description: an accessibility
                 // diagnostic at its opening tag, on both cores.

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { checkMarked } from "./markerDrift";
+import { checkMarked, namesOnlyMissingInfos } from "./markerDrift";
 
 const marker = {
     ref: "#1",
@@ -52,6 +52,72 @@ describe("a marker out of date", () => {
             "expectedFailures.cells",
         );
         expect(reported()).toEqual(["unexpected pass", "drift"]);
+    });
+
+    describe("that names only missing infos, on the cells core", () => {
+        const infos = {
+            ...marker,
+            fails: [
+                'no info at "$l[$i]"',
+                'after the load: no info at "length=\\"$n\\""',
+            ],
+        };
+        const both = [
+            'after the load: no info at "$l[$i]"',
+            'after the load: no info at "length=\\"$n\\""',
+        ];
+        const check = (failures: string[], m = infos) =>
+            checkMarked("cells", failures, m, "f.md: c", "here");
+
+        it("fails for a failure that isn't about an info", () => {
+            for (const line of [
+                'after the load: shows "x", expected "y"',
+                "after step 1 (click) (variant 2): renders P: coords",
+                'after the load: no warning at "$a"',
+                'after the load: unexpected error doenet-e0104 at "$b"',
+                "after step 1 (click): Error: it stopped: no info at all",
+            ]) {
+                expect(() => check([...both, line])).toThrow(line);
+                // also when its infos are there now
+                expect(() => check([line])).toThrow(line);
+            }
+            expect(reported()).toEqual([]);
+        });
+
+        it("reports the rest", () => {
+            check(both);
+            expect(reported()).toEqual([]);
+            check([]);
+            check(both.slice(1));
+            check([...both, 'after step 1 (click): no info at "$m[$i]"']);
+            check([
+                ...both,
+                'after the load: unexpected info doenet-i0054 at "$m[$i]"',
+            ]);
+            expect(reported()).toEqual([
+                "unexpected pass",
+                "drift",
+                "drift",
+                "drift",
+            ]);
+        });
+
+        it("only: one that names anything else reports every drift", () => {
+            for (const other of [
+                "after the load: shows",
+                'no warning at "$a"',
+                'unexpected info doenet-i0054 at "$l[$i]"',
+            ]) {
+                const fails = [...infos.fails, other];
+                expect(namesOnlyMissingInfos(fails)).toBe(false);
+                check(["after the load: renders P: coords"], {
+                    ...infos,
+                    fails,
+                });
+            }
+            expect(reported()).toEqual(["drift", "drift", "drift"]);
+            expect(namesOnlyMissingInfos(infos.fails)).toBe(true);
+        });
     });
 
     it("fails on the JavaScript core", () => {

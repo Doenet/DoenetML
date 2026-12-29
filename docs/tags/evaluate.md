@@ -54,11 +54,22 @@ doenetML: |
     <mathInput name="mi" prefill="0"/><mathInput name="v" prefill="x"/>
     <setup><function name="f" variables="$v" simplify="none">sin(x)</function></setup>
     <p name="p"><evaluate function="$f" input="$mi"/>|$$f($mi)</p>
-expect: { showsOf: [{ name: p, shows: "\\sin(0)|\\sin(0)" }] }
+expect: { showsOf: [{ name: p, shows: "\\sin(0)|\\sin(0)" }], diagnostics: [{ level: info, marks: 'variables="$v"' }] }
 steps:
     - { do: typeMath, name: mi, value: "\\pi", expect: { showsOf: [{ name: p, shows: "\\sin(\\pi)|\\sin(\\pi)" }] } }
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: p, shows: "\\sin(x)|\\sin(x)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "\\sin(x)|\\sin(x)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variables=\"$v\""'
 ```
 
 ```yaml case
@@ -177,12 +188,23 @@ doenetML: |
     <setup><function name="fs" variables="$v" simplify="none">$fo</function><function name="fn" variables="$v" symbolic="false" simplify="none">$fo</function></setup>
     <p name="s"><evaluate name="a" function="$fs" input="$i"/>|<m>$$fs($i)</m>|<evaluate extend="$a"/>|<evaluate forceSymbolic function="$fs" input="$i"/>|<evaluate forceSymbolic function="$fn" input="$i"/></p>
     <p name="n"><evaluate name="b" function="$fn" input="$i"/>|<m>$$fn($i)</m>|<evaluate extend="$b"/>|<evaluate forceNumeric function="$fn" input="$i"/>|<evaluate forceNumeric function="$fs" input="$i"/></p>
-expect: { showsOf: [{ name: s, shows: "\\sin(0)|\\sin(0)|\\sin(0)|\\sin(0)|\\sin(0)" }, { name: n, shows: "0|0|0|0|0" }] }
+expect: { showsOf: [{ name: s, shows: "\\sin(0)|\\sin(0)|\\sin(0)|\\sin(0)|\\sin(0)" }, { name: n, shows: "0|0|0|0|0" }], diagnostics: [{ level: info, marks: 'variables="$v"' }, { level: info, marks: 'variables="$v"' }] }
 steps:
     - { do: typeMath, name: i, value: "\\pi", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: s, shows: "\\sin(x)|\\sin(x)|\\sin(x)|\\sin(x)|\\sin(x)" }, { name: n, shows: "NaN|NaN|NaN|NaN|NaN" }] } }
     - { do: typeMath, name: fo, value: "\\sin(y)", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
     - { do: reload, expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variables=\"$v\""'
 ```
 
 ```yaml case
@@ -192,13 +214,24 @@ doenetML: |
     <setup><function name="fs" variables="$v1 $v2" simplify="false">$fo</function><function name="fn" variables="$v1 $v2" symbolic="false" simplify="false">$fo</function></setup>
     <p name="s"><evaluate name="a" function="$fs" input="$i1 $i2"/>|<m>$$fs($i1, $i2)</m>|<evaluate extend="$a"/>|<evaluate forceSymbolic function="$fn" input="$i1 $i2"/></p>
     <p name="n"><evaluate name="b" function="$fn" input="$i1 $i2"/>|<m>$$fn($i1, $i2)</m>|<evaluate extend="$b"/>|<evaluate forceNumeric function="$fs" input="$i1 $i2"/></p>
-expect: { showsOf: [{ name: s, shows: "\\sin(0 + 0)|\\sin(0 + 0)|\\sin(0 + 0)|\\sin(0 + 0)" }, { name: n, shows: "0|0|0|0" }] }
+expect: { showsOf: [{ name: s, shows: "\\sin(0 + 0)|\\sin(0 + 0)|\\sin(0 + 0)|\\sin(0 + 0)" }, { name: n, shows: "0|0|0|0" }], diagnostics: [{ level: info, marks: 'variables="$v1 $v2"' }, { level: info, marks: 'variables="$v1 $v2"' }] }
 steps:
     - { do: typeMath, name: i1, value: "\\pi", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi + 0)|\\sin(\\pi + 0)|\\sin(\\pi + 0)|\\sin(\\pi + 0)" }, { name: n, shows: "0|0|0|0" }] } }
     - { do: typeMath, name: i2, value: "2\\pi", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)" }, { name: n, shows: "0|0|0|0" }] } }
     - { do: typeMath, name: v1, value: "u", expect: { showsOf: [{ name: s, shows: "\\sin(x + 2 \\pi)|\\sin(x + 2 \\pi)|\\sin(x + 2 \\pi)|\\sin(x + 2 \\pi)" }, { name: n, shows: "NaN|NaN|NaN|NaN" }] } }
     - { do: typeMath, name: v2, value: "v", expect: { showsOf: [{ name: s, shows: "\\sin(x + y)|\\sin(x + y)|\\sin(x + y)|\\sin(x + y)" }, { name: n, shows: "NaN|NaN|NaN|NaN" }] } }
     - { do: typeMath, name: fo, value: "\\sin(u+v)", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)|\\sin(\\pi + 2 \\pi)" }, { name: n, shows: "0|0|0|0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v1 $v2\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variables=\"$v1 $v2\""'
 ```
 
 ```yaml case
@@ -208,13 +241,24 @@ doenetML: |
     <setup><function name="fs" variables="$v1 $v2" simplify="numbersPreserveOrder" displaySmallAsZero>$fo</function><function name="fn" variables="$v1 $v2" symbolic="false" simplify="numbersPreserveOrder" displaySmallAsZero>$fo</function></setup>
     <p name="s"><evaluate name="a" function="$fs" input="$i1 $i2"/>|<m>$$fs($i1, $i2)</m>|<evaluate extend="$a"/>|<evaluate function="$fn" input="$i1 $i2" forceSymbolic/></p>
     <p name="n"><evaluate name="b" function="$fn" input="$i1 $i2"/>|<m>$$fn($i1, $i2)</m>|<evaluate extend="$b"/>|<evaluate function="$fs" input="$i1 $i2" forceNumeric/></p>
-expect: { showsOf: [{ name: s, shows: "( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )" }, { name: n, shows: "( 0, 1 )|( 0, 1 )|( 0, 1 )|( 0, 1 )" }] }
+expect: { showsOf: [{ name: s, shows: "( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )|( \\sin(0), \\cos(0) )" }, { name: n, shows: "( 0, 1 )|( 0, 1 )|( 0, 1 )|( 0, 1 )" }], diagnostics: [{ level: info, marks: 'variables="$v1 $v2"' }, { level: info, marks: 'variables="$v1 $v2"' }] }
 steps:
     - { do: typeMath, name: i1, value: "\\pi", expect: { showsOf: [{ name: s, shows: "( \\sin(\\pi), \\cos(\\pi) )|( \\sin(\\pi), \\cos(\\pi) )|( \\sin(\\pi), \\cos(\\pi) )|( \\sin(\\pi), \\cos(\\pi) )" }, { name: n, shows: "( 0, -1 )|( 0, -1 )|( 0, -1 )|( 0, -1 )" }] } }
     - { do: typeMath, name: i2, value: "2\\pi", expect: { showsOf: [{ name: s, shows: "( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )" }, { name: n, shows: "( 0, -1 )|( 0, -1 )|( 0, -1 )|( 0, -1 )" }] } }
     - { do: typeMath, name: v1, value: "u", expect: { showsOf: [{ name: s, shows: "( \\sin(x + 2 \\pi), \\cos(x - 2 \\pi) )|( \\sin(x + 2 \\pi), \\cos(x - 2 \\pi) )|( \\sin(x + 2 \\pi), \\cos(x - 2 \\pi) )|( \\sin(x + 2 \\pi), \\cos(x - 2 \\pi) )" }, { name: n, shows: "( NaN, NaN )|( NaN, NaN )|( NaN, NaN )|( NaN, NaN )" }] } }
     - { do: typeMath, name: v2, value: "v", expect: { showsOf: [{ name: s, shows: "( \\sin(x + y), \\cos(x - y) )|( \\sin(x + y), \\cos(x - y) )|( \\sin(x + y), \\cos(x - y) )|( \\sin(x + y), \\cos(x - y) )" }, { name: n, shows: "( NaN, NaN )|( NaN, NaN )|( NaN, NaN )|( NaN, NaN )" }] } }
     - { do: typeMath, name: fo, value: "(\\sin(u+v), \\cos(u-v))", expect: { showsOf: [{ name: s, shows: "( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )|( \\sin(\\pi + 2 \\pi), \\cos(\\pi - 2 \\pi) )" }, { name: n, shows: "( 0, -1 )|( 0, -1 )|( 0, -1 )|( 0, -1 )" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v1 $v2\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variables=\"$v1 $v2\""'
 ```
 
 ```yaml case
@@ -235,12 +279,23 @@ doenetML: |
     <mathInput name="v" prefill="x"/><mathInput name="u" prefill="3v"/><mathInput name="ff" prefill="ax"/>
     <setup><function name="f" variables="$v" symbolic simplify expand>$ff</function></setup>
     <p name="p"><m>f($u) = $$f($u)</m></p>
-expect: { showsOf: [{ name: p, shows: "f(3 v) = 3 a v" }] }
+expect: { showsOf: [{ name: p, shows: "f(3 v) = 3 a v" }], diagnostics: [{ level: info, marks: 'variables="$v"' }] }
 steps:
     - { do: typeMath, name: ff, value: "bx^2", expect: { showsOf: [{ name: p, shows: "f(3 v) = 9 b v^{2}" }] } }
     - { do: typeMath, name: u, value: "cq^2", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b c^{2} q^{4}" }] } }
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b x^{2}" }] } }
     - { do: typeMath, name: ff, value: "ay+by^2", expect: { showsOf: [{ name: p, shows: "f(c q^{2}) = b c^{2} q^{4} + a c q^{2}" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "variables=\"$v\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variables=\"$v\""'
 ```
 
 ```yaml case

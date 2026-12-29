@@ -233,11 +233,27 @@ doenetML: |
     <p name="p">$c.type|$c.values</p>
 expect:
     showsOf: [{ name: p, shows: "bar|4, 9" }]
+    diagnostics:
+        - { level: info, marks: 'type="$ti"' }
 steps:
     - do: typeText
       name: ti
       value: line
       expect: { showsOf: [{ name: p, shows: "line|4, 9" }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "type=\"$ti\""'
+    cells:
+        ref: "#4980, #5180"
+        reason: "a type written as a reference is error e0090; no info at load where a reader could cause it"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (typeText): p shows'
+            - 'no info at "type=\"$ti\""'
+            - 'unexpected error doenet-e0090 at "type=\"$ti\""'
 ```
 
 ```yaml case

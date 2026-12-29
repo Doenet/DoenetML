@@ -29,7 +29,7 @@ attribute's type:
   isn't a value of that type is an error at the attribute, in every list attribute, however many
   entries are good: `parameters="2 y"` on a `<matchesPattern>`, whose parameters are variables.
   An array where a point goes (`[5, 6]` in `vertices`) keeps its own rule instead: it is a blank
-  point, with a warning, or an info while a value gives it (VALUES-2.6's Exceptions,
+  point, with a warning, or an info where a value that can change gives it (VALUES-2.6's Exceptions,
   DIAGNOSTICS-2.2);
 - a boolean attribute is read as a `<boolean>` reads its content, so an expression written there is
   computed: `hide="3 > 2"` hides, and `disabled="1 = 2"` is false;
@@ -70,8 +70,8 @@ the entry left out (matchesPattern.parameter-warnings, mathInput.function-names)
 **Exceptions.**
 - An attribute that names a type, a tag or a property (`type`, `componentType`, `sortByProp`) is a
   name, matched exactly, not a keyword: TYPES-2.5.
-- A value from a reference that can change is judged as the document runs, with an info while it
-  is invalid: DIAGNOSTICS-2.8.
+- A value from a reference that can change is read as not written while it is invalid, with an info
+  at load: DIAGNOSTICS-2.8.
 
 **Related.** ATTRIBUTES-2.1, DIAGNOSTICS-2.8, NAMES-1.1, TYPES-2.5.
 
@@ -508,6 +508,7 @@ expect:
     shows: "[end] A"
     references:
         - { ref: $c.hAlign, value: end }
+    diagnostics: [{ level: info, marks: 'hAlign="$a"' }]
 steps:
     - do: typeText
       name: a
@@ -517,24 +518,40 @@ steps:
           references:
               - { ref: $c.hAlign, value: center }
 expectedFailures:
-    cells:
-        ref: "#4032"
-        reason: "a reference in a layout attribute is cells-banned, and the cell an error box with no hAlign"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: shows"
-            - "after the load: $c.hAlign is"
-            - 'after the load: unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
-            - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $c.hAlign is"
-            - 'after step 1 (typeText): unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
+            - 'no info at "hAlign=\"$a\""'
+    cells:
+        ref: "#4032, #5180"
+        reason: "a reference in a layout attribute is cells-banned, and the cell an error box with no hAlign; no info at load where a reader could cause it"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: $c.hAlign is'
+            - 'after step 1 (typeText): shows'
+            - 'after step 1 (typeText): $c.hAlign is'
+            - 'no info at "hAlign=\"$a\""'
+            - 'unexpected error cells-banned at "<cell name=\"c\" hAlign=\"$a\">A</cell>"'
 ```
 
 ```yaml case
 name: a display setting that is one reference is its value, and follows it
 doenetML: <mathInput name="mi" prefill="4"/><number name="n">$mi</number><math displayDigits="$n">3.123456x</math>
-expect: { shows: "[4] 4 3.123x" }
+expect: { shows: "[4] 4 3.123x", diagnostics: [{ level: info, marks: 'displayDigits="$n"' }] }
 steps:
     - { do: typeMath, name: mi, value: "2", expect: { shows: "[2] 2 3.1x" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "displayDigits=\"$n\""'
+    cells:
+        ref: "#3494"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "displayDigits=\"$n\""'
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references

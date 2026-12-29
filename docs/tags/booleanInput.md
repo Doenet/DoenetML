@@ -202,8 +202,8 @@ steps:
 default), after it, or `start`, before it, read in any letter case (ATTRIBUTES-1.1). Before is to
 its left in a left-to-right document, and to its right in a right-to-left one. A value from a
 reference is followed as it changes (ATTRIBUTES-1.2). Another value is an error at `labelPosition`,
-which is read as not written, and one that a value that can change gives is read as not written
-with an info while it is (DIAGNOSTICS-2.8). `$bi.labelPosition` is the position used
+which is read as not written, and so is one that a value that can change gives, with an info at
+`labelPosition`, at load (DIAGNOSTICS-2.8). `$bi.labelPosition` is the position used
 (PROPERTIES-2.1). A toggle button (`booleanInput.toggle-button`) has its label in it, so
 `labelPosition` written on one does nothing, and is a warning at the attribute (DIAGNOSTICS-2.8).
 
@@ -232,7 +232,8 @@ doenetML: |
 expect:
     renders:
         bi: { label: L, labelPosition: start }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -240,14 +241,23 @@ steps:
       expect:
           renders:
               bi: { labelPosition: end }
-          diagnostics: []
     - do: typeText
       name: ti
       value: start
       expect:
           renders:
               bi: { labelPosition: start }
-          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -272,14 +282,15 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: a labelPosition read from a text input that isn't one is read as not written, with an info while it isn't
+name: a labelPosition read from a text input is read as not written while it isn't one, with an info at load
 doenetML: |
     <textInput name="ti" prefill="start"/>
     <booleanInput name="bi" labelPosition="$ti"><label>L</label></booleanInput>
 expect:
     renders:
         bi: { label: L, labelPosition: start }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -287,27 +298,24 @@ steps:
       expect:
           renders:
               bi: { labelPosition: end }
-          diagnostics: [ { level: info, marks: 'labelPosition="$ti"' } ]
     - do: typeText
       name: ti
       value: start
       expect:
           renders:
               bi: { labelPosition: start }
-          diagnostics: []
 expectedFailures:
     js:
         ref: "#4210"
         reason: "the info is at the whole tag, and stays once the value is a position"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
-            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<booleanInput name=\"bi\"'
-            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<booleanInput name=\"bi\"'
+            - 'no info at "labelPosition=\"$ti\""'
+            - 'unexpected info doenet-i0048 at "<booleanInput name=\"bi\" labelPosition=\"$ti\"><label>L</label></booleanInput>"'
     cells:
-        ref: "#4210 (decided 2026-12-21; ADR 0013)"
-        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case

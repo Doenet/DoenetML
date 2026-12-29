@@ -912,10 +912,27 @@ principle: VALUES-1.1
 doenetML: |
     <mathInput name="mi" prefill="6"/><textInput name="ti" prefill="5px"/>
     <textInput name="a" expanded width="$mi%"/><textInput name="b" expanded width="$mi PX" height="$mi In"/><textInput name="c" expanded width="$ti"/>
-expect: { renders: { a: { width: "6%" }, b: { width: "6px", height: "576px" }, c: { width: "5px" } } }
+expect: { renders: { a: { width: "6%" }, b: { width: "6px", height: "576px" }, c: { width: "5px" } }, diagnostics: [{ level: info, marks: 'width="$mi%"' }, { level: info, marks: 'width="$mi PX"' }, { level: info, marks: 'height="$mi In"' }, { level: info, marks: 'width="$ti"' }] }
 steps:
     - { do: typeMath, name: mi, value: "0.5", expect: { renders: { a: { width: "0.5%" }, b: { width: "0.5px", height: "48px" } } } }
     - { do: typeText, name: ti, value: "40%", expect: { renders: { c: { width: "40%" } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "width=\"$mi%\""'
+            - 'no info at "width=\"$mi PX\""'
+            - 'no info at "height=\"$mi In\""'
+            - 'no info at "width=\"$ti\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "width=\"$mi%\""'
+            - 'no info at "width=\"$mi PX\""'
+            - 'no info at "height=\"$mi In\""'
+            - 'no info at "width=\"$ti\""'
 ```
 
 ### textInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -925,7 +942,7 @@ default), before it, or `end`, after it, read in any letter case (ATTRIBUTES-1.1
 left in a left-to-right document, and to its right in a right-to-left one; for an expanded box that
 fills the width it is in, it is above, and after is below. A value from a reference is followed as
 it changes (ATTRIBUTES-1.2). Another value is an error at `labelPosition`, which is read as not
-written, and one that a value that can change gives is read as not written with an info while it is
+written, and so is one that a value that can change gives, with an info at `labelPosition`, at load
 (DIAGNOSTICS-2.8). `$tb.labelPosition` is the position used (PROPERTIES-2.1).
 
 ```yaml case
@@ -955,7 +972,8 @@ doenetML: |
 expect:
     renders:
         tb: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -963,14 +981,23 @@ steps:
       expect:
           renders:
               tb: { labelPosition: start }
-          diagnostics: []
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               tb: { labelPosition: end }
-          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -995,14 +1022,15 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: a labelPosition read from a text input that isn't one is read as not written, with an info while it isn't
+name: a labelPosition read from a text input is read as not written while it isn't one, with an info at load
 doenetML: |
     <textInput name="ti" prefill="end"/>
     <textInput name="tb" labelPosition="$ti"><label>L</label></textInput>
 expect:
     renders:
         tb: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -1010,25 +1038,22 @@ steps:
       expect:
           renders:
               tb: { labelPosition: start }
-          diagnostics: [ { level: info, marks: 'labelPosition="$ti"' } ]
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               tb: { labelPosition: end }
-          diagnostics: []
 expectedFailures:
     js:
         ref: "#4210"
         reason: "the info is at the whole tag, and stays once the value is a position"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
-            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<textInput name=\"tb\"'
-            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<textInput name=\"tb\"'
+            - 'no info at "labelPosition=\"$ti\""'
+            - 'unexpected info doenet-i0048 at "<textInput name=\"tb\" labelPosition=\"$ti\"><label>L</label></textInput>"'
     cells:
-        ref: "#4210 (decided 2026-12-21; ADR 0013)"
-        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+            - 'no info at "labelPosition=\"$ti\""'
 ```

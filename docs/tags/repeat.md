@@ -101,7 +101,7 @@ doenetML: |
     <mathInput name="n" prefill="2" /><mathInput name="m" prefill="0" />
     <setup><sequence name="s" length="$n" /><sequence name="s10" length="$m" from="10" /></setup>
     <p><repeat for="0 $s $s10" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
-expect: { shows: "[2] [0] (1,0), (2,1), (3,2)" }
+expect: { shows: "[2] [0] (1,0), (2,1), (3,2)", diagnostics: [{ level: info, marks: 'length="$n"' }, { level: info, marks: 'length="$m"' }] }
 steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] [0] (1,0)" } }
     - {
@@ -117,6 +117,19 @@ steps:
           expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" },
       }
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "length=\"$m\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "length=\"$m\""'
 ```
 
 ```yaml case
@@ -125,12 +138,23 @@ doenetML: |
     <mathInput name="n" prefill="1"/>
     <setup><group name="g"><repeatForSequence length="$n" valueName="j"><math>$j</math></repeatForSequence></group></setup>
     <p><repeat for="$g" valueName="v" indexName="i">[$i: $v]</repeat></p>
-expect: { shows: "[1] [1: 1]" }
+expect: { shows: "[1] [1: 1]", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "3"
       expect: { shows: "[3] [1: 1], [2: 2], [3: 3]" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -186,12 +210,25 @@ expect: { shows: "1, 2, 3" }
 ```yaml case
 name: the iterations follow a property whose value is a list as it grows
 doenetML: <setup><function name="f" variables="u v">(u+1, 2v)</function><functionIterates name="it" function="$f" initialValue="(0,1)" numIterates="$n" /></setup><mathInput name="n" prefill="3" /><p><repeat name="r" for="$it.allIteratesWithInitial" valueName="x" indexName="i"><number>$x[2] + $i</number></repeat></p><p>$r[2]</p>
-expect: { shows: "[3] 2, 4, 7, 12 4" }
+expect: { shows: "[3] 2, 4, 7, 12 4", diagnostics: [{ level: info, marks: 'numIterates="$n"' }, { level: info, marks: '$r[2]' }] }
 steps:
     - do: typeMath
       name: n
       value: "4"
       expect: { shows: "[4] 2, 4, 7, 12, 21 4" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
+            - 'no info at "$r[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
+            - 'no info at "$r[2]"'
 ```
 
 ```yaml case
@@ -226,6 +263,7 @@ expect:
         - { level: info, marks: "$m2[2]" }
         - { level: info, marks: "$m2[2].pt" }
         - { level: info, marks: "$m1[2].pt" }
+        - { level: info, marks: 'length="$n"' }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1,2), (2,4) (1,4), (4,16) (4,16)|(4,16)|(2,4)" } }
     - do: typeMath
@@ -233,10 +271,6 @@ steps:
       value: "1"
       expect:
           shows: "[1] (1,2) (1,4) ＿|＿|＿"
-          diagnostics:
-              - { level: info, marks: "$m2[2]" }
-              - { level: info, marks: "$m2[2].pt" }
-              - { level: info, marks: "$m1[2].pt" }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] (1,2), (2,4), (3,6) (1,4), (4,16), (9,36) (4,16)|(4,16)|(2,4)" } }
 expectedFailures:
     js:
@@ -246,17 +280,15 @@ expectedFailures:
             - 'no info at "$m2[2]"'
             - 'no info at "$m2[2].pt"'
             - 'no info at "$m1[2].pt"'
-            - "unexpected warning doenet-w0181"
+            - 'no info at "length=\"$n\""'
+            - 'unexpected warning doenet-w0181 at "$m2[2]"'
+            - 'unexpected warning doenet-w0181 at "$m2[2].pt"'
+            - 'unexpected warning doenet-w0181 at "$m1[2].pt"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is given at load, for the length an input sets, and stays while the index names an item: the core's diagnostics are the compile stage's"
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m2[2]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m2[2].pt"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m1[2].pt"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m2[2]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m2[2].pt"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m1[2].pt"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ### repeat.type: `type` says how to read literal text in `for`, and types every item when written
@@ -405,10 +437,21 @@ name: numItems follows the for as it changes
 doenetML: |
     <mathInput name="n" prefill="0"/><sequence name="s" length="$n" hide/>
     <repeat name="r" for="$s" valueName="v"><p>$v</p></repeat><p>$r.numItems</p>
-expect: { shows: "[0] 0" }
+expect: { shows: "[0] 0", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 1 2 2" } }
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1 1" } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -1350,7 +1393,7 @@ name: a dragged literal is its iteration's own, through a shrink, a regrow and a
 doenetML: |
     <mathInput name="n" prefill="3"/>
     <graph><repeatForSequence from="1" to="$n" indexName="i" name="Ps"><point name="P">($i, 1)</point></repeatForSequence></graph>
-expect: { shows: "[3] [graph: point, point, point]" }
+expect: { shows: "[3] [graph: point, point, point]", diagnostics: [{ level: info, marks: 'to="$n"' }] }
 steps:
     - do: drag
       name: Ps[3].P
@@ -1378,10 +1421,16 @@ steps:
               Ps[3].P: { coords: [3, 5] }
 expectedFailures:
     js:
-        ref: "#3809"
-        reason: "the path Ps[3].P into a repeat built as a list doesn't resolve: the drag can't be sent"
+        ref: "#3809, #3949"
+        reason: "the path Ps[3].P into a repeat built as a list doesn't resolve: the drag can't be sent; an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (drag): Error: "Ps[3].P" does not resolve'
+            - 'after the load: no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1424,6 +1473,8 @@ doenetML: |
     <graph><repeatForSequence name="r" from="1" to="$n" indexName="i"><point name="P">($i, 1)</point></repeatForSequence></graph>
 expect:
     shows: "[3] [graph]"
+    diagnostics:
+        - { level: info, marks: 'to="$n"' }
 steps:
     - do: drag
       name: r[3].P
@@ -1448,10 +1499,16 @@ steps:
               r[4].P: { coords: [4, 1] }
 expectedFailures:
     js:
-        ref: "#3809"
-        reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
+        ref: "#3809, #3949"
+        reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it; an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (drag): Error: "r[3].P" does not resolve'
+            - 'after the load: no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1509,7 +1566,7 @@ expectedFailures:
 name: a tuple's literal coordinate takes a write in one iteration and stays with its position
 principle: [INTERACTION-1.3, REPEATS-1.3]
 doenetML: <mathInput name="from" prefill="1" /><p><repeatForSequence name="r" from="$from" to="3" valueName="v"><math>($v, 0)</math></repeatForSequence></p><mathInput name="mi" bindValueTo="$r[2]" />
-expect: { shows: "[1] (1,0), (2,0), (3,0) [(2,0)]" }
+expect: { shows: "[1] (1,0), (2,0), (3,0) [(2,0)]", diagnostics: [{ level: info, marks: '$r[2]' }, { level: info, marks: 'from="$from"' }] }
 steps:
     - do: typeMath
       name: mi
@@ -1522,18 +1579,24 @@ steps:
     - do: reload
       expect: { shows: "[0] (0,0), (1,5), (2,0), (3,0) [(1,5)]" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "$r[2]"'
+            - 'no info at "from=\"$from\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
 ```
 
 ```yaml case
 name: a literal math nested in the template takes a write in one iteration
 principle: INTERACTION-1.3
 doenetML: <mathInput name="n" prefill="3" /><p><repeatForSequence name="r" from="2" to="$n" valueName="v"><math>$v <math>x</math></math></repeatForSequence></p><mathInput name="mi1" bindValueTo="$r[1]" /><mathInput name="mi2" bindValueTo="$r[2]" />
-expect: { shows: "[3] 2x, 3x [2x] [3x]" }
+expect: { shows: "[3] 2x, 3x [2x] [3x]", diagnostics: [{ level: info, marks: '$r[1]' }, { level: info, marks: '$r[2]' }, { level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: mi1
@@ -1544,11 +1607,18 @@ steps:
       value: "3z"
       expect: { shows: "[3] 2y, 3z [2y] [3z]" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "$r[1]"'
+            - 'no info at "$r[2]"'
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1573,7 +1643,7 @@ steps:
 name: a literal written in an iteration past a shrink comes back as it was, through a reload
 principle: [REPEATS-1.3, SAVING-1.1]
 doenetML: <mathInput name="n" prefill="3" /><p><repeatForSequence name="r" from="1" to="$n" valueName="v"><math>($v, 0)</math></repeatForSequence></p><mathInput name="mi" bindValueTo="$r[3]" /><p><repeatForSequence name="r2" from="1" to="$n"><number>7</number></repeatForSequence></p><mathInput name="mi2" bindValueTo="$r2[3]" />
-expect: { shows: "[3] (1,0), (2,0), (3,0) [(3,0)] 7, 7, 7 [7]" }
+expect: { shows: "[3] (1,0), (2,0), (3,0) [(3,0)] 7, 7, 7 [7]", diagnostics: [{ level: info, marks: '$r[3]' }, { level: info, marks: '$r2[3]' }, { level: info, marks: 'to="$n"' }, { level: info, marks: 'to="$n"' }] }
 steps:
     - do: typeMath
       name: mi
@@ -1594,11 +1664,18 @@ steps:
       value: "4"
       expect: { shows: "[4] (1,0), (2,0), (3,8), (4,0) [(3,8)] 7, 7, 4, 7 [4]" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "$r[3]"'
+            - 'no info at "$r2[3]"'
+            - 'no info at "to=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$n\""'
 ```
 
 ## Responses

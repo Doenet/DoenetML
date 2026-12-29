@@ -26,9 +26,9 @@ to `yMax` up, each −10 or 10 unless written. Writing some of them leaves the o
 defaults. Each is a number, written as a math is (`-pi`, `2pi`), or from a reference or an
 expression that a change to what it references changes (ATTRIBUTES-1.2, ATTRIBUTES-1.3). Text that
 isn't a number is an error at the attribute, and the graph is drawn as if it weren't written
-(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a value that can change, it is an info while the value
-isn't a number, and the bound is drawn as if it weren't written (DIAGNOSTICS-2.2). Each bound is a property of the graph (PROPERTIES-2.1), and so
-are `xScale` and `yScale`, the width `xMax − xMin` and the height `yMax − yMin` of the region.
+(ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a value that can change, it is an info at the attribute, at
+load, and while the value isn't a number the bound is drawn as if it weren't written
+(DIAGNOSTICS-2.9). Each bound is a property of the graph (PROPERTIES-2.1), and so are `xScale` and `yScale`, the width `xMax − xMin` and the height `yMax − yMin` of the region.
 
 ```yaml case
 name: by default x and y run from −10 to 10
@@ -80,6 +80,10 @@ doenetML: |
 expect:
     renders:
         g: { xMin: -3, xMax: 5, yMin: -3.141592653589793, yMax: 6.283185307179586 }
+    diagnostics:
+        - { level: info, marks: 'xMin="$n"' }
+        - { level: info, marks: 'xMax="2-$n"' }
+        - { level: info, marks: '<graph name="g" xMin="$n" xMax="2-$n" yMin="-pi" yMax="2pi"/>' }
 steps:
     - do: typeMath
       name: n
@@ -91,12 +95,19 @@ steps:
               - { ref: $g.xMin, value: -4 }
               - { ref: $g.xMax, value: 6 }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'no info at "xMin=\"$n\""'
+            - 'no info at "xMax=\"2-$n\""'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
+    cells:
+        ref: "#5180, #4079"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "xMax=\"2-$n\""'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\" xMax=\"2-$n\" yMin=\"-pi\" yMax=\"2pi\"/>"'
 ```
 
 ```yaml case
@@ -122,7 +133,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a bound from an input that isn't a number is an info while it isn't, and the bound keeps its default
+name: a bound from an input is an info at load, and keeps its default while the input isn't a number
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <mathInput name="n" prefill="-3"/>
@@ -130,6 +141,9 @@ doenetML: |
 expect:
     renders:
         g: { xMin: -3, xMax: 10 }
+    diagnostics:
+        - { level: info, marks: 'xMin="$n"' }
+        - { level: info, marks: '<graph name="g" xMin="$n"/>' }
 steps:
     - do: typeMath
       name: n
@@ -139,8 +153,6 @@ steps:
               g: { xMin: -10, xMax: 10 }
           references:
               - { ref: $g.xMin, value: -10 }
-          diagnostics:
-              - { level: info, marks: 'xMin="$n"' }
     - do: typeMath
       name: n
       value: "2"
@@ -152,24 +164,24 @@ expectedFailures:
         ref: "#3072"
         reason: "the bound is NaN, with no info"
         fails:
-            - "after step 1 (typeMath): renders g: xMin"
-            - "after step 1 (typeMath): $g.xMin is"
-            - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): renders g: xMin'
+            - 'after step 1 (typeMath): $g.xMin is'
+            - 'no info at "xMin=\"$n\""'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
+        ref: "#4079"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
-            - 'after step 2 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
 ### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
 
-**Statement.** Bounds that cross, an `xMin` that isn't less than `xMax` (or a `yMin` that isn't
-less than `yMax`), are kept as written, and the graph is drawn with them, with a warning at the
-graph (DIAGNOSTICS-2.1). When they come from a value that can change, it is an info instead, while
-they cross (DIAGNOSTICS-2.2). A bound not written keeps its default even when a bound written
-crosses it: `xMin="20"` alone leaves `xMax` at 10.
+**Statement.** Bounds that cross, an `xMin` that isn't less than `xMax` (or a `yMin` that isn't less
+than `yMax`), are kept as written, and the graph is drawn with them, with a warning at the graph
+(DIAGNOSTICS-2.1). When a value that can change could make them cross, it is an info instead, at
+load (DIAGNOSTICS-2.9). A bound not written keeps its default even when a bound written crosses it:
+`xMin="20"` alone leaves `xMax` at 10.
 
 ```yaml case
 name: bounds written crossed or equal are kept, with a warning at the graph
@@ -219,7 +231,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: bounds from an input that cross are an info while they cross
+name: a bound from an input that may cross the other is an info at load
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <mathInput name="n" prefill="0"/>
@@ -227,6 +239,9 @@ doenetML: |
 expect:
     renders:
         g: { xMin: 0, xMax: 10 }
+    diagnostics:
+        - { level: info, marks: '<graph name="g" xMin="$n"/>' }
+        - { level: info, marks: 'xMin="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -234,8 +249,6 @@ steps:
       expect:
           renders:
               g: { xMin: 20, xMax: 10 }
-          diagnostics:
-              - { level: info, marks: '<graph name="g" xMin="$n"/>' }
     - do: typeMath
       name: n
       value: "-3"
@@ -247,15 +260,13 @@ expectedFailures:
         ref: "#4079"
         reason: "no info"
         fails:
-            - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
+            - 'no info at "xMin=\"$n\""'
     cells:
-        ref: "#4079, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info"
+        ref: "#4079, #5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
-            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
-            - 'after step 2 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'no info at "<graph name=\"g\" xMin=\"$n\"/>"'
 ```
 
 ## Navigation
@@ -409,19 +420,18 @@ steps:
 
 ### graph.fix-axes: `fixAxes` holds the bounds; `fixed` holds them and everything in the graph
 
-**Statement.** A graph with `fixAxes` can't be panned or zoomed: a reader's navigation is
-refused, and it is drawn with no navigation bar. `fixAxes` holds only the bounds: the objects in
-the graph can still be dragged. A `fixed` graph refuses every change (INHERITANCE-1.1), so it has
-`fixAxes` too, and the objects in it are fixed as well (INHERITANCE-1.5). `fixAxes` is a property
-of the graph (PROPERTIES-2.1), true for a fixed graph: `fixAxes="false"` on a fixed graph is
-ignored, with a warning at it (DIAGNOSTICS-2.8). An extend or a copy of a graph with `fixAxes` has
-it too (REFERENCES-1.5, INHERITANCE-1.7). `fixAxes` refuses a change to a bound or a scale through
-an input bound to it (`xMin`, `xMax`, `yMin`, `yMax`, `xScale`, `yScale`): the input snaps back.
-Such an input can never write, so with `fixAxes` written it is a warning at the input
-(INTERACTION-1.1), as decided on #3250; it isn't an error, and the input still shows the value.
-When `fixAxes` comes from a value that can change, it is an info at the input while `fixAxes` is
-true (DIAGNOSTICS-2.2). An input that is itself `disabled` or `fixed`, written on it or inherited,
-gets neither (INTERACTION-1.1).
+**Statement.** A graph with `fixAxes` can't be panned or zoomed: a reader's navigation is refused,
+and it is drawn with no navigation bar. `fixAxes` holds only the bounds: the objects in the graph
+can still be dragged. A `fixed` graph refuses every change (INHERITANCE-1.1), so it has `fixAxes`
+too, and the objects in it are fixed as well (INHERITANCE-1.5). `fixAxes` is a property of the graph
+(PROPERTIES-2.1), true for a fixed graph: `fixAxes="false"` on a fixed graph is ignored, with a
+warning at it (DIAGNOSTICS-2.8). An extend or a copy of a graph with `fixAxes` has it too
+(REFERENCES-1.5, INHERITANCE-1.7). `fixAxes` refuses a change to a bound or a scale through an input
+bound to it (`xMin`, `xMax`, `yMin`, `yMax`, `xScale`, `yScale`): the input snaps back. Such an
+input can never write, so with `fixAxes` written it is a warning at the input (INTERACTION-1.1), as
+decided on #3250; it isn't an error, and the input still shows the value. When `fixAxes` comes from
+a value that can change, it is an info at the input, at load (DIAGNOSTICS-2.9). An input that is
+itself `disabled` or `fixed`, written on it or inherited, gets neither (INTERACTION-1.1).
 
 ```yaml case
 name: a graph with fixAxes refuses a pan, and a graph without it pans
@@ -600,13 +610,7 @@ expectedFailures:
         ref: "#4080"
         reason: "no warning"
         fails:
-            - 'after the load: no warning at "fixAxes=\"false\""'
-    cells:
-        ref: "#4080"
-        reason: "the steps leave out the warning, which is there from the load on"
-        fails:
-            - 'after step 1 (navigate): unexpected warning cells-attribute-ignored at "fixAxes=\"false\""'
-            - 'after step 2 (navigate): unexpected warning cells-attribute-ignored at "fixAxes=\"false\""'
+            - 'no warning at "fixAxes=\"false\""'
 ```
 
 ```yaml case
@@ -697,7 +701,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: with fixAxes from an input, an input bound to a bound or a scale is an info while fixAxes is true
+name: with fixAxes from an input, an input bound to a bound or a scale is an info at load, whatever fixAxes is
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <booleanInput name="b" prefill="true"/>
@@ -719,9 +723,6 @@ steps:
               - { name: mi, shows: "[-10]" }
           renders:
               g: { xMin: -10 }
-          diagnostics:
-              - { level: info, marks: '<mathInput name="mi" bindValueTo="$g.xMin"/>' }
-              - { level: info, marks: '<mathInput name="ms" bindValueTo="$g.yScale"/>' }
     - do: setBoolean
       name: b
       value: false
@@ -741,18 +742,14 @@ expectedFailures:
         ref: "#3178"
         reason: "no info at a binding that can't write while fixAxes is true"
         fails:
-            - 'after the load: no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
-            - 'after the load: no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
-            - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
-            - 'after step 1 (typeMath): no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+            - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
     cells:
-        ref: "ADR 0126"
-        reason: "accepted divergence: a diagnostic is the compile's alone, and none appears or goes as a value changes (ADR 0126, decision 5; the maintainer's decision)"
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
-            - 'after the load: no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
-            - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
-            - 'after step 1 (typeMath): no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
+            - 'no info at "<mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>"'
+            - 'no info at "<mathInput name=\"ms\" bindValueTo=\"$g.yScale\"/>"'
 ```
 
 ```yaml case
@@ -1229,7 +1226,8 @@ number may be any math (`pi/2`), and the two may be separated by a comma, as any
 follows it (ATTRIBUTES-1.2). A copy of a graph has its grid (INHERITANCE-1.7). A value that is
 none of these (`foo`, one number, a spacing that isn't positive) is an error at the attribute, and
 the graph is drawn with no grid, as if it weren't written (ATTRIBUTES-1.1, DIAGNOSTICS-2.8); from a
-value that can change, it is an info while the value can't be used (DIAGNOSTICS-2.2).
+value that can change, it is an info at the attribute, at load, and no grid is drawn while the value
+can't be used (DIAGNOSTICS-2.9).
 
 A graph has no property `grid`: `$g.grid` is an error (PROPERTIES-2.1's exception). The two kinds
 of grid are different things: a named grid (`medium`, `dense`) rescales with the graph as it is
@@ -1297,6 +1295,9 @@ expect:
     renders:
         g1: { grid: [2, 3] }
         g2: { grid: dense }
+    diagnostics:
+        - { level: info, marks: 'grid="$a $b"' }
+        - { level: info, marks: 'grid="$t"' }
 steps:
     - do: typeMath
       name: a
@@ -1311,16 +1312,12 @@ steps:
           renders:
               g2: { grid: medium }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used: at the spacings read from inputs and at the setting read from a text input"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info cells-setting-default at "grid=\"$a $b\""'
-            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "grid=\"$a $b\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "grid=\"$t\""'
-            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$a $b\""'
-            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'no info at "grid=\"$a $b\""'
+            - 'no info at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1365,7 +1362,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a grid from an input it can't use is an info while it can't, and no grid is drawn
+name: a grid from an input is an info at load, and no grid is drawn while it can't be used
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <textInput name="t" prefill="dense"/>
@@ -1373,6 +1370,8 @@ doenetML: |
 expect:
     renders:
         g: { grid: dense }
+    diagnostics:
+        - { level: info, marks: 'grid="$t"' }
 steps:
     - do: typeText
       name: t
@@ -1380,8 +1379,6 @@ steps:
       expect:
           renders:
               g: { grid: none }
-          diagnostics:
-              - { level: info, marks: 'grid="$t"' }
     - do: typeText
       name: t
       value: medium
@@ -1393,14 +1390,8 @@ expectedFailures:
         ref: "#3072"
         reason: "the info is at the whole graph"
         fails:
-            - 'after step 1 (typeText): no info at "grid=\"$t\""'
             - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\"/>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
-        fails:
-            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
-            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'no info at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1413,7 +1404,7 @@ expect:
 ```
 
 ```yaml case
-name: a grid of two spacings written as products, read from inputs, is an info while they are empty or one isn't positive
+name: a grid of two spacings written as products, read from inputs, is an info at load, and no grid while they are empty or one isn't positive
 principle: [ATTRIBUTES-1.3, LISTS-1.6, DIAGNOSTICS-2.2]
 doenetML: |
     <mathInput name="a"/><mathInput name="b"/><number name="n">$b</number>
@@ -1427,57 +1418,38 @@ steps:
       value: "3"
       expect:
           renders: { g: { grid: none }, h: { grid: none } }
-          diagnostics: [{ level: info, marks: grid="$a $b" }, { level: info, marks: grid="2$a 3$n" }]
     - { do: typeMath, name: b, value: "1.5", expect: { renders: { g: { grid: [3, 1.5] }, h: { grid: [6, 4.5] } } } }
     - do: typeMath
       name: a
       value: "-1"
       expect:
           renders: { g: { grid: none }, h: { grid: none } }
-          diagnostics: [{ level: info, marks: grid="$a $b" }, { level: info, marks: grid="2$a 3$n" }]
 expectedFailures:
     js:
         ref: "#3072"
         reason: "the info is at the whole graph"
         fails:
-            - 'after the load: no info at "grid=\"$a $b\""'
-            - 'after the load: no info at "grid=\"2$a 3$n\""'
-            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
-            - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
-            - 'after step 1 (typeMath): no info at "grid=\"$a $b\""'
-            - 'after step 1 (typeMath): no info at "grid=\"2$a 3$n\""'
-            - 'after step 1 (typeMath): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
-            - 'after step 3 (typeMath): no info at "grid=\"$a $b\""'
-            - 'after step 3 (typeMath): no info at "grid=\"2$a 3$n\""'
-            - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
-            - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile, so it stays once the spacings are usable"
-        fails:
-            - 'after step 2 (typeMath): unexpected info cells-setting-default at "grid=\"$a $b\""'
-            - 'after step 2 (typeMath): unexpected info cells-setting-default at "grid=\"2$a 3$n\""'
+            - 'no info at "grid=\"$a $b\""'
+            - 'no info at "grid=\"2$a 3$n\""'
+            - 'unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
+            - 'unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
 ```
 
 ```yaml case
 name: a grid follows a boolean, or a text that is true, false or none, and spaces stay inside a spacing beside a comma
 principle: [ATTRIBUTES-1.2, LISTS-1.6]
 doenetML: <booleanInput name="b"/><graph name="g" grid="$b"/><textInput name="t" prefill="true"/><graph name="h" grid="$t"/><graph name="k" grid="pi / 2, 1"/>
-expect: { renders: { g: { grid: none }, h: { grid: medium }, k: { grid: [1.5707963267948966, 1] } } }
+expect: { renders: { g: { grid: none }, h: { grid: medium }, k: { grid: [1.5707963267948966, 1] } }, diagnostics: [{ level: info, marks: 'grid="$t"' }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { renders: { g: { grid: medium } } } }
     - { do: typeText, name: t, value: "false", expect: { renders: { h: { grid: none } } } }
     - { do: typeText, name: t, value: "none", expect: { renders: { h: { grid: none } } } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile, so it is there while the text gives a grid too"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
-            - 'after step 1 (setBoolean): unexpected info cells-setting-default at "grid=\"$t\""'
-            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
-            - 'after step 3 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'no info at "grid=\"$t\""'
 ```
 
 ```yaml case
@@ -1494,13 +1466,8 @@ expectedFailures:
         ref: "#3072"
         reason: "the info is at the whole graph"
         fails:
-            - 'after the load: no info at "grid=\"$t\""'
             - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile, so it stays once the text is a setting"
-        fails:
-            - 'after step 1 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'no info at "grid=\"$t\""'
 ```
 
 ## Size
@@ -1602,6 +1569,9 @@ expect:
     references:
         - { ref: $g1.size, value: tiny }
         - { ref: $g2.size, value: small }
+    diagnostics:
+        - { level: info, marks: 'width="$w"' }
+        - { level: info, marks: 'size="$s"' }
 steps:
     - do: typeMath
       name: w
@@ -1619,6 +1589,19 @@ steps:
               g2: { width: 850px }
           references:
               - { ref: $g2.size, value: full }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "width=\"$w\""'
+            - 'no info at "size=\"$s\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "width=\"$w\""'
+            - 'no info at "size=\"$s\""'
 ```
 
 ```yaml case
@@ -1768,6 +1751,9 @@ expect:
     renders:
         g1: { xMin: -5, xMax: 15, yMin: -10, yMax: 10, aspectRatio: 1 }
         g2: { xMin: -30, xMax: 30, yMin: -20, yMax: 40, aspectRatio: 1 }
+    diagnostics:
+        - { level: info, marks: 'aspectRatio="$r"' }
+        - { level: info, marks: 'aspectRatio="$r"' }
 steps:
     - do: typeMath
       name: r
@@ -1783,6 +1769,17 @@ steps:
           renders:
               g1: { xMin: -5, xMax: 15, yMin: -20, yMax: 20, aspectRatio: 0.5 }
               g2: { xMin: -30, xMax: 0, yMin: -20, yMax: 40, aspectRatio: 0.5 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "aspectRatio=\"$r\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "aspectRatio=\"$r\""'
 ```
 
 ```yaml case
@@ -1925,16 +1922,21 @@ expect: { renders: { g: { xMin: -4, xMax: 4, yMin: 0, yMax: 4, aspectRatio: 2 },
 ```yaml case
 name: the ratio follows a bound from an input
 doenetML: <mathInput name="n" prefill="10"/><graph name="g" identicalAxisScales xMax="$n"/>
-expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 } } }
+expect: { renders: { g: { xMin: -10, xMax: 10, yMin: -10, yMax: 10, aspectRatio: 1 } }, diagnostics: [{ level: info, marks: 'xMax="$n"' }, { level: info, marks: '<graph name="g" identicalAxisScales xMax="$n"/>' }] }
 steps:
     - { do: typeMath, name: n, value: "30", expect: { renders: { g: { xMin: -10, xMax: 30, yMin: -10, yMax: 10, aspectRatio: 2 } } } }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info cells-setting-default at "xMax=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMax=\"$n\""'
+            - 'no info at "xMax=\"$n\""'
+            - 'no info at "<graph name=\"g\" identicalAxisScales xMax=\"$n\"/>"'
+    cells:
+        ref: "#4079"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<graph name=\"g\" identicalAxisScales xMax=\"$n\"/>"'
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
@@ -2041,6 +2043,10 @@ expect:
         - { ref: $g.xLabelPosition, value: left }
         - { ref: $g.yLabelPosition, value: bottom }
         - { ref: $g.yLabelAlignment, value: right }
+    diagnostics:
+        - { level: info, marks: 'xLabelPosition="$xp"' }
+        - { level: info, marks: 'yLabelPosition="$yp"' }
+        - { level: info, marks: 'yLabelAlignment="$ya"' }
 steps:
     - do: typeText
       name: xp
@@ -2066,6 +2072,21 @@ steps:
               g: { yLabelAlignment: left }
           references:
               - { ref: $g.yLabelAlignment, value: left }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "xLabelPosition=\"$xp\""'
+            - 'no info at "yLabelPosition=\"$yp\""'
+            - 'no info at "yLabelAlignment=\"$ya\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "xLabelPosition=\"$xp\""'
+            - 'no info at "yLabelPosition=\"$yp\""'
+            - 'no info at "yLabelAlignment=\"$ya\""'
 ```
 
 ```yaml case
@@ -2281,12 +2302,12 @@ its position are its location: `fixed` and `fixLocation` also refuse a change to
 bound to it, while both still follow what they are written from.
 
 An `anchor` or a `positionFromAnchor` that isn't one is an error at the attribute when the DoenetML
-shows it (`anchor="x"`, `positionFromAnchor="bogus"`), and what it is on is drawn as if the attribute
-weren't written (DIAGNOSTICS-2.8). When a value gives it, it is an info at the attribute
-(DIAGNOSTICS-2.2), which goes once the value can be used: meanwhile a `positionFromAnchor` is read
-as not written, and what follows an `anchor` stays at the last one that was a point (math.anchor). A
-coordinate that isn't a number (`(1,b)`) is no error: as a point there would be, it isn't drawn
-until the coordinate is a number.
+shows it (`anchor="x"`, `positionFromAnchor="bogus"`), and what it is on is drawn as if the
+attribute weren't written (DIAGNOSTICS-2.8). When a value that can change gives it, there is an info
+at the attribute, at load (DIAGNOSTICS-2.9): while the value can't be used, a `positionFromAnchor`
+is read as not written, and what follows an `anchor` stays at the last one that was a point
+(math.anchor). A coordinate that isn't a number (`(1,b)`) is no error: as a point there would be, it
+isn't drawn until the coordinate is a number.
 
 ```yaml case
 name: a text, a math, a number and an m are drawn at their anchors, the origin and centered unless written
@@ -2448,6 +2469,8 @@ doenetML: |
 expect:
     renders:
         t: { anchor: [1, null] }
+    diagnostics:
+        - { level: info, marks: 'anchor="(1,$y)"' }
 steps:
     - do: typeMath
       name: y
@@ -2455,6 +2478,17 @@ steps:
       expect:
           renders:
               t: { anchor: [1, 3] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"(1,$y)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"(1,$y)\""'
 ```
 
 ```yaml case
@@ -2554,6 +2588,9 @@ expect:
     renders:
         t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
         u: { anchor: [0, 0], movable: true }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: t
@@ -2635,6 +2672,19 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 0] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -2652,6 +2702,9 @@ expect:
     renders:
         t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
         u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: typeMath
       name: a
@@ -2719,6 +2772,19 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 1] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -2829,6 +2895,13 @@ expect:
         d: { anchor: [3, 3], positionFromAnchor: top, movable: true }
         e0: { anchor: [0, 0], positionFromAnchor: center }
         d0: { anchor: [0, 0], positionFromAnchor: center }
+    diagnostics:
+        - { level: info, marks: 'anchor="$am"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
+        - { level: info, marks: 'anchor="$ae"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
+        - { level: info, marks: 'anchor="$ad"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: m
@@ -2911,6 +2984,23 @@ steps:
               m: { movable: true }
               e: { movable: true }
               d: { movable: true }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$am\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+            - 'no info at "anchor=\"$ae\""'
+            - 'no info at "anchor=\"$ad\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$am\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+            - 'no info at "anchor=\"$ae\""'
+            - 'no info at "anchor=\"$ad\""'
 ```
 
 ```yaml case
@@ -2933,6 +3023,9 @@ expect:
         m: { anchor: [1, 2], positionFromAnchor: top, movable: true }
         m2: { anchor: [0, 0], positionFromAnchor: center, movable: true }
     showsOf: [{ name: bm, shows: "[(0, 0)]" }, { name: pm, shows: "[center]" }]
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - { do: typeMath, name: bm, value: "(8,9)", expect: { renders: { m2: { anchor: [8, 9] } } } }
     - { do: typeText, name: pm, value: lowerright, expect: { renders: { m2: { positionFromAnchor: lowerright } } } }
@@ -2978,6 +3071,19 @@ steps:
     - { do: typeMath, name: bd, value: "(-8,-7)", expect: { renders: { d: { anchor: [6, 7] } } } }
     - { do: typeMath, name: a, value: "(1,2)", expect: { renders: { m: { anchor: [1, 2] } } } }
     - { do: typeText, name: pos, value: top, expect: { renders: { m: { positionFromAnchor: top } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3220,6 +3326,9 @@ expect:
         item1: { kind: math, anchor: [1, 3], positionFromAnchor: upperright, movable: true }
         item2: { kind: math, anchor: [0, 0], positionFromAnchor: center, movable: true }
     showsOf: [ { name: pos2, shows: "[center]" }, { name: d2, shows: "[true]" }, { name: f2, shows: "[false]" }, { name: fl2, shows: "[false]" } ]
+    diagnostics:
+        - { level: info, marks: 'anchor="$a1"' }
+        - { level: info, marks: 'positionFromAnchor="$pos1"' }
 steps:
     - { do: drag, name: item1, to: [-2, 5], expect: { showsOf: [ { name: a1, shows: "[(-2, 5)]" } ], renders: { item1: { anchor: [-2, 5] } } } }
     - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
@@ -3253,6 +3362,19 @@ steps:
     - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
     - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
 ```yaml case
@@ -3273,6 +3395,9 @@ expect:
         item1: { kind: number, anchor: [1, 3], positionFromAnchor: upperright, movable: true }
         item2: { kind: number, anchor: [0, 0], positionFromAnchor: center, movable: true }
     showsOf: [ { name: pos2, shows: "[center]" }, { name: d2, shows: "[true]" }, { name: f2, shows: "[false]" }, { name: fl2, shows: "[false]" } ]
+    diagnostics:
+        - { level: info, marks: 'anchor="$a1"' }
+        - { level: info, marks: 'positionFromAnchor="$pos1"' }
 steps:
     - { do: drag, name: item1, to: [-2, 5], expect: { showsOf: [ { name: a1, shows: "[(-2, 5)]" } ], renders: { item1: { anchor: [-2, 5] } } } }
     - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
@@ -3306,6 +3431,19 @@ steps:
     - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
     - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
 ```yaml case
@@ -3345,6 +3483,8 @@ expect:
         ti: { anchor: [3, 4], positionFromAnchor: left, movable: true }
         mi: { anchor: [1, 2], positionFromAnchor: center, movable: true }
         bi: { anchor: [5, 6], movable: false }
+    diagnostics:
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: ti
@@ -3370,6 +3510,17 @@ steps:
       expect:
           renders:
               ti: { positionFromAnchor: top }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3478,6 +3629,9 @@ expect:
     references:
         - { ref: $item1.disabled, value: true }
         - { ref: $item2.disabled, value: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a1"' }
+        - { level: info, marks: 'positionFromAnchor="$pos1"' }
 steps:
     - { do: drag, name: item1, to: [-2, 3], expect: { showsOf: [ { name: a1, shows: "[(-2, 3)]" } ], renders: { item1: { anchor: [-2, 3] } } } }
     - { do: drag, name: item2, to: [4, -5], expect: { showsOf: [ { name: a2, shows: "[(4, -5)]" } ], renders: { item2: { anchor: [4, -5] } } } }
@@ -3511,6 +3665,19 @@ steps:
     - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
     - { do: setBoolean, name: dis1, value: true, expect: { references: [ { ref: $item1.disabled, value: true } ] } }
     - { do: setBoolean, name: dis2, value: false, expect: { references: [ { ref: $item2.disabled, value: true } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a1\""'
+            - 'no info at "positionFromAnchor=\"$pos1\""'
 ```
 
 ```yaml case
@@ -3532,6 +3699,9 @@ expect:
     references:
         - { ref: $ti.disabled, value: true }
         - { ref: $u.disabled, value: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: ti
@@ -3723,6 +3893,19 @@ steps:
       value: false
       expect:
           references: [{ ref: $u.disabled, value: true }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3744,6 +3927,9 @@ expect:
     references:
         - { ref: $ti.disabled, value: true }
         - { ref: $u.disabled, value: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: ti
@@ -3935,6 +4121,19 @@ steps:
       value: false
       expect:
           references: [{ ref: $u.disabled, value: true }]
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -3962,6 +4161,11 @@ expect:
     references:
         - { ref: $c2.disabled, value: false }
         - { ref: $t2.disabled, value: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - { do: drag, name: c1, to: [-2, 3], expect: { showsOf: [{ name: p1, shows: "[(-2, 3)] [upperRight] [true]" }], renders: { c1: { anchor: [-2, 3] }, t1: { anchor: [-2, 3] } } } }
     - { do: drag, name: t1, to: [-1, 4], expect: { showsOf: [{ name: p1, shows: "[(-1, 4)] [upperRight] [true]" }], renders: { c1: { anchor: [-1, 4] }, t1: { anchor: [-1, 4] } } } }
@@ -4000,6 +4204,19 @@ steps:
     - { do: typeText, name: pos, value: right, expect: { renders: { c1: { positionFromAnchor: right }, t1: { positionFromAnchor: right } } } }
     - { do: setBoolean, name: bdis, value: false, expect: { references: [{ ref: $c2.disabled, value: true }] } }
     - { do: setBoolean, name: tbdis, value: false, expect: { references: [{ ref: $t2.disabled, value: true }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4043,6 +4260,9 @@ expect:
     renders:
         t: { anchor: [1, 3], positionFromAnchor: top, movable: true }
         u: { anchor: [0, 0], movable: true }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: drag
       name: t
@@ -4124,6 +4344,19 @@ steps:
       expect:
           renders:
               t: { anchor: [0, 0] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#5180, #4238"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
 ```
 
 ```yaml case
@@ -4141,6 +4374,9 @@ expect:
     renders:
         t: { anchor: [1, 3], positionFromAnchor: top, movable: false }
         u: { anchor: [5, 5], positionFromAnchor: left, movable: false }
+    diagnostics:
+        - { level: info, marks: 'anchor="$a"' }
+        - { level: info, marks: 'positionFromAnchor="$pos"' }
 steps:
     - do: typeMath
       name: a
@@ -4214,23 +4450,19 @@ steps:
           renders:
               t: { anchor: [0, 1] }
 expectedFailures:
-    cells:
-        ref: "#4253"
-        reason: "an image's disabled is not a property, so an input bound to it lands nowhere"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 3 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 4 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 5 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 6 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 7 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 8 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 9 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 10 (typeText): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 11 (setBoolean): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
-            - "after step 12 (typeMath): unexpected warning cells-request-lands-nowhere at \"<booleanInput name=\\\"bdis\\\" bindValueTo=\\\"$u.disabled\\\"/>\""
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+    cells:
+        ref: "#4253, #5180, #4238"
+        reason: "an image's disabled is not a property, so an input bound to it lands nowhere; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"$a\""'
+            - 'no info at "positionFromAnchor=\"$pos\""'
+            - 'unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bdis\" bindValueTo=\"$u.disabled\"/>"'
 ```
 
 ```yaml case
@@ -4252,7 +4484,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a positionFromAnchor from a value follows it, and is centered with an info while it isn't a position
+name: a positionFromAnchor from a value follows it, and is centered while it isn't a position, with an info at load
 principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.2, DIAGNOSTICS-2.9]
 doenetML: |
     <graph><text name="t" anchor="(3,4)" positionFromAnchor="$w">a</text></graph>
@@ -4260,6 +4492,8 @@ doenetML: |
 expect:
     renders:
         t: { positionFromAnchor: left }
+    diagnostics:
+        - { level: info, marks: positionFromAnchor="$w" }
 steps:
     - do: typeText
       name: w
@@ -4273,8 +4507,6 @@ steps:
       expect:
           renders:
               t: { positionFromAnchor: center }
-          diagnostics:
-              - { level: info, marks: positionFromAnchor="$w" }
     - do: typeText
       name: w
       value: right
@@ -4286,14 +4518,13 @@ expectedFailures:
         ref: "#4238"
         reason: "the info is at the whole text, and stays once the value is a position"
         fails:
-            - 'after step 2 (typeText): no info at "positionFromAnchor=\"$w\""'
-            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
-            - 'after step 3 (typeText): unexpected info doenet-i0048 at "<text name=\"t\"'
+            - 'no info at "positionFromAnchor=\"$w\""'
+            - 'unexpected info doenet-i0048 at "<text name=\"t\" anchor=\"(3,4)\" positionFromAnchor=\"$w\">a</text>"'
     cells:
-        ref: "#4238, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while a positionFromAnchor from a value isn't a position"
+        ref: "#4238"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (typeText): no info at "positionFromAnchor=\"$w\""'
+            - 'no info at "positionFromAnchor=\"$w\""'
 ```
 
 ### graph.placement: a graph may be written in a figure, a table, a cell or a list item

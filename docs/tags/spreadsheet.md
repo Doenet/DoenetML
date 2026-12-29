@@ -27,7 +27,7 @@ here names the principle:
   with a warning (NAMES-1.3);
 - a cell's address past the grid's edge, `$s.cellC1` of a spreadsheet two columns wide, names
   nothing: an error at the reference when the DoenetML fixes the grid's size (DIAGNOSTICS-2.7), an
-  info while a value decides it (DIAGNOSTICS-2.2);
+  info, at load, when a value that can change decides it (DIAGNOSTICS-2.9);
 - a property with an attribute's name is the attribute's value, written or default
   (PROPERTIES-2.1): `$s.minNumRows`, `$s.rowHeaders`, `$s.hiddenColumns`;
 - a change written to a cell's `math` or `text`, by an input bound to it, changes what the cell
@@ -129,6 +129,8 @@ expect:
     shows: "[2]"
     references:
         - { ref: $s.numRows, value: 2 }
+    diagnostics:
+        - { level: info, marks: 'minNumRows="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -137,6 +139,17 @@ steps:
           shows: "[5]"
           references:
               - { ref: $s.numRows, value: 5 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "minNumRows=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "minNumRows=\"$n\""'
 ```
 
 ### spreadsheet.layout: headers, hidden rows and columns, and rows and columns that stay in view
@@ -1664,6 +1677,15 @@ expect:
         - { ref: $r.cellF1.text, value: A }
         - { ref: $w.cellA3.text, value: G }
         - { ref: $v.cellC1.text, value: C }
+    diagnostics:
+        - { level: info, marks: '<cell extend="$s.row1[$n]"/>' }
+        - { level: info, marks: '<cell extend="$s.rows[1][$n]"/>' }
+        - { level: info, marks: '<cell extend="$s.cells[$n][2]"/>' }
+        - { level: info, marks: '<cell extend="$s.columns[2][$n]"/>' }
+        - { level: info, marks: '<cell extend="$s.column2[$n]"/>' }
+        - { level: info, marks: '<cell extend="$s.cells[1][$n]"/>' }
+        - { level: info, marks: "$s.columns[$n]" }
+        - { level: info, marks: "$s.rows[$n]" }
 steps:
     - do: typeMath
       name: n
@@ -1684,55 +1706,36 @@ steps:
       value: "4"
       expect:
           shows: "[4]"
-          diagnostics:
-              - { level: info, marks: '<cell extend="$s.row1[$n]"/>' }
-              - { level: info, marks: '<cell extend="$s.rows[1][$n]"/>' }
-              - { level: info, marks: '<cell extend="$s.cells[$n][2]"/>' }
-              - { level: info, marks: '<cell extend="$s.columns[2][$n]"/>' }
-              - { level: info, marks: '<cell extend="$s.column2[$n]"/>' }
-              - { level: info, marks: '<cell extend="$s.cells[1][$n]"/>' }
-              - { level: info, marks: "$s.columns[$n]" }
-              - { level: info, marks: "$s.rows[$n]" }
           references:
               - { ref: $r.cellA1.text, value: "" }
               - { ref: $w.numRows, value: 0 }
               - { ref: $v.numRows, value: 0 }
 expectedFailures:
     js:
-        ref: "#1499"
-        reason: "no info at an index past an end that can change"
+        ref: "#1499, #3949"
+        reason: "no info at an index past an end that can change; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 2 (typeMath): no info at "$s.columns[$n]"'
-            - 'after step 2 (typeMath): no info at "$s.rows[$n]"'
+            - 'no info at "<cell extend=\"$s.row1[$n]\"/>"'
+            - 'no info at "<cell extend=\"$s.rows[1][$n]\"/>"'
+            - 'no info at "<cell extend=\"$s.cells[$n][2]\"/>"'
+            - 'no info at "<cell extend=\"$s.columns[2][$n]\"/>"'
+            - 'no info at "<cell extend=\"$s.column2[$n]\"/>"'
+            - 'no info at "<cell extend=\"$s.cells[1][$n]\"/>"'
+            - 'no info at "$s.columns[$n]"'
+            - 'no info at "$s.rows[$n]"'
     cells:
         ref: "#3367"
         reason: "an extend of a spreadsheet's cell by an index, and a whole row or column by an index, are refused (cells-unsupported)"
         fails:
-            - "after the load: $w.cellA3.text is"
-            - "after the load: $v.cellC1.text is"
-            - 'after the load: unexpected error cells-unsupported at "$s.columns[$n]"'
-            - 'after the load: unexpected error cells-unsupported at "$s.rows[$n]"'
-            - "after step 1 (typeMath): $w.cellA3.text is"
-            - "after step 1 (typeMath): $v.cellC1.text is"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$s.columns[$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$s.rows[$n]"'
-            - "after step 2 (typeMath): $r.cellA1.text is"
-            - 'after step 2 (typeMath): no info at "$s.columns[$n]"'
-            - 'after step 2 (typeMath): no info at "$s.rows[$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$s.columns[$n]"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$s.rows[$n]"'
-            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
-            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
-            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
-            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
-            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
-            - "after the load: unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.row1[$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.rows[1][$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[$n][2]\\\"/>\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.columns[2][$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.column2[$n]\\\"/>\""
-            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"<cell extend=\\\"$s.cells[1][$n]\\\"/>\""
+            - 'after the load: $w.cellA3.text is'
+            - 'after the load: $v.cellC1.text is'
+            - 'after step 1 (typeMath): $w.cellA3.text is'
+            - 'after step 1 (typeMath): $v.cellC1.text is'
+            - 'after step 2 (typeMath): $r.cellA1.text is'
+            - 'no info at "$s.columns[$n]"'
+            - 'no info at "$s.rows[$n]"'
+            - 'unexpected error cells-unsupported at "$s.columns[$n]"'
+            - 'unexpected error cells-unsupported at "$s.rows[$n]"'
 ```
 
 ```yaml case
@@ -1814,29 +1817,29 @@ doenetML: |
     <spreadsheet name="s"><row><cell>A</cell><cell>B</cell></row><row><cell>D</cell><cell>E</cell></row></spreadsheet><mathInput name="n" prefill="1"/>
     <spreadsheet name="v" minNumRows="0" minNumColumns="0">$s.rows[$n]</spreadsheet>
     <tabular><row><cell name="e" extend="$v.cellB1"/></row></tabular><p name="p">[$e.text]</p>
-expect: { showsOf: [{ name: p, shows: "[B]" }] }
+expect: { showsOf: [{ name: p, shows: "[B]" }], diagnostics: [{ level: info, marks: "$s.rows[$n]" }, { level: info, marks: '<cell name="e" extend="$v.cellB1"/>' }] }
 steps:
     - do: typeMath
       name: n
       value: "9"
-      expect: { showsOf: [{ name: p, shows: "[＿]" }], diagnostics: [{ level: info, marks: "$s.rows[$n]" }] }
+      expect: { showsOf: [{ name: p, shows: "[＿]" }] }
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "[E]" }] } }
 expectedFailures:
     js:
         ref: "#1499"
         reason: "no info at an index past an end that can change"
         fails:
-            - 'after step 1 (typeMath): no info at "$s.rows[$n]"'
+            - 'no info at "$s.rows[$n]"'
+            - 'no info at "<cell name=\"e\" extend=\"$v.cellB1\"/>"'
     cells:
         ref: "#3367"
         reason: "a spreadsheet has none of its grid's properties"
         fails:
             - 'after the load: p shows "[＿]", expected "[B]"'
-            - 'after the load: unexpected error cells-unsupported at "$s.rows[$n]"'
-            - 'after step 1 (typeMath): no info at "$s.rows[$n]"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$s.rows[$n]"'
             - 'after step 2 (typeMath): p shows "[＿]", expected "[E]"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$s.rows[$n]"'
+            - 'no info at "$s.rows[$n]"'
+            - 'no info at "<cell name=\"e\" extend=\"$v.cellB1\"/>"'
+            - 'unexpected error cells-unsupported at "$s.rows[$n]"'
 ```
 
 ## Open items
