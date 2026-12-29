@@ -119,14 +119,6 @@ expect:
     renders:
         f: { label: two pieces, extent: [-5, 5], passesThrough: [[-4, -3], [0.5, null], [4, 4], [6, null]] }
         g: { extent: [-2, 3], passesThrough: [[-1, -3], [2, 2], [4, null]] }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "an extend with its own domain has no pieces"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders g: extent"
-            - "after the load: renders g: passesThrough"
 ```
 
 ### piecewiseFunction.variables: its variable is the one written, else its first piece's
@@ -199,9 +191,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#5209"
-        reason: "a piece that is an extend has no value, and the extrema are lost"
+        reason: "the extrema of a piecewise function holding a piecewise function as a piece are lost"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
 ```
 

@@ -138,9 +138,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => Wire::constant(1.0),
     };
     let variable = match (written, of_first("variable")) {
-        (Some(v), _) => v.wire,
-        (None, Some(first)) => Wire::from(first),
-        (None, None) => Wire::from(ctx.symbol("x")),
+        (Some(v), _) => Some(v.wire),
+        (None, Some(first)) => Some(Wire::from(first)),
+        (None, None) => None,
     };
     // Each piece as a numeric evaluation reads it: its formula, or an
     // interpolated function's pieces (`evalExpr`), which an evaluation
@@ -154,7 +154,31 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             pieces.push(wiring.hidden(port));
         }
     }
+    // An extend of a function that writes no pieces of its own, as it
+    // writes its own `domain` (REFERENCES-1.5, #5209): its referent, one
+    // piece on the referent's domain, which its own then cuts.
+    let mut referent_variable = None;
+    if children.is_empty()
+        && let Some((p, _, ty)) = ctx.extended_value()
+        && std::iter::once("evalExpr")
+            .chain(crate::components::FUNCTION_PROPS)
+            .all(|name| ty.prop_index(name).is_some())
+    {
+        for name in std::iter::once("evalExpr").chain(crate::components::FUNCTION_PROPS) {
+            let r = ctx.with_prop(p, name)?;
+            let port = wiring.hidden(Source::reference(r));
+            if name == "variable" {
+                referent_variable = Some(port);
+            }
+            pieces.push(port);
+        }
+    }
     let n = pieces.len() / crate::program::PIECE_CELLS;
+    let variable = match (variable, referent_variable) {
+        (Some(v), _) => v,
+        (None, Some(port)) => Wire::own(port),
+        (None, None) => Wire::from(ctx.symbol("x")),
+    };
     let mut cases = vec![at.variable];
     cases.extend(pieces.iter().copied());
     let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
