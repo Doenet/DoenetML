@@ -1108,9 +1108,12 @@ wrong-count `boundaryValues` errors in the last one are #5234's.
 
 **#3494, decided December 17:** where neither `displayDigits` nor `displayDecimals` is a
 number, the math uses the default rounding, as if neither were written, with a warning at each
-attribute written as a non-number (DIAGNOSTICS-2.8, DIAGNOSTICS-2.4).
+attribute written as a non-number (DIAGNOSTICS-2.8, DIAGNOSTICS-2.4). The cells core
+already did this; its 18 markers wanted the info at load where either setting reads an input
+(DIAGNOSTICS-2.9).
 
-**Status:** in progress.
+**Status:** done (cells side). #5247 has 5 markers cleared and 1 narrowed to #5234. #3494 has
+17 cleared; its one combined marker in lists.md stays for its other issues.
 
 ## Not clustered yet
 

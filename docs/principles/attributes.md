@@ -576,11 +576,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$n\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$n\""'
 ```
 
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references

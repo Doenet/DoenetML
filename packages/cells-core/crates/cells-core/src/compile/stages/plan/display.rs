@@ -157,6 +157,9 @@ impl Planning<'_> {
                 && crate::document::DISPLAY_SETTINGS.contains(&row.name)
                 && d.attr_peek(node, row.name)
                     .is_some_and(|a| self.rd.attr_text(a).is_none());
+            if shown_by && told.insert(row.name) {
+                self.info_rounding_from_input(t, scope, node, row.name);
+            }
             if !shown_by && !crate::compile::name_read(row.name) {
                 continue;
             }
@@ -537,6 +540,7 @@ impl Planning<'_> {
                         d.attr_children(a),
                         None,
                     )?;
+                    self.info_rounding_from_input(t, scope, node, def.name);
                     // A group of several is no one value: a type mismatch,
                     // and the setting not given.
                     if self.rd.several_in_one(&mut self.ar, t, a, &v) {
@@ -2045,6 +2049,37 @@ impl Planning<'_> {
         );
         info.args =
             crate::diagnostics::texts(crate::diagnostics::setting_default(&attr, Some(default)));
+        info.attribute = Some(attr);
+        self.ar.report(info);
+    }
+
+    /// A `displayDigits` or `displayDecimals` that node `node` writes as a
+    /// value read from what a reader enters can be no number: an info at
+    /// it, at load, there for good, the value rounded by default meanwhile
+    /// (DIAGNOSTICS-2.9, #3494).
+    fn info_rounding_from_input(&mut self, t: TemplateId, scope: ElemId, node: NodeId, name: &str) {
+        let d = self.rd.dast;
+        if !matches!(name, "displayDigits" | "displayDecimals") || node == NodeId::NONE {
+            return;
+        }
+        let Some(a) = d.attr_peek(node, name) else {
+            return;
+        };
+        if self.rd.attr_text(a).is_some() || !self.rd.reads_an_input(t, scope, d.attr_children(a)) {
+            return;
+        }
+        let attr = d.attr_name(a).to_string();
+        let mut info = crate::Diagnostic::info(
+            "cells-setting-default",
+            Some(node),
+            format!(
+                "`{attr}` is read from what a reader enters: while that is no number, the value is rounded as if it weren't written"
+            ),
+        );
+        info.args = crate::diagnostics::texts(crate::diagnostics::meanwhile_args(
+            &attr,
+            crate::diagnostics::Meanwhile::Unwritten,
+        ));
         info.attribute = Some(attr);
         self.ar.report(info);
     }

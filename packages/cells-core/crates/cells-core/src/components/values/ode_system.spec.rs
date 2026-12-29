@@ -98,6 +98,8 @@ spec! {
                   <odeSystem name="ode" displayDigits="$digits" initialConditions="9.87654321987654321">
                     <rightHandSide>0.123456789123456789x</rightHandSide>
                   </odeSystem>"#;
+        // Read from an input: an info at load (#3494).
+        diagnostics["cells-setting-default"]
         expect { "ode.latex" = r"\frac{dx}{dt} &=  0.1234567891 x\notag\\x(0) &= 9.87654322\notag" }
         request { "digits.value" = 2 }
         expect { "ode.latex" = r"\frac{dx}{dt} &=  0.12 x\notag\\x(0) &= 9.9\notag" }

@@ -1319,11 +1319,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
 ```
 
 ```yaml case
@@ -1337,11 +1332,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$d\""'
 ```
@@ -1367,11 +1357,6 @@ expectedFailures:
         reason: "every digit is shown, 35203423.02352343201, with no warning; no info at load where a reader could cause it"
         fails:
             - 'after the load: shows'
-            - 'no info at "displayDigits=\"$d\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "displayDigits=\"$d\""'
 ```
 
@@ -1400,12 +1385,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'no info at "displayDigits=\"$d\""'
             - 'no info at "displayDecimals=\"$e\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-            - 'no info at "displayDecimals=\"$e\""'
 ```
 
 ```yaml case
@@ -1424,12 +1403,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$d\""'
-            - 'no info at "displayDecimals=\"$e\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$d\""'
             - 'no info at "displayDecimals=\"$e\""'

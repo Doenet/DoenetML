@@ -336,6 +336,8 @@ spec! {
                   <math name="m" displayDigits="$k" padZeros="$pz">3.123456x</math>
                   <math name="lit" displayDigits="5" displayDecimals="1" padZeros avoidScientificNotation="false">2</math>
                   <math name="none">2</math>"#;
+        // Read from an input: an info at load (#3494).
+        diagnostics["cells-setting-default"]
         expect {
             "m.displayDigits" = 3, "m.padZeros" = 0,
             "lit.displayDigits" = 5, "lit.displayDecimals" = 1, "lit.padZeros" = 1,

@@ -2345,7 +2345,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<math>x</math>"'
             - 'after the load: no warning at "<math displayDigits=\"$n\">y</math>"'
-            - 'after the load: no info at "displayDigits=\"$n\""'
             - 'after the load: no warning at "<math>z</math>"'
             - 'after the load: no info at "styleNumber=\"$n\""'
 ```

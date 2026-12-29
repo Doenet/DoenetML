@@ -3316,11 +3316,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#4419, #3494"
-        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -3492,11 +3487,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#3494"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
@@ -4093,11 +4083,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#4418, #3494"
-        reason: "a copy of a math made from a property follows the source's rounding; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
 ```
 
 ```yaml case
@@ -4115,11 +4100,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "displayDigits=\"$k\""'
-    cells:
-        ref: "#5241, #3494"
-        reason: "the copy of the collected number has the default rounding; no info at load where a reader could cause it"
         fails:
             - 'no info at "displayDigits=\"$k\""'
 ```
