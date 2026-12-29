@@ -5250,6 +5250,9 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Some(dims) = self.ref_written_dims(p) {
             return Some(dims);
         }
+        if let Some(dims) = self.planned_dims(p) {
+            return Some(dims);
+        }
         let mut plan = self.p.ar.refs[p.index()].clone();
         if depth > 8 || plan.hops != 0 {
             return None;
@@ -5279,10 +5282,9 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let d = self.p.rd.dast;
-        if !d.children(node).is_empty()
-            || ["xs", "x", "y", "z", "head", "tail"]
-                .iter()
-                .any(|a| d.attr_peek(node, a).is_some())
+        if ["xs", "x", "y", "z", "head", "tail"]
+            .iter()
+            .any(|a| d.attr_peek(node, a).is_some())
         {
             return None;
         }
@@ -5290,12 +5292,32 @@ impl<'a> PlanCtx<'_, 'a> {
             .iter()
             .filter_map(|a| d.attr_peek(node, a))
             .collect();
+        // Its content one reference alone (`<vector>$vl[1]</vector>`): that
+        // reference's (#4120, #4850).
+        let kids: Vec<NodeId> = (d.children(node).iter().copied())
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+            .collect();
+        if !d.children(node).is_empty() {
+            let ([m], [], None) = (&kids[..], &given[..], extend) else {
+                return None;
+            };
+            if d.kind(*m) != NodeKind::Macro {
+                return None;
+            }
+            let scope = self.p.rd.child_scope(self.t, x);
+            let r = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, *m).ok()?;
+            return self.decided_dims(r, depth + 1);
+        }
         match (&given[..], extend) {
             // `coords="$P"`: one reference alone.
             ([a], _) => {
                 let &[m] = d.attr_children(*a) else {
                     return None;
                 };
+                // A tuple written (`displacement="(1,2,0)"`): its count.
+                if d.kind(m) == NodeKind::Text {
+                    return crate::compile::tuple_dims(d.str(m));
+                }
                 if d.kind(m) != NodeKind::Macro {
                     return None;
                 }
@@ -5305,6 +5327,42 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             // `extend="$P"`, read from this template only.
             ([], Some(r)) if r != p => self.decided_dims(r, depth + 1),
+            _ => None,
+        }
+    }
+
+    /// The dimension the plan of what `p` names fixes as a constant: a
+    /// point's written with `x` and `y` (`<point x="1" y="2"/>`), or one
+    /// of a shape's points (`$l.points[2]`, `$poly.vertices[2]`), whose
+    /// shape plans its `numDimensions` (#4120, INTERACTION-1.6). None where
+    /// a value decides it, or its element is not planned yet.
+    fn planned_dims(&mut self, p: RefId) -> Option<usize> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if plan.hops != 0 || !plan.entries.is_empty() || self.dims_from_a_value(p) {
+            return None;
+        }
+        if let Some(rp) = &plan.prop {
+            let point = match rp.sel {
+                PropSel::At(PropAt::Item(_)) => true,
+                PropSel::Parts { list, .. } => !list,
+                _ => false,
+            };
+            if !point {
+                return None;
+            }
+        }
+        plan.prop = None;
+        let q = self.p.ar.push_ref(plan);
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, q)?;
+        let row = self.p.rd.referent_row(rt, re);
+        let k = row.component_type.prop_index("numDimensions")?;
+        match self.p.tables[rt.index()]
+            .plans
+            .get(re.index())?
+            .props
+            .get(k)?
+        {
+            Source::Leaf(Leaf::Const(v)) if *v >= 1.0 => Some(*v as usize),
             _ => None,
         }
     }

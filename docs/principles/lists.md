@@ -1372,7 +1372,7 @@ expectedFailures:
             - 'after step 1 (drag): Error: "vl[3]" does not resolve: notFound'
     cells:
         ref: "#4856"
-        reason: "a drag of an entry written as text does nothing"
+        reason: "a drag of an entry written as text does nothing: static VectorList rows need per-entry tails (b)"
         fails:
             - "after step 2 (drag): p shows"
             - "after step 3 (drag): p shows"
@@ -1414,7 +1414,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4856, #4920"
-        reason: "an entry given by reference has no tail, and a drag of one, or of an entry written as text, does nothing"
+        reason: "an entry given by reference has no tail, and a drag of one, or of an entry written as text, does nothing: static VectorList rows need per-entry tails (b)"
         fails:
             - "after the load: t shows"
             - "after the load: h shows"
