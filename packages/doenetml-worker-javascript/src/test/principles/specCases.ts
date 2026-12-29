@@ -54,6 +54,7 @@ import { isMarkList } from "./fields";
 import { CHECK_WORK_STATES, INPUT_CORRECTNESS } from "./correctness";
 import { TABLE_RENDERS_FIELDS, tableFieldProblems } from "./tables";
 import { failsProblem, type NamedFailure } from "./namedFailures";
+import { chartFieldsProblems, isChartCheck } from "./charts";
 import { isSpreadsheetCheck, spreadsheetFieldsProblems } from "./spreadsheets";
 import { splitTextStyle, textStyleProblems } from "./textStyles";
 
@@ -962,6 +963,15 @@ function rendersProblems(renders: unknown, where: string): string[] {
         if (isSpreadsheetCheck(fields)) {
             problems.push(
                 ...spreadsheetFieldsProblems(fields).map(
+                    (p) => `${where}: renders ${name}: ${p}`,
+                ),
+            );
+            continue;
+        }
+        // A chart's fields (`./charts.ts`).
+        if (isChartCheck(fields)) {
+            problems.push(
+                ...chartFieldsProblems(fields).map(
                     (p) => `${where}: renders ${name}: ${p}`,
                 ),
             );

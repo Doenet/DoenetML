@@ -1,0 +1,410 @@
+/**
+ * The self-tests of what a chart is described as (`./charts.ts`): read from
+ * the diagrams the converter makes for each core, and compared to a check.
+ */
+import { describe, expect, it } from "vitest";
+import type { HeadlessFlatDast } from "@doenet/utils";
+import {
+    chartDifferences,
+    chartFailures,
+    chartFieldsProblems,
+    describeChart,
+    describeDiagram,
+    isChartCheck,
+    parseDiagram,
+} from "./charts";
+
+/** A diagram of `drawing`, with a box from (0,0) to (3,10). */
+const diagram = (drawing: string, after = "", bbox = "(0,0,3,10)") =>
+    `<diagram dimensions="(300,100)" margins="[1,1,1,1]"><coordinates bbox="${bbox}">${drawing}</coordinates>${after}<annotations><annotation ref="figure" text="S"></annotation></annotations></diagram>`;
+const AXES = `<axes axes="all" vlabels="(0,5,10)" />`;
+const bar = (corner: string, size: string, more = "") =>
+    `<rectangle at="b${corner}" lower-left="${corner}" dimensions="${size}" cliptobbox="yes" stroke="#111" fill="#AAA"${more} />`;
+
+/** A flat DAST of one element. */
+const dast = (name: string, props: Record<string, unknown>) =>
+    ({
+        type: "root",
+        children: [{ id: 0, annotation: "original" }],
+        elements: [
+            { type: "element", name, children: [], data: { id: 0, props } },
+        ],
+    }) as unknown as HeadlessFlatDast;
+
+/** What the cells core sends for `<chart type="bar">`, two series of it. */
+const CELLS = {
+    chartType: "bar",
+    categories: ["A", "B"],
+    shortDescription: " two\n series ",
+    decorative: false,
+    values: [],
+    width: { size: 425, isAbsolute: true },
+    aspectRatio: 1.5,
+    series: [
+        {
+            label: "first",
+            labelHasLatex: false,
+            values: [1, 2],
+            selectedStyle: { fillColor: "red", lineColor: "blue" },
+        },
+        {
+            label: "",
+            labelHasLatex: false,
+            values: [3, null],
+            selectedStyle: { fillColor: "green", lineColor: "green" },
+        },
+    ],
+};
+
+describe("a diagram's XML", () => {
+    it("is read as a tree, its entities as the characters they are", () => {
+        expect(
+            parseDiagram(`<a b="&lt;1&gt;" c="x > y"><m-n/>p &amp;amp; q</a>`),
+        ).toEqual({
+            name: "a",
+            attributes: { b: "<1>", c: "x > y" },
+            children: [
+                { name: "m-n", attributes: {}, children: [] },
+                "p &amp; q",
+            ],
+        });
+    });
+
+    it.each(["<a>", "<a></b>", "<a/><b/>", "a", "", "<a>1 < 2</a>"])(
+        "that isn't one tree is an error: %s",
+        (xml) => {
+            expect(() => parseDiagram(xml)).toThrow();
+        },
+    );
+});
+
+describe("what a diagram draws", () => {
+    it("has the numbers and the names along its axes, and their labels", () => {
+        const d = describeDiagram(
+            diagram(
+                `<axes vlabels="(0,0.1,0.3)" hlabels="(2,2,6)"><xlabel alignment="nw">x &amp; <m>y^2</m></xlabel></axes><tick-mark axis="horizontal" location="1">A</tick-mark><tick-mark axis="horizontal" location="2">B</tick-mark>`,
+            ),
+        );
+        expect(d).toMatchObject({
+            xRange: [0, 3],
+            yRange: [0, 10],
+            xLabel: "x & \\(y^2\\)",
+            yLabel: "",
+            xNumbers: [2, 4, 6],
+            yNumbers: [0, 0.1, 0.2, 0.3],
+            xNames: ["A", "B"],
+        });
+    });
+
+    it("cuts a bar off at the edges, and leaves out one past them", () => {
+        const d = describeDiagram(
+            diagram(
+                AXES +
+                    bar("(0.5,-2)", "(1,5)") +
+                    bar("(1.5,-3)", "(1,2)") +
+                    bar("(2.5,8)", "(1,9)"),
+            ),
+        );
+        expect(d.bars).toEqual([
+            { x: [0.5, 1.5], y: [0, 3], color: "#AAA" },
+            { x: [2.5, 3], y: [8, 10], color: "#AAA" },
+        ]);
+    });
+
+    it("leaves out a number that a later bar is painted over", () => {
+        const label = `<label anchor="(1,4)" alignment="north">4</label>`;
+        const under = bar("(0.5,0)", "(1,4)");
+        const over = bar("(0.5,4)", "(1,2)");
+        const printed = (drawing: string) =>
+            describeDiagram(diagram(AXES + drawing)).printed;
+        expect(printed(under + label + over)).toEqual([]);
+        expect(printed(under + over + label)).toEqual([
+            { text: "4", at: [1, 4], side: "top" },
+        ]);
+    });
+
+    it("has a line by its points, in its stroke's color, and points in their fill's", () => {
+        const d = describeDiagram(
+            diagram(
+                `${AXES}<group at="series-1"><polygon at="l" points="[(1,2),(2,-4.5)]" stroke="red" /><point at="p" p="(1,2)" fill="blue" stroke="red" /></group>`,
+            ),
+        );
+        expect(d.lines).toEqual([
+            {
+                through: [
+                    [1, 2],
+                    [2, -4.5],
+                ],
+                color: "red",
+            },
+        ]);
+        expect(d.points).toEqual([{ at: [1, 2], color: "blue" }]);
+    });
+
+    it("has a pie's slices clockwise from the top, and no axes, and refuses a pie that isn't round", () => {
+        const slices = `<arc at="s" range="(90,0)" fill="red" /><arc at="t" range="(0,-270)" fill="blue" />`;
+        const d = describeDiagram(diagram(slices, "", "(-3,-1,3,1)"));
+        expect(d).toMatchObject({
+            xRange: null,
+            yRange: null,
+            xLabel: null,
+            yLabel: null,
+            xNumbers: null,
+            yNumbers: null,
+            slices: [
+                { from: 0, to: 90, color: "red" },
+                { from: 90, to: 360, color: "blue" },
+            ],
+        });
+        expect(() =>
+            describeDiagram(diagram(slices, "", "(-1,-1,1,1)")),
+        ).toThrow(/isn't round/);
+    });
+
+    it("tells its title from what is printed beside a mark", () => {
+        const d = describeDiagram(
+            diagram(
+                `${AXES}<label anchor="(1,2)" alignment="southwest">T</label><label anchor="(1.5,10)" alignment="north" scale="1.4">T</label>`,
+                "<caption>T</caption>",
+            ),
+        );
+        expect(d.title).toBe("T");
+        expect(d.printed).toEqual([
+            { text: "T", at: [1, 2], side: "lowerleft" },
+        ]);
+    });
+
+    it("has a legend's place and entries, each in the color of what it stands for", () => {
+        const legend = (anchor: string, alignment: string) =>
+            describeDiagram(
+                diagram(
+                    `${AXES}${bar("(0,0)", "(1,1)")}<polygon at="l" points="[(1,2)]" stroke="red" /><legend anchor="${anchor}" alignment="${alignment}"><item ref="b(0,0)">a <m>b</m></item><item ref="l">c</item></legend>`,
+                ),
+            ).legend;
+        expect(legend("(3,10)", "se")).toEqual({
+            position: "outsideright",
+            entries: [
+                { swatch: "rectangle", label: "a \\(b\\)", color: "#AAA" },
+                { swatch: "line", label: "c", color: "red" },
+            ],
+        });
+        const positions = [
+            ["(1.5,-3)", "s", "outsidebottom"],
+            // Pulled back into the plot, in a chart too small for it.
+            ["(1.2,12)", "se", "outsideright"],
+            ["(0,10)", "se", "upperleft"],
+            ["(3,10)", "sw", "upperright"],
+            ["(3,0)", "nw", "lowerright"],
+            ["(0,0)", "ne", "lowerleft"],
+        ];
+        for (const [anchor, alignment, position] of positions) {
+            expect(legend(anchor, alignment)?.position).toBe(position);
+        }
+    });
+
+    it("refuses what can't be drawn or isn't described", () => {
+        for (const [drawing, message] of [
+            [bar("(null,0)", "(1,1)"), /"null" for a number/],
+            [bar("(1,1)", "(Infinity,1)"), /"Infinity" for a number/],
+            ["<circle />", /<circle>/],
+            [`<tick-mark location="2">B</tick-mark>`, /a name at 2/],
+            [
+                `<legend anchor="(0,0)"><item ref="q">a</item></legend>`,
+                /no mark/,
+            ],
+            [bar("(0,0)", "(1,1)").replace("cliptobbox", "x"), /cut off/],
+        ] as [string, RegExp][]) {
+            expect(() => describeDiagram(diagram(AXES + drawing))).toThrow(
+                message,
+            );
+        }
+    });
+});
+
+describe("a chart", () => {
+    it("is read from what the cells core sends, as its renderer draws it", () => {
+        const flatDast = dast("chart", CELLS);
+        const d = describeChart(flatDast, flatDast.elements[0] as any);
+        expect(d).toEqual({
+            kind: "chart",
+            drawn: true,
+            description: "",
+            shortDescription: "two series",
+            decorative: false,
+            width: "425px",
+            aspectRatio: 1.5,
+            title: "",
+            xRange: [0, 3],
+            yRange: [0, 4],
+            xLabel: "",
+            yLabel: "",
+            xNumbers: null,
+            yNumbers: [0, 1, 2, 3, 4],
+            xNames: ["A", "B"],
+            bars: [
+                { x: [0.6, 1], y: [0, 1], color: "red" },
+                { x: [1.6, 2], y: [0, 2], color: "red" },
+                { x: [1, 1.4], y: [0, 3], color: "green" },
+            ],
+            points: [],
+            lines: [],
+            slices: [],
+            printed: [],
+            legend: {
+                position: "outsideright",
+                entries: [
+                    { swatch: "rectangle", label: "first", color: "red" },
+                ],
+            },
+            spoken: [
+                { series: "first", marks: ["A: 1", "B: 2"] },
+                { series: "series 2", marks: ["A: 3"] },
+            ],
+        });
+    });
+
+    it("is read from the diagram the JavaScript core sends", () => {
+        const flatDast = dast("chart", {
+            ...CELLS,
+            prefigureXML: diagram(AXES + bar("(0,0)", "(1,1)")),
+        });
+        expect(
+            chartFailures(flatDast, 0, {
+                kind: "chart",
+                shortDescription: "two series",
+                bars: [{ x: [0, 1], y: [0, 1] }],
+            }),
+        ).toEqual([]);
+    });
+
+    it("that draws nothing says so, and has no drawing to check", () => {
+        for (const props of [
+            { ...CELLS, chartType: null },
+            { ...CELLS, prefigureXML: null },
+        ]) {
+            const flatDast = dast("chart", props);
+            expect(
+                chartFailures(flatDast, 0, {
+                    kind: "chart",
+                    drawn: false,
+                    width: "425px",
+                    bars: [],
+                }),
+            ).toEqual(["the chart draws nothing, so no bars"]);
+        }
+    });
+
+    it("fails a check of what isn't a chart, is hidden or can't be read", () => {
+        const check = { kind: "chart", drawn: true };
+        expect(chartFailures(dast("p", {}), 0, check)).toEqual([
+            "it is drawn as a <p>, expected a chart",
+        ]);
+        expect(
+            chartFailures(dast("chart", { ...CELLS, hidden: true }), 0, check),
+        ).toEqual([
+            "it is not drawn (it is hidden, or inside something hidden)",
+        ]);
+        expect(
+            chartFailures(
+                dast("chart", { prefigureXML: diagram("<circle />") }),
+                0,
+                check,
+            )[0],
+        ).toMatch(/^its drawing can't be read: a chart draws a <circle>/);
+    });
+});
+
+describe("a check of a chart", () => {
+    const flatDast = dast("chart", CELLS);
+    const got = describeChart(flatDast, flatDast.elements[0] as any);
+    const differences = (want: Record<string, unknown>) =>
+        chartDifferences({ kind: "chart", ...want }, got);
+
+    it("compares the fields it names, and those of each entry", () => {
+        expect(
+            differences({
+                xNames: ["A", "B"],
+                yRange: [0, 4 + 1e-12],
+                bars: [{ color: "RED" }, {}, { y: [0, 3] }],
+                legend: { entries: [{ label: "first" }] },
+                spoken: [
+                    { series: "first", marks: ["A: 1", "B: 2"] },
+                    { series: "series 2", marks: ["A: 3"] },
+                ],
+            }),
+        ).toEqual([]);
+    });
+
+    it("names what differs, and how many are drawn", () => {
+        expect(
+            differences({
+                title: "T",
+                xNames: ["A"],
+                bars: [{}, { y: [0, 3], color: "blue" }, {}],
+                printed: [{ text: "1" }],
+                legend: {
+                    position: "upperleft",
+                    entries: [{ label: "second" }],
+                },
+            }),
+        ).toEqual([
+            'title is "", expected "T"',
+            'xNames is ["A","B"], expected ["A"]',
+            "bars[2].y is [0,2], expected [0,3]",
+            'bars[2].color is "red", expected "blue"',
+            "printed: 0 drawn ([]), expected 1",
+            'legend.position is "outsideright", expected "upperleft"',
+            'legend.entries[1].label is "first", expected "second"',
+        ]);
+        expect(differences({ legend: null })[0]).toMatch(/^legend is \{/);
+        expect(
+            chartDifferences(
+                { legend: { entries: [] } },
+                { ...got, legend: null },
+            ),
+        ).toEqual(['legend is null, expected {"entries":[]}']);
+    });
+
+    it("is one that says kind: chart, of its fields, each in its form", () => {
+        expect(isChartCheck({ shortDescription: "S" })).toBe(false);
+        expect(isChartCheck({ kind: "chart" })).toBe(true);
+        expect(
+            chartFieldsProblems({
+                kind: "chart",
+                drawn: true,
+                title: "",
+                xRange: null,
+                xNames: ["1"],
+                yNumbers: [1, 2],
+                bars: [{ x: [0, 1], color: "red" }],
+                lines: [{ through: [[0, 1]] }],
+                slices: [{ from: 0, to: 90 }],
+                printed: [{ text: "4", at: [1, 4], side: "top" }],
+                legend: { position: "upperleft", entries: [{ label: "a" }] },
+                spoken: ["A: 1", { series: "s", marks: ["A: 1"] }],
+            }),
+        ).toEqual([]);
+        expect(chartFieldsProblems({ legend: null, xLabel: null })).toEqual([]);
+        for (const [fields, problem] of [
+            [{ bar: [] }, /unknown field "bar" of a chart/],
+            [{ bars: { x: 1 } }, /bars is not a list of mappings/],
+            [{ bars: [{ value: 4 }] }, /bars\[1\]: unknown field "value"/],
+            [{ bars: [{ x: 1 }] }, /bars\[1\]\.x/],
+            [{ printed: [{ text: 4 }] }, /printed\[1\]\.text/],
+            [{ lines: [{ through: [1, 2] }] }, /lines\[1\]\.through/],
+            [{ yRange: [1] }, /yRange is not two numbers/],
+            [{ xNames: [1, 2] }, /xNames is not a list of texts/],
+            [{ yNumbers: ["1"] }, /yNumbers is not a list of numbers/],
+            [{ title: null }, /title is not a text/],
+            [{ legend: "a" }, /legend is not a mapping/],
+            [{ legend: { place: "a" } }, /legend: unknown field "place"/],
+            [{ legend: { position: 1 } }, /legend\.position/],
+            [{ legend: { entries: [{ text: "a" }] } }, /unknown field "text"/],
+            [{ spoken: [1] }, /spoken is not a list/],
+        ] as [Record<string, unknown>, RegExp][]) {
+            const problems = chartFieldsProblems(fields);
+            expect(problems).toHaveLength(1);
+            expect(problems[0]).toMatch(problem);
+        }
+    });
+});

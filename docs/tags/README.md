@@ -283,6 +283,17 @@ renders:
     mi: { minWidth: "120px" }
 ```
 
+A `<chart>`'s drawing is described where the check says `kind: chart`: its axes (`xRange`, `yRange`,
+`xNumbers`, `yNumbers`, `xNames`, `xLabel`, `yLabel`), its `bars`, `points`, `lines` and `slices`, each
+with its `color`, the values `printed`, its `legend`, its `title`, its `width` and `aspectRatio`, and
+what a screen reader says at each mark (`spoken`), described in the principles' README
+([Checks](../principles/README.md#checks)) (`src/test/principles/charts.ts`):
+
+```yaml
+renders:
+    c: { kind: chart, yRange: [0, 80], xNames: [North, South], bars: [{ y: [0, 41] }, { y: [0, 63] }] }
+```
+
 A `<sideBySide>` is described by its layout, as percentages of the width: `widths` (one per
 panel) and `margins` (the margin before and after each panel), `valigns` (`top`, `middle` or
 `bottom`, one per panel) and `gapWidth`, the space left between the panels. An `<image>` and a
@@ -360,7 +371,7 @@ source.
   and a math input are presented, how an input, or the one input in an answer, is labeled, what a
   `<slider>` draws, a list item's marker, what a division, a solution and a hint draw around their
   content, the description a component is drawn with and what it is named by, a side by side's
-  layout, an image's and a video's size and source, and a `<graph>` itself (its `description`
+  layout, an image's and a video's size and source, what a `<chart>` draws, and a `<graph>` itself (its `description`
   among its fields). In a graph, what is rendered is checked, through `renders`, only for a
   `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
   (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>`, a `<function>`
