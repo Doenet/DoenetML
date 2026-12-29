@@ -145,16 +145,6 @@ export class CellsBridge {
      * in the tick that changes their responses. */
     autoSubmit = false;
 
-    /** The last tick's failed rebuild (#3042), as a diagnostic, and where
-     * the core placed its error box: before or after component `at`, the
-     * input whose change was refused (DIAGNOSTICS-1.2). Null when the last
-     * tick's rebuild did not fail. */
-    rebuildFailure: {
-        diagnostic: Diagnostic;
-        at: number;
-        place: "before" | "after";
-    } | null = null;
-
     constructor(core: Core, memory: WebAssembly.Memory) {
         this.core = core;
         this.table = new CellsTable(core, memory);
@@ -342,19 +332,9 @@ export class CellsBridge {
         };
     }
 
-    /** After a tick: its failed rebuild, kept until the next tick; after a
-     * rebuild, the table read again and the elements renumbered, each
-     * keeping its id by its stable key. */
+    /** After a tick: after a rebuild, the table read again and the
+     * elements renumbered, each keeping its id by its stable key. */
     _afterTick(_changed?: Uint32Array) {
-        const failure = this.core.last_rebuild_diagnostic_json();
-        const errorBox = this.core.last_rebuild_failure_box_json();
-        this.rebuildFailure =
-            failure && errorBox
-                ? {
-                      diagnostic: JSON.parse(failure) as Diagnostic,
-                      ...JSON.parse(errorBox),
-                  }
-                : null;
         if (this.core.last_rebuilt()) {
             this.table.reload();
             this._readDiagnostics();

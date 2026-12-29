@@ -66,6 +66,7 @@ pub mod guide {}
 pub(crate) mod analysis;
 pub(crate) mod api;
 pub(crate) mod compare;
+pub(crate) mod diagnostics;
 pub(crate) mod graph;
 pub(crate) mod ir;
 mod read;
@@ -224,9 +225,7 @@ pub(crate) fn compile(
     };
     // Styles are settled from the source alone, before anything is
     // planned (ADR 0084).
-    let (styles, style_diagnostics) = crate::style::settle(&dast, &Default::default());
-    list.extend(style_diagnostics);
-    list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
+    let styles = settle_styles(&dast, &mut list);
     let styles = Arc::new(styles);
     let mut dast = dast;
     if let Some(made) = dast.with_shown_items() {
@@ -304,8 +303,11 @@ pub(crate) fn compile(
         compiled: Arc::new(Compiled {
             dast,
             plans,
-            diagnostics: Arc::new(list),
-            site_diagnostics: Arc::new(sites),
+            diagnostics: diagnostics::Diagnostics::new(list),
+            site_diagnostics: sites
+                .into_iter()
+                .map(diagnostics::Diagnostics::new)
+                .collect(),
             styles,
         }),
     })
@@ -551,6 +553,25 @@ fn blanks_written_to_are_infos(dast: &Dast, list: &mut [Diagnostic], written: &H
     }
 }
 
+/// The styles of `dast`, settled from the source alone (ADR 0084), and what
+/// reading them finds into `list`: the same finding read off a table and
+/// the tables inheriting it is one diagnostic.
+fn settle_styles(dast: &Dast, list: &mut Vec<Diagnostic>) -> crate::style::StyleTables {
+    let mut found = diagnostics::Sink::new();
+    let styles = crate::style::settle(dast, &Default::default(), &mut found);
+    let mut seen = crate::fx::HashSet::default();
+    list.extend(
+        found
+            .into_found()
+            .into_iter()
+            .filter(|d| seen.insert((d.code, d.node, d.message.clone()))),
+    );
+    let mut found = diagnostics::Sink::new();
+    crate::style::prefigure_style_warnings(dast, &styles, &mut found);
+    list.extend(found.into_found());
+    styles
+}
+
 /// Every diagnostic of the document, from the DAST alone: the same list a
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
@@ -558,9 +579,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    let (styles, style_diagnostics) = crate::style::settle(dast, &Default::default());
-    list.extend(style_diagnostics);
-    list.extend(crate::style::prefigure_style_warnings(dast, &styles));
+    settle_styles(dast, &mut list);
     // As a load compiles it.
     let shown = dast.with_shown_items();
     let dast = shown.as_ref().unwrap_or(dast);

@@ -115,9 +115,9 @@ fn a_whole_write_of_another_count_warns() {
         let u = doc.resolve_path(name).unwrap();
         let out = doc.trigger(u);
         assert!(
-            out.warnings.iter().any(|w| w.code == "doenet-w0223"),
+            out.refusals.iter().any(|w| w.code == "doenet-w0223"),
             "{name}: {:?}",
-            out.warnings
+            out.refusals
         );
     }
     assert_eq!(v(&doc, "a", "value"), 1.0);
@@ -144,9 +144,9 @@ fn a_click_of_an_update_value_whose_target_is_an_error_adds_nothing() {
         let u = doc.resolve_path(name).unwrap();
         let out = doc.trigger(u);
         assert!(
-            !out.warnings.iter().any(|w| w.code == "doenet-w0223"),
+            !out.refusals.iter().any(|w| w.code == "doenet-w0223"),
             "{name}: {:?}",
-            out.warnings
+            out.refusals
         );
     }
     assert_eq!(v(&doc, "n", "value"), 1.0);

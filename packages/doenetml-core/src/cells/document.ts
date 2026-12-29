@@ -4,7 +4,7 @@
  * It is the cells bridge (`./bridge/`: the table, the loader, the
  * diagnostics, the words and the saved state) and the document parts of the
  * cells worker's session, behind synchronous calls that each return a
- * `CallResult`. The cells worker (`doenetml-worker/src/cells`) is a consumer
+ * `Update`. The cells worker (`doenetml-worker/src/cells`) is a consumer
  * of it.
  *
  * It has the load, the reads, the state, the host's calls, property
@@ -54,7 +54,7 @@ import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
     Attempt,
-    CallResult,
+    Update,
     ComponentIdx,
     DiagnosticRecord,
     DocumentAnswer,
@@ -211,14 +211,21 @@ function refusedByHold(
         : held > 0;
 }
 
-/** A call refused before it reached the core, with why. */
-function refused(message: string): CallResult {
+/** A failed call's update (`ok: false`, step D): its `failure` says why,
+ * and the document is as it was, at `credit`. */
+function failed(
+    message: string,
+    code: string,
+    credit: DocumentCredit = { creditAchieved: 0 },
+): Update {
     return {
         ok: false,
-        questions: [],
+        failure: { code, message },
+        credit,
+        nextWakeAt: null,
         snapshotChanged: false,
+        questions: [],
         refusedRequests: [],
-        diagnostics: [{ type: "error", message }],
     };
 }
 
@@ -260,7 +267,7 @@ export class CellsDocument implements DoenetDocument {
     /** The diagnostics as last returned, as JSON. */
     _sentDiagnostics = "";
     /** The fatal result every call returns until the next load. */
-    _fatal: CallResult | undefined;
+    _fatal: Update | undefined;
     /** Why the last load could not restore the state it was given. */
     _unrestorable: string | undefined;
     /** The references the load declared, to show (`showReference`). */
@@ -268,12 +275,10 @@ export class CellsDocument implements DoenetDocument {
     /** Each answer's number among those written in the source, by DAST
      * node. */
     _answerNumbers = new Map<number, number>();
-    /** Each answer as last reported, as JSON, by id; the document's credit
-     * as last reported. */
+    /** Each answer as last reported, as JSON, by id. */
     _reportedAnswers = new Map<number, string>();
-    _reportedScore: number | undefined;
     /** The `submitted` events of containers' check work (a section's, the
-     * document's) since last taken: no answer's, so in no `CallResult`. */
+     * document's) since last taken: no answer's, so in no `Update`. */
     _checkWorkEvents: EventBody[] = [];
 
     /** The `submitted` events of containers' check work since last asked,
@@ -293,9 +298,11 @@ export class CellsDocument implements DoenetDocument {
     /** Each cell's component, by cell, built when first needed after a
      * load or a rebuild (`_ownerOfCells`). */
     _cellOwner: Int32Array | undefined;
-    /** The warnings the ticks since the load reported, as the core
-     * reports them (`last_warnings`). */
-    _tickWarnings: Parameters<typeof cellsDiagnosticRecords>[0] = [];
+    /** What the ticks since the last update refused (an `<updateValue>`
+     * whose write changed nothing, an action not allowed now, a change past
+     * the size budget): said once, in the next update, never kept (step
+     * D). */
+    _tickRefusals: RefusedRequest[] = [];
     /** The time the host last told it, in ms (`setTime`). */
     _now: number | undefined;
     /** The entropy the core's view keys its opaque html ids with: one per
@@ -343,8 +350,8 @@ export class CellsDocument implements DoenetDocument {
 
     // --- Changes --------------------------------------------------------
 
-    load(input: LoadInput): CallResult & LoadRandomnessUsed {
-        return this._loadFrom(input) as CallResult & LoadRandomnessUsed;
+    load(input: LoadInput): Update & LoadRandomnessUsed {
+        return this._loadFrom(input) as Update & LoadRandomnessUsed;
     }
 
     /**
@@ -354,18 +361,14 @@ export class CellsDocument implements DoenetDocument {
      * `DoenetDocument`; `input.source` still places what diagnostics point
      * at.
      */
-    _loadDast(dast: DastRoot, input: LoadInput, state?: string): CallResult {
+    _loadDast(dast: DastRoot, input: LoadInput, state?: string): Update {
         return this._loadFrom(input, dast, state);
     }
 
     /** A load, of `parsed` when given, and restoring `rawState`, the
      * core's own state (`save_state`) that the caller checked, when given
      * in place of `input.snapshot`. */
-    _loadFrom(
-        input: LoadInput,
-        parsed?: DastRoot,
-        rawState?: string,
-    ): CallResult {
+    _loadFrom(input: LoadInput, parsed?: DastRoot, rawState?: string): Update {
         this._fatal = undefined;
         this._source = input.source;
         this._externals = { ...(input.externals ?? {}) };
@@ -458,7 +461,7 @@ export class CellsDocument implements DoenetDocument {
     /** Set flags, and the JavaScript viewer's `force*` props (`force`,
      * each left out keeping its value). A change of what the document
      * draws by is one new load, at the state the document is in. */
-    setFlags(flags: Flags, force?: ForceFlags): CallResult {
+    setFlags(flags: Flags, force?: ForceFlags): Update {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         const before = JSON.stringify([this._display(), this._drawFlags()]);
@@ -476,7 +479,7 @@ export class CellsDocument implements DoenetDocument {
         return failed ?? this._result();
     }
 
-    setLocale(locale: LocaleData): CallResult {
+    setLocale(locale: LocaleData): Update {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         this._locale = locale;
@@ -485,7 +488,7 @@ export class CellsDocument implements DoenetDocument {
         return this._reload(bridge.core.save_state());
     }
 
-    setStyleOverrides(overrides: unknown | null): CallResult {
+    setStyleOverrides(overrides: unknown | null): Update {
         if (this._fatal) return this._fatal;
         this._styleOverrides =
             overrides == null ? undefined : JSON.stringify(overrides);
@@ -493,10 +496,11 @@ export class CellsDocument implements DoenetDocument {
         if (!this._bridge) {
             return {
                 ok: true,
-                questions: [],
+                credit: { creditAchieved: 0 },
+                nextWakeAt: null,
                 snapshotChanged: false,
+                questions: [],
                 refusedRequests: [],
-                diagnostics: [],
             };
         }
         const bridge = this._loaded();
@@ -506,24 +510,25 @@ export class CellsDocument implements DoenetDocument {
         return failed ?? this._result();
     }
 
-    setVariant(variantIndex: number): CallResult {
+    setVariant(variantIndex: number): Update {
         if (this._fatal) return this._fatal;
         this._loaded();
         this._variantIndex = variantIndex;
         return this._reload(undefined);
     }
 
-    restore(snapshot: Snapshot): CallResult {
+    restore(snapshot: Snapshot): Update {
         if (this._fatal) return this._fatal;
         this._loaded();
         const why = this._stateMismatch(snapshot);
-        if (why) return refused(`The saved state was not restored: ${why}.`);
+        if (why)
+            return this._refused(`The saved state was not restored: ${why}.`);
         this._variantIndex = snapshot.variantIndex;
         if (snapshot.attempt) this._attempt = { ...snapshot.attempt };
         return this._reload(snapshot.state, { refuseUnrestorable: true });
     }
 
-    request(asked: PropertyRequest[]): CallResult {
+    request(asked: PropertyRequest[]): Update {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         bridge.table.sync();
@@ -723,11 +728,14 @@ export class CellsDocument implements DoenetDocument {
         const result = this._result({
             snapshotChanged: any || acts.length > 0,
         });
-        result.refusedRequests = refusedRequests;
+        result.refusedRequests = [
+            ...refusedRequests,
+            ...result.refusedRequests,
+        ];
         return result;
     }
 
-    submit(answer?: ComponentIdx): CallResult {
+    submit(answer?: ComponentIdx): Update {
         return this._verb((bridge) => {
             if (answer === undefined) {
                 // Every answer not just submitted, as the document's
@@ -778,7 +786,7 @@ export class CellsDocument implements DoenetDocument {
         });
     }
 
-    trigger(componentIdx: ComponentIdx): CallResult {
+    trigger(componentIdx: ComponentIdx): Update {
         return this._verb((bridge) => {
             const c = this._componentOf(bridge, componentIdx);
             const type = bridge.table.componentType(c);
@@ -797,7 +805,7 @@ export class CellsDocument implements DoenetDocument {
         });
     }
 
-    revealSolution(componentIdx: ComponentIdx): CallResult {
+    revealSolution(componentIdx: ComponentIdx): Update {
         const mode = this._display().solutionDisplayMode;
         if (mode === "buttonRequirePermission") {
             // The host decides, and answers with `grantSolutionView`.
@@ -816,14 +824,14 @@ export class CellsDocument implements DoenetDocument {
             return result;
         }
         if (mode === "none") {
-            return refused(
+            return this._refused(
                 "Solutions are not shown (`solutionDisplayMode` is `none`).",
             );
         }
         return this.grantSolutionView(componentIdx);
     }
 
-    grantSolutionView(componentIdx: ComponentIdx): CallResult {
+    grantSolutionView(componentIdx: ComponentIdx): Update {
         return this._verb(
             (bridge) => {
                 const c = this._solution(bridge, componentIdx);
@@ -841,10 +849,10 @@ export class CellsDocument implements DoenetDocument {
         );
     }
 
-    setTime(now: number): CallResult {
+    setTime(now: number): Update {
         if (this._fatal) return this._fatal;
         if (!Number.isFinite(now)) {
-            return refused(`The time is a number of ms, not ${now}.`);
+            return this._refused(`The time is a number of ms, not ${now}.`);
         }
         const bridge = this._loaded();
         this._now = now;
@@ -882,7 +890,7 @@ export class CellsDocument implements DoenetDocument {
         componentIdx: number;
         actionName: string;
         args?: Record<string, unknown>;
-    }): CallResult {
+    }): Update {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         let ticked = false;
@@ -1261,6 +1269,9 @@ export class CellsDocument implements DoenetDocument {
      * reach; a rebuild renumbers the cells, so what is cached of them is
      * dropped. */
     _tick(bridge: CellsBridge, changed: Uint32Array) {
+        // What the tick refused, by the components as numbered before a
+        // rebuild renumbers them.
+        this._takeRefusals(bridge);
         bridge._afterTick(changed);
         if (bridge.core.last_rebuilt()) {
             this._writableCache.clear();
@@ -1268,10 +1279,47 @@ export class CellsDocument implements DoenetDocument {
             this._rebuiltSinceReport = true;
         }
         for (const cell of changed) this._changedCells.add(cell);
-        // The warnings the tick reported as it ran (an `<updateValue>`
-        // whose write changed nothing): the core keeps only the last
-        // tick's, so the document keeps them, until the next load.
-        this._tickWarnings.push(...JSON.parse(bridge.core.last_warnings()));
+    }
+
+    /** The last tick's refusals, as the update's `refusedRequests`, each
+     * placed in the source by its node, as a diagnostic is. */
+    _takeRefusals(bridge: CellsBridge) {
+        const refusals = JSON.parse(bridge.core.last_refusals_json()) as {
+            component?: number;
+            node?: number;
+            reason: RefusedRequest["reason"];
+            code: string;
+            message: string;
+            args?: Record<string, string | number | string[]>;
+        }[];
+        if (refusals.length === 0) return;
+        const nodes = dastNodes(this._dast);
+        for (const r of refusals) {
+            const at =
+                r.node === undefined
+                    ? undefined
+                    : cellsDiagnosticRecord(
+                          {
+                              kind: "info",
+                              code: r.code,
+                              message: r.message,
+                              node: r.node,
+                          },
+                          nodes,
+                          this._source,
+                      ).position;
+            const component =
+                r.component === undefined
+                    ? undefined
+                    : bridge._idByComponent.get(r.component);
+            this._tickRefusals.push({
+                component: component ?? -1,
+                reason: r.reason,
+                code: r.code,
+                message: r.message,
+                ...(at ? { position: at } : {}),
+            });
+        }
     }
 
     /** A verb: `act` runs it, and returns whether it changed the state, or
@@ -1279,13 +1327,13 @@ export class CellsDocument implements DoenetDocument {
     _verb(
         act: (bridge: CellsBridge) => boolean | string,
         { navigation = false } = {},
-    ): CallResult {
+    ): Update {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         // A reader's navigation (opening a solution) a read-only document
         // still takes (CORE-REQUESTS row 78, #4367).
         if (this._readOnly() && !navigation) {
-            return refused("The document is read only.");
+            return this._refused("The document is read only.");
         }
         let outcome: boolean | string = false;
         const failed = this._run(() => {
@@ -1293,7 +1341,7 @@ export class CellsDocument implements DoenetDocument {
             outcome = act(bridge);
         });
         if (failed) return failed;
-        if (typeof outcome === "string") return refused(outcome);
+        if (typeof outcome === "string") return this._refused(outcome);
         return this._result({ snapshotChanged: outcome });
     }
 
@@ -1780,10 +1828,10 @@ export class CellsDocument implements DoenetDocument {
         };
     }
 
-    /** Into `result`, each answer that changed since last reported, what
-     * each submitted since, and the document's credit when it changed;
-     * without a result, only what is now reported. */
-    _reportCredit(bridge: CellsBridge, result?: CallResult) {
+    /** Into `result`, each answer that changed since last reported and
+     * what each submitted since; without a result, only what is now
+     * reported. */
+    _reportCredit(bridge: CellsBridge, result?: Update) {
         const submitted = new Map<number, AnswerChange["submitted"]>();
         if (result) {
             for (const event of submittedEvents(bridge, this._answerNumbers)) {
@@ -1856,12 +1904,7 @@ export class CellsDocument implements DoenetDocument {
                 this._reportedAnswers.set(answer.component, json);
             }
         }
-        const score = bridge.credit(bridge.table.root());
-        if (result) {
-            if (changes.length > 0) result.answers = changes;
-            if (score !== this._reportedScore) result.score = score;
-        }
-        this._reportedScore = score;
+        if (result && changes.length > 0) result.answers = changes;
     }
 
     // --- Internals ------------------------------------------------------
@@ -1927,7 +1970,7 @@ export class CellsDocument implements DoenetDocument {
         this._writableCache.clear();
         this._cellOwner = undefined;
         this._changedCells.clear();
-        this._tickWarnings = [];
+        this._tickRefusals = [];
         this._generation = this._core.generation();
         bridge.words = words.bridge;
         this._applyFlags(bridge);
@@ -1955,7 +1998,7 @@ export class CellsDocument implements DoenetDocument {
     _reload(
         state: string | undefined,
         options: { refuseUnrestorable?: boolean } = {},
-    ): CallResult {
+    ): Update {
         const failed = this._run(() => {
             // What the viewer holds, to compare the new load with.
             if (this._render && this._bridge) this._holdSent(this._bridge);
@@ -2040,10 +2083,25 @@ export class CellsDocument implements DoenetDocument {
         }
     }
 
+    /** A call refused before it reached the core, with why: a failure
+     * (`cells-refused`), the document as it was. */
+    _refused(message: string): Update {
+        let credit: DocumentCredit | undefined;
+        try {
+            const bridge = this._bridge;
+            if (bridge) {
+                credit = { creditAchieved: bridge.credit(bridge.table.root()) };
+            }
+        } catch {
+            credit = undefined;
+        }
+        return failed(message, "cells-refused", credit);
+    }
+
     /** Run a call into the core; a panic makes the document's fatal
      * result, and any other error is the call's failure. Returns the
      * failed result, or undefined when the call ran. */
-    _run(call: () => void): CallResult | undefined {
+    _run(call: () => void): Update | undefined {
         try {
             call();
             return undefined;
@@ -2056,36 +2114,44 @@ export class CellsDocument implements DoenetDocument {
                 // `free`, and every call returns this until a reload.
                 this._bridge = undefined;
                 this._core.reset();
-                this._fatal = refused(
+                this._fatal = failed(
                     `${FATAL_PREFIX} ${message}. Load the document again, from its last saved state.`,
+                    "cells-fatal",
                 );
                 return this._fatal;
             }
-            return refused(message);
+            return this._refused(message);
         }
     }
 
-    /** What a call produced: the diff since the last result, and the
-     * diagnostics when they changed. */
+    /** What a call produced (A17): the credit and the wake time, whole;
+     * the diff since the last update; what the ticks refused; and the
+     * diagnostics on a load, or when a call compiled the document again
+     * (step D: a run makes none). */
     _result({
         snapshotChanged = false,
         alwaysDiagnostics = false,
     }: {
         snapshotChanged?: boolean;
         alwaysDiagnostics?: boolean;
-    } = {}): CallResult {
+    } = {}): Update {
         const bridge = this._loaded();
-        const result: CallResult = {
+        const result: Update = {
             ok: true,
-            questions: [],
+            credit: { creditAchieved: 0 },
+            nextWakeAt: null,
             snapshotChanged,
-            refusedRequests: [],
+            questions: [],
+            refusedRequests: this._tickRefusals.splice(0),
         };
         // What the call produced is read from the core too, so a failure
         // reading it fails the call, as one in the call itself does.
         const failed = this._run(() => {
             if (snapshotChanged) this._reportCredit(bridge, result);
-            if (this._render) result.changes = this._diff(bridge);
+            result.credit = {
+                creditAchieved: bridge.credit(bridge.table.root()),
+            };
+            if (this._render) result.tree = this._diff(bridge);
             // When the host next calls `setTime`: at once (the last time it
             // said, which has passed) while an animation waits to learn it.
             const wake = bridge.core.next_wake_at();
@@ -2250,37 +2316,17 @@ export class CellsDocument implements DoenetDocument {
     }
 
     _diagnostics(bridge: CellsBridge): DiagnosticRecord[] {
-        const failure = bridge.rebuildFailure?.diagnostic;
-        // The same as the last time while what they are made from is: the
-        // build's (replaced at a build), its failure (replaced at a
-        // rebuild) and the tick warnings (which only grow). A tick changes
-        // none of them, mostly, and making the records reads the DAST.
+        // The same as the last time while the build's are: they are
+        // replaced only when the document is compiled, and making the
+        // records reads the DAST.
         const memo = this._diagnosticsMemo;
-        if (
-            memo &&
-            memo.build === bridge.diagnostics &&
-            memo.failure === failure &&
-            memo.warnings === this._tickWarnings &&
-            memo.count === this._tickWarnings.length
-        ) {
-            return memo.records;
-        }
+        if (memo && memo.build === bridge.diagnostics) return memo.records;
         const records = cellsDiagnosticRecords(
-            [
-                ...bridge.diagnostics,
-                ...(failure ? [failure] : []),
-                ...this._tickWarnings,
-            ],
+            bridge.diagnostics,
             this._dast,
             this._source,
         );
-        this._diagnosticsMemo = {
-            build: bridge.diagnostics,
-            failure,
-            warnings: this._tickWarnings,
-            count: this._tickWarnings.length,
-            records,
-        };
+        this._diagnosticsMemo = { build: bridge.diagnostics, records };
         return records;
     }
 
@@ -2291,9 +2337,6 @@ export class CellsDocument implements DoenetDocument {
     _diagnosticsMemo:
         | {
               build: unknown;
-              failure: unknown;
-              warnings: unknown;
-              count: number;
               records: DiagnosticRecord[];
           }
         | undefined;

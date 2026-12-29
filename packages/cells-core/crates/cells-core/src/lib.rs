@@ -113,7 +113,6 @@ pub mod build;
 mod compile;
 pub mod components;
 pub mod dast;
-pub(crate) mod diagnostics;
 mod document;
 mod error;
 pub mod fmath;
@@ -156,16 +155,19 @@ pub use compile::compare::{
 pub use compile::lint::lint;
 pub use compile::variants::ChosenVariant;
 pub use compile::{Compiled, diagnose, lint};
-pub use diagnostics::{Arg as DiagnosticArg, Diagnostic, Kind as DiagnosticKind};
+// Diagnostics are made only in the compile (ADR 0013, step D): outside
+// it they are read, never made.
+pub(crate) use compile::diagnostics;
+pub use compile::diagnostics::{Arg as DiagnosticArg, Diagnostic, Kind as DiagnosticKind};
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
-    LeadChild, LoadOptions, LoadTimings, NONE, RebuildBox, Revealed, RootPath, Submitted, TEXT_BIT,
+    LeadChild, LoadOptions, LoadTimings, NONE, Revealed, RootPath, Submitted, TEXT_BIT,
 };
 pub use error::{Error, Result};
 pub use program::ValueType;
 pub use tick::eval::{DirtyClosure, Recompute};
 pub use tick::invert::PointRequest;
-pub use tick::{Request, TickOutcome};
+pub use tick::{Failure, Refusal, RefusalReason, Request, TickOutcome};
 pub use words::Words;
 
 /// This build's release id: the crate version and the source revision.

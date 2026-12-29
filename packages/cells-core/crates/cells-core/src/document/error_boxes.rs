@@ -55,18 +55,6 @@ pub struct ErrorBox {
     pub place: BoxPlace,
 }
 
-/// Where a refused rebuild's error box goes (#3042): at the input whose
-/// change was refused, in the build the document kept. Unlike an
-/// [`ErrorBox`] it shows no diagnostic of [`Document::diagnostics`]: its
-/// diagnostic is the tick's `rebuild_failure`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct RebuildBox {
-    /// The component the error box goes before or after.
-    pub at: CompIdx,
-    /// Before `at` (an input not shown now), or after it.
-    pub place: BoxPlace,
-}
-
 impl Document {
     /// Where the box of every error that no shown `_error` component
     /// already stands for goes (DIAGNOSTICS-1.2), in the diagnostics' order: at the
@@ -268,19 +256,6 @@ impl Document {
             && (self.loaded.made_from_error)
                 .binary_search(&self.components.dast_node[c.index()])
                 .is_ok()
-    }
-
-    /// Where the error box of a rebuild refused at `input`, the input whose
-    /// change asked for it, goes (#3042): after the input, by the rules
-    /// [`Document::error_boxes`] places an error's box by (DIAGNOSTICS-1.2).
-    /// An input not shown now marks its place, and one in a graph is
-    /// followed by the outermost graph's error box. `input` is the
-    /// instance that was changed, so a repeat's error box follows the
-    /// iteration whose input it was.
-    pub(crate) fn rebuild_box(&self, input: CompIdx) -> RebuildBox {
-        let rendered = self.shown_components();
-        let (at, place) = self.move_out(input, BoxPlace::After, &rendered);
-        RebuildBox { at, place }
     }
 
     /// Whether each component is shown now: rendered, not hidden, and not

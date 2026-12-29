@@ -340,10 +340,6 @@ impl View {
         {
             return;
         }
-        if let Some(slot) = self.shown_in.get_mut(k.index()) {
-            *slot = Some(owner);
-        }
-        self.push_rebuild_failure(k, BoxPlace::Before, out);
         match self.boxes.get(&k).cloned() {
             None => {
                 self.child_body(r, k, out, owner);
@@ -360,7 +356,6 @@ impl View {
                 self.push_boxes(r.doc, k, BoxPlace::After, &boxes.after, out);
             }
         }
-        self.push_rebuild_failure(k, BoxPlace::After, out);
     }
 
     /// The error boxes of the components refused inside `k`, an element
@@ -390,43 +385,6 @@ impl View {
         for x in found {
             self.child(r, Child::Component(x), out, k);
         }
-    }
-
-    /// The error box of the last tick's failed rebuild, where the core
-    /// placed it: a warning when the change asked for more than the core
-    /// builds, an error otherwise (#3042).
-    fn push_rebuild_failure(&mut self, at: CompIdx, place: BoxPlace, out: &mut Vec<ApiChild>) {
-        let Some((d, b)) = &self.rebuild_failure else {
-            return;
-        };
-        if b.at != at || b.place != place {
-            return;
-        }
-        let key = format!("rebuild:{}:{}:{}", d.code, node_text(d.node), d.message);
-        let message = d.message.clone();
-        let severity = if d.kind == DiagnosticKind::Warning {
-            Severity::Warning
-        } else {
-            Severity::Error
-        };
-        let node = d.node.map(|n| n.index() as u32);
-        let id = self.id_for_key(key);
-        self.note_before(id);
-        self.sent.insert(
-            id,
-            // A failed rebuild's is no diagnostic of the source.
-            Element::Error {
-                id,
-                message,
-                severity,
-                position: None,
-                node,
-                html_id: None,
-                children: Vec::new(),
-            },
-        );
-        self.set_error_diagnostic(id, None);
-        out.push(element_ref(id));
     }
 
     /// An error box per diagnostic into `out`, by a key that keeps its id

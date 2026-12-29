@@ -33,8 +33,8 @@ use std::rc::Rc;
 use crate::api::{
     Child, Element, ElementChange, ElementParts, Flags, SolutionDisplayMode, Tree, TreeChanges,
 };
-use crate::document::{BoxPlace, CellIdx, CompIdx, Document, RebuildBox};
-use crate::{Diagnostic, DiagnosticKind, TickOutcome};
+use crate::document::{BoxPlace, CellIdx, CompIdx, Document};
+use crate::{DiagnosticKind, TickOutcome};
 
 pub use elements::ported_tags;
 use read::NO_ID;
@@ -119,7 +119,7 @@ pub struct View {
     /// The elements each element's props name (a division's title).
     refs: HashMap<u32, Vec<u32>>,
     /// The document's diagnostics, read per build.
-    diagnostics: Vec<Diagnostic>,
+    diagnostics: crate::diagnostics::Diagnostics,
     /// The error boxes by the component each goes at, read per build.
     boxes: HashMap<CompIdx, Boxes>,
     /// The nodes whose error has a box placed elsewhere: their own error
@@ -130,12 +130,6 @@ pub struct View {
     /// reference to one of those props reads (`$h.title` while hints are
     /// off, #3307). Per build.
     withheld_cells: crate::fx::HashSet<CellIdx>,
-    /// For each component, the component whose element showed it among
-    /// its children when last described: where a refused rebuild's error
-    /// box beside it goes. Per build.
-    shown_in: Vec<Option<CompIdx>>,
-    /// The last tick's failed rebuild and where its error box goes.
-    rebuild_failure: Option<(Diagnostic, RebuildBox)>,
     /// What each element described again this tick was before it, kept
     /// while a tick describes them.
     before: Option<BTreeMap<u32, Option<Element>>>,
@@ -316,11 +310,9 @@ impl View {
     /// read a changed cell, or after a rebuild every element, described
     /// again and compared with what was sent.
     pub fn after_tick(&mut self, doc: &Document, tick: &TickOutcome) -> TreeChanges {
-        // A failed rebuild (#3042): the document is as it was before the
-        // tick, and the failure is shown at the input that asked for it,
-        // until the next tick.
-        let failure = tick.rebuild_failure.clone().zip(tick.rebuild_failure_box);
-        let shown_at = self.set_rebuild_failure(failure, tick.rebuilt);
+        // A failed or refused rebuild (#3042) leaves the document as it
+        // was; what refused it is said in the call's result, never in the
+        // tree (step D).
         let before = if tick.rebuilt {
             // Every element is described again: what was sent is the before.
             let before: BTreeMap<u32, Option<Element>> = std::mem::take(&mut self.sent)
@@ -345,7 +337,7 @@ impl View {
             before
         } else {
             self.before = Some(BTreeMap::new());
-            let mut affected: Vec<u32> = shown_at;
+            let mut affected: Vec<u32> = Vec::new();
             // What is typed shows in an element already sent; one not
             // shown (in a hidden iteration) is described when it is.
             for c in std::mem::take(&mut self.typed_changed) {
@@ -398,7 +390,7 @@ impl View {
     /// only the elements a build stamps are in them.
     fn read_diagnostics(&mut self, doc: &Document) {
         self.read_withheld(doc);
-        self.diagnostics = doc.diagnostics().to_vec();
+        self.diagnostics = doc.loaded.diagnostics.clone();
         self.boxes.clear();
         self.boxed_elsewhere.clear();
         if !self
@@ -444,7 +436,6 @@ impl View {
     /// reaches.
     fn assign_ids_from(&mut self, doc: &Document, start: CompIdx, start_key: String) {
         let n = doc.n_components();
-        self.shown_in = vec![None; n];
         let mut ids = vec![NO_ID; n];
         let mut keys = vec![String::new(); n];
         let mut stack = vec![(start, start_key)];
@@ -491,38 +482,6 @@ impl View {
         }
         self.ids = ids.into();
         self.html_id_of = self.html_ids(doc, &keys);
-    }
-
-    /// Record the tick's failed rebuild and return the elements whose
-    /// children change: those holding the error box it adds and the one
-    /// it takes away. After a rebuild every element is described again.
-    fn set_rebuild_failure(
-        &mut self,
-        failure: Option<(Diagnostic, RebuildBox)>,
-        rebuilt: bool,
-    ) -> Vec<u32> {
-        let mut owners = Vec::new();
-        if !rebuilt
-            && let Some((_, b)) = &self.rebuild_failure
-            && let Some(owner) = self.shown_by(b.at)
-        {
-            owners.push(owner);
-        }
-        self.rebuild_failure = failure;
-        if let Some((_, b)) = &self.rebuild_failure
-            && let Some(owner) = self.shown_by(b.at)
-        {
-            owners.push(owner);
-        }
-        owners
-    }
-
-    /// The id of the element that shows component `c` among its children,
-    /// if one was sent.
-    fn shown_by(&self, c: CompIdx) -> Option<u32> {
-        let owner = (*self.shown_in.get(c.index())?)?;
-        let id = self.id_of(owner)?;
-        self.sent.contains_key(&id).then_some(id)
     }
 
     /// Record that element `id` is described again this tick: what it was

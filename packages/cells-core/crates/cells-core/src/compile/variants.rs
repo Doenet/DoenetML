@@ -765,6 +765,7 @@ pub(in crate::compile) fn analyze(
                     // (variantControl.written-out).
                     a.out.diagnostics.push(crate::Diagnostic {
                         kind: crate::DiagnosticKind::Error,
+                        sealed: crate::diagnostics::Sealed,
                         level: None,
                         code: "doenet-e0088",
                         message: "A `<variantControl>` can't be made with `extend`, `copy` or `copyWithState`. A document's variants are decided before any reference in it can be read. Write the attributes on the `<variantControl>` itself.".to_string(),
@@ -950,6 +951,7 @@ impl<'a> Analysis<'a> {
         }
         self.out.diagnostics.push(crate::Diagnostic {
             kind: crate::DiagnosticKind::Info,
+            sealed: crate::diagnostics::Sealed,
             level: None,
             code: stop.code,
             message: format!(
@@ -1017,6 +1019,7 @@ impl<'a> Analysis<'a> {
                      args: &[(&'static str, String)]| {
             crate::Diagnostic {
                 kind: crate::DiagnosticKind::Error,
+                sealed: crate::diagnostics::Sealed,
                 level: None,
                 code,
                 message,
@@ -1134,6 +1137,7 @@ impl<'a> Analysis<'a> {
                        message: String,
                        args: Vec<(&'static str, String)>| crate::Diagnostic {
             kind: crate::DiagnosticKind::Warning,
+            sealed: crate::diagnostics::Sealed,
             level: None,
             code,
             message,
@@ -1328,6 +1332,7 @@ impl<'a> Analysis<'a> {
             }
             self.out.diagnostics.push(crate::Diagnostic {
                 kind: crate::DiagnosticKind::Error,
+                sealed: crate::diagnostics::Sealed,
                 level: None,
                 code,
                 message,

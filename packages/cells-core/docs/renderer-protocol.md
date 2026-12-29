@@ -447,17 +447,20 @@ export interface PropertyRequest {
 }
 
 /**
- * A requested change the document refused.
+ * What a call refused (step D): a requested change, or an action its
+ * target doesn't allow now, or a change whose rebuild asked for more than
+ * the core builds. Said once, in the update of the call that asked.
  */
 export interface RefusedRequest {
     /**
-     * The component.
+     * The component: the request's, the action's, or the input whose
+     * change was refused.
      */
     component: ComponentIdx;
     /**
-     * The property.
+     * The property a request named; absent for an action's refusal.
      */
-    property: string;
+    property?: string;
     /**
      * The item of a list property the change named, from 1.
      */
@@ -466,13 +469,35 @@ export interface RefusedRequest {
      * Why.
      */
     reason: RefusalReason;
+    /**
+     * The stable name of the situation, as a diagnostic's (`doenet-w0223`,
+     * `cells-action-refused`, `cells-too-large`), where a message goes
+     * with the refusal.
+     */
+    code?: string;
+    /**
+     * That message, an English sentence, for a renderer to show at the
+     * component for as long as it likes.
+     */
+    message?: string;
+    /**
+     * Where in the source the component was written.
+     */
+    position?: Position;
 }
 
 /**
- * Why a requested change was refused.
+ * Why a call refused what it was asked.
  */
 export type RefusalReason =
-    "notEditable" | "fixed" | "fixLocation" | "readOnly" | "invalidValue";
+    | "notEditable"
+    | "fixed"
+    | "fixLocation"
+    | "readOnly"
+    | "invalidValue"
+    | "changedNothing"
+    | "notAllowedNow"
+    | "tooLarge";
 ```
 
 <!-- END GENERATED: request-types -->

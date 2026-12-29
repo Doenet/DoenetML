@@ -77,7 +77,7 @@ fn a_list_of_points_writes_each_through() {
         let u = doc.resolve_path(action).unwrap();
         let out = doc.act(u, "updateValue", &[]);
         assert_eq!(text(&doc, "p"), shown, "{action}");
-        assert_eq!(out.warnings.len(), usize::from(action == "u4"), "{action}");
+        assert_eq!(out.refusals.len(), usize::from(action == "u4"), "{action}");
     }
 }
 
@@ -124,7 +124,7 @@ fn a_list_with_a_held_point_takes_all_of_a_write_or_none() {
     let u = doc.resolve_path("u").unwrap();
     let out = doc.act(u, "updateValue", &[]);
     assert_eq!(text(&doc, "p"), "(3, 4), (1, 2)");
-    assert_eq!(out.warnings.len(), 1);
+    assert_eq!(out.refusals.len(), 1);
     doc.request(&[req(&doc, "bi", "value", 0.0)]);
     let odd = doc.resolve_path("odd").unwrap();
     doc.act(odd, "updateValue", &[]);
@@ -259,7 +259,7 @@ fn a_click_refused_by_an_entry_of_another_dimension_names_it() {
     .unwrap();
     let uv = doc.resolve_path("a4").unwrap();
     let out = doc.trigger(uv);
-    let said: Vec<_> = out.warnings.iter().map(|w| w.message.as_str()).collect();
+    let said: Vec<_> = out.refusals.iter().map(|w| w.message.as_str()).collect();
     assert!(matches!(said[..], [m] if m.contains("entry 1")), "{said:?}");
     assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
 }

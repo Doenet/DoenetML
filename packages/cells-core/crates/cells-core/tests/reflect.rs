@@ -17,7 +17,7 @@ fn vertices(doc: &Document, name: &str) -> Vec<f64> {
 fn press(doc: &mut Document, name: &str) -> Vec<&'static str> {
     let c = doc.resolve_path(name).unwrap();
     let out = doc.trigger(c);
-    out.warnings.iter().map(|d| d.code).collect()
+    out.refusals.iter().map(|d| d.code).collect()
 }
 
 const L: &str = r#"vertices="(0,0) (6,0) (6,2) (0,6)""#;

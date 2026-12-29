@@ -32,19 +32,18 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     let mut described = described_by_answer(dast, &names);
     described.extend(never_shown(dast));
     described.extend(named_by_equation(dast));
-    let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
+    let mut list: Vec<Diagnostic> = Vec::new();
+    let elements = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
-        .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
-        .flat_map(|(n, t)| {
-            (!described.contains(&n))
-                .then(|| accessibility(dast, &names, n, t, &labeled))
-                .flatten()
-                .into_iter()
-                .chain(crate::components::containers::layout::absolute_sizes(
-                    dast, n, t,
-                ))
-        })
-        .collect();
+        .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)));
+    for (n, t) in elements {
+        if !described.contains(&n) {
+            list.extend(accessibility(dast, &names, n, t, &labeled));
+        }
+        let mut sizes = crate::diagnostics::Sink::new();
+        crate::components::containers::layout::absolute_sizes(dast, n, t, &mut sizes);
+        list.extend(sizes.into_found());
+    }
     list.extend(parsed);
     list.extend(misplaced_messages(dast, &shown));
     list.extend(misplaced_graphics(dast, &shown));

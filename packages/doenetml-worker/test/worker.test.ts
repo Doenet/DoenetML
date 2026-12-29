@@ -1733,94 +1733,69 @@ describe("a solution that needs the host's permission", () => {
     });
 });
 
-describe("a failed rebuild, shown where the change was made", () => {
+// A change whose rebuild asks past the size budget is refused (#3042): the
+// call's update says so in its `refusedRequests`, once, at the input, and
+// nothing of it enters the tree or the diagnostics (step D: no message
+// appears and disappears as values change).
+describe("a rebuild past the size budget, refused where the change was made", () => {
     const SOURCE = `<numberInput name="n" value="2"><label>n</label></numberInput>
 <repeatForSequence name="a" length="$n" maxNumber="1e9">
   <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
 </repeatForSequence>`;
 
-    it("warns at the input whose change asked past the size budget, and clears on the next good tick", async () => {
+    /** An `updateValue` of input `id` to `value`, through the session, which
+     * returns the call's update too. */
+    function setter(worker: any, id: number) {
+        return (value: number) =>
+            worker._cells.dispatch(
+                {
+                    component: "numberInput",
+                    actionName: "updateValue",
+                    componentIdx: id,
+                    args: { value },
+                },
+                () => true,
+            );
+    }
+
+    it("is a refused request at the input, in that update alone", async () => {
         const worker = await start(SOURCE);
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
         const input = (root.elements as any[]).find(
             (e) => e?.name === "numberInput",
         );
-        const set = (value: number) =>
-            worker.dispatchAction({
-                component: "numberInput",
-                actionName: "updateValue",
-                componentIdx: input.data.id,
-                args: { value },
-            });
+        const set = setter(worker, input.data.id);
 
-        const refused = await set(3000);
-        const boxes = Object.values(refused.payload).filter(
+        const refused = set(3000);
+        expect(refused.result.ok).toBe(true);
+        expect(refused.result.refusedRequests).toHaveLength(1);
+        const said = refused.result.refusedRequests[0];
+        expect(said).toMatchObject({
+            component: input.data.id,
+            reason: "tooLarge",
+            code: "cells-too-large",
+        });
+        expect(said.property).toBeUndefined();
+        expect(said.message).toMatch(/^A change was refused/);
+        expect(said.position.start.line).toBe(1);
+        // No error box enters the tree, and no diagnostic is kept.
+        const boxes = Object.values(refused.response.payload).filter(
             (u: any) => u.newFlatDastElement?.type === "error",
-        ) as any[];
-        expect(boxes).toHaveLength(1);
-        const box = boxes[0].newFlatDastElement;
-        expect(box.error_type).toBe("warning");
-        expect(box.message).toMatch(/^A change was refused/);
-        // Right after the input, in the element that holds it.
-        const owner = Object.values(refused.payload).find(
-            (u: any) => u.newChildren,
-        ) as any;
-        const ids = owner.newChildren.map((c: any) => c.id);
-        expect(ids[ids.indexOf(input.data.id) + 1]).toBe(box.data.id);
-        // And among the worker's diagnostics, at the input.
-        const diagnostics = await worker.diagnostics();
-        const failure = diagnostics.find((d) => d.code === "cells-too-large");
-        expect(failure).toMatchObject({ type: "warning" });
-        expect(failure!.position!.start.line).toBe(1);
-
-        // The next good tick takes the error box away.
-        const accepted = await set(3);
-        const after = Object.values(accepted.payload).find(
-            (u: any) => u.newChildren,
-        ) as any;
-        expect(after.newChildren.map((c: any) => c.id)).not.toContain(
-            box.data.id,
         );
+        expect(boxes).toHaveLength(0);
         expect(
             (await worker.diagnostics()).some(
                 (d) => d.code === "cells-too-large",
             ),
         ).toBe(false);
+
+        // The next good tick refuses nothing.
+        const accepted = set(3);
+        expect(accepted.result.refusedRequests).toEqual([]);
     });
 
-    // The core places the error box (DIAGNOSTICS-1.2), and takes it away
-    // when a change is accepted.
-    it("places the error box, and takes it away", async () => {
-        const worker = await start(SOURCE);
-        await worker.initialize({ flags: FLAGS });
-        const root = await worker.returnDast();
-        const input = (root.elements as any[]).find(
-            (e) => e?.name === "numberInput",
-        );
-        const set = (value: number) =>
-            worker.dispatchAction({
-                component: "numberInput",
-                actionName: "updateValue",
-                componentIdx: input.data.id,
-                args: { value },
-            });
-        const refused = await set(3000);
-        const errorBox = (
-            Object.values(refused.payload).find(
-                (u: any) => u.newFlatDastElement?.type === "error",
-            ) as any
-        ).newFlatDastElement;
-        const accepted = await set(3);
-        const after = Object.values(accepted.payload).find(
-            (u: any) => u.newChildren,
-        ) as any;
-        expect(after.newChildren.map((c: any) => c.id)).not.toContain(
-            errorBox.data.id,
-        );
-    });
-
-    it("follows the input of the repeat's iteration whose change was refused", async () => {
+    it("names the input of the repeat's iteration whose change was refused", async () => {
         const worker = await start(
             `<repeatForSequence name="r" length="3"><numberInput name="k" value="1"><label>k</label></numberInput>` +
                 `<repeatForSequence length="$k" maxNumber="1e9"><repeatForSequence length="$k" maxNumber="1e9"><number>1</number></repeatForSequence></repeatForSequence>` +
@@ -1832,27 +1807,12 @@ describe("a failed rebuild, shown where the change was made", () => {
             (e) => e?.name === "numberInput",
         );
         expect(inputs).toHaveLength(3);
-        const refused = await worker.dispatchAction({
-            component: "numberInput",
-            actionName: "updateValue",
-            componentIdx: inputs[1].data.id,
-            args: { value: 3000 },
-        });
-        const errorBox = (
-            Object.values(refused.payload).find(
-                (u: any) => u.newFlatDastElement?.type === "error",
-            ) as any
-        ).newFlatDastElement;
-        const owner = Object.values(refused.payload).find(
-            (u: any) => u.newChildren,
-        ) as any;
-        const ids = owner.newChildren.map((c: any) => c.id);
-        // After the second iteration's input, not the first's, which the
-        // same source wrote.
-        expect(ids[ids.indexOf(inputs[1].data.id) + 1]).toBe(errorBox.data.id);
-        expect(ids[ids.indexOf(inputs[0].data.id) + 1]).not.toBe(
-            errorBox.data.id,
-        );
+        const refused = setter(worker, inputs[1].data.id)(3000);
+        // The second iteration's input, not the first's, which the same
+        // source wrote.
+        expect(
+            refused.result.refusedRequests.map((r: any) => r.component),
+        ).toEqual([inputs[1].data.id]);
     });
 });
 

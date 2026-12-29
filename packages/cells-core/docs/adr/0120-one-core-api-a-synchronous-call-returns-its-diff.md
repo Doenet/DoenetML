@@ -1167,10 +1167,10 @@ None remain open.
 
 Status: accepted 2026-12-28 for implementation, with the maintainer's
 decisions on its questions (A6–A15, A17, A18; A16 is proposed). Migration
-step 1 (A1–A4) is implemented, and so are A11 (`LoadInput` and
-`CallResult` carry `seed` and `anchorSalt`), A14's names (with
-`editableProperties` still a list, until A8) and A18's; the rest is not
-yet. It changes the
+step 1 (A1–A4) is implemented, and so are A11 (`LoadInput` and the
+load's update carry `seed` and `anchorSalt`), A14's names (with
+`editableProperties` still a list, until A8), A17 (with step D: `Update`,
+except `doc.call`, which is A13's) and A18's; the rest is not yet. It changes the
 shape and the names of what Decision 3 returns (the flat DAST and its
 diff) and of the property requests of Decision 4. It changes nothing the
 core computes, and no call.
@@ -1749,7 +1749,12 @@ student enters or drags to", by type, by path.
 #### A17. What a call returns is an update to what the consumer holds
 
 Decided by the maintainer, 2026-12-29, for implementation with the
-diagnostics change (step D). It renames and reshapes `CallResult`;
+diagnostics change (step D). Implemented with step D (ADR 0013's
+amendment of 2026-12-29): an update's `refusedRequests` entries carry an
+optional `property` (absent for a verb's), `code`, `message` and
+`position`, with the reasons `changedNothing`, `notAllowedNow` and
+`tooLarge`; a failed call (`ok: false`) carries `failure` (`code`,
+`message`, `position?`); `doc.call` waits for A13. It renames and reshapes `CallResult`;
 everything it carries is as before unless said here.
 
 **Context.** "CallResult" named the API's mechanics, not what a consumer

@@ -2090,6 +2090,7 @@ impl Planning<'_> {
                 let tag = component_type.tag().to_string();
                 self.ar.report(crate::Diagnostic {
                     kind: crate::diagnostics::Kind::Error,
+                    sealed: crate::diagnostics::Sealed,
                     level: None,
                     code: "doenet-w0106",
                     message: format!(

@@ -232,9 +232,8 @@ fn the_exports_without_an_index_answer() {
     }
     let _ = (core.interactive_cells(), core.output_cells());
     let _ = (core.last_rebuilt(), core.last_rebuild_error());
-    let _ = core.last_rebuild_diagnostic_json();
-    let _ = core.last_rebuild_failure_box_json();
-    let _ = core.last_warnings();
+    let _ = core.last_failure_json();
+    let _ = core.last_refusals_json();
     for v in [0.0, f64::NAN, f64::INFINITY, -1e300, 1e-300] {
         let _ = core.number_display_latex(v, DISPLAY);
         let _ = core.number_display_text(v, DISPLAY);
@@ -248,11 +247,11 @@ fn the_exports_without_an_index_answer() {
     let _ = core.set_evaluator("full");
 }
 
-// A rebuild that fails is a diagnostic the bridge can show (#3042): what
-// `last_rebuild_diagnostic_json` returns after a change past the size
-// budget, and `None` after one that rebuilds.
+// A change past the size budget is refused (#3042): one refusal at the
+// input in `last_refusals_json`, for that call alone, and none after one
+// that rebuilds. No diagnostic is kept (step D).
 #[test]
-fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
+fn a_rebuild_too_large_is_refused_at_the_input() {
     let src = r#"<numberInput name="n" value="2"><label>n</label></numberInput>
 <repeatForSequence name="a" length="$n" maxNumber="1e9">
   <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
@@ -275,11 +274,13 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
     .unwrap_or_else(|_| panic!("loads"));
     let n = core.resolve_path("n");
     let cell = core.prop_cells(n, "value")[0];
-    assert_eq!(core.last_rebuild_diagnostic_json(), None);
+    assert_eq!(core.last_refusals_json(), "[]");
     core.request(&[cell], &[3000.0]);
-    let json = core.last_rebuild_diagnostic_json().expect("a diagnostic");
-    let d: serde_json::Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(d["kind"], "warning", "{json}");
+    let json = core.last_refusals_json();
+    let all: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(all.as_array().map(Vec::len), Some(1), "{json}");
+    let d = &all[0];
+    assert_eq!(d["reason"], "tooLarge", "{json}");
     assert_eq!(d["code"], "cells-too-large");
     assert!(
         d["message"]
@@ -289,15 +290,12 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
     );
     assert!(d["node"].is_number(), "located: {json}");
     assert!(core.last_rebuild_error().is_some());
-    // Its error box follows the input in the build the document kept.
-    let placed = core.last_rebuild_failure_box_json().expect("an error box");
-    let b: serde_json::Value = serde_json::from_str(&placed).unwrap();
-    assert_eq!(b["at"], n, "{placed}");
-    assert_eq!(b["place"], "after", "{placed}");
+    // At the input whose change was refused; no failure of the core.
+    assert_eq!(d["component"], n, "{json}");
+    assert_eq!(core.last_failure_json(), None);
     core.request(&[cell], &[3.0]);
     assert!(core.last_rebuilt());
-    assert_eq!(core.last_rebuild_diagnostic_json(), None);
-    assert_eq!(core.last_rebuild_failure_box_json(), None);
+    assert_eq!(core.last_refusals_json(), "[]");
 }
 
 /// An analysis takes any node, inside the source or past it.

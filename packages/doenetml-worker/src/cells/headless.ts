@@ -37,7 +37,7 @@ import {
 } from "../../../doenetml-core/src/cells/core";
 import { FATAL_PREFIX } from "../../../doenetml-core/src/cells/document";
 import type {
-    CallResult,
+    Update,
     DoenetDocument,
     Flags,
     PropertyRequest,
@@ -130,13 +130,14 @@ export async function createCellsApiHeadlessCoreFactory({
     };
 }
 
-/** A call's failure as an error: its diagnostics' messages. A fatal
+/** A call's failure as an error: its `failure`'s message. A fatal
  * result, a panic in the core, is a `RuntimeError` with the panic's
  * message, the trap a call into the wasm throws for one. */
-function failed(result: CallResult): Error {
+function failed(result: Update): Error {
     const message =
-        (result.diagnostics ?? []).map((d) => d.message).join("\n") ||
-        "The call failed.";
+        result.failure?.message ??
+        ((result.diagnostics ?? []).map((d) => d.message).join("\n") ||
+            "The call failed.");
     return message.startsWith(FATAL_PREFIX)
         ? new WebAssembly.RuntimeError(`unreachable: ${message}`)
         : Error(message);
@@ -398,7 +399,8 @@ async function createCore(
             return {
                 refusedChanges: (result?.refusedRequests ?? []).flatMap(
                     ({ component, property, reason }) =>
-                        reason === "fixed" || reason === "fixLocation"
+                        property !== undefined &&
+                        (reason === "fixed" || reason === "fixLocation")
                             ? [
                                   {
                                       componentIdx: component,
@@ -575,7 +577,7 @@ async function createCore(
                 const told = doc.setTime(now);
                 if (!told.ok) throw failed(told);
                 if (told.snapshotChanged) onSubmission = false;
-                if (told.nextWakeAt === undefined || told.nextWakeAt > end) {
+                if (told.nextWakeAt === null || told.nextWakeAt > end) {
                     break;
                 }
                 if (steps === MAX_STEPS_PER_ADVANCE) {
@@ -607,7 +609,7 @@ function runAction(
     type: string,
     { componentIdx: c, actionName, args = {} }: HeadlessAction,
     typedLatex: Map<number, TypedLatex>,
-): CallResult | undefined {
+): Update | undefined {
     const request = (...changes: Omit<PropertyRequest, "component">[]) =>
         doc.request(changes.map((change) => ({ component: c, ...change })));
     /** The edit typed into input `c` entered: a request for `value` of
@@ -1076,8 +1078,8 @@ function readCoreInfo(coreInfo: unknown): CellsCoreInfo {
 function rendererAction(
     doc: DoenetDocument,
     action: { componentIdx: number; actionName: string; args: object },
-): CallResult {
-    const run = (doc as { _rendererAction?: (a: typeof action) => CallResult })
+): Update {
+    const run = (doc as { _rendererAction?: (a: typeof action) => Update })
         ._rendererAction;
     if (!run)
         throw Error(

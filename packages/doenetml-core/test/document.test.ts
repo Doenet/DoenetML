@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
     loadCore,
     NotRenderedError,
-    type CallResult,
+    type Update,
     type DoenetCore,
     type DoenetDocument,
     type Element,
@@ -29,8 +29,8 @@ function names(editable: { property: string }[]): string[] {
 }
 
 /** The elements a result's changes send whole, by type. */
-function named(result: CallResult, name: string): Element[] {
-    return Object.values(result.changes?.elements ?? {}).flatMap((u) =>
+function named(result: Update, name: string): Element[] {
+    return Object.values(result.tree?.elements ?? {}).flatMap((u) =>
         "element" in u &&
         u.element.kind === "component" &&
         u.element.type === name
@@ -48,7 +48,7 @@ describe("load", () => {
         expect(result.ok).toBe(true);
         // The root, the document element, is among them (A2).
         const tree = doc.getTree();
-        expect(result.changes?.elements[tree.root]).toHaveProperty("element");
+        expect(result.tree?.elements[tree.root]).toHaveProperty("element");
         expect(named(result, "p")).toHaveLength(1);
         const [math] = named(result, "math");
         expect(math.kind === "component" && math.properties).toHaveProperty(
@@ -57,7 +57,7 @@ describe("load", () => {
         // The whole of it is what `getTree` holds.
         const flat = doc.getTree();
         expect(Object.keys(flat.elements).sort()).toEqual(
-            Object.keys(result.changes!.elements).sort(),
+            Object.keys(result.tree!.elements).sort(),
         );
         expect(result.diagnostics).toEqual([]);
         expect(result.snapshotChanged).toBe(false);
@@ -68,7 +68,7 @@ describe("load", () => {
         const doc = core.createDocument({ render: false });
         const result = doc.load({ source: `<number name="n">3</number>` });
         expect(result.ok).toBe(true);
-        expect(result.changes).toBeUndefined();
+        expect(result.tree).toBeUndefined();
         doc.dispose();
     });
 
@@ -84,7 +84,7 @@ describe("load", () => {
             externals: { "doenet:abc": `<p>Fetched</p>` },
         });
         expect(given.unresolvedExternals).toBeUndefined();
-        expect(JSON.stringify(given.changes)).toContain("Fetched");
+        expect(JSON.stringify(given.tree)).toContain("Fetched");
         doc.dispose();
     });
 
@@ -227,10 +227,10 @@ describe("state and the host's calls", () => {
         });
         const hidden = doc.setFlags({ showHints: false });
         expect(hidden.ok).toBe(true);
-        expect(Object.keys(hidden.changes!.elements).length).toBeGreaterThan(0);
+        expect(Object.keys(hidden.tree!.elements).length).toBeGreaterThan(0);
         expect(JSON.stringify(doc.getTree())).not.toContain("A hint");
         // Setting it again changes nothing.
-        expect(doc.setFlags({ showHints: false }).changes).toEqual({
+        expect(doc.setFlags({ showHints: false }).tree).toEqual({
             elements: {},
         });
         doc.dispose();
@@ -271,7 +271,7 @@ describe("state and the host's calls", () => {
         const relocated = doc.setLocale({ locale: "en", resources: {} });
         expect(relocated.ok).toBe(true);
         // The same document in the same language sends nothing new.
-        expect(relocated.changes).toEqual({ elements: {} });
+        expect(relocated.tree).toEqual({ elements: {} });
         doc.dispose();
     });
 });
@@ -280,7 +280,7 @@ describe("a document that does not render", () => {
     it("refuses a flat DAST read, and turns no view on", () => {
         const doc = core.createDocument({ render: false });
         expect(
-            doc.load({ source: `<math name="m">x+1</math>` }).changes,
+            doc.load({ source: `<math name="m">x+1</math>` }).tree,
         ).toBeUndefined();
         expect(() => doc.getTree()).toThrow(NotRenderedError);
         try {
@@ -290,7 +290,7 @@ describe("a document that does not render", () => {
         }
         // The read left the view off: the next call still returns no diff,
         // and the core holds no flat DAST.
-        expect(doc.setFlags({ showHints: false }).changes).toBeUndefined();
+        expect(doc.setFlags({ showHints: false }).tree).toBeUndefined();
         const bridge = (
             doc as unknown as {
                 _bridge: {
@@ -316,7 +316,7 @@ describe("a panic", () => {
             bridge.core.panic_for_test("on purpose"),
         );
         expect(result.ok).toBe(false);
-        expect(result.diagnostics[0].message).toContain("stopped");
+        expect(result.failure.message).toContain("stopped");
         expect(doc.setFlags({ showHints: false })).toBe(result);
         expect(() => doc.getTree()).toThrow(/load the document again/);
         doc.dispose();
@@ -488,7 +488,7 @@ describe("property requests", () => {
         const result = doc.request([
             { component: b, property: "value", value: true },
         ]);
-        const update = result.changes?.elements[q]?.element;
+        const update = result.tree?.elements[q]?.element;
         expect(
             update?.kind === "component" && names(update.editableProperties),
         ).toEqual(expect.not.arrayContaining(["x"]));
@@ -727,7 +727,7 @@ describe("property requests", () => {
         // A container with no check-work button has none to click.
         const refused = doc.submit(t);
         expect(refused.ok).toBe(false);
-        expect(refused.diagnostics?.[0]?.message).toMatch(
+        expect(refused.failure?.message).toMatch(
             /not an answer or a container with section-wide check work/,
         );
         expect(doc.readProperties(c, ["numSubmissions"])).toEqual({
@@ -887,7 +887,7 @@ describe("property requests", () => {
             { component: b, property: "value", value: true },
         ]);
         // Sent as the element's new `editableProperties`, or with the element whole.
-        const update = result.changes?.elements[q];
+        const update = result.tree?.elements[q];
         const whole = update?.element;
         const writable =
             update?.editableProperties ??
@@ -1634,12 +1634,12 @@ describe("verbs and credit", () => {
             { component: mi, property: "value", value: "x+1" },
         ]);
         // Typing is not submitting: no credit yet.
-        expect(typed.score).toBeUndefined();
+        expect(typed.credit).toEqual({ creditAchieved: 0 });
         expect(typed.answers?.some((x) => x.submitted)).toBeFalsy();
         const result = doc.submit(a);
         expect(result.ok).toBe(true);
         expect(result.snapshotChanged).toBe(true);
-        expect(result.score).toBe(0.5);
+        expect(result.credit.creditAchieved).toBe(0.5);
         expect(result.answers).toEqual([
             {
                 component: a,
@@ -1754,7 +1754,7 @@ describe("time", () => {
         // Two intervals passed: two steps, counted from when each was due.
         const late = doc.setTime(1600);
         expect(late.snapshotChanged).toBe(true);
-        expect(late.changes).toBeDefined();
+        expect(late.tree).toBeDefined();
         expect(valueOf(doc, "n")).toBe(3);
         expect(late.nextWakeAt).toBe(1750);
         doc.dispose();
@@ -1766,11 +1766,11 @@ describe("time", () => {
             source: `<number name="n">1</number>
 <animateFromSequence name="a" target="$n" from="1" to="9"/>`,
         });
-        expect(result.nextWakeAt).toBeUndefined();
+        expect(result.nextWakeAt).toBeNull();
         const told = doc.setTime(5000);
         expect(told.ok).toBe(true);
         expect(told.snapshotChanged).toBe(false);
-        expect(told.nextWakeAt).toBeUndefined();
+        expect(told.nextWakeAt).toBeNull();
         expect(valueOf(doc, "n")).toBe(1);
         doc.dispose();
     });
@@ -1804,7 +1804,7 @@ describe("time", () => {
             source: animated,
             flags: { readOnly: true },
         });
-        expect(result.nextWakeAt).toBeUndefined();
+        expect(result.nextWakeAt).toBeNull();
         expect(doc.setTime(250).snapshotChanged).toBe(false);
         expect(valueOf(doc, "n")).toBe(1);
         doc.dispose();
@@ -1864,7 +1864,7 @@ describe("showReference", () => {
             const declared = core.createDocument();
             const a = plain.load({ source, variantIndex });
             const b = declared.load({ source, variantIndex, references });
-            expect(b.changes).toEqual(a.changes);
+            expect(b.tree).toEqual(a.tree);
             expect(declared.getDiagnostics()).toEqual(plain.getDiagnostics());
             // Each load has a seed of its own for what samples without
             // `variantDeterminesSeed` (#3011), saved with the state; this
@@ -2005,5 +2005,41 @@ describe("a load replayed", () => {
         };
         expect(draws(7)).toEqual(draws(7));
         expect(draws()).not.toEqual(draws());
+    });
+});
+
+// What a click refuses is said in its call's update alone (step D): a
+// refused request with its code and message, placed in the source, and
+// never among the diagnostics, which only a compile makes.
+describe("what a call refuses", () => {
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    it("is an update's refused request, once, and no diagnostic", () => {
+        const doc = core.createDocument({ render: true });
+        doc.load({
+            source: `<booleanInput name="f" prefill="true"/><text name="t" fixed="$f">a</text><updateValue name="u" target="$t" newValue="b" type="text" />`,
+        });
+        const diagnostics = JSON.stringify(doc.getDiagnostics());
+        const u = idOf(doc, "u");
+        const clicked = doc.trigger(u);
+        expect(clicked.ok).toBe(true);
+        expect(clicked.diagnostics).toBeUndefined();
+        expect(clicked.refusedRequests).toHaveLength(1);
+        const said = clicked.refusedRequests[0];
+        expect(said).toMatchObject({
+            component: u,
+            reason: "changedNothing",
+            code: "doenet-w0223",
+        });
+        expect(said.message).toMatch(/changes nothing/);
+        expect(said.position?.start.column).toBeGreaterThan(1);
+        expect(JSON.stringify(doc.getDiagnostics())).toBe(diagnostics);
+        // The next call is told of what it refused, not of this.
+        expect(doc.setTime(0).refusedRequests).toEqual([]);
+        doc.dispose();
     });
 });

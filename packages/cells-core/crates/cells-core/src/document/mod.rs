@@ -47,7 +47,7 @@ mod visibility;
 pub use act::ActionView;
 pub(crate) use act::NO_EDIT;
 pub use cascade::Revealed;
-pub use error_boxes::{BoxPlace, ErrorBox, RebuildBox};
+pub use error_boxes::{BoxPlace, ErrorBox};
 pub use list_items::LeadChild;
 pub use load::{LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
@@ -206,10 +206,10 @@ pub struct Loaded {
     /// The source's version hash, the version saved state was made in.
     pub(crate) version: u64,
     /// The compile's diagnostics.
-    pub(crate) diagnostics: Arc<Vec<crate::diagnostics::Diagnostic>>,
+    pub(crate) diagnostics: crate::diagnostics::Diagnostics,
     /// What the reference sites cause where they stand, in node order
     /// (a core API `showReference`, ADR 0120).
-    pub(crate) site_diagnostics: Arc<Vec<Vec<crate::diagnostics::Diagnostic>>>,
+    pub(crate) site_diagnostics: Arc<[crate::diagnostics::Diagnostics]>,
     /// The document's variant components and variants (ADR 0085).
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
     /// The compile, where a style definition or a palette has a value

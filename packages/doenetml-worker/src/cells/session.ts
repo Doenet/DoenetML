@@ -18,7 +18,7 @@ import type {
 } from "@doenet/doenetml-worker-rust";
 import type { FlatDastRootWithErrors } from "../CoreWorker";
 import type { DiagnosticRecord, ReaderStyleOverrides } from "@doenet/utils";
-import type { CallResult, Flags, Tree } from "../../../doenetml-core/src/index";
+import type { Update, Flags, Tree } from "../../../doenetml-core/src/index";
 import { flatDastTree, flatDastUpdates } from "./flatDast";
 import {
     CellsDocument,
@@ -123,11 +123,9 @@ export function provideCellsWasmModule(module: WebAssembly.Module): boolean {
 
 /** A call's changes to the tree as a renderer action's updates, in the
  * worker interface's flat DAST (`./flatDast`). */
-export function actionResponse(result: CallResult): ActionResponse {
+export function actionResponse(result: Update): ActionResponse {
     const payload: ActionResponse["payload"] = {};
-    for (const [id, update] of Object.entries(
-        flatDastUpdates(result.changes),
-    )) {
+    for (const [id, update] of Object.entries(flatDastUpdates(result.tree))) {
         payload[Number(id)] = {
             type: "elementUpdate",
             ...update,
@@ -303,11 +301,11 @@ export class CellsSession {
     }
 
     /** What the last load returned. */
-    loadResult: CallResult | undefined = undefined;
+    loadResult: Update | undefined = undefined;
 
     /** A call on the loaded document (ADR 0120's verbs and requests), its
      * fatal result thrown as `_throwIfFailed` throws it. */
-    call(what: string, act: (doc: CellsDocument) => CallResult): CallResult {
+    call(what: string, act: (doc: CellsDocument) => Update): Update {
         const result = act(this._loaded(what));
         this._throwIfFailed(result, { load: false });
         return result;
@@ -324,9 +322,10 @@ export class CellsSession {
      * screen instead of retrying; so is a load that failed. A refused call
      * otherwise changes nothing and is answered as it is.
      */
-    _throwIfFailed(result: CallResult, { load = true } = {}) {
+    _throwIfFailed(result: Update, { load = true } = {}) {
         if (result.ok) return;
         const message =
+            result.failure?.message ??
             result.diagnostics?.find((d) => d.type === "error")?.message ??
             "the cells core refused the call";
         const fatal = message.startsWith(FATAL_PREFIX);
@@ -386,7 +385,7 @@ export class CellsSession {
     dispatch(
         action: RendererAction,
         current: () => boolean,
-    ): { response: ActionResponse; result: CallResult | undefined } {
+    ): { response: ActionResponse; result: Update | undefined } {
         const doc = this._loaded("handle an action");
         if (!current()) return { response: { payload: {} }, result: undefined };
         doc._lastTickTiming = undefined;
@@ -550,7 +549,7 @@ export class CellsSession {
 
     /** Submit every answer, one tick each. */
     submitAllAnswers():
-        { response: ActionResponse; result: CallResult } | undefined {
+        { response: ActionResponse; result: Update } | undefined {
         if (!this.doc) return undefined;
         const result = this._loaded("submit").submit();
         this._throwIfFailed(result, { load: false });

@@ -116,10 +116,10 @@ fn a_sampler_excludes_every_entry_of_a_long_list() {
     assert_eq!(common::text(&doc, "r"), "41, 41");
     assert_eq!(common::text(&doc, "m"), "41");
     let tick = common::type_into(&mut doc, "ex", &format!("{}, 50", to(40)));
-    assert!(tick.rebuild_failure.is_none());
+    assert!(tick.rebuild_error.is_none());
     assert_eq!(common::text(&doc, "m"), "41");
     let tick = common::type_into(&mut doc, "ex", &to(300));
-    assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
+    assert_eq!(tick.refused_rebuild().unwrap().code, "cells-too-large");
     common::type_into(&mut doc, "ex", &to(39));
     assert_eq!(common::text(&doc, "m"), "40.5");
 }
