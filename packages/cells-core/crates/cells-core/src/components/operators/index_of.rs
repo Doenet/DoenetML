@@ -615,6 +615,13 @@ pub(crate) mod list {
             // Shown neither drawn nor in its parent's text; planned as a
             // display setting is (ADR 0071).
             hide: display,
+            // How its positions show, as one `<indexOf>`'s (ADR 0058,
+            // #4191).
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
         }
         list {
             names: [numbers, values],
