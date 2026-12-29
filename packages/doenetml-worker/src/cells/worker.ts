@@ -1040,13 +1040,14 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     _wakeTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** Wake at `at` (the clock's time, `performance.now()`), and tell the
-     * document the time then; none, and the clock sleeps. */
-    _schedule(at: number | undefined) {
+     * document the time then; none (null, as an update says it since step
+     * D), and the clock sleeps. */
+    _schedule(at: number | null | undefined) {
         if (this._wakeTimer !== null) {
             clearTimeout(this._wakeTimer);
             this._wakeTimer = null;
         }
-        if (!this._clockOn || at === undefined) return;
+        if (!this._clockOn || at == null) return;
         this._wakeTimer = setTimeout(
             () => {
                 this._wakeTimer = null;

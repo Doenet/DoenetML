@@ -2041,6 +2041,16 @@ describe("the core API's calls", () => {
         await end(worker);
     });
 
+    it("keeps no clock running for a document with nothing to wake for", async () => {
+        // Its updates' `nextWakeAt` is null (step D): the clock sleeps, and
+        // sets no timer that would wake it at once, again and again.
+        const { worker, reply } = await loaded(`<p>Hi <text>there</text></p>`);
+        expect(reply.ok).toBe(true);
+        expect(worker._cells.loadResult!.nextWakeAt).toBeNull();
+        expect(worker._wakeTimer).toBeNull();
+        await end(worker);
+    });
+
     it("requests a property, and answers with what changed", async () => {
         const { worker, id } = await loaded(
             `<booleanInput name="b"/><boolean name="v">$b</boolean>`,
