@@ -101,6 +101,7 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        self.say_reader_decides(t, scope, el);
         // No `function`: an error at the tag, and no iterates (#4299).
         if d.attr(el, "function").is_none() {
             self.ar.error_at(
@@ -487,6 +488,48 @@ impl<'a> Planning<'a> {
         let mut syms = Vec::new();
         self.ar.arena.symbols(id, &mut syms);
         Ok(syms.iter().any(|s| expr::named_constant(s).is_none()))
+    }
+
+    /// The infos at load of `<functionIterates>` node `el`, in the scope
+    /// of `scope` of template `t`, where what a reader enters decides
+    /// (DIAGNOSTICS-2.9, #5180): at `numIterates` read from an input,
+    /// which may be below 0 or no number, when there are none; at
+    /// `function` where its function or its initial value is, whose sizes
+    /// may then disagree, when the iterates are blank.
+    fn say_reader_decides(&mut self, t: TemplateId, scope: ElemId, el: NodeId) {
+        let d = self.rd.dast;
+        let reads = |name: &str| {
+            d.attr(el, name)
+                .is_some_and(|a| self.rd.reads_an_input(t, scope, d.attr_children(a)))
+        };
+        let (count, function, initial) = (
+            reads("numIterates"),
+            reads("function"),
+            reads("initialValue"),
+        );
+        if count {
+            let mut said = Diagnostic::info(
+                "cells-setting-default",
+                Some(el),
+                "`numIterates` is read from what a reader enters: while that is below 0 or no number, there are no iterates".into(),
+            );
+            said.args = texts(crate::diagnostics::setting_default(
+                "numIterates",
+                Some("0".into()),
+            ));
+            said.attribute = Some("numIterates".into());
+            self.ar.report(said);
+        }
+        if function || initial {
+            let mut said = Diagnostic::info(
+                "cells-iterates-cannot",
+                Some(el),
+                "the function or the initial value is read from what a reader enters: while the function's inputs, its outputs and the initial value's entries don't agree in number, the iterates are blank".into(),
+            );
+            said.args = texts(vec![("reason", "readerSizes".into())]);
+            said.attribute = Some("function".into());
+            self.ar.report(said);
+        }
     }
 
     /// An info at the `numIterates` of `<functionIterates>` node `el`, the

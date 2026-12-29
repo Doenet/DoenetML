@@ -2249,7 +2249,8 @@ fn a_blank_the_document_can_come_to_is_an_info() {
             format!(
                 r#"{N}<setup><function name="f">2x</function><functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/></setup><p>$fi[4]</p>"#
             ),
-            vec!["doenet-i0054"],
+            // And the count a reader enters, at `numIterates` (#5180).
+            vec!["cells-setting-default", "doenet-i0054"],
         ),
         (
             format!(

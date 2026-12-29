@@ -4142,10 +4142,13 @@ parameter-empty-while-unusable =
     `{ $attribute }` is read from what a reader enters. While that is no value it takes, this `<{ $componentType }>` has no values.
 
 # $attribute is read from an input, which can hold anything. $default is the
-# value used when $hasDefault is `true`; otherwise a style gives it.
+# value used when $hasDefault is `true`; `blank` when the result is a blank;
+# `unwritten` when it is read as not written; otherwise a style gives it.
 attribute-default-while-unusable =
     { $hasDefault ->
         [true] `{ $attribute }` is read from what a reader enters. While that is no value it takes, `{ $default }` is used.
+        [blank] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the result is a blank, `＿`.
+        [unwritten] `{ $attribute }` is read from what a reader enters. While that is no value it takes, it is read as not written.
        *[other] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the style's own is used.
     }
 
@@ -4189,6 +4192,7 @@ function-iterates-none =
     { $reason ->
         [noCount] This `<functionIterates>` makes no iterates: it needs `numIterates`, how many to make.
         [noFunction] This `<functionIterates>` makes no iterates: it needs `function`, the function to iterate.
+        [readerSizes] The function or the initial value is read from what a reader enters. While the function's inputs, its outputs and the initial value's entries don't agree in number, the iterates are blank.
        *[initialValue] The iterates are blank: the function takes { $expected ->
             [one] { $expected } input
            *[other] { $expected } inputs

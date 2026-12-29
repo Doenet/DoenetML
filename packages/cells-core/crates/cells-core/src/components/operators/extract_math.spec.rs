@@ -19,6 +19,8 @@ spec! {
                   <extractMath name="f" type="function">g(y, z)</extractMath>
                   <extractMath name="a" type="functionArgument">g(y, z)</extractMath>
                   <extractMath name="ak" type="functionArgument" argumentNumber="$k">g(y, z)</extractMath>"#;
+        // An argument number a reader enters is an info at load (#5180).
+        diagnostics ["cells-setting-default"]
         expect { "f.expr" = "g", "a.expr" = "(y, z)", "ak.expr" = "z" }
         request { "k.value" = 1 }
         expect { "ak.expr" = "y" }

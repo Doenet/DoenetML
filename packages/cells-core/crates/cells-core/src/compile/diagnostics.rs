@@ -194,6 +194,33 @@ pub(crate) fn given_by_reference(attr: &str, tag: &str) -> [(&'static str, Strin
 /// The values of the entry of a setting read from what a reader enters
 /// (`cells-setting-default`): `attr`, and the default used while it can't
 /// be, none where that is the style's own.
+/// What an attribute a reader decides is read as while what they enter is
+/// no value it takes (`cells-setting-default`, #5180).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Meanwhile<'a> {
+    /// This value, as written.
+    Default(&'a str),
+    /// The result is a blank.
+    Blank,
+    /// It is read as not written.
+    Unwritten,
+}
+
+/// The values of `cells-setting-default` for attribute `attr`, read as
+/// `meanwhile` while it is no value.
+pub(crate) fn meanwhile_args(attr: &str, meanwhile: Meanwhile<'_>) -> Vec<(&'static str, String)> {
+    let (has, default) = match meanwhile {
+        Meanwhile::Default(v) => ("true", v),
+        Meanwhile::Blank => ("blank", ""),
+        Meanwhile::Unwritten => ("unwritten", ""),
+    };
+    vec![
+        ("attribute", attr.to_string()),
+        ("hasDefault", has.to_string()),
+        ("default", default.to_string()),
+    ]
+}
+
 pub(crate) fn setting_default(attr: &str, default: Option<String>) -> Vec<(&'static str, String)> {
     vec![
         ("attribute", attr.to_string()),

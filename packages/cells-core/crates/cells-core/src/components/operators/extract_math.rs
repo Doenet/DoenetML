@@ -76,6 +76,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let what = Extract::of(attrs.r#type.as_deref());
     let mut wiring = ElemWiring::of(ctx.component_type());
+    // Read from what a reader enters: an info at load (#5180). No operand
+    // is a blank; no argument number is all of them, as not written.
+    use crate::diagnostics::Meanwhile;
+    if what == Extract::Operand {
+        ctx.info_if_reader_decides(
+            "operandNumber",
+            Meanwhile::Blank,
+            "`operandNumber` is read from what a reader enters: while that is no number, the operand is a blank",
+        );
+    }
+    if what == Extract::FunctionArgument {
+        ctx.info_if_reader_decides(
+            "argumentNumber",
+            Meanwhile::Unwritten,
+            "`argumentNumber` is read from what a reader enters: while that is no number, it is read as not written, all the arguments",
+        );
+    }
     let operand_number =
         Wire::attr(attr::operandNumber, attrs.operandNumber.clone()).unwrap_or_else(Wire::absent);
     let argument_number =

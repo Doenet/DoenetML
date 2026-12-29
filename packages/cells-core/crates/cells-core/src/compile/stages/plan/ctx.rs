@@ -7356,6 +7356,41 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// Whether the element's attribute `name`, as written, reads an input
+    /// by any chain of references: what a reader enters decides it
+    /// (DIAGNOSTICS-2.9, #5180).
+    pub(crate) fn attr_reads_an_input(&self, name: &str) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        rd.dast
+            .attr(node, name)
+            .is_some_and(|a| rd.reads_an_input(self.t, scope, rd.dast.attr_children(a)))
+    }
+
+    /// [`Self::info_at_attribute`] at attribute `name` where what a reader
+    /// enters decides it ([`Self::attr_reads_an_input`]): an info at load,
+    /// there for good, of what is used while it is no value the attribute
+    /// takes (`cells-setting-default`, DIAGNOSTICS-2.9, #5180).
+    pub(crate) fn info_if_reader_decides(
+        &mut self,
+        name: &str,
+        meanwhile: crate::diagnostics::Meanwhile<'_>,
+        message: &str,
+    ) {
+        if self.attr_reads_an_input(name) {
+            self.info_at_attribute(
+                Some(name),
+                "cells-setting-default",
+                message,
+                &crate::diagnostics::meanwhile_args(name, meanwhile),
+            );
+        }
+    }
+
     /// [`Self::warn_at_attribute`], with arguments that are lists (a
     /// catalog's `$attributes`, which a translation joins and counts).
     pub(crate) fn warn_listing_at_attribute(
