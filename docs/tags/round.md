@@ -56,12 +56,23 @@ expect: { shows: "[＿]" }
 ```yaml case
 name: the rounding follows numDecimals read from a value
 doenetML: <mathInput name="n" prefill="2"/><p><round numDecimals="$n">3.14159</round></p>
-expect: { shows: "[2] 3.14" }
+expect: { shows: "[2] 3.14", diagnostics: [{ level: info, marks: 'numDecimals="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "3"
       expect: { shows: "[3] 3.142" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "numDecimals=\"$n\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numDecimals=\"$n\""'
 ```
 
 ```yaml case

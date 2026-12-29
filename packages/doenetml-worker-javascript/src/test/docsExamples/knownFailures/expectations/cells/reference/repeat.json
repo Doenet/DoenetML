@@ -1,15 +1,12 @@
 {
     "reference/repeat.mdx#e3cc8ee8b1": {
-        "ref": "#3949 (decided 2026-12-21; ADR 0013)",
-        "reason": "the info at an index from an input, decided at compile and kept (#3949)",
-        "fails": [
-            "after the load: unexpected info doenet-i0054 at \"$randomPoints[$n]\"",
-            "after step 1 (typeMath): unexpected info doenet-i0054 at \"$randomPoints[$n]\""
-        ]
+        "ref": "#3798",
+        "reason": "no info at load at a count a reader enters",
+        "fails": ["no info at \"to=\\\"$n\\\"\""]
     },
     "reference/repeat.mdx#fa4317cee1": {
-        "ref": "#3949 (decided 2026-12-21; ADR 0013)",
-        "reason": "the info at the indices the count may not reach is decided at compile and kept (#3949)",
-        "fails": ["unexpected info doenet-i0054"]
+        "ref": "#3798",
+        "reason": "no info at load at a count a reader enters",
+        "fails": ["no info at \"to=\\\"$n\\\"\""]
     }
 }

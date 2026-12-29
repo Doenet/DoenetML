@@ -614,9 +614,11 @@ steps:
 ### line.degenerate: a line through one point twice is no line, with a warning or an info
 
 **Statement.** Two points that are the same define no line: the line isn't drawn, and its `slope`,
-`equation` and intercepts are blank (VALUES-1.2). When the points are written as literals, that is
-a warning at `through`; when they can change (points a reader drags, an input), an info there
-(DIAGNOSTICS-2.1, DIAGNOSTICS-2.2), which goes once the points differ.
+`equation` and intercepts are blank (VALUES-1.2). When the points are the same at load and nothing
+can change that, it is a warning at `through`; when a reader could separate them, by any drag, an
+info there, which stays once they differ (DIAGNOSTICS-2.9). When they differ at load, it is an info
+only where a reader can set the coordinates exactly (an input, a slider, a button, a grid they are
+constrained or attracted to); points that only free drags could bring together have no diagnostic.
 
 ```yaml case
 name: a line through one point twice, written, is no line, with a warning
@@ -646,7 +648,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a line through two points a reader drags onto each other is no line, with an info
+name: a line through two points at one place at load, which a reader can drag apart, is no line, with an info, which stays once they are apart
 doenetML: |
     <graph>
       <point name="A">(1,2)</point>
@@ -672,23 +674,86 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "＿" }
-          diagnostics:
-              - { level: info, marks: 'through="$A $B"' }
 expectedFailures:
     js:
         ref: "#4168"
         reason: "the slope is NaN, and there is no diagnostic"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "through=\"$A $B\""'
-            - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): no info at "through=\"$A $B\""'
+            - 'after the load: p shows'
+            - 'after step 2 (drag): p shows'
+            - 'no info at "through=\"$A $B\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info: a diagnostic is decided at compile, and the points can change"
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "through=\"$A $B\""'
-            - 'after step 2 (drag): no info at "through=\"$A $B\""'
+            - 'no info at "through=\"$A $B\""'
+```
+
+```yaml case
+name: a line through two points at different places has no diagnostic where only free drags could bring them together, and an info where an input sets a coordinate
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="x" prefill="3"/>
+    <graph>
+      <point name="A">(1,2)</point>
+      <point name="B">(3,4)</point>
+      <point name="C">($x,2)</point>
+      <line name="l" through="$A $B"/>
+      <line name="m" through="$A $C"/>
+    </graph>
+    <p name="p">$l.slope|$m.slope</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1|0" }
+    diagnostics:
+        - { level: info, marks: 'through="$A $C"' }
+steps:
+    - { do: typeMath, name: x, value: "1", expect: { showsOf: [{ name: p, shows: "1|＿" }] } }
+    - { do: typeMath, name: x, value: "5", expect: { showsOf: [{ name: p, shows: "1|0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put both points at one place, and the slope is NaN when they are"
+        fails:
+            - 'no info at "through=\"$A $C\""'
+            - 'after step 1 (typeMath): p shows'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $C\""'
+```
+
+```yaml case
+name: a line through two points at different places held to a grid has an info, as a reader can put both at one place
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <graph>
+      <point name="A">(1,2)<constrainToGrid/></point>
+      <point name="B">(3,4)<constrainToGrid/></point>
+      <line name="l" through="$A $B"/>
+    </graph>
+    <p name="p">$l.slope</p>
+expect:
+    showsOf:
+        - { name: p, shows: "1" }
+    diagnostics:
+        - { level: info, marks: 'through="$A $B"' }
+steps:
+    - { do: drag, name: B, to: [1.1, 2.1], expect: { showsOf: [{ name: p, shows: "＿" }] } }
+    - { do: drag, name: B, to: [2.9, 2.1], expect: { showsOf: [{ name: p, shows: "0" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put both points at one place, and the slope is NaN when they are"
+        fails:
+            - 'no info at "through=\"$A $B\""'
+            - 'after step 1 (drag): p shows'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$A $B\""'
 ```
 
 ## Properties
@@ -954,16 +1019,16 @@ expectedFailures:
 
 ### line.label-position: `labelPosition` places the label along the line
 
-**Statement.** A line is labeled as every object is (INHERITANCE-1.9), by a `<label>` child or,
-with `labelIsName`, by its name. `labelPosition` says where the label is drawn: `center` (the
-default), `upperRight`, `upperLeft`, `lowerRight`, `lowerLeft`, `top`, `bottom`, `left` or `right`,
-in any case, whether the line is written through points or as an equation. It may come from a
-reference, and the label moves when the reference changes. A reference that is blank for now (a
-choice input with nothing chosen) is read as not written: the label is drawn at the center, with
-an info at `labelPosition` while it is blank, which goes once it has a value (DIAGNOSTICS-2.8,
-DIAGNOSTICS-2.9). Another value written in the DoenetML is invalid, an error at `labelPosition`,
-and the label is drawn at the center (DIAGNOSTICS-2.8). A line has no `label` attribute: written,
-it is an attribute the tag doesn't have.
+**Statement.** A line is labeled as every object is (INHERITANCE-1.9), by a `<label>` child or, with
+`labelIsName`, by its name. `labelPosition` says where the label is drawn: `center` (the default),
+`upperRight`, `upperLeft`, `lowerRight`, `lowerLeft`, `top`, `bottom`, `left` or `right`, in any
+case, whether the line is written through points or as an equation. It may come from a reference,
+and the label moves when the reference changes. A reference that is blank for now (a choice input
+with nothing chosen) is read as not written: the label is drawn at the center, with an info at
+`labelPosition`, at load, which stays once it has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+Another value written in the DoenetML is invalid, an error at `labelPosition`, and the label is
+drawn at the center (DIAGNOSTICS-2.8). A line has no `label` attribute: written, it is an attribute
+the tag doesn't have.
 
 ```yaml case
 name: the default and every position written
@@ -1024,6 +1089,8 @@ expect:
     renders:
         l: { label: L, labelPosition: left }
         m: { label: line, labelPosition: upperright }
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$pos"' }
 steps:
     - do: typeText
       name: pos
@@ -1049,10 +1116,21 @@ steps:
       expect:
           renders:
               m: { label: l, labelPosition: upperright }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$pos\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$pos\""'
 ```
 
 ```yaml case
-name: a labelPosition from a choice input with nothing chosen is read as not written, with an info until a choice is made
+name: a labelPosition from a choice input with nothing chosen is read as not written, with an info, which stays once a choice is made
 doenetML: |
     <choiceInput name="ci" inline><choice>left</choice><choice>right</choice></choiceInput>
     <graph><line name="l" through="(0,0) (1,1)" labelPosition="$ci"><label>L</label></line></graph>
@@ -1073,14 +1151,13 @@ expectedFailures:
         ref: "#4210"
         reason: "an info at the whole tag, not at the attribute, which stays once a choice is made"
         fails:
-            - 'after the load: no info at "labelPosition=\"$ci\""'
-            - 'after the load: unexpected info doenet-i0048 at "<line name=\"l\"'
-            - 'after step 1 (choose): unexpected info doenet-i0048 at "<line name=\"l\"'
+            - 'no info at "labelPosition=\"$ci\""'
+            - 'unexpected info doenet-i0048 at "<line name=\"l\" through=\"(0,0) (1,1)\" labelPosition=\"$ci\"><label>L</label></line>"'
     cells:
-        ref: "#4210, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while the reference is blank"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "labelPosition=\"$ci\""'
+            - 'no info at "labelPosition=\"$ci\""'
 ```
 
 ```yaml case

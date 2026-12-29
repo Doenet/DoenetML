@@ -18,7 +18,7 @@ inputs among their cases; a statement here names the principle:
 - an entry never changes an object's dimension (INTERACTION-1.6), and an input bound to a list sets
   it as a whole (INTERACTION-1.7);
 - a math is one value: in a plain math input, an entry with a comma outside brackets is a blank,
-  with an info, and `<mathInput list>` holds a list of maths (LISTS-1.7);
+  and `<mathInput list>` holds a list of maths (LISTS-1.7);
 - a bare reference to an input is its value, not a second input, and an extend of it is the same
   input shown again (REFERENCES-1.3, REFERENCES-1.11, SAVING-2.2);
 - an edit typed and not entered is entered when the input isn't being edited: at a reload, when it
@@ -235,8 +235,8 @@ steps:
 `\bad{h}`) is a blank, `＿`: the value is a blank, while the box keeps what was typed until the reader
 changes it. There is no diagnostic: the reader's entry decided it. A bound input writes the blank to
 what it is bound to, as any entry, unless that value refuses a blank (a `<number>`,
-INTERACTION-1.1). An entry with a comma outside brackets, in a plain input, is a blank the same way,
-with an info (LISTS-1.7).
+INTERACTION-1.1). An entry with a comma outside brackets, in a plain input, is a blank the same way
+(LISTS-1.7).
 
 ```yaml case
 name: an entry that can't be read is a blank; the box keeps it
@@ -765,18 +765,29 @@ steps:
 principle: NAMES-1.3
 name: an index reaches an entry of the value
 doenetML: <mathInput name="mi" prefill="(1,2)"/><p name="p">$mi[2]</p>
-expect: { shows: "[(1, 2)] 2" }
+expect: { shows: "[(1, 2)] 2", diagnostics: [{ level: info, marks: '$mi[2]' }] }
 steps:
     - do: typeMath
       name: mi
       value: (a,b,c)
       expect: { shows: "[(a, b, c)] b" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$mi[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$mi[2]"'
 ```
 
 ```yaml case
 name: the value has a math's properties
 doenetML: <mathInput name="mi" prefill="(1,2)"/><p name="p">$mi.numDimensions; $mi.x; $mi.y; $mi.vector; $mi.list</p>
-expect: { shows: "[(1, 2)] 2; 1; 2; (1, 2); 1, 2" }
+expect: { shows: "[(1, 2)] 2; 1; 2; (1, 2); 1, 2", diagnostics: [{ level: info, marks: $mi.x }, { level: info, marks: $mi.y }] }
 steps:
     - do: typeMath
       name: mi
@@ -788,10 +799,18 @@ steps:
       expect: { shows: "[xyz] 1; ＿; ＿; x y z; x y z" }
 expectedFailures:
     js:
-        ref: "#3241"
-        reason: "`.x` of a scalar is the whole scalar"
+        ref: "#3241, #3949"
+        reason: "`.x` of a scalar is the whole scalar; no info at load where a reader could cause it"
         fails:
-            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): shows'
+            - 'no info at "$mi.x"'
+            - 'no info at "$mi.y"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$mi.x"'
+            - 'no info at "$mi.y"'
 ```
 
 ```yaml case
@@ -803,6 +822,10 @@ expect:
               name: p,
               shows: '＿; 2; \begin{bmatrix} 1 \ 2 \end{bmatrix}; 2, 1; 2; 1; \begin{bmatrix} 2 \end{bmatrix}',
           }
+    diagnostics:
+        - { level: info, marks: '$mi.vector[$i]' }
+        - { level: info, marks: '$mi.matrix[$i]' }
+        - { level: info, marks: $mi.z }
 steps:
     - do: typeMath
       name: mi
@@ -814,14 +837,18 @@ steps:
                     shows: '3; 4; \begin{bmatrix} 5 \ 4 \ 3 \end{bmatrix}; 3, 1; 3; 1; \begin{bmatrix} 4 \end{bmatrix}',
                 }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an index a reader enters is a permanent info at compile, doenet-i0054, here into the value of the input it indexes too"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$mi.vector[$i]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.vector[$i]"'
-            - 'after the load: unexpected info doenet-i0054 at "$mi.matrix[$i]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$mi.matrix[$i]"'
+            - 'no info at "$mi.vector[$i]"'
+            - 'no info at "$mi.matrix[$i]"'
+            - 'no info at "$mi.z"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$mi.z"'
 ```
 
 ```yaml case
@@ -1659,12 +1686,25 @@ a list is bound to a blank, with a warning at the reference that suggests `list`
 ```yaml case
 name: a list input splits an entry at commas outside brackets
 doenetML: <mathInput name="mi" list/><p name="p">$mi.numItems; $mi[1] | $mi[2]</p>
-expect: { shows: "[] 0; ＿ | ＿" }
+expect: { shows: "[] 0; ＿ | ＿", diagnostics: [{ level: info, marks: '$mi[1]' }, { level: info, marks: '$mi[2]' }] }
 steps:
     - do: typeMath
       name: mi
       value: (1,2),x+1
       expect: { shows: "[(1, 2), x + 1] 2; (1, 2) | x + 1" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "$mi[1]"'
+            - 'no info at "$mi[2]"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$mi[1]"'
+            - 'no info at "$mi[2]"'
 ```
 
 ```yaml case
@@ -2056,8 +2096,9 @@ expectedFailures:
 default), before it, or `end`, after it, read in any letter case (ATTRIBUTES-1.1). Before is to its
 left in a left-to-right document, and to its right in a right-to-left one. A value from a reference
 is followed as it changes (ATTRIBUTES-1.2). Another value is an error at `labelPosition`, which is
-read as not written, and one that a value that can change gives is read as not written with an info
-while it is (DIAGNOSTICS-2.8). `$mi.labelPosition` is the position used (PROPERTIES-2.1).
+read as not written, and so is one that a value that can change gives, with an info at
+`labelPosition`, at load (DIAGNOSTICS-2.8). `$mi.labelPosition` is the position used
+(PROPERTIES-2.1).
 
 ```yaml case
 name: the label is before the box unless labelPosition places it, in any letter case
@@ -2086,7 +2127,8 @@ doenetML: |
 expect:
     renders:
         mi: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -2094,14 +2136,23 @@ steps:
       expect:
           renders:
               mi: { labelPosition: start }
-          diagnostics: []
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               mi: { labelPosition: end }
-          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -2126,14 +2177,15 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
-name: a labelPosition read from a text input that isn't one is read as not written, with an info while it isn't
+name: a labelPosition read from a text input is read as not written while it isn't one, with an info at load
 doenetML: |
     <textInput name="ti" prefill="end"/>
     <mathInput name="mi" labelPosition="$ti"><label>L</label></mathInput>
 expect:
     renders:
         mi: { label: L, labelPosition: end }
-    diagnostics: []
+    diagnostics:
+        - { level: info, marks: 'labelPosition="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -2141,25 +2193,22 @@ steps:
       expect:
           renders:
               mi: { labelPosition: start }
-          diagnostics: [ { level: info, marks: 'labelPosition="$ti"' } ]
     - do: typeText
       name: ti
       value: end
       expect:
           renders:
               mi: { labelPosition: end }
-          diagnostics: []
 expectedFailures:
     js:
         ref: "#4210"
         reason: "the info is at the whole tag, and stays once the value is a position"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
-            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<mathInput name=\"mi\"'
-            - 'after step 2 (typeText): unexpected info doenet-i0048 at "<mathInput name=\"mi\"'
+            - 'no info at "labelPosition=\"$ti\""'
+            - 'unexpected info doenet-i0048 at "<mathInput name=\"mi\" labelPosition=\"$ti\"><label>L</label></mathInput>"'
     cells:
-        ref: "#4210 (decided 2026-12-21; ADR 0013)"
-        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
+            - 'no info at "labelPosition=\"$ti\""'
 ```

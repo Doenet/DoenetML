@@ -33,14 +33,14 @@ action acts only when `triggerWhen` fires, and each overridden attribute is a wa
 `triggerWith`, `triggerWhenObjectsClicked` or `triggerWhenObjectsFocused`) is drawn with no button,
 its label included; an action with none of them is a button showing its label (INHERITANCE-1.9).
 
-A `disabled` action, whether `disabled` is written on it or inherited from a container, doesn't
-act, by a click or by any trigger, and nothing chained to it acts. An action in content that isn't
-shown (a case not shown, an iteration a shorter repeat withholds) doesn't act either, and a
-reference to it is not a click target; it acts again once shown. An action whose target isn't
-shown does nothing, with an info at the action. When the DoenetML shows its target is never shown
-(the `<conditionalContent>` or a component named in it, whose one case's `condition` is written
-`false`), the action can never act: an error at load, at the action, with an error box in its
-place (ACTIONS-1.2).
+A `disabled` action, whether `disabled` is written on it or inherited from a container, doesn't act,
+by a click or by any trigger, and nothing chained to it acts. An action in content that isn't shown
+(a case not shown, an iteration a shorter repeat withholds) doesn't act either, and a reference to
+it is not a click target; it acts again once shown. An action whose target isn't shown does nothing;
+where a value that can change decides whether it is shown, there is an info at the action, at load
+(DIAGNOSTICS-2.9). When the DoenetML shows its target is never shown (the `<conditionalContent>` or
+a component named in it, whose one case's `condition` is written `false`), the action can never act:
+an error at load, at the action, with an error box in its place (ACTIONS-1.2).
 
 An action clicked or triggered while it can act (shown, not `disabled`) counts as having acted even
 when its target gives it nothing to do, so what is chained to it with `triggerWith` runs
@@ -49,8 +49,8 @@ that lacks the named action (ACTIONS-1.5). A `disabled` action, or one in conten
 and nothing chained to it acts.
 
 The two don't conflict. A target a value hides can be shown again, so the action that does nothing
-now changes it then, and the info lasts only while the value hides it (DIAGNOSTICS-2.2). A case
-whose `condition` is written `false` is never chosen: what is named in it is a blank wherever it is
+now changes it then, and the info, there from the load, says so (DIAGNOSTICS-2.9). A case whose
+`condition` is written `false` is never chosen: what is named in it is a blank wherever it is
 referenced (CHOICES-1.5), and since an action whose target isn't shown changes nothing, nothing the
 action does could ever show. That is an action the DoenetML proves can never act, as one whose
 target is `fixed` (ACTIONS-1.2): it is an error, with no button, and nothing is chained to it.
@@ -70,8 +70,8 @@ target is `fixed` (ACTIONS-1.2): it is an error, with no button, and nothing is 
 | `<graph><point name="P">(1,2)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"/>` | click `P`: `n` shows `1` |
 | `<booleanInput name="b"/><number name="n">1</number><number name="m">1</number><updateValue name="a" target="$n" newValue="$n+1"/><updateValue triggerWith="$a" triggerWhen="$b" target="$m" newValue="$m+10"/>` | no button for the second `<updateValue>`; a warning at `triggerWith="$a"`. Click `a`: `2 1`; check `b`: `2 11` |
 | `<booleanInput name="show" prefill="true"/><number name="n">1</number><updateValue name="a" target="$n" newValue="$n+1"/><conditionalContent><case condition="$show"><updateValue triggerWith="$a" target="$n" newValue="$n+10"/></case></conditionalContent>` | click `a`: `12`. Uncheck `show`, click `a`: `13`. Check `show`, click `a`: `24` |
-| `<booleanInput name="show" prefill="true"/><conditionalContent><case condition="$show"><number name="n">1</number></case></conditionalContent><updateValue name="uv" target="$n" newValue="$n+1"/>` | click `uv`: `2`. Uncheck `show`, click `uv`: nothing changes, an info at the `<updateValue>` (today `i0060`). Check `show`: `2` |
-| `<number name="k">2</number><p><repeatForSequence name="r" length="$k"><number name="n">5</number></repeatForSequence></p><number name="m">0</number><updateValue name="shrink" target="$k" newValue="1"/><updateValue name="uv" target="$r[2].n" newValue="$r[2].n+1"/><updateValue triggerWith="$uv" target="$m" newValue="$m+1"/>` | click `uv`: `5, 6` and `1`. Click `shrink`, click `uv`: `5` and `2`, an info at `uv` |
+| `<booleanInput name="show" prefill="true"/><conditionalContent><case condition="$show"><number name="n">1</number></case></conditionalContent><updateValue name="uv" target="$n" newValue="$n+1"/>` | an info at the `<updateValue>` (today `i0060`), at load. Click `uv`: `2`. Uncheck `show`, click `uv`: nothing changes. Check `show`: `2` |
+| `<number name="k">2</number><p><repeatForSequence name="r" length="$k"><number name="n">5</number></repeatForSequence></p><number name="m">0</number><updateValue name="shrink" target="$k" newValue="1"/><updateValue name="uv" target="$r[2].n" newValue="$r[2].n+1"/><updateValue triggerWith="$uv" target="$m" newValue="$m+1"/>` | an info at `uv`, at load. Click `uv`: `5, 6` and `1`. Click `shrink`, click `uv`: `5` and `2` |
 
 **Exceptions.** What a withheld component keeps while it isn't shown: SAVING-1.1. The order in
 which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.2.
@@ -296,9 +296,9 @@ steps:
 ```
 
 ```yaml case
-name: an action on content not shown does nothing, with an info
+name: an action on content a reader can hide has an info at load, and does nothing while it isn't shown
 doenetML: <booleanInput name="show" prefill="true"/><conditionalContent><case condition="$show"><number name="n">1</number></case></conditionalContent><updateValue name="uv" target="$n" newValue="$n+1"/>
-expect: { shows: "[true] 1" }
+expect: { shows: "[true] 1", diagnostics: [{ level: info, marks: '<updateValue name="uv" target="$n" newValue="$n+1"/>', code: doenet-i0060 }] }
 steps:
     - do: click
       name: uv
@@ -311,19 +311,22 @@ steps:
       name: uv
       expect:
           shows: "[false]"
-          diagnostics:
-              - level: info
-                marks: <updateValue name="uv" target="$n" newValue="$n+1"/>
-                code: doenet-i0060
     - do: setBoolean
       name: show
       value: true
       expect:
           shows: "[true] 2"
-          diagnostics:
-              - level: info
-                marks: <updateValue name="uv" target="$n" newValue="$n+1"/>
-                code: doenet-i0060
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/>"'
 ```
 
 ```yaml case
@@ -333,6 +336,8 @@ expect:
     showsOf:
         - { name: p, shows: "5, 5" }
         - { name: m, shows: "0" }
+    diagnostics:
+        - { level: info, marks: '<updateValue name="uv" target="$r[2].n" newValue="$r[2].n+1"/>', code: doenet-i0060 }
 steps:
     - do: click
       name: uv
@@ -352,16 +357,18 @@ steps:
           showsOf:
               - { name: p, shows: "5" }
               - { name: m, shows: "2" }
-          diagnostics:
-              - level: info
-                marks: <updateValue name="uv" target="$r[2].n" newValue="$r[2].n+1"/>
-                code: doenet-i0060
 expectedFailures:
     js:
-        ref: "#3940"
-        reason: "what is chained to the action doesn't run when its target isn't shown: m stays 1"
+        ref: "#3940, #3949"
+        reason: "what is chained to the action doesn't run when its target isn't shown: m stays 1; an info comes and goes with the value, instead of being there from the load"
         fails:
-            - "after step 3 (click): m shows"
+            - 'after step 3 (click): m shows'
+            - 'no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
 ```
 
 ```yaml case
@@ -934,15 +941,15 @@ expectedFailures:
 
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
 
-**Rule.** `newValue` is computed at the moment the action acts, from the values then, and written
-to the target as a reader typing that value into an input bound to it would write it
-(INTERACTION-1.1): a formula runs backward (INTERACTION-1.3), and the change is saved. A target
-that the DoenetML shows can never take a change (a value computed by an operator that can't run
-backward, a `fixed` component, a property that never takes a change, a tag with no value) makes an
-action that can never act: an error at load, at the `<updateValue>`, with an error box in its
-place. Only what the DoenetML decides counts: a target `fixed` by a value that can change
-(`fixed="$b"`) refuses a click while it is fixed, with an info when clicked (DIAGNOSTICS-2.2), and
-takes it once it isn't. A list target that takes no write (a `<sort>`, a `<sequence>`, a `fixed`
+**Rule.** `newValue` is computed at the moment the action acts, from the values then, and written to
+the target as a reader typing that value into an input bound to it would write it (INTERACTION-1.1):
+a formula runs backward (INTERACTION-1.3), and the change is saved. A target that the DoenetML shows
+can never take a change (a value computed by an operator that can't run backward, a `fixed`
+component, a property that never takes a change, a tag with no value) makes an action that can never
+act: an error at load, at the `<updateValue>`, with an error box in its place. Only what the
+DoenetML decides counts: a target `fixed` by a value that can change (`fixed="$b"`) refuses a click
+while it is fixed and takes it while it isn't, with an info at load (DIAGNOSTICS-2.9): a refused
+click adds no diagnostic. A list target that takes no write (a `<sort>`, a `<sequence>`, a `fixed`
 list) is ACTIONS-1.4's: an error at load too.
 
 **Examples.**
@@ -952,7 +959,7 @@ list) is ACTIONS-1.4's: an error at load too.
 | `<number name="n">2</number><number name="m">$n+1</number><updateValue name="uv" target="$m" newValue="10"/>` | shows `2 3`; click `uv`: `9 10` |
 | `<number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/>` | an error at the `<updateValue>`, an error box in its place: `1 2 3` |
 | `<number name="n" fixed>1</number><updateValue name="uv" target="$n" newValue="5"/>` | an error at the `<updateValue>`, an error box in its place: `1` |
-| `<booleanInput name="bi" prefill="true"/><number name="m" fixed="$bi">2</number><updateValue name="uv" target="$m" newValue="5"/>` | click `uv`: still `2`, an info at the `<updateValue>`; uncheck `bi`, click `uv`: `5` |
+| `<booleanInput name="bi" prefill="true"/><number name="m" fixed="$bi">2</number><updateValue name="uv" target="$m" newValue="5"/>` | an info at the `<updateValue>`, at load; click `uv`: still `2`; uncheck `bi`, click `uv`: `5` |
 
 **Exceptions.** An input bound to such a target isn't an error but a warning at the binding
 (INTERACTION-1.1): the input still shows the value, so it does something, while an action that can
@@ -963,10 +970,10 @@ ACTIONS-1.4.
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-1.5, ACTIONS-1.3, DIAGNOSTICS-2.2,
 SAVING-2.1.
 
-**Status.** Known violations: #4120 (an `<updateValue>` whose target can never take a change is
-a button, not an error at load: the JavaScript core's click changes nothing, and the cells core
-warns, `w0223`, at load), #4139 (the JavaScript core gives no info when a `fixed` a value
-decides refuses a click), #4101 (the cells core's is a warning, not an info).
+**Status.** Known violations: #4120 (an `<updateValue>` whose target can never take a change is a
+button, not an error at load: the JavaScript core's click changes nothing, and the cells core warns,
+`w0223`, at load), #4139 (the JavaScript core gives no info where a `fixed` a value decides could
+refuse a click), #4101 (the cells core's is a warning, not an info).
 
 **Cases.**
 
@@ -1021,20 +1028,18 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a fixed target is an error at load; a target fixed by a value that can change is an info when clicked
+name: a fixed target is an error at load; one fixed by a value that can change is an info at load, and refuses a click while it is fixed
 doenetML: <number name="n" fixed>1</number><updateValue name="uv" target="$n" newValue="5"/><booleanInput name="bi" prefill="true"/><number name="m" fixed="$bi">2</number><updateValue name="um" target="$m" newValue="5"/>
 expect:
     shows: "1 ⟦⟧ [true] 2"
     diagnostics:
         - { level: error, marks: '<updateValue name="uv" target="$n" newValue="5"/>' }
+        - { level: info, marks: '<updateValue name="um" target="$m" newValue="5"/>' }
 steps:
     - do: click
       name: um
       expect:
           shows: "1 ⟦⟧ [true] 2"
-          diagnostics:
-              - { level: error, marks: '<updateValue name="uv" target="$n" newValue="5"/>' }
-              - { level: info, marks: '<updateValue name="um" target="$m" newValue="5"/>' }
     - do: setBoolean
       name: bi
       value: false
@@ -1047,21 +1052,17 @@ expectedFailures:
         ref: "#4120, #4139"
         reason: "no error at load: uv is a button whose click silently changes nothing; the click refused while bi is checked gives no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
-            - 'after step 1 (click): no info at "<updateValue name=\"um\"'
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (click): shows"
+            - 'after the load: shows'
+            - 'after step 1 (click): shows'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 3 (click): shows'
+            - 'no error at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
+            - 'no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
     cells:
-        ref: "#4120, #4101"
-        reason: "the error at load stays through the steps that list no diagnostic, and the click refused while bi is checked leaves its info (w0223, a runtime diagnostic) after it"
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (setBoolean): unexpected error cells-action-never-acts at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after step 2 (setBoolean): unexpected info doenet-w0223 at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
-            - 'after step 3 (click): unexpected error cells-action-never-acts at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
+            - 'after the load: no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -1155,14 +1156,14 @@ decided at load, as for any reference (TYPES-1.1): a bare `$b` is `b`'s tag, an 
 holds, and a property has its type. Authors don't write `type`.
 - A `newValue` of a related type converts as REFERENCES-2.2 allows: a math written into a text
   target writes its text.
-- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a math
-  that doesn't parse for a `<math>`. When the DoenetML settles it, the action can never act: an
-  error at load, at the `<updateValue>`, with an error box in its place (ACTIONS-1.2). It settles
-  a literal `newValue`, and one reference of a type the target can't hold, whatever its value: to
-  a boolean (`$b`, or `$bi` of a `<booleanInput>`) for a `<number>` or `<math>`, or to a number, a
-  math or a text for a `<boolean>` (REFERENCES-2.2). A comparison, `newValue="$n != 0"`, sets a
-  boolean from a number. When a value that can change decides it, there is an info at the
-  `<updateValue>` when it is clicked (DIAGNOSTICS-2.2), and nothing changes.
+- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a math that
+  doesn't parse for a `<math>`. When the DoenetML settles it, the action can never act: an error at
+  load, at the `<updateValue>`, with an error box in its place (ACTIONS-1.2). It settles a literal
+  `newValue`, and one reference of a type the target can't hold, whatever its value: to a boolean
+  (`$b`, or `$bi` of a `<booleanInput>`) for a `<number>` or `<math>`, or to a number, a math or a
+  text for a `<boolean>` (REFERENCES-2.2). A comparison, `newValue="$n != 0"`, sets a boolean from a
+  number. When a value that can change decides it, there is an info at the `<updateValue>` at load
+  (DIAGNOSTICS-2.9), and a click with a value the target can't hold changes nothing.
 - An `<integer>` refuses only what a `<number>` refuses: a number that isn't an integer sets it to
   that number rounded to the nearest integer, as it rounds its content, with no diagnostic, as a
   reader's entry is (INTERACTION-1.1).
@@ -1172,15 +1173,16 @@ holds, and a property has its type. Authors don't write `type`.
 - A target whose type the DoenetML doesn't decide is TYPES-2.3's error at load, at the `target`.
 - A written `type` that agrees with the target is allowed but unneeded. One that disagrees is an
   error at load, naming the target's type, and is ignored.
-- A `<choiceInput>` target stands for the text of its choice (REFERENCES-1.3): `newValue` is read
-  as a text and selects the choice with that text, as a reader clicking it would. A text that
-  matches no choice is refused, and nothing changes. When the DoenetML fixes the choices (each
-  choice's text written, none from a value that can change, none in a composite whose choice can
-  change) and `newValue` is written, the action can never act: an error at load, at the
-  `<updateValue>`, naming the choices, with an error box in its place (ACTIONS-1.2). When the
-  choices, a choice's text or `newValue` can change, it is an info when clicked, naming the choices
-  (DIAGNOSTICS-2.2). With `selectMultiple`, `newValue` is a list of texts.
-- An update that can't be applied is reported, never silent, and never stops the document.
+- A `<choiceInput>` target stands for the text of its choice (REFERENCES-1.3): `newValue` is read as
+  a text and selects the choice with that text, as a reader clicking it would. A text that matches
+  no choice is refused, and nothing changes. When the DoenetML fixes the choices (each choice's text
+  written, none from a value that can change, none in a composite whose choice can change) and
+  `newValue` is written, the action can never act: an error at load, at the `<updateValue>`, naming
+  the choices, with an error box in its place (ACTIONS-1.2). When the choices, a choice's text or
+  `newValue` can change, it is an info at load, naming the choices (DIAGNOSTICS-2.9). With
+  `selectMultiple`, `newValue` is a list of texts.
+- An update that can't be applied, or that some value would keep from being applied, is reported at
+  load, never silent, and never stops the document.
 
 **Examples.**
 | Written | Result |
@@ -1196,8 +1198,8 @@ holds, and a property has its type. Authors don't write `type`.
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
 | the same, with `type="number"` | no diagnostic; click `uv`: `2` |
 | `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/><updateValue name="uv2" target="$ci" newValue="c"/>` | an error at `uv2`, whose `c` names no choice, an error box in its place; click `uv`: `b` is chosen, and the `<p>` shows `b` |
-| `<textInput name="t" prefill="x"/><choiceInput name="ci"><choice>a</choice><choice>$t</choice></choiceInput><updateValue name="uv" target="$ci" newValue="c"/>` | click `uv`: nothing is chosen, an info at `uv`; type `c` in `t`, click `uv`: `c` is chosen |
-| `<textInput name="t" prefill="hello"/><number name="n">1</number><updateValue name="uv" target="$n" newValue="$t"/>` | click `uv`: `1`, an info at `uv`; type `5` in `t`, click `uv`: `5` |
+| `<textInput name="t" prefill="x"/><choiceInput name="ci"><choice>a</choice><choice>$t</choice></choiceInput><updateValue name="uv" target="$ci" newValue="c"/>` | an info at `uv`, at load; click `uv`: nothing is chosen; type `c` in `t`, click `uv`: `c` is chosen |
+| `<textInput name="t" prefill="hello"/><number name="n">1</number><updateValue name="uv" target="$n" newValue="$t"/>` | an info at `uv`, at load; click `uv`: `1`; type `5` in `t`, click `uv`: `5` |
 
 **Exceptions.** A list target: ACTIONS-1.4. Which types are related: REFERENCES-2.2.
 
@@ -1212,10 +1214,11 @@ doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `
 errors show no error box), #4120 (a literal `newValue` the target can't hold is a warning at load,
 `w0203`, not an error, and the `<updateValue>` a button; one reference of a type the target can't
 hold is the same on the JavaScript core, and on the cells core has no diagnostic, and sets a
-`<boolean>` from a number or a text), #3190 (the JavaScript core: a `newValue` from a value that can change
-that the target can't hold isn't refused: a `<number>` shows `NaN`), #3770 (the cells core: the info
-of a refused click stays through the steps after it), #2647 (a `type` in another case is applied with no
-warning).
+`<boolean>` from a number or a text), #3190 (the JavaScript core: a `newValue` from a value that can
+change that the target can't hold isn't refused: a `<number>` shows `NaN`), #3949 (the
+JavaScript core) and #5179 (the cells core: the info of a click that could be refused is given when it is
+refused, not at load), #2647 (a `type` in
+another case is applied with no warning).
 
 **Cases.**
 
@@ -1551,16 +1554,14 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a newValue from a value that can change that the target can't hold is an info when clicked, and nothing changes
+name: a newValue from a value that can change that the target may not be able to hold is an info at load, and a click with one it can't hold changes nothing
 doenetML: <textInput name="t" prefill="hello"/><number name="n">1</number><updateValue name="uv" target="$n" newValue="$t"/>
-expect: { shows: "[hello] 1" }
+expect: { shows: "[hello] 1", diagnostics: [{ level: info, marks: <updateValue name="uv" target="$n" newValue="$t"/> }] }
 steps:
     - do: click
       name: uv
       expect:
           shows: "[hello] 1"
-          diagnostics:
-              - { level: info, marks: <updateValue name="uv" target="$n" newValue="$t"/> }
     - do: typeText
       name: t
       value: "5"
@@ -1573,15 +1574,14 @@ expectedFailures:
         ref: "#3190"
         reason: "the click isn't refused: the number shows NaN, with no info"
         fails:
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-            - "after step 2 (typeText): shows"
+            - 'after step 1 (click): shows'
+            - 'after step 2 (typeText): shows'
+            - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
     cells:
-        ref: "#3770"
-        reason: "the click's info stays through the steps after it"
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -1894,27 +1894,25 @@ steps:
 the list's entry type, split as the list's own content is (`newValue="$l 4"` appends 4).
 - **A list of its own entries** (literal pieces, or none) takes any number of entries, kept
   through a reload.
-- **A list whose entries come from elsewhere** (`<list>$a $b</list>`, `$P.xs`, a mix of the two,
-  or components written in it): a value with the same number of entries writes each entry through
-  to where it comes from. Another number can't be applied, and nothing changes. When the DoenetML
-  fixes both counts (a literal `newValue`, or one reading references whose count is fixed, as
-  `$refs, 3` of a list of two references), the action can never act: an error at load, at the
-  action, with an error box in its place, naming the references and how to add entries. When a
-  value decides either count, it is an info when clicked (DIAGNOSTICS-2.2). To add to such a list,
-  write a list of its own in it, `<list name="l">$a $b <list name="l2"/></list>`, and set that
-  one, `$l2`.
+- **A list whose entries come from elsewhere** (`<list>$a $b</list>`, `$P.xs`, a mix of the two, or
+  components written in it): a value with the same number of entries writes each entry through to
+  where it comes from. Another number can't be applied, and nothing changes. When the DoenetML fixes
+  both counts (a literal `newValue`, or one reading references whose count is fixed, as `$refs, 3`
+  of a list of two references), the action can never act: an error at load, at the action, with an
+  error box in its place, naming the references and how to add entries. When a value decides either
+  count, it is an info at load (DIAGNOSTICS-2.9). To add to such a list, write a list of its own in
+  it, `<list name="l">$a $b <list name="l2"/></list>`, and set that one, `$l2`.
 - **A list whose whole content is one list** (`<list>$l</list>`, an extend of `l`, or a wrapper
   showing one list) passes the write to that list, whose own rule decides.
-- **A `<sequence>`, `<collect>`, `<sort>`, `<shuffle>` or `fixed` list** takes no write: its
-  entries are computed or fixed. So does a list with an entry from one of them, or from a
-  component the DoenetML fixes (`fixed`, or `fixLocation` for a point), since the write is refused
-  whole. An action writing one can never act: an error at load, at the action, with an error box
-  in its place. Where a value decides `fixed` (`fixed="$b"`), the refusal is an info when clicked
-  (DIAGNOSTICS-2.2).
+- **A `<sequence>`, `<collect>`, `<sort>`, `<shuffle>` or `fixed` list** takes no write: its entries
+  are computed or fixed. So does a list with an entry from one of them, or from a component the
+  DoenetML fixes (`fixed`, or `fixLocation` for a point), since the write is refused whole. An
+  action writing one can never act: an error at load, at the action, with an error box in its place.
+  Where a value decides `fixed` (`fixed="$b"`), it is an info at load (DIAGNOSTICS-2.9).
 - **Past `maxNumber`**, the write is refused rather than kept in part. A write past a literal
   `maxNumber`, of a count the DoenetML fixes, can never act: an error at load, at the action, with
-  an error box in its place. Where a value decides the count (`newValue="$l 4"`), it is an info
-  when clicked (DIAGNOSTICS-2.2).
+  an error box in its place. Where a value decides the count (`newValue="$l 4"`), it is an info at
+  load (DIAGNOSTICS-2.9).
 - **One entry is one target:** `target="$l[2]"` sets entry 2. A target is named as any reference
   is: a name after a repeat or another collection names nothing, an error at load that suggests an
   index, with an error box after the action's tag (LISTS-2.3, DIAGNOSTICS-2.7), so `target="$r.n"`
@@ -1927,12 +1925,12 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
 | `<list name="l">1 2 3</list><updateValue name="uv" target="$l" newValue=""/>` | click `uv`: the list is empty |
 | `<list name="l" type="number"/><updateValue name="uv" target="$l" newValue="$l 4"/>` | click `uv`: `4`; again: `4, 4` |
 | `<number name="a">1</number><number name="b">2</number><list name="l">$a $b</list><updateValue name="uv" target="$l" newValue="5 6"/><updateValue name="uv3" target="$l" newValue="5 6 7"/>` | an error at `uv3` quoting `$l`, an error box in its place. Click `uv`: `5 6 5, 6` |
-| `<number name="a">1</number><number name="b">2</number><list name="l">$a $b</list><list name="own" type="number">5 6 7</list><updateValue name="uv" target="$l" newValue="$own"/>` | click `uv`: nothing changes, an info at `uv` (a value decides the count) |
+| `<number name="a">1</number><number name="b">2</number><list name="l">$a $b</list><list name="own" type="number">5 6 7</list><updateValue name="uv" target="$l" newValue="$own"/>` | an info at `uv`, at load (a value decides the count); click `uv`: nothing changes |
 | `<number name="a">1</number><list name="l">$a <list name="l2"/></list><updateValue name="uv" target="$l2" newValue="$l2 4"/>` | click `uv`: `l` shows `1, 4`; again: `1, 4, 4` |
 | `<list name="l">1 2 3</list><updateValue name="uv" target="$l[2]" newValue="7"/>` | click `uv`: `1, 7, 3` |
 | `<list name="l">1 2</list><list name="l3">$l</list><updateValue name="uv" target="$l3" newValue="7 8 9"/>` | click `uv`: both show `7, 8, 9` |
 | `<repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/> | <updateValue name="uv2" target="$r[1].n" newValue="3"/>` | an error at `$r.n`, a box after `uv`; click `uv`: still `1, 1`; click `uv2`: `3, 1` |
-| `<list name="l" maxNumber="3">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/>` | click `uv`: still `1, 2, 3`, an info at the `<updateValue>` |
+| `<list name="l" maxNumber="3">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/>` | an info at the `<updateValue>`, at load; click `uv`: still `1, 2, 3` |
 | `<list name="m" maxNumber="2">5 6</list><updateValue name="uv" target="$m" newValue="7 8 9"/>` | an error at the `<updateValue>`, an error box in its place: `5, 6` |
 | `<sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/>` | an error at the `<updateValue>`, an error box in its place: `1, 2, 3` |
 
@@ -2056,28 +2054,33 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: another count a value decides is an info when clicked, and the same count is written through
+name: a count a value decides is an info at load; a click with another count changes nothing, and the same count is written through
 doenetML: <number name="a">1</number><number name="b">2</number><list name="l">$a $b</list> <list name="own" type="number">5 6 7</list><updateValue name="uv" target="$l" newValue="$own"/><updateValue name="drop" target="$own" newValue="8 9"/>
-expect: { shows: "1 2 1, 2 5, 6, 7" }
+expect: { shows: "1 2 1, 2 5, 6, 7", diagnostics: [{ level: info, marks: '<updateValue name="uv" target="$l" newValue="$own"/>' }] }
 steps:
     - do: click
       name: uv
       expect:
           shows: "1 2 1, 2 5, 6, 7"
-          diagnostics:
-              - { level: info, marks: '<updateValue name="uv" target="$l" newValue="$own"/>' }
     - do: click
       name: drop
       expect:
           shows: "1 2 1, 2 8, 9"
-          diagnostics:
-              - { level: info, marks: '<updateValue name="uv" target="$l" newValue="$own"/>' }
     - do: click
       name: uv
       expect:
           shows: "8 9 8, 9 8, 9"
-          diagnostics:
-              - { level: info, marks: '<updateValue name="uv" target="$l" newValue="$own"/>' }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
 ```
 
 ```yaml case
@@ -2248,25 +2251,13 @@ expectedFailures:
         ref: "#2674"
         reason: "a name after a repeat is warning w0200, with no error box"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$r.mi"'
-            - 'after the load: no error at "$r.mi.value"'
+            - 'after the load: shows'
+            - 'after step 1 (click): shows'
+            - 'after step 2 (click): shows'
+            - 'no error at "$r.mi" quoting ["$r.mi"]'
+            - 'no error at "$r.mi.value" quoting ["$r.mi.value"]'
             - 'unexpected warning doenet-w0200 at "$r.mi"'
             - 'unexpected warning doenet-w0200 at "$r.mi.value"'
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-    cells:
-        ref: "#3854"
-        reason: "after a click, the errors at $r.mi (doenet-w0200) and $r.mi.value (cells-path-too-deep) are not the ones expected"
-        fails:
-            - 'after step 1 (click): unexpected error doenet-w0200 at "$r.mi"'
-            - 'after step 1 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 2 (click): unexpected error doenet-w0200 at "$r.mi"'
-            - 'after step 2 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 3 (click): unexpected error doenet-w0200 at "$r.mi"'
-            - 'after step 3 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 4 (click): unexpected error doenet-w0200 at "$r.mi"'
-            - 'after step 4 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
 ```
 
 ```yaml case
@@ -2310,25 +2301,30 @@ expectedFailures:
 ```
 
 ```yaml case
-name: past maxNumber the write is refused, with an info since a value decides it
+name: past maxNumber the write is refused, with an info at load since a value decides it
 doenetML: <list name="l" maxNumber="3">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
-expect: { shows: "1, 2, 3 0" }
+expect: { shows: "1, 2, 3 0", diagnostics: [{ level: info, marks: '<updateValue name="uv" target="$l" newValue="$l 4"/>', code: doenet-w0223 }] }
 steps:
     - do: click
       name: uv
       expect:
           shows: "1, 2, 3 0"
-          diagnostics:
-              - level: info
-                marks: <updateValue name="uv" target="$l" newValue="$l 4"/>
-                code: doenet-w0223
     - do: click
       name: freeClick
       expect:
           showsOf:
               - { name: free, shows: "1" }
-          diagnostics:
-              - { level: info, marks: '<updateValue name="uv" target="$l" newValue="$l 4"/>', code: doenet-w0223 }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
 ```
 
 ```yaml case
@@ -3107,18 +3103,19 @@ A `value` given to an action that takes none, or missing where one is needed, is
 a value of an unrelated type is REFERENCES-2.2's error.
 
 An `actionName` naming an action the target's tag doesn't have is, where the DoenetML decides the
-target's tag, an action that can never act (ACTIONS-1.2): an error at load, at `actionName`, with
-an error box in place of the `<callAction>`. Nothing chained to it with `triggerWith` runs; the
-other actions of a `<triggerSet>` it is in still run (DIAGNOSTICS-2.5). Where a value that can
-change picks the target, it is an info instead (DIAGNOSTICS-2.2), given when the target picked
-lacks the action, and the `<callAction>` then counts as having acted (ACTIONS-1.1).
+target's tag, an action that can never act (ACTIONS-1.2): an error at load, at `actionName`, with an
+error box in place of the `<callAction>`. Nothing chained to it with `triggerWith` runs; the other
+actions of a `<triggerSet>` it is in still run (DIAGNOSTICS-2.5). Where a value that can change
+picks the target, it is an info at load instead, when a target that can be picked lacks the action
+(DIAGNOSTICS-2.9), and the `<callAction>` counts as having acted while such a target is picked
+(ACTIONS-1.1).
 
 An action the target has, but that the DoenetML shows it refuses whenever it runs, as
 `reflectPolygon` on a polygon whose `allowReflection` is written `false` (polygon.reflect), can
 never act either: an error at load, at the `<callAction>`, with an error box in its place, and
 nothing chained to it runs. Where a value that can change decides the refusal
-(`allowReflection="$b"`), a click while it refuses does nothing, with an info at the `<callAction>`
-(DIAGNOSTICS-2.2).
+(`allowReflection="$b"`), a click while it refuses does nothing, and there is an info at the
+`<callAction>`, at load (DIAGNOSTICS-2.9).
 
 A list has its own actions: `append` and `prepend`, each taking a list of the entry type, and
 `removeFirst`, `removeLast` and `clear`, taking none. Each is the `<updateValue>` write it stands
@@ -3305,7 +3302,7 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: an action a target picked by a value that can change lacks is an info while that target is picked, and what is chained to it runs
+name: an action that a target picked by a value that can change may lack is an info at load, and what is chained to it runs
 doenetML: |
     <booleanInput name="b"/>
     <p name="pt"><conditionalContent>
@@ -3327,8 +3324,6 @@ steps:
           showsOf:
               - { name: pt, shows: "«a»" }
               - { name: pm, shows: "2" }
-          diagnostics:
-              - { level: info, marks: actionName="resample" }
     - do: setBoolean
       name: b
       value: true
@@ -3346,17 +3341,13 @@ expectedFailures:
         ref: "#3934"
         reason: "a warning at the callAction, given at the click and kept after the target picked has the action, not an info at actionName"
         fails:
-            - 'after the load: no info at "actionName=\"resample\""'
-            - 'after step 1 (click): no info at "actionName=\"resample\""'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
-            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
+            - 'no info at "actionName=\"resample\""'
+            - 'unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$t\" actionName=\"resample\"/>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "whether the target picked now has the action is known only as the document runs, and diagnostics are given when it is compiled"
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "actionName=\"resample\""'
-            - "after step 1 (click): no info at \"actionName=\\\"resample\\\"\""
+            - 'no info at "actionName=\"resample\""'
 ```
 
 ```yaml case

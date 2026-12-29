@@ -202,6 +202,8 @@ the boolean value is specified by the user with a `<booleanInput/>{:dn}`.
 expect:
     references:
         - { ref: $anim.animationMode, value: increase }
+    diagnostics:
+        - { level: info, marks: 'animationMode="$userMode.text"' }
 steps:
     - { do: typeText, name: userMode, value: oscillate, expect: { references: [{ ref: $anim.animationMode, value: oscillate }] } }
 ```
@@ -260,6 +262,9 @@ expect:
     references:
         - { ref: $animA.animationInterval, value: 500 }
         - { ref: $animB.animationInterval, value: 800 }
+    diagnostics:
+        - { level: info, marks: 'animationInterval="$miA"' }
+        - { level: info, marks: 'animationInterval="$miB"' }
 steps:
     - { do: typeMath, name: miA, value: "300", expect: { references: [{ ref: $animA.animationInterval, value: 300 }] } }
 ```

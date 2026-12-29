@@ -226,9 +226,9 @@ expectedFailures:
 
 **Statement.** A label for which the graph has no style left to take (more labels than styles, a
 graph with no objects, or a `forObject` naming an object the graph doesn't draw) isn't drawn, with a
-warning at the label (DIAGNOSTICS-2.1). When the
-objects come from a value that can change (a repeat over an input), so that the label may pair
-later, it is an info instead (DIAGNOSTICS-2.2), and the label is drawn once it pairs.
+warning at the label (DIAGNOSTICS-2.1). When the objects come from a value that can change (a repeat
+over an input), so that the label may pair or not, it is an info instead, at load (DIAGNOSTICS-2.9),
+and the label is drawn while it pairs.
 
 ```yaml case
 name: labels past the objects aren't drawn, with a warning at each
@@ -255,7 +255,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a label with no object to pair with yet is an info, and is drawn once it pairs
+name: a label with no object to pair with yet is an info, which stays, and is drawn once it pairs
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <mathInput name="n" prefill="1"/>
@@ -272,6 +272,8 @@ expect:
                 - { swatch: line, label: a }
     diagnostics:
         - { level: info, marks: "<label>b</label>" }
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: '<label>a</label>' }
 steps:
     - do: typeMath
       name: n
@@ -287,12 +289,16 @@ expectedFailures:
         ref: "#4081"
         reason: "no info"
         fails:
-            - 'after the load: no info at "<label>b</label>"'
+            - 'no info at "<label>b</label>"'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "<label>a</label>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info: whether the label pairs follows an input's value, and a diagnostic is decided at load for every value"
+        ref: "#4081, #3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "<label>b</label>"'
+            - 'no info at "<label>b</label>"'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "<label>a</label>"'
 ```
 
 ```yaml case
@@ -310,6 +316,12 @@ expect:
         lg:
             entries:
                 - { swatch: line, label: hi }
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: '<label>hi</label>' }
+        - { level: info, marks: '<label><m>\int_a^b f(x) \,dx</m> is it!</label>' }
+        - { level: info, marks: '<label>only this</label>' }
+        - { level: info, marks: '<label><m>x^2</m></label>' }
 steps:
     - do: typeMath
       name: n
@@ -348,6 +360,25 @@ steps:
               lg:
                   entries:
                       - { swatch: line, label: hi }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "<label>hi</label>"'
+            - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
+            - 'no info at "<label>only this</label>"'
+            - 'no info at "<label><m>x^2</m></label>"'
+    cells:
+        ref: "#3798, #4081"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
+            - 'no info at "<label>hi</label>"'
+            - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
+            - 'no info at "<label>only this</label>"'
+            - 'no info at "<label><m>x^2</m></label>"'
 ```
 
 ### legend.closed-swatches: with `displayClosedSwatches`, a closed shape is drawn as a filled rectangle swatch
@@ -471,8 +502,8 @@ expectedFailures:
 `upperLeft`, `lowerRight` or `lowerLeft`; the keyword is read without case (ATTRIBUTES-1.1), may
 come from a reference, which it follows (ATTRIBUTES-1.2), and is a property of the legend
 (PROPERTIES-2.1). A reference that is blank for now (a text input left empty) is read as not
-written: the legend is drawn upper right, with an info at `position` while it is blank, which goes
-once it has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9), as for a line's `labelPosition`
+written: the legend is drawn upper right, with an info at `position`, at load, which stays once it
+has a value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9), as for a line's `labelPosition`
 (line.label-position). With `boxed`, it is drawn in an opaque box; without it, over the graph.
 
 ```yaml case
@@ -512,6 +543,8 @@ doenetML: |
 expect:
     renders:
         lg: { position: upperleft }
+    diagnostics:
+        - { level: info, marks: 'position="$ti"' }
 steps:
     - do: typeText
       name: ti
@@ -519,10 +552,21 @@ steps:
       expect:
           renders:
               lg: { position: lowerright }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "position=\"$ti\""'
+    cells:
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case
-name: a corner from an empty input is read as not written, with an info until it has a value
+name: a corner from an empty input is read as not written, with an info, which stays once it has a value
 principle: [legend.position, DIAGNOSTICS-2.8]
 doenetML: |
     <textInput name="ti"/>
@@ -551,14 +595,13 @@ expectedFailures:
         ref: "#4210"
         reason: "an info at the whole legend, not at the attribute, which stays once the input has a value"
         fails:
-            - 'after the load: no info at "position=\"$ti\""'
-            - 'after the load: unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
-            - 'after step 1 (typeText): unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\">'
+            - 'no info at "position=\"$ti\""'
+            - 'unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\"><label>a</label></legend>"'
     cells:
-        ref: "#4210, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while the reference is blank"
+        ref: "#4210"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "position=\"$ti\""'
+            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case

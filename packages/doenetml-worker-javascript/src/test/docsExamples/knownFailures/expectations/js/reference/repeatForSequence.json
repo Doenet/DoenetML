@@ -1,22 +1,22 @@
 {
     "reference/repeatForSequence.mdx#2171f68d25": {
-        "ref": "#3797",
-        "reason": "the info that to is blank marks the whole tag, not the attribute, and stays once it is a number",
+        "ref": "#3797, #3949",
+        "reason": "the info that the count is blank is at the whole tag, not at to, and one at an index goes once the entry is there",
         "fails": [
-            "after the load: no info at \"to=\\\"$n\\\"\"",
-            "after the load: unexpected info doenet-i0014 at \"<repeatForSequence \\n  name=\\\"inputs\\\"",
-            "after step 1 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence \\n  name=\\\"inputs\\\"",
-            "after step 2 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence \\n  name=\\\"inputs\\\"",
-            "after step 3 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence \\n  name=\\\"inputs\\\""
+            "no info at \"to=\\\"$n\\\"\"",
+            "unexpected info doenet-i0014 at \"<repeatForSequence",
+            "no info at \"$inputs[1]\"",
+            "no info at \"$inputs[2]\"",
+            "no info at \"$inputs[$n]\""
         ]
     },
     "reference/repeatForSequence.mdx#786699b151": {
-        "ref": "#3797",
-        "reason": "the info that to is blank marks the whole tag, not the attribute, and stays once it is a number",
+        "ref": "#3797, #3949",
+        "reason": "the info that the count is blank is at the whole tag, not at to, and one at an index goes once the entry is there",
         "fails": [
-            "after the load: no info at \"to=\\\"$n\\\"\"",
-            "after the load: unexpected info doenet-i0014 at \"<repeatForSequence name=\\\"randomPoints\\\"",
-            "after step 1 (typeMath): unexpected info doenet-i0014 at \"<repeatForSequence name=\\\"randomPoints\\\""
+            "no info at \"to=\\\"$n\\\"\"",
+            "unexpected info doenet-i0014 at \"<repeatForSequence name=\\\"randomPoints\\\"",
+            "no info at \"$randomPoints[$n]\""
         ]
     }
 }

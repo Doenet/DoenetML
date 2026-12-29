@@ -251,11 +251,13 @@ expectedFailures:
 
 ### circle.degenerate: points no circle passes through give none, with a warning or an info
 
-**Statement.** Three points in a line, or two points farther apart than twice a written radius,
-make no circle: the circle isn't drawn, and its center, radius and the measures from them are
-blank (VALUES-1.2). When the points are written as literals, that is a warning at `through`; when
-they can change (points a reader drags, an input), an info there (DIAGNOSTICS-2.1,
-DIAGNOSTICS-2.2), which goes once they make a circle.
+**Statement.** Three points in a line, or two points farther apart than twice a written radius, make
+no circle: the circle isn't drawn, and its center, radius and the measures from them are blank
+(VALUES-1.2). When the points are so at load and nothing can change that, it is a warning at
+`through`; when a reader could change it, by any drag, an info there, which stays once they make a
+circle (DIAGNOSTICS-2.9). Three points that make a circle at load are an info only where a reader
+can set their coordinates exactly, as for a line (line.degenerate): only an exact coincidence of
+free drags would put them in a line.
 
 ```yaml case
 name: three points written in a line make no circle, with a warning
@@ -300,7 +302,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: three points a reader drags into a line make no circle, with an info
+name: three points in a line at load that a reader can drag make no circle, with an info, which stays once they make one
 doenetML: |
     <graph>
       <point name="A">(0,0)</point>
@@ -327,21 +329,52 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "＿" }
-          diagnostics:
-              - { level: info, marks: 'through="$A $B $C"' }
 expectedFailures:
     js:
         ref: "#4168"
         reason: "no diagnostic"
         fails:
-            - 'after the load: no info at "through=\"$A $B $C\""'
-            - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
+            - 'no info at "through=\"$A $B $C\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info: a diagnostic is decided at compile, and the points can change"
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "through=\"$A $B $C\""'
-            - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
+            - 'no info at "through=\"$A $B $C\""'
+```
+
+```yaml case
+name: three points that make a circle at load have no diagnostic where only free drags could put them in a line, and an info where an input sets a coordinate
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="y" prefill="2"/>
+    <graph>
+      <point name="A">(0,0)</point>
+      <point name="B">(2,0)</point>
+      <point name="C">(0,2)</point>
+      <point name="D">(4,$y)</point>
+      <circle name="c" through="$A $B $C"/>
+      <circle name="d" through="(0,0) (2,0) $D"/>
+    </graph>
+    <p name="p">$c.center</p><p name="q">$d.radius</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(1, 1)" }
+    diagnostics:
+        - { level: info, marks: 'through="(0,0) (2,0) $D"' }
+steps:
+    - { do: typeMath, name: y, value: "0", expect: { showsOf: [{ name: q, shows: ＿ }] } }
+    - { do: drag, name: C, to: [0, 4], expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load where a reader could put the points in a line, and the radius is NaN when they are"
+        fails:
+            - 'no info at "through=\"(0,0) (2,0) $D\""'
+    cells:
+        ref: "#4168"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"(0,0) (2,0) $D\""'
 ```
 
 ### circle.empty-attribute: an empty `center` or `radius` is as if not written; an empty `through` is no points

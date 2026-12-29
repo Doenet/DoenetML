@@ -26,7 +26,7 @@ checked there, with collects among their cases; a statement here names the princ
 - what is written inside a value component (a `<math>`, a `<number>`) is part of its value, and
   isn't collected (VALUES-1.5);
 - `componentType` names a tag, written literally and matched exactly (TYPES-2.5, NAMES-1.1);
-- a source not made yet is an info at the collect that follows it (DIAGNOSTICS-2.9).
+- a source that may not be there is an info at the collect, at load (DIAGNOSTICS-2.9).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a graph shows
 as `[graph: ` the kinds it draws `]`, and an input its value in brackets. A collect written in a
@@ -303,6 +303,8 @@ doenetML: |
     <p><collect componentType="point" from="$g3"/></p>
 expect:
     shows: "[2] [2] [graph: point, point, line] [graph: point, point] [graph: point, point, point, point] (1, 2), (2, 4), (2, 3), (3, 6)"
+    diagnostics:
+        - { level: info, marks: 'to="$length"' }
 steps:
     - do: typeMath
       name: length
@@ -324,6 +326,17 @@ steps:
       value: "4"
       expect:
           shows: "[4] [0.5] [graph: point, point, point, point, line] [graph: point, point, point, point] [graph: point, point, point, point, point, point, point, point] (1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3)"
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$length\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$length\""'
 ```
 
 ```yaml case
@@ -339,6 +352,8 @@ doenetML: |
     <p>|<collect componentType="point" from="$g3"/>|</p>
 expect:
     shows: "[2] [2] (1, 2), (2, 4) (2, 3), (3, 6) (1, 2), (2, 4), (2, 3), (3, 6) |(1, 2), (2, 4), (2, 3), (3, 6)|"
+    diagnostics:
+        - { level: info, marks: 'to="$length"' }
 steps:
     - do: typeMath
       name: length
@@ -360,6 +375,17 @@ steps:
       value: "4"
       expect:
           shows: "[4] [0.5] (1, 0.5), (2, 1), (3, 1.5), (4, 2) (2, 0.75), (3, 1.5), (4, 2.25), (5, 3) (1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3) |(1, 0.5), (2, 1), (3, 1.5), (4, 2), (2, 0.75), (3, 1.5), (4, 2.25), (5, 3)|"
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$length\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$length\""'
 ```
 
 ```yaml case
@@ -371,6 +397,8 @@ doenetML: |
     <p><collect componentType="point" from="$g2"/></p>
 expect:
     shows: "[2] [graph: point, point] [graph: point, point] (1, 0), (2, 0)"
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -380,6 +408,17 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] [graph: point] [graph: point] (1, 0)" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -395,6 +434,9 @@ doenetML: |
   <p><sum>$c</sum>|<count>$c</count>|$c[3]</p>
 expect:
   shows: "[2] 10 1, 2 10, 1, 2 13|3|2"
+  diagnostics:
+      - { level: info, marks: "$c[3]" }
+      - { level: info, marks: 'to="$n"' }
 steps:
   - do: typeMath
     name: n
@@ -406,8 +448,6 @@ steps:
     value: "0"
     expect:
       shows: "[0] 10 10 10|1|＿"
-      diagnostics:
-        - { level: info, marks: "$c[3]" }
   - do: typeMath
     name: n
     value: "3"
@@ -418,12 +458,14 @@ expectedFailures:
         ref: "#1499"
         reason: "no info: an index past an end that can change is silent"
         fails:
-            - 'after step 2 (typeMath): no info at "$c[3]"'
+            - 'no info at "$c[3]"'
+            - 'no info at "to=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the index past the end gives no info: its count is known only as the document runs"
+        ref: "#5180, #3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (typeMath): no info at "$c[3]"'
+            - 'no info at "$c[3]"'
+            - 'no info at "to=\"$n\""'
 ```
 
 
@@ -452,12 +494,25 @@ doenetML: |
   <p><count>$cn</count></p>
 expect:
   shows: "[2] 1 5, 2, 7 1, 2 1, 3 x 1, 5, 2, 7, 1, 2 1, 3, x 6"
+  diagnostics:
+      - { level: info, marks: 'to="$mi"' }
 steps:
   - do: typeMath
     name: mi
     value: "3"
     expect:
       shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3 1, 3, x 7"
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$mi\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
 ```
 
 ```yaml case
@@ -474,12 +529,28 @@ doenetML: |
   <p><collect componentType="number" from="$g2" maxNumber="3" /></p>
 expect:
   shows: "[2] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 2, 7 1, 2 1, 5, 2, 7, 1, 2 7 2 1, 5, 2"
+  diagnostics:
+      - { level: info, marks: 'to="$mi"' }
+      - { level: info, marks: '$cn[6]' }
 steps:
   - do: typeMath
     name: mi
     value: "3"
     expect:
       shows: "[3] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 3, 7 1, 2, 3 1, 5, 3, 7, 1, 2, 3 7 2 1, 5, 3"
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "to=\"$mi\""'
+            - 'no info at "$cn[6]"'
+    cells:
+        ref: "#3798, #5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
+            - 'no info at "$cn[6]"'
 ```
 
 ```yaml case
@@ -525,6 +596,10 @@ doenetML: |
     <p><collect componentType="point" from="$g" maxNumber="2$m"/></p>
 expect:
     shows: "[2] [3] [graph: point, point, point] (1, 0), (2, 0) (1, 0), (2, 0), (3, 0)"
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
+        - { level: info, marks: 'maxNumber="$m"' }
+        - { level: info, marks: 'maxNumber="2$m"' }
 steps:
     - do: typeMath
       name: m
@@ -548,28 +623,28 @@ steps:
       value: "0"
       expect: { shows: "[0] [2] [graph: point, point]" }
 expectedFailures:
-    cells:
-        ref: "#3832"
-        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in each collect's place"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
-            - 'after the load: unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
-            - 'after step 4 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
-            - 'after step 5 (typeMath): unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "maxNumber=\"$m\""'
+            - 'no info at "maxNumber=\"2$m\""'
+    cells:
+        ref: "#3832, #3798, #5180"
+        reason: "a maxNumber that isn't a literal is refused (cells-banned), with an error box in each collect's place; no info at load where a reader could cause it"
+        fails:
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (typeMath): shows'
+            - 'after step 4 (typeMath): shows'
+            - 'after step 5 (typeMath): shows'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "maxNumber=\"$m\""'
+            - 'no info at "maxNumber=\"2$m\""'
+            - 'unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"$m\"/>"'
+            - 'unexpected error cells-banned at "<collect componentType=\"point\" from=\"$g\" maxNumber=\"2$m\"/>"'
 ```
 
 ```yaml case
@@ -668,8 +743,9 @@ steps:
 ### collect.source-later: a source made later is collected once it is made
 
 **Statement.** A `from` that names a component not made yet, such as a graph in a case not shown,
-gathers nothing while it is missing, with an info at the collect (DIAGNOSTICS-2.9). Once the source
-is made, the collect gathers what it holds, and when it goes away, the collect is empty again.
+gathers nothing while it is missing. There is an info at the collect, at load, whether or not the
+source is there then (DIAGNOSTICS-2.9). Once the source is made, the collect gathers what it holds,
+and when it goes away, the collect is empty again.
 
 ```yaml case
 name: a graph in a case is collected while the case is shown
@@ -693,15 +769,17 @@ steps:
       value: false
       expect:
           shows: "[false]"
-          diagnostics:
-              - { level: info, marks: <collect from="$c.g" componentType="point"/>, code: doenet-w0072 }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a collect that finds nothing gives no info: what it finds is known only as the document runs"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after the load: no info at "<collect from=\"$c.g\"'
-            - 'after step 2 (setBoolean): no info at "<collect from=\"$c.g\"'
+            - 'after step 1 (setBoolean): no info at "<collect from=\"$c.g\" componentType=\"point\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<collect from=\"$c.g\" componentType=\"point\"/>"'
 ```
 
 ### collect.extend: an extend of what holds a collect holds a collect of the same source, with its attributes
@@ -850,11 +928,24 @@ doenetML: |
     <p>|<collect from="$g" componentType="point"/>|</p>
 expect:
     shows: "[0] [graph:] ||"
+    diagnostics:
+        - { level: info, marks: 'length="$n"' }
 steps:
     - do: typeMath
       name: n
       value: "2"
       expect: { shows: "[2] [graph: point, point] |(1, 0), (2, 0)|" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ### collect.unknown-type: a `componentType` that names no tag is an error at it

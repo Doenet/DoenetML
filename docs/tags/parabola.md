@@ -102,6 +102,8 @@ doenetML: |
 expect:
     showsOf:
         - { name: o, shows: "＿ ＿" }
+    diagnostics:
+        - { level: info, marks: 'through="$V (3,4)"' }
 steps:
     - do: typeMath
       name: mi
@@ -114,19 +116,27 @@ steps:
               - { ref: $q.equation, value: "y = x^2 - 2x + 1" }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a parabola made from a blank point is NaN"
+        ref: "#3210, #3949"
+        reason: "a parabola made from a blank point is NaN, and no info at load says a reader could make the point blank"
         fails:
-            - "after the load: o shows"
+            - 'after the load: o shows'
+            - 'no info at "through=\"$V (3,4)\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "through=\"$V (3,4)\""'
 ```
 
 ### parabola.no-parabola: points no parabola passes through give none, with a warning or an info
 
-**Statement.** Two points of `through` with the same `x` and different `y`, or a `vertex` and a point
-of `through` with the same `x` and a different `y`, lie on no parabola: the parabola isn't drawn,
-and its `a`, `b` and `c`, its vertex and its equation are blank (VALUES-1.2). When the points are
-written as literals, that is a warning at `through`, with a `vertex` too; when they can change
-(points a reader drags, an input), an info there (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2). That is how
+**Statement.** Two points of `through` with the same `x` and different `y`, or a `vertex` and a
+point of `through` with the same `x` and a different `y`, lie on no parabola: the parabola isn't
+drawn, and its `a`, `b` and `c`, its vertex and its equation are blank (VALUES-1.2). When the points
+are so at load and nothing can change that, it is a warning at `through`, with a `vertex` too; when
+a reader could change it, by any drag, an info there. When they aren't so at load, it is an info
+only where a reader can set the `x`s exactly (an input, a slider, a button, a grid); points that
+only free drags could put above each other have no diagnostic (DIAGNOSTICS-2.9). That is how
 `<line>` and `<circle>` treat points that make no line or circle (line.degenerate,
 circle.degenerate).
 
@@ -174,8 +184,6 @@ expectedFailures:
 ```
 
 ```yaml case
-# Checked only at the load, where the points already stand above each other: whether the info comes
-# and goes as they are dragged waits on #3949.
 name: points a reader can drag, standing above each other, make no parabola, with an info
 doenetML: |
     <graph>
@@ -204,16 +212,32 @@ expectedFailures:
             - 'after the load: no info at "through=\"$A $B\""'
 ```
 
+```yaml case
+name: points that stand apart have no diagnostic where only free drags could put one above another
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <graph>
+      <point name="A">(1,2)</point>
+      <point name="B">(3,2)</point>
+      <parabola name="pa" through="$A $B"/>
+    </graph>
+expect:
+    renders:
+        A: { coords: [1, 2] }
+steps:
+    - { do: drag, name: B, to: [4, 5], expect: { renders: { B: { coords: [4, 5] } } } }
+```
+
 ## Properties
 
 ### parabola.properties: its coefficients, equation, vertex and through points
 
-**Statement.** `a`, `b` and `c` are the coefficients of `y = a x² + b x + c`, numbers; `equation`
-is that equation, a math, with its numbers folded where they stand (a term with a coefficient of 0
-left out); `vertex` is the point at `x = -b/(2a)`; `throughPoints` are the points of `through` as
-written, and an index selects one, as for any list (LISTS-1.2); an index from an input that names no
-point gives a blank, with an info at the reference (DIAGNOSTICS-2.2). The display settings
-(`displayDigits`, `displayDecimals`, …) written on the parabola round its coefficients, its
+**Statement.** `a`, `b` and `c` are the coefficients of `y = a x² + b x + c`, numbers; `equation` is
+that equation, a math, with its numbers folded where they stand (a term with a coefficient of 0 left
+out); `vertex` is the point at `x = -b/(2a)`; `throughPoints` are the points of `through` as
+written, and an index selects one, as for any list (LISTS-1.2); an index from an input gives a blank
+while it names no point, with an info at the reference, at load (DIAGNOSTICS-2.9). The display
+settings (`displayDigits`, `displayDecimals`, …) written on the parabola round its coefficients, its
 equation and its vertex where they are shown (INHERITANCE-1.8). Its style is described as a
 `parabola` (INHERITANCE-1.14).
 
@@ -238,7 +262,6 @@ expect:
 ```
 
 ```yaml case
-# No step types an index that names a point: whether the info then goes is #3949's, unstated here.
 principle: [LISTS-1.2, DIAGNOSTICS-2.2]
 name: an index selects a through point, and one from an input that names none is a blank
 doenetML: |
@@ -267,6 +290,12 @@ steps:
           diagnostics:
               - { level: info, marks: "$p.throughPoints[$n]" }
               - { level: info, marks: "$p.throughPoints[2][$n]" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          showsOf:
+              - { name: o, shows: "( 3, 4 )|( 2, -3 )|3|-8.6" }
 ```
 
 ```yaml case

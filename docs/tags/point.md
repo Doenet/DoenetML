@@ -146,8 +146,6 @@ steps:
       to: [1, 2]
       expect:
           shows: "[[5,6]] [graph]"
-          diagnostics:
-              - { level: info, marks: '<point name="P">$mi</point>', quotes: ["(5, 6)"] }
     - do: typeMath
       name: mi
       value: (3,4)
@@ -163,12 +161,11 @@ steps:
           renders:
               P: { coords: [1, 2] }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: a diagnostic is the compile's alone, so the info for the prefill stays once a tuple is typed"
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - 'after step 2 (typeMath): unexpected info doenet-i0053 at "<point name=\"P\">$mi</point>"'
-            - 'after step 3 (drag): unexpected info doenet-i0053 at "<point name=\"P\">$mi</point>"'
+            - 'no info at "<point name=\"P\">$mi</point>" quoting ["(5, 6)"]'
 ```
 
 ```yaml case
@@ -662,10 +659,10 @@ A constraint in a `<group>` in the point constrains it, and one in a `<condition
 while its case is shown (PLACEMENT-1.1, PLACEMENT-1.2); so do objects in a group or a case in the
 constraint. One with no object it can use, as written (`<constrainTo/>`, or one holding a number),
 can never act: it is an error at the constraint, and the point is drawn without it (DIAGNOSTICS-2.1,
-DIAGNOSTICS-2.5), as decided on #3250. One that a value leaves with no object for now (a `<repeat>` with no items yet)
-doesn't constrain until it has one, with an info at the constraint meanwhile (DIAGNOSTICS-2.2).
-A constraint in a list of points constrains each of them; anywhere else outside a point it does
-nothing, with a warning at the tag it is in (DIAGNOSTICS-2.1).
+DIAGNOSTICS-2.5), as decided on #3250. One that a value leaves with no object for now (a `<repeat>`
+with no items yet) doesn't constrain until it has one, with an info at the constraint, at load
+(DIAGNOSTICS-2.9). A constraint in a list of points constrains each of them; anywhere else outside a
+point it does nothing, with a warning at the tag it is in (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: constrained to a grid
@@ -1554,28 +1551,17 @@ expectedFailures:
         ref: "#4240"
         reason: "a warning at the one holding a number and at the reference to the legend, and nothing at the empty ones"
         fails:
-            - 'after the load: no error at "<constrainTo/>"'
-            - 'after the load: no error at "<constrainTo>$n</constrainTo>"'
-            - 'after the load: no error at "<attractTo/>"'
-            - 'after the load: no error at "<constrainToInterior/>"'
-            - 'after the load: no error at "<constrainTo>$lg</constrainTo>"'
-            - 'after the load: unexpected warning doenet-w0010 at "$lg"'
-            - 'after the load: unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
-            - 'after step 1 (drag): unexpected warning doenet-w0010 at "$lg"'
-            - 'after step 1 (drag): unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
-    cells:
-        ref: "#4240"
-        reason: "the errors at the constraints stay after the drag, which the step doesn't list (the case's drag step lists no diagnostics)"
-        fails:
-            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainTo/>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$n</constrainTo>"'
-            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<attractTo/>"'
-            - 'after step 1 (drag): unexpected error cells-no-constraint-object at "<constrainToInterior/>"'
-            - 'after step 1 (drag): unexpected error cells-unsupported at "<constrainTo>$lg</constrainTo>"'
+            - 'no error at "<constrainTo/>"'
+            - 'no error at "<constrainTo>$n</constrainTo>"'
+            - 'no error at "<attractTo/>"'
+            - 'no error at "<constrainToInterior/>"'
+            - 'no error at "<constrainTo>$lg</constrainTo>"'
+            - 'unexpected warning doenet-w0010 at "$lg"'
+            - 'unexpected warning doenet-w0107 at "<constrainTo>$n</constrainTo>"'
 ```
 
 ```yaml case
-name: a constraint whose object is made later applies from then, with an info while it has none
+name: a constraint whose object is made later applies from then, with an info at load
 principle: DIAGNOSTICS-2.2
 doenetML: |
     <graph>
@@ -1587,6 +1573,7 @@ expect:
         P: { coords: [1.2, 2.9] }
     diagnostics:
         - { level: info, marks: '<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo>' }
+        - { level: info, marks: 'to="$n"' }
 steps:
     - do: typeMath
       name: n
@@ -1594,28 +1581,25 @@ steps:
       expect:
           renders:
               P: { coords: [1.2, 2] }
-          diagnostics: []
     - do: typeMath
       name: n
       value: "0"
       expect:
           renders:
               P: { coords: [1.2, 2.9] }
-          diagnostics:
-              - { level: info, marks: '<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line equation="y=$v"/></repeatForSequence></constrainTo>' }
 expectedFailures:
     js:
         ref: "#4240"
         reason: "no info while the constraint has no object"
         fails:
-            - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "to=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "accepted divergence: a diagnostic is the compile's alone, so there is no info while the constraint has no object; the point is held as the case says"
+        ref: "#4240, #3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1818,22 +1802,19 @@ steps:
               - { ref: $M.constraintUsed, value: true }
               - { ref: $C.constraintUsed, value: false }
               - { ref: $T, value: "(3,4,2)" }
-          diagnostics:
-              - { level: warning, marks: <constrainToAngles>t</constrainToAngles>, code: doenet-w0222 }
 expectedFailures:
     js:
         ref: "#2747"
         reason: "an angle dropped because of a value is a warning, not an info"
         fails:
-            - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
+            - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #4612, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change; no warning for an angle written as a symbol"
+        ref: "#2962, #4612, #4240"
+        reason: "no info where an input gives the only angle, and no warning for an angle written as a symbol"
         fails:
-            - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
-            - 'after the load: no warning at "<constrainToAngles>t</constrainToAngles>"'
-            - 'after step 1 (typeMath): no warning at "<constrainToAngles>t</constrainToAngles>"'
+            - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
+            - 'no warning at "<constrainToAngles>t</constrainToAngles>"'
 ```
 
 ```yaml case

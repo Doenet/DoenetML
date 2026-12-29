@@ -115,7 +115,7 @@ name: a parameter and hide read from inputs follow them
 doenetML: |
     <mathInput name="n" prefill="2"/><booleanInput name="h"/>
     <p>a<sequence length="$n" hide="$h"/>b</p>
-expect: { shows: "[2] [false] a1, 2b" }
+expect: { shows: "[2] [false] a1, 2b", diagnostics: [{ level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
@@ -133,6 +133,17 @@ steps:
       name: h
       value: false
       expect: { shows: "[3] [false] a1, 2, 3b" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -160,7 +171,7 @@ doenetML: |
     <p>e<sequence from="1" to="2" length="2.5"/>f</p>
     <p>i<sequence length="-0.4"/>j</p>
     <mathInput name="n" prefill="2"/><p>g<sequence length="$n"/>h</p>
-expect: { shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f ij [2] g1, 2h" }
+expect: { shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f ij [2] g1, 2h", diagnostics: [{ level: info, marks: length="$n" }] }
 steps:
     - do: typeMath
       name: n
@@ -171,20 +182,18 @@ steps:
       value: "-1"
       expect:
           shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f ij [-1] gh"
-          diagnostics:
-              - { level: info, marks: length="$n" }
 expectedFailures:
     js:
         ref: "#3798"
         reason: "the info for a negative length from a value marks the whole tag"
         fails:
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
             - 'after step 2 (typeMath): unexpected info doenet-i0012 at "<sequence length=\"$n\"/>"'
+            - 'no info at "length=\"$n\""'
     cells:
-        ref: "#3798, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a negative length from a value gives no info"
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ### sequence.letters: `type="letters"` counts letters
@@ -203,8 +212,8 @@ values never pass `to` and may stop short of it (`from="a" to="d" length="3"` is
 `from="q" to="c" length="5"` is `q, n, k, h, e`). Where that rounding makes a step of 0 from one that
 isn't (`from="a" to="b" length="4"`: no whole step spaces 4 letters from `a` to `b`), the `length`
 can't be honored: it is an error at `length`, and the sequence is made as if it weren't written
-(DIAGNOSTICS-2.8); read from a value that can change, the sequence shows nothing, with an info at
-`length` (DIAGNOSTICS-2.2). A step of exactly 0 is kept: `from="a" to="a" length="4"` is
+(DIAGNOSTICS-2.8); read from a value that can change, the sequence shows nothing while it is so,
+with an info at `length`, at load (DIAGNOSTICS-2.9). A step of exactly 0 is kept: `from="a" to="a" length="4"` is
 `a, a, a, a`.
 
 ```yaml case
@@ -280,40 +289,34 @@ expect:
     shows: "xa, b⟦⟧y a, a, a, a [2] za, bw"
     diagnostics:
         - { level: error, marks: length="4" }
+        - { level: info, marks: length="$n" }
 steps:
     - do: typeMath
       name: n
       value: "4"
       expect:
           shows: "xa, b⟦⟧y a, a, a, a [4] zw"
-          diagnostics:
-              - { level: error, marks: length="4" }
-              - { level: info, marks: length="$n" }
     - do: typeMath
       name: n
       value: "2"
       expect:
           shows: "xa, b⟦⟧y a, a, a, a [2] za, bw"
-          diagnostics:
-              - { level: error, marks: length="4" }
 expectedFailures:
     js:
         ref: "#3862"
         reason: "the step rounds to 0, giving a, a, a, a, with no diagnostic"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "length=\"4\""'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no error at "length=\"4\""'
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): no error at "length=\"4\""'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'no error at "length=\"4\""'
+            - 'no info at "length=\"$n\""'
     cells:
         ref: "#3862"
         reason: "a length from a value that no whole step can honor gives no info, and the sequence shows blanks instead of nothing"
         fails:
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "length=\"$n\""'
+            - 'after step 1 (typeMath): shows'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -497,7 +500,7 @@ doenetML: |
     <mathInput name="from" prefill="1"/>
     <p><sequence name="s" from="$from" to="5" fixed="false"/></p>
     <mathInput name="a" bindValueTo="$s[2]"/>
-expect: { shows: "[1] 1, 2, 3, 4, 5 [2]" }
+expect: { shows: "[1] 1, 2, 3, 4, 5 [2]", diagnostics: [{ level: info, marks: '$s[2]' }, { level: info, marks: 'from="$from"' }] }
 steps:
     - do: typeMath
       name: a
@@ -510,11 +513,17 @@ steps:
       value: "2"
       expect: { shows: "[2] 2, 3, 4, 5 [3]" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "$s[2]"'
+            - 'no info at "from=\"$from\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
 ```
 
 ```yaml case
@@ -526,7 +535,7 @@ doenetML: |
     <mathInput name="t" prefill="3"/>
     <p><sequence name="u" from="1" to="$t" fixed="false"/></p>
     <mathInput name="b" bindValueTo="$u[2]"/>
-expect: { shows: "[2] [1] 1, 2 [1] [] [3] 1, 2, 3 [2]" }
+expect: { shows: "[2] [1] 1, 2 [1] [] [3] 1, 2, 3 [2]", diagnostics: [{ level: info, marks: '$s[1]' }, { level: info, marks: '$s[3]' }, { level: info, marks: '$u[2]' }, { level: info, marks: 'from="$from"' }, { level: info, marks: 'length="$n"' }, { level: info, marks: 'to="$t"' }] }
 steps:
     - do: typeMath
       name: a
@@ -571,11 +580,23 @@ steps:
       value: "5"
       expect: { shows: "[3] [5] 5, 6, 7 [5] [7] [3] 1, 2, 3 [2]" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "$s[1]"'
+            - 'no info at "$s[3]"'
+            - 'no info at "$u[2]"'
+            - 'no info at "from=\"$from\""'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "to=\"$t\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "from=\"$from\""'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "to=\"$t\""'
 ```
 
 ```yaml case
@@ -584,7 +605,7 @@ doenetML: |
     <mathInput name="n" prefill="4"/><mathInput name="t" prefill="10"/>
     <p><sequence name="s" from="1" to="$t" length="$n" fixed="false"/></p>
     <mathInput name="a" bindValueTo="$s[2]"/>
-expect: { shows: "[4] [10] 1, 4, 7, 10 [4]" }
+expect: { shows: "[4] [10] 1, 4, 7, 10 [4]", diagnostics: [{ level: info, marks: '$s[2]' }, { level: info, marks: 'to="$t"' }, { level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: a
@@ -603,11 +624,19 @@ steps:
       value: "19"
       expect: { shows: "[10] [19] 1, 3, 5, 7, 9, 11, 13, 15, 17, 19 [3]" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - "unexpected info doenet-i0054"
+            - 'no info at "$s[2]"'
+            - 'no info at "to=\"$t\""'
+            - 'no info at "length=\"$n\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$t\""'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -617,7 +646,7 @@ doenetML: |
     <booleanInput name="fx"/><mathInput name="step" prefill="2"/>
     <p><sequence name="s" from="1" step="$step" to="7" fixed="$fx"/></p>
     <mathInput name="a" bindValueTo="$s[1]"/><mathInput name="b" bindValueTo="$s[2]"/>
-expect: { shows: "[false] [2] 1, 3, 5, 7 [1] [3]" }
+expect: { shows: "[false] [2] 1, 3, 5, 7 [1] [3]", diagnostics: [{ level: info, marks: '$s[1]' }, { level: info, marks: '$s[2]' }, { level: info, marks: 'step="$step"' }] }
 steps:
     - do: typeMath
       name: b
@@ -668,36 +697,18 @@ steps:
       value: "9"
       expect: { shows: "[false] [1] 9, 2, 3, 4, 5, 6, 7 [9] [2]" }
 expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info at an index into a sequence whose length an input sets is decided at compile and kept; the case expects none"
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$s[1]"'
-            - 'after the load: unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 4 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 6 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 7 (setBoolean): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 7 (setBoolean): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 8 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 10 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 11 (setBoolean): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 11 (setBoolean): unexpected info doenet-i0054 at "$s[2]"'
-            - 'after step 12 (typeMath): unexpected info doenet-i0054 at "$s[1]"'
-            - 'after step 12 (typeMath): unexpected info doenet-i0054 at "$s[2]"'
+            - 'no info at "$s[1]"'
+            - 'no info at "$s[2]"'
+            - 'no info at "step=\"$step\""'
+    cells:
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "step=\"$step\""'
 ```
 
 ## When a parameter is invalid
@@ -705,12 +716,13 @@ expectedFailures:
 ### sequence.invalid: an invalid parameter
 
 **Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a number or is below
-0 once rounded, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
-letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math` (one in another case is applied, with a warning: TYPES-2.5), is an error at
-the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
-that reads a value that can change, such as an input, and is invalid while it holds what it holds
-(blank, or not a number), makes the sequence show nothing, with an info at the attribute
-(DIAGNOSTICS-2.2); once it is valid, the sequence shows its values.
+0 once rounded, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that
+isn't letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't
+`number`, `letters` or `math` (one in another case is applied, with a warning: TYPES-2.5), is an
+error at the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A
+parameter that reads a value that can change, such as an input, makes the sequence show nothing
+while it is invalid (blank, or not a number), and the sequence shows its values once it is valid.
+Where a reader could make it invalid, there is an info at the attribute, at load (DIAGNOSTICS-2.9).
 
 A blank written as a parameter (`from=""`), or a reference to a `<number>` the DoenetML leaves empty,
 is ignored: the sequence is made as if it weren't written, with a warning at the attribute
@@ -765,7 +777,7 @@ expectedFailures:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: a parameter from an input shows nothing while it is invalid, with an info
+name: a parameter from an input shows nothing while it is invalid, with an info at load
 doenetML: <mathInput name="n"/><p>a<sequence from="2" to="$n"/>b</p>
 expect:
     shows: "[] ab"
@@ -781,24 +793,18 @@ steps:
       value: "x"
       expect:
           shows: "[x] ab"
-          diagnostics:
-              - { level: info, marks: to="$n" }
 expectedFailures:
     js:
         ref: "#3798"
         reason: "the info marks the whole tag, and stays once the parameter is valid"
         fails:
-            - 'after the load: no info at "to=\"$n\""'
-            - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
-            - 'after step 2 (typeMath): no info at "to=\"$n\""'
-            - 'after step 2 (typeMath): unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
+            - 'no info at "to=\"$n\""'
+            - 'unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$n\"/>"'
     cells:
         ref: "#3798"
-        reason: "no info"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after the load: no info at "to=\"$n\""'
-            - 'after step 2 (typeMath): no info at "to=\"$n\""'
+            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -807,7 +813,7 @@ doenetML: |
     <mathInput name="n" prefill="3"/>
     <p><sequence name="s" length="$n" fixed="false"/></p>
     <mathInput name="mi" bindValueTo="$s[3]"/>
-expect: { shows: "[3] 1, 2, 3 [3]" }
+expect: { shows: "[3] 1, 2, 3 [3]", diagnostics: [{ level: info, marks: length="$n" }, { level: info, marks: "$s[3]" }] }
 steps:
     - { do: typeMath, name: mi, value: "10", expect: { shows: "[3] 1, 2, 10 [10]" } }
     - do: typeMath
@@ -815,24 +821,20 @@ steps:
       value: x
       expect:
           shows: "[x] []"
-          diagnostics:
-              - { level: info, marks: length="$n" }
-              - { level: info, marks: "$s[3]" }
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] 1, 2, 3 [3]" } }
 expectedFailures:
     js:
         ref: "#3798, #3395"
         reason: "the info for the length marks the whole tag and stays once the length is valid, and an index the shrunk sequence no longer reaches has no info"
         fails:
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
-            - 'after step 2 (typeMath): no info at "$s[3]"'
+            - 'no info at "length=\"$n\""'
+            - 'no info at "$s[3]"'
             - 'unexpected info doenet-i0012 at "<sequence name=\"s\" length=\"$n\" fixed=\"false\"/>"'
     cells:
-        ref: "#3799, #3798, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a written value isn't taken, there is no info for the length, and the info at an index whose list may be shorter is decided at load and stays"
+        ref: "#3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 2 (typeMath): no info at "length=\"$n\""'
-            - 'unexpected info doenet-i0054 at "$s[3]"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

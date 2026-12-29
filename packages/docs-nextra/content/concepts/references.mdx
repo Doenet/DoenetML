@@ -310,27 +310,24 @@ in a given row and column of a matrix.
 ```
 
 Here `$P[2]` is `4`, `$m[1]` is `8`, `$A[2]` is the second row of `A` (as a
-vector), `$A[2][1]` is `3`, and `$l[3]` is `30`. What an index selects
-depends on the value, not the tag: a `<math>` holding a matrix is indexed by
-row, like a `<matrix>`. A value that is a single expression, such as
+vector), `$A[2][1]` is `3`, and `$l[3]` is `30`. What an index selects depends
+on the value, not the tag: a `<math>` holding a matrix is indexed by row, like a
+`<matrix>`. A value that is a single expression, such as
 `<number name="n">5</number>`, has no entries, so `$n[1]` references nothing,
 and since the DoenetML proves it never can, it is an error. An index after an
 entry indexes that entry the same way, as long as it has entries: `$t[1][2]` of
 `<math name="t">((1,2),(3,4))</math>` is `2`, and `$l[1][2]` of a list whose
-first entry is a tuple is that tuple's second entry. An index past them, such
-as `$P[1][1]` of a point, whose coordinates have no entries, or `$A[1][2][3]`,
-is the same error. When the value can change, as for
-`$m[2]` of a `<math>` whose value comes from an input, or that an input's
-`bindValueTo` names, it is an info rather than an error, since nothing in the
-DoenetML needs to change. It follows the
-value: it is there while the value is a single expression and goes away once it
-is a tuple. A `copy`, such as `<math copy="$m[2]"/>{:dn}`, doesn't follow its
-source, so it keeps the info it was made with, as it keeps what it shows. An
-index past the last entry also references nothing. Where the DoenetML fixes the
-number of entries, as for `$l[4]` of the list above, that is an error too;
-where the number can change, as for
-`<list><sequence length="$n"/></list>{:dn}` with `n` from an input, it is an
-info while the index is past the end.
+first entry is a tuple is that tuple's second entry. An index past them, such as
+`$P[1][1]` of a point, whose coordinates have no entries, or `$A[1][2][3]`, is
+the same error. When the value can change, as for `$m[2]` of a `<math>` whose
+value comes from an input, or that an input's `bindValueTo` names, it is an info
+rather than an error, since nothing in the DoenetML needs to change. The info is
+there when the document loads, whatever the value is then, and stays. An index
+past the last entry also references nothing. Where the DoenetML fixes the number
+of entries, as for `$l[4]` of the list above, that is an error too; where the
+number can change, as for `<list><sequence length="$n"/></list>{:dn}` with `n`
+from an input, it is an info: a reader who shortens the list leaves the index
+past its end.
 
 ### Marking where a name ends with `$(...)`
 
@@ -405,10 +402,12 @@ only between related types:
   number, so `<number extend="$line"/>{:dn}` is an error, which suggests the
   property meant, `<number>$line.slope</number>{:dn}`. So is
   `<text extend="$line"/>{:dn}`, which suggests
-  `<text>$line.equation</text>{:dn}`, and a `<number>{:dn}` holding `$line` is
-  a blank, with a warning, also when the line is shown by a composite it names,
-  as `$cc` of a `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`, or
-  by a `<conditionalContent>{:dn}` written in the `<number>{:dn}`.
+  `<text>$line.equation</text>{:dn}`. In the content of a `<text>{:dn}` or a
+  `<label>{:dn}`, `$line` shows the line's equation: `<text>$line</text>{:dn}`.
+  A `<number>{:dn}` holding `$line` is a blank, with a warning, also when the
+  line is shown by a composite it names, as `$cc` of a
+  `<conditionalContent>{:dn}` or `$r[1]` of a `<repeat>{:dn}`, or by a
+  `<conditionalContent>{:dn}` written in the `<number>{:dn}`.
 
 A `<group>` can be made from another `<group>`, an iteration (`$r[1]`), a
 pick, a `<conditionalContent>` or a `<select>` that picks one, and holds what
@@ -627,8 +626,9 @@ Other errors, each with the form to write instead:
 
 #### What still changes as the document runs
 
-Four things are decided as the document runs. Each leaves the tag missing for
-a while, shown as `＿`, with an info, and none changes its type:
+Four things are decided as the document runs. Each can leave the tag missing for
+a while, shown as `＿`, and none changes its type. An info is there from the load
+where that can happen, whether or not it has:
 
 * **A value that doesn't convert.** `<point extend="$m"/>{:dn}` while `m` is not
   a tuple, or `<number extend="$t"/>{:dn}` while the text `t` is not a number, is
@@ -640,12 +640,12 @@ a while, shown as `＿`, with an info, and none changes its type:
 * **An index that names nothing.** `<math extend="$r[$i]"/>{:dn}` past the
   iterations of `r` is missing, and is made from the iteration again, with the
   tag's own children, when the index names one. The bare reference `$r[$i]`
-  shows `＿` too, and while `i` is below 1 it gives an info, as `$l[$i]` of a
-  list does, which goes away once `i` names an entry. That is when `i` can
-  change, as an input can. A literal index below 1, such as `$l[0]`, never
-  names anything, and is an error in either form. An index from a number
-  nothing can change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`,
-  is a warning, as the DoenetML decides it (below).
+  shows `＿` too, and gives an info, as `$l[$i]` of a list does. That is when
+  `i` can change, as an input can: the info is there even while `i` names an
+  entry. A literal index below 1, such as `$l[0]`, never names anything, and is
+  an error in either form. An index from a number nothing can change, such as
+  `$l[$i]` with `<number name="i">0</number>{:dn}`, is a warning, as the
+  DoenetML decides it (below).
 * **A composite that holds nothing.** `<math extend="$cc"/>{:dn}` of a
   `<conditionalContent>` with no `<else>` is missing while no case is true,
   and so is one whose chosen case holds nothing, or holds another
@@ -657,9 +657,9 @@ a while, shown as `＿`, with an info, and none changes its type:
   `<list><sequence length="$n"/></list>{:dn}`, with a warning in
   place of the info.
 
-While the info lasts there is one, naming the value as it is now, and none for a
-tag in content that isn't there now, such as a case that isn't chosen. A `copy`
-does not follow its source, so it stays as it was made, and so does its info.
+There is one info at the tag, also for a tag in content that isn't there now, such as
+a case that isn't chosen. A `copy` does not follow its source, so it stays as it was
+made.
 
 The one component a composite holds is found through the references in it:
 `<point extend="$cc"/>{:dn}` of a `<conditionalContent>` whose case holds `$m`
@@ -919,10 +919,13 @@ reference is written is an error too.
 So is a property the component's tag doesn't have, such as `$count.total`,
 which says that a `<number>{:dn}` has no property `total`, suggesting the
 property in its case where it has one (`$count.Value` suggests
-`$count.value`). A property it has, but with no value now, such as `$P.z` of a
-point in two dimensions, shows `＿` with no diagnostic, in a `<p>{:dn}` or a
-`<text>{:dn}`. Written as a tag, such as `<number extend="$P.z"/>{:dn}`, it is
-missing while the property has no value, and holds the value once it has one.
+`$count.value`), and so is a coordinate the point can't have, such as `$P.z` of
+`<point name="P">(1,2)</point>{:dn}`. A property that has no value now but could
+have one, such as `$P.z` of `<point name="P" coords="$mi"/>{:dn}` while the reader
+has entered two coordinates in `mi`, shows `＿`, with an **info** that is there when
+the document loads and says what the reader could enter. Written as a tag, such as
+`<number extend="$P.z"/>{:dn}`, it is missing while the property has no value, and
+holds the value once it has one.
 
 Written as a tag, such as `<number extend="$total"/>{:dn}`, the same reference
 gives the same error, in place of the tag in a paragraph; in a tag that can't
@@ -947,15 +950,26 @@ Some problems DoenetML reports come from a value: `bins` of a
 `<circle>{:dn}` through a point whose coordinates aren't numbers, an index that
 names nothing. Such a problem is a **warning** when the DoenetML decides it: the
 value is written in the document, or comes from a reference to something that
-can't change, so `bins="$edges"` of `<list name="edges" type="number">0 5 2</list>{:dn}`
-gives the same warning as `bins="0 5 2"`. It is an **info** when the value can
-change as the document is used, and the info lasts only while the value causes
-it. An index that names nothing is such a warning when it comes from a value
-that can't change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`;
-one the DoenetML proves can never name anything, a literal index below 1 or
-past an end the DoenetML fixes, such as `$l[0]`, or an index into a value with
-no entries, is an error, as any reference that can never name anything is
-(above).
+can't change, so `bins="$edges"` of
+`<list name="edges" type="number">0 5 2</list>{:dn}` gives the same warning as
+`bins="0 5 2"`. It is an **info** when the value can change as the document is
+used. An index that names nothing is such a warning when it comes from a value
+that can't change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`; one
+the DoenetML proves can never name anything, a literal index below 1 or past an
+end the DoenetML fixes, such as `$l[0]`, or an index into a value with no
+entries, is an error, as any reference that can never name anything is (above).
+
+Every error, warning and info is there when the document first loads, and stays.
+Nothing a reader does adds one or takes one away, so opening a document shows
+everything DoenetML has to say about it. An info is there even when the value is
+fine at first: `$l[$i]` with `i` from a `<mathInput>{:dn}` has one, which says
+that a reader who enters a number past the end of the list, or something that
+isn't a whole number from 1, sees a blank. You don't need to change anything,
+but you can: an index from a
+[`<slider>{:dn}`](../reference/slider) that takes only the places of the entries
+can't go wrong, and has no info. A problem that would take an exact coincidence
+between things a reader drags, such as one point dropped exactly on another,
+has no info either.
 
 A value can change when it comes from an input, an `<answer>{:dn}`, a random
 choice, which case of a `<conditionalContent>{:dn}` is shown when its condition

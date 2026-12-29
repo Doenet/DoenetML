@@ -17,7 +17,7 @@ number result a blank (VALUES-2.3).
 **Statement.** A mean is the sum of its items' values divided by the number of items. Numbers give a
 number, shown with the default rounding of a number; items with no numerical value give an
 expression (`x y` is `(x + y)/2`), and a blank stays in it. No items is a blank: a warning at the mean when the DoenetML shows it has no items, and an
-info when a value leaves it none for now (DIAGNOSTICS-2.2).
+info, at load, when a value that can change could leave it none (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: numbers give a number
@@ -61,28 +61,28 @@ expect:
 
 ```yaml case
 principle: DIAGNOSTICS-2.2
-name: no items for now, from a value, is a blank, with an info
+name: items from a value that may be none are an info at load, and none is a blank
 doenetML: <mathInput name="n" prefill="2"/><p><mean><sequence length="$n"/></mean></p>
-expect: { shows: "[2] 1.5" }
+expect: { shows: "[2] 1.5", diagnostics: [{ level: info, marks: <mean><sequence length="$n"/></mean> }, { level: info, marks: 'length="$n"' }] }
 steps:
     - do: typeMath
       name: n
       value: "0"
       expect:
           shows: "[0] ＿"
-          diagnostics:
-              - { level: info, marks: <mean><sequence length="$n"/></mean> }
 expectedFailures:
     js:
         ref: "#4235"
         reason: "no info"
         fails:
-            - 'after step 1 (typeMath): no info at "<mean><sequence length=\"$n\"/></mean>"'
+            - 'no info at "<mean><sequence length=\"$n\"/></mean>"'
+            - 'no info at "length=\"$n\""'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided by a value at run time; diagnostics are the compile's, so there is none"
+        ref: "#4235, #3798"
+        reason: "no info at load where a reader could cause it"
         fails:
-            - 'after step 1 (typeMath): no info at "<mean><sequence length=\"$n\"/></mean>"'
+            - 'no info at "<mean><sequence length=\"$n\"/></mean>"'
+            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case

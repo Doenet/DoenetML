@@ -47,7 +47,7 @@ doenetML: |
     <math name="expr" functionSymbols="f g">f(x)+g(y,z)+h(q)</math>
     <mathInput name="nOperand" prefill="1"/><mathInput name="nArgument" prefill="1"/>
     <p name="p"><extractMath type="operand" operandNumber="$nOperand" name="operandN">$expr</extractMath>|<extractMath type="function">$operandN</extractMath>|<extractMath type="functionArgument" argumentNumber="$nArgument">$operandN</extractMath></p>
-expect: { showsOf: [{ name: p, shows: "f(x)|f|x" }] }
+expect: { showsOf: [{ name: p, shows: "f(x)|f|x" }], diagnostics: [{ level: info, marks: 'operandNumber="$nOperand"' }, { level: info, marks: 'argumentNumber="$nArgument"' }] }
 steps:
     - { do: typeMath, name: nArgument, value: "2", expect: { showsOf: [{ name: p, shows: "f(x)|f|＿" }] } }
     - { do: typeMath, name: nOperand, value: "2", expect: { showsOf: [{ name: p, shows: "g( y, z )|g|z" }] } }
@@ -55,6 +55,19 @@ steps:
     - { do: typeMath, name: nArgument, value: "1", expect: { showsOf: [{ name: p, shows: "g( y, z )|g|y" }] } }
     - { do: typeMath, name: nOperand, value: "3", expect: { showsOf: [{ name: p, shows: "h q|＿|＿" }] } }
     - { do: typeMath, name: nOperand, value: "4", expect: { showsOf: [{ name: p, shows: "＿|＿|＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "operandNumber=\"$nOperand\""'
+            - 'no info at "argumentNumber=\"$nArgument\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "operandNumber=\"$nOperand\""'
+            - 'no info at "argumentNumber=\"$nArgument\""'
 ```
 
 ```yaml case
