@@ -647,17 +647,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$r.c\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mf\" bindValueTo=\"$r.c\"/>"'
-    cells:
-        ref: "#4959"
-        reason: "with fixLocation, a coefficient typed reaches the parabola, with no warning"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
-            - "after step 1 (typeMath): o shows"
-            - "after step 1 (typeMath): mi shows"
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
-            - "after step 2 (typeMath): o shows"
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$q.c\"/>"'
 ```
 
 ## Constraining a point

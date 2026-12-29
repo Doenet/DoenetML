@@ -16,7 +16,9 @@ component! {
     /// nothing given, `y = x²`. A request on the coefficients or the
     /// vertex moves the points onto the parabola asked for.
     tags: ["parabola"],
-    flags: [copyable],
+    // Its coefficients, equation and vertex are its location, which
+    // `fixLocation` holds (INHERITANCE-2.1, #4959).
+    flags: [copyable, located],
     renders: InGraph,
     props {
         a: by_planner,
