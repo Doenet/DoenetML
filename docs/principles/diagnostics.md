@@ -2657,7 +2657,8 @@ the select; both cores report at the references into it instead, bare and throug
 it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
 again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
 that collect is a warning, and a reference to it shows nothing), #5138 (the cells core: an index
-after a select in error is a second error). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
+after a select in error is a second error), #5354 (the cells core: no warning at a function's
+`variables` that is a reference to a text that isn't a symbol). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
 blank does to it).
 
 **Cases.**

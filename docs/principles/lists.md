@@ -7131,7 +7131,8 @@ takes the input's place), #2851 (the JavaScript core: `$$f()` of a function of o
 blank, and a circle's center given as one argument is an info where the center comes from an input),
 #5353 (the cells core: too few arguments in a point's coordinate or a function's formula refuses the
 point or the function), #5354 (the cells core: no warning where the function's `variables` is a
-reference).
+reference), #5382 (both cores: a point whose `coords` is a list is a blank), #5383 (the cells core refuses
+a `numInputs` that a reader can change).
 
 **Cases.**
 

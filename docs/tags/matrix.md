@@ -106,9 +106,9 @@ expectedFailures:
 name: a math given by text around maths is one, and rows or a math written in a copy of a matrix given by a math replace it
 principle: COPIES-1.10
 doenetML: |
-    <setup><matrix name="M"><math>x</math></matrix></setup>
-    <p><matrix>1+<math>2</math>+<math>3</math></matrix>|<matrix copy="$M"><row>5 6</row></matrix>|<matrix copy="$M"><math>y</math></matrix></p>
-expect: { shows: "\\begin{bmatrix} 1 + 2 + 3 \\end{bmatrix}|\\begin{bmatrix} 5 & 6 \\end{bmatrix}|\\begin{bmatrix} y \\end{bmatrix}" }
+    <setup><matrix name="M"><math>x</math></matrix><math name="B">z</math><group name="g">$B</group></setup>
+    <p><matrix>1+<math>2</math>+<math>3</math></matrix>|<matrix copy="$M"><row>5 6</row></matrix>|<matrix copy="$M"><math>y</math></matrix>|<matrix copy="$M">$B</matrix>|<matrix copy="$M">$g</matrix></p>
+expect: { shows: "\\begin{bmatrix} 1 + 2 + 3 \\end{bmatrix}|\\begin{bmatrix} 5 & 6 \\end{bmatrix}|\\begin{bmatrix} y \\end{bmatrix}|\\begin{bmatrix} z \\end{bmatrix}|\\begin{bmatrix} z \\end{bmatrix}" }
 expectedFailures:
     cells:
         ref: "#5384, #5365"
@@ -248,8 +248,8 @@ expectedFailures:
         fails:
             - 'no info at "defaultEntry=\"$e\""'
     cells:
-        ref: "#5362"
-        reason: "defaultEntry can't be written with a reference"
+        ref: "#5362, #5180"
+        reason: "defaultEntry can't be written with a reference; no info at load where a reader could cause it"
         fails:
             - "after the load: p shows"
             - 'no info at "defaultEntry=\"$e\""'
@@ -351,7 +351,7 @@ expectedFailures:
 **Statement.** `$A.numRows` and `$A.numColumns` are its numbers of rows and of columns, and
 `$A.matrixSize` is a list of the two. `$A.value` and `$A.matrix` are the matrix; `$A.text` is its
 rows in brackets, `[[a, b], [c, d]]`, and `$A.latex` its LaTeX. `$A.rows` is a list of its rows and
-`$A.columns` one of its columns, each a vector, as decided on #3250: `$A.rows[2]` is the second row, as
+`$A.columns` one of its columns, each a vector (#3495): `$A.rows[2]` is the second row, as
 `$A[2]` is, `$A.columns[2]` the second column, and a second index gives an entry. With `displayBlanks="false"` a blank in
 an entry is shown as nothing, in its text too, as in a `<math>`.
 
@@ -381,7 +381,7 @@ expectedFailures:
             - 'after the load: unexpected error  at "$A.columns.numItems": Cannot read properties of undefined (reading ''defaultValue'')'
     cells:
         ref: "#3495"
-        reason: "an entry of one is a matrix, not a vector"
+        reason: "an entry of one is a matrix, not a vector, and numItems after either is refused"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -478,5 +478,11 @@ expectedFailures:
   #5367.
 - **A size of `0`, or one that isn't whole**: not stated. With `numRows="0"` and a column count the
   JavaScript core makes one row, with no diagnostic, and the cells core gives an error at the attribute.
+  With `numRows="1.5"` both cores make two rows, with no diagnostic.
+- **What a cleared `defaultEntry` gives**: not stated. On the JavaScript core the entries filled in are blanks,
+  not `0`.
 - **`<column>`s beside `<row>`s**: not stated. Both cores ignore the columns, with no diagnostic.
 - **`$A.vector`**: the vector of a matrix with one row or one column. Not stated.
+- **A reference in a matrix to a `<row>` written in a `<setup>`**: not stated. To one in the matrix's own
+  `<setup>`, the JavaScript core adds the row, and the cells core refuses the matrix. To one outside it, a
+  `<tabular>`'s row by where it is written, both cores leave the row out, the JavaScript core with a warning.
