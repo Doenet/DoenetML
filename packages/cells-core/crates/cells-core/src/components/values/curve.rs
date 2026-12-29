@@ -82,6 +82,16 @@ component! {
         globalInfimum: by_planner { expr_when: globalInfimum },
         globalMaximum: by_planner { expr_when: globalMaximum },
         globalSupremum: by_planner { expr_when: globalSupremum },
+        // Each global extremum's location and value, a number, a blank
+        // where there is none (function.global-extrema, #5269).
+        globalMinimumLocation: by_planner { infinite },
+        globalMinimumValue: by_planner { infinite },
+        globalInfimumLocation: by_planner { infinite },
+        globalInfimumValue: by_planner { infinite },
+        globalMaximumLocation: by_planner { infinite },
+        globalMaximumValue: by_planner { infinite },
+        globalSupremumLocation: by_planner { infinite },
+        globalSupremumValue: by_planner { infinite },
         // An interpolated function's (ADR 0061): the height an extremum
         // stands out by, and its pieces as one value, for a reader.
         yscale: by_planner { private },
@@ -920,6 +930,14 @@ pub(crate) struct Extrema {
     pub(crate) global_infimum: Wire,
     pub(crate) global_maximum: Wire,
     pub(crate) global_supremum: Wire,
+    pub(crate) global_minimum_location: Wire,
+    pub(crate) global_minimum_value: Wire,
+    pub(crate) global_infimum_location: Wire,
+    pub(crate) global_infimum_value: Wire,
+    pub(crate) global_maximum_location: Wire,
+    pub(crate) global_maximum_value: Wire,
+    pub(crate) global_supremum_location: Wire,
+    pub(crate) global_supremum_value: Wire,
 }
 
 /// The [`Extrema`] of the function `f`, whose pieces are `of`.
@@ -942,13 +960,53 @@ pub(crate) fn plan_extrema(
         let k = wiring.hidden_wire(Wire::constant(k));
         Wire::computed(OpSpec::Sym(SymKind::Entry), vec![of, k])
     };
+    // A global one's location or value, a number: entry `k` of the
+    // point, a blank where there is none.
+    let (gmin, ginf) = (entry(min, 2.0), entry(min, 3.0));
+    let (gmax, gsup) = (entry(max, 2.0), entry(max, 3.0));
+    let minima = entry(min, 1.0);
+    let maxima = entry(max, 1.0);
+    let mut part = |of: &Wire, k: f64| {
+        let of = wiring.hidden_wire(of.clone());
+        let k = wiring.hidden_wire(Wire::constant(k));
+        let at = wiring.hidden_wire(Wire::computed(OpSpec::Sym(SymKind::Entry), vec![of, k]));
+        Wire::computed(OpSpec::Sym(SymKind::EntryNumber), vec![at])
+    };
+    let parts = [
+        part(&gmin, 1.0),
+        part(&gmin, 2.0),
+        part(&ginf, 1.0),
+        part(&ginf, 2.0),
+        part(&gmax, 1.0),
+        part(&gmax, 2.0),
+        part(&gsup, 1.0),
+        part(&gsup, 2.0),
+    ];
+    let [
+        global_minimum_location,
+        global_minimum_value,
+        global_infimum_location,
+        global_infimum_value,
+        global_maximum_location,
+        global_maximum_value,
+        global_supremum_location,
+        global_supremum_value,
+    ] = parts;
     Extrema {
-        minima: entry(min, 1.0),
-        global_minimum: entry(min, 2.0),
-        global_infimum: entry(min, 3.0),
-        maxima: entry(max, 1.0),
-        global_maximum: entry(max, 2.0),
-        global_supremum: entry(max, 3.0),
+        global_minimum_location,
+        global_minimum_value,
+        global_infimum_location,
+        global_infimum_value,
+        global_maximum_location,
+        global_maximum_value,
+        global_supremum_location,
+        global_supremum_value,
+        minima,
+        global_minimum: gmin,
+        global_infimum: ginf,
+        maxima,
+        global_maximum: gmax,
+        global_supremum: gsup,
     }
 }
 
@@ -1301,6 +1359,14 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             globalInfimum: extrema.global_infimum,
             globalMaximum: extrema.global_maximum,
             globalSupremum: extrema.global_supremum,
+            globalMinimumLocation: extrema.global_minimum_location,
+            globalMinimumValue: extrema.global_minimum_value,
+            globalInfimumLocation: extrema.global_infimum_location,
+            globalInfimumValue: extrema.global_infimum_value,
+            globalMaximumLocation: extrema.global_maximum_location,
+            globalMaximumValue: extrema.global_maximum_value,
+            globalSupremumLocation: extrema.global_supremum_location,
+            globalSupremumValue: extrema.global_supremum_value,
             yscale,
             pieces: Wire::absent(),
             splineKnots: Wire::absent(),
@@ -1476,6 +1542,14 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         globalInfimum: extrema.global_infimum,
         globalMaximum: extrema.global_maximum,
         globalSupremum: extrema.global_supremum,
+        globalMinimumLocation: extrema.global_minimum_location,
+        globalMinimumValue: extrema.global_minimum_value,
+        globalInfimumLocation: extrema.global_infimum_location,
+        globalInfimumValue: extrema.global_infimum_value,
+        globalMaximumLocation: extrema.global_maximum_location,
+        globalMaximumValue: extrema.global_maximum_value,
+        globalSupremumLocation: extrema.global_supremum_location,
+        globalSupremumValue: extrema.global_supremum_value,
         yscale,
         pieces: Wire::absent(),
         splineKnots: knots,
@@ -1931,6 +2005,14 @@ fn plan_interpolated(
         globalInfimum: extrema.global_infimum,
         globalMaximum: extrema.global_maximum,
         globalSupremum: extrema.global_supremum,
+        globalMinimumLocation: extrema.global_minimum_location,
+        globalMinimumValue: extrema.global_minimum_value,
+        globalInfimumLocation: extrema.global_infimum_location,
+        globalInfimumValue: extrema.global_infimum_value,
+        globalMaximumLocation: extrema.global_maximum_location,
+        globalMaximumValue: extrema.global_maximum_value,
+        globalSupremumLocation: extrema.global_supremum_location,
+        globalSupremumValue: extrema.global_supremum_value,
         yscale,
         pieces: Wire::own(head),
         splineKnots: Wire::own(knots),

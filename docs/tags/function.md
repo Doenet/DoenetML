@@ -2530,14 +2530,6 @@ expectedFailures:
             - "after the load: pb shows"
             - "after the load: pd shows"
             - "after the load: pg shows"
-    cells:
-        ref: "#5269"
-        reason: "numbers from a search over a range"
-        fails:
-            - "after the load: pa shows"
-            - "after the load: pb shows"
-            - "after the load: pd shows"
-            - "after the load: pg shows"
 ```
 
 ```yaml case
@@ -2558,13 +2550,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after the load: q shows"
             - "after the load: r shows"
-    cells:
-        ref: "#5269"
-        reason: "large numbers near the pole"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -2577,28 +2562,6 @@ doenetML: |
 expect:
     showsOf: [{ name: p, shows: "4 -6|1 3|4 -6|1 3" }, { name: q, shows: "＿ ＿|2 4" }, { name: r, shows: "false ＿" }]
     references: [{ ref: $f.globalMinimumLocation, value: 4 }, { ref: $f.globalMinimumValue, value: -6 }]
-expectedFailures:
-    cells:
-        ref: "#5269"
-        reason: "each is an error"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - "after the load: $f.globalMinimumLocation is"
-            - "after the load: $f.globalMinimumValue is"
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalInfimumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalInfimumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalSupremumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalSupremumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.globalMaximumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.globalMaximumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.globalSupremumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$g.globalSupremumValue"'
 ```
 
 ```yaml case
@@ -2610,26 +2573,6 @@ expect: { showsOf: [{ name: p, shows: "0 0|＿ ＿" }] }
 steps:
     - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "＿ ＿|0 0" }] } }
     - { do: typeMath, name: a, value: "2", expect: { showsOf: [{ name: p, shows: "0 0|＿ ＿" }] } }
-expectedFailures:
-    cells:
-        ref: "#5269"
-        reason: "each is an error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMinimumValue"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
-            - 'after the load: unexpected error doenet-e0106 at "$f.globalMaximumValue"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumValue"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumValue"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumLocation"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMinimumValue"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumLocation"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$f.globalMaximumValue"'
 ```
 
 ```yaml case

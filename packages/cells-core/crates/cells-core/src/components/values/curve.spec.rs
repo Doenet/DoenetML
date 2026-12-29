@@ -164,7 +164,7 @@ spec! {
             "f.maxima" = "(0, 8)",
             "f.extrema" = "(-2, -8), (0, 8), (2, -8)",
             "f.globalMinimum" = "(-2, -8)",
-            "f.globalSupremum" = "(-100, 99920008)",
+            "f.globalSupremum" = "(-∞, ∞)",
             "nmin.value" = 2, "nmax.value" = 1, "next.value" = 3,
             "m2.expr" = "2", "mv.expr" = "8", "gl.expr" = "-2", "gm.expr" = "＿",
             "a.expr" = "(2, -8)", "d.expr" = "-8",

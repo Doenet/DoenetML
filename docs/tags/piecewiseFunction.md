@@ -492,11 +492,6 @@ expectedFailures:
         reason: "a number from a search over a range"
         fails:
             - "after the load: q shows"
-    cells:
-        ref: "#5269"
-        reason: "a number from a search over a range"
-        fails:
-            - "after the load: q shows"
 ```
 
 ## Children that are no piece

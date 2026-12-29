@@ -1089,6 +1089,18 @@ Three groups in the answers and inputs lane, done in this order:
 
 **Estimate:** M.
 
+## 26. Split: graph bounds and global extrema to C12; C11 keeps #5250
+
+Two groups were moved off this cluster to C12 (2026-12-29) while C11 works on
+the position infos. C11 keeps #5250.
+
+- #4079 (graph.md, 3 cells markers): reversed bounds are an info, equal ones
+  an error with a box in place of the graph. Fixed in d1172fac.
+- #5269 (function.md 4, piecewiseFunction.md 1): global extrema where the
+  domain has no end or a pole are infinite, not numbers from a sample, and
+  `globalMinimumLocation`/`Value` (and the other three) are numbers, a blank
+  where there is none. Fixed in the commit that adds this note.
+
 ## 27. A parabola or region given too much, or written outside a graph; displayDigits and displayDecimals neither a number (#5247, #3494)
 
 **Owner:** C5.
