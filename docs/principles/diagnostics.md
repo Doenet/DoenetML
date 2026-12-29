@@ -1519,15 +1519,9 @@ drawn either, with a warning that suggests an input in the math answered with `f
   with a warning (`graph.children`, `legend.children`). Everything in a graph is placed by
   coordinates, and a legend holds only labels, so neither has a place for other content (decided
   on #3250).
-- A paragraph or other content beside the problems of a `<problems>`, or of another section with
-  `asList`, isn't drawn, though it means something on its own, with a warning at it
-  (`section.as-list`): the section shows its sections as a list, with its `<introduction>` and its
-  `<conclusion>` (decided on #3250).
-- A shape with no text of its own (a `<polygon>`, a `<rectangle>`, a `<polyline>`, a
-  `<lineSegment>`, a region between curves) outside a `<graph>` isn't drawn: at the document's top
-  level it has no diagnostic, and in a `<p>` or other container that holds text it is a warning
-  (`w0107`). A `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on
-  #3250).
+- A paragraph beside the problems of a `<problems>` isn't drawn, though it means something on its own,
+  with a warning at it (`section.as-list`): a `<problems>` shows its problems as a list, with its
+  `<introduction>` and its `<conclusion>` (decided on #3250).
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
