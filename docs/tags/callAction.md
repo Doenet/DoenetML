@@ -334,20 +334,6 @@ steps:
     - { do: click, name: take1, expect: { showsOf: [{ name: s1, shows: "(-1,7) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
     - { do: drag, name: "P", to: [2, -9], expect: { showsOf: [{ name: s1, shows: "(2,-9) (5,3)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
     - { do: drag, name: "Q", to: [1, 8], expect: { showsOf: [{ name: s1, shows: "(2,-9) (1,8)" }, { name: t1, shows: "(-1,7), (5,3)" }] } }
-expectedFailures:
-    cells:
-        ref: "ADR 0128"
-        reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences), so the copy isn't shown"
-        fails:
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 1 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 2 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 3 (click): t1 shows'
-            - 'after step 3 (click): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 4 (drag): t1 shows'
-            - 'after step 4 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
-            - 'after step 5 (drag): t1 shows'
-            - 'after step 5 (drag): unexpected error cells-banned at "<repeatForSequence copyWithState=\"$r\"/>"'
 ```
 
 ```yaml case

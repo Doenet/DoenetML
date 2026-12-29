@@ -73,6 +73,7 @@ has iterations no alias reaches.
   iterations made a dependency cycle when its count changed.
 - A `copyWithState` of a repeat stays refused: its iterations would need
   to start from the source's state, which (1) links instead of seeding.
+  (Amended: see the addendum on a `copyWithState` of a repeat.)
 - Writes through a linked iteration reach the source by the alias, as an
   extend's always do.
 
@@ -130,3 +131,25 @@ points, reached through the extend's own name (`$rc[2].s[2].P`), and a
 drag of either moves both. A select or a conditional in an iteration is
 still not linked, and stays refused when it draws or holds what a reader
 changes (decision 3).
+
+## Addendum: a `copyWithState` of a repeat (2026-12-29)
+
+A `copyWithState` of a repeat written as its own tag
+(`<repeat copyWithState="$r"/>`) is no longer refused. It is rebuilt from
+the source's DoenetML as a `copy` is (COPIES-1.10), and each component of
+its iterations starts from the state and draws of its counterpart in the
+source's iteration of the same position, the seeding a `copyWithState` of
+a container holding a repeat already does (#4433, `link_rebuilt_iterations`
+with `seed`). It is its own from then on: what a reader does to the source
+afterwards doesn't reach it, nor the other way round (COPIES-1.2,
+COPIES-1.3), and a `copy` of it starts as written.
+
+A copy of a repeat (`copy` or `copyWithState`) makes iterations of its own,
+so the view no longer takes the `hide` of what one holds from its referent's
+component at the same place, as it does for a row a copy of a list makes
+(`hidden_by_hide`). A text an iteration writes `hide="false"` on is shown in
+the copy, though a reader hid the source's. A `copy` or `copyWithState` of a
+name past an extend of a conditional (`$cc2.r`) is no repeat written in the
+source (`doenet-e0071`), as one through the conditional itself is. An index
+into such a copy named in a conditional (`$cc.rc[1].t`) is still refused
+when its iterations hold more than one component (#5616).

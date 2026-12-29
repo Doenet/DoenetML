@@ -1095,12 +1095,16 @@ impl<'a> Outlining<'a> {
         // (COPIES-1.10), once every name is in the table
         // (`rebuild_repeat_copies`). An extend of one would share its
         // iterations, which no repeat does: refused rather than built empty
-        // (REFERENCES-1.9), as is a `copyWithState`. A type whose items
-        // follow its table alone (ADR 0091) has nothing in its body to
-        // rebuild: its copy aliases the table.
+        // (REFERENCES-1.9). A `copyWithState` is rebuilt too, each
+        // iteration starting from its counterpart's state (COPIES-1.3,
+        // #4433). A type whose items follow its table alone (ADR 0091) has
+        // nothing in its body to rebuild: its copy aliases the table.
         let rebuilt = repeat_copies::rebuilt_on_copy(component_type)
             && d.attr_peek(el, "extend").is_some()
-            && matches!(d.copy_kind(el), Some(CopyKind::Copy | CopyKind::Extend));
+            && matches!(
+                d.copy_kind(el),
+                Some(CopyKind::Copy | CopyKind::Extend | CopyKind::CopyWithState)
+            );
         if repeats
             && !rebuilt
             && !component_type.def().flags.derived_items

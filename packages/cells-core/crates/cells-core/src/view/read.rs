@@ -665,8 +665,13 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     {
         return v != 0.0;
     }
+    // A copy of a repeat makes iterations of its own, from what is
+    // written (ADR 0128): what it holds is not a row of its referent's.
     if !capped_row
         && no_own
+        && !doc
+            .parent(c)
+            .is_some_and(|p| doc.component_type(p).def().flags.rebuilt_on_copy)
         && let Some(source) = doc.copied_row(c)
     {
         return hidden_by_hide(r, source);
