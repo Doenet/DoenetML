@@ -3105,19 +3105,6 @@ expectedFailures:
             - 'unexpected warning doenet-i0053 at "vertices=\"(1,2) [5, 6] (7,8)\""'
             - 'unexpected warning doenet-i0053 at "center=\"[3, 4]\""'
             - 'unexpected warning doenet-i0053 at "endpoint=\"[3, 4]\""'
-    cells:
-        ref: "#3327, #4868, #5234"
-        reason: "in an attribute and in a list of points, an array is read as a point, with no diagnostic; in a list of vectors it is an info"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (reload): p shows"
-            - 'no error at "endpoints=\"[3, 4] (1,2)\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'no error at "vertices=\"(1,2) [5, 6] (7,8)\"" quoting ["[5, 6]","(5, 6)"]'
-            - 'no warning at "<list name=\"pl\" type=\"point\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
-            - 'no warning at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>" quoting ["[3, 4]","(3, 4)"]'
-            - 'no error at "center=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'no error at "endpoint=\"[3, 4]\"" quoting ["[3, 4]","(3, 4)"]'
-            - 'unexpected info doenet-i0053 at "<list name=\"vl\" type=\"vector\">[3, 4] (1,2)</list>"'
 ```
 
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
