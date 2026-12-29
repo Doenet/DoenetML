@@ -56,11 +56,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "n=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "n=\"$mi\""'
 ```
 
 ```yaml case
@@ -206,12 +201,6 @@ expectedFailures:
         fails:
             - 'no info at "x=\"$px\""'
             - 'no info at "y=\"$py\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "x=\"$px\""'
-            - 'no info at "y=\"$py\""'
 ```
 
 ```yaml case
@@ -237,11 +226,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "aspectRatio=\"$ar\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "aspectRatio=\"$ar\""'
 ```
@@ -465,11 +449,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "n=\"$a+1\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "n=\"$a+1\""'
 ```

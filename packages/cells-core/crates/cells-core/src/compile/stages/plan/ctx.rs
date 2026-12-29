@@ -8287,11 +8287,39 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let scope = rd.own_row(self.t, self.e).name_scope;
         let d = rd.dast;
+        // The `valueName` of a repeat around it, whose `for` reads one.
+        let iteration_value_read = |m: NodeId| {
+            let &[name] = d.macro_path(m) else {
+                return false;
+            };
+            let name = d.strings.get(name).trim();
+            let (mut t, mut e) = (self.t, self.e);
+            for _ in 0..16 {
+                let Some((at, ae, row)) = rd.enclosing_row(t, e) else {
+                    return false;
+                };
+                let n = row.written();
+                if n != NodeId::NONE
+                    && d.str(n) == "repeat"
+                    && d.attr_peek(n, "valueName").is_some_and(|a| {
+                        matches!(d.attr_children(a), &[k]
+                            if d.kind(k) == NodeKind::Text && d.str(k).trim() == name)
+                    })
+                {
+                    return d.attr_peek(n, "for").is_some_and(|a| {
+                        rd.reads_an_input(at, row.name_scope, d.attr_children(a))
+                    });
+                }
+                (t, e) = (at, ae);
+            }
+            false
+        };
         d.children(node)
             .iter()
             .copied()
             .filter(|&n| {
-                d.kind(n) == crate::dast::NodeKind::Macro && rd.reads_an_input(self.t, scope, &[n])
+                d.kind(n) == crate::dast::NodeKind::Macro
+                    && (rd.reads_an_input(self.t, scope, &[n]) || iteration_value_read(n))
             })
             .map(|n| (n, format!("${}", d.macro_written(n))))
             .collect()

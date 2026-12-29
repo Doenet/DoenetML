@@ -155,6 +155,67 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// An attribute of a `<module>`, as written or as a copy of one, that
+    /// gives the content of a number or a math its `<moduleAttributes>`
+    /// declares and reads what a reader enters: an info at it, at load, as
+    /// the value is a blank while that is none (ADR 0117, DIAGNOSTICS-2.9,
+    /// #5180).
+    pub(super) fn info_module_attr_from_input(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let (d, node) = (self.rd.dast, row.node);
+        if node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || d.str(node) != "module"
+            || self.rd.is_extend_elem(t, e)
+        {
+            return;
+        }
+        let scope = row.name_scope;
+        let attrs: Vec<AttrId> = d.attrs(node).collect();
+        for a in attrs {
+            let name = d.attr_name(a).to_string();
+            let Some(declared) = self.rd.module_declared(&self.ar, t, e, &name) else {
+                continue;
+            };
+            let ty = self.rd.own_row(t, declared).component_type;
+            // An answer's response is what was submitted, compared as a
+            // blank until then (VALUES-1.3): no info.
+            let names_answer = d.attr_children(a).iter().any(|&m| {
+                d.kind(m) == NodeKind::Macro
+                    && d.macro_path(m).first().is_some_and(|&id| {
+                        let name = d.strings.get(id).trim();
+                        NodeId::below(d.len()).any(|x| {
+                            d.kind(x) == NodeKind::Element
+                                && d.str(x) == "answer"
+                                && d.attr_peek(x, "name").is_some_and(|n| {
+                                    matches!(d.attr_children(n), &[k]
+                                        if d.kind(k) == NodeKind::Text && d.str(k).trim() == name)
+                                })
+                        })
+                    })
+            });
+            if names_answer
+                || !matches!(ty.tag(), "number" | "integer" | "math")
+                || !self.rd.reads_an_input(t, scope, d.attr_children(a))
+            {
+                continue;
+            }
+            let mut diag = crate::diagnostics::Diagnostic::info(
+                "cells-setting-default",
+                Some(node),
+                format!(
+                    "`{name}` is read from what a reader enters: while that is no value it takes, the result is a blank"
+                ),
+            );
+            diag.args = crate::diagnostics::texts(crate::diagnostics::meanwhile_args(
+                &name,
+                crate::diagnostics::Meanwhile::Blank,
+            ));
+            diag.attribute = Some(name);
+            self.ar.report(diag);
+        }
+    }
+
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;

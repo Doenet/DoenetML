@@ -557,6 +557,8 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-parabola-above": "parabola-through-points-above-one-another",
     "cells-parabola-may-be-above":
         "parabola-through-points-may-stand-above-one-another",
+    "cells-pattern-parameter-may-be-lacking":
+        "pattern-parameter-may-be-lacking",
     "cells-parabola-too-many-points": "parabola-given-too-many-points",
     "cells-path-too-deep": "reference-goes-too-far",
     "cells-position-from-input": "position-from-input",

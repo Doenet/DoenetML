@@ -16,6 +16,7 @@ spec! {
                   <matchesPattern name="rv" pattern="$pattern" requireVariableMatches>$expr</matchesPattern>
                   <matchesPattern name="ex" pattern="$pattern" excludeMatches="x" requireVariableMatches>$expr</matchesPattern>
                   <math name="ii1">$ii.patternMatches[1]</math>"#;
+        diagnostics["doenet-i0054"]
         expect {
             "d.value" = 0, "np.value" = 0, "ii.value" = 1, "rn.value" = 0, "rv.value" = 0, "ex.value" = 0,
             "ii.patternMatches" = "1, 0", "ii.numMatches" = 2, "d.numMatches" = 0, "ii1.value" = 1

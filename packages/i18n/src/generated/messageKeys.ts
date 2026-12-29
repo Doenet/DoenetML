@@ -952,6 +952,7 @@ export type MessageKey =
     | "constraint-may-have-no-object"
     | "parameter-empty-while-unusable"
     | "attribute-default-while-unusable"
+    | "pattern-parameter-may-be-lacking"
     | "choice-input-preselect-names-none"
     | "math-operand-missing"
     | "number-holds-blank"
@@ -2017,6 +2018,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "constraint-may-have-no-object",
     "parameter-empty-while-unusable",
     "attribute-default-while-unusable",
+    "pattern-parameter-may-be-lacking",
     "choice-input-preselect-names-none",
     "math-operand-missing",
     "number-holds-blank",

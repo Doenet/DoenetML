@@ -650,6 +650,21 @@ fn preselect_warnings(
             &[],
         );
     }
+    // One a reader's value gives may name no choice: an info at it, at
+    // load, read as not written meanwhile (DIAGNOSTICS-2.9, #5180).
+    let reader_decides = attrs.preselectChoice.as_ref().is_some_and(|s| {
+        ctx.input_may_leave_invalid(s, |v| v.fract() == 0.0 && v >= 1.0 && v <= n)
+            .is_some()
+    });
+    if reader_decides {
+        use crate::diagnostics::Meanwhile;
+        ctx.info_at_attribute(
+            Some("preselectChoice"),
+            "cells-setting-default",
+            "`preselectChoice` is read from what a reader enters: while that names no choice, it is read as not written",
+            &crate::diagnostics::meanwhile_args("preselectChoice", Meanwhile::Unwritten),
+        );
+    }
 }
 
 /// The most choices a `selectMultiple` input bound to a text has: one

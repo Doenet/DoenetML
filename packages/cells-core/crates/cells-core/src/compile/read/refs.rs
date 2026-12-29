@@ -2670,6 +2670,22 @@ impl<'a> SourceReader<'a> {
                             written()
                         )
                     }
+                    // What a pattern's placeholders matched, where the
+                    // math matched, the pattern or the parameters are what
+                    // a reader enters: it may match fewer (#5180).
+                    (None, [Step::Elem(x)], false)
+                        if self.dast.macro_has_index(m)
+                            && plan
+                                .prop
+                                .as_ref()
+                                .is_some_and(|p| p.name() == "patternMatches")
+                            && self.matches_from_input(rt, *x) =>
+                    {
+                        format!(
+                            "'${}' names nothing while there are fewer matches, and what is matched is what a reader enters: it shows a blank then",
+                            written()
+                        )
+                    }
                     // A matrix input has a first row and column always.
                     (None, [Step::Elem(x)], false)
                         if self.dast.macro_has_index(m)
@@ -2700,6 +2716,25 @@ impl<'a> SourceReader<'a> {
             })
             .unwrap_or(m);
         ar.warn(at, "doenet-i0054", &message);
+    }
+
+    /// Whether `<matchesPattern>` `x` of template `t` matches what a
+    /// reader enters: its math, its pattern or its parameters read an
+    /// input.
+    fn matches_from_input(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = self.elem(t, x);
+        let (d, node) = (self.dast, el.node);
+        if node == NodeId::NONE || el.extend.is_some() || d.str(node) != "matchesPattern" {
+            return false;
+        }
+        let scope = self.outlined(t).elems[x.index()].name_scope;
+        let attr = |name| {
+            d.attr_peek(node, name)
+                .map_or(&[][..], |a| d.attr_children(a))
+        };
+        [d.children(node), attr("pattern"), attr("parameters")]
+            .iter()
+            .any(|nodes| self.reads_an_input(t, scope, nodes))
     }
 
     /// How many entries list `x` of template `t` has whatever a reader

@@ -194,3 +194,52 @@ fn a_repeat_over_an_empty_list_gives_no_choices_of_its_type() {
     assert_eq!(common::text(&doc, "p2"), "＿");
     assert_eq!(common::text(&doc, "q"), "0 0");
 }
+
+/// The codes of a document's diagnostics, but accessibility's.
+fn codes_of(src: &str) -> Vec<&'static str> {
+    let doc = load(src).unwrap();
+    doc.diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect()
+}
+
+/// What a reader enters may leave a preselectChoice naming no choice, a
+/// pattern lacking a parameter, a match missing, a chart's value no number
+/// or its barWidth no fraction: an info at load each (#5180).
+#[test]
+fn values_a_reader_decides_in_choice_inputs_patterns_and_charts_are_infos() {
+    assert_eq!(
+        codes_of(
+            r#"<mathInput name="n" prefill="7"/><choiceInput preselectChoice="$n"><choice>cat</choice><choice>dog</choice></choiceInput>"#
+        ),
+        ["cells-setting-default"]
+    );
+    assert_eq!(
+        codes_of(
+            r#"<mathInput name="pat" prefill="ax+a"/><matchesPattern name="m" pattern="$pat" parameters="a">3x+3</matchesPattern> $m.patternMatches[1]"#
+        ),
+        ["cells-pattern-parameter-may-be-lacking", "doenet-i0054"]
+    );
+    assert_eq!(
+        codes_of(
+            r#"<mathInput name="a"/><repeat for="$a 1" valueName="v"><chart type="bar" barWidth="$a"><shortDescription>S</shortDescription>4 $v</chart></repeat>"#
+        ),
+        ["cells-chart-value-from-input", "cells-setting-default"]
+    );
+    assert!(codes_of(r#"<number name="n">2</number><choiceInput preselectChoice="$n"><choice>cat</choice><choice>dog</choice></choiceInput><chart type="bar"><shortDescription>S</shortDescription>4 $n</chart>"#).is_empty());
+}
+
+/// A copy of a module given a number from an input: an info at that
+/// attribute, at load (#5180).
+#[test]
+fn a_module_attribute_from_an_input_is_an_info() {
+    assert_eq!(
+        codes_of(
+            r#"<setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module></setup><mathInput name="a" prefill="2"/><module copy="$m" n="$a+1"/>"#
+        ),
+        ["cells-setting-default"]
+    );
+    assert!(codes_of(r#"<setup><module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>[$n]</p></module></setup><number name="a">2</number><module copy="$m" n="$a+1"/>"#).is_empty());
+}

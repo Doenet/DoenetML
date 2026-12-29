@@ -145,6 +145,24 @@ impl<'a> Rows<'a> {
         self.whole.module_attr_scope(ar, t, e)
     }
 
+    /// The component of module `module`'s `<moduleAttributes>` that
+    /// declares attribute `name` ([`Reader::module_declared`]).
+    pub(super) fn module_declared(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        module: ElemId,
+        name: &str,
+    ) -> Option<ElemId> {
+        self.whole.module_declared(ar, t, module, name)
+    }
+
+    /// Whether `e` is an `extend` ([`Reader::is_extend_elem`]): an extend
+    /// of a module is given no attribute.
+    pub(super) fn is_extend_elem(&self, t: TemplateId, e: ElemId) -> bool {
+        self.whole.is_extend_elem(t, e)
+    }
+
     /// Whether element `e` is a module's attribute, or a clone of one
     /// (ADR 0117): content a copy of the module may give anew.
     pub(super) fn declares_module_attr(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {

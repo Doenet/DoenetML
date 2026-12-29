@@ -109,11 +109,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "parameters=\"a\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "parameters=\"a\""'
 ```
 
 ### matchesPattern.matches: `patternMatches` is what each placeholder matched, in order, and `numMatches` how many
@@ -144,11 +139,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$m.patternMatches[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$m.patternMatches[2]"'
 ```
@@ -381,14 +371,6 @@ expectedFailures:
             - 'no info at "parameters=\"b\""'
             - 'no info at "$m.patternMatches[1]"'
             - 'no info at "$n.patternMatches[1]"'
-    cells:
-        ref: "#4904, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "parameters=\"$par\""'
-            - 'no info at "parameters=\"b\""'
-            - 'no info at "$m.patternMatches[1]"'
-            - 'no info at "$n.patternMatches[1]"'
 ```
 
 ```yaml case
@@ -424,11 +406,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 1 (typeMath): no info at "parameters=\"$p\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "parameters=\"$p\""'
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`

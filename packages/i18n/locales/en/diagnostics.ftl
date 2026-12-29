@@ -4223,6 +4223,15 @@ attribute-default-while-unusable =
        *[other] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the style's own is used.
     }
 
+# The parameters of a <matchesPattern>, or its pattern ($from), are read
+# from an input, which can hold anything: an entry that is no variable is
+# no parameter, and a parameter the pattern lacks matches a blank.
+pattern-parameter-may-be-lacking =
+    { $from ->
+        [parameters] `parameters` is read from what a reader enters. While an entry is no variable, it is no parameter, and a parameter the pattern lacks matches a blank.
+       *[pattern] The pattern is read from what a reader enters. While it lacks a parameter, that parameter matches a blank.
+    }
+
 choice-input-preselect-names-none =
     `preselectChoice` names no choice, so it is read as not written and nothing starts chosen.
 

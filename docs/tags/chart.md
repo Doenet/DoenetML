@@ -160,11 +160,6 @@ expectedFailures:
         fails:
             - 'no info at "$v"'
             - 'after the load: unexpected info doenet-w0144 at "<chart type=\"bar\"><shortDescription>S</shortDescription>4 $v</chart>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$v"'
 ```
 
 ```yaml case
