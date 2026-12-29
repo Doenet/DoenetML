@@ -216,7 +216,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut values = Vec::with_capacity(attrs.children.len());
     let mut series = Vec::new();
     let mut hidden_groups = Vec::new();
+    // Axis labels a reference puts among its values: no values, and on a
+    // pie a warning at the reference (#5325).
+    let mut axis_refs = Vec::new();
     for piece in attrs.children {
+        // What says what it is, a reference puts in: no value (#5325).
+        if let ListPiece::Reference(p) = piece
+            && let Ok(Some(ty)) = ctx.reference_type(p)
+            && CHART_TEXTS.contains(&ty)
+        {
+            if ty == ComponentType::AxisLabel {
+                axis_refs.push(p);
+            }
+            continue;
+        }
         if let ListPiece::Element(p) = piece {
             let ty = ctx.reference_type(p)?;
             let hidden = || match ctx.child_hidden_as_written(p) {
@@ -397,6 +410,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let show_legend = show_legend(ctx, &mut wiring, &label_holders, has_type)?;
     prefigure_warnings(ctx, written.as_deref());
+    if written.as_deref() == Some("pie") {
+        for p in axis_refs {
+            if let Some((node, _)) = ctx.piece_written(p) {
+                ctx.warn_at_attribute_of(
+                    node,
+                    None,
+                    "doenet-w0153",
+                    "A pie chart has no axes, so an `<xLabel>` or `<yLabel>` was not drawn. Put the text in a `<title>` instead, or in prose beside the chart.",
+                    &[],
+                );
+            }
+        }
+    }
     // Positive, and a height at the widest it is drawn (850 pixels) that
     // is finite, as the current core checks it.
     let aspect_ratio = checked(

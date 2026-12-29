@@ -164,13 +164,6 @@ doenetML: |
     <chart name="c" type="bar"><shortDescription>S</shortDescription>$yl 1 1</chart><p name="p">$c.values</p>
     <chart name="d" type="bar"><shortDescription>T</shortDescription>$tt 1 1</chart><p name="q">$d.values</p>
 expect: { showsOf: [{ name: p, shows: "1, 1" }, { name: q, shows: "1, 1" }] }
-expectedFailures:
-    cells:
-        ref: "#5325"
-        reason: "the label and the title are counted as values"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: q shows'
 ```
 
 ## Series
@@ -602,11 +595,6 @@ expectedFailures:
             - 'after the load: no warning at "$yl"'
             - 'after the load: unexpected warning doenet-w0144 at "<chart type=\"bar\"><shortDescription>T</shortDescription>$tt <math>4</math> <math>x</math></chart>"'
             - 'after the load: unexpected warning doenet-w0153 at "<chart type=\"pie\" categories=\"A B\"><shortDescription>U</shortDescription>$yl 1 1</chart>"'
-    cells:
-        ref: "#5325"
-        reason: "no warning, the label in the pie being counted as a value"
-        fails:
-            - 'after the load: no warning at "$yl"'
 ```
 
 ### chart.title: `title` is the text of the chart's `<title>`, empty with none; a hidden title is no title
