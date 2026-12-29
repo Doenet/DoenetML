@@ -193,11 +193,10 @@ and the fields of an extended or copied answer with content of its own name noth
 JavaScript core: before the first submission, the record of one response shows nothing, and a
 boolean response `false`), #4383 (the JavaScript core: an input named also by
 `referencesAreResponses`, or read twice by the awards, counts twice), #4482 (the JavaScript core: an
-input's name is no error when the response is its entry), #2991 (the cells core: no `numResponses`),
-#3886 (the JavaScript core: an error in the reference of an `extend` is marked at the tag), #5234
-(both cores: a warning, or nothing, where the diagnostic is an error at the attribute). Open: #3192.
-`numResponses`, a boolean response before a submission, and an input as one response: decided on
-#3250.
+input's name is no error when the response is its entry), #3886 (the JavaScript core: an error in
+the reference of an `extend` is marked at the tag), #5234 (both cores: a warning, or nothing, where
+the diagnostic is an error at the attribute). Open: #3192. `numResponses`, a boolean response before
+a submission, and an input as one response: decided on #3250.
 
 **Cases.**
 
@@ -2470,10 +2469,10 @@ earns nothing.
 
 **Related.** ANSWERS-1.3, ANSWERS-1.8, VALUES-1.3.
 
-**Status.** Known violations: #2830 (membership and containment still read a lone value as a set
-of one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`,
-`numSignErrorsMatched` makes `x = x` false), #3757 (under `matchByExactPositions` a set is
-compared in order, on both cores).
+**Status.** Known violations: #2830 (membership and containment still read a lone value as a set of
+one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`, `numSignErrorsMatched`
+makes `x = x` false), #3757 (the JavaScript core: under `matchByExactPositions` a set is compared in
+order).
 
 **Cases.**
 
@@ -4308,7 +4307,7 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Status.** Known violations: #4383 (the JavaScript core: a component the awards read twice, or
 `<considerAsResponses>` names twice, is two responses), #4454 (and in a repeat's first iteration it
-counts one response, not two), #4338 (the cells core doesn't record a reference to a whole
+counts one response, not two), #5411 (the cells core doesn't record a reference to a whole
 `<group>` as a response).
 
 **Cases.**

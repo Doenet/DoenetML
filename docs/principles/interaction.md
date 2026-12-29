@@ -112,14 +112,13 @@ ACTIONS-1.2, REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3, COPIES-1.7.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
-#3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
-it, written to a `<boolean>`); #3633 (the JavaScript core keeps a check in a
-boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math);
-#3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
-following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
-input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no
-warning for an input bound to the radius of a circle that can never have one); #5337 (both cores: an entry in a text input bound to
-a math's `format` stays, with no warning at the input).
+#3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around it,
+written to a `<boolean>`); #3633 (the JavaScript core keeps a check in a boolean input bound to a
+type mix); #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end
+the following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into
+an input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no warning for an
+input bound to the radius of a circle that can never have one); #5337 (both cores: an entry in a
+text input bound to a math's `format` stays, with no warning at the input).
 
 **Cases.**
 
@@ -865,13 +864,10 @@ check an answer or set off an action. An author who wants to follow each keystro
 
 **Related.** INTERACTION-1.1, SAVING-2.4, REFERENCES-1.3.
 
-**Status.** Known violations: #3612 (the cells core gives `valueChanged` and
-`immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
-#3631 (the JavaScript core marks an input a change is written back to through a
-binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
-value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
-core: an edit comes back when its value returns to what the edit was typed over, and is entered
-while its case is withheld or at a reload).
+**Status.** Known violations: #3631 (the JavaScript core marks an input a change is written back to
+through a binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean
+input set to the value it has); #3697 (the JavaScript core marks a choice input given the choice it
+has).
 
 **Cases.**
 
@@ -1299,7 +1295,7 @@ expectedFailures:
             - "after step 3 (choose): shows"
     cells:
         ref: "#2995"
-        reason: "parked, feature work: a choice input bound to a list (values) is refused loudly (choice_input.rs `bound`, cells-unsupported), an error in its place; binding it needs a list write-back; valueChanged is 1 or 0 (#3696)"
+        reason: "parked, feature work: a choice input bound to a list (values) is refused loudly (choice_input.rs `bound`, cells-unsupported), an error in its place; binding it needs a list write-back"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
@@ -1996,9 +1992,12 @@ point turned 3D by a reader would leave its graph.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.7, ACTIONS-1.4, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #4120 (on both cores, an `<updateValue>` that would change a
-dimension both written is a warning when clicked, not an error at load), #5322 (the cells core: a
-list of vectors written with `<vector>` tags drops their third components).
+**Status.** Known violations: #4120 (an `<updateValue>` that would change a dimension both written
+is refused when clicked, not an error at load: on the JavaScript core, and on the cells core where
+the target isn't a point or a vector written with its coordinates, as an `xs`, a circle's or a
+rectangle's `center`, a point given by `x` and `y`, or a point of a line, a segment, a ray, a
+polygon or a polyline), #5322 (the cells core: a symbol such as `π` in a vector is a number in its
+head).
 
 **Cases.**
 
@@ -2878,8 +2877,8 @@ expectedFailures:
             - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
             - 'no info at "coords=\"$mi\""'
     cells:
-        ref: "#4120, #5179"
-        reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
+        ref: "#5179, #5180"
+        reason: "no info at load where an input decides the dimension"
         fails:
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
@@ -5247,12 +5246,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#5322"
-        reason: "the symbol is a number in the head, and a warning that the list drops the third component"
+        reason: "the symbol is a number in the head"
         fails:
             - "after the load: p shows"
-            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\">(1,2,pi)</vector> <vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
+            - "after step 3 (drag): q shows"
+            - "after step 4 (drag): q shows"
 ```
 
 ```yaml case
@@ -5272,11 +5272,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#5322, #5326"
-        reason: "a symbol is a number in the head, with a warning that the list drops the third component, and the end not dragged follows the other"
+        reason: "a symbol is a number in the head, and the end not dragged follows the other"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"v\" head=\"(1,2,pi)\" displacement=\"(1,1,a)\"/> <vector name=\"t\" tail=\"(0,0,a)\" displacement=\"(1,2,pi)\"/></list>"'
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 3 (drag): q shows"
@@ -5293,14 +5292,6 @@ steps:
     - { do: drag, name: V, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (4, 5, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] } }
     - { do: drag, name: W, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (7, 8, 6)" }] } }
     - { do: drag, name: V, part: whole, to: [[2, 2], [2, 3]], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (2, 2, 0) (2, 3, 3) | (0, 0, 0) (7, 8, 6)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4856"
-        reason: "a drag of a vector extending an entry written as text does nothing"
-        fails:
-            - "after step 1 (drag): p shows"
-            - "after step 2 (drag): p shows"
-            - "after step 3 (drag): p shows"
 ```
 
 ```yaml case
@@ -7257,15 +7248,15 @@ expectedFailures:
 
 **Rule.** When one drag or one entry writes the same value through two paths (a point `($a,$a)`, a
 square whose width and height are one value), the first write wins: for a point, its first
-coordinate's. The value takes it, during a drag and on release alike, and every place that reads it
-follows.
+coordinate's; for a square, its width's, however its size is written (rectangle.drag). The value
+takes it, during a drag and on release alike, and every place that reads it follows.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<number name="a">1</number><graph><point name="P">($a,$a)</point></graph>` | drag `P` to (3, 5): `3 [graph]` |
 | `<number name="a">1</number><math name="m">($a,$a)</math><mathInput name="mi">$m</mathInput>` | type `(3,5)` in `mi`: `3 (3,3) [(3,3)]` |
-| `<graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>` | drag the corner at (3, 3) to (5, 4): a square from (0, 0), of side 5 or 4 (rectangle.drag) |
+| `<graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>` | drag the corner at (3, 3) to (5, 4): a square from (0, 0), of side 5 (rectangle.drag) |
 
 **Exceptions.** A whole object whose points' writes disagree: INTERACTION-1.4.
 
@@ -7793,6 +7784,10 @@ it was.
 - **A drag never leaves a value that isn't a number**, whoever calls it: a move that would is
   refused. So a point with a coordinate that isn't a number, `(a, 2)`, stays where it is, its other
   coordinate too.
+- **A third coordinate doesn't hold a drag.** A graph ignores it, so a point whose third
+  coordinate is a symbol can be dragged, and so can a vector with such an end, by an end or whole.
+  Each keeps the symbol (INTERACTION-1.6): `(1, 2, a)` dragged to (3, 4) is `(3, 4, a)`. A symbol in
+  the first or the second coordinate still keeps it where it was.
 
 **Examples.**
 | Written | Result |
@@ -7803,6 +7798,7 @@ it was.
 | `<number name="x">1</number><graph><polygon name="pg" rigid vertices="($x,0) (2$x,0) (0,1)"/></graph>` | drag `pg` to (2, 0) (3, 0) (1, 1): `1 [graph]` |
 | `<graph><point name="A" fixed>(x,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph><p>$B</p>` | drag `s` to (1, 0) (2, 1): `[graph] (1,1)` |
 | `<graph><point name="P">(a,2)</point></graph><p>$P</p>` | drag `P` to (2, 3): `[graph] (a,2)` |
+| `<graph><vector name="v" tail="(0,0,a)" head="(1,2,pi)"/></graph><p>$v.tail $v.head</p>` | drag `v` whole to (2, 2) and (3, 4): `[graph] (2,2,a) (3,4,π)` |
 | `<number name="f" fixed>1</number><number name="g">2</number><graph><lineSegment name="s" endpoints="($f,$g) (3,$g)"/></graph>` | drag `s` to (4, 5) (6, 5): `1 5 [graph]`, the segment from (1, 5) to (3, 5) |
 
 **Exceptions.** What blocks a drag: INTERACTION-1.5.
@@ -7814,10 +7810,11 @@ directly.
 
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
-**Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
-drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886 (the
-cells core refuses a drag of a shape with a coordinate that can't move), #5330 (the cells core: a
-vector of three components with a symbol in an end moves when it is dragged whole).
+**Status.** Known violations: #2832 (writes that disagree within one point), #4775 (the JavaScript
+core: a drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886
+(the cells core refuses a drag of a shape with a coordinate that can't move), #5407 (the JavaScript
+core: a vector whose third coordinate is a symbol stays where it was when it is dragged whole),
+#5415 (the cells core: so does one that extends an entry of a list).
 
 **Cases.**
 
@@ -9576,25 +9573,41 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a whole vector with a symbol for a component of an end doesn't move, in two components or three, alone or written in a list
+name: a whole vector with a symbol for a third coordinate of an end moves, alone or written in a list, and one with a symbol for a second doesn't
 doenetML: |
     <graph><vector name="u" tail="(0,a)" head="(1,2)"/><vector name="v" tail="(0,0,a)" head="(1,2,pi)"/><vector name="free" tail="(0,0,1)" head="(1,2,3)"/></graph>
     <graph><list name="vl" type="vector"><vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="T" extend="$vl[1]"/></graph>
     <p name="p">$u.tail $u.head | $v.tail $v.head | $t.tail $t.head | $free.tail $free.head</p>
 expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] }
 steps:
-    - { do: drag, name: v, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
-    - { do: drag, name: T, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
-    - { do: drag, name: free, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (2, 2, 1) (3, 4, 3)" }] } }
+    - { do: drag, name: u, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: v, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (2, 2, a) (3, 4, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: T, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (2, 2, a) (3, 4, \\pi) | (2, 2, a) (3, 4, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: free, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (2, 2, a) (3, 4, \\pi) | (2, 2, a) (3, 4, \\pi) | (2, 2, 1) (3, 4, 3)" }] } }
 expectedFailures:
-    cells:
-        ref: "#5330, #5322"
-        reason: "a vector of three components moves, and the list warns that it drops the third"
+    js:
+        ref: "#5407"
+        reason: "a vector with a symbol for a third coordinate stays where it was"
         fails:
-            - 'unexpected warning cells-dropped-coordinate at "<list name=\"vl\" type=\"vector\"><vector name=\"t\" tail=\"(0,0,a)\" head=\"(1,2,pi)\"/></list>"'
-            - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 3 (drag): p shows"
+            - "after step 4 (drag): p shows"
+    cells:
+        ref: "#5415"
+        reason: "the vector extending an entry of the list stays where it was"
+        fails:
+            - "after step 3 (drag): p shows"
+            - "after step 4 (drag): p shows"
+```
+
+```yaml case
+name: a point with a symbol for its third coordinate is dragged and keeps the symbol
+principle: INTERACTION-1.6
+doenetML: <graph><point name="P">(1,2,a)</point></graph><p name="p">$P</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2, a)" }] }
+steps:
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4, a)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 4, a)" }] } }
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

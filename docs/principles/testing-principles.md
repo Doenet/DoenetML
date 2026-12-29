@@ -242,7 +242,7 @@ including components added later:
 5. **Every component: diagnostics depend only on the source** (if ADR 0013 is adopted).
 6. **Every single-use child (REFERENCES-1.7).** For each component with a `<label>`, `<title>`,
    `<caption>` or `<shortDescription>` child group:
-   - writing two of them uses the last;
+   - writing two of them uses the last, with an info at the first;
    - adding one inside an `extend` or `copy` replaces the source's.
 7. **Every list: a hidden entry (LISTS-1.5; done in #2368 as `listEntryHide.test.ts`).** For each list type (the authored value lists,
    `pointList`, `vectorList`, `sequence`, `sort`, `shuffle`, `collect`, `group asList`), write

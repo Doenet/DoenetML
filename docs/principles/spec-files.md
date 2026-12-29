@@ -95,8 +95,8 @@ expect:
   the issue and a reason, not on the page: a fix in a core doesn't change a docs page, and a
   reader of the MDX doesn't see failing or edge cases as patterns.
 - An animated example is checked at its first state, and after a `wait` step that lets its
-  animation run. A reference check is written into the document in an injected `<setup>` for now,
-  as in the spec files (#3288).
+  animation run. A reference check is declared to the core as the document loads (`showReference`),
+  as in the spec files.
 
 The docs-authoring skill (`.claude/skills/doenetml-docs-authoring/SKILL.md`) has the rules for
 writing one; `npx vitest run src/test/docsExamples/` runs the examples and their expectations.

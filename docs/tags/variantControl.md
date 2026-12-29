@@ -467,6 +467,25 @@ steps:
 ```
 
 ```yaml case
+name: seeds separated by commas give the draws the same seeds give separated by spaces
+principle: LISTS-1.6
+# three draws compared together, so a repeat by chance is negligible
+doenetML: <variantControl numVariants="3" uniqueVariants="false" seeds="50 20 30"/><p name="p"><selectFromSequence to="1000000" numToSelect="3"/></p>
+expect: { showsOf: [{ name: p, shows: "«a»" }] }
+steps:
+    - { do: load, variant: 2, expect: { showsOf: [{ name: p, shows: "«b»" }] } }
+    - { do: load, variant: 1, doenetML: &commas '<variantControl numVariants="3" uniqueVariants="false" seeds="50, 20, 30"/><p name="p"><selectFromSequence to="1000000" numToSelect="3"/></p>', expect: { showsOf: [{ name: p, shows: "«a»" }] } }
+    - { do: load, variant: 2, doenetML: *commas, expect: { showsOf: [{ name: p, shows: "«b»" }] } }
+expectedFailures:
+    cells:
+        ref: "#5045"
+        reason: "the commas are part of the seeds"
+        fails:
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
+```
+
+```yaml case
 name: a seed decides the draws with uniqueVariants false, and a sampler's with variantDeterminesSeed
 # three draws compared together, so a repeat by chance is negligible
 doenetML: |
