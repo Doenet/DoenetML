@@ -54,7 +54,7 @@ export const GRAPH_RENDERERS = {
     // Inputs and buttons, over the board's corner (see `inGraphControl`).
     GraphInGraph,
     BooleanInputInGraph: inGraphControl(BooleanInput),
-    ButtonInGraph: inGraphControl(Button),
+    ButtonInGraph: inGraphControl(Button, { dragsByPress: true }),
     ChoiceInputInGraph: inGraphControl(ChoiceInput),
     MathInputInGraph: inGraphControl(MathInput),
     NumberInputInGraph: inGraphControl(NumberInput),
