@@ -176,6 +176,7 @@ async function compareRoutes(
                     references: segments[segment],
                 },
                 overrides,
+                c.locale,
             );
         let cores = {
             plain: await make(doenetML),

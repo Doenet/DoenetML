@@ -67,7 +67,7 @@ doenetML: |
 expect: { showsOf: [{ name: q, shows: Anterior|Siguiente|Página|Anterior|Next|Hoja }] }
 expectedFailures:
     cells:
-        ref: "#2983"
+        ref: "#5573"
         reason: "the labels not written are in English"
         fails:
             - 'q shows'
@@ -75,5 +75,5 @@ expectedFailures:
 
 ## Open items
 
-- **What the controls draw, and a click on them**: no `renders` field describes them, and no step
-  clicks them. A case turns pages with a `<callAction>`.
+- **What the controls draw**: no `renders` field describes them. A press of one of their buttons is the step
+  `turnPage`, on their paginator.

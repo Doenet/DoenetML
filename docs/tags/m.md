@@ -37,6 +37,18 @@ expect: { shows: "\\frac{1}{2} 50\\% x^2+y {\\frac{1}{2} \\cdot 50\\%} {x^2+y} {
 ```
 
 ```yaml case
+name: an escaped ampersand is drawn as written
+doenetML: <m name="a">a \& b</m><p>{$a.latex}</p>
+expect: { shows: "a \\& b {a \\& b}" }
+expectedFailures:
+    js:
+        ref: "#5599"
+        reason: "it becomes an alignment mark"
+        fails:
+            - 'after the load: shows'
+```
+
+```yaml case
 name: the text of an m and of an md writes numbers in subscripts and superscripts in Unicode, as a math's does
 doenetML: |
     <p><m name="a">2x_1y_{23}+z_{456}-a_{7+8-90}</m></p>

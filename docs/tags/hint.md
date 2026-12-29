@@ -20,8 +20,8 @@ its heading.
 
 ### hint.open: a hint starts closed, headed by its title, and opens and closes when the reader clicks it
 
-**Statement.** A `<hint>` is drawn closed, with its title as its heading, or "Hint" when it has
-none, its content not shown. A reader's click opens it and shows its content; another click closes
+**Statement.** A `<hint>` is drawn closed, with its title as its heading, or "Hint", in the
+document's language (document.language), when it has none, its content not shown. A reader's click opens it and shows its content; another click closes
 it. Each hint opens and closes on its own. A reload keeps it open or closed as the reader left it
 (SAVING-2.1). `$h.open` is whether it is
 open, and `$h.title` its title: "Hint" for a hint with none.
@@ -34,6 +34,21 @@ expect:
     renders:
         h: { heading: Try this, open: false }
         g: { heading: Hint, open: false }
+```
+
+```yaml case
+name: a hint with no title is headed in the document's language, and a title stays as written
+principle: document.language
+locale: es
+doenetML: <hint name="h"><title>Hint</title><p>k</p></hint><hint name="g"><p>k</p></hint><p name="p">$h.title|$g.title</p>
+expect: { showsOf: [{ name: p, shows: Hint|Pista }], renders: { h: { heading: Hint }, g: { heading: Pista } } }
+expectedFailures:
+    cells:
+        ref: "#5573"
+        reason: "it is headed Hint"
+        fails:
+            - 'p shows'
+            - 'renders g: heading'
 ```
 
 ```yaml case

@@ -300,7 +300,7 @@ expect:
 
 **Statement.** Outside a graph a piecewiseFunction is drawn as a brace of cases, a line for each
 piece that holds a number no piece before it holds: its formula in the function's variable, then
-`if` and those numbers: an inequality, `x = 2` for a single number, several joined by `or`. Pieces
+`if` and those numbers: an inequality, `x = 2` for a single number, several joined by `or`, the words in the document's language (document.language). Pieces
 with one formula share a line, where the first of them is, their numbers joined where they meet
 (with a letter in a domain, see the open items). The last line is `otherwise` when it is a piece
 that holds every number, and the pieces with its formula share that line. A piece whose domain has a
@@ -323,6 +323,27 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "\\begin{cases} 1 & \\text{if } x > 0\\\\ 0 & \\text{otherwise} \\end{cases}|\\begin{cases} 0 & \\text{if } x \\le 0\\\\ x & \\text{if } 1 < x \\le 2\\\\ 1 & \\text{if } 3 \\le x < 4 \\end{cases}|\\begin{cases} \\frac{1}{2} & \\text{if } x = 0\\\\ 1 & \\text{if } x > 0\\\\ 0 & \\text{otherwise} \\end{cases}" }
+```
+
+```yaml case
+name: the words among the cases are in the document's language
+principle: document.language
+locale: es
+doenetML: |
+    <setup>
+      <piecewiseFunction name="f"><function domain="(3,4)">x</function><function domain="(4,5)">x</function></piecewiseFunction>
+      <piecewiseFunction name="g"><function domain="(0,Infinity)">x^2</function><function>-x^2</function></piecewiseFunction>
+    </setup>
+    <p name="p">$f|$g</p>
+expect:
+    showsOf:
+        - { name: p, shows: "\\begin{cases} x & \\text{si } 3 < x < 4 \\text{ o }4 < x < 5 \\end{cases}|\\begin{cases} x^{2} & \\text{si } x > 0\\\\ -x^{2} & \\text{en otro caso} \\end{cases}" }
+expectedFailures:
+    cells:
+        ref: "#5573"
+        reason: "the words are in English"
+        fails:
+            - 'after the load: p shows'
 ```
 
 ```yaml case
