@@ -20,11 +20,11 @@ evaluation is (evaluate.value), how it is computed (evaluate.symbolic) and how i
 (evaluate.display), and against the [`<function>`](../function.md) spec. About half of the file
 tests `<function>` more than `<evaluate>`: a domain with an interval for each input, functions
 interpolated through points or extrema, functions whose formula evaluates another function, and
-`numInputs` and `numOutputs`. Those rows name the function spec's cases. A few rows are open on what the maintainer left unstated for now: what a
-numerical evaluation gives at a pole or at infinity, a reference to an evaluate as a function's
-formula, and `symbolic` written as a reference. Two tests read
-their counts of inputs or variables from inputs: that they may differ is an info from the load
-(DIAGNOSTICS-2.9).
+`numInputs` and `numOutputs`. Those rows name the function spec's cases. A few rows are open on
+what the maintainer left unstated for now: what a numerical evaluation gives at a pole or at
+infinity, a reference to an evaluate as a function's formula, and `symbolic` written as a reference.
+Two tests read their counts of inputs or variables from inputs: that they may differ is an info from
+the load (DIAGNOSTICS-2.9).
 
 ## [`evaluate.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/evaluate.test.ts)
 

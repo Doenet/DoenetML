@@ -157,13 +157,14 @@ README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`
 (its line's resolved colors, width, dash and opacity, and its label's color). A `<function>`'s,
 drawn as a `curve`, are `kind`, `label`, `labelHasLatex`, `labelPosition`, `style` (as a vector's),
 `extent`, the `x` range it is drawn over, `[0, 2]`, `null` for an end at or past the graph's edge,
-or `null` when it is drawn over none of the graph, and `passesThrough`, points `[x, y]` it is drawn through, compared to within 1e-2, `y` `null`
-where it isn't drawn (`passesThrough: [[1, 2], [3, null]]`). A `<curve>`'s are the same, with no
-`extent` for one that isn't the graph of a function of `x`, and with `handles` for one through points,
-which of each point's controls a reader can drag (`handles: [next, both, previous]`). A `<legend>`'s are
-`kind`, `position`, `boxed` and `entries`, one per label drawn, each with its `swatch` (`line`,
-`marker` or `rectangle`), `label`, `labelHasLatex` and `style` (the swatch's colors, width, dash,
-marker shape and size, fill). A `<graph>` drawn outside a graph is described itself: `kind`, its
+or `null` when it is drawn over none of the graph, and `passesThrough`, points `[x, y]` it is drawn
+through, compared to within 1e-2, `y` `null` where it isn't drawn
+(`passesThrough: [[1, 2], [3, null]]`). A `<curve>`'s are the same, with no `extent` for one that isn't the graph of a function of
+`x`, and with `handles` for one through points, which of each point's controls a reader can drag
+(`handles: [next, both, previous]`). A `<legend>`'s are `kind`, `position`, `boxed` and `entries`,
+one per label drawn, each with its `swatch` (`line`, `marker` or `rectangle`), `label`,
+`labelHasLatex` and `style` (the swatch's colors, width, dash, marker shape and size, fill). A
+`<graph>` drawn outside a graph is described itself: `kind`, its
 bounds `xMin`, `xMax`, `yMin`, `yMax`, `xAxis`, `yAxis`, `xTicks`, `yTicks`, `xTickLabels`,
 `yTickLabels`, `xLabel`, `yLabel` (`""` on an axis not drawn) with `xLabelHasLatex`,
 `yLabelHasLatex`, `xLabelPosition`, `yLabelPosition`, `yLabelAlignment`, `grid`, `border`,
@@ -359,13 +360,13 @@ source.
   content, the description a component is drawn with and what it is named by, a side by side's
   layout, an image's and a video's size and source, and a `<graph>` itself (its `description`
   among its fields). In a graph, what is rendered is checked, through `renders`, only for a
-  `<point>`, a `<vector>`, a `<line>`, a
-  `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>` (with a `<triangle>`, a `<rectangle>` and
-  a `<regularPolygon>`), a `<polyline>`, a `<function>` (its curve), a `<curve>`, a `<legend>` and what is placed
-  at an anchor (a text, a math, a number, a label, an input, a button, an image): another graphical
-  object (an angle) has no description yet, a graph drawn in a
-  graph is described by its kind alone, and an off-graph indicator isn't described. A graph's tick
-  scale factors and its controls (`addControls`) aren't described. Grading isn't checked yet.
+  `<point>`, a `<vector>`, a `<line>`, a `<lineSegment>`, a `<ray>`, a `<circle>`, a `<polygon>`
+  (with a `<triangle>`, a `<rectangle>` and a `<regularPolygon>`), a `<polyline>`, a `<function>`
+  (its curve), a `<curve>`, a `<legend>` and what is placed at an anchor (a text, a math, a number,
+  a label, an input, a button, an image): another graphical object (an angle) has no description
+  yet, a graph drawn in a graph is described by its kind alone, and an off-graph indicator isn't
+  described. A graph's tick scale factors and its controls (`addControls`) aren't described. Grading
+  isn't checked yet.
 - `renders` reads what a core sends. A vertex or an endpoint with a coordinate that is blank or
   isn't a number (`(a,4)`) isn't drawn; it is sent with `null` for that coordinate and the other
   kept (`[null, 4]`), as a point's `coords` are. The JavaScript core sends such a vertex of a
@@ -433,7 +434,8 @@ on):
     Test is `` gap ? `${title} [gap: ${gap}]` : title ``.
 
   A line break in the source, with the indentation around it, is written as one space, and a `|`
-  as `\|`, so the row stays one row. Spaces at either end of the name are left out. The loop at `answer.test.ts:5647`, whose name is
+  as `\|`, so the row stays one row. Spaces at either end of the name are left out. The loop at
+  `answer.test.ts:5647`, whose name is
   `` `flag ${typeof flagValue === "string" ? `"${flagValue}"` : String(flagValue)} means no cap` ``,
   is the row:
 

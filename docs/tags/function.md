@@ -314,13 +314,13 @@ expect:
 ### function.from-function: a function made from another is that function, in its variable unless one is written
 
 **Statement.** A function whose content is a reference to another function is that function: it has
-its variables and its domain. A `domain` written on it is its own, narrower or wider than the other's, as on an
-extend (function.domain). With `variable` or `variables` written on it, a function that has a
-formula is that formula in the variable written, so a symbol of it that isn't the variable is a
-constant (function.variables): made from `st^3` in `t`, `<function variable="s">$f</function>` is
-`st^3` in `s`, as it is when made from `$f.formula`. One interpolated through points
-(function.interpolated) has no formula, only values, so `<function variable="y">$f</function>` is
-the same function, of `y`.
+its variables and its domain. A `domain` written on it is its own, narrower or wider than the
+other's, as on an extend (function.domain). With `variable` or `variables` written on it, a function
+that has a formula is that formula in the variable written, so a symbol of it that isn't the
+variable is a constant (function.variables): made from `st^3` in `t`, `<function
+variable="s">$f</function>` is `st^3` in `s`, as it is when made from `$f.formula`. One interpolated
+through points (function.interpolated) has no formula, only values, so `<function
+variable="y">$f</function>` is the same function, of `y`.
 
 ```yaml case
 name: it keeps the variable and the domain of the function it is made from, and an extend does too
@@ -833,19 +833,18 @@ expect: { shows: "9|9|9 10|10" }
 
 ### function.domain: `domain` restricts it to one interval; outside it a value is a blank
 
-**Statement.** `domain`, an interval, open or closed at each end (`[0,2)`), with `infinity`, `∞`
-or `oo` for an end that has none (`(0,infinity)`), is where the function is defined: at a number
+**Statement.** `domain`, an interval, open or closed at each end (`[0,2)`), with `infinity`, `∞` or
+`oo` for an end that has none (`(0,infinity)`), is where the function is defined: at a number
 outside it the function's value is a blank (VALUES-1.2), whatever its kind, a numerical one
-(`symbolic="false"`) and one through points too, never `NaN`, which is for a computation with no value, as `0/0`.
-An evaluation at a symbol is the
-formula, whatever the domain. An empty interval (`(2,1)`) is defined nowhere. A domain written as
-a reference to an `<interval>` is that interval (ATTRIBUTES-1.2), and an end written from a
-reference is computed again when it changes (VALUES-1.1). An extend that writes `domain` has its
-own, and its source keeps its own (REFERENCES-1.5). In a graph the curve is drawn over its domain
-only. The domain applies wherever the function is evaluated: an evaluation in a `<math>`,
-and one in another function's formula, inside a `<math>` there too, is a blank outside it, held
-as a part of what it is in (VALUES-2.3): `$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at
-3.
+(`symbolic="false"`) and one through points too, never `NaN`, which is for a computation with no
+value, as `0/0`. An evaluation at a symbol is the formula, whatever the domain. An empty interval
+(`(2,1)`) is defined nowhere. A domain written as a reference to an `<interval>` is that interval
+(ATTRIBUTES-1.2), and an end written from a reference is computed again when it changes
+(VALUES-1.1). An extend that writes `domain` has its own, and its source keeps its own
+(REFERENCES-1.5). In a graph the curve is drawn over its domain only. The domain applies wherever
+the function is evaluated: an evaluation in a `<math>`, and one in another function's formula,
+inside a `<math>` there too, is a blank outside it, held as a part of what it is in (VALUES-2.3):
+`$$f(x)+1` of a function `f` on `(0,2]` is `＿ + 1` at 3.
 
 ```yaml case
 name: a closed interval, its ends and outside it
@@ -1387,8 +1386,8 @@ expect:
 
 **Statement.** A point constrained to a function (`<constrainTo>$f</constrainTo>`,
 point.constraints) keeps its `x`, and its `y` is the function's value there, whatever the function's
-variable is named. So it needs only an `x`: a point whose `y` is a blank (`(2,_)`, or `(2,)`) is on the function
-too. With an `x` outside the function's domain it goes to the nearest end: at an end
+variable is named. So it needs only an `x`: a point whose `y` is a blank (`(2,_)`, or `(2,)`) is on
+the function too. With an `x` outside the function's domain it goes to the nearest end: at an end
 the domain includes, exactly there; at one it leaves out, just inside it, within a thousandth of a
 unit for a domain a few units wide. Where the formula has no real value at its `x`, as
 `sqrt(x)sqrt(5-x)` has none at 6, the point is somewhere on the curve; where is not stated.
@@ -1812,9 +1811,10 @@ steps:
 ### function.points-not-numbers: an entry that isn't a point of numbers is an error, and the others make the function
 
 **Statement.** An entry of `through`, `minima`, `maxima` or `extrema` written as something that
-isn't a point whose coordinates are numbers (`(a,b)`, `A`), or a point with neither coordinate (`(,)`), or one of `throughSlopes` that isn't a
-number (`5a`), is an error at its attribute (DIAGNOSTICS-2.8), and the function is made from the
-other entries. With none left, it is the function made without the attribute.
+isn't a point whose coordinates are numbers (`(a,b)`, `A`), or as a point with neither coordinate
+(`(,)`), or one of `throughSlopes` that isn't a number (`5a`), is an error at its attribute
+(DIAGNOSTICS-2.8), and the function is made from the other entries. With none left, it is the
+function made without the attribute.
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
@@ -2379,20 +2379,21 @@ expectedFailures:
 function's value is greatest, and `$f.globalMinimum` where it is least, an end the domain includes
 among the points. When there is none, because the value nears a bound only at an end the domain
 leaves out, it is a blank (VALUES-2.3), and all four are one of a function with no value on its
-domain. `$f.globalSupremum` and `$f.globalInfimum` are the bounds
-themselves: the greatest and least values where there are such, and otherwise that end and the value
-neared there. `$f.globalMaximum[1]` is its `x` and `$f.globalMaximum[2]` its `y`. A function through
-points, defined for every number, may go on without a bound: its bound is then `(∞, ∞)` or the like,
-the direction and the infinity. So may a formula, on a domain with no end on one side or on both: a
-bound it doesn't have is infinite, as `x^3`'s `$f.globalSupremum`, `(∞, ∞)`, and one it only nears as `x`
-grows is that direction and the value neared, as the infimum `(∞, 0)` of `1/x` on `(0,infinity)`. A bound it does have is
-given as on a domain with two ends. At a pole there is no greatest or least value: `1/x` has no
-`$f.globalMaximum` and no `$f.globalMinimum`, and its bounds are infinite.
+domain. `$f.globalSupremum` and `$f.globalInfimum` are the bounds themselves: the greatest and least
+values where there are such, and otherwise that end and the value neared there.
+`$f.globalMaximum[1]` is its `x` and `$f.globalMaximum[2]` its `y`. A function through points,
+defined for every number, may go on without a bound: its bound is then `(∞, ∞)` or the like, the
+direction and the infinity. So may a formula, on a domain with no end on one side or on both: a
+bound it doesn't have is infinite, as `x^3`'s `$f.globalSupremum`, `(∞, ∞)`, and one it only nears
+as `x` grows is that direction and the value neared, as the infimum `(∞, 0)` of `1/x` on
+`(0,infinity)`. A bound it does have is given as on a domain with two ends. At a pole there is no
+greatest or least value: `1/x` has no `$f.globalMaximum` and no `$f.globalMinimum`, and its bounds
+are infinite.
 
-`$f.globalMinimumLocation` and `$f.globalMinimumValue` are the `x` and the `y` of `$f.globalMinimum`, numbers,
-and a blank when there is none; so are `globalMaximumLocation` and `globalMaximumValue`,
-`globalInfimumLocation` and `globalInfimumValue`, and `globalSupremumLocation` and
-`globalSupremumValue` of the others.
+`$f.globalMinimumLocation` and `$f.globalMinimumValue` are the `x` and the `y` of
+`$f.globalMinimum`, numbers, and a blank when there is none; so are `globalMaximumLocation` and
+`globalMaximumValue`, `globalInfimumLocation` and `globalInfimumValue`, and `globalSupremumLocation`
+and `globalSupremumValue` of the others.
 
 ```yaml case
 principle: VALUES-2.3
@@ -2644,8 +2645,8 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   `minima="(500,1)" maxima="(505,9)" domain="(0,infinity)"` the JavaScript core gives neither, the
   cells core both.
 - **Which point a global extremum or a bound is when several share the value**, or when the value is
-  reached at one and only neared at another, or is infinite in both directions (`x^2`) or on both sides of a pole: not
-  stated.
+  reached at one and only neared at another, or is infinite in both directions (`x^2`) or on both
+  sides of a pole: not stated.
 - **A `domain` with more intervals than the function has inputs**: not stated. The JavaScript core uses
   the first ones, with no diagnostic; on the cells core it is an error at `domain`, and the function
   is defined everywhere.

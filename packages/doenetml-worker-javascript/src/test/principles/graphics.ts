@@ -207,7 +207,8 @@ export type CurveHeights = (x: number) => number | null | undefined;
  * broken. */
 export type CurvePath = ([number, number] | null)[];
 
-/** A curve's description: a function's, drawn over its domain. */
+/** A curve's description: a function's, drawn over its domain, or a
+ * `<curve>`'s of any kind. */
 export type CurveDescription = {
     kind: "curve";
     /** Its label as typeset, math in `\(…\)`; `""` when it has none. */
@@ -222,7 +223,8 @@ export type CurveDescription = {
      * (its domain is past the graph's edge, or empty); `undefined` when
      * what a core sends doesn't give it. */
     extent: [number | null, number | null] | null | undefined;
-    /** The heights it is drawn at, which a check of `passesThrough`, a
+    /** The heights it is drawn at, or the path of one that isn't the graph
+     * of a function of `x`, which a check of `passesThrough`, a
      * list of points `[x, y]` (`y` `null` where it isn't drawn), reads. */
     passesThrough: CurveHeights | CurvePath;
     /** The handles on a spline's control points, one entry per point it
@@ -1118,8 +1120,9 @@ export function controlHandles(
  * (`fDefinitions`) and the `x` range it is drawn over (`parMin`,
  * `parMax`, past the graph's bounds `graphXmin`, `graphXmax` where it has
  * no domain); the cells core sends a `polyline` of 200 points along it
- * (#3292), over its domain within the graph's bounds, `graph`. Its label
- * and its style are read as a line's. */
+ * (#3292), over its domain within the graph's bounds, `graph`. A curve
+ * that isn't the graph of a function of `x` is read as a path
+ * (`CurvePath`). Its label and its style are read as a line's. */
 export function describeCurve(
     props: Record<string, any>,
     graph: GraphXBounds = {},

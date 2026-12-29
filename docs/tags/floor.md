@@ -11,13 +11,14 @@ to each entry (LISTS-1.9); a blank is kept as a part of a math (VALUES-2.3).
 
 ### floor.value: the largest whole number not above it, or the expression when it has no numerical value
 
-**Statement.** A floor of a value with a numerical value is the largest whole number not above it, an exact number or not
-(`sqrt(2)`, `pi`). A math with no numerical value stays an expression, shown with the floor's
-brackets, a blank in it included. A floor with nothing in it is a blank, with no brackets (VALUES-1.2). A value within floating-point roundoff of a whole number counts
-as that whole number, as a sequence's count does (CHOICES-2.5): `0.29*100`, 28.999999999999996 in
-floating point, has the floor 29. A value further from a whole number than roundoff is not moved:
-the floor of `3.9999999999` is 3. How much error is allowed for where a calculation has magnified
-it isn't stated.
+**Statement.** A floor of a value with a numerical value is the largest whole number not above it,
+an exact number or not (`sqrt(2)`, `pi`). A math with no numerical value stays an expression, shown
+with the floor's brackets, a blank in it included. A floor with nothing in it is a blank, with no
+brackets (VALUES-1.2). A value within floating-point roundoff of a whole number counts as that whole
+number, as a sequence's count does (CHOICES-2.5): `0.29*100`, 28.999999999999996 in floating point,
+has the floor 29. A value further from a whole number than roundoff is not moved: the floor of
+`3.9999999999` is 3. How much error is allowed for where a calculation has magnified it isn't
+stated.
 
 ```yaml case
 name: the largest whole number not above it
@@ -61,4 +62,3 @@ expectedFailures:
         fails:
             - "after the load: shows"
 ```
-

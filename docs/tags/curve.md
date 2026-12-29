@@ -1,18 +1,19 @@
 # `<curve>`
 
 What a `<curve>` does: a function's curve, a parametrized one, and one through points, with the
-controls that bend it, and a point held on any of them. This is a tag spec ([README](README.md)): each statement has an id from
-what it says, and under it the cases that check it, run on the JavaScript core and the cells core.
+controls that bend it, and a point held on any of them. This is a tag spec ([README](README.md)):
+each statement has an id from what it says, and under it the cases that check it, run on the
+JavaScript core and the cells core.
 
 ## A curve of a function
 
 ### curve.function: a curve holding a function, or its formula, is the function's graph
 
-**Statement.** A `<curve>` holding a `<function>`, a reference to one, or a formula written in it is drawn as the function's
-graph, `y` the function's value at `x`, and follows the values in it. A formula written in the curve
-is in `x`, or in the variable `variable` names; a `<function>` written in it has its own `variables`, or, with none
-written, the curve's `variable`.
-With `flipFunction` the two axes change places: the curve is drawn with `x` the function's value at `y`.
+**Statement.** A `<curve>` holding a `<function>`, a reference to one, or a formula written in it is
+drawn as the function's graph, `y` the function's value at `x`, and follows the values in it. A
+formula written in the curve is in `x`, or in the variable `variable` names; a `<function>` written
+in it has its own `variables`, or, with none written, the curve's `variable`. With `flipFunction`
+the two axes change places: the curve is drawn with `x` the function's value at `y`.
 
 ```yaml case
 name: a function, a formula with references, and another variable, flipped or not
@@ -65,9 +66,9 @@ expect:
 
 ### curve.functions: `$c.f` is the function a curve is made from, and `$c.fs` a parametrized curve's two
 
-**Statement.** `$$c.f(3)` is the value at 3 of the function of the curve `c`, and the function can be
-drawn or evaluated wherever a function is. `$c.fs[1]` and `$c.fs[2]` are a parametrized curve's, for the
-horizontal and the vertical coordinate.
+**Statement.** `$$c.f(3)` is the value at 3 of the function of the curve `c`, and the function can
+be drawn or evaluated wherever a function is. `$c.fs[1]` and `$c.fs[2]` are a parametrized curve's,
+for the horizontal and the vertical coordinate.
 
 ```yaml case
 name: a curve's functions evaluated, and drawn in another graph
@@ -100,18 +101,18 @@ expectedFailures:
 ### curve.function-range: `parMin` and `parMax` of a function's curve are the range it covers in its graph
 
 **Statement.** `$c.parMin` and `$c.parMax` of a curve holding a function of one variable are the
-attributes' values where they are written, unless one goes past the function's domain
-(curve.function-domain). Where they aren't, they are the ends of the function's domain, cut to the graph's horizontal range, or to its vertical range with `flipFunction`: with no
-domain, that range itself, with nothing added to it (that a core draws a little past the graph's edge
-is a detail of the drawing). Outside a graph they are the ends of the domain, `-Infinity` and
-`Infinity` with none.
+attributes' values where they are written, also past the function's domain (curve.function-domain).
+Where they aren't, they are the ends of the function's domain, cut to the graph's horizontal range,
+or to its vertical range with `flipFunction`: with no domain, that range itself, with nothing added
+to it (that a core draws a little past the graph's edge is a detail of the drawing). Outside a graph
+they are the ends of the domain, `-Infinity` and `Infinity` with none.
 
 ```yaml case
 name: the range not written is the domain cut to the graph's, and outside a graph the domain
 doenetML: |
     <graph><curve name="a" parMin="-1" parMax="1"><function>x^2</function></curve><curve name="b"><function domain="(0,3)">x^2</function></curve><curve name="c"><function>x^2</function></curve></graph>
     <graph xMin="-2" xMax="8"><curve name="d"><function domain="(-5,30)">x^2</function></curve></graph>
-    <graph yMin="-4" yMax="6"><curve name="e" flipFunction><function>x^2</function></curve></graph>
+    <graph yMin="-4" yMax="6"><curve name="e" flipFunction><function>x^2</function></curve><curve name="h" flipFunction><function domain="(0,30)">x^2</function></curve></graph>
     <setup><curve name="f"><function domain="(0,3)">x^2</function></curve><curve name="g"><function>x^2</function></curve></setup>
 expect:
     references:
@@ -129,6 +130,8 @@ expect:
         - { ref: $f.parMax, value: 3 }
         - { ref: $g.parMin, value: -.inf }
         - { ref: $g.parMax, value: .inf }
+        - { ref: $h.parMin, value: 0 }
+        - { ref: $h.parMax, value: 6 }
 expectedFailures:
     js:
         ref: "#4778"
@@ -140,6 +143,7 @@ expectedFailures:
             - "after the load: $d.parMax is"
             - "after the load: $e.parMin is"
             - "after the load: $e.parMax is"
+            - "after the load: $h.parMax is"
     cells:
         ref: "#4778"
         reason: "a tenth of the graph's width, or its height, is added at each end"
@@ -150,6 +154,7 @@ expectedFailures:
             - "after the load: $d.parMax is"
             - "after the load: $e.parMin is"
             - "after the load: $e.parMax is"
+            - "after the load: $h.parMax is"
 ```
 
 ### curve.function-domain: a function's curve is drawn only where the function is defined
@@ -242,11 +247,11 @@ expectedFailures:
 
 ### curve.parametrized: two functions of one variable, or a function giving a pair, trace a curve
 
-**Statement.** A `<curve>` holding a pair of formulas, `(t^2,t^3)`, two `<function>`s, or one function
-whose value is a pair is the curve of the points whose first coordinate is the first's value and second the second's,
-for one value of the variable after another. A pair written in the curve is in `x`, or in the
-variable `variable` names; a `<function>` written in it has its own `variables`, or the curve's `variable`
-(curve.function). The curve follows the values in it.
+**Statement.** A `<curve>` holding a pair of formulas, `(t^2,t^3)`, two `<function>`s, or one
+function whose value is a pair is the curve of the points whose first coordinate is the first's
+value and second the second's, for one value of the variable after another. A pair written in the
+curve is in `x`, or in the variable `variable` names; a `<function>` written in it has its own
+`variables`, or the curve's `variable` (curve.function). The curve follows the values in it.
 
 ```yaml case
 name: a pair, two functions and a function giving a pair, in one variable or another
@@ -301,9 +306,10 @@ steps:
 
 ### curve.parametrized-range: `parMin` and `parMax` are the values a parametrized curve's variable runs between
 
-**Statement.** The variable runs from `parMin` to `parMax`, -10 and 10 when not written, whatever the
-bounds of the graph. The curve isn't drawn where one of its functions isn't defined (function.domain), and
-`parMin` and `parMax` are the same there. Both are properties. An extend or a copy that writes either has it, and its source keeps its own.
+**Statement.** The variable runs from `parMin` to `parMax`, -10 and 10 when not written, whatever
+the bounds of the graph. Both are properties. The curve isn't drawn where one of its functions isn't
+defined (function.domain), which changes neither. An extend or a copy that writes either has it, and
+its source keeps its own.
 
 ```yaml case
 principle: REFERENCES-1.5
@@ -314,28 +320,34 @@ doenetML: |
       <curve name="b" parMin="-1" parMax="0.5"><function variables="t">5t^3</function><function variables="t">3t^5</function></curve>
       <curve name="c" extend="$b" parMin="-2" parMax="0"/>
       <curve name="e"><function domain="[0,1]" variables="t">(t,t^2)</function></curve>
+      <curve name="f"><function variables="t">t</function><function domain="[0,1]" variables="t">t^2</function></curve>
+      <curve name="g" copy="$b" parMin="-2" parMax="0"/>
     </graph>
     <graph xMin="-100" xMax="100" yMin="-100" yMax="100"><curve name="d" variable="t">(t,t^2)</curve></graph>
-    <p name="p">$a.parMin $a.parMax; $b.parMin $b.parMax; $c.parMin $c.parMax; $d.parMin $d.parMax; $e.parMin $e.parMax</p>
+    <p name="p">$a.parMin $a.parMax; $b.parMin $b.parMax; $c.parMin $c.parMax; $d.parMin $d.parMax; $e.parMin $e.parMax; $f.parMin $f.parMax; $g.parMin $g.parMax</p>
 expect:
     renders:
         b: { passesThrough: [[-5, -3], [0.625, 0.09375], [0.8, null], [-5.2, null]] }
         c: { passesThrough: [[-5, -3], [-40, -96], [0, 0], [0.1, null]] }
         d: { passesThrough: [[-10, 100], [9, 81], [11, null], [-11, null]] }
         e: { passesThrough: [[0.2, 0.04], [0.5, 0.25], [0.9, 0.81], [-0.5, null], [1.5, null]] }
-    showsOf: [{ name: p, shows: "-10 10; -1 0.5; -2 0; -10 10; -10 10" }]
+        f: { passesThrough: [[0.2, 0.04], [0.5, 0.25], [0.9, 0.81], [-0.5, null], [1.5, null]] }
+        g: { passesThrough: [[-5, -3], [-40, -96], [0, 0], [0.1, null]] }
+    showsOf: [{ name: p, shows: "-10 10; -1 0.5; -2 0; -10 10; -10 10; -10 10; -2 0" }]
 ```
 
 ## A point on a curve
 
 ### curve.constraint-target: a point constrained to a curve is held on it, and one attracted to it moves there when near
 
-**Statement.** A point constrained to a curve through points, or to a parametrized one, is at the curve's nearest point to where it is
-put, an end of it when that is the nearest. One constrained to a function's curve keeps its `x`, or with `flipFunction` its `y`, and
-takes the function's value there (function.constrain-to); past the function's domain it is at the
-curve's nearer end. (Where a curve is drawn over less than its functions' whole range, see the open items.) With `nearestPointAsCurve`, on the curve or on the function in it, it is at the nearest point of the
-function's curve instead. `relativeToGraphScales` measures how near in the graph's scales, each axis by its
-width. A point attracted to a curve (`<attractTo>`) moves to the same place when that is near
+**Statement.** A point constrained to a curve through points, or to a parametrized one, is at the
+curve's nearest point to where it is put, an end of it when that is the nearest. One constrained to
+a function's curve keeps its `x`, or with `flipFunction` its `y`, and takes the function's value
+there (function.constrain-to); past the function's domain it is at the curve's nearer end. (Where a
+curve is drawn over less than its functions' whole range, see the open items.) With
+`nearestPointAsCurve`, on the curve or on the function in it, it is at the nearest point of the
+function's curve instead. `relativeToGraphScales` measures how near in the graph's scales, each axis
+by its width. A point attracted to a curve (`<attractTo>`) moves to the same place when that is near
 (point.attraction).
 
 ```yaml case
@@ -564,23 +576,27 @@ doenetML: |
       <curve name="f"><function>x^3-x</function><label>hello <m>x^3-x</m></label></curve>
       <curve name="t">($b x^$a,$a x^$b)<label><math>($b t^$a,$a t^$b)</math></label></curve>
     </graph>
+    <p name="p">$s.label; $f.label; $t.label</p>
 expect:
     renders:
         s: { label: 'Hi \(-2\)', labelHasLatex: true, passesThrough: [[2, -2]] }
         f: { label: 'hello \(x^3-x\)', labelHasLatex: true, passesThrough: [[2, 6]] }
         t: { label: '\(\left( 5 t^{3}, 3 t^{5} \right)\)', labelHasLatex: true, passesThrough: [[5, 3]] }
+    showsOf: [{ name: p, shows: "Hi -2; hello x^3-x; (5 t^{3}, 3 t^{5})" }]
 steps:
     - do: typeMath
       name: mi
       value: "4"
-      expect: { renders: { s: { label: 'Hi \(4\)', passesThrough: [[2, 4]] } } }
+      expect:
+          renders: { s: { label: 'Hi \(4\)', passesThrough: [[2, 4]] } }
+          showsOf: [{ name: p, shows: "Hi 4; hello x^3-x; (5 t^{3}, 3 t^{5})" }]
 ```
 
 ### curve.style-description: a curve's style in words
 
-**Statement.** `$c.styleDescription` is the curve's line width, line style and color in words, those of the usual width and a
-solid line left out, and `$c.styleDescriptionWithNoun` is the same with the noun, `curve`. The words
-follow the colors of the reader's theme.
+**Statement.** A curve's style is described in words as any object's is (INHERITANCE-1.14):
+`$c.styleDescription` is its line's width, dash and color, the usual width and a solid line left out,
+and `$c.styleDescriptionWithNoun` is the same with the noun, `curve`.
 
 ```yaml case
 name: the style in words, and with its noun
@@ -595,10 +611,10 @@ expect:
 
 ## A curve through points
 
-### curve.through: a curve with `through` is one smooth curve through its points, in the order written
+### curve.through: a curve with `through` is one curve through its points, in the order written
 
-**Statement.** `through` is a list of points: coordinates, references to points, or a repeat of points.
-The curve goes through each in turn, and follows them when one changes or their number does.
+**Statement.** `through` is a list of points: coordinates, references to points, or a repeat of
+points. The curve goes through each in turn, and follows them when one changes or their number does.
 `$c.throughPoints` are its points, `$c.throughPoints[2]` the second and `$c.throughPoints[2][1]` its
 first coordinate.
 
@@ -697,12 +713,13 @@ expectedFailures:
 
 ### curve.through-not-numbers: a curve isn't drawn on either side of a point with a coordinate that isn't a number
 
-**Statement.** The curve isn't drawn on either side of one of its points while that point has a coordinate with no real
-value, and is drawn there once it has one. Its points keep their math. A control point given for one of its other points
-(curve.controls) is that point plus its vector as before; one whose point has no value is no number, never the
-vector alone. Where the controls are the spline's own, a point's aren't numbers while a neighbor isn't, so the
-curve isn't drawn on either side of that neighbor: one through three points isn't drawn at all. The rest of a
-longer curve is drawn.
+**Statement.** The curve isn't drawn on either side of one of its points while that point has a
+coordinate with no real value, and is drawn there once it has one. Its points keep their math. A
+control point given for one of its other points (curve.controls) is that point plus its vector as
+before; one whose point has no value is no number, never the vector alone. Where the controls are
+the curve's own, those of the points next to it aren't numbers either, so the curve isn't drawn on
+either side of those: one through three points isn't drawn at all. The rest of a longer curve is
+drawn.
 
 ```yaml case
 principle: VALUES-1.2
@@ -754,13 +771,14 @@ expect:
 ### curve.spline: `splineTension` and `splineForm` shape a curve between its points
 
 **Statement.** The curve's direction at a point comes from the points before and after it.
-`splineTension`, from 0 to 1 and 0.8 when not written, says how far it bends: with 0 the curve is a straight segment from each point to the next. A number outside is held to
-the nearer of 0 and 1. `splineForm` says how the neighbors are weighed: `centripetal`, when not written, or `uniform`. Both are
-properties. The length and direction of its bend at each point are its control vectors,
-`$c.controlVectors` (curve.controls).
+`splineTension`, from 0 to 1 and 0.8 when not written, says how far it bends: with 0 the curve is a
+straight segment from each point to the next. A number outside is held to the nearer of 0 and 1.
+`splineForm` says how the neighbors are weighed: `centripetal`, when not written, or `uniform`. Both
+are properties. `$c.controlVectors` are the control vectors they give at each point
+(curve.controls).
 
 ```yaml case
-name: the default is centripetal with tension 0.8, tension 0 gives segments, and one past 1 is 1
+name: the default is centripetal with tension 0.8, tension 0 gives segments, and one past 0 or 1 is that end
 doenetML: |
     <graph>
       <curve name="a" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)"/>
@@ -769,9 +787,10 @@ doenetML: |
       <curve name="d" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineTension="0"/>
       <curve name="e" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineTension="7"/>
       <curve name="f" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineTension="1"/>
+      <curve name="g" through="(-3,1) (-2.5,3.5) (2,5) (2.5,1)" splineTension="-2"/>
     </graph>
     <p name="pa">$a.splineForm $a.splineTension: $a.controlVectors[2][1]</p><p name="pb">$b.splineForm $b.splineTension: $b.controlVectors[2][1]</p><p name="pc">$c.splineForm $c.splineTension: $c.controlVectors[2][1]</p>
-    <p name="pd">$d.splineTension: $d.controlVectors[2][1]</p><p name="pe">$e.splineTension: $e.controlVectors[2][1]</p><p name="pf">$f.splineTension: $f.controlVectors[2][1]</p>
+    <p name="pd">$d.splineTension: $d.controlVectors[2][1]</p><p name="pe">$e.splineTension: $e.controlVectors[2][1]</p><p name="pf">$f.splineTension: $f.controlVectors[2][1]</p><p name="pg">$g.splineTension: $g.controlVectors[2][1]</p>
 expect:
     renders:
         a: { passesThrough: [[-3, 1], [-2.5, 3.5], [2, 5], [2.5, 1]] }
@@ -784,6 +803,7 @@ expect:
         - { name: pd, shows: "0: (0, 0)" }
         - { name: pe, shows: "1: (-0.656, -0.743)" }
         - { name: pf, shows: "1: (-0.656, -0.743)" }
+        - { name: pg, shows: "0: (0, 0)" }
 ```
 
 ```yaml case
@@ -881,12 +901,13 @@ expectedFailures:
 
 ### curve.extrapolate: `extrapolateBackward` and `extrapolateForward` draw a curve on past its ends
 
-**Statement.** With `extrapolateForward` a curve through points goes on past its last point, and with
-`extrapolateBackward` before its first, as far as the edge of its graph. It leaves the end point in the
-direction the curve has there (one whose control vector is (0,0) has none, as every point of a curve with
-`splineTension="0"`: see the open items): along a line where the curve doesn't bend there, else along a parabola that opens up or down, or to a side.
-`$c.extrapolateForwardMode` and `$c.extrapolateBackwardMode` say which: `line`, `parabolaVertical` or
-`parabolaHorizontal`, and nothing where the curve isn't extrapolated.
+**Statement.** With `extrapolateForward` a curve through points goes on past its last point, and
+with `extrapolateBackward` before its first, as far as the edge of its graph. It leaves the end
+point in the direction the curve has there (one whose control vector is (0,0) has none, as every
+point of a curve with `splineTension="0"`: see the open items): along a line where the curve doesn't
+bend there, else along a parabola that opens up or down, or to a side. `$c.extrapolateForwardMode`
+and `$c.extrapolateBackwardMode` say which: `line`, `parabolaVertical` or `parabolaHorizontal`, and
+nothing where the curve isn't extrapolated.
 
 ```yaml case
 name: a curve stops at its ends, or goes on past either
@@ -1232,12 +1253,13 @@ steps:
 
 ### curve.critical-points: where a curve turns, and where its bend changes side, are its properties
 
-**Statement.** `$c.xCriticalPoints` are the points of a curve through points where its tangent is vertical, `$c.yCriticalPoints` those where it is horizontal, and
-`$c.curvatureChangePoints` those where it changes from bending one way to bending the other, each in the order
-along the curve, from its first point to its last (none past them where it is extrapolated). A stretch that is a
-straight line has none. `numXCriticalPoints`, `numYCriticalPoints` and `numCurvatureChangePoints` are how many
-there are. An index picks one, and a second index its coordinate; one a reader sets past the last names nothing, a
-blank.
+**Statement.** `$c.xCriticalPoints` are the points of a curve through points where its tangent is
+vertical, `$c.yCriticalPoints` those where it is horizontal, and `$c.curvatureChangePoints` those
+where it changes from bending one way to bending the other, each in the order along the curve, from
+its first point to its last (none past them where it is extrapolated). A stretch that is a straight
+line has none. `numXCriticalPoints`, `numYCriticalPoints` and `numCurvatureChangePoints` are how
+many there are. An index picks one, and a second index its coordinate; one a reader sets past the
+last names nothing, a blank.
 
 ```yaml case
 principle: DIAGNOSTICS-2.9
@@ -1326,13 +1348,15 @@ expect:
 ### curve.controls: `<bezierControls>` gives a curve's control vectors, one point's after another
 
 **Statement.** A curve bends at each of its points toward two control points, one on the side of the
-previous point and one on the side of the next, each the point plus a control vector. `<bezierControls>` in a
-curve through points gives them: a list of vectors, one for each point in order, each written in it or in
-a `<controlVectors>` of its own. A point's vector is its control vector toward the previous point, and the
-one toward the next is its opposite. `$c.controlVectors[2][1]` is the second point's vector toward the
-first, `$c.controlVectors[2][2]` the one toward the third, and `$c.controlPoints` are the control points
-the same way (curve.control-points). `pointNumber` on a `<controlVectors>` names its point, and one written after it with no
-`pointNumber` is for the point after that one. A point given none keeps the curve's own (curve.spline).
+previous point and one on the side of the next, each the point plus a control vector.
+`<bezierControls>` in a curve through points gives them: a list of vectors, one for each point in
+order, each written in it or in a `<controlVectors>` of its own. A point's vector is its control
+vector toward the previous point, and the one toward the next is its opposite.
+`$c.controlVectors[2][1]` is the second point's vector toward the first, `$c.controlVectors[2][2]`
+the one toward the third, and `$c.controlPoints` are the control points the same way
+(curve.control-points). `pointNumber` on a `<controlVectors>` names its point, and one written after
+it with no `pointNumber` is for the point after that one. A point given none keeps the curve's own
+(curve.spline).
 
 ```yaml case
 name: vectors in order, in a `<controlVectors>` each, by point number, and one left out
@@ -1417,12 +1441,13 @@ expectedFailures:
 
 ### curve.control-directions: `direction` says which of a point's controls are given
 
-**Statement.** `direction` on a `<controlVectors>` is `symmetric`, when not written: its one vector, and the opposite on the other
-side. With `both` it holds two vectors, the one toward the previous point, then the one toward the
-next. With `previous` or `next` its one vector is for that side alone, and with `none` it gives none.
-A side not given is the curve's own, toward the neighbor on that side; what it is at an end of the curve, with no
-neighbor there, isn't stated. With `both` and one vector, the
-second is (1,1), a reader's to drag; with no vector, the first is (1,1).
+**Statement.** `direction` on a `<controlVectors>` is `symmetric`, when not written: its one vector,
+and the opposite on the other side. With `both` it holds two vectors, the one toward the previous
+point, then the one toward the next. With `previous` or `next` its one vector is for that side
+alone, and with `none` it gives none. A side not given is the curve's own, toward the neighbor on
+that side; what it is at an end of the curve, with no neighbor there, isn't stated. A vector it
+isn't given is (1,1), a reader's to drag: the second of `both` with one, and each of a
+`<controlVectors>` with none.
 
 ```yaml case
 name: both, previous, next and none
@@ -1462,12 +1487,13 @@ expectedFailures:
 name: a control given fewer vectors than its direction has starts them at (1,1)
 doenetML: |
     <graph>
-      <curve name="a" through="(1,2) (3,4) (-5,6)"><bezierControls><controlVectors direction="both">(-1,5)</controlVectors><controlVectors/></bezierControls></curve>
+      <curve name="a" through="(1,2) (3,4) (-5,6) (2,1)"><bezierControls><controlVectors direction="both">(-1,5)</controlVectors><controlVectors/><controlVectors direction="both"/><controlVectors direction="previous"/></bezierControls></curve>
+      <curve name="b" through="(1,2) (3,4)"><bezierControls><controlVectors direction="next"/></bezierControls></curve>
     </graph>
-    <p name="p">$a.controlVectors[1][1], $a.controlVectors[1][2], $a.controlVectors[2][1], $a.controlVectors[2][2]</p>
+    <p name="p">$a.controlVectors[1][1], $a.controlVectors[1][2], $a.controlVectors[2][1], $a.controlVectors[2][2]</p><p name="q">$a.controlVectors[3][1], $a.controlVectors[3][2], $a.controlVectors[4][1], $b.controlVectors[1][2]</p>
 expect:
-    renders: { a: { handles: [next, both, none] } }
-    showsOf: [{ name: p, shows: "(-1, 5), (1, 1), (1, 1), (-1, -1)" }]
+    renders: { a: { handles: [next, both, both, previous] }, b: { handles: [next, none] } }
+    showsOf: [{ name: p, shows: "(-1, 5), (1, 1), (1, 1), (-1, -1)" }, { name: q, shows: "(1, 1), (1, 1), (1, 1), (1, 1)" }]
 ```
 
 ```yaml case
@@ -1520,11 +1546,11 @@ expectedFailures:
 
 ### curve.control-handles: a reader has a handle on each control that is given
 
-**Statement.** The controls `<bezierControls>` gives have a handle each, at the control point, beside a
-curve's handles on its points: for `symmetric` and `both` one on either side of the point, for `previous`
-or `next` the one on that side, and none for `none` or for a point with no control given. The first point has none
-on its side before the curve, nor the last on its side after it, unless the curve is
-extrapolated there (curve.extrapolate).
+**Statement.** The controls `<bezierControls>` gives have a handle each, at the control point,
+beside a curve's handles on its points: for `symmetric` and `both` one on either side of the point,
+for `previous` or `next` the one on that side, and none for `none` or for a point with no control
+given. The first point has none on its side before the curve, nor the last on its side after it,
+unless the curve is extrapolated there (curve.extrapolate).
 
 ```yaml case
 name: the handles by direction, at the ends, and at the ends of an extrapolated curve
@@ -1549,11 +1575,11 @@ expect:
 
 ### curve.drag-control: a reader bends a curve by its controls' handles
 
-**Statement.** Dragging a control's handle changes that control vector and no point of the curve. The
-other control of a `symmetric` one stays its opposite, and the other of `both` stays as it is. The change goes to what the vector
-is written with (INTERACTION-1.2), and one a `<controlVectors>` leaves unwritten is kept with the curve
-(curve.control-directions). A point dragged keeps its control vectors, so its control points move with
-it. An extend of the curve is the same curve.
+**Statement.** Dragging a control's handle changes that control vector and no point of the curve.
+The other control of a `symmetric` one stays its opposite, and the other of `both` stays as it is.
+The change goes to what the vector is written with (INTERACTION-1.2), and one a `<controlVectors>`
+leaves unwritten is kept with the curve (curve.control-directions). A point dragged keeps its
+control vectors, so its control points move with it. An extend of the curve is the same curve.
 
 ```yaml case
 principle: [INTERACTION-1.2, REFERENCES-1.5]
@@ -1902,9 +1928,9 @@ expectedFailures:
 
 **Statement.** Each point a spline goes through has two control points, one on each side of it, so
 `$c.controlPoints[2][1]` is one of the second point's. One index alone names no point:
-`$c.controlPoints[2]` is an error at the reference (DIAGNOSTICS-2.7). Either index may be a value a reader
-sets, a blank where it names nothing. A point placed at a control point and dragged moves it, and so
-changes its control vector and not the point of the curve.
+`$c.controlPoints[2]` is an error at the reference (DIAGNOSTICS-2.7). Either index may be a value a
+reader sets, a blank where it names nothing. A point placed at a control point and dragged moves it,
+and so changes its control vector and not the point of the curve.
 
 ```yaml case
 name: one index into controlPoints is an error, and two name a point
@@ -2016,29 +2042,34 @@ expectedFailures:
 - **The domain, the formula and the display of a function taken from a curve** (`$c.f`): pending
   #2080, #2081 and #2082.
 - **A reference to a function with no variable written, in a curve with a `variable`** (`<curve
-  variable="t">$f</curve>`, `f` holding `x^2`): not stated. The JavaScript core reads `f`'s formula in the
-  curve's variable, so nothing is drawn; the cells core draws `f`.
-- **A function or a formula in a curve with `through`, and `<bezierControls>` in a curve without it**: not
-  stated. Both cores ignore a function or a formula beside `through`, and `<bezierControls>` beside a
-  `<function>`. Neither gives a diagnostic, but the JavaScript core does when they are written in a copy.
+  variable="t">$f</curve>`, `f` holding `x^2`): not stated. The JavaScript core reads `f`'s formula
+  in the curve's variable, so nothing is drawn; the cells core draws `f`.
+- **A function or a formula in a curve with `through`, and `<bezierControls>` in a curve without
+  it**: not stated. Both cores ignore a function or a formula beside `through`, and
+  `<bezierControls>` beside a `<function>`. Neither gives a diagnostic, but the JavaScript core does
+  when they are written in a copy.
 - **One index into `$c.controlVectors`** (`$c.controlVectors[2]`): the JavaScript core shows both
   vectors of the point, and the cells core gives an error. `$c.controlPoints[2]` is an error
   (curve.control-points).
 - **What is drawn and what a point is held to while `parMin` is past `parMax`, or either isn't a
   number**: not stated.
-- **What a point is held to on a curve drawn over less than its functions' whole range**: not stated. One constrained to a
-  function's curve with a `parMin` or `parMax` written keeps its `x` past them too, off what is drawn, on
-  both cores; with `nearestPointAsCurve` the JavaScript core holds it to what is drawn, the cells core to
-  the whole curve.
-- **An extrapolation at an end whose control vector is (0,0)**, as with `splineTension="0"`: not stated. Both cores draw
-  nothing past the end, and give the mode as `line`.
-- **The critical points of a curve with a control vector that is (0,0)**: not stated. Both cores list each such point
-  among its `xCriticalPoints` and its `yCriticalPoints`.
-- **The control on the outer side of a curve's end when only its inner one is given** (`direction="previous"`
-  for the last point): not stated. `$c.controlVectors` has a vector that isn't a number there on the JavaScript core, and the curve's own
-  on the cells core. No handle shows it.
-- **A `pointNumber` that isn't a positive whole number**: not stated. With `pointNumber="0"` the JavaScript core
-  ignores the vector and counts from it, and the cells core gives it to the first point.
+- **What a point is held to on a curve drawn over less than its functions' whole range**: not
+  stated. One constrained to a function's curve with a `parMin` or `parMax` written keeps its `x`
+  past them too, off what is drawn, on both cores; with `nearestPointAsCurve` the JavaScript core
+  holds it to what is drawn, the cells core to the whole curve.
+- **An extrapolation at an end whose control vector is (0,0)**, as with `splineTension="0"`: not
+  stated. Both cores draw nothing past the end, and give the mode as `line`.
+- **The critical points of a curve with a control vector that is (0,0)**: not stated. Both cores
+  list each such point among its `xCriticalPoints` and its `yCriticalPoints`, but where it is the
+  last point and the curve is extrapolated past it, the JavaScript core lists a point that isn't a
+  number instead.
+- **The control on the outer side of a curve's end when only its inner one is given**
+  (`direction="previous"` for the last point): not stated. `$c.controlVectors` has a vector that
+  isn't a number there on the JavaScript core, and the curve's own on the cells core. No handle
+  shows it.
+- **A `pointNumber` that isn't a positive whole number**: not stated. With `pointNumber="0"` the
+  JavaScript core ignores the vector and counts from it, and the cells core gives it to the first
+  point.
 - **A curve of one point, or of none** (`through=""`, `<curve/>`): not stated.
 - **`hide` on a `<controlVectors>`, and `alwaysVisible` on a `<bezierControls>`**: not stated.
 - **`periodic` and `numDiscretizationPoints`**: not stated.

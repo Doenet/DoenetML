@@ -18,11 +18,11 @@ extrema as properties (function.extrema, function.global-extrema), and a point c
 `<function>`, a reference to one, an extend with a domain of its own, a function interpolated
 through points. Its value at a number is that of the first piece, in the order written, whose
 `domain` holds the number, so where two domains overlap the piece written first decides, and a piece
-written after one that holds every number is never used. A piece with no domain holds every number (but for
-one that is itself a piecewiseFunction, piecewiseFunction.nested): written last, it is what the
-function is everywhere else. An empty interval holds none, and neither
-does one with an end that isn't a number (`domain="(s,t)"`). At a number none of its pieces holds
-its value is a blank, as outside any function's domain (function.domain). A domain read from values follows them
+written after one that holds every number is never used. A piece with no domain holds every number
+(but for one that is itself a piecewiseFunction, piecewiseFunction.nested): written last, it is what
+the function is everywhere else. An empty interval holds none, and neither does one with an end that
+isn't a number (`domain="(s,t)"`). At a number none of its pieces holds its value is a blank, as
+outside any function's domain (function.domain). A domain read from values follows them
 (VALUES-1.1). Pieces a `<repeat>` or a `<conditionalContent>` gives are pieces in its place
 (PLACEMENT-1.1, PLACEMENT-1.2).
 
@@ -175,7 +175,7 @@ expect:
 **Statement.** A piecewiseFunction is numerical (evaluate.symbolic) unless it writes `symbolic`: its
 value is a number, in a paragraph, in a `<number>`, by an `<evaluate>` and in another function's
 formula, and `NaN` at a symbol, as no piece is known to hold it. `$f.symbolic` is `false`. With
-`symbolic="true"` it is still evaluated at a number, and never a blank for it.
+`symbolic="true"` it is evaluated at a number all the same.
 
 ```yaml case
 principle: evaluate.symbolic
@@ -288,14 +288,16 @@ expect:
 ### piecewiseFunction.shown: outside a graph it is its cases, each with where it is used
 
 **Statement.** Outside a graph a piecewiseFunction is drawn as a brace of cases, a line for each
-piece that holds a number no piece before it holds, and for one whose domain has a letter for an end (`if s < x < t`), though it holds no number (piecewiseFunction.pieces), unless a piece before it holds every number: its formula in the function's variable, then `if`
-and those numbers: an inequality, `x = 2` for a
-single number, several joined by `or`. Pieces with one formula share a line, where the first of them
-is, their numbers joined where they meet. The last line is `otherwise` when it is a piece that
-holds every number, and the pieces with its formula share that line. When no piece before that one
-holds a number, its formula is shown alone. The piecewiseFunction's own `domain` changes none of this. Its display settings are
-those its formulas and numbers are shown with (function.text), whatever its
-pieces write. A piece with no formula is function.piecewise-piece's.
+piece that holds a number no piece before it holds: its formula in the function's variable, then
+`if` and those numbers: an inequality, `x = 2` for a single number, several joined by `or`. Pieces
+with one formula share a line, where the first of them is, their numbers joined where they meet. The
+last line is `otherwise` when it is a piece that holds every number, and the pieces with its formula
+share that line. When no piece before that one holds a number, its formula is shown alone. A piece
+whose domain has a letter for an end has a line too (`if s < x < t`), though it holds no number
+(piecewiseFunction.pieces), unless a piece before it holds every number. The piecewiseFunction's own
+`domain` changes none of this. Its display settings are those its formulas and numbers are shown
+with (function.text), whatever its pieces write. A piece with no formula is
+function.piecewise-piece's.
 
 ```yaml case
 name: each kind of end, one number, and otherwise
@@ -545,8 +547,9 @@ expectedFailures:
   the gap up to it too; with no other piece the first holds every number, the second none.
 - **`$f.formula`**: not stated. The JavaScript core gives a blank; the cells core its cases.
 - **How a piece whose domain has a letter for an end shares a line with others of its formula**: not
-  stated. The JavaScript core joins its numbers to those of the pieces after it, up to one that a
-  letter could overlap; the cells core leaves the piece out.
+  stated. The JavaScript core joins their numbers, unless a piece of another formula between them
+  could, with some value of a letter, hold a number of the later one; the cells core leaves out a
+  piece with a letter.
 - **Whether the piecewiseFunction's own `domain` should be written among its cases**: neither core
   writes it (piecewiseFunction.shown); #368 asks for it.
 - **The line of a piece that is a piecewiseFunction itself**: not stated. The JavaScript core shows
