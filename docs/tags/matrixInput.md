@@ -1144,7 +1144,6 @@ expectedFailures:
         reason: "the update changes nothing"
         fails:
             - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,8,7)\"/>"'
 ```
 
 ```yaml case

@@ -3463,6 +3463,116 @@ impl<'a> PlanCtx<'_, 'a> {
             .then(|| self.p.ar.push_ref(plan))
     }
 
+    /// The reference attribute `name` of the element holds, as written
+    /// (`$r[2].n`), for a message: None when it holds none.
+    pub(crate) fn attr_ref_written(&self, name: &str) -> Option<String> {
+        let d = self.p.rd.dast;
+        let a = d.attr_peek(self.node(), name)?;
+        d.attr_children(a)
+            .iter()
+            .find(|&&n| d.kind(n) == NodeKind::Macro)
+            .map(|&n| format!("${}", d.macro_written(n)))
+    }
+
+    /// The entry `[k]` reference `p` names of a list written in it, as text,
+    /// with fewer entries at load than `k`, and how many it has (#5179): an
+    /// entry that is not there until the list grows. None for any other.
+    pub(crate) fn ref_entry_past_end(&self, p: RefId) -> Option<(i64, usize)> {
+        let plan = &self.p.ar.refs[p.index()];
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let [Step::Elem(e), Step::Iter(index)] = &plan.steps[..] else {
+            return None;
+        };
+        let k = index.constant_value()?;
+        let t = rd.template_up(self.t, plan.hops);
+        let node = rd.referent_row(t, *e).node;
+        if node == NodeId::NONE || d.str(node) != "list" {
+            return None;
+        }
+        let mut text = String::new();
+        for &c in d.children(node) {
+            match d.kind(c) {
+                NodeKind::Text => text.push_str(d.str(c)),
+                _ => return None,
+            }
+        }
+        // Entries at depth zero, white space between them.
+        let (mut count, mut depth, mut inside) = (0usize, 0i32, false);
+        for ch in text.chars() {
+            match ch {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => {}
+            }
+            let space = ch.is_whitespace() && depth == 0;
+            if !space && !inside {
+                count += 1;
+            }
+            inside = !space;
+        }
+        (k > count as i64).then_some((k, count))
+    }
+
+    /// Whether what reference `p` names may not be shown at some time, as
+    /// a value that can change decides (#5179, ACTIONS-1.5): it is in a
+    /// conditional with no else whose condition reads a value, or in an
+    /// iteration `[k]` of a repeat whose length a value gives, or past the
+    /// length written. An action on it does nothing meanwhile.
+    pub(crate) fn ref_may_be_hidden(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let literal = |a: Option<AttrId>| a.is_some_and(|a| rd.attr_text(a).is_some());
+        let number = |node: NodeId, name: &str| {
+            d.attr_peek(node, name)
+                .and_then(|a| rd.attr_text(a))
+                .and_then(|t| t.trim().parse::<f64>().ok())
+        };
+        let mut t = Some(rd.template_up(self.t, plan.hops));
+        let mut prev: Option<ElemId> = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => prev = Some(*e),
+                Step::Iface(cid, _) => {
+                    let def = rd.choice(*cid);
+                    let no_else = def.conditions.iter().all(Option::is_some);
+                    if def.reactive && no_else && !def.conditions.iter().all(|&c| literal(c)) {
+                        return true;
+                    }
+                    return false;
+                }
+                Step::Iter(index) => {
+                    let (Some(tt), Some(r), Some(k)) = (t, prev, index.constant_value()) else {
+                        return false;
+                    };
+                    let node = rd.referent_row(tt, r).node;
+                    if node == NodeId::NONE {
+                        return false;
+                    }
+                    // A length a value gives; a sequence's ends and a
+                    // repeat's `for` are taken as the DoenetML's count.
+                    if !matches!(d.str(node), "repeat" | "repeatForSequence")
+                        || d.attr_peek(node, "length").is_none()
+                    {
+                        return false;
+                    }
+                    let count = number(node, "length");
+                    if count.is_none_or(|n| (k as f64) > n) {
+                        return true;
+                    }
+                    // Into the repeat's template: a later step is not followed.
+                    t = None;
+                }
+                _ => return false,
+            }
+        }
+        false
+    }
+
     /// How many inputs the function reference `p` names takes, where its
     /// DoenetML fixes it (LISTS-1.7, #4759): a `<function>` or a
     /// `<derivative>` written with no extend, copy or `derivVariables` and

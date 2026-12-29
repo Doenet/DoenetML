@@ -559,21 +559,11 @@ impl Document {
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
         out.refusals.extend(refusals);
         // An `<updateValue>` whose write its target can't take changes
-        // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
-        // document drops every write, which is no fault of the target.
-        // One its target can never take was said at load (#3178): once.
-        // One not said at load is decided by a value, which may change,
-        // so it is an info (DIAGNOSTICS-2.2, #4101).
-        let said_at_load = self
-            .diagnostics()
-            .iter()
-            .any(|d| d.code == "doenet-w0223" && d.node == Some(node));
-        if warns
-            && !self.read_only
-            && !out.dropped.is_empty()
-            && !said_at_load
-            && !self.error_within(node)
-        {
+        // nothing, which the call's update says (ACTIONS-1.4,
+        // `doenet-w0223`), each time, whatever the load said: a refusal is
+        // no diagnostic (step D, #5179). A read-only document drops every
+        // write, which is no fault of the target.
+        if warns && !self.read_only && !out.dropped.is_empty() && !self.error_within(node) {
             // A list whose entry has another dimension than the new
             // value's: that entry named (INTERACTION-1.6, #4120).
             let message = match self.entry_of_other_dimension(&out.dropped) {

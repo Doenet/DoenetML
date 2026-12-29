@@ -322,11 +322,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/>"'
 ```
 
 ```yaml case
@@ -363,11 +358,6 @@ expectedFailures:
         reason: "what is chained to the action doesn't run when its target isn't shown: m stays 1; an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 3 (click): m shows'
-            - 'no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
 ```
 
@@ -1058,14 +1048,6 @@ expectedFailures:
             - 'after step 3 (click): shows'
             - 'no error at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
-            - 'after step 1 (click): no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
-            - 'after step 2 (setBoolean): no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
-            - 'after step 3 (click): no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
 ```
 
 ```yaml case

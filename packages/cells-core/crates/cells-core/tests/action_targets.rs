@@ -40,9 +40,16 @@ fn a_target_that_never_takes_a_write_is_an_error_naming_it() {
         ("$c[1]", "7", false),
         ("$a", "7", false),
     ] {
-        let told = told(&format!(
+        let mut told = told(&format!(
             r#"{base}<updateValue name="u" target="{target}" newValue="{new_value}"/>"#
         ));
+        // A target a value holds is an info at load: the click changes
+        // nothing while it holds (#5179).
+        if target == "$live" {
+            assert_eq!(told.len(), 1, "{target}: {told:?}");
+            assert_eq!(told[0].0, "doenet-w0223", "{target}");
+            told.clear();
+        }
         assert_eq!(told.len(), usize::from(error), "{target}: {told:?}");
         for (code, message) in told {
             assert_eq!(code, "cells-action-never-acts", "{target}");

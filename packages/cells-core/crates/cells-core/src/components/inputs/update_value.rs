@@ -105,6 +105,45 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             vec![],
         ));
     }
+    // A target a value can hide: an info at load, there for good, since
+    // the click while it is hidden changes nothing (#5179, ACTIONS-1.5).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_may_be_hidden(*p)
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        ctx.info_at_attribute(
+            None,
+            "doenet-i0060",
+            &format!(
+                "this <updateValue> does nothing while its target, `{reference}`, is not shown, which a value that can change decides"
+            ),
+            &[
+                ("componentType", "updateValue".to_string()),
+                ("reference", reference.clone()),
+            ],
+        );
+    }
+    // An entry past the end of a list written in it, which a click may
+    // grow: an info at load, as nothing changes until it is there (#5179,
+    // DIAGNOSTICS-2.9).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some((k, count)) = ctx.ref_entry_past_end(*p)
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        let s = if count == 1 { "y" } else { "ies" };
+        ctx.info_at_attribute(
+            None,
+            "doenet-w0043",
+            &format!(
+                "this <updateValue> changes nothing until its target, `{reference}`, is there: the list has {count} entr{s} at load, and only a change to it adds entry {k}"
+            ),
+            &[("reference", reference.clone())],
+        );
+    }
     // A wrapper of one (a group, a pick, a case) as a target is its
     // component (ACTIONS-1.6, LISTS-2.4).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
