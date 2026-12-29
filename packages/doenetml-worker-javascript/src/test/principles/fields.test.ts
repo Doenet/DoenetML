@@ -145,7 +145,7 @@ describe("the description of a field", () => {
         ]);
     });
 
-    it("draws nothing with no function, one it can't evaluate, or a value that isn't a number", () => {
+    it("draws nothing with no function, one it can't evaluate, a value that isn't a number, or marks of no length", () => {
         for (const got of [
             field("slopeField", [{}], { haveFunction: false }),
             field("slopeField", [formula("y")], { haveFunction: false }),
@@ -153,6 +153,10 @@ describe("the description of a field", () => {
             field("slopeField", [formula(["*", "a", "x"])]),
             field("slopeField", [formula(["/", "x", "y"])]),
             field("vectorField", [formula("y")]),
+            field("slopeField", [formula("x")], { markLength: 0 }),
+            field("vectorField", [formula("x"), formula("x")], {
+                markLength: NaN,
+            }),
         ]) {
             expect(marks(got, [[1, 0, null]])).eqls([]);
         }

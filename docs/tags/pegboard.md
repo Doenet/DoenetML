@@ -9,7 +9,8 @@ cases that check it, run on the JavaScript core and the cells core.
 **Statement.** There is a peg at each point `(xOffset + m dx, yOffset + n dy)`, for `m` and `n` whole
 numbers; `dx` and `dy` are 1 and the offsets 0 when they aren't written. Each is a property
 (PROPERTIES-2.1). A `dx` or a `dy` that is 0, or isn't a number, is an error at the attribute, read
-as not written, and one written empty is read as not written with a warning (DIAGNOSTICS-2.8).
+as not written, and one written empty is read as not written with a warning (DIAGNOSTICS-2.8). A `dx` or a `dy` that a reader could make 0, or
+not a number, has an info at it, at load (DIAGNOSTICS-2.9), and is read as not written while it is 0.
 
 ```yaml case
 name: the lattice when nothing is written, and as written
@@ -66,6 +67,45 @@ expectedFailures:
             - "after the load: renders b: dy"
             - 'after the load: no error at "dx=\"0\""'
             - 'after the load: no error at "dy=\"0\""'
+```
+
+```yaml case
+name: a dx or dy a reader can make 0 has an info at it, at load, and is read as not written while it is
+principle: [DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <graph><pegboard name="a" dx="$n"/><pegboard name="b" dy="$n"/></graph>
+expect:
+    renders: { a: { dx: 2 }, b: { dy: 2 } }
+    diagnostics:
+        - { level: info, marks: 'dx="$n"' }
+        - { level: info, marks: 'dy="$n"' }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { renders: { a: { dx: 1 }, b: { dy: 1 } } }
+    - do: typeMath
+      name: n
+      value: "4"
+      expect: { renders: { a: { dx: 4 }, b: { dy: 4 } } }
+expectedFailures:
+    js:
+        ref: "#3949, #5234"
+        reason: "no info, and 0 is used as entered"
+        fails:
+            - 'no info at "dx=\"$n\""'
+            - 'no info at "dy=\"$n\""'
+            - "after step 1 (typeMath): renders a: dx"
+            - "after step 1 (typeMath): renders b: dy"
+    cells:
+        ref: "#5180, #5234"
+        reason: "no info, and 0 is used as entered"
+        fails:
+            - 'no info at "dx=\"$n\""'
+            - 'no info at "dy=\"$n\""'
+            - "after step 1 (typeMath): renders a: dx"
+            - "after step 1 (typeMath): renders b: dy"
 ```
 
 ### pegboard.no-label: it takes no label

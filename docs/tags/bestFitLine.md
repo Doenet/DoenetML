@@ -7,7 +7,8 @@ one is `<line>`'s ([line.md](line.md)), as its label (line.label-position), its 
 (INHERITANCE-1.11), and what it shows outside a graph (line.outside-graph). It is drawn through two
 points a core picks, so its cases check its equation instead.
 
-Not stated here: what `variables` with one name, or more than two, gives.
+Not stated here: what `variables` with one name, or more than two, gives, and whether no points that
+nothing can change (`data=""`) has a diagnostic.
 
 ## Its data
 

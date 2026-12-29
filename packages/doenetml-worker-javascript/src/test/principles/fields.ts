@@ -15,7 +15,7 @@ import {
 
 /** The mark a field draws at a point: a slope field's slope there, a vector
  * field's vector; `null` where it draws none (its function has no value
- * there); a sentence for a point that isn't on its lattice. */
+ * there, or its marks no length); a sentence for a point that isn't on its lattice. */
 export type FieldMarks = (
     x: number,
     y: number,
@@ -103,9 +103,10 @@ export function describeField(
             ? props.fDefinitions.map(outputOf)
             : [];
     const { dx, dy, xOffset, yOffset } = lattice;
+    const markLength = numberOrNull(props.markLength);
     return {
         ...lattice,
-        markLength: numberOrNull(props.markLength),
+        markLength,
         maxMarks: numberOrNull(props.maxMarks),
         ...(vector ? { normalize: props.normalize === true } : {}),
         marks: (x, y) => {
@@ -113,6 +114,8 @@ export function describeField(
             if (!onLattice(x, dx, xOffset) || !onLattice(y, dy, yOffset)) {
                 return "it isn't a point of its lattice";
             }
+            // Marks of no length, or of one that isn't a number, aren't drawn.
+            if (!markLength) return null;
             const values = outputs.map((f) => f?.(x, y) ?? null);
             if (!vector) return values[0] ?? null;
             const [u, v] = values;

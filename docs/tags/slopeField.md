@@ -325,7 +325,8 @@ mark is on the screen, in pixels, 20 by default, and `maxMarks` the most marks d
 (PROPERTIES-2.1), and may be a reference, which it follows and which a change to the property changes
 (ATTRIBUTES-1.2, PROPERTIES-1.2). A `dx` or a `dy` that is 0, or isn't a number, is an error at
 the attribute, read as not written, and one written empty is read as not written with a warning
-(DIAGNOSTICS-2.8).
+(DIAGNOSTICS-2.8). A `dx` or a `dy` that a reader could make 0, or
+not a number, has an info at it, at load (DIAGNOSTICS-2.9), and is read as not written while it is 0.
 
 ```yaml case
 name: the settings when nothing is written, and as written
@@ -403,4 +404,43 @@ expectedFailures:
             - 'after the load: no error at "dx=\"0\""'
             - 'after the load: no error at "dy=\"0\""'
             - 'after the load: no error at "dx=\"k\""'
+```
+
+```yaml case
+name: a dx or dy a reader can make 0 has an info at it, at load, and is read as not written while it is
+principle: [DIAGNOSTICS-2.8, DIAGNOSTICS-2.9]
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <graph><slopeField name="a" dx="$n">x</slopeField><slopeField name="b" dy="$n">x</slopeField></graph>
+expect:
+    renders: { a: { dx: 2 }, b: { dy: 2 } }
+    diagnostics:
+        - { level: info, marks: 'dx="$n"' }
+        - { level: info, marks: 'dy="$n"' }
+steps:
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { renders: { a: { dx: 1 }, b: { dy: 1 } } }
+    - do: typeMath
+      name: n
+      value: "4"
+      expect: { renders: { a: { dx: 4 }, b: { dy: 4 } } }
+expectedFailures:
+    js:
+        ref: "#3949, #5234"
+        reason: "no info, and 0 is used as entered"
+        fails:
+            - 'no info at "dx=\"$n\""'
+            - 'no info at "dy=\"$n\""'
+            - "after step 1 (typeMath): renders a: dx"
+            - "after step 1 (typeMath): renders b: dy"
+    cells:
+        ref: "#5180, #5234"
+        reason: "no info, and 0 is used as entered"
+        fails:
+            - 'no info at "dx=\"$n\""'
+            - 'no info at "dy=\"$n\""'
+            - "after step 1 (typeMath): renders a: dx"
+            - "after step 1 (typeMath): renders b: dy"
 ```

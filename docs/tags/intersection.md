@@ -17,8 +17,8 @@ principle:
 - a reload keeps where a reader left the objects, and so the points (SAVING-2.1).
 
 Not stated here: lines whose points have three coordinates, which the JavaScript core gives no point
-and the cells core the point of their first two coordinates; and a `<ray>` or a curve, which it
-doesn't take yet (#463, #445).
+and the cells core the point of their first two coordinates; two segments along one line that share
+only an end; and a `<ray>` or a curve, which it doesn't take yet (#463, #445).
 
 ## The points
 
@@ -48,6 +48,20 @@ expect:
         [graph: line, line, lineSegment, lineSegment, circle, circle, line]
         [(1,1)] [(3,3)] [(1,3)]
         [(3,4), (3,-4)] [(3,4), (3,-4)] [] [(3,4), (-3,4)]
+```
+
+```yaml case
+name: a line, a segment or a circle that touches a circle meets it once, and one that misses it or is inside it nowhere
+doenetML: |
+    <graph>
+      <circle name="c" radius="5"/><circle name="e" center="(4,5)" radius="9/sqrt(2)"/><circle name="a" radius="2"/><circle name="b" center="(3,0)" radius="2"/>
+      <line name="t" through="(0,5) (1,5)"/><line name="m" through="(0,6) (1,6)"/><line name="n" through="(0,0) (1,-1)"/><lineSegment name="s" endpoints="(-5,5) (5,5)"/>
+    </graph>
+    <p>[<intersection>$t $c</intersection>] [<intersection>$n $e</intersection>] [<intersection>$s $c</intersection>] [<intersection>$c $b</intersection>] [<intersection>$m $c</intersection>] [<intersection>$c $a</intersection>]</p>
+expect:
+    shows: |-
+        [graph: circle, circle, circle, circle, line, line, line, lineSegment]
+        [(0,5)] [(-0.5,0.5)] [(0,5)] [(5,0)] [] []
 ```
 
 ```yaml case
@@ -82,6 +96,23 @@ expect:
 ```
 
 ```yaml case
+name: a line and circles through a polygon's corners, each corner once, and a circle that crosses it six times
+doenetML: |
+    <graph>
+      <polygon name="p" vertices="(0,0) (4,0) (4,4) (0,4)"/><line name="l" through="(0,0) (1,1)"/>
+      <triangle name="t"/><triangle name="u" vertices="(0,1) (1,0) (0,-10)"/><triangle name="v" vertices="(-6,1) (6,1) (0,-10)"/>
+      <circle name="c"/><circle name="d" radius="6"/><circle name="e" radius="10"/>
+    </graph>
+    <p>[<intersection>$l $p</intersection>] [<intersection>$t $c</intersection>] [<intersection>$u $c</intersection>]</p>
+    <p>[<intersection>$v $d</intersection>] [<intersection>$v $e</intersection>]</p>
+expect:
+    shows: |-
+        [graph: polygon, line, triangle, triangle, triangle, circle, circle, circle]
+        [(0,0), (4,4)] [(0,1), (1,0)] [(0,1), (1,0), (0.98,-0.198), (0,-1)]
+        [(5.92,1), (-5.92,1), (5.93,0.881), (2.47,-5.47), (-5.93,0.881), (-2.47,-5.47)] [(0,-10)]
+```
+
+```yaml case
 name: two objects written in it, which aren't drawn, and its points by an index
 doenetML: |
     <graph><intersection name="i"><line through="(0,0) (1,1)"/><circle radius="5" center="(1,0)"/></intersection></graph>
@@ -92,10 +123,11 @@ expect:
 
 ### intersection.overlap: what two objects share along a length isn't a point of it
 
-**Statement.** Two objects that share a whole length, or are the same, have no point of
-intersection there: parallel lines, a line written twice, segments that overlap, and a circle
-written twice give nothing. A line along a side of a polygon gives the ends of the side, where the
-sides next to it meet the line.
+**Statement.** Lines and segments that share a whole length have no point of intersection there: a
+line written twice and segments that overlap give nothing, as parallel lines do, and a circle written
+twice. A side of a polygon or a polyline along a line, or along a side of another, gives no point
+itself, but the sides next to it may: a line along a side of a polygon gives the ends of the side,
+where the sides next to it meet the line.
 
 ```yaml case
 name: lines and segments along each other, parallel lines and one circle twice give nothing
@@ -118,6 +150,20 @@ doenetML: |
     <graph><polygon name="p" vertices="(0,0) (4,0) (4,4) (0,4)"/><line name="l" through="(0,0) (1,0)"/></graph>
     <p>[<intersection>$l $p</intersection>]</p>
 expect: { shows: "[graph: polygon, line]\n[(4,0), (0,0)]" }
+```
+
+```yaml case
+name: polygons and polylines with sides along each other meet where another side reaches them
+doenetML: |
+    <graph>
+      <triangle name="t" vertices="(0,1) (1,0) (0,0)"/><polygon name="r" vertices="(0,0) (1,0) (1,1) (0,1)"/><polygon name="s" vertices="(0,-1) (4,-1) (4,2) (0,2)"/>
+      <polyline name="p" vertices="(0,1) (1,0) (0,0)"/><polyline name="q" vertices="(0,0) (1,0) (1,1) (0,1)"/><polyline name="o" vertices="(0,0) (4,0) (1,1) (0,4)"/>
+    </graph>
+    <p>[<intersection>$t $r</intersection>] [<intersection>$t $s</intersection>] [<intersection>$p $q</intersection>] [<intersection>$p $o</intersection>]</p>
+expect:
+    shows: |-
+        [graph: triangle, polygon, polygon, polyline, polyline, polyline]
+        [(1,0), (0,1), (0,0)] [(0,1), (0,0)] [(1,0), (0,1)] [(1,0)]
 ```
 
 ## As the objects change

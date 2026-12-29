@@ -785,9 +785,9 @@ An `expect` has any of:
   - A `<slopeField>`'s and a `<vectorField>`'s, `kind: slopeField` and `vectorField`: its lattice, as a
     pegboard's; `markLength`, in pixels, and `maxMarks`; a vector field's `normalize`; and `marks`,
     checked at the points a case names, each `[x, y, mark]`: a slope field's slope there, a vector
-    field's vector `[u, v]`, or `null` where it draws none (its function has no value there, or
-    its vector no length), compared to within 1e-9 (1e-9 of its size, for a number larger
-    than 1). A point that isn't on the lattice fails the check. Which marks are in view, and which are
+    field's vector `[u, v]`, or `null` where it draws none (its function has no value there, its
+    vector no length, or `markLength` is 0 or not a number), compared to within 1e-9 (1e-9 of its
+    size, for a number larger than 1). A point that isn't on the lattice fails the check. Which marks are in view, and which are
     left out past `maxMarks`, aren't described.
 
   Every other kind (an `angle`) has no description yet:

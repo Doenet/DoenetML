@@ -117,9 +117,10 @@ expect: { showsOf: [{ name: p, shows: "(-9,-6) \\cup (-1,8) | [-9,-6] \\cup (-1,
 ### subsetOfReals.inequalities: an inequality in its variable is the numbers it holds for
 
 **Statement.** An inequality, an equation or `!=` in the variable is the set of the numbers it holds
-for, and `and` and `or` combine them. `variable` names the variable, `x` when it isn't written; one in
-another variable is a blank. Set notation names its own: `{t | t > 4}`. So does a
-membership in the variable, `x elementof (4,5)`, `(4,5) containselement x` and their negations.
+for, and so is a membership of the variable: `x elementof (4,5)`, `(4,5) containselement x` and their
+negations. `and` and `or` combine them. `variable` names the variable, `x` when it isn't written; one
+in another variable is a blank. A `variable` a reader enters, which may not be a symbol, has an info
+at it, at load (DIAGNOSTICS-2.9). Set notation names its own variable: `{t | t > 4}`.
 
 ```yaml case
 name: inequalities and equations
@@ -139,10 +140,10 @@ expect:
 ```yaml case
 name: in another variable, which it has to be written in
 doenetML: |
-    <p><subsetOfReals variable="q">4 &lt; q &lt; 5</subsetOfReals> | <subsetOfReals variable="q">q &gt;= 4</subsetOfReals> | <subsetOfReals variable="q">q != 6</subsetOfReals> | <subsetOfReals variable="q">q = 5</subsetOfReals> | <subsetOfReals variable="q">x &gt; 4</subsetOfReals></p>
+    <p><subsetOfReals variable="q">4 &lt; q &lt; 5</subsetOfReals> | <subsetOfReals variable="q">q &gt;= 4</subsetOfReals> | <subsetOfReals variable="q">q != 6</subsetOfReals> | <subsetOfReals variable="q">q = 5</subsetOfReals> | <subsetOfReals variable="q">x &gt; 4</subsetOfReals> | <subsetOfReals variable="q">q elementof (4,5)</subsetOfReals> | <subsetOfReals variable="q">x elementof (4,5)</subsetOfReals></p>
 expect:
     shows: |-
-        (4,5) | [4,\infty) | (-\infty,6) \cup (6,\infty) | \{ 5 \} | ＿
+        (4,5) | [4,\infty) | (-\infty,6) \cup (6,\infty) | \{ 5 \} | ＿ | (4,5) | ＿
 ```
 
 ```yaml case
@@ -229,13 +230,13 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: ATTRIBUTES-1.2
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.9]
 name: the variable, the subset and the display mode from inputs
 doenetML: |
     <mathInput name="v" prefill="x"/><mathInput name="i" prefill="x > 1"/>
     <choiceInput name="m" preselectChoice="1"><choice>intervals</choice><choice>inequalities</choice></choiceInput>
     <p name="p"><subsetOfReals name="r" variable="$v" displayMode="$m">$i</subsetOfReals></p>
-expect: { showsOf: [{ name: p, shows: "(1,\\infty)" }] }
+expect: { showsOf: [{ name: p, shows: "(1,\\infty)" }], diagnostics: [{ level: info, marks: 'variable="$v"' }] }
 steps:
     - { do: choose, name: m, index: 2, expect: { showsOf: [{ name: p, shows: "x > 1" }] } }
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: p, shows: ＿ }] } }
@@ -246,10 +247,16 @@ steps:
     - { do: choose, name: m, index: 2, expect: { showsOf: [{ name: p, shows: "(1 < y < 3) \\lor (y > 6)" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(1 < y < 3) \\lor (y > 6)" }] } }
 expectedFailures:
-    cells:
-        ref: "#5469"
-        reason: "the display mode isn't followed, with a warning"
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
         fails:
+            - 'no info at "variable=\"$v\""'
+    cells:
+        ref: "#5469, #5180"
+        reason: "the display mode isn't followed, with a warning, and no info at load where a reader could cause it"
+        fails:
+            - 'no info at "variable=\"$v\""'
             - 'unexpected warning cells-unsupported-attribute at "<subsetOfReals name=\"r\" variable=\"$v\" displayMode=\"$m\">$i</subsetOfReals>"'
             - "after step 1 (choose): p shows"
             - "after step 3 (typeMath): p shows"
@@ -380,4 +387,5 @@ steps:
 
 ## Open items
 
-- **What else a `<subsetOfReals>` does**: not stated yet, as what an empty `variable` gives.
+- **What else a `<subsetOfReals>` does**: not stated yet, as what a `variable` that is empty or isn't a
+  symbol gives, and what an end typed as `π` becomes in another input bound to it.
