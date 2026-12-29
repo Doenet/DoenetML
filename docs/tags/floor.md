@@ -13,7 +13,7 @@ to each entry (LISTS-1.9); a blank is kept as a part of a math (VALUES-2.3).
 
 **Statement.** A floor of a value with a numerical value is the largest whole number not above it, an exact number or not
 (`sqrt(2)`, `pi`). A math with no numerical value stays an expression, shown with the floor's
-brackets, a blank in it included. A value within floating-point roundoff of a whole number counts
+brackets, a blank in it included. A floor with nothing in it is a blank, with no brackets (VALUES-1.2). A value within floating-point roundoff of a whole number counts
 as that whole number, as a sequence's count does (CHOICES-2.5): `0.29*100`, 28.999999999999996 in
 floating point, has the floor 29. A value further from a whole number than roundoff is not moved:
 the floor of `3.9999999999` is 3. How much error is allowed for where a calculation has magnified
@@ -43,3 +43,22 @@ name: a value within roundoff of a whole number counts as it, and one further aw
 doenetML: <p><floor>0.29*100</floor>|<floor>3.999999999999999</floor>|<floor>3.9999999999</floor></p>
 expect: { shows: "29|4|3" }
 ```
+
+```yaml case
+principle: VALUES-1.2
+name: with nothing in it, it is a blank, and of a blank it is shown with its brackets
+doenetML: <p>[<floor/>] [<floor><math/></floor>]</p>
+expect: { shows: '[＿] [\lfloor ＿ \rfloor]' }
+expectedFailures:
+    js:
+        ref: "#5273"
+        reason: "shown with its brackets"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#5273"
+        reason: "shown with its brackets"
+        fails:
+            - "after the load: shows"
+```
+
