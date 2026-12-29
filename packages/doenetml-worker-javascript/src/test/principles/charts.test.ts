@@ -83,18 +83,22 @@ describe("what a diagram draws", () => {
         const d = describeDiagram(
             diagram(
                 `<axes decorations="no" vlabels="(0,0.1,0.3)" hlabels="(2,2,6)"><xlabel alignment="nw">x &amp; <m>y^2</m></xlabel></axes><tick-mark axis="horizontal" location="1">A</tick-mark><tick-mark axis="horizontal" location="2">B</tick-mark>`,
+                "",
+                "(0,0,6,10)",
             ),
         );
-        // A rounded step still ends at the last number.
-        expect(
+        const yNumbers = (run: string) =>
             describeDiagram(
-                diagram(
-                    `<axes decorations="no" vlabels="(1,0.333333333333,2)" />`,
-                ),
-            ).yNumbers,
-        ).toEqual([1, 1.33333333333, 1.66666666667, 2]);
+                diagram(`<axes decorations="no" vlabels="${run}" />`),
+            ).yNumbers;
+        // A rounded step still ends at the last number.
+        expect(yNumbers("(1,0.333333333333,2)")).toEqual([
+            1, 1.33333333333, 1.66666666667, 2,
+        ]);
+        // One past an end of the axis isn't drawn.
+        expect(yNumbers("(0,5,10.000000000000002)")).toEqual([0, 5]);
         expect(d).toMatchObject({
-            xRange: [0, 3],
+            xRange: [0, 6],
             yRange: [0, 10],
             xLabel: "x & \\(y^2\\)",
             yLabel: "",
@@ -198,13 +202,23 @@ describe("what a diagram draws", () => {
         const d = describeDiagram(diagram(AXES + box, "", "(0,0,2,10)"));
         expect(d.bars).toEqual([]);
         expect(d.points).toEqual([]);
-        expect(() =>
-            describeDiagram(
-                diagram(
-                    AXES + box.replace(/cliptobbox="yes" stroke/, "stroke"),
-                ),
-            ),
-        ).toThrow(/cut off/);
+        const body = bar("(0.75,2)", "(0.5,3)");
+        const whisker = line("(1,2)", "(1,1)");
+        for (const [drawing, message] of [
+            [box.replace(/cliptobbox="yes" stroke/, "stroke"), /cut off/],
+            [box.replace("<point", '<point cliptobbox="yes"'), /cut off/],
+            [box.replace("(1,9)", "(2,9)"), /over no box/],
+            [line("(0.75,4)", "(1.25,4)") + body, /middle of a box/],
+            [body + line("(1.75,4)", "(2.25,4)"), /middle of a box/],
+            [body + whisker, /no line across its end/],
+            [body + line("(1,5)", "(1,1)"), /no median, whisker/],
+            [body + line("(0.75,4)", "(1.25,3)"), /no median, whisker/],
+            [body + line("(0.875,1)", "(1.125,1)"), /no median, whisker/],
+        ] as [string, RegExp][]) {
+            expect(() => describeDiagram(diagram(AXES + drawing))).toThrow(
+                message,
+            );
+        }
     });
 
     it("tells its title from what is printed beside a mark", () => {
@@ -286,6 +300,9 @@ describe("what a diagram draws", () => {
                 /no length/,
             );
         }
+        expect(() =>
+            describeDiagram(diagram(AXES, "", "(-1e308,0,1e308,1)")),
+        ).toThrow(/too long/);
     });
 });
 

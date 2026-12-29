@@ -214,21 +214,23 @@ function numbersIn(value: string | undefined): number[] {
 const pairIn = (value: string | undefined) =>
     numbersIn(value).slice(0, 2) as Pair;
 
-/** The run of numbers an axis is numbered with, `(first,step,last)`:
- * PreFigure spaces them evenly from the first to the last, so a step the
- * converter has rounded still ends at the last. */
-function runOf(value: string | undefined): number[] | null {
+/** The numbers along an axis that runs between `ends`, from the run
+ * `(first,step,last)`: PreFigure spaces them evenly from the first to the
+ * last, in the whole number of steps nearest to that, so a step the converter
+ * has rounded still ends at the last. It leaves out one past an end, by
+ * however little. */
+function runOf(value: string | undefined, ends: Pair): number[] | null {
     if (value === undefined) return null;
     const [first, step, last] = numbersIn(value);
-    const steps = (last - first) / step;
-    const whole = Math.round(steps);
-    const ends = Math.abs(steps - whole) < 1e-3;
-    const count = ends ? whole : Math.floor(steps);
-    if (!(count < 1000)) throw Error(`an axis with ${count} numbers`);
-    const apart = ends && whole > 0 ? (last - first) / whole : step;
-    return Array.from({ length: Math.max(count + 1, 0) }, (_, i) =>
-        Number((first + i * apart).toPrecision(12)),
-    );
+    const steps = Math.round((last - first) / step);
+    if (!(steps >= 0 && steps < 1000)) {
+        throw Error(`an axis numbered in ${steps} steps`);
+    }
+    return Array.from({ length: steps + 1 }, (_, i) =>
+        i === steps ? last : first + (i * (last - first)) / steps,
+    )
+        .filter((n) => ends[0] <= n && n <= ends[1])
+        .map((n) => Number(n.toPrecision(12)));
 }
 
 /** The side of its place a label is written on, in the words of
@@ -265,6 +267,43 @@ function colorOf(mark: Tag): string | undefined {
     return mark.name === "polygon" ? stroke : (fill ?? stroke);
 }
 
+/** A box while it is read: how wide it is, and the end of a whisker whose
+ * short line across it is still to come. */
+type DrawnBox = ChartBox & {
+    box: Pair;
+    whiskers: Pair;
+    width: number;
+    uncapped: number | null;
+};
+
+/** Add to `box`, the last one drawn, a line drawn after it: its median, a
+ * whisker, or the short line across a whisker's end. Any other is an error,
+ * and so is one drawn before its box, which would be painted over it. */
+function addLine(
+    box: DrawnBox | undefined,
+    [fromX, fromY]: Pair,
+    [toX, toY]: Pair,
+) {
+    if (!box || Math.abs((fromX + toX) / 2 - box.over) > 1e-9) {
+        throw Error("a line of a box plot isn't in the middle of a box");
+    }
+    const [bottom, top] = box.box;
+    const near = (a: number, b: number) =>
+        Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(bottom), Math.abs(top));
+    const length = toX - fromX;
+    if (fromX === toX && toY > fromY && near(fromY, top)) {
+        box.whiskers[1] = box.uncapped = toY;
+    } else if (fromX === toX && toY < fromY && near(fromY, bottom)) {
+        box.whiskers[0] = box.uncapped = toY;
+    } else if (fromY === toY && Math.abs(length - box.width) < 1e-9) {
+        box.median = fromY;
+    } else if (fromY === toY && fromY === box.uncapped && length < box.width) {
+        box.uncapped = null;
+    } else {
+        throw Error("a line of a box is no median, whisker or whisker's end");
+    }
+}
+
 /** What the diagram `xml` of a chart draws. */
 export function describeDiagram(
     xml: string,
@@ -287,6 +326,9 @@ export function describeDiagram(
     if (!(xMin < xMax && yMin < yMax)) {
         throw Error(`an axis of no length: ${drawing.attributes.bbox}`);
     }
+    if (!Number.isFinite(xMax - xMin) || !Number.isFinite(yMax - yMin)) {
+        throw Error(`an axis too long to draw: ${drawing.attributes.bbox}`);
+    }
     // Else PreFigure numbers both axes itself.
     if (axes && axes.attributes.decorations !== "no") {
         throw Error("its axes have numbers of PreFigure's own");
@@ -298,8 +340,7 @@ export function describeDiagram(
     const slices: ChartSlice[] = [];
     // Only a box plot has straight lines: its medians and its whiskers.
     const isBoxPlot = xml.includes("<line ");
-    const boxes: (ChartBox & { box: Pair; whiskers: Pair; width: number })[] =
-        [];
+    const boxes: DrawnBox[] = [];
     const names: string[] = [];
     const marks = new Map<string, Tag>();
     let printed: ChartPrinted[] = [];
@@ -333,6 +374,7 @@ export function describeDiagram(
                     outliers: [],
                     color,
                     width,
+                    uncapped: null,
                 });
                 return;
             }
@@ -346,29 +388,27 @@ export function describeDiagram(
                     !within([at[1], at[1]], up),
             );
         } else if (name === "line") {
-            const [fromX, fromY] = pairIn(attributes.p1);
-            const [toX, toY] = pairIn(attributes.p2);
-            const box = boxes[boxes.length - 1];
             if (attributes.cliptobbox !== "yes" || attributes.fill) {
                 throw Error("a line of a box is filled, or isn't cut off");
             }
-            if (fromX === toX) {
-                box.whiskers = [
-                    Math.min(box.whiskers[0], toY),
-                    Math.max(box.whiskers[1], toY),
-                ];
-            } else if (Math.abs(toX - fromX - box.width) < 1e-9) {
-                box.median = fromY;
-            }
-            // Else it is the short line across a whisker's end.
-        } else if (name === "point" && isBoxPlot) {
-            boxes[boxes.length - 1].outliers.push(pairIn(attributes.p)[1]);
+            addLine(
+                boxes[boxes.length - 1],
+                pairIn(attributes.p1),
+                pairIn(attributes.p2),
+            );
         } else if (name === "point") {
             // The converter leaves out one past an edge.
             if (attributes.cliptobbox === "yes") {
                 throw Error("a point near an edge of its chart is cut off");
             }
-            points.push({ at: pairIn(attributes.p), color });
+            const at = pairIn(attributes.p);
+            if (!isBoxPlot) {
+                points.push({ at, color });
+                return;
+            }
+            const box = boxes[boxes.length - 1];
+            if (at[0] !== box?.over) throw Error("an outlier over no box");
+            box.outliers.push(at[1]);
         } else if (name === "polygon") {
             if (attributes.closed !== "no" || attributes.fill !== undefined) {
                 throw Error("a line is drawn as a closed or a filled shape");
@@ -418,6 +458,10 @@ export function describeDiagram(
     }
     tagsOf(drawing).forEach(draw);
 
+    if (boxes.some((box) => box.uncapped !== null)) {
+        throw Error("a whisker has no line across its end");
+    }
+
     // A pie is a circle only where a unit is as long across as up.
     if (slices.length > 0) {
         const [width, height] = pairIn(diagram.attributes.dimensions);
@@ -436,15 +480,15 @@ export function describeDiagram(
         yRange: axes ? y : null,
         xLabel: axes ? textOf(childNamed(axes, "xlabel")) : null,
         yLabel: axes ? textOf(childNamed(axes, "ylabel")) : null,
-        xNumbers: runOf(axes?.attributes.hlabels),
-        yNumbers: runOf(axes?.attributes.vlabels),
+        xNumbers: runOf(axes?.attributes.hlabels, x),
+        yNumbers: runOf(axes?.attributes.vlabels, y),
         xNames: names.length > 0 ? names : null,
         bars,
         points,
         lines,
         slices,
         boxes: boxes
-            .map(({ width, ...box }) => ({
+            .map(({ width, uncapped, ...box }) => ({
                 ...box,
                 box: within(box.box, y),
                 median:

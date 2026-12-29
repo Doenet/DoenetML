@@ -1030,7 +1030,8 @@ An `expect` has any of:
     - `boxes`: each `{ over, box, median, whiskers, outliers, color }`, a box plot's: the position it is
       over; what its box covers of the vertical axis, `[2.25, 4.75]`; its median; what its box and its
       whiskers cover together, `[1, 6]`; and the outliers drawn as points, a list. What lies past the
-      axis's ends is left out, `box` and `whiskers` `null` when all of either does.
+      axis's ends is left out: `box`, `median` or `whiskers` is `null` when all of it does, and a box
+      with nothing left isn't there.
     - `printed`: each `{ text, at, side }`, a value or a pie's name printed beside a mark, the place
       it is printed at (`at`, in the axes' numbers, or in a pie, whose center is `[0, 0]` and radius 1)
       and the side of it, as `positionFromAnchor` says it (`top`, `upperright`, …). One that a bar is drawn over isn't there.
@@ -1044,8 +1045,10 @@ An `expect` has any of:
   (`{}` checks only that it is there). The other lists are compared whole, and numbers to within 1e-9
   (1e-9 of its size, for a number larger than 1). A drawing that is wrong whatever the case expects
   fails every check of it: a diagram that isn't as large as its `width` and `aspectRatio` say, or that says another
-  short description; a pie that isn't one round circle; an axis of no length, or with numbers of
-  PreFigure's own; a number that isn't finite; a point cut off, or a bar or a line that isn't, at the
+  short description; a pie that isn't one round circle; an axis of no length, too long to draw (its ends
+  further apart than the largest number), or with numbers of
+  PreFigure's own; a box plot whose median is drawn before its box, or whose whisker doesn't run out from
+  an end of its box to a short line across it; a number that isn't finite; a point cut off, or a bar or a line that isn't, at the
   axes' ends. A `color` is the one it is
   filled with, a line's its stroke's, in the light theme, compared without case. A mismatch names the
   field and the entry, from 1: `renders c: bars[2].y is [0,63], expected [0,60]`, `renders c: bars: 4
