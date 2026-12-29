@@ -95,8 +95,8 @@ expectedFailures:
 
 ### orbitalDiagram.not-a-box: an entry that is no box is an empty one, with a warning
 
-**Statement.** An entry other than those (`x`, `uu`, `ue`) can't be read: it is an empty box, with a
-warning at the diagram (DIAGNOSTICS-2.1).
+**Statement.** An entry that isn't one of those orbitalDiagram.content lists, such as `x`, `uu` or
+`ue`, can't be read: it is an empty box, with a warning at the diagram (DIAGNOSTICS-2.1).
 
 ```yaml case
 principle: DIAGNOSTICS-2.1

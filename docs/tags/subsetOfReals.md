@@ -517,8 +517,9 @@ another, as `$a union {9}`, takes no change (INTERACTION-2.2). What is typed may
 subset is written in, and becomes the subset it is: `x ≥ 3` typed is `[3,∞)` in every other input
 bound to it. An input cleared makes it a blank. What isn't a subset, as `x`, typed for one written
 in place, is refused: the subset stays, and the input shows it again, as for a point
-(INTERACTION-1.1). So one written in place has no info at load for what a reader could type. A
-change is kept through a reload (SAVING-2.1).
+(INTERACTION-1.1). One written in place has no info at load for an input bound to it, though
+clearing the input makes it a blank, as a point written in place has none. A change is kept through
+a reload (SAVING-2.1).
 
 ```yaml case
 name: a subset written in place, or with a number in it, takes the subset typed or written by a button

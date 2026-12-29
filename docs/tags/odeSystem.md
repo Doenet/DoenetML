@@ -562,11 +562,12 @@ expectedFailures:
 **Statement.** A solution is computed from the start on, in stretches of the independent variable
 `chunkSize` long, 10 unless written, each to within `tolerance`, a relative error, 0.000001 unless
 written, in at most `maxIterations` steps, 1000 unless written. Where a stretch would take more
-steps the solution ends: past there it is `NaN`, as it is before the start. While anything it is
-computed from is blank (a right-hand side, an initial condition, a variable, the start, or one of
-the three settings), it is a blank past the start (VALUES-2.3), and with a blank start everywhere.
-More iterations, shorter stretches or a larger tolerance take it further. One of the three that
-isn't a number is an error at it, read as not written (DIAGNOSTICS-2.8).
+steps the solution ends: past there it is `NaN`, as it is before the start. Where it can't be
+computed because something it is computed from is blank (a right-hand side, an initial condition, a
+variable, the start, `maxIterations` or `chunkSize`), it is a blank past the start, not `NaN`
+(VALUES-2.3), and with a blank start everywhere. A blank `tolerance` is read as not written
+(DIAGNOSTICS-2.8). More iterations, shorter stretches or a larger tolerance take it further. One of
+the three that isn't a number is an error at it, read as not written (DIAGNOSTICS-2.8).
 
 ```yaml case
 principle: VALUES-2.3
@@ -726,13 +727,13 @@ steps:
 expectedFailures:
     js:
         ref: "#5590"
-        reason: "it is NaN, or a number, while what it is computed from is blank"
+        reason: "it is NaN while what it is computed from is blank"
         fails:
             - "after the load: p shows"
             - "after step 4 (typeMath): p shows"
     cells:
         ref: "#5590"
-        reason: "it is NaN, or a number, while what it is computed from is blank"
+        reason: "it is NaN while what it is computed from is blank"
         fails:
             - "after the load: p shows"
             - "after step 4 (typeMath): p shows"
@@ -757,7 +758,7 @@ steps:
 expectedFailures:
     js:
         ref: "#3949, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN, or a number, while what it is computed from is blank"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
         fails:
             - 'after the load: no info at "variables=\"$v\""'
             - 'after the load: no info at "independentVariable=\"$iv\""'
@@ -771,7 +772,7 @@ expectedFailures:
             - 'after step 5 (typeMath): no info at "variables=\"$v\""'
     cells:
         ref: "#5180, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN, or a number, while what it is computed from is blank"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
         fails:
             - 'no info at "variables=\"$v\""'
             - 'no info at "independentVariable=\"$iv\""'
@@ -781,7 +782,7 @@ expectedFailures:
 
 ```yaml case
 principle: VALUES-2.3
-name: a blank start, maxIterations or tolerance gives a blank
+name: a blank start or maxIterations gives a blank, and a blank tolerance is read as not written
 doenetML: |
     <mathInput name="t0" prefill="0"/><mathInput name="mi" prefill="1000"/><mathInput name="tol" prefill="0.000001"/>
     <odeSystem name="ode" initialConditions="1" initialIndependentVariableValue="$t0" maxIterations="$mi" tolerance="$tol"><rightHandSide>x</rightHandSide></odeSystem>
@@ -794,28 +795,26 @@ steps:
     - { do: typeMath, name: t0, value: "0", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
     - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: p, shows: "1 ＿" }] } }
     - { do: typeMath, name: mi, value: "1000", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
-    - { do: typeMath, name: tol, value: "", expect: { showsOf: [{ name: p, shows: "1 ＿" }] } }
+    - { do: typeMath, name: tol, value: "", expect: { showsOf: [{ name: p, shows: "1 2.72" }] } }
 expectedFailures:
     js:
         ref: "#3949, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN, or a number, while what it is computed from is blank"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
         fails:
             - 'no info at "initialIndependentVariableValue=\"$t0\""'
             - 'no info at "maxIterations=\"$mi\""'
             - 'no info at "tolerance=\"$tol\""'
             - "after step 1 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
-            - "after step 5 (typeMath): p shows"
     cells:
         ref: "#5180, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN, or a number, while what it is computed from is blank"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
         fails:
             - 'no info at "initialIndependentVariableValue=\"$t0\""'
             - 'no info at "maxIterations=\"$mi\""'
             - 'no info at "tolerance=\"$tol\""'
             - "after step 1 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
-            - "after step 5 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -840,7 +839,7 @@ expectedFailures:
             - 'after step 1 (typeMath): Error: The core refused the action "updateValue": workspace.calculatedNumericSolutions[chunk] is not a function'
     cells:
         ref: "#5180, #5590"
-        reason: "no info at load where a reader could cause it; it is NaN, or a number, while what it is computed from is blank"
+        reason: "no info at load where a reader could cause it; it is NaN while what it is computed from is blank"
         fails:
             - 'no info at "chunkSize=\"$cs\""'
             - "after step 1 (typeMath): p shows"
