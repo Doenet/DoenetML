@@ -155,6 +155,7 @@ expect:
         - { name: o, shows: "＿ ＿" }
     diagnostics:
         - { level: info, marks: 'through="$V (3,4)"' }
+        - { level: info, marks: 'x="$mi"' }
 steps:
     - do: typeMath
       name: mi
@@ -170,13 +171,15 @@ expectedFailures:
         ref: "#3210, #3949"
         reason: "a parabola made from a blank point is NaN, and no info at load says a reader could make the point blank"
         fails:
-            - 'after the load: o shows'
+            - "after the load: o shows"
             - 'no info at "through=\"$V (3,4)\""'
+            - 'no info at "x=\"$mi\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "through=\"$V (3,4)\""'
+            - 'no info at "x=\"$mi\""'
 ```
 
 ### parabola.no-parabola: points no parabola passes through give none, with a warning or an info

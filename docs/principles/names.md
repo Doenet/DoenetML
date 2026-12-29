@@ -3644,12 +3644,23 @@ name: a reference to a property of one value is one entry, so an entry after it 
 doenetML: |
     <mathInput name="mi" prefill="3"/><point name="P">($mi, 4)</point><text name="s">hi</text>
     <p><list name="L" type="number">$P.x <number>$L[1]+1</number></list> <list name="T" type="text">$s.value <text>$T[1]</text></list></p>
-expect: { shows: "[3] (3, 4) hi 3, 4 hi, hi" }
+expect: { shows: "[3] (3, 4) hi 3, 4 hi, hi", diagnostics: [{ level: info, marks: '<point name="P">($mi, 4)</point>' }] }
 steps:
     - do: typeMath
       name: mi
       value: "7"
       expect: { shows: "[7] (7, 4) hi 7, 8 hi, hi" }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "<point name=\"P\">($mi, 4)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<point name=\"P\">($mi, 4)</point>"'
 ```
 
 ```yaml case

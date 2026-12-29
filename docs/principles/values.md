@@ -1835,13 +1835,19 @@ principle: REPEATS-1.1
 doenetML: |
     <mathInput name="mi"/><setup><list name="l">(1,2) (3,4)</list></setup>
     <repeatForSequence name="r" from="2" to="3" valueName="v"><setup><point name="P">$l[$v]</point><vector name="w">$l[$v]</vector><point name="Q" x="$v">$l[$v]</point><point name="S">($v, $mi)</point></setup><p name="p">$P|$w</p><p name="q">$Q</p><p name="t">$S</p></repeatForSequence>
-expect: { showsOf: [{ name: "r[1].p", shows: "(3,4)|(3,4)" }, { name: "r[1].q", shows: "(2,4)" }, { name: "r[1].t", shows: "(2,＿)" }, { name: "r[2].p", shows: "＿|＿" }, { name: "r[2].q", shows: "＿" }, { name: "r[2].t", shows: "(3,＿)" }] }
+expect: { showsOf: [{ name: "r[1].p", shows: "(3,4)|(3,4)" }, { name: "r[1].q", shows: "(2,4)" }, { name: "r[1].t", shows: "(2,＿)" }, { name: "r[2].p", shows: "＿|＿" }, { name: "r[2].q", shows: "＿" }, { name: "r[2].t", shows: "(3,＿)" }], diagnostics: [{ level: info, marks: '<point name="S">($v, $mi)</point>' }] }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a point beside a blank it uses has only the coordinates written"
+        ref: "#3210, #3949"
+        reason: "a point beside a blank it uses has only the coordinates written; no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - "after the load: r[2].q shows"
+            - 'after the load: no info at "<point name=\"S\">($v, $mi)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "<point name=\"S\">($v, $mi)</point>"'
 ```
 
 ```yaml case
@@ -2653,7 +2659,24 @@ name: a blank in one coordinate stays in it, written as content, coords or displ
 principle: VALUES-2.3
 doenetML: |
     <mathInput name="mi"/><graph><point name="C">($mi, 2)</point><point name="D">(1, $mi + 2)</point><point name="E" coords="($mi, 2)"/><vector name="F" displacement="(1, $mi)"/></graph><p name="p">$C|$D|$E|$F</p>
-expect: { showsOf: [{ name: p, shows: "(＿,2)|(1,＿+2)|(＿,2)|(1,＿)" }] }
+expect: { showsOf: [{ name: p, shows: "(＿,2)|(1,＿+2)|(＿,2)|(1,＿)" }], diagnostics: [{ level: info, marks: 'coords="($mi, 2)"' }, { level: info, marks: 'displacement="(1, $mi)"' }, { level: info, marks: '<point name="C">($mi, 2)</point>' }, { level: info, marks: '<point name="D">(1, $mi + 2)</point>' }] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'after the load: no info at "coords=\"($mi, 2)\""'
+            - 'after the load: no info at "displacement=\"(1, $mi)\""'
+            - 'after the load: no info at "<point name=\"C\">($mi, 2)</point>"'
+            - 'after the load: no info at "<point name=\"D\">(1, $mi + 2)</point>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'after the load: no info at "coords=\"($mi, 2)\""'
+            - 'after the load: no info at "displacement=\"(1, $mi)\""'
+            - 'after the load: no info at "<point name=\"C\">($mi, 2)</point>"'
+            - 'after the load: no info at "<point name=\"D\">(1, $mi + 2)</point>"'
 ```
 
 ```yaml case

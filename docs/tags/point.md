@@ -267,10 +267,10 @@ expectedFailures:
 **Statement.** `coords="(1, 2)"` gives the whole location as one value, as the content does
 (point.coordinates), so a comma outside brackets, `coords="1, 2"`, is an error there too.
 `coords="$mi"` of a `<mathInput>` has an info at it, at load: an entry that isn't coordinates, such
-as `[5,6]`, leaves the point a blank (DIAGNOSTICS-2.9). `xs="1 2"` gives the location as a list of
-coordinates. `x`, `y` and `z` give one coordinate each. A coordinate nothing gives is 0, and one
-that is a reference in error a blank (DIAGNOSTICS-2.5): `<point x="1"/>` is (1, 0), and
-`<point z="7" xs="1"/>` is (1, 0, 7).
+as `[5,6]`, leaves the point a blank (DIAGNOSTICS-2.9). So has an `x`, a `y` or a `z` a reader
+enters. `xs="1 2"` gives the location as a list of coordinates. `x`, `y` and `z` give one coordinate
+each. A coordinate nothing gives is 0, and one that is a reference in error a blank
+(DIAGNOSTICS-2.5): `<point x="1"/>` is (1, 0), and `<point z="7" xs="1"/>` is (1, 0, 7).
 
 ```yaml case
 name: coords, xs, and x and y
@@ -1849,6 +1849,8 @@ expect:
     diagnostics:
         - { level: info, marks: <constrainToAngles>$a</constrainToAngles> }
         - { level: warning, marks: <constrainToAngles>t</constrainToAngles>, code: doenet-w0222 }
+        - { level: info, marks: 'center="($a,0)"' }
+        - { level: info, marks: 'center="($a,0)"' }
 steps:
     - do: typeMath
       name: a
@@ -1865,17 +1867,19 @@ steps:
               - { ref: $T, value: "(3,4,2)" }
 expectedFailures:
     js:
-        ref: "#2747"
-        reason: "an angle dropped because of a value is a warning, not an info"
+        ref: "#2747, #3949"
+        reason: "an angle dropped because of a value is a warning, not an info; no info: a reader could leave something missing, and nothing says so at load"
         fails:
-            - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
             - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
+            - 'no info at "center=\"($a,0)\""'
+            - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #4612, #4240"
-        reason: "no info where an input gives the only angle, and no warning for an angle written as a symbol"
+        ref: "#2962, #4612, #4240, #5180"
+        reason: "no info where an input gives the only angle, and no warning for an angle written as a symbol; no info at load where a reader could cause it"
         fails:
             - 'no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'no warning at "<constrainToAngles>t</constrainToAngles>"'
+            - 'no info at "center=\"($a,0)\""'
 ```
 
 ```yaml case

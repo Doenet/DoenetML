@@ -307,6 +307,7 @@ expect:
     shows: "[2] [2] [graph: point, point, line] [graph: point, point] [graph: point, point, point, point] (1, 2), (2, 4), (2, 3), (3, 6)"
     diagnostics:
         - { level: info, marks: 'to="$length"' }
+        - { level: info, marks: '<point>($x, $mult$x)</point>' }
 steps:
     - do: typeMath
       name: length
@@ -334,11 +335,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$length\""'
+            - 'no info at "<point>($x, $mult$x)</point>"'
     cells:
-        ref: "#3798"
+        ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$length\""'
+            - 'no info at "<point>($x, $mult$x)</point>"'
 ```
 
 ```yaml case
@@ -356,6 +359,7 @@ expect:
     shows: "[2] [2] (1, 2), (2, 4) (2, 3), (3, 6) (1, 2), (2, 4), (2, 3), (3, 6) |(1, 2), (2, 4), (2, 3), (3, 6)|"
     diagnostics:
         - { level: info, marks: 'to="$length"' }
+        - { level: info, marks: '<point>($x, $mult$x)</point>' }
 steps:
     - do: typeMath
       name: length
@@ -383,11 +387,13 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$length\""'
+            - 'no info at "<point>($x, $mult$x)</point>"'
     cells:
-        ref: "#3798"
+        ref: "#3798, #5180"
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$length\""'
+            - 'no info at "<point>($x, $mult$x)</point>"'
 ```
 
 ```yaml case

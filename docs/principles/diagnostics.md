@@ -1535,9 +1535,10 @@ drawn either, with a warning that suggests an input in the math answered with `f
   coordinates, and a legend holds only labels, so neither has a place for other content (decided
   on #3250).
 - A shape with no text of its own (a `<polygon>`, a `<rectangle>`, a `<polyline>`, a
-  `<lineSegment>`) outside a `<graph>` isn't drawn: at the document's top level it has no
-  diagnostic, and in a `<p>` or other container that holds text it is a warning (`w0107`). A
-  `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on #3250).
+  `<lineSegment>`, a region between curves) outside a `<graph>` isn't drawn: at the document's top
+  level it has no diagnostic, and in a `<p>` or other container that holds text it is a warning
+  (`w0107`). A `<point>` or a `<line>` is shown there as its coordinates or its equation (decided on
+  #3250).
 
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8, DIAGNOSTICS-1.3.
 
@@ -1548,7 +1549,7 @@ cells core: nor for a `<slider>` there), #4359 (the cells core: nor for what a `
 doesn't take directly), #4384 (the JavaScript core: that warning doesn't say to use a `<stack>`, and
 a `<slider>` in a `<sideBySide>` is warned about), #4261 (a `<slider>` whose `from` is above its
 `to` is no error), #5232 (both cores: the warning for a misplaced tag is at what holds it, not at
-the tag), #5234 and #5235 (both cores: values an attribute can't use, and a tag without an attribute
+the tag), #5234, #5235 and #5284 (both cores: values an attribute can't use, and a tag without an attribute
 it can't work without, are warnings, or silent).
 
 **Cases.**
@@ -5476,8 +5477,11 @@ expectedFailures:
 **Exceptions.** A value that comes from a reference that can change is judged as the document runs:
 while it is invalid, the attribute is read as not written. That is an info at the attribute, at
 load, wherever a reader could make the value invalid (DIAGNOSTICS-2.9):
-`<number displayDigits="$n">` with `n` from a math input is an info, not an error. A `<slider>`
-whose `step` is 0 or less because of a value stays at its `from` instead (`slider.impossible`).
+`<number displayDigits="$n">` with `n` from a math input is an info, not an error. A `credit` and a
+`condition` that can't be used are errors, but aren't read as not written, which would give full
+credit, or show the case: `credit="abc"` is 0, `credit="2"` is 1 (`answer.credit-formula`), and the
+case with `condition="1"` isn't shown. A `<slider>` whose `step` is 0 or less because of a value
+stays at its `from` instead (`slider.impossible`).
 
 **Why.** An attribute the tag doesn't have, or a value it can't read, can do nothing reasonable,
 so it is an error: a misspelled keyword is the same mistake as a misspelled attribute, and as easy
@@ -6358,6 +6362,10 @@ an iteration not made yet.
   snaps back (INTERACTION-1.1), or a list typed into a plain `<mathInput>`, which is a blank
   (LISTS-1.7). An entry the input takes, but that what reads it can't use, has an info: `[5,6]`,
   where `<point coords="$mi"/>` reads the input.
+- **A position read from what a reader enters has one:** a point's `coords` or `x`, a line's
+  `equation`, a circle's `center`, a segment's `endpoints`, the `vertices` of a polygon or a
+  polyline, a vector's `head`, `tail` or `displacement`, and a point or a line with such a value in
+  its content. While the input is empty, or holds what isn't coordinates, the object isn't drawn.
 - **A setting a reader can clear has one, also where a blank has a meaning of its own.** With
   `<constrainToGrid dx="$dx"/>`, clearing `dx` leaves `x` unconstrained (point.constraints): the blank
   keeps that meaning, and there is an info at `dx="$dx"`, at load.

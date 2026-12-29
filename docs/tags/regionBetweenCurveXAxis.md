@@ -152,6 +152,8 @@ expect:
         E: { coords: [3, 0] }
         I: { coords: [1, -0.5] }
         D: { coords: [null, 9] }
+    diagnostics:
+        - { level: info, marks: 'x="$mi"' }
 steps:
     - do: typeMath
       name: mi
@@ -165,6 +167,17 @@ steps:
       expect:
           renders:
               B: { coords: [2.5, 0] }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info: a reader could leave something missing, and nothing says so at load"
+        fails:
+            - 'no info at "x=\"$mi\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "x=\"$mi\""'
 ```
 
 ## Open items
