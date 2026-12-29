@@ -2876,16 +2876,6 @@ expectedFailures:
             - 'no info at "$ml[$i]"'
             - 'after step 1 (typeMath): no info at "<point name=\"P\" x=\"3\">$ml[$i]</point>"'
             - 'after step 1 (typeMath): no info at "<point name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</point>"'
-    cells:
-        ref: "#4608"
-        reason: "no info at load for a list's entry an input picks, which may be one coordinate"
-        fails:
-            - "after the load: no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
-            - "after the load: no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
-            - "after step 1 (typeMath): no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
-            - "after step 1 (typeMath): no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
-            - "after step 2 (typeMath): no info at \"<point name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</point>\""
-            - "after step 2 (typeMath): no info at \"<point name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</point>\""
 ```
 
 ```yaml case
@@ -2958,16 +2948,6 @@ expectedFailures:
             - 'no info at "$ml[$i]"'
             - 'after step 1 (typeMath): no info at "<vector name=\"P\" x=\"3\">$ml[$i]</vector>"'
             - 'after step 1 (typeMath): no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$ml[$i]</vector>"'
-    cells:
-        ref: "#4608"
-        reason: "no info at load for a list's entry an input picks, which may be one coordinate"
-        fails:
-            - "after the load: no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
-            - "after the load: no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
-            - "after step 1 (typeMath): no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
-            - "after step 1 (typeMath): no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
-            - "after step 2 (typeMath): no info at \"<vector name=\\\"P\\\" x=\\\"3\\\">$ml[$i]</vector>\""
-            - "after step 2 (typeMath): no info at \"<vector name=\\\"Z\\\" x=\\\"3\\\" z=\\\"7\\\">$ml[$i]</vector>\""
 ```
 
 ```yaml case
@@ -3002,12 +2982,6 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<vector name=\"P\" x=\"3\">$m</vector>"'
             - 'after step 1 (typeMath): no info at "<vector name=\"Z\" x=\"3\" z=\"7\">$m</vector>"'
-    cells:
-        ref: "#4608"
-        reason: "a vector with x written reads a math input as two components, so it shows a blank y, not one component"
-        fails:
-            - "after the load: p shows \"[( 3, ＿ )] [( 3, 0, 7 )]\", expected \"[3] [(3, 0, 7)]\""
-            - "after step 2 (typeMath): p shows \"[( 3, ＿ )] [( 3, 0, 7 )]\", expected \"[3] [(3, 0, 7)]\""
 ```
 
 ```yaml case
