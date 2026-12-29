@@ -229,12 +229,6 @@ expect:
     showsOf:
         - { name: p, shows: "-0.25 0 1 4 0.25|0 0.25 6.5 9" }
         - { name: q, shows: "( 2, 4 )|( -3, -0.333 )|( 1, 7 )|( 2, 4 )" }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "the extrema of a piecewise function holding a piecewise function as a piece are lost"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -262,12 +256,6 @@ expect:
         - { name: q, shows: "\\begin{cases} x^{2} & \\text{if } -1 < x \\le 1\\\\ 1 - \\frac{x^{2}}{4} & \\text{if } -4 < x \\le -1 \\text{ or }1 < x \\le 4\\\\ \\cos(\\pi x) & \\text{otherwise} \\end{cases}" }
     renders:
         f: { extent: [-5, 8], passesThrough: [[2, 0], [9, null]] }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "shown as a blank"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case

@@ -133,7 +133,11 @@ fn a_function_of_one_with_no_formula_is_evaluated_through_its_pieces() {
     assert_eq!(shown(pieces, "$$d(2)"), "NaN");
     let formulas = "$e.formula $d.formula $c.formula";
     assert_eq!(shown(spline, formulas), "＿ ＿ ＿");
-    assert_eq!(shown(pieces, formulas), "＿ ＿ ＿");
+    // A function of a piecewise function is that function, what it
+    // shows included (piecewiseFunction.nested, #5209): its formula reads
+    // as the piecewise function's (ADR 0104).
+    assert_eq!(shown(pieces, "$e.formula"), shown(pieces, "$h.formula"));
+    assert_eq!(shown(pieces, "$d.formula $c.formula"), "＿ ＿");
     let told = "$h.symbolic $e.symbolic $e.maxima";
     assert_eq!(shown(spline, told), "true true (3, 4)");
     assert_eq!(shown(pieces, told), "false false (3, 4)");

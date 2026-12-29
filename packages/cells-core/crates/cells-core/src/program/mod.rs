@@ -1467,7 +1467,21 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             // piece is that function's pieces, searched as they are.
             let mut of = of;
             let one = 1 + DOMAIN_CELLS;
-            if of != Pieces::Numeric
+            if of == Pieces::Nested {
+                // A piece that is a piecewise function: its pieces, each
+                // cut to that piece's domain (#5209).
+                let mut flat = vals[..one].to_vec();
+                for p in vals[one..].as_chunks::<{ PIECE_CELLS + 1 }>().0 {
+                    let (piece, nested) = p.split_at(PIECE_CELLS);
+                    if nested[0] != 0.0 {
+                        flat_pieces(engine, piece, &mut flat);
+                    } else {
+                        flat.extend_from_slice(piece);
+                    }
+                }
+                vals = flat;
+                of = Pieces::Piecewise;
+            } else if of != Pieces::Numeric
                 && vals.len() == one + PIECE_CELLS
                 && let Some(h) = handle(vals[one])
                 && let Some(pieces) = spline_pieces(engine, h, vals[one + 1])
@@ -3186,6 +3200,42 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
             out[i] = y;
         }
     }
+}
+
+/// The piece `p` ([`PIECE_CELLS`]) of a piecewise function onto `out`:
+/// where its expression is pieces (it is a piecewise function, or one made
+/// from one), those, each cut to its domain, and so on down.
+fn flat_pieces(engine: &mut Engine, p: &[f64], out: &mut Vec<f64>) {
+    match handle(p[0]).and_then(|h| spline_pieces(engine, h, p[1])) {
+        Some(sub) => {
+            for q in sub.as_chunks::<PIECE_CELLS>().0 {
+                let mut cut = [0.0; PIECE_CELLS];
+                cut[..2].copy_from_slice(&q[..2]);
+                cut[2..].copy_from_slice(&domain_within(&q[2..], &p[2..]));
+                flat_pieces(engine, &cut, out);
+            }
+        }
+        None => out.extend_from_slice(p),
+    }
+}
+
+/// The part of the piece domain `d` within the piece domain `within`
+/// ([`in_domain`]'s cells): no domain where either is none.
+fn domain_within(d: &[f64], within: &[f64]) -> [f64; DOMAIN_CELLS] {
+    if d[..2].iter().chain(&within[..2]).any(|v| v.is_nan()) {
+        return [f64::NAN; DOMAIN_CELLS];
+    }
+    let end = |a: (f64, f64), b: (f64, f64), lo: bool| {
+        let first = if lo { a.0 > b.0 } else { a.0 < b.0 };
+        match (first, a.0 == b.0) {
+            (_, true) => (a.0, if a.1 != 0.0 && b.1 != 0.0 { 1.0 } else { 0.0 }),
+            (true, false) => a,
+            (false, false) => b,
+        }
+    };
+    let (lo, lo_closed) = end((d[0], d[2]), (within[0], within[2]), true);
+    let (hi, hi_closed) = end((d[1], d[3]), (within[1], within[3]), false);
+    [lo, hi, lo_closed, hi_closed]
 }
 
 /// The pieces an interpolated function's `pieces` value `h` holds (ADR

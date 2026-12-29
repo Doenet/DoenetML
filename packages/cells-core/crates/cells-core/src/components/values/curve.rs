@@ -1313,7 +1313,10 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let wrote_variable = written.iter().any(Option::is_some);
         // Its children one function (`<function>$f</function>`): in that
         // function's variable and on its domain, unless it writes its own.
-        let of = referenced_function(ctx, &nodes)?.map(|(_, parts)| parts);
+        let (of_expr, of) = match referenced_function(ctx, &nodes)? {
+            Some((expr, parts)) => (Some(expr), Some(parts)),
+            None => (None, None),
+        };
         let var = n_variables(ctx, written, 1).remove(0);
         let (domain, has_domain) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
         let parts = match of {
@@ -1337,8 +1340,13 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let expr = if nodes.is_empty() {
             Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)))
         } else if numerically {
-            // Of a function evaluated numerically: no formula either.
-            Wire::missing()
+            // Of a function evaluated numerically: its formula, in its own
+            // variable, which for a piecewise function is its cases and for
+            // an interpolated one none (#5209).
+            match of_expr {
+                Some(expr) if !wrote_variable => Wire::from(expr),
+                _ => Wire::missing(),
+            }
         } else if applying.is_some() {
             unapplied()
         } else {
