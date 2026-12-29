@@ -832,9 +832,9 @@ chart's axis ends past its bars in the same way, but always holds 0: with no neg
 starts there, and with no positive one it ends one step above it.
 
 `yMin`, `yMax`, `xMin` and `xMax` written are where the axis starts and ends instead. Its numbers are
-still multiples of the step. One bound written past the end the axis would have is kept, and the other
-end follows it, as for values that are all at that bound: `yMin="6"` over a bar of 4 gives an axis from
-6 to 7. What lies past a bound isn't drawn: a bar and a line are cut off there,
+still multiples of the step. One bound written at or past the end the axis would have is kept, and the
+other end follows it, to where a scatter's axis ends for values that are all at that bound: `yMin="6"`
+over a bar of 4 gives an axis from 6 to 7. What lies past a bound isn't drawn: a bar and a line are cut off there,
 though a bar is still measured from 0; a point past it is left out whole, and one inside it is drawn
 whole, however near the edge.
 
@@ -1043,12 +1043,14 @@ doenetML: |
     <chart name="b" type="bar" yMax="-3">4</chart>
     <chart name="d" type="scatter" xMin="9"><series x="1 2 3">4 9 2</series></chart>
     <chart name="e" type="scatter" xMax="-9"><series x="1 2 3">4 9 2</series></chart>
+    <chart name="f" type="bar" yMin="5">4</chart>
 expect:
     renders:
         a: { kind: chart, yRange: [6, 7], bars: [] }
         b: { kind: chart, yRange: [-4, -3], bars: [] }
         d: { kind: chart, xRange: [9, 10], points: [] }
         e: { kind: chart, xRange: [-10, -9], points: [] }
+        f: { kind: chart, yRange: [5, 6], bars: [] }
 expectedFailures:
     js:
         ref: "#5585"
@@ -1062,6 +1064,8 @@ expectedFailures:
             - 'after the load: renders d: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
             - 'after the load: renders e: xRange is [0,4], expected [-10,-9]'
             - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: renders f: yRange is [0,5], expected [5,6]'
+            - 'after the load: renders f: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
     cells:
         ref: "#5585"
         reason: "the bound is ignored"
@@ -1074,6 +1078,8 @@ expectedFailures:
             - 'after the load: renders d: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
             - 'after the load: renders e: xRange is [0,4], expected [-10,-9]'
             - 'after the load: renders e: points: 3 drawn ([{"at":[1,4],"color":"#1f5dff"},{"at":[2,9],"color":"#1f5dff"},{"at":[3,2],"color":"#1f5dff"}]), expected 0'
+            - 'after the load: renders f: yRange is [0,5], expected [5,6]'
+            - 'after the load: renders f: bars: 1 drawn ([{"x":[0.6,1.4],"y":[0,4],"color":"#1f5dff"}]), expected 0'
 ```
 
 ```yaml case
@@ -1141,6 +1147,7 @@ name: a bar wholly past a bound has no value printed, isn't said, and gives its 
 principle: [chart.printed-values, chart.spoken, chart.legend]
 doenetML: |
     <chart name="c" type="bar" yMin="5" displayValues categories="A B"><series><label>a</label>4 9</series><series><label>b</label>2 1</series></chart>
+    <chart name="d" type="bar" yMin="5"><series><label>a</label>4 2</series><series>9 8</series></chart>
 expect:
     renders:
         c:
@@ -1149,6 +1156,7 @@ expect:
             printed: [{ text: "9", at: [1.8, 9], side: top }]
             legend: { entries: [{ label: a }] }
             spoken: [{ series: a, marks: ["B: 9"] }, { series: b, marks: [] }]
+        d: { kind: chart, legend: null }
 expectedFailures:
     js:
         ref: "#5585"
@@ -1157,6 +1165,7 @@ expectedFailures:
             - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
             - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
             - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
+            - 'after the load: renders d: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
     cells:
         ref: "#5585"
         reason: "its value is printed and said, and its series has a legend entry"
@@ -1164,6 +1173,7 @@ expectedFailures:
             - 'after the load: renders c: printed: 4 drawn ([{"text":"4","at":[0.8,4],"side":"top"},{"text":"9","at":[1.8,9],"side":"top"},{"text":"2","at":[1.2,2],"side":"top"},{"text":"1","at":[2.2,1],"side":"top"}]), expected 1'
             - 'after the load: renders c: legend.entries: 2 drawn ([{"swatch":"rectangle","label":"a","color":"#1f5dff"},{"swatch":"rectangle","label":"b","color":"#D4042D"}]), expected 1'
             - 'after the load: renders c: spoken is [{"series":"a","marks":["A: 4","B: 9"]},{"series":"b","marks":["A: 2","B: 1"]}], expected [{"series":"a","marks":["B: 9"]},{"series":"b","marks":[]}]'
+            - 'after the load: renders d: legend is {"position":"outsideright","entries":[{"swatch":"rectangle","label":"a","color":"#1f5dff"}]}, expected null'
 ```
 
 ### chart.slices: a pie draws the values of its one series as shares of a circle, clockwise from the top
@@ -1974,7 +1984,7 @@ expect:
 ### chart.printed-values: `displayValues` prints each value beside what is drawn for it
 
 **Statement.** With `displayValues`, each value is printed beside its mark, unless the mark lies
-past a bound (chart.axes): above a bar, below a
+wholly past a bound (chart.axes): above a bar, below a
 negative one, above a point, whether or not a line chart draws its points, and at the rim of a
 pie's slice, outside it. A histogram prints the count of each bin above its bar, 0 for
 a bin with no values, and a box plot prints nothing (chart.boxes). In a stacked chart each is at the end of its own part of the bar, over
@@ -2047,7 +2057,7 @@ expect:
 
 **Statement.** A reader with a screen reader can step through what a chart draws: each bar, slice,
 and point over a position by the position's name and its value (`North: 41`), and each point at an
-`x` by its two numbers (`1, 4`). A bar or a point past a bound isn't said. A chart that draws several series has them as a level of its own, each by
+`x` by its two numbers (`1, 4`). A bar wholly past a bound, or a point past one, isn't said. A chart that draws several series has them as a level of its own, each by
 its label, or by its place, as `series 2`, when it has none or one with no text in it
 (DIAGNOSTICS-1.3), with its marks in it. A line chart that draws no points has one stop for each
 line, its series' label or place. A box is said by its label, or its number with none, and its five-number
@@ -2335,12 +2345,12 @@ expectedFailures:
 
 ### chart.legend: a legend is drawn when a series has a label, unless `legend` is false; `showLegend` says whether it is
 
-**Statement.** A chart draws a legend when at least one of the series it draws, holding
-values, has a `<label>` with text in it, unless `legend` is false; a box plot has none (chart.boxes). `$c.showLegend` says whether a legend is drawn.
+**Statement.** A chart draws a legend when at least one of the series it draws something
+for has a `<label>` with text in it, unless `legend` is false; a box plot has none (chart.boxes). `$c.showLegend` says whether a legend is drawn.
 A series with no values draws none, so a chart whose only labeled
 series is empty has no legend, and so has one whose only values aren't numbers. The legend has an
-entry for each labeled series something is drawn for, so none for one whose bars all lie past a
-bound, in order: its label beside a swatch in the
+entry for each labeled series something is drawn for, so none for one whose bars all lie wholly past
+a bound, in order: its label beside a swatch in the
 color it is drawn in, a line for a line chart and a box for the others. A pie's names its slices, by
 their names, so it has one whenever a slice is drawn.
 
