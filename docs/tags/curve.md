@@ -1760,15 +1760,6 @@ steps:
     - { do: click, name: b, expect: { showsOf: [{ name: p, shows: "both both (-1, 5) (1, 1)" }] } }
     - { do: click, name: n, expect: { showsOf: [{ name: p, shows: "none none (0.163, -0.59) (-0.163, 0.59)" }], renders: { c: { handles: [none, none, none] } } } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "none none (0.163, -0.59) (-0.163, 0.59)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5266"
-        reason: "the curve keeps the direction written"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (click): p shows"
-            - "after step 2 (click): renders c: handles"
-            - "after step 3 (reload): p shows"
 ```
 
 ### curve.control-handles: a reader has a handle on each control that is given

@@ -302,11 +302,29 @@ pub(crate) mod control_vectors_tag {
                 Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
             }
             given => {
-                let word = match given {
-                    Some(OrRef::Literal(word)) => word,
-                    _ => "symmetric",
+                // Its curve's at the point it names, which a change to it
+                // writes and a reload keeps (#5266).
+                let point =
+                    (a.pointNumber.as_ref().ok().copied()).filter(|k| k.is_finite() && *k >= 1.0);
+                let curve = |ty: ComponentType| {
+                    matches!(ty, ComponentType::Curve | ComponentType::EquilibriumCurve)
                 };
-                Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
+                match point
+                    .and_then(|k| ctx.ancestor_entry(curve, "vectorControlDirections", k as i64))
+                {
+                    // Its code, read as its word.
+                    Some(code) => {
+                        let code = wiring.hidden(code);
+                        Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
+                    }
+                    None => {
+                        let word = match given {
+                            Some(OrRef::Literal(word)) => word,
+                            _ => "symmetric",
+                        };
+                        Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
+                    }
+                }
             }
         };
         wiring.set_planned(Planned {

@@ -9574,6 +9574,29 @@ impl PlanCtx<'_, '_> {
         self.p.ancestor_prop(self.t, self.e, which, name)
     }
 
+    /// Entry `k` (from 1) of list prop `name` of the nearest ancestor of
+    /// the element whose type `which` accepts: a `<controlVectors>`'s
+    /// direction, its curve's at its point (#5266). None where there is
+    /// none, or it has no such prop.
+    pub(crate) fn ancestor_entry(
+        &mut self,
+        which: impl Fn(ComponentType) -> bool,
+        name: &str,
+        k: i64,
+    ) -> Option<Source> {
+        let Some(Some(Source::Flow(Flow::Alias(Arg::Ref(p, _))))) =
+            self.p.ancestor_prop(self.t, self.e, which, name)
+        else {
+            return None;
+        };
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.entries.push(EntryIndex {
+            index: IndexPlan::constant(k),
+            width: 1,
+        });
+        Some(Source::reference(self.p.ar.push_ref(plan)))
+    }
+
     /// Entry `k` (from 1) of list prop `name` of the answer the element is
     /// the one input of, written in it (a choice answer's
     /// `submittedIndices`): the missing value past its live length. None

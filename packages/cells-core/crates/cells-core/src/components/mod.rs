@@ -3785,7 +3785,9 @@ mod tests {
         // warning at it (#5250).
         // `own_port_leaf`: a matrix's filled entry, its own port, is a leaf
         // of its expression a change writes through (#5363).
-        const PLAN_CTX_METHODS: usize = 357;
+        // `ancestor_entry`: a `<controlVectors>`'s direction is its
+        // curve's at its point (#5266).
+        const PLAN_CTX_METHODS: usize = 358;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
