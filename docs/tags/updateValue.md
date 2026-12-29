@@ -64,25 +64,27 @@ steps:
 
 ## Coordinates
 
-### updateValue.coordinates: a point, a vector, or a property holding its coordinates takes a new value of coordinates
+### updateValue.coordinates: a point, a vector, or a property holding its coordinates as a tuple takes a new value of coordinates
 
 **Statement.** A target that is a point or a vector, or a property that holds its coordinates as a
-whole (a point's `xs` or `coords`, a vector's `head` or `tail`, a circle's `center`), takes a
+tuple (a point's `coords`, a vector's `head` or `tail`, a circle's `center`), takes a
 `newValue` of coordinates. They are spread across the target, so one `<updateValue>` moves the whole
-point: `target="$P.xs" newValue="(5,6)"` sets `x` to 5 and `y` to 6. A one-coordinate point's `xs`
-takes a number. A new value is evaluated as coordinates without `simplify`:
+point: `target="$P.coords" newValue="(5,6)"` sets `x` to 5 and `y` to 6. A point's or a vector's `xs`
+is a list, set as one (ACTIONS-1.4): `target="$P.xs" newValue="5 6"` sets `x` to 5 and `y` to 6, and
+`newValue="(5,6)"`, one entry, can't be applied to a list of two. A one-coordinate point's `xs`
+takes a number, a list of one. A new value is evaluated as coordinates without `simplify`:
 `newValue="$v.tail+(1,1)"` moves a tail one unit up and one unit right, and `target="$v"
 newValue="2$v"` doubles a vector. A point made from another object's coordinates
 (`<point extend="$v.tail"/>`) passes the write to that object (INTERACTION-1.2). A new value with
 another number of coordinates changes nothing: INTERACTION-1.6.
 
 ```yaml case
-name: a property holding a point's coordinates takes a point, spread across it
+name: a property holding a point's coordinates as a tuple takes a point, spread across it
 doenetML: |
     <point name="P">(1,2)</point>
     <circle name="c" center="(3,4)"/>
     <vector name="v" tail="(1,1)" head="(4,3)"/>
-    <updateValue name="uvXs" target="$P.xs" newValue="(5,6)"/>
+    <updateValue name="uvCoords" target="$P.coords" newValue="(5,6)"/>
     <updateValue name="uvCenter" target="$c.center" newValue="(7,8)"/>
     <updateValue name="uvTail" target="$v.tail" newValue="(-3,-2)"/>
 expect:
@@ -92,7 +94,7 @@ expect:
         - { ref: $v.tail, value: "(1,1)" }
         - { ref: $v.head, value: "(4,3)" }
 steps:
-    - { do: click, name: uvXs, expect: { references: [ { ref: $P, value: "(5,6)" } ] } }
+    - { do: click, name: uvCoords, expect: { references: [ { ref: $P, value: "(5,6)" } ] } }
     - { do: click, name: uvCenter, expect: { references: [ { ref: $c.center, value: "(7,8)" } ] } }
     - { do: click, name: uvTail, expect: { references: [ { ref: $v.tail, value: "(-3,-2)" }, { ref: $v.head, value: "(4,3)" } ] } }
 ```
@@ -110,6 +112,52 @@ expect:
 steps:
     - { do: click, name: uvShift, expect: { references: [ { ref: $v.tail, value: "(2,2)" }, { ref: $v.head, value: "(4,3)" } ] } }
     - { do: click, name: uvDouble, expect: { references: [ { ref: $v.tail, value: "(2,2)" }, { ref: $v, value: "(4,2)" } ] } }
+```
+
+```yaml case
+name: the xs of a point or a vector is set as a list, and a tuple, one entry, is an error at load
+principle: [ACTIONS-1.4, INTERACTION-1.6]
+doenetML: |
+    <setup><point name="P">(1,2)</point><vector name="v">(1,2)</vector></setup>
+    <p name="q"><updateValue name="a" target="$P.xs" newValue="3 4"/><updateValue name="b" target="$P.xs" newValue="(5,6)"/><updateValue name="c" target="$v.xs" newValue="3 4"/><updateValue name="d" target="$v.xs" newValue="(5,6)"/><updateValue name="e" target="$P.xs" newValue="7, 8"/></p>
+    <p name="p">$P $v</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧⟦⟧" }, { name: p, shows: "(1, 2) (1, 2)" }]
+    diagnostics:
+        - { level: error, marks: '<updateValue name="b" target="$P.xs" newValue="(5,6)"/>' }
+        - { level: error, marks: '<updateValue name="d" target="$v.xs" newValue="(5,6)"/>' }
+steps:
+    - { do: click, name: a, expect: { showsOf: [{ name: p, shows: "(3, 4) (1, 2)" }] } }
+    - { do: click, name: c, expect: { showsOf: [{ name: p, shows: "(3, 4) (3, 4)" }] } }
+    - { do: click, name: e, expect: { showsOf: [{ name: p, shows: "(7, 8) (3, 4)" }] } }
+expectedFailures:
+    js:
+        ref: "#5419"
+        reason: "a tuple is applied, and a list is refused: with commas, by an error at load, and with spaces when clicked"
+        fails:
+            - "after the load: q shows"
+            - 'no error at "<updateValue name=\"b\" target=\"$P.xs\" newValue=\"(5,6)\"/>"'
+            - 'no error at "<updateValue name=\"d\" target=\"$v.xs\" newValue=\"(5,6)\"/>"'
+            - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"a\" target=\"$P.xs\" newValue=\"3 4\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"a\" target=\"$P.xs\" newValue=\"3 4\"/>"'
+            - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"c\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'unexpected error doenet-e0098 at "<updateValue name=\"e\" target=\"$P.xs\" newValue=\"7, 8\"/>"'
+            - "after step 3 (click): p shows"
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"a\" target=\"$P.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"c\" target=\"$v.xs\" newValue=\"3 4\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"e\" target=\"$P.xs\" newValue=\"7, 8\"/>"'
+    cells:
+        ref: "#5419"
+        reason: "a tuple is applied, and a list written with spaces is refused when clicked"
+        fails:
+            - 'after the load: q shows'
+            - 'no error at "<updateValue name=\"b\" target=\"$P.xs\" newValue=\"(5,6)\"/>"'
+            - 'no error at "<updateValue name=\"d\" target=\"$v.xs\" newValue=\"(5,6)\"/>"'
+            - 'after step 1 (click): p shows'
+            - 'after step 2 (click): p shows'
+            - 'after step 3 (click): p shows'
 ```
 
 ```yaml case

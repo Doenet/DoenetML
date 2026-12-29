@@ -55,18 +55,6 @@ pub struct ErrorBox {
     pub place: BoxPlace,
 }
 
-/// Where a refused rebuild's error box goes (#3042): at the input whose
-/// change was refused, in the build the document kept. Unlike an
-/// [`ErrorBox`] it shows no diagnostic of [`Document::diagnostics`]: its
-/// diagnostic is the tick's `rebuild_failure`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct RebuildBox {
-    /// The component the error box goes before or after.
-    pub at: CompIdx,
-    /// Before `at` (an input not shown now), or after it.
-    pub place: BoxPlace,
-}
-
 impl Document {
     /// Where the box of every error that no shown `_error` component
     /// already stands for goes (DIAGNOSTICS-1.2), in the diagnostics' order: at the
@@ -147,8 +135,10 @@ impl Document {
             // An error inside an element shown as a box (a reference on a
             // cycle the element's box stands for, NAMES-1.7) is shown by
             // that box; an award or a choice made by reference is boxed
-            // before its owner instead.
-            if *cause != Cause::MadeChild && chain.iter().any(|&a| shown_box(a)) {
+            // before its owner instead, unless its owner is a box too
+            // (#4943).
+            let inside = if *cause == Cause::MadeChild { 1 } else { 0 };
+            if chain.iter().skip(inside).any(|&a| shown_box(a)) {
                 continue;
             }
             // The component made for the cause, else for the nearest
@@ -268,19 +258,6 @@ impl Document {
             && (self.loaded.made_from_error)
                 .binary_search(&self.components.dast_node[c.index()])
                 .is_ok()
-    }
-
-    /// Where the error box of a rebuild refused at `input`, the input whose
-    /// change asked for it, goes (#3042): after the input, by the rules
-    /// [`Document::error_boxes`] places an error's box by (DIAGNOSTICS-1.2).
-    /// An input not shown now marks its place, and one in a graph is
-    /// followed by the outermost graph's error box. `input` is the
-    /// instance that was changed, so a repeat's error box follows the
-    /// iteration whose input it was.
-    pub(crate) fn rebuild_box(&self, input: CompIdx) -> RebuildBox {
-        let rendered = self.shown_components();
-        let (at, place) = self.move_out(input, BoxPlace::After, &rendered);
-        RebuildBox { at, place }
     }
 
     /// Whether each component is shown now: rendered, not hidden, and not
@@ -426,27 +403,6 @@ pub(crate) fn error_chains(
         .iter()
         .enumerate()
         .filter(|(_, d)| d.kind == Kind::Error)
-        // An answer's `type` that disagrees with its input is ignored, and
-        // the answer built as its input decides (ANSWERS-1.3): no box.
-        .filter(|(_, d)| {
-            !(d.attribute.as_deref() == Some("type")
-                && d.node
-                    .is_some_and(|n| dast.kind(n) == NodeKind::Element && dast.str(n) == "answer"))
-        })
-        // A styleNumber of 0 on a graphical object is read as not written,
-        // and the object is drawn in style 1; a style definition of style 0
-        // or below changes no style (INHERITANCE-1.5): no box.
-        .filter(|(_, d)| !matches!(d.code, "doenet-e0108" | "doenet-e0107"))
-        // A size of an input that can't be read is read as not written,
-        // and the input drawn at its default (#2995): no box. A graph's is
-        // boxed (DIAGNOSTICS-2.8).
-        .filter(|(_, d)| {
-            !(d.code == "cells-bad-size"
-                && d.node.is_some_and(|n| {
-                    dast.kind(n) == NodeKind::Element
-                        && matches!(dast.str(n), "mathInput" | "textInput")
-                }))
-        })
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];

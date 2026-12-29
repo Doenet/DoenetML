@@ -608,6 +608,15 @@ impl Outlining<'_> {
                     {
                         return true;
                     }
+                    // A conditional of one case, which shows it or nothing
+                    // (VALUES-2.5, #5253).
+                    if let Body::Choice(cid) = el.body
+                        && let def = &self.settled.choices[cid.index()]
+                        && def.reactive
+                        && def.branches.len() == 1
+                    {
+                        return true;
+                    }
                     Some(el.component_type)
                 }
                 // One list by an index (`$c[$i]`).

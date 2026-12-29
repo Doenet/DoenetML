@@ -7,7 +7,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { loadCore, type CallResult, type DoenetCore } from "../src";
+import { loadCore, type Update, type DoenetCore } from "../src";
 
 const WASM = fileURLToPath(
     new URL("../../cells-core/pkg-test/cells_wasm_bg.wasm", import.meta.url),
@@ -34,9 +34,9 @@ const SOURCE = `
 class Page {
     elements: Record<string, any> = {};
     root: any[] = [];
-    take(result: CallResult, root: number) {
+    take(result: Update, root: number) {
         this.root = [root];
-        const diff = result.changes as any;
+        const diff = result.tree as any;
         if (!diff) return;
         for (const [id, u] of Object.entries<any>(diff.elements)) {
             if (u.element) {
@@ -77,7 +77,7 @@ function open(flags?: any) {
     const first = doc.load({ source: SOURCE, flags });
     expect(first.ok).toBe(true);
     page.take(first, doc.getTree().root);
-    const check = (r: CallResult) => {
+    const check = (r: Update) => {
         const flat = doc.getTree() as any;
         page.take(r, flat.root);
         const whole = new Page();
@@ -111,7 +111,7 @@ describe("a list grown past what its document was compiled to read", () => {
             // What the change does not touch is not sent anew: its renderer,
             // with the reader's focus in it, stays.
             for (const name of ["n", "ti", "mi", "ai", "g", "P"]) {
-                const u = (r.changes as any).elements[id(name)];
+                const u = (r.tree as any).elements[id(name)];
                 expect(u?.element, `${name} at ${n}`).toBe(undefined);
             }
         }
@@ -134,10 +134,10 @@ describe("a list grown past what its document was compiled to read", () => {
             ]),
         );
         expect((r as any).refusedRequests).toEqual([]);
-        expect(Object.keys((r.changes as any).elements).length).toBeGreaterThan(
+        expect(Object.keys((r.tree as any).elements).length).toBeGreaterThan(
             80,
         );
-        const sent = JSON.stringify([r.changes, page.elements, r.diagnostics]);
+        const sent = JSON.stringify([r.tree, page.elements, r.diagnostics]);
         expect(sent).not.toContain("hinted");
         expect(sent).not.toContain("solved");
     });

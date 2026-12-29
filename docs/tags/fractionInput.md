@@ -120,7 +120,6 @@ expectedFailures:
         reason: "the change is refused, with an info"
         fails:
             - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$g.numerator\" newValue=\"6\"/>"'
 ```
 
 ## Properties

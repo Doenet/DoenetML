@@ -131,3 +131,23 @@ fn entries_in_a_copy_of_a_matrix_row_replace_the_sources() {
         assert_eq!(text(&doc, "p"), shows, "{body}");
     }
 }
+
+/// A reference to a label in a copy of a text is left out with a warning,
+/// as a label written there is; in a text written alone it is its text
+/// (#4968).
+#[test]
+fn a_reference_to_a_label_in_a_copy_of_a_text_is_left_out() {
+    for (body, shows, warns) in [
+        (r#"<text copy="$t">$lab</text>"#, "hi", true),
+        (r#"<text>$lab</text>"#, "M", false),
+        (r#"<text copy="$t">$t2</text>"#, "yo", false),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><text name="t">hi</text><text name="t2">yo</text><label name="lab">M</label></setup><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), shows, "{body}");
+        let warned = doc.diagnostics().iter().any(|d| d.code == "doenet-w0107");
+        assert_eq!(warned, warns, "{body}");
+    }
+}

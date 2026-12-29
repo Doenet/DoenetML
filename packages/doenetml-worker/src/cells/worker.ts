@@ -44,7 +44,7 @@ import {
     entryValue,
 } from "../../../doenetml-core/src/cells/bridge/events";
 import type {
-    CallResult,
+    Update,
     Flags,
     HostQuestion,
     LocaleData,
@@ -121,10 +121,10 @@ export type ViewerReply = {
     questions: HostQuestion[];
 };
 
-function viewerReply(result: CallResult): ViewerReply {
+function viewerReply(result: Update): ViewerReply {
     return {
         ok: result.ok,
-        ...(result.changes ? { changes: result.changes } : {}),
+        ...(result.tree ? { changes: result.tree } : {}),
         questions: result.questions,
     };
 }
@@ -638,7 +638,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * result says each answer submitted (`AnswerChange.submitted`), in the
      * current core's shape (`Answer.js`'s `submitAnswer`); whether any was.
      */
-    _recordSubmissions(result: CallResult | undefined): boolean {
+    _recordSubmissions(result: Update | undefined): boolean {
         // A container's check work first, as the current core sends it.
         for (const event of this._cells.doc?.takeCheckWorkEvents() ?? []) {
             this._recordEvent(event);
@@ -863,7 +863,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     //
     // What a viewer that makes property requests and the verbs calls (step
     // 9), beside the renderer actions above. Each answers with the
-    // viewer-facing part of its `CallResult`; the rest stays here: the
+    // viewer-facing part of its `Update`; the rest stays here: the
     // state reports, the events, the clock and the solution permission.
 
     /** Where replies the viewer did not ask for go: the clock's ticks and
@@ -1020,13 +1020,13 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     /** A call on the document, and what this worker does after one: its
      * events, its state report, its clock. */
-    _call(what: string, act: (doc: CellsDocument) => CallResult): ViewerReply {
+    _call(what: string, act: (doc: CellsDocument) => Update): ViewerReply {
         const result = this._cells.call(what, act);
         this._afterCall(result);
         return viewerReply(result);
     }
 
-    _afterCall(result: CallResult) {
+    _afterCall(result: Update) {
         const submitted = this._recordSubmissions(result);
         if (result.snapshotChanged) this._afterTick(submitted);
         this._schedule(result.nextWakeAt);
@@ -1040,13 +1040,14 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     _wakeTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** Wake at `at` (the clock's time, `performance.now()`), and tell the
-     * document the time then; none, and the clock sleeps. */
-    _schedule(at: number | undefined) {
+     * document the time then; none (null, as an update says it since step
+     * D), and the clock sleeps. */
+    _schedule(at: number | null | undefined) {
         if (this._wakeTimer !== null) {
             clearTimeout(this._wakeTimer);
             this._wakeTimer = null;
         }
-        if (!this._clockOn || at === undefined) return;
+        if (!this._clockOn || at == null) return;
         this._wakeTimer = setTimeout(
             () => {
                 this._wakeTimer = null;

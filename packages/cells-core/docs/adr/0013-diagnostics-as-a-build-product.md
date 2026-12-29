@@ -10,6 +10,9 @@ Amended 2026-11-23: a cycle boxes the component it names, and the
 document loads (see the amendment at the end).
 Amended by ADR 0096: the parser's error nodes are lint findings, each of
 its own severity, an error standing as an `_error`.
+Amended 2026-12-29 (step D, a maintainer decision): the type system makes
+a diagnostic made outside the compile impossible, and what a call refuses
+is a `RefusedRequest` of its update (see the amendment at the end).
 
 Every diagnostic the core reports about a document (an error, a warning,
 an info, an accessibility finding) is computed by one pure function of the
@@ -289,3 +292,47 @@ boxes. Only a cycle through no component the author wrote still fails
 the load, reported with no node. Where the text above says a cycle is
 reported with no node or is the one finding a load cannot proceed past,
 read it as that last case.
+
+## Amendment: only the compile makes a diagnostic, 2026-12-29
+
+Decided by the maintainer: "Move click-time messages to refusedRequests.
+Make the type system such that adding diagnostics is structurally
+impossible. The diagnostics type should only exist in `compile`." Two
+click-time messages had crept back in: an `<updateValue>` whose write its
+target could not take said `doenet-w0223` as an info when clicked, and an
+action that a value refused said `cells-action-refused`; a rebuild past
+the size budget was a warning with an error box at the input (#3042). Each
+appeared and disappeared as values changed, which this ADR rules out.
+
+- **The type.** `Diagnostic` is declared in `compile/diagnostics.rs`. Its
+  constructors (`error`, `warning`, `info`, `accessibility`, `parse`) are
+  `pub(in crate::compile)`, and a field visible only there seals it, so no
+  struct literal outside the compile names one. Outside the compile a
+  diagnostic is read, never made: the document holds the compile's lists
+  as `Diagnostics`, which only the compile constructs and which derefs to
+  a slice. Code outside the compile that runs for it (the style tables, a
+  side-by-side's sizes) tells a `Sink`, which only the compile creates or
+  reads back; the style tables made again at run time from a reader's
+  values tell a discarding one, so they say nothing. A guard test
+  (`what_makes_a_diagnostic_is_the_compiles`) holds the visibility.
+- **What a call refuses.** A tick's `TickOutcome` holds no diagnostic. What
+  it refused is a `Refusal` (`component`, `node`, `reason`, `code`,
+  `message`): `changedNothing` for an `<updateValue>` whose write its
+  target can't take (`doenet-w0223`), `notAllowedNow` for an action its
+  target doesn't allow now (`cells-action-refused`), `tooLarge` for a
+  change past the size budget (`cells-too-large`). The core API returns
+  each as a `RefusedRequest` of the call's update, with its code, message
+  and position, and keeps none: the next call is told only of what it
+  refused. Nothing of a refusal enters the tree; a renderer may show it at
+  the component for as long as it likes.
+- **What a call fails.** A rebuild that fails for any other reason, a core
+  bug, is the call's `failure` (`ok: false`), and the document is as it
+  was. A call refused before it reaches the core (a read-only document, a
+  bad argument) fails the same way, `cells-refused`; a panic, `cells-fatal`.
+- **Where diagnostics go.** An update carries `diagnostics` only from a
+  call that compiles: a load, or one that compiles again (a variant, a
+  locale). `getDiagnostics()` reads the compile's list.
+- **What says it instead.** A document whose action a value could refuse
+  is told so at load, by the compile, which may make an info (#5179). The
+  spec cases that expected the info at the click wait on
+  "click-time w0223 info is now a refusedRequest".

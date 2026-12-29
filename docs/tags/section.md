@@ -577,12 +577,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<section><p>x</p></section>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p><section><p>x</p></section></p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<section><p>x</p></section>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p><section><p>x</p></section></p>"'
 ```
 
 ```yaml case
@@ -594,12 +588,6 @@ expect:
         - { level: warning, marks: <shortDescription>sd</shortDescription> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<shortDescription>sd</shortDescription>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

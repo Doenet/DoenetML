@@ -4992,7 +4992,9 @@ fn a_sequence_whose_length_a_value_gives_is_its_values() {
     )
     .unwrap();
     assert!(
-        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"
+            || d.code == "cells-parameter-may-empty"
+            || d.code == "cells-items-may-be-none"),
         "{:?}",
         doc.diagnostics()
     );
@@ -5101,7 +5103,9 @@ fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
         ))
         .unwrap();
         assert!(
-            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"
+                || d.code == "cells-parameter-may-empty"
+                || d.code == "cells-items-may-be-none"),
             "{:?}",
             doc.diagnostics()
         );
@@ -5212,8 +5216,12 @@ fn a_typed_list_with_a_sequence_whose_length_a_value_gives_follows_its_count() {
             r#"<mathInput name="n" prefill="{n}"/><p name="p">{body}</p>"#
         ))
         .unwrap();
+        // The infos at a count a reader enters and an index past it
+        // (DIAGNOSTICS-2.9).
         assert!(
-            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            doc.diagnostics().iter().all(|d| {
+                ["doenet-a0003", "cells-parameter-may-empty", "doenet-i0054"].contains(&d.code)
+            }),
             "{:?}",
             doc.diagnostics()
         );
@@ -5286,7 +5294,9 @@ fn a_sort_by_the_component_an_input_names_follows_it() {
         ))
         .unwrap();
         assert!(
-            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+            doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"
+                || d.code == "cells-parameter-may-empty"
+                || d.code == "cells-items-may-be-none"),
             "{:?}",
             doc.diagnostics()
         );
@@ -5675,8 +5685,14 @@ fn a_capped_list_of_positions_counts_and_lists_its_entries() {
     // target would go.
     let q = doc.resolve_path("q").unwrap();
     assert_eq!(doc.rendered_text(q), "1|＿");
+    // `$se[2]` names nothing while `m` is below 2: an info (DIAGNOSTICS-2.9).
     assert!(
-        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        doc.diagnostics().iter().all(|d| [
+            "doenet-a0003",
+            "cells-parameter-may-empty",
+            "doenet-i0054"
+        ]
+        .contains(&d.code)),
         "{:?}",
         doc.diagnostics()
     );
@@ -5830,10 +5846,11 @@ fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
     let codes: Vec<_> = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code != "doenet-a0003")
+        .filter(|d| d.code != "doenet-a0003" && d.code != "cells-parameter-may-empty")
         .map(|d| d.code.to_string())
         .collect();
-    assert!(codes.is_empty(), "{codes:?}");
+    // `$s[4]` names nothing while `k` is below 2 (DIAGNOSTICS-2.9).
+    assert_eq!(codes, ["doenet-i0054"]);
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "7");
 }
 
@@ -5848,8 +5865,15 @@ fn a_list_extending_a_repeat_is_indexed_by_its_values() {
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
     // Each as written (math.content, VALUES-1.1), as the repeat shows it.
-    assert_eq!(doc.rendered_text(p), "2 * 1|2 * 2|2 * 1|2 * 2");
+    // The copyWithState would alias the repeat's entries, linked to them:
+    // refused, its entry the blank (COPIES-1.9, #3015).
+    assert_eq!(doc.rendered_text(p), "2 * 1|2 * 2|＿|2 * 2");
     assert!(doc.diagnostics().iter().all(|d| d.code != "cells-no-entry"));
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported")
+    );
 }
 
 /// A repeat written in a typed list whose iterations are each a bare
@@ -6072,9 +6096,8 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
     );
 }
 
-/// A region with fewer than two functions has none and draws nothing, as
-/// the current core's (its PreFigure conversion then warns); with more,
-/// it is between its first two.
+/// A region with fewer than two functions has none and draws nothing, a
+/// warning at it (#5235); with more, it is between its first two.
 #[test]
 fn a_region_with_fewer_than_two_functions_has_none() {
     let doc = load(
@@ -6084,12 +6107,18 @@ fn a_region_with_fewer_than_two_functions_has_none() {
            <point name="p" x="1" y="5"><constrainTo>$a</constrainTo></point></graph>"#,
     )
     .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .all(|d| d.code.starts_with("doenet-a")),
-        "{:?}",
-        doc.diagnostics()
+    let codes: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| d.code)
+        .collect();
+    // c's third function is ignored, a warning at it (#5247).
+    assert_eq!(
+        codes,
+        [
+            "cells-region-needs-two-functions",
+            "cells-region-needs-two-functions",
+            "cells-region-extra-function"
+        ]
     );
     let (view, root) = view(&doc, DisplayFlags::default());
     for (name, have, defs) in [("a", false, 0), ("b", false, 0), ("c", true, 2)] {
@@ -6275,7 +6304,10 @@ fn a_text_reads_a_collect_of_texts_and_a_paragraph_a_texts_words() {
     let found: Vec<_> = doc
         .diagnostics()
         .iter()
-        .filter(|d| d.code.starts_with("cells-") || d.code == "doenet-w0203")
+        .filter(|d| {
+            (d.code.starts_with("cells-") && d.code != "cells-parameter-may-empty")
+                || d.code == "doenet-w0203"
+        })
         .map(|d| d.code)
         .collect();
     assert!(found.is_empty(), "{found:?}");

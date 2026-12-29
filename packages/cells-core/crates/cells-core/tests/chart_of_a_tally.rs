@@ -93,10 +93,11 @@ fn a_chart_packs_its_series() {
     assert_eq!(c["categories"].as_array().unwrap().len(), 7);
 }
 
-/// A chart of no type draws nothing, so sends no names.
+/// A chart of no type it knows draws nothing, so sends no names (one
+/// with no type at all is an error, boxing it: #5235).
 #[test]
 fn a_chart_of_no_type_sends_no_categories() {
-    let c = &sent("<chart>4 9</chart>", "chart")[0];
+    let c = &sent(r#"<chart type="donut">4 9</chart>"#, "chart")[0];
     assert_eq!(c["categories"], json!([]));
     assert_eq!(c["values"], json!([4.0, 9.0]));
 }

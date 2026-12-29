@@ -23,13 +23,15 @@ its evaluations are computed as the reference changes).
 variable, written with spaces between them (`input="2 3"`): the value `$$f(2, 3)` gives
 (function.evaluate). A list in `input`, or as the one argument of `$$f(…)`, gives its items, one
 input each, and a tuple is one input (LISTS-1.7). An evaluation given more or fewer inputs than the
-function has variables is a blank, as for a list or an input (LISTS-1.7): written in `input`, that
-is an error at the attribute (DIAGNOSTICS-2.8), and in `$$f(…)`, which is content, a warning.
-Outside the function's domain it is a blank, and at a symbol it is the formula (function.domain). An
-input, a variable or a formula written as a reference is computed again when it changes
-(VALUES-1.1), and a reload shows what was shown before (SAVING-2.1); an input that is a blank is
-held as a part of a symbolic evaluation (VALUES-2.3). An extend of an evaluate, and a reference to
-it, are the same value (REFERENCES-1.2).
+function has variables is a blank (LISTS-1.7): written in `input` (`input="(2,3)"`), that is an
+error at the attribute (DIAGNOSTICS-2.8), and given by a reference there (`input="$t"`) a warning at
+the evaluate, as in `$$f(…)`, which is content. It is a warning also where what is in an argument
+can change, since that changes no count; where a value that can change decides how many inputs there
+are, as for a list input, it is an info at load (LISTS-1.7). Outside the function's domain it is a
+blank, and at a symbol it is the formula (function.domain). An input, a variable or a formula
+written as a reference is computed again when it changes (VALUES-1.1), and a reload shows what was
+shown before (SAVING-2.1); an input that is a blank is held as a part of a symbolic evaluation
+(VALUES-2.3). An extend of an evaluate, and a reference to it, are the same value (REFERENCES-1.2).
 
 ```yaml case
 name: at a number, at a symbol and at two inputs, as $$f gives, and an extend and a reference are the same value
@@ -102,12 +104,12 @@ doenetML: |
     <mathInput name="t" prefill="(2,3)"/><mathInput name="a" prefill="2"/><mathInput name="b" prefill="3"/>
     <p name="q"><evaluate function="$f" input="$t"/>|$$f($t)|<evaluate function="$f" input="($a, $b)"/>|$$f(($a, $b))|<evaluate function="$f" input="(2, 3)"/>|$$f((2, 3))|$$g((2, 1))|<evaluate function="$g" input="(2, 1)"/></p>
 expect:
-    showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
+    showsOf: [{ name: q, shows: "＿|＿|＿⟦⟧|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
     diagnostics:
-        - { level: info, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
-        - { level: info, marks: "$$f($t)", code: doenet-w0249 }
-        - { level: info, marks: '<evaluate function="$f" input="($a, $b)"/>', code: doenet-w0249 }
-        - { level: info, marks: "$$f(($a, $b))", code: doenet-w0249 }
+        - { level: warning, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
+        - { level: warning, marks: "$$f($t)", code: doenet-w0249 }
+        - { level: error, marks: 'input="($a, $b)"' }
+        - { level: warning, marks: "$$f(($a, $b))", code: doenet-w0249 }
         - { level: error, marks: 'input="(2, 3)"' }
         - { level: warning, marks: "$$f((2, 3))", code: doenet-w0249 }
 steps:
@@ -115,31 +117,45 @@ steps:
       name: t
       value: "\\langle -3,5\\rangle"
       expect:
-          showsOf: [{ name: q, shows: "＿|＿|＿|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
+          showsOf: [{ name: q, shows: "＿|＿|＿⟦⟧|＿|＿⟦⟧|＿|( 2, 1 )|( 2, 1 )" }]
           diagnostics:
-              - { level: info, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
-              - { level: info, marks: "$$f($t)", code: doenet-w0249 }
-              - { level: info, marks: '<evaluate function="$f" input="($a, $b)"/>', code: doenet-w0249 }
-              - { level: info, marks: "$$f(($a, $b))", code: doenet-w0249 }
+              - { level: warning, marks: '<evaluate function="$f" input="$t"/>', code: doenet-w0249 }
+              - { level: warning, marks: "$$f($t)", code: doenet-w0249 }
+              - { level: error, marks: 'input="($a, $b)"' }
+              - { level: warning, marks: "$$f(($a, $b))", code: doenet-w0249 }
               - { level: error, marks: 'input="(2, 3)"' }
               - { level: warning, marks: "$$f((2, 3))", code: doenet-w0249 }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning at the tag, with no error box"
+        ref: "#5234, #5423"
+        reason: "a warning or an info at the tag, with no error box, and an info at the reference"
         fails:
             - "after the load: q shows"
-            - "after step 1 (typeMath): q shows"
+            - 'no warning at "<evaluate function=\"$f\" input=\"$t\"/>"'
+            - 'no warning at "$$f($t)"'
+            - 'no error at "input=\"($a, $b)\""'
+            - 'no warning at "$$f(($a, $b))"'
             - 'no error at "input=\"(2, 3)\""'
+            - 'unexpected info doenet-w0249 at "<evaluate function=\"$f\" input=\"$t\"/>"'
+            - 'unexpected info doenet-w0249 at "$$f($t)"'
+            - 'unexpected info doenet-w0249 at "<evaluate function=\"$f\" input=\"($a, $b)\"/>"'
+            - 'unexpected info doenet-w0249 at "$$f(($a, $b))"'
             - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
+            - "after step 1 (typeMath): q shows"
     cells:
-        ref: "#5234"
-        reason: "a warning at the tag, with no error box"
+        ref: "#5234, #5423"
+        reason: "a warning or an info at the tag, with no error box, and an info at the reference"
         fails:
-            - "after the load: q shows"
-            - "after step 1 (typeMath): q shows"
-            - 'no error at "input=\"(2, 3)\""'
-            - 'unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
+            - 'after the load: q shows'
+            - 'no warning at "<evaluate function=\"$f\" input=\"$t\"/>"'
+            - 'no warning at "$$f($t)"'
+            - 'no error at "input=\"($a, $b)\""'
+            - 'no warning at "$$f(($a, $b))"'
+            - 'unexpected info doenet-w0249 at "<evaluate function=\"$f\" input=\"$t\"/>"'
+            - 'unexpected info doenet-w0249 at "$$f($t)"'
+            - 'unexpected info doenet-w0249 at "<evaluate function=\"$f\" input=\"($a, $b)\"/>"'
+            - 'unexpected info doenet-w0249 at "$$f(($a, $b))"'
+            - 'after step 1 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -180,15 +196,6 @@ expectedFailures:
             - 'after the load: no error at "input=\"pi pi/2 3 3\""'
             - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
             - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the tag, with no error box"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "input=\"pi pi/2\""'
-            - 'after the load: no error at "input=\"pi pi/2 3 3\""'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
-            - 'after the load: unexpected warning doenet-w0249 at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
 ```
 
 ```yaml case
@@ -207,10 +214,10 @@ expect: { showsOf: [{ name: p, shows: "＿ ＿ 0 \\sin(10 y)|＿ 0 0 \\sin(10 y)
 symbolic function puts the inputs in its formula and simplifies the result as the function's
 `simplify` and `expand` say: `simplify="none"` keeps `sin(0)`, and `expand` expands. An evaluation
 of a numerical function (`symbolic="false"`) is a number, and `NaN` where a symbol is left in it, a
-variable that isn't the function's included (VALUES-2.3); a function whose formula is a tuple gives
-a tuple of them. On an `<evaluate>`, `forceSymbolic` evaluates it symbolically whatever the
-function's `symbolic` says, and `forceNumeric` numerically. `$$f(…)` and an extend of an evaluate
-are evaluated as the evaluate they stand for.
+variable that isn't the function's included, or where the formula is `0/0` there (VALUES-2.3); a
+function whose formula is a tuple gives a tuple of them. On an `<evaluate>`, `forceSymbolic`
+evaluates it symbolically whatever the function's `symbolic` says, and `forceNumeric` numerically.
+`$$f(…)` and an extend of an evaluate are evaluated as the evaluate they stand for.
 
 ```yaml case
 name: a symbolic and a numerical function, forced either way, as the input, the variable and the formula change
@@ -326,6 +333,25 @@ doenetML: |
     <setup><function name="f" variables="s t" symbolic simplify expand>st^2</function><function name="g" variables="t s" simplify expand>$f.formula</function><function name="fn" variables="s t" symbolic="false">st^2</function><function name="gn" variables="t s" symbolic="false">$fn.formula</function></setup>
     <p name="p">$$f(u, v+w)|$$f(a+b, c)|$$g(u, v+w)|$$g(a+b, c)|$$fn(2, -3)|$$gn(2, -3)</p>
 expect: { showsOf: [{ name: p, shows: "u v^{2} + 2 u v w + u w^{2}|a c^{2} + b c^{2}|u^{2} v + u^{2} w|a^{2} c + 2 a b c + b^{2} c|18|-12" }] }
+```
+
+```yaml case
+principle: VALUES-2.3
+name: a numerical function where its formula is 0/0 is NaN, as a symbolic one is
+doenetML: |
+    <setup>
+      <function name="z" symbolic="false">x/x</function><function name="q" symbolic="false">x^2/x</function>
+      <function name="k" symbolic="false">0/x</function><function name="s">x/x</function>
+    </setup>
+    <p name="p">$$z(0) $$q(0) $$k(0) $$s(0)</p><p name="r">$$z(2) $$q(2) $$k(2)</p>
+expect:
+    showsOf: [{ name: p, shows: "NaN NaN NaN NaN" }, { name: r, shows: "1 2 0" }]
+expectedFailures:
+    cells:
+        ref: "#5288"
+        reason: "1, 0 and 0"
+        fails:
+            - "after the load: p shows"
 ```
 
 ## Display

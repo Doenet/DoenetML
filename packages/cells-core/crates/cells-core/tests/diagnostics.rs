@@ -903,9 +903,10 @@ fn a_button_draws_in_style_1_and_a_style_0_on_it_is_read_as_not_written() {
 }
 
 /// A size that can't be read is an error at the attribute, read as not
-/// written: the input is drawn at its default, with no error box (#2995).
+/// written: the input is drawn at its default (#2995), and the error is
+/// boxed after it, as every error is (DIAGNOSTICS-1.2, #2825).
 #[test]
-fn a_size_that_cant_be_read_is_an_error_with_no_box() {
+fn a_size_that_cant_be_read_is_an_error_with_a_box() {
     let doc = load(
         r#"<p><mathInput minWidth="abc"><label>a</label></mathInput><textInput width="-20px"><label>t</label></textInput></p>"#,
     )
@@ -916,7 +917,7 @@ fn a_size_that_cant_be_read_is_an_error_with_no_box() {
         .filter(|d| d.code == "cells-bad-size")
         .count();
     assert_eq!(sizes, 2);
-    assert!(doc.error_boxes().is_empty());
+    assert_eq!(doc.error_boxes().len(), 2);
 }
 
 /// The error boxes a view of `doc` draws.
@@ -1459,12 +1460,12 @@ fn a_copy_with_state_of_a_select_cannot_give_what_decides_its_picks() {
     assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()).len(), 3);
 }
 
-/// A number sequence's parameter from an input that starts invalid (empty,
-/// or a prefill that is no number) is an info at it, said at the load
-/// (DIAGNOSTICS-2.2, ADR 0013, #3798); one from an input that starts
-/// valid, or in a copy, is none.
+/// A number sequence's parameter from an input is an info at it, said at
+/// the load whatever the input holds (DIAGNOSTICS-2.9, ADR 0013, #3798):
+/// in the current core's words where the input starts invalid (empty, or a
+/// prefill that is no number); a copy says nothing, its source does.
 #[test]
-fn a_sequence_parameter_from_an_input_that_starts_invalid_is_an_info() {
+fn a_sequence_parameter_from_an_input_is_an_info() {
     let infos = |src: &str| -> Vec<(&'static str, Option<String>)> {
         load(src)
             .unwrap()
@@ -1487,12 +1488,15 @@ fn a_sequence_parameter_from_an_input_that_starts_invalid_is_an_info() {
             ("doenet-i0013", Some("step".to_string()))
         ]
     );
-    assert!(infos(r#"<mathInput name="n" prefill="3"/><p><sequence to="$n"/></p>"#).is_empty());
-    assert!(
+    assert_eq!(
+        infos(r#"<mathInput name="n" prefill="3"/><p><sequence to="$n"/></p>"#),
+        [("cells-parameter-may-empty", Some("to".to_string()))]
+    );
+    assert_eq!(
         infos(
             r#"<section name="a"><mathInput name="n" prefill="1"/><repeatForSequence valueName="v" length="$n">$v</repeatForSequence></section><section copy="$a"/>"#
-        )
-        .is_empty()
+        ),
+        [("cells-parameter-may-empty", Some("length".to_string()))]
     );
 }
 
@@ -1524,4 +1528,295 @@ fn content_from_an_input_that_x_can_override_is_an_info_and_y_is_0() {
             (DiagnosticKind::Info, true)
         ]
     );
+}
+
+/// An index into a list past its fixed entries, where a sequence among
+/// them reads its length from an input, is an info at load; one within
+/// them, or into a list of fixed entries, is none (DIAGNOSTICS-2.9,
+/// #3798).
+#[test]
+fn an_index_past_a_lists_fixed_entries_beside_a_sequence_from_an_input_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="k" prefill="2"/><p><list name="s" type="number"><number>1</number><sequence length="$k"/><number>9</number></list></p><p><list name="m"><math>1</math><list><math>2</math><math>3</math></list></list></p><p>$s[2] $s[3] $m[3]</p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0054")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$s[3]"]);
+}
+
+/// A list a reader can empty, alone in round, square or angle brackets,
+/// is the i0064 info at load: a sequence whose length is an input's, and a
+/// collect of a repeat over one; in braces, or beside another entry, none
+/// (LISTS-2.9, DIAGNOSTICS-2.9, #3798).
+#[test]
+fn a_list_a_reader_can_empty_alone_in_brackets_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><setup><sequence name="l" length="$n"/><group name="g"><repeat for="$l" valueName="v"><math>2$v</math></repeat></group><collect name="c" from="$g" componentType="math"/></setup><p><math>($l)</math><math>{$l}</math><math>($l, 7)</math><math>[$c]</math></p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0064")
+        .map(|d| d.message.split('`').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$l", "$c"]);
+}
+
+/// An anchor read from a math input, which a reader can make no point, is
+/// an info at the attribute at load; one from a point, or written, none
+/// (DIAGNOSTICS-2.9, #3488).
+#[test]
+fn an_anchor_from_a_math_input_is_an_info_at_load() {
+    let doc = load(
+        r#"<graph><math anchor="$ai">x^2</math><point name="P"/><text anchor="$P">b</text><text anchor="(1,2)">c</text></graph><mathInput name="ai" prefill="(1,2)"/>"#,
+    )
+    .unwrap();
+    let found: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| (d.kind, d.code, d.attribute.clone()))
+        .collect();
+    assert_eq!(
+        found,
+        [(
+            DiagnosticKind::Info,
+            "cells-anchor-may-be-no-point",
+            Some("anchor".to_string())
+        )]
+    );
+}
+
+/// No info at a parameter read from a `<slider>` whose literal range gives
+/// only values the parameter takes: the DoenetML shows no reader can make
+/// it invalid (DIAGNOSTICS-2.9). A range that reaches an invalid value, or
+/// a slider whose range is read from elsewhere, has the info.
+#[test]
+fn a_parameter_from_a_slider_that_keeps_it_valid_has_no_info() {
+    let infos = |src: &str| -> Vec<(&'static str, Option<String>)> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Info && d.code == "cells-parameter-may-empty")
+            .map(|d| (d.code, d.attribute.clone()))
+            .collect()
+    };
+    let may_empty = |attr: &str| vec![("cells-parameter-may-empty", Some(attr.to_string()))];
+    assert!(
+        infos(r#"<slider name="n" from="1" to="5"/><p><sequence length="$n"/></p>"#).is_empty()
+    );
+    assert!(
+        infos(
+            r#"<slider name="n" from="0" to="3" step="0.5"/><p><sequence from="$n" to="9"/></p>"#
+        )
+        .is_empty()
+    );
+    assert!(
+        infos(r#"<slider name="n" from="1" to="4"/><p><samplePrimeNumbers to="20" numSamples="$n"/></p>"#)
+            .is_empty()
+    );
+    assert_eq!(
+        infos(
+            r#"<slider name="n" from="-2" to="5" initialValue="3"/><p><sequence length="$n"/></p>"#
+        ),
+        may_empty("length")
+    );
+    // One that starts at a value the parameter refuses: the current
+    // core's words.
+    let codes = |src: &str| -> Vec<&'static str> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .map(|d| d.code)
+            .filter(|c| !c.starts_with("doenet-a"))
+            .collect()
+    };
+    assert_eq!(
+        codes(r#"<slider name="n" from="-2" to="5"/><p><sequence length="$n"/></p>"#),
+        ["doenet-i0012"]
+    );
+    assert!(
+        codes(r#"<slider name="n" from="2" to="5"/><p><sequence length="$n"/></p>"#).is_empty()
+    );
+    assert_eq!(
+        infos(
+            r#"<slider name="n" from="-1" to="3" initialValue="1"/><p><repeatForSequence length="$n" valueName="v">$v</repeatForSequence></p>"#
+        ),
+        may_empty("length")
+    );
+    assert_eq!(
+        infos(
+            r#"<number name="k">5</number><slider name="n" from="1" to="$k"/><p><sequence length="$n"/></p>"#
+        ),
+        may_empty("length")
+    );
+    assert_eq!(
+        infos(r#"<slider name="n" from="1" to="5"/><p><sequence length="$n+1"/></p>"#),
+        may_empty("length")
+    );
+}
+
+/// An index into a collect past the entries its group holds whatever a
+/// reader enters, where a repeat, a sequence or a conditional in it is
+/// counted by an input, is an info at load; one within them none (#3798).
+#[test]
+fn an_index_past_a_collects_fixed_entries_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="2"/><group name="g"><number>10</number><repeatForSequence from="1" to="$n" valueName="v"><number>$v</number></repeatForSequence><conditionalContent condition="$n > 2"><number>100</number></conditionalContent></group><collect componentType="number" from="$g" name="c"/><p>$c[1] $c[3]</p><group name="h"><number>1</number><list type="number">5 $n 7</list><sequence to="$n"/></group><collect componentType="number" from="$h" name="d"/><p>$d[4] $d[6]</p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0054")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$c[3]", "$d[6]"]);
+}
+
+/// An index a value the load fixes gives, past the end of a list whose
+/// count the DoenetML fixes, is a warning at the reference; within it, or
+/// read from an input, none (DIAGNOSTICS-2.2, #5214).
+#[test]
+fn an_index_a_fixed_value_gives_past_a_fixed_end_is_a_warning() {
+    let warned = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Warning)
+            .map(|d| format!("{}: {}", d.code, d.message))
+            .collect()
+    };
+    assert_eq!(
+        warned(
+            r#"<list name="l">1 2</list><number name="five">5</number><p><sort>$l[$five] 3 1</sort></p>"#
+        ),
+        ["cells-no-entry: '$l[$five]' names nothing: the index is past the end"]
+    );
+    assert!(
+        warned(r#"<list name="l">1 2</list><number name="two">2</number><p>$l[$two]</p>"#)
+            .is_empty()
+    );
+    let entered = r#"<mathInput name="k" prefill="5"/><list name="l">1 2</list><p>$l[$k]</p>"#;
+    assert!(warned(entered).is_empty(), "{:?}", warned(entered));
+}
+
+/// A sampler whose distribution's parameters read what a reader enters is
+/// an info at the tag, in the words a literal that describes no
+/// distribution gives; with literal parameters, none (DIAGNOSTICS-2.9,
+/// #5180).
+#[test]
+fn a_samplers_parameter_from_an_input_is_an_info_at_the_tag() {
+    let infos = |src: &str| -> Vec<(&'static str, Option<String>)> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Info)
+            .map(|d| (d.code, d.attribute.clone()))
+            .collect()
+    };
+    let input = r#"<mathInput name="m" prefill="1"><label>m</label></mathInput>"#;
+    for (sampler, code) in [
+        (r#"type="logNormal" logMean="$m""#, "doenet-w0165"),
+        (r#"type="binomial" numTrials="$m""#, "doenet-w0129"),
+        (r#"type="poisson" mean="$m""#, "doenet-w0131"),
+        (r#"type="normalMixture" means="0 $m""#, "doenet-w0166"),
+        (
+            r#"type="hypergeometric" numTotal="$m" numSuccesses="1" numDraws="1""#,
+            "doenet-w0127",
+        ),
+    ] {
+        assert_eq!(
+            infos(&format!(
+                r#"{input}<p><sampleRandomNumbers {sampler} numSamples="2"/></p>"#
+            )),
+            [(code, None)],
+            "{sampler}"
+        );
+    }
+    assert!(
+        infos(r#"<p><sampleRandomNumbers type="binomial" numTrials="4" numSamples="2"/></p>"#)
+            .is_empty()
+    );
+}
+
+/// An index into what an iteration holds, a sequence whose length is an
+/// input's, is an info at load; into one of a written length, none
+/// (#4642, #3798).
+#[test]
+fn an_index_into_an_iterations_sequence_from_an_input_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/><sequence name="f" length="3"/></setup><repeatForSequence name="r" length="1">$s</repeatForSequence><repeatForSequence name="q" length="1">$f</repeatForSequence><p>$r[1][2] $q[1][2]</p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0054")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$r[1][2]"]);
+}
+
+/// An index into a repeat that is a copy, or inside a copy of the section
+/// holding it, follows the source's count: an info at load where that is
+/// read from an input (#3798).
+#[test]
+fn an_index_into_a_copy_of_a_repeat_counted_by_an_input_is_an_info() {
+    let doc = load(
+        r#"<section name="sec1"><mathInput name="n" prefill="1"/><setup><sequence name="s" length="$n"/></setup><repeat for="$s" valueName="v" name="r"><math name="m">2$v</math></repeat></section><section name="sec2"><repeat copy="$sec1.r" name="r"/></section><section name="sec3" copy="$sec1"/><p>$sec1.r[1].m $sec2.r[1].m $sec3.r[1].m</p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0054")
+        .map(|d| d.message.split('\'').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$sec1.r[1].m", "$sec2.r[1].m", "$sec3.r[1].m"]);
+}
+
+/// A sampler's count read from what a reader enters is an info at
+/// `numSamples` (DIAGNOSTICS-2.9, #5180).
+#[test]
+fn a_samplers_count_from_an_input_is_an_info_at_it() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="2"/><mathInput name="m" prefill="10"/>
+        <p>|<sampleRandomNumbers name="s" to="$m" numSamples="$n"/>|</p>
+        <p>$s.numItems <boolean><min>$s</min> >= 0 and <max>$s</max> < $m</boolean></p>"#,
+    )
+    .unwrap();
+    let found: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .map(|d| (d.code, d.attribute.clone()))
+        .collect();
+    assert!(found.contains(&("cells-parameter-may-empty", Some("numSamples".to_string()))));
+}
+
+/// A list operator over a list a reader can empty, alone in brackets, is
+/// the i0064 info at load; one over lists the DoenetML fixes, none
+/// (LISTS-2.9, DIAGNOSTICS-2.9, #3798).
+#[test]
+fn a_list_operator_over_a_list_a_reader_can_empty_in_brackets_is_an_info() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><setup><list name="pop">30 45 12 60</list><cumulativeSum name="cum">$pop</cumulativeSum><sequence name="draws" from="40" step="40" length="$n"/><searchSorted name="which" target="$draws">$cum</searchSorted><sortIndices name="perm">$pop</sortIndices></setup><p><math>($which)</math><math>($perm)</math><math>($cum)</math></p>"#,
+    )
+    .unwrap();
+    let marked: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0064")
+        .map(|d| d.message.split('`').nth(1).unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(marked, ["$which"]);
 }

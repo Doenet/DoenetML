@@ -46,6 +46,9 @@ macro_rules! over_value {
                     value: computed(OpSpec::Sym(SymKind::Evaluate), [expr]),
                     // How many entries it holds, read as a list's.
                     numComponents: by_planner { rendered },
+                    // A vector list's: each entry's tail where that entry
+                    // is a vector's, the blank for one of its own (#4850).
+                    tails: by_planner { unnamed },
                     // Shown or not, a display setting (ADR 0071).
                     hide: display,
                     // How its entries are shown (ADR 0071); no reference names
@@ -86,16 +89,22 @@ macro_rules! over_value {
                     Some(pieces) => (None, pieces?),
                     None => (attrs.extend, attrs.children.to_vec()),
                 };
-                let (expr, count) = plan_over(ctx, &mut wiring, extend, &children, at.expr, max)?;
+                let (expr, count, tails) =
+                    plan_over(ctx, &mut wiring, extend, &children, at.expr, max)?;
                 wiring.set_planned(Planned {
                     expr,
                     numComponents: count,
+                    tails,
                 });
                 Ok(wiring)
             }
 
             /// The position of its value, for its item.
             pub(super) const VALUE: Port = Props::PORTS.expr;
+            /// The position of its entries' tails, for its item: a vector
+            /// list's alone reads it.
+            #[allow(dead_code)]
+            pub(super) const TAILS: Port = Props::PORTS.tails;
         }
     };
 }
@@ -129,7 +138,7 @@ fn plan_over(
     children: &[ListPiece],
     value: Port,
     max: f64,
-) -> Result<(Wire, Wire)> {
+) -> Result<(Wire, Wire, Wire)> {
     // The value read through `maxNumber` (ACTIONS-1.4): at most that many
     // items shown, and a write of more dropped.
     let max = if max.is_finite() && max >= 0.0 {
@@ -161,6 +170,24 @@ fn plan_over(
                 spliced = true;
                 pieces.extend(points.into_iter().map(ListPiece::Reference));
             }
+            // A list of points whole among points of another dimension, each
+            // of its entries one (#4971).
+            ListPiece::Reference(p)
+                if matches!(
+                    ctx.component_type(),
+                    ComponentType::OverValuePointList | ComponentType::OverValueVectorList
+                ) && ctx.is_a_list_given(*p)
+                    && let Some(entries) = ctx.reference_entries(*p)
+                    && let Some(refs) = (entries.iter())
+                        .map(|e| match e {
+                            ListEntry::Ref(q) => Some(*q),
+                            _ => None,
+                        })
+                        .collect::<Option<Vec<_>>>() =>
+            {
+                spliced = true;
+                pieces.extend(refs.into_iter().map(ListPiece::Reference));
+            }
             piece => pieces.push(piece.clone()),
         }
     }
@@ -180,9 +207,38 @@ fn plan_over(
             ),
         };
         let held = held(wiring, list);
+        // Pieces written in a copy of a list of points, one of them of
+        // another dimension: entries after the source's, held as they are
+        // (LISTS-2.10, #4971).
+        if !children.is_empty()
+            && matches!(
+                ctx.component_type(),
+                ComponentType::OverValuePointList | ComponentType::OverValueVectorList
+            )
+        {
+            let held = wiring.hidden_wire(held);
+            let mut parts = vec![Joined::Value(Source::Flow(Flow::Alias(
+                crate::compile::ir::Arg::Own(held),
+            )))];
+            for piece in children {
+                parts.extend(
+                    ctx.list_entries(vec![piece.clone()], f64::INFINITY)?
+                        .into_iter()
+                        .map(Joined::Entry),
+                );
+            }
+            let list = joined_op(ctx, wiring, parts, false)?;
+            ctx.piece_rows(children);
+            return Ok((
+                capped(wiring, list),
+                Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+                Wire::missing(),
+            ));
+        }
         return Ok((
             capped(wiring, held),
             Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+            Wire::missing(),
         ));
     }
     let p = match (extend, children) {
@@ -223,6 +279,7 @@ fn plan_over(
             return Ok((
                 capped(wiring, Wire::given_math(GivenId::Children(0), Some(tree))),
                 Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+                Wire::missing(),
             ));
         }
         // Items among which is a list written whole (`$e 5`): the list they
@@ -265,6 +322,7 @@ fn plan_over(
             return Ok((
                 capped(wiring, list),
                 Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+                Wire::missing(),
             ));
         }
         // Pieces and references to points, one of them of another dimension
@@ -302,7 +360,13 @@ fn plan_over(
                         Wire::given_math(GivenId::Children(k as u32), Some(tree))
                     }
                     ListPiece::Reference(p) | ListPiece::Element(p) => {
-                        let p = ctx.point_math(*p).unwrap_or(*p);
+                        // What has no value a point reads (a boolean) is the
+                        // blank, with its warning, as the list reads it.
+                        let p = match ctx.point_entries(vec![piece.clone()], 1.0).as_deref() {
+                            Ok([GivenPoint::Ref(q)]) => *q,
+                            _ => *p,
+                        };
+                        let p = ctx.point_math(p).unwrap_or(p);
                         let id = ctx
                             .entry_math(&ListEntry::Ref(p))
                             .expect("a reference is math");
@@ -331,10 +395,12 @@ fn plan_over(
                 bracket: crate::sym::Bracketed::None,
                 kinds: 0,
             };
+            let tails = vector_tails(ctx, wiring, pieces)?;
             return Ok((
                 capped(wiring, Wire::computed(OpSpec::Sym(list), inputs)),
                 // Each piece is one point, so the count is theirs.
                 Wire::constant(f64::from(max).min(pieces.len() as f64)),
+                tails,
             ));
         }
     };
@@ -349,7 +415,50 @@ fn plan_over(
     Ok((
         capped(wiring, list.into()),
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+        Wire::missing(),
     ))
+}
+
+/// A vector list's pieces' tails (#4850): a vector's own, which a write of
+/// the entry's tail sets, for a reference to a `<vector>`; the blank, an
+/// entry's own tail, for any other. None but a vector list has them.
+fn vector_tails(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[ListPiece],
+) -> Result<Wire> {
+    if ctx.component_type() != ComponentType::OverValueVectorList {
+        return Ok(Wire::missing());
+    }
+    let vector = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
+        ctx.ref_elem_type(p) == Some(ComponentType::Vector) && ctx.ref_prop_name(p).is_none()
+    };
+    if !pieces.iter().any(
+        |piece| matches!(piece, ListPiece::Reference(p) | ListPiece::Element(p) if vector(ctx, *p)),
+    ) {
+        return Ok(Wire::missing());
+    }
+    let mut inputs = vec![wiring.hidden(Source::constant(pieces.len() as f64))];
+    for piece in pieces {
+        let tail = match piece {
+            ListPiece::Reference(p) | ListPiece::Element(p) if vector(ctx, *p) => {
+                let q = ctx.with_prop(*p, "tail")?;
+                let id = ctx
+                    .entry_math(&ListEntry::Ref(q))
+                    .expect("a reference is math");
+                Source::sym_expr(id, Post::None).into()
+            }
+            _ => Wire::missing(),
+        };
+        inputs.push(wiring.hidden_wire(tail));
+    }
+    let list = SymKind::LiveList {
+        n: crate::limits::two_bytes(pieces.len()),
+        width: 1,
+        bracket: crate::sym::Bracketed::None,
+        kinds: 0,
+    };
+    Ok(Wire::computed(OpSpec::Sym(list), inputs))
 }
 
 /// The pair that `text`, a piece of a list of points, is a sum of others to
@@ -521,8 +630,19 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
     // keeps; its head the entry, its displacement, from the tail, so a drag
     // of the head writes the entry and one of the tail moves it alone
     // (#4850, #4856).
+    // An entry that is a vector's: that vector's tail, which a write of
+    // its tail sets (#4850); else its own.
+    let tail = entry(ctx, vector_list::TAILS);
+    let count = ctx.computed(OpSpec::Sym(SymKind::Count), vec![tail]);
+    let one = ctx.constant(1.0);
+    let own = ctx.computed(OpSpec::Eq, vec![count, one]);
+    let choice = ctx.computed(OpSpec::Add, vec![own, one]);
     let mut pair = |j: u32, offset: Port| {
-        let start = ctx.given(GivenId::Children(j), 0.0);
+        let own = ctx.given(GivenId::Children(j), 0.0);
+        let k = ctx.constant(f64::from(j + 1));
+        let of = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![tail, k]);
+        let of = ctx.computed(OpSpec::Sym(SymKind::Coordinate), vec![of]);
+        let start = ctx.vector(VecOp::Choose { n: 2 }, vec![choice, of, own])[0];
         let by = PairBy::Offset;
         let ends = ctx.vector(VecOp::Pair { by, dim: 1 }, vec![start, offset]);
         [ends[0], ends[1]]

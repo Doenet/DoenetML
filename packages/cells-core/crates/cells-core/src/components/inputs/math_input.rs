@@ -383,6 +383,17 @@ fn plan_input(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
         }
     };
+    // Bound to a point of one coordinate, fixed at the load: that
+    // coordinate, as `$P.x` is, which typing writes (#4857).
+    let value = match value {
+        Source::Flow(Flow::Alias(Arg::Ref(p, _)))
+            if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Point)
+                && ctx.referent_dims(p, ComponentType::Point) == Some(1) =>
+        {
+            Source::reference(ctx.with_prop(p, "x")?)
+        }
+        value => value,
+    };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
     // Bound to an expression (`bindValueTo="$a+$b"`): that math, its
     // expression the input's, which typing writes through to the values it

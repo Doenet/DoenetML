@@ -119,6 +119,8 @@ spec! {
                     <line name="l">$equation</line>
                     <angle name="a" betweenLines="$l"/>
                   </graph>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input"]
         expect { "a.x2" = -0.4, "a.y2" = 0.2 }
         request { "equation.expr" = "y=-1/2x+3" }
         expect { "a.x2" = 1.2, "a.y2" = 2.4 }

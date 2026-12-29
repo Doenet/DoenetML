@@ -372,12 +372,6 @@ expectedFailures:
         fails:
             - 'no warning at "<graph />"'
             - 'unexpected warning doenet-w0107 at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput name=\"mi\" />x</answer> <feedback condition=\"$ans.numSubmissions > 1\">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'no warning at "<graph />"'
-            - 'unexpected warning doenet-w0107 at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput name=\"mi\" />x</answer> <feedback condition=\"$ans.numSubmissions > 1\">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>"'
 ```
 
 ### feedback.award-condition: a condition reading an award changes with what the award was awarded
@@ -1105,14 +1099,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "feedbackCodes=\"lostpiBAD goodJob\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "feedbackCodes=\"lostpiBAD goodJob\""'
-            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"lostpiBAD goodJob\""'
 ```
 
 ```yaml case
@@ -1133,14 +1119,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "feedbackCodes=\"noSuchCode\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "feedbackCodes=\"noSuchCode\""'
-            - 'unexpected warning cells-unknown-feedback-code at "feedbackCodes=\"noSuchCode\""'
 ```
 
 
@@ -1205,14 +1183,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] ⟦⟧ grr | 0" } }
 expectedFailures:
     js:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - 'no error at "credit=\"-1\""'
-    cells:
         ref: "#5284"
         reason: "no error at a credit out of range"
         fails:

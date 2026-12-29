@@ -11,6 +11,7 @@
 use crate::order::Gather;
 use crate::order::InOrder as _;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -193,6 +194,33 @@ pub(crate) fn given_by_reference(attr: &str, tag: &str) -> [(&'static str, Strin
 /// The values of the entry of a setting read from what a reader enters
 /// (`cells-setting-default`): `attr`, and the default used while it can't
 /// be, none where that is the style's own.
+/// What an attribute a reader decides is read as while what they enter is
+/// no value it takes (`cells-setting-default`, #5180).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Meanwhile<'a> {
+    /// This value, as written.
+    Default(&'a str),
+    /// The result is a blank.
+    Blank,
+    /// It is read as not written.
+    Unwritten,
+}
+
+/// The values of `cells-setting-default` for attribute `attr`, read as
+/// `meanwhile` while it is no value.
+pub(crate) fn meanwhile_args(attr: &str, meanwhile: Meanwhile<'_>) -> Vec<(&'static str, String)> {
+    let (has, default) = match meanwhile {
+        Meanwhile::Default(v) => ("true", v),
+        Meanwhile::Blank => ("blank", ""),
+        Meanwhile::Unwritten => ("unwritten", ""),
+    };
+    vec![
+        ("attribute", attr.to_string()),
+        ("hasDefault", has.to_string()),
+        ("default", default.to_string()),
+    ]
+}
+
 pub(crate) fn setting_default(attr: &str, default: Option<String>) -> Vec<(&'static str, String)> {
     vec![
         ("attribute", attr.to_string()),
@@ -227,8 +255,88 @@ pub(crate) const LIMIT: &str = "cells-limit-reached";
 /// A `credit` that is no number, which gives none (#3734).
 pub(crate) const CREDIT_NOT_A_NUMBER: &str = "doenet-w0271";
 
+/// The diagnostic at the `credit` of `at`, a `<tag>`, whose `value` is no
+/// number: written so, an error at it, which still gives no credit
+/// (DIAGNOSTICS-2.8, #5234); a reference's, a warning (DIAGNOSTICS-2.2).
+pub(in crate::compile) fn credit_not_a_number_written(
+    at: NodeId,
+    tag: String,
+    value: String,
+) -> Diagnostic {
+    let mut error = credit_not_a_number(at, tag, value);
+    error.kind = Kind::Error;
+    error
+}
+
+/// An error with code `code` at attribute `attr` of the element at `node`,
+/// which is read as not written: its box follows the element
+/// (DIAGNOSTICS-2.1, DIAGNOSTICS-2.8, #5234).
+pub(in crate::compile) fn error_at_attr(
+    ar: &mut crate::compile::read::Arenas,
+    node: NodeId,
+    attr: &str,
+    code: &'static str,
+    message: &str,
+) {
+    if node == NodeId::NONE {
+        return;
+    }
+    let mut d = Diagnostic::warning(code, Some(node), message.into());
+    d.kind = Kind::Error;
+    d.attribute = Some(attr.to_string());
+    ar.report(d);
+}
+
+/// A credit out of range: written as a number below 0 or above 1.
+pub(crate) const CREDIT_OUT_OF_RANGE: &str = "doenet-e0111";
+
+/// The error at the `credit` of `node`, a `<tag>`, when it is written as a
+/// number below 0 or above 1: it counts as the nearer of 0 and 1
+/// (DIAGNOSTICS-2.8, #5289). Reported once per node.
+pub(in crate::compile) fn credit_out_of_range(
+    ar: &mut crate::compile::read::Arenas,
+    d: &crate::dast::Dast,
+    node: NodeId,
+) {
+    let Some(a) = d.attr_peek(node, "credit") else {
+        return;
+    };
+    let text: Option<String> = d
+        .attr_children(a)
+        .iter()
+        .map(|&n| (d.kind(n) == crate::dast::NodeKind::Text).then(|| d.str(n)))
+        .collect();
+    let Some(text) = text else { return };
+    let value = text.trim().to_string();
+    let Ok(x) = value.parse::<f64>() else { return };
+    if (0.0..=1.0).contains(&x) || x.is_nan() {
+        return;
+    }
+    let tag = d.str(node).to_string();
+    let counts = if x > 1.0 { "1" } else { "0" };
+    let mut error = Diagnostic::warning(
+        CREDIT_OUT_OF_RANGE,
+        Some(node),
+        format!(
+            "The `credit` `{value}` is not from 0 to 1, so this `<{tag}>` gives credit {counts}. Write a number from 0 to 1."
+        ),
+    );
+    error.kind = Kind::Error;
+    error.attribute = Some("credit".to_string());
+    error.args = texts(vec![
+        ("value", value),
+        ("componentType", tag),
+        ("credit", counts.to_string()),
+    ]);
+    ar.report(error);
+}
+
 /// The warning at the `credit` of `at`, a `<tag>`, whose `value` is no number.
-pub(crate) fn credit_not_a_number(at: NodeId, tag: String, value: String) -> Diagnostic {
+pub(in crate::compile) fn credit_not_a_number(
+    at: NodeId,
+    tag: String,
+    value: String,
+) -> Diagnostic {
     let mut warning = Diagnostic::warning(
         CREDIT_NOT_A_NUMBER,
         Some(at),
@@ -280,11 +388,20 @@ pub struct Diagnostic {
     /// (`variantsToInclude=""`). None for one about the node itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attribute: Option<String>,
+    /// Only the compile makes a diagnostic (ADR 0013, step D): this field,
+    /// visible only there, keeps a struct literal out of the rest of the
+    /// core, whatever its other fields are.
+    #[serde(skip)]
+    pub(in crate::compile) sealed: Sealed,
 }
+
+/// What only the compile can write: the seal of [`Diagnostic`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct Sealed;
 
 impl Diagnostic {
     /// The element at `node` could not be built because of `error`.
-    pub fn error(node: Option<NodeId>, error: &Error) -> Diagnostic {
+    pub(in crate::compile) fn error(node: Option<NodeId>, error: &Error) -> Diagnostic {
         Diagnostic {
             kind: Kind::Error,
             level: None,
@@ -293,11 +410,16 @@ impl Diagnostic {
             node,
             args: texts(error.args()),
             attribute: error.attribute().map(str::to_string),
+            sealed: Sealed,
         }
     }
 
     /// A warning with code `code` about the element at `node`.
-    pub fn warning(code: &'static str, node: Option<NodeId>, message: String) -> Diagnostic {
+    pub(in crate::compile) fn warning(
+        code: &'static str,
+        node: Option<NodeId>,
+        message: String,
+    ) -> Diagnostic {
         Diagnostic {
             kind: Kind::Warning,
             level: None,
@@ -306,11 +428,16 @@ impl Diagnostic {
             node,
             args: BTreeMap::new(),
             attribute: None,
+            sealed: Sealed,
         }
     }
 
     /// An info with code `code` about the element at `node`.
-    pub fn info(code: &'static str, node: Option<NodeId>, message: String) -> Diagnostic {
+    pub(in crate::compile) fn info(
+        code: &'static str,
+        node: Option<NodeId>,
+        message: String,
+    ) -> Diagnostic {
         Diagnostic {
             kind: Kind::Info,
             level: None,
@@ -319,12 +446,13 @@ impl Diagnostic {
             node,
             args: BTreeMap::new(),
             attribute: None,
+            sealed: Sealed,
         }
     }
 
     /// An accessibility finding of `level` (1 AA, 2 advisory) about the element
     /// at `node`, with the `args` its coded message fills in.
-    pub fn accessibility(
+    pub(in crate::compile) fn accessibility(
         level: u8,
         code: &'static str,
         node: NodeId,
@@ -339,6 +467,7 @@ impl Diagnostic {
             node: Some(node),
             args: texts(args),
             attribute: None,
+            sealed: Sealed,
         }
     }
 }
@@ -348,7 +477,7 @@ impl Diagnostic {
     /// of its severity, with its code where the parser named one of the
     /// registry's (else `cells-parse-error`), its English sentence and the
     /// values of its blanks.
-    pub fn parse(e: &crate::dast::ParseError) -> Diagnostic {
+    pub(in crate::compile) fn parse(e: &crate::dast::ParseError) -> Diagnostic {
         use crate::dast::Severity;
         let kind = match e.severity {
             Severity::Error => Kind::Error,
@@ -374,7 +503,132 @@ impl Diagnostic {
             node: Some(e.node),
             args: texts(args),
             attribute: None,
+            sealed: Sealed,
         }
+    }
+}
+
+/// A list of diagnostics the compile made, as the rest of the core holds
+/// it: read, never added to (ADR 0013, step D). Cheap to clone.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Diagnostics(Arc<Vec<Diagnostic>>);
+
+impl Diagnostics {
+    /// The list `list`, made in the compile.
+    pub(in crate::compile) fn new(list: Vec<Diagnostic>) -> Diagnostics {
+        Diagnostics(Arc::new(list))
+    }
+}
+
+impl std::ops::Deref for Diagnostics {
+    type Target = [Diagnostic];
+    fn deref(&self) -> &[Diagnostic] {
+        &self.0
+    }
+}
+
+/// Where code outside the compile that runs for it (the style tables, a
+/// side-by-side's sizes) says what it finds. Only the compile makes a sink
+/// that keeps what it is told, and only the compile reads it back: outside
+/// the compile no [`Diagnostic`] is made or held (ADR 0013, step D). What
+/// runs again at run time (the style tables made anew from a reader's
+/// values) tells a [`Sink::discarding`] one, which keeps nothing.
+#[derive(Debug)]
+pub(crate) struct Sink {
+    found: Option<Vec<Diagnostic>>,
+}
+
+impl Sink {
+    /// A sink that keeps what it is told, for the compile to read.
+    pub(in crate::compile) fn new() -> Sink {
+        Sink {
+            found: Some(Vec::new()),
+        }
+    }
+
+    /// A sink that keeps nothing: what the compile said is all that is
+    /// said, and a run makes no diagnostic.
+    pub(crate) fn discarding() -> Sink {
+        Sink { found: None }
+    }
+
+    /// What it was told, in order.
+    pub(in crate::compile) fn into_found(self) -> Vec<Diagnostic> {
+        self.found.unwrap_or_default()
+    }
+
+    fn said(&mut self, d: impl FnOnce() -> Diagnostic) -> Said<'_> {
+        Said(self.found.as_mut().and_then(|found| {
+            found.push(d());
+            found.last_mut()
+        }))
+    }
+
+    /// A warning with code `code` about the element at `node`.
+    pub(crate) fn warning(
+        &mut self,
+        code: &'static str,
+        node: Option<NodeId>,
+        message: String,
+    ) -> Said<'_> {
+        self.said(|| Diagnostic::warning(code, node, message))
+    }
+
+    /// The element at `node` is made as if `error`'s attribute were not
+    /// written.
+    pub(crate) fn error(&mut self, node: Option<NodeId>, error: &Error) -> Said<'_> {
+        self.said(|| Diagnostic::error(node, error))
+    }
+
+    /// An accessibility finding of `level` (1 AA, 2 advisory) about the
+    /// element at `node`.
+    pub(crate) fn accessibility(
+        &mut self,
+        level: u8,
+        code: &'static str,
+        node: NodeId,
+        message: String,
+        args: Values,
+    ) -> Said<'_> {
+        self.said(|| Diagnostic::accessibility(level, code, node, message, args))
+    }
+}
+
+/// What was just said to a [`Sink`], to add to; nothing for a discarding
+/// one. It gives nothing back.
+pub(crate) struct Said<'s>(Option<&'s mut Diagnostic>);
+
+impl Said<'_> {
+    /// The values that fill its coded message's blanks.
+    pub(crate) fn args(mut self, args: Values) -> Self {
+        if let Some(d) = self.0.as_mut() {
+            d.args = texts(args);
+        }
+        self
+    }
+
+    /// The attribute of its node it is about.
+    pub(crate) fn attribute(mut self, attribute: impl Into<String>) -> Self {
+        if let Some(d) = self.0.as_mut() {
+            d.attribute = Some(attribute.into());
+        }
+        self
+    }
+
+    /// At `node` instead.
+    pub(crate) fn at(mut self, node: NodeId) -> Self {
+        if let Some(d) = self.0.as_mut() {
+            d.node = Some(node);
+        }
+        self
+    }
+
+    /// An error, not a warning.
+    pub(crate) fn raised_to_error(mut self) -> Self {
+        if let Some(d) = self.0.as_mut() {
+            d.kind = Kind::Error;
+        }
+        self
     }
 }
 
@@ -480,6 +734,10 @@ impl Error {
                 Vec::from([("reason", kind.to_string()), ("text", text)])
             }
             Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
+            // Its reason stays out of the entry, which says what is missing.
+            Error::MissingAttribute { tag, attr, .. } => {
+                Vec::from([("componentType", tag.clone()), ("attribute", attr.clone())])
+            }
             Error::UnsupportedFor { reason, .. } | Error::BannedFor { reason, .. } => {
                 Vec::from([("reason", reason.to_string())])
             }
@@ -1045,6 +1303,7 @@ impl Error {
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
             ActionNeverActs { .. } | ActionCannotAct { .. } => "cells-action-never-acts",
+            MissingAttribute { .. } => "cells-missing-attribute",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",
@@ -1179,4 +1438,94 @@ pub(crate) fn list_mix_args(
         ("suggestType", "other".to_string()),
         ("wrap", "other".to_string()),
     ]
+}
+
+#[cfg(test)]
+mod made_only_in_the_compile {
+    /// What makes a diagnostic, or a list that keeps one, is visible only
+    /// in the compile (ADR 0013, step D): a tick or an action can't say
+    /// one, so no message appears or goes as values change. The compiler
+    /// holds the rest of the core to it; this holds the visibility.
+    #[test]
+    fn what_makes_a_diagnostic_is_the_compiles() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let text = std::fs::read_to_string(src.join("compile/diagnostics.rs")).unwrap();
+        for declared in [
+            "pub(in crate::compile) sealed: Sealed,",
+            "pub(in crate::compile) fn error(node: Option<NodeId>, error: &Error) -> Diagnostic",
+            "pub(in crate::compile) fn warning(code: &'static str",
+            "pub(in crate::compile) fn info(code: &'static str",
+            "pub(in crate::compile) fn accessibility(",
+            "pub(in crate::compile) fn parse(",
+            "pub(in crate::compile) fn new(list: Vec<Diagnostic>) -> Diagnostics",
+            "pub(in crate::compile) fn new() -> Sink",
+            "pub(in crate::compile) fn into_found(self) -> Vec<Diagnostic>",
+        ] {
+            assert!(text.contains(declared), "not as declared: {declared}");
+        }
+        for (at, _) in text.match_indices("\nimpl Diagnostic {") {
+            let block = &text[at..];
+            let block = &block[..block.find("\n}\n").unwrap()];
+            assert!(
+                !block.contains("pub fn"),
+                "a Diagnostic made outside the compile"
+            );
+        }
+        // Spelled in two parts, so this line is not what it looks for.
+        let wider = concat!("pub(crate) fn ", "new(");
+        assert!(
+            !text.contains(wider),
+            "a Sink or a list made outside the compile"
+        );
+        // No function of the compile wider than it gives one away made:
+        // one that returns a Diagnostic by value (or a list or option of
+        // them) is pub(in crate::compile) at most. A reader that lends one
+        // (`&[Diagnostic]`) is no maker.
+        let mut wide = Vec::new();
+        let mut stack = vec![src.join("compile")];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                let file = std::fs::read_to_string(&path).unwrap();
+                for (at, _) in file
+                    .match_indices("pub(crate) fn ")
+                    .chain(file.match_indices("pub fn "))
+                {
+                    let rest = &file[at..];
+                    let signature = &rest[..rest.find(['{', ';']).unwrap_or(rest.len())];
+                    let Some((_, ret)) = signature.split_once("->") else {
+                        continue;
+                    };
+                    // The compile's own entry points, which run it on a DAST.
+                    let entry = ["pub fn diagnose(", "pub fn lint("]
+                        .iter()
+                        .any(|e| signature.starts_with(e));
+                    if !entry
+                        && ret.contains("Diagnostic")
+                        && !ret.contains("Diagnostics")
+                        && !ret.contains('&')
+                    {
+                        wide.push(format!(
+                            "{}: {}",
+                            path.display(),
+                            signature.lines().next().unwrap()
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(wide.is_empty(), "made outside the compile: {wide:#?}");
+        // What a tick returns holds no diagnostic.
+        let tick = std::fs::read_to_string(src.join("tick/mod.rs")).unwrap();
+        let outcome = &tick[tick.find("pub struct TickOutcome").unwrap()..];
+        let outcome = &outcome[..outcome.find("\n}").unwrap()];
+        assert!(
+            !outcome.contains("Diagnostic"),
+            "TickOutcome holds a diagnostic"
+        );
+    }
 }

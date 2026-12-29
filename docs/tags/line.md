@@ -153,11 +153,6 @@ expectedFailures:
             - "after the load: $i.slope is"
             - 'no info at "slope=\"$mi\""'
             - "after step 1 (typeMath): $l.slope is"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "slope=\"$mi\""'
 ```
 
 ### line.equation: a line written as an equation
@@ -408,6 +403,32 @@ expectedFailures:
             - "after the load: renders l: points"
 ```
 
+```yaml case
+name: a through whose points or coordinate an input gives is an info at load, and the line has a slope once both are points of numbers
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="a"/><mathInput name="b" prefill="(0,0)"/><mathInput name="c"/>
+    <graph><line name="l" through="$a $b"/><line name="m" through="($c,1) (2,3)"/></graph><p name="p">$l.slope</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics:
+        - { level: info, marks: 'through="$a $b"' }
+        - { level: info, marks: 'through="($c,1) (2,3)"' }
+steps:
+    - { do: typeMath, name: a, value: "(3,6)", expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: typeMath, name: c, value: "1", expect: { references: [{ ref: $m.slope, value: 2 }] } }
+    - { do: typeMath, name: a, value: "", expect: { showsOf: [{ name: p, shows: "＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info where a reader could cause it, and the slope of a line with a blank point isn't a blank"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 3 (typeMath): p shows'
+            - 'no info at "through=\"$a $b\""'
+            - 'no info at "through=\"($c,1) (2,3)\""'
+```
+
 ### line.dimensions: a line's points may have three coordinates
 
 **Statement.** A line whose points have three coordinates is three-dimensional: its
@@ -521,13 +542,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<line name=\"a\">/2</line>"'
             - 'after the load: no error at "equation=\"/2\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "equation=\"/2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"/2\""'
 ```
 
 ```yaml case
@@ -570,17 +584,30 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"a\" equation=\"y=x^2\"/>"'
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"b\" equation=\"1=2\"/>"'
             - 'after the load: unexpected warning doenet-w0004 at "<line name=\"c\" equation=\"0=0\"/>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
+```
+
+```yaml case
+name: an equation whose coefficient an input gives, which may make it no line, is an info at load, and the line has no slope while it isn't one
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="a" prefill="x"/><graph><line name="l" equation="y=$a x"/></graph><p name="p">$l.slope</p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }]
+    diagnostics:
+        - { level: info, marks: 'equation="y=$a x"' }
+steps:
+    - { do: typeMath, name: a, value: "2", expect: { showsOf: [{ name: p, shows: "2" }] } }
+    - { do: typeMath, name: a, value: "x", expect: { showsOf: [{ name: p, shows: "＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #4168"
+        reason: "no info at load, only one at the line while it isn't one, and the slope is then 0"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "equation=\"y=x^2\""'
-            - 'after the load: no error at "equation=\"1=2\""'
-            - 'after the load: no error at "equation=\"0=0\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"y=x^2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"1=2\""'
-            - 'after the load: unexpected warning doenet-w0004 at "equation=\"0=0\""'
+            - 'after the load: p shows'
+            - 'after step 2 (typeMath): p shows'
+            - 'no info at "equation=\"y=$a x\""'
+            - 'after the load: unexpected info doenet-w0004 at "<line name=\"l\" equation=\"y=$a x\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0004 at "<line name=\"l\" equation=\"y=$a x\"/>"'
 ```
 
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
@@ -667,12 +694,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "slope=\"$ms\""'
-            - 'no info at "equation=\"$me\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "slope=\"$ms\""'
             - 'no info at "equation=\"$me\""'
@@ -786,12 +807,6 @@ expectedFailures:
             - 'no info at "through=\"$A $C\""'
             - 'no info at "<point name=\"C\">($x,2)</point>"'
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#4168, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "through=\"$A $C\""'
-            - 'no info at "<point name=\"C\">($x,2)</point>"'
 ```
 
 ```yaml case
@@ -1192,11 +1207,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$pos\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$pos\""'
 ```
 
 ```yaml case
@@ -1378,11 +1388,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "slope=\"$m\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "slope=\"$m\""'
 ```
 
 ```yaml case
@@ -1471,12 +1476,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "equation=\"$mi\""'
-            - 'no info at "<line name=\"k\" variables=\"u v\">$mu</line>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "equation=\"$mi\""'
             - 'no info at "<line name=\"k\" variables=\"u v\">$mu</line>"'
@@ -1617,9 +1616,4 @@ expectedFailures:
             - "after step 2 (drag): p shows"
             - "after step 3 (reload): p shows"
             - "after step 4 (typeMath): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<line name=\"l\">y = $a x</line>"'
 ```

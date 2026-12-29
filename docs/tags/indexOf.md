@@ -24,7 +24,9 @@ What it shares with the other list operators is the principles':
 **Statement.** An indexOf gives the position, counted from 1 in the order written, of the first
 of its items equal to the target. A target that is no item gives `0`. With `type="text"` the items
 and the target are texts, equal only when they are the same text, case included; with
-`type="boolean"`, booleans. Its items are
+`type="boolean"`, booleans. Points and vectors are compared whole, as `=` compares them: among
+points, `target="(2,0)"` finds the point (2, 0), and `target="2"`, which is no point, gives `0`. Its
+items are
 the values written, text beside a component included, and the values a list or repeat among them
 makes (LISTS-2.5).
 A target that is `NaN`, a number with no value, equals nothing, an item that is `NaN` included, so
@@ -53,6 +55,36 @@ expect: { shows: "3 0" }
 name: booleans with type boolean
 doenetML: <p><indexOf type="boolean" target="true"><boolean>false</boolean><boolean>true</boolean></indexOf></p>
 expect: { shows: "2" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: points and vectors are compared whole, and a number equals none of them
+doenetML: |
+    <setup><list name="pl" type="point">(3,1) (1,2) (2,0)</list><list name="vl" type="vector">(3,1) (1,2)</list><point name="P">(1,2)</point></setup>
+    <p name="p"><indexOf target="(2,0)">$pl</indexOf> <indexOf target="2">$pl</indexOf> <indexOf target="(2,1)">$pl</indexOf> <indexOf target="$P">$pl</indexOf></p>
+    <p name="q"><indexOf target="(1,2)">$vl</indexOf> <indexOf target="1">$vl</indexOf> <indexOf target="(1,2)"><point>(3,1)</point><point>(1,2)</point></indexOf></p>
+expect: { showsOf: [{ name: p, shows: "3 0 0 2" }, { name: q, shows: "2 0 2" }] }
+expectedFailures:
+    js:
+        ref: "#5328"
+        reason: "a point is found by its first coordinate alone"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+    cells:
+        ref: "#5328"
+        reason: "points and vectors are refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(2,0)\">$pl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"2\">$pl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(2,1)\">$pl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"$P\">$pl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(1,2)\">$vl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"1\">$vl</indexOf>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<indexOf target=\"(1,2)\"><point>(3,1)</point><point>(1,2)</point></indexOf>"'
 ```
 
 ```yaml case
@@ -124,19 +156,13 @@ name: true is found among maths as any word is
 principle: TYPES-2.6
 doenetML: <p><indexOf target="true">a true</indexOf> <indexOf target="hello">a hello</indexOf> <indexOf target="b">a b</indexOf></p>
 expect: { shows: "2 2 2" }
-expectedFailures:
-    cells:
-        ref: "#5253"
-        reason: "0: true is not found among maths"
-        fails:
-            - "after the load: shows"
 ```
 
 ### indexOf.targets: one position for each target, in the order of the targets
 
 **Statement.** A `target` of several values, or a reference to a collection, gives one position
 for each of its values, in their order, so `target="$wanted"` gives a position for each entry of
-`wanted`; a `target` of one value gives one number (LISTS-1.3).
+`wanted`, and `target="2 $wanted"` one for `2` before them; a `target` of one value gives one number (LISTS-1.3).
 
 ```yaml case
 name: one position for each target
@@ -160,6 +186,32 @@ expect: { shows: "ab" }
 name: an empty target is an empty list of targets, and gives nothing, with no diagnostic
 doenetML: <p>a<indexOf target="">1 2</indexOf>b</p>
 expect: { shows: "ab" }
+```
+
+```yaml case
+name: a target that is one reference to a list of any type, a sequence, an indexOf, an extend or a list cut by maxNumber gives one position for each of its values
+doenetML: |
+    <setup><sequence name="s" from="1" to="3"/><list name="n" type="number">2 3 1</list><list name="t" type="text">b c</list><list name="m" type="math">x 2</list><list name="b" type="boolean">true false</list><sequence name="le" type="letters" from="b" to="d"/><list name="e" extend="$n"/><list name="c" type="number" maxNumber="2">3 1 2</list></setup>
+    <p name="p"><indexOf name="i" target="$s">$n</indexOf>|<indexOf target="$i">1 2 3</indexOf>|<indexOf type="text" target="$t">a b c</indexOf>|<indexOf target="$t">a b c</indexOf>|<indexOf type="math" target="$m">2 x</indexOf>|<indexOf type="boolean" target="$b">false true</indexOf>|<indexOf type="text" target="$le">a b c d</indexOf>|<indexOf target="$e">3</indexOf>|<indexOf target="$c">1 2 3</indexOf></p>
+    <p name="q"><searchSorted target="$n">1 2 3</searchSorted>|<indexOf target="2 $n">1 2 3</indexOf>|<indexOf target="$n $c">1 2 3</indexOf>|<indexOf target="$n[2]">1 2 3</indexOf></p>
+expect: { showsOf: [{ name: p, shows: "3, 1, 2|3, 1, 2|2, 3|2, 3|2, 1|2, 1|2, 3, 4|0, 1, 0|3, 1" }, { name: q, shows: "2, 3, 1|2, 2, 3, 1|2, 3, 1, 3, 1|3" }] }
+expectedFailures:
+    cells:
+        ref: "#5359"
+        reason: "a list beside another value is refused"
+        fails:
+            - "after the load: q shows"
+            - 'unexpected error cells-bad-math at "<indexOf target=\"2 $n\">1 2 3</indexOf>"'
+            - 'unexpected error cells-bad-math at "<indexOf target=\"$n $c\">1 2 3</indexOf>"'
+```
+
+```yaml case
+name: a target that is a repeat of numbers gives one position for each iteration, and one that names nothing is an error at the reference
+principle: LISTS-2.2
+doenetML: |
+    <setup><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></setup>
+    <p name="p"><indexOf target="$r">3 2 1</indexOf></p><p name="q"><indexOf target="$nothing">1 2 3</indexOf></p>
+expect: { showsOf: [{ name: p, shows: "3, 2" }, { name: q, shows: "0⟦⟧" }], diagnostics: [{ level: error, marks: "$nothing" }] }
 ```
 
 ## As the document runs
@@ -197,6 +249,77 @@ steps:
       name: mi
       value: "7"
       expect: { shows: "[7] 2" }
+```
+
+```yaml case
+name: targets from a list follow its entries, a list in a case while it is shown, a blank while it isn't, and a list in an iteration
+principle: [VALUES-1.2]
+doenetML: |
+    <mathInput name="mi" prefill="3"/><booleanInput name="bi"/><setup><list name="d" type="number">1 $mi</list></setup>
+    <conditionalContent name="cc" condition="$bi"><list name="l" type="number">4 5</list></conditionalContent><setup><repeat name="r" for="1 2" valueName="v"><list name="q" type="number">$v 7</list><indexOf name="i" target="$q">7 1 2</indexOf></repeat></setup>
+    <p name="p"><indexOf target="$d">1 2 3 4 5</indexOf>|<indexOf target="$cc.l">4 5</indexOf>|<indexOf target="$r[2].q">7 2</indexOf>|$r[1].i|$r[2].i</p>
+expect: { showsOf: [{ name: p, shows: "1, 3|0|2, 1|2, 1|3, 1" }], diagnostics: &d [{ level: info, marks: $cc.l }] }
+steps:
+    - { do: typeMath, name: mi, value: "5", expect: { showsOf: [{ name: p, shows: "1, 5|0|2, 1|2, 1|3, 1" }], diagnostics: *d } }
+    - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: p, shows: "1, 5|1, 2|2, 1|2, 1|3, 1" }], diagnostics: *d } }
+    - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: "1, 5|0|2, 1|2, 1|3, 1" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "$cc.l"'
+    cells:
+        ref: "#5359, #5180"
+        reason: "a list in a case or an iteration is read as one value, a blank, with a warning; no info at load where a reader could cause it"
+        fails:
+            - "after the load: p shows"
+            - 'no info at "$cc.l"'
+            - 'unexpected warning doenet-w0203 at "$cc.l"'
+            - 'unexpected warning doenet-w0203 at "$r[2].q"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 3 (setBoolean): p shows"
+```
+
+```yaml case
+name: a position read from an iteration, in a number or an extend, is a blank while the iteration is gone, and is there again when it is back
+principle: [VALUES-1.2, REPEATS-1.2]
+doenetML: |
+    <mathInput name="mi" prefill="2"/><setup><repeatForSequence name="r" from="1" to="$mi" valueName="v"><list name="q" type="number">$v 9</list><indexOf name="i" target="$q">9 1 2</indexOf></repeatForSequence></setup>
+    <p name="p"><number>$r[2].i[1]</number>|<number extend="$r[2].i[1]"/>|$r[1].i</p>
+expect: { showsOf: [{ name: p, shows: "3|3|2, 1" }], diagnostics: &d [{ level: info, marks: 'to="$mi"' }, { level: info, marks: "$r[2].i[1]" }, { level: info, marks: '<number extend="$r[2].i[1]"/>' }, { level: info, marks: "$r[1].i" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "＿|＿|2, 1" }], diagnostics: *d } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "3|3|2, 1" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949, #3210"
+        reason: "an info comes and goes with the value, instead of being there from the load; a number of a blank is NaN"
+        fails:
+            - 'no info at "to=\"$mi\""'
+            - 'no info at "$r[2].i[1]"'
+            - 'no info at "<number extend=\"$r[2].i[1]\"/>"'
+            - 'no info at "$r[1].i"'
+            - "after step 1 (typeMath): p shows"
+```
+
+```yaml case
+name: an extend of an indexOf, a copy, and a copy pasted in a repeat that has a list of the name, search for the list the first names
+principle: COPIES-1.6
+doenetML: |
+    <setup><list name="l" type="number">3 1</list><indexOf name="i" target="$l">1 2 3</indexOf><repeat name="r" for="1 2" valueName="v"><list name="l" type="number">$v 5</list><indexOf name="c" copy="$i"/></repeat></setup>
+    <p name="p"><indexOf extend="$i"/>|<indexOf copy="$i"/>|$r[1].c|$r[2].c</p>
+expect: { showsOf: [{ name: p, shows: "3, 1|3, 1|3, 1|3, 1" }] }
+expectedFailures:
+    cells:
+        ref: "#5358"
+        reason: "each is an error, as a list made into one thing"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error doenet-e0064 at "<indexOf name=\"c\" copy=\"$i\"/>"'
+            - 'unexpected error doenet-e0064 at "<indexOf extend=\"$i\"/>"'
+            - 'unexpected error doenet-e0064 at "<indexOf copy=\"$i\"/>"'
 ```
 
 ## Diagnostics
@@ -266,13 +389,6 @@ expect:
         - { level: error, marks: <indexOf>1 3 5</indexOf> }
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "0, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<indexOf>1 3 5</indexOf>"'
-            - 'after the load: unexpected warning doenet-w0134 at "<indexOf>1 3 5</indexOf>"'
-    cells:
         ref: "#5235"
         reason: "0, with a warning"
         fails:

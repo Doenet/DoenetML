@@ -25,6 +25,8 @@ component! {
     /// functions over `[a, b]` (`[0, 1]` by default), drawn `x = f(y)`
     /// with `flipFunctions`.
     tags: ["regionBetweenCurves"],
+    // A reference to it, in another graph, is a region there (#4960).
+    flags: [copyable],
     renders: InGraph,
     props {
         boundaryValue1: by_planner { rendered },
@@ -115,7 +117,7 @@ pub(crate) fn constrain_target(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::RegionBetweenCurves);
-    let [b1, b2] = boundary_values(attrs.boundaryValues, attr::boundaryValues)?;
+    let [b1, b2] = boundary_values(ctx, attrs.boundaryValues, attr::boundaryValues)?;
     let nodes = attrs.children.clone().unwrap_or_default();
     let (toks, _) = ctx.math_tokens(&nodes)?;
     let refs: Vec<RefId> = toks
@@ -131,8 +133,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
     }
     // Between its first two functions, as the current core's; with fewer
-    // it has none, and nothing is drawn.
+    // it has none, and nothing is drawn: content it needs, a warning at it
+    // (DIAGNOSTICS-2.1, #5235).
     let &[p1, p2, ..] = &refs[..] else {
+        ctx.warn_with(
+            "cells-region-needs-two-functions",
+            &format!(
+                "a `<regionBetweenCurves>` is between two functions, and this one has {}: nothing is drawn",
+                refs.len()
+            ),
+            &[("count", refs.len().to_string())],
+        );
         wiring.set_planned(Planned {
             boundaryValue1: b1,
             boundaryValue2: b2,
@@ -241,7 +252,24 @@ pub(crate) fn sample_function(
 }
 
 /// A region's interval from its `boundaryValues`, `[0, 1]` when not given.
-pub(crate) fn boundary_values(given: Vec<Source>, at: Attr) -> Result<[Wire; 2]> {
+pub(crate) fn boundary_values(
+    ctx: &mut PlanCtx<'_, '_>,
+    given: Vec<Source>,
+    at: Attr,
+) -> Result<[Wire; 2]> {
+    // Written empty, it is read as not written, a warning at it
+    // (regionBetweenCurves.diagnostics, DIAGNOSTICS-2.8, #5247).
+    if ctx
+        .written_attr_text("boundaryValues")
+        .is_some_and(|t| t.trim().is_empty())
+    {
+        ctx.warn_at_attribute(
+            "boundaryValues",
+            "cells-boundary-values-empty",
+            "`boundaryValues` is written empty, so the region is from 0 to 1, as if it weren't written.",
+            &[],
+        );
+    }
     match <[Source; 2]>::try_from(given) {
         Ok([a, b]) => Ok([
             Wire::scalar(a, GivenId::Attr(at, 0)),
@@ -403,10 +431,13 @@ pub(crate) fn ride_region(
     // The held point when both are numbers, else the point as asked; a
     // request written to the raw point as asked.
     let always = wiring.hidden_wire(Wire::constant(f64::INFINITY));
-    let out = wiring.hidden_vector(VecOp::Attract, vec![raw_x, raw_y, qx, qy, always]);
+    let out = wiring.hidden_vector(VecOp::HeldIn, vec![raw_x, raw_y, qx, qy, always]);
     let finite_x = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![qx]));
     let finite_y = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![qy]));
     let used = Wire::computed(OpSpec::Mul, vec![finite_x, finite_y]);
+    // A coordinate that is no number leaves the point as written, `a` and
+    // all, which `HeldIn` passes on (regionBetweenCurveXAxis.constraint,
+    // ADR 0139, #5247).
     Ok([Wire::own(out[0]), Wire::own(out[1]), used])
 }
 

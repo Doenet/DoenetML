@@ -26,6 +26,11 @@ or, with `side="right"`, after them. A target below every item gives `1`, and on
 one more than the number of items. With `type="text"` the items and the target are texts, compared
 as a sort compares them (`sort.ascending`).
 
+A searchSorted doesn't search among points or vectors, sorted or not: items that are points or
+vectors are an error at the searchSorted, with an error box in its place, as items it can't compare
+are (LISTS-2.5). It never finds one by its first coordinate alone. (Letting it search by whole
+points is #5328.)
+
 ```yaml case
 name: the place the target would take, before equal items, or after them with side right
 doenetML: |
@@ -102,6 +107,33 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<searchSorted target=\"2\"><group><number>1</number><number>2</number></group><group><number>3</number><number>4</number></group></searchSorted>"'
+```
+
+```yaml case
+principle: LISTS-2.5
+name: "points or vectors among the items, sorted or not, can't be searched: an error at the searchSorted, whatever the target"
+doenetML: |
+    <setup><list name="pl" type="point">(3,1) (1,2) (2,0)</list><list name="vl" type="vector">(1,2) (3,1)</list></setup>
+    <p name="p">a<searchSorted target="2"><sort>$pl</sort></searchSorted>b<searchSorted target="(1,2)"><sort>$pl</sort></searchSorted></p>
+    <p name="q">a<searchSorted target="2">$vl</searchSorted>b<searchSorted target="2"><point>(1,2)</point><point>(3,4)</point></searchSorted></p>
+expect:
+    showsOf: [{ name: p, shows: "a⟦⟧b⟦⟧" }, { name: q, shows: "a⟦⟧b⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '<searchSorted target="2"><sort>$pl</sort></searchSorted>' }
+        - { level: error, marks: '<searchSorted target="(1,2)"><sort>$pl</sort></searchSorted>' }
+        - { level: error, marks: '<searchSorted target="2">$vl</searchSorted>' }
+        - { level: error, marks: '<searchSorted target="2"><point>(1,2)</point><point>(3,4)</point></searchSorted>' }
+expectedFailures:
+    js:
+        ref: "#5328"
+        reason: "a point is found by its first coordinate alone, with no error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "<searchSorted target=\"2\"><sort>$pl</sort></searchSorted>"'
+            - 'after the load: no error at "<searchSorted target=\"(1,2)\"><sort>$pl</sort></searchSorted>"'
+            - 'after the load: no error at "<searchSorted target=\"2\">$vl</searchSorted>"'
+            - 'after the load: no error at "<searchSorted target=\"2\"><point>(1,2)</point><point>(3,4)</point></searchSorted>"'
 ```
 
 ### searchSorted.targets: one place for each target, in the order of the targets
@@ -285,13 +317,6 @@ expect:
         - { level: error, marks: <searchSorted>1 3 5</searchSorted> }
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "0, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<searchSorted>1 3 5</searchSorted>"'
-            - 'after the load: unexpected warning doenet-w0134 at "<searchSorted>1 3 5</searchSorted>"'
-    cells:
         ref: "#5235"
         reason: "0, with a warning"
         fails:

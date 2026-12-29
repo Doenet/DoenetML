@@ -94,7 +94,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             continue;
         }
         let written = std::mem::take(&mut together);
-        runs.push((ctx.point_entries(written, f64::INFINITY)?, None));
+        runs.push((super::list_points(ctx, written, f64::INFINITY)?, None));
         let Some((count, items)) = repeated.or_else(|| ctx.capped_items(live?, cap)) else {
             return Err(Error::Internal("a list of a live length has none".into()));
         };
@@ -103,7 +103,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // One of points alone has a live length for its `maxNumber`'s, or for
     // what names it by an index only the run knows.
-    runs.push((ctx.point_entries(together, f64::INFINITY)?, None));
+    runs.push((super::list_points(ctx, together, f64::INFINITY)?, None));
     let counts: Vec<LiveCount> = runs.iter().filter_map(|(_, count)| *count).collect();
     let n = runs.iter().map(|(points, _)| points.len()).sum();
     let mut wiring = ElemWiring::with_list(ComponentType::CappedPointList, n);

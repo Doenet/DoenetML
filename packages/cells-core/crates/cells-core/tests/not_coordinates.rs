@@ -1,7 +1,8 @@
 //! A point's or vector's content, `head` or `tail` written as an array,
 //! a set or an interval isn't coordinates (LISTS-2.9): one coordinate, the
-//! blank, with `doenet-i0053` at it, and no `doenet-w0008` for the count
-//! it gives (DIAGNOSTICS-2.4, #3327).
+//! blank, with `doenet-i0053` at it (an array or a set as an attribute:
+//! its own error there), and no `doenet-w0008` for the count it gives
+//! (DIAGNOSTICS-2.4, #3327, #5234).
 
 use cells_core::testing::test_utils::load;
 
@@ -35,8 +36,16 @@ fn a_set_or_an_interval_written_as_a_vector_is_blank() {
 
 #[test]
 fn an_array_tail_gives_only_its_own_diagnostic() {
-    let (codes, _) = codes(r#"<vector tail="[1,2]" head="(3,4)"/><p name="o"/>"#);
-    assert_eq!(codes, ["doenet-i0053"]);
+    // Its own error at `tail`, and no info nor count warning (#5234).
+    let src = r#"<vector tail="[1,2]" head="(3,4)"/><p name="o"/>"#;
+    let (codes, _) = codes(src);
+    assert!(codes.is_empty(), "{codes:?}");
+    let doc = load(src).unwrap();
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.attribute.clone())
+        .collect();
+    assert_eq!(errors, [Some("tail".to_string())]);
 }
 
 #[test]

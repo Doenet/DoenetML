@@ -1195,6 +1195,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 // the curves it describes at layer 0, its box covering them.
                 layer_prop(r.doc, c, &mut out);
                 out.entry("layer".to_string()).or_insert_with(|| 1.0.into());
+                // Its style, which a boxed one fills its box and colors its
+                // labels from, as other graphicals' (CORE-REQUESTS row 254).
+                // One outside a graph isn't drawn, and the load keeps no
+                // style of it.
+                if r.in_graph {
+                    out.insert("selectedStyle".into(), Value::Object(style_of(r, c)));
+                }
                 out
             }),
         ),
@@ -1202,7 +1209,23 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("derivative", curve()),
         ("clampFunction", curve()),
         ("wrapFunctionPeriodic", curve()),
-        ("parabola", curve()),
+        (
+            "parabola",
+            // Drawn in a graph as a curve through points; elsewhere its
+            // equation, as a line's is (REFERENCES-1.3, #5247).
+            Contract {
+                name_of: Some(|_, _, in_graph| Some(if in_graph { "polyline" } else { "line" })),
+                props: Some(|r, c| {
+                    if r.in_graph {
+                        curve_props(r, c)
+                    } else {
+                        line_props(r, c)
+                    }
+                }),
+                no_children: true,
+                ..Contract::default()
+            },
+        ),
         ("piecewiseFunction", curve()),
         (
             "curve",

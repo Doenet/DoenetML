@@ -340,29 +340,27 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
-    it("reports a tick's diagnostic once, though a later action runs no tick", async () => {
+    it("keeps no diagnostic of a tick: a refused update adds none", async () => {
         const core = await factory.create({
             // Fixed through an input, so the update can act in principle
             // (one that never can is an error at load) and its tick refuses it.
             doenetML: `<booleanInput name="f" prefill="true"/><text name="t" fixed="$f">a</text><updateValue name="u" target="$t" newValue="b" type="text" /><textInput name="ti" />`,
         });
-        // An update its target refuses at a tick, which says so: an info
-        // where a value decides it (DIAGNOSTICS-2.2, #4101).
-        const warnings = async () =>
-            (await core.getDiagnostics()).filter(
-                (d) => (d as { code?: string }).code === "doenet-w0223",
-            );
+        // What a click refuses is said in its call's update alone, never
+        // among the diagnostics, which are the load's (step D).
+        const diagnostics = async () =>
+            JSON.stringify(await core.getDiagnostics());
+        const loaded = await diagnostics();
         await core.dispatchAction({
             componentIdx: await componentIdx(core, "u"),
             actionName: "updateValue",
         });
-        expect(await warnings()).toHaveLength(1);
-        // A text input's `updateValue` changes nothing on the cells core.
+        expect(await diagnostics()).toBe(loaded);
         await core.dispatchAction({
             componentIdx: await componentIdx(core, "ti"),
             actionName: "updateValue",
         });
-        expect(await warnings()).toHaveLength(1);
+        expect(await diagnostics()).toBe(loaded);
         await core.terminate();
     });
 

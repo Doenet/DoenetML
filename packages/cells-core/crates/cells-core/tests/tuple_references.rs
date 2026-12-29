@@ -24,8 +24,13 @@ fn enter_math(doc: &mut Document, name: &str, s: &str) {
 /// What `<p name="p">$m</p>` shows of `body`, which reports no error.
 fn of(body: &str) -> String {
     let doc = load(&format!(r#"{body}<p name="p">$m</p>"#)).unwrap();
+    // A position read from an input is an info at load (DIAGNOSTICS-2.9).
     for d in doc.diagnostics() {
-        assert!(!d.code.starts_with("cells"), "{body}: {}", d.message);
+        assert!(
+            !d.code.starts_with("cells") || d.code == "cells-position-from-input",
+            "{body}: {}",
+            d.message
+        );
     }
     shown(&doc, "p")
 }
@@ -278,7 +283,7 @@ fn arithmetic_on_tuples_written_to_an_entry_is_the_tuple_it_gives() {
     let u = d.resolve_path("u").unwrap();
     let out = d.act(u, "updateValue", &[]);
     assert_eq!(text(&d, "p"), "(3, 3), (3, 4, 5)");
-    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    assert!(out.refusals.is_empty(), "{:?}", out.refusals);
     let mut d = load(
         r#"<graph><list name="pl" type="point">(1,2) (3,4)</list></graph><p name="q">$pl</p>
         <updateValue name="u" target="$pl" newValue="(1,1) (1,2,3)"/><mathInput name="i">$pl[2]</mathInput>"#,

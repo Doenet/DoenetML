@@ -43,12 +43,68 @@ function offsets(usePrototype, fontSize) {
             fontSize,
         );
     }
-    return cy.document().then((doc) =>
-        FIELDS.map(([answer, field]) => {
-            const f = doc.querySelector(field);
-            const b = doc.querySelector(`${answer} button.check-work`);
-            return center(f) - center(b);
-        }),
+    return settledOffsets(fontSize);
+}
+
+/** How many frames running the offsets must not change to count as laid
+ * out. */
+const STEADY_FRAMES = 5;
+
+/**
+ * The offsets once the page has settled at the font size: its fonts loaded
+ * (`document.fonts.ready`), the size reaching the answers (MathQuill's
+ * editable field is laid out from the size it inherits from its answer), and the same
+ * offsets measured `STEADY_FRAMES` frames running. A font that loads, or a
+ * MathQuill field laid out again, after the size is set moves the fields;
+ * measured at once, a test could read the page between the two.
+ */
+function settledOffsets(fontSize) {
+    if (fontSize) {
+        // Each answer, which its field takes its size from (MathQuill draws
+        // its field larger, relative to it).
+        for (const [answer] of FIELDS) {
+            cy.get(answer).should(($answer) => {
+                expect(
+                    getComputedStyle($answer[0]).fontSize,
+                    `the font size reaches ${answer}`,
+                ).to.equal(fontSize);
+            });
+        }
+    }
+    return cy.document().then(
+        { timeout: 20000 },
+        (doc) =>
+            new Cypress.Promise((resolve) => {
+                const win = doc.defaultView;
+                const measure = () =>
+                    FIELDS.map(([answer, field]) => {
+                        const f = doc.querySelector(field);
+                        const b = doc.querySelector(
+                            `${answer} button.check-work`,
+                        );
+                        return center(f) - center(b);
+                    });
+                doc.fonts.ready.then(() => {
+                    let last = null;
+                    let steady = 0;
+                    const frame = () =>
+                        win.requestAnimationFrame(() => {
+                            const now = measure();
+                            if (
+                                last &&
+                                now.every((offset, i) => offset === last[i])
+                            ) {
+                                steady++;
+                            } else {
+                                steady = 0;
+                            }
+                            last = now;
+                            if (steady >= STEADY_FRAMES) resolve(now);
+                            else frame();
+                        });
+                    frame();
+                });
+            }),
     );
 }
 

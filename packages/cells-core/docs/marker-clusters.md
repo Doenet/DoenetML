@@ -102,7 +102,7 @@ DIAGNOSTICS-1.2 (see the spec-conflict cluster, later), not a build gap.
 (`plan_extend_prop`). **Estimate:** L for all of it. Split along the three groups
 above to route it in parts.
 
-## 2. A property or name after an index, or a path three deep (15 markers)
+## 2. A property or name after an index, or a path three deep (3 markers)
 
 **Owner:** C8.
 
@@ -131,21 +131,9 @@ step one level down. So is the case where the target is the source of an
 `<group extend>` / `<sort extend>` (`plan_extend` gets the same error from
 `ref_target`).
 
-- `principles/actions.md#a name after a repeat, and a property after that name, name nothing as targets; an index reaches one iteration's input` (#3854)
-- `principles/copies.md#where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload` (#4378)
-- `principles/diagnostics.md#a tag made from an index into a line's points that names nothing, or from a name after one, is a blank and an error, and a list made from a point's property after the line's points is an error` (#3075)
-- `principles/diagnostics.md#an index into a line's points that names nothing, alone or with a name after it, and a point's property after the line's points or a list made from them, are errors, before and after the line is dragged` (#3075)
+- `principles/copies.md#where the reader dragged an entry of a sort copied with state as texts is kept, as a repeat before it grows, through a reload` (#4378) — needs made rows with state: a sorted row has no essential key, so a dragged anchor has nowhere to live (`build/expand/rows.rs` `rows_of`) and saving it touches the saved state; queued with C3
 - `principles/lists.md#a property after an index into a list operator's results is the result's, and after the operator its own` (#4176, #4378, #3822)
-- `principles/lists.md#a sorted or shuffled point has its source's fixed` (#4430, #2982)
-- `principles/lists.md#an entry has its source's anchor, draggable and fixed, and a fixed list's fixed fills in its entries'` (#3508, #4378)
-- `principles/lists.md#hidden content between an entry and its list hides the entry there and in a reference to the list, while a reference to the entry shows it` (#2982, #4178, #4278, #4502)
-- `principles/lists.md#in a shuffle, a hidden repeat around an item hides it, while a reference to the item shows it` (#4178, #4502)
-- `principles/names.md#an input bound to an index that names nothing in a value is an error at the reference, and an entry in it changes nothing` (#4797)
-- `principles/properties.md#a chain is read in an attribute, in a math, and on a tag whose own properties follow` (#4417, #2987)
-- `principles/references.md#a group made from a property, a coordinate, a vertex, or an entry of a list, a sequence, a collect, a sort or a shuffle is an error at load, in a case not shown too, the same after a reload` (#4795, #4444, #4731)
-- `principles/references.md#a repeat, a select, a collect, a sort or a conditional made from a property, or from an entry of one or of a list, is an error that names both` (#4992)
-- `principles/references.md#an extend of the iteration an input picks shows its paragraphs, their extends and an extend of a section in it, whose names follow the input` (#3811)
-- `principles/references.md#names inside an extend of the iteration an input picks, in a paragraph, a section and an extend, follow the input` (#3811)
+- `principles/lists.md#hidden content between an entry and its list hides the entry there and in a reference to the list, while a reference to the entry shows it` (#2982: a choice's text over a hidden collect, a list's splice of a gathered collect; #5391: spec, a group of one list in a sort)
 
 **Touches:** `compile/read/refs.rs` (`walk_ref`, `walk_ref_upto`, `point_part`, the
 `walk_entry_*` family), and the matching `build/expand/resolve.rs` (`resolve_one`).
@@ -332,9 +320,9 @@ Parked:
 - #4273 (L): a list through a conditional, with writes from a list input over 14 steps.
 
 
-## 6. `fixed` doesn't flow through derived values (16 markers)
+## 6. `fixed` doesn't flow through derived values (3 markers)
 
-**Owner:** C4.
+**Owner:** C8.
 
 **Symptom.** Either the drag or the typing does nothing, or there is an unexpected
 `cells-request-lands-nowhere`.
@@ -361,22 +349,17 @@ let a `fixed="false"` written on a repeat or a chooser make its values writable,
 with an inverse into the chooser's essential value. The essential value already
 exists for a reload.
 
-- `principles/inheritance.md#a repeat's index takes a drag with fixed="false", and its value only where its for does` (#4847)
 - `principles/inheritance.md#fixed="false" on what a repeatForSequence repeats doesn't unfix its value` (#5164)
-- `principles/inheritance.md#the numbers a selectRandomNumbers, sampleRandomNumbers, selectPrimeNumbers or samplePrimeNumbers picks take a drag with fixed="false"` (#4848)
-- `principles/inheritance.md#a sampler with fixed="false" in each iteration of a repeat takes a drag there alone` (#4848)
-- `principles/inheritance.md#an extend of a sequence's entry or a repeat's value is fixed, a copy of it or of that extend isn't, nor an extend of an entry of a sequence written fixed="false"` (#4999, #3803)
-- `principles/inheritance.md#a copy of a component made from an entry takes what is written on the entry's source` (#3844)
-- `principles/inheritance.md#a copy of an entry of a list of points, or of one reached through another list, takes what is written on the entry's source` (#3844)
 - `principles/interaction.md#a math that adds a repeat's value to another number takes what is typed only where the value is fixed` (#5164)
-- `principles/lists.md#a boolean made from an entry of a list, a collect, a sort or a list of a list is fixed as the entry's source is, one made by copy not by the group its list sits in` (#3844, #4995)
-- `principles/lists.md#the true entry of a shuffle of a list of booleans, the one written fixed, is the one that's fixed` (#3844)
-- `principles/lists.md#a math made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
-- `principles/lists.md#a number made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
-- `principles/lists.md#a text made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
-- `principles/lists.md#a boolean made from an entry of a list or sort of another list's entries, of a list or sort of that, or of its extend or copy, is fixed, and fixed in place, as the first entry's source is` (#3844)
-- `principles/lists.md#an entry of a list or a sort of another list's entries follows its source's fixed, and which entry an index picks` (#3844)
-- `principles/lists.md#a math made from an entry of a list that is a coordinate, a sequence's entry or an entry of a fixed list is fixed, or fixed in place, as that is, in a sort of the list or beside a value too` (#3844)
+- `principles/lists.md#an entry of a list or a sort of another list's entries follows its source's fixed, and which entry an index picks` (#3844: `$l[$i]`, an index from a value; `$l[$i].fixed` is `cells-path-too-deep`, cluster 2)
+
+**Deferred: a vector entry kind for sorts and shuffles of vectors** (1 marker,
+`principles/copies.md#a copy of an entry of a sort of vectors is a vector with the
+entry's tail and head`, #4917). A sort's rows are points, its operands'
+displacements (`EntryKind` has no vector), so no row has a tail or head to choose
+by `componentOrder`. Until rows can be vectors, `<vector extend="$s[1]"/>` of a
+sort of vectors is a `cells-unsupported` error (C8, bb28648e), not a vector from
+the origin.
 
 **Touches:** `compile/stages/plan/ctx.rs`, `compile/stages/plan/lists.rs`, the
 chooser components (`components/structure/select_*.rs`, `sample_*.rs`,
@@ -900,9 +883,11 @@ Silent wrong values:
 - inheritance.md "an action on the styleNumber a circle takes from its
   graph changes the circle alone…" (#4819): the write goes to the graph.
 - lists.md "one drag of a sorted point past its neighbor keeps moving the
-  point it started on" (#4314): JS's behavior, where the neighbor moves.
+  point it started on" (#4314): JS's behavior, where the neighbor moves. Blocked: a
+  move carries no drag start or end, so the core can't tell one drag from
+  several (asked of the maintainer).
 - diagnostics.md "an array among a shape's points…" (#3327, #4868): read
-  as a point with no warning.
+  as a point with no warning. Fixed in e3ef1b4d.
 - inheritance.md "a copy of a property, and the entries of a property, have
   no label" (#2984).
 
@@ -951,13 +936,19 @@ Silent wrong values:
   default values is made.
 - references.md "a point extending the vertex an input picks, with a label
   of its own naming the index, follows it…" (#4902): a label made from a
-  missing point's is that point's label.
+  missing point's is that point's label. Parked: `$P.label` names P's
+  `<label>` child itself (REFERENCES-1.7), so gating P's `label` property
+  doesn't reach its readers; the child's own content has to be blanked
+  while P is missing.
 - references.md "in a value tag's content, a line, a function, a label or
   an m a tag can't read is a blank with a warning…" (#4513): a function in
   a number is NaN with no warning, and a label in a math is read as math.
 - copies.md "a copyWithState of an extend of a repeat as a list pastes the
-  repeat, not linked to the repeat's values…" (#3015): the values after a
-  typed change.
+  repeat, not linked to the repeat's values…" (#3015): the copy aliased
+  the repeat's entries, so a write to it reached the repeat. Now refused
+  loudly (`cells-unsupported`), as is a list's copyWithState of the repeat
+  itself, which showed nothing; the real fix is the copy pasting its own
+  repeat (COPIES-1.9).
 
 No error where the case has one:
 
@@ -1033,6 +1024,94 @@ and a `<callAction>` whose target may lack the action or refuse it (`allowReflec
 The cases are in principles/actions.md, diagnostics.md, interaction.md, inheritance.md and
 tags/choiceInput.md and polygon.md. Related: #4101 (what the info quotes), #3770.
 
+## 22. A misplaced tag's warning is at the tag that holds it (#5232, 39 markers)
+
+**Owner:** C5.
+
+**Decided on #3250** (first group). A tag placed where no parent uses it is marked at that tag,
+one warning for each (DIAGNOSTICS-2.1). A misplaced reference is marked itself. Loose text has
+no tag, so its warning stays at the tag it is in. The core marked the holder in four places,
+each now moved to the misplaced tag:
+
+- an owned type standing free (`plan_owned`, `doenet-w0107`);
+- children only their owner uses, left out at outline (`warn_misplaced`, `doenet-w0107`);
+- lint's strays: an `<answer>` in math, a non-block in a `<sideBySide>`, a block in a `<p>`
+  or a list (`cells-answer-in-math`, `cells-side-by-side-not-a-block`, `doenet-w0107`);
+- a `<cascadeMessage>` that isn't drawn (`cells-misplaced-cascade-message`), and the cells of
+  a `<column>` in a `<tabular>` (`doenet-w0266`).
+
+The cases are in principles/diagnostics.md, copies.md, answers.md, and 17 tag pages.
+
+**Status: done** (cells side, all 39 markers cleared). Further sites: lint's tags in a
+`<p>` that draw only in a graph (and a `<pre>`, which had no warning), what a graph, a
+legend, a polygon or a polyline doesn't draw, a slider in a graph or a paragraph, a style
+definition or palette, a description or short description, blocks in a label, what a
+tabular, a row or a spreadsheet doesn't use, a table in a paragraph, points in a number,
+a `<when>` in a `<p>`, and what follows an answer's run. An award's `<p>` stays at the award,
+as its case asks. The JavaScript core's markers stay.
+
+## 23. An attribute value that can't be used is an error at the attribute (#5234, 63 markers)
+
+**Owner:** C7.
+
+**Decided on #3250** (item 9 of the first group, and the third, fourth and last groups). An
+attribute value the attribute can't use is an error at the attribute: the tag is made as if
+the attribute weren't written, and an error box follows the tag (DIAGNOSTICS-2.1, 2.8). Two
+exceptions: a `credit` that isn't a number gives no credit, and a case whose `condition` is in
+error isn't shown. The core gives a warning, a diagnostic at the tag, or none. Kinds: an
+answer's `type`, `credit`, `hide` and `condition`, `preselectChoice`, `maxNumber`,
+`feedbackCodes`, a line's `equation`, a polygon's `vertices` and a circle's `center`, a
+`width` or `height`, an evaluate's `input` count, a vector's `head`, a repeat's `for`, an
+indexOf's `target`, `for` and `forAnswer`, a premise's `matches`, a block's `indent`,
+`boundaryValues`, a parabola's `through` and `vertex`, a matrixInput's `prefill`, and a chart's
+`barWidth`. Reuse C3's bare text/list attribute error (`doenet-e0072`, 75ac3085) and C11's
+load-time attribute infos. The cases are in principles/values.md, lists.md, answers.md,
+repeats.md, diagnostics.md and 16 tag pages. Pushed by family.
+
+**Estimate:** L.
+
+## 25. Matrix input resizing, errors as boxes, and whitespace (#5249, #2825, #21, 18 markers)
+
+**Owner:** C3.
+
+Three groups in the answers and inputs lane, done in this order:
+
+1. **#5249 (5, tags/matrixInput.md).** Resizing a `<matrixInput>`: one bound to a vector or
+   a matrix, by a tuple as an `<updateValue>`'s `newValue`, by a matrix of another size typed
+   into a math input bound to it, and with its size controls (a row added holds
+   `defaultEntry`; the info that its size controls aren't drawn).
+2. **#2825 (6: principles/answers.md, inheritance.md, tags/mathInput.md, textInput.md).**
+   Every error shows as a box (DIAGNOSTICS-1.2): an attribute in error (an answer's `type`
+   that disagrees with its input, `styleNumber="0"`, a `minWidth` or size that can't be read).
+   It touches `document/error_boxes.rs`, where C2 is landing #4943; tell C2 first.
+3. **#21 (6, principles/values.md).** Whitespace: a text's runs of spaces are one space, one
+   kept at an end that has any, and an attribute taking one word ignores the spaces at its ends.
+
+**Estimate:** M.
+
+## 27. A parabola or region given too much, or written outside a graph; displayDigits and displayDecimals neither a number (#5247, #3494)
+
+**Owner:** C5.
+
+**#5247, decided on #3250** (fourth group).
+
+- A parabola given more than three points, or a vertex and more than one, uses the first ones,
+  with a warning at `through`.
+- Outside a graph, a parabola shows its equation, as a line does.
+- A region in a paragraph has a warning at the region; at the top level it is silent.
+- A third function of a `<regionBetweenCurves>` is ignored, with a warning at it.
+- `boundaryValues=""` is read as not written (0, 1), with a warning at it.
+- A point with a coordinate that isn't a number, constrained to a region, keeps its coordinates.
+
+The cases are on tags/parabola.md, regionBetweenCurves.md and regionBetweenCurveXAxis.md. The
+wrong-count `boundaryValues` errors in the last one are #5234's.
+
+**#3494, decided December 17:** where neither `displayDigits` nor `displayDecimals` is a
+number, the math uses the default rounding, as if neither were written, with a warning at each
+attribute written as a non-number (DIAGNOSTICS-2.8, DIAGNOSTICS-2.4).
+
+**Status:** in progress.
+
 ## Not clustered yet
 
 About 200 markers are left, almost all with one marker per cause. The ones
@@ -1045,3 +1124,6 @@ that share a little:
 - #4583/#4653 (the retired typed-list tags named `<list>` in messages, 5)
 - #4987 (only the first problem of several is reported, 3)
 
+- #5184 (a derivative's `derivVariables` read whole, 1): parked. It needs per-tag
+  props: Function and Derivative share one `component!`, which has no
+  `extends`. Don't add `$f.derivVariables`; JS lacks it.

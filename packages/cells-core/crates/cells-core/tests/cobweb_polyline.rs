@@ -100,7 +100,17 @@ fn vertices_of_a_live_count_are_a_list_of_as_many() {
         doc.rendered_text(doc.resolve_path(p).unwrap())
             .replace(' ', "")
     };
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // An index past the points before a list a reader's count decides
+    // may name nothing: an info at each (DIAGNOSTICS-2.9).
+    let infos: Vec<_> = (doc.diagnostics().iter())
+        .map(|d| (d.code, d.message.split('\'').nth(1).unwrap_or("")))
+        .collect();
+    assert_eq!(
+        infos,
+        [("doenet-i0054", "$l[2]"), ("doenet-i0054", "$l[3].x")],
+        "{:?}",
+        doc.diagnostics()
+    );
     for p in ["bare", "points", "maths"] {
         assert_eq!(text(&doc, p), "(1,0),(0,0)", "{p}");
     }

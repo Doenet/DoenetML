@@ -456,7 +456,9 @@ pub enum SymKind {
     /// with `remembers`, input 1 is the largest grid the value has had
     /// (a bound matrix input's, ADR 0094): an entry the resize adds is
     /// its entry there, and the inverse writes it too, the value merged
-    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)).
+    /// over it ([`Engine::remember_grid`](crate::sym::Engine::remember_grid)),
+    /// and input 2 is what an entry it adds holds where the grid has none
+    /// (its `defaultEntry`, or missing; #5249).
     MatrixSize {
         /// Columns rather than rows.
         cols: bool,
@@ -2465,7 +2467,7 @@ impl OpSpec {
             }
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => usize::MAX,
-            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
+            OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + 2 * *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
             OpSpec::Sym(SymKind::TextListEquals { typed, n, .. }) => {
@@ -2599,9 +2601,14 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierEnds { .. }) => {
                 n >= 7 && (n - 7).is_multiple_of(BEZIER_POINT_CELLS)
             }
-            // The `xscale`, the domain and any number of pieces.
-            OpSpec::Sym(SymKind::Extrema { .. }) => {
-                n > DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
+            // The `xscale`, the domain and any number of pieces, each with
+            // a cell more where it may be nested.
+            OpSpec::Sym(SymKind::Extrema { of, .. }) => {
+                let piece = match of {
+                    crate::sym::extrema::Pieces::Nested => PIECE_CELLS + 1,
+                    _ => PIECE_CELLS,
+                };
+                n > DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(piece)
             }
             OpSpec::Sym(SymKind::Applied) => n == 3 + DOMAIN_CELLS + PIECE_CELLS,
             // Its size, then any number of entries.
@@ -2709,6 +2716,7 @@ mod arity {
             OpSpec::Vec(VecOp::PolygonMeasures { n: 3 }),
             OpSpec::Vec(VecOp::Turn),
             OpSpec::Vec(VecOp::Attract),
+            OpSpec::Vec(VecOp::HeldIn),
             OpSpec::Vec(VecOp::SegmentPolar {
                 slope_written: true,
             }),
@@ -2843,6 +2851,10 @@ mod arity {
             OpSpec::Sym(SymKind::Extrema {
                 max: true,
                 of: crate::sym::extrema::Pieces::One,
+            }),
+            OpSpec::Sym(SymKind::Extrema {
+                max: false,
+                of: crate::sym::extrema::Pieces::Nested,
             }),
             OpSpec::Sym(SymKind::MergeExtrema),
             OpSpec::Sym(SymKind::BezierPoints {
@@ -3098,6 +3110,7 @@ mod arity {
                 // After the symbolic operators to 66.
                 VecOp::Turn => 67,
                 VecOp::Attract => 68,
+                VecOp::HeldIn => 194,
                 VecOp::SegmentPolar { .. } => 69,
                 VecOp::SegmentMirror => 70,
                 VecOp::SegmentMeasures => 71,
@@ -3274,7 +3287,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 194;
+    const N_TAGS: usize = 195;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3349,6 +3362,10 @@ mod arity {
                 OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierEnds { .. }) => {
                     7 + 2 * BEZIER_POINT_CELLS
                 }
+                OpSpec::Sym(SymKind::Extrema {
+                    of: crate::sym::extrema::Pieces::Nested,
+                    ..
+                }) => 1 + DOMAIN_CELLS + PIECE_CELLS + 1,
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,

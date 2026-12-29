@@ -134,6 +134,9 @@ pub const AREA: usize = Props::AT.area;
 /// Plans a polygon from its `vertices` and, when it is `rigid` or
 /// `preserveSimilarity`, how a drag may move it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("vertices"));
+
     let mut wiring = plan_vertices(ctx, ComponentType::Polygon, &[])?;
     let allowed = Attrs::of(ctx.record()).allowReflection;
     wiring.set_planned([(

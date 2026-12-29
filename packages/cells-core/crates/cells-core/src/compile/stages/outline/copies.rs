@@ -32,7 +32,8 @@ impl Outlining<'_> {
                 continue;
             }
             match self.with_clones(|cp| cp.plan_extend(t, e)) {
-                Ok(_) => {}
+                Ok(Some(p)) => self.blank_sequence_of_nothing(t, e, p),
+                Ok(None) => {}
                 // A response of a value is made with the answer's children.
                 Err(crate::error::Error::NoResponse(_)) => self.response_extends.push((t, e)),
                 Err(error) => {
@@ -41,6 +42,28 @@ impl Outlining<'_> {
                 }
             }
         }
+    }
+
+    /// A sequence made from a reference that names nothing, writing
+    /// nothing else, is the blank (DIAGNOSTICS-2.7, #4900), as a `<math>`
+    /// made from it is: not the sequence of the default parameters.
+    fn blank_sequence_of_nothing(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        if !self.ar.refs[p.index()].names_nothing()
+            || !crate::components::values::sequence::is_static_sequence(el.component_type)
+            || !d.attrs(el.node).all(|a| {
+                let name = d.attr_name(a);
+                name == "name" || crate::dast::is_extend_attr(name)
+            })
+            || !d.children(el.node).iter().all(|&n| self.rd().is_blank(n))
+        {
+            return;
+        }
+        let blank = crate::components::Role::MathValue.ty();
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.component_type = blank;
+        el.planned_as = blank;
     }
 
     /// Give every container copy its clones. A copy of a copy is expanded
@@ -2279,7 +2302,9 @@ impl Outlining<'_> {
                 // cloned from another template, which is read through the
                 // copy's path.
                 Child::Macro(id)
-                    if self.outlined(t).elems[root.index()].copy.unlinked() || ft != t =>
+                    if self.outlined(t).elems[root.index()].copy.unlinked()
+                        || ft != t
+                        || self.names_referent_part(ft, id, copied[0].0) =>
                 {
                     let RefChild {
                         node,
@@ -2302,12 +2327,36 @@ impl Outlining<'_> {
                     if !through.is_empty() {
                         (self.work.clones.ref_children_through).insert((t, nid), through);
                     }
+                    if !self.outlined(t).elems[root.index()].copy.unlinked()
+                        && ft == t
+                        && self.names_referent_part(ft, id, copied[0].0)
+                    {
+                        self.work.clones.root_parts.insert((t, nid));
+                    }
                     out.push(Child::Macro(nid));
                 }
                 other => out.push(other),
             }
         }
         Ok(out)
+    }
+
+    /// Whether `$ref` child `id` of template `t` reads a part of `r`, the
+    /// referent of the extend being cloned, by its name (`$s.title` in
+    /// section `s`): in the extend, it sees the extend's (REFERENCES-1.8,
+    /// #3163).
+    fn names_referent_part(&self, t: TemplateId, id: RefChildId, r: ElemId) -> bool {
+        // A clone of one that does, in an extend of the extend.
+        if self.work.clones.root_parts.contains(&(t, id)) {
+            return true;
+        }
+        let d = self.dast;
+        let name = self.outlined(t).elems[r.index()].name;
+        let node = self.outlined(t).ref_children[id.index()].node;
+        match d.macro_path(node) {
+            [first, _, ..] => name != StrId::NONE && d.strings.get(*first) == d.strings.get(name),
+            _ => false,
+        }
     }
 
     /// The extends in template `t` through which element `at` holds a `$ref`
@@ -2734,11 +2783,8 @@ impl Outlining<'_> {
         // that names (LISTS-2.4, #3714).
         let own = self.outlined(t).elems[e.index()].component_type;
         if !own.container() && own.choice_prop().is_none() {
-            p = Reader::new(self.dast, &self.settled).through_groups_of_a_ref(
-                &mut self.ar,
-                t,
-                p,
-            )?;
+            // And from a pick of one that shows one component (#5015).
+            p = Reader::new(self.dast, &self.settled).through_picks_of_one(&mut self.ar, t, p)?;
             // One made from a pick whose options' types join is made from
             // what the pick shows, of that type (CHOICES-1.5, #3856).
             let plan = &self.ar.refs[p.index()];

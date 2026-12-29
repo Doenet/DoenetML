@@ -45,23 +45,75 @@ pub struct TickOutcome {
     /// is as it was before the tick, `changed` is empty and `dropped`
     /// holds every request of the tick.
     pub rebuild_error: Option<String>,
-    /// The failed rebuild as a diagnostic, for a renderer to show where
-    /// the change was refused (#3042): a warning at the input whose
-    /// request asked for the structure (the size budget, `cells-too-large`),
-    /// or an error when the core failed (`cells-unchecked`, a core bug).
-    pub rebuild_failure: Option<crate::Diagnostic>,
-    /// Where the failed rebuild's error box goes, in the build the document
-    /// kept: at the input instance whose change was refused
-    /// ([`crate::Document::rebuild_failure`]'s). None without a failure or
-    /// without such an input.
-    pub rebuild_failure_box: Option<crate::RebuildBox>,
+    /// The failed rebuild, when the core failed (`cells-unchecked`, a core
+    /// bug) rather than refused it: the document is as it was (#3042). A
+    /// rebuild past the size budget is a refusal instead.
+    pub failure: Option<Failure>,
     /// How many build passes the rebuild took to settle; 0 without one.
     pub rebuild_passes: u32,
     /// How many follow-up ticks it ran: a button pressed because a
     /// condition rose or what it waits on acted (ADR 0042), each its own
     /// tick, folded into this outcome.
     pub follow_ups: u32,
-    /// What the tick tells an author about the source as it ran: an
-    /// action whose write its target can't take (`doenet-w0223`, ACTIONS-1.4).
-    pub warnings: Vec<crate::Diagnostic>,
+    /// What the tick refused, said to its caller in this outcome alone and
+    /// never kept on the document: a call is no diagnostic (ADR 0013, step
+    /// D). An `<updateValue>` whose write its target can't take
+    /// (`doenet-w0223`, ACTIONS-1.4), an action its target doesn't allow
+    /// now (`cells-action-refused`), a change past the size budget
+    /// (`cells-too-large`, #3042).
+    pub refusals: Vec<Refusal>,
+}
+
+impl TickOutcome {
+    /// The refusal of a change whose rebuild asked for more than the core
+    /// builds (#3042), if the tick refused one.
+    pub fn refused_rebuild(&self) -> Option<&Refusal> {
+        self.refusals
+            .iter()
+            .find(|r| r.reason == RefusalReason::TooLarge)
+    }
+}
+
+/// Why a tick refused what it was asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RefusalReason {
+    /// A write its target can't take: nothing changed.
+    ChangedNothing,
+    /// An action its target doesn't allow now (`only_if`).
+    NotAllowedNow,
+    /// A change that asked for more than the core builds.
+    TooLarge,
+}
+
+/// A request or an action a tick refused (step D): what a caller is told
+/// once, in the outcome of the call that asked.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct Refusal {
+    /// The component refused: the action's, or the input whose change was
+    /// refused. None when there is no such component.
+    pub component: Option<crate::CompIdx>,
+    /// The DAST node of that component, to place a message by.
+    pub node: Option<crate::dast::NodeId>,
+    /// Why.
+    pub reason: RefusalReason,
+    /// The stable name of the situation, as a diagnostic's.
+    pub code: &'static str,
+    /// It as an English sentence.
+    pub message: String,
+    /// The values that fill the coded message's blanks.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub args: std::collections::BTreeMap<&'static str, crate::DiagnosticArg>,
+}
+
+/// A failure of the core in a call: the call is not done (`ok: false`),
+/// and the document is as it was.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct Failure {
+    /// The stable name of the failure.
+    pub code: &'static str,
+    /// It as an English sentence.
+    pub message: String,
+    /// The DAST node it is at, when there is one.
+    pub node: Option<crate::dast::NodeId>,
 }

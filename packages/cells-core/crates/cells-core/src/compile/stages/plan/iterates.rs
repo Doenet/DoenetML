@@ -101,6 +101,7 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        self.say_reader_decides(t, scope, el);
         // No `function`: an error at the tag, and no iterates (#4299).
         if d.attr(el, "function").is_none() {
             self.ar.error_at(
@@ -487,6 +488,47 @@ impl<'a> Planning<'a> {
         let mut syms = Vec::new();
         self.ar.arena.symbols(id, &mut syms);
         Ok(syms.iter().any(|s| expr::named_constant(s).is_none()))
+    }
+
+    /// The infos at load of `<functionIterates>` node `el`, in the scope
+    /// of `scope` of template `t`, where what a reader enters decides
+    /// (DIAGNOSTICS-2.9, #5180): at `numIterates` read from an input,
+    /// which may be below 0 or no number, when there are none; at
+    /// `function` where its function or its initial value is, whose sizes
+    /// may then disagree, when the iterates are blank.
+    fn say_reader_decides(&mut self, t: TemplateId, scope: ElemId, el: NodeId) {
+        let d = self.rd.dast;
+        let reads = |name: &str| {
+            d.attr(el, name)
+                .is_some_and(|a| self.rd.reads_an_input(t, scope, d.attr_children(a)))
+        };
+        // A function's sizes are fixed when it loads, whatever a reader
+        // enters into its formula; an initial value a reader enters can
+        // be of any size (functionIterates.md, saving.md).
+        let (count, initial) = (reads("numIterates"), reads("initialValue"));
+        if count {
+            let mut said = Diagnostic::info(
+                "cells-setting-default",
+                Some(el),
+                "`numIterates` is read from what a reader enters: while that is below 0 or no number, there are no iterates".into(),
+            );
+            said.args = texts(crate::diagnostics::setting_default(
+                "numIterates",
+                Some("0".into()),
+            ));
+            said.attribute = Some("numIterates".into());
+            self.ar.report(said);
+        }
+        if initial {
+            let mut said = Diagnostic::info(
+                "cells-iterates-cannot",
+                Some(el),
+                "the initial value is read from what a reader enters: while its entries and the function's inputs and outputs don't agree in number, the iterates are blank".into(),
+            );
+            said.args = texts(vec![("reason", "readerSizes".into())]);
+            said.attribute = Some("function".into());
+            self.ar.report(said);
+        }
     }
 
     /// An info at the `numIterates` of `<functionIterates>` node `el`, the
@@ -1903,10 +1945,20 @@ impl<'a> Planning<'a> {
                 shows.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 shows.node = NodeId::NONE;
                 settings_from = Some(self.ar.push_ref(shows));
+                // Where `fixed` written on the repeat or around it lets the
+                // index take a write, the value stays its entry at the
+                // iteration's place (INHERITANCE-2.3, #4847).
+                let owner = self.rd.own_row(t, e).node;
+                let index_writable = owner != NodeId::NONE
+                    && (self.rd.dast.attr_peek(owner, "fixed").is_some()
+                        || self.rd.nearest_attr(t, e, "fixed", true).is_some());
+                let term = if index_writable {
+                    IndexTerm::Iter(0)
+                } else {
+                    IndexTerm::Cell(index, false)
+                };
                 plan.entries.push(EntryIndex {
-                    index: IndexPlan {
-                        terms: vec![IndexTerm::Cell(index, false)],
-                    },
+                    index: IndexPlan { terms: vec![term] },
                     width: 1,
                 });
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());

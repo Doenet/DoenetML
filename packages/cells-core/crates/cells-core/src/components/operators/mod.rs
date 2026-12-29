@@ -238,6 +238,32 @@ pub(crate) fn no_items_written(ctx: &mut PlanCtx<'_, '_>) {
     );
 }
 
+/// An info at load at an operator over its items whose items are all
+/// collections a reader can leave empty (#4235, DIAGNOSTICS-2.2): with
+/// none it is the blank (a `<mean>`, a `<max>`), said at load and there
+/// for good. A `<sum>` or a `<product>`, 0 or 1 with none, says nothing.
+pub(crate) fn info_if_items_may_be_none(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: &[crate::compile::api::ListEntry],
+) {
+    use crate::compile::api::ListEntry;
+    let all_live = !pieces.is_empty()
+        && pieces.iter().all(
+            |piece| matches!(*piece, ListEntry::Ref(p) if over_math::names_live_items(ctx, p)),
+        );
+    if all_live && ctx.content_reads_an_input() {
+        let tag = ctx.component_type().tag().to_string();
+        ctx.info_at_attribute(
+            None,
+            "cells-items-may-be-none",
+            &format!(
+                "what `<{tag}>` computes from is read from what a reader enters: while it holds no items, `<{tag}>` is a blank"
+            ),
+            &[("component", tag.clone())],
+        );
+    }
+}
+
 /// The reduction `op` of `args`, after `head` (a variance's population):
 /// one instruction when they fit in one, else, for a sum, a product, a
 /// least, a greatest, a mean, a variance or a standard deviation, in chunks

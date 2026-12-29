@@ -616,7 +616,9 @@ simplified on both sides first: `full` (also written as the attribute alone, or 
 them, `numbers` combines their numbers and puts their terms in order, `numbersPreserveOrder`
 combines numbers and keeps the order, `normalizeOrder` only puts their terms in order, and `none`
 (or `false`, the default) does nothing. Under `symbolicEquality`, `expandOnCompare` expands both
-sides first, so `(x+1)^2 = x^2+2x+1` holds. An attribute written on an extend replaces the source's (REFERENCES-1.5),
+sides first, so `(x+1)^2 = x^2+2x+1` holds. Without `symbolicEquality`, neither
+`simplifyOnCompare` nor `expandOnCompare` changes anything, with a warning at each
+(DIAGNOSTICS-2.8). An attribute written on an extend replaces the source's (REFERENCES-1.5),
 and `$b.simplifyOnCompare` is the level, as text (PROPERTIES-2.1, boolean.properties).
 
 ```yaml case
@@ -657,6 +659,33 @@ doenetML: |
     <p><boolean symbolicEquality>$nn5 = 5</boolean>|<boolean symbolicEquality>$nn5 = $p5</boolean>|<boolean symbolicEquality>$nn5x = 5x</boolean>|<boolean symbolicEquality>$nn5xc = 5x</boolean>|<boolean symbolicEquality>7-$n5-$n5x = 7+5+5x</boolean>|<boolean symbolicEquality>7-$p5x-$p5 = 7-5-5x</boolean></p>
     <p><boolean symbolicEquality>$nn5b = $p5</boolean>|<boolean symbolicEquality>$nn5b = 5</boolean>|<boolean symbolicEquality>$nn5x = $p5x</boolean>|<boolean symbolicEquality>$nn5xb = $p5x</boolean>|<boolean symbolicEquality>$nn5xc = $p5x</boolean>|<boolean symbolicEquality>$nn5xd = $p5x</boolean>|<boolean symbolicEquality>$nn5xb = 5x</boolean>|<boolean symbolicEquality>$nn5xd = 5x</boolean>|<boolean symbolicEquality>7+$n5x+$n5 = 7-5-5x</boolean></p>
 expect: { shows: "true|true|true|true|true|true|true|true true|true|true|true|true|true|true|true false|false|false|false|false|false false|false|false|false|false|false|false|false|false" }
+```
+
+```yaml case
+name: simplifyOnCompare or expandOnCompare without symbolicEquality changes nothing, with a warning at each, and with it has none
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <p><boolean simplifyOnCompare="numbers">x+x=2x</boolean> <boolean expandOnCompare="true">x+x=2x</boolean> <boolean symbolicEquality expandOnCompare="true" simplifyOnCompare="full">x+x=2x</boolean></p>
+expect:
+    shows: "true true true"
+    diagnostics:
+        - { level: warning, marks: 'simplifyOnCompare="numbers"' }
+        - { level: warning, marks: 'expandOnCompare="true"' }
+expectedFailures:
+    js:
+        ref: "#3752"
+        reason: "the warning is at the whole tag"
+        fails:
+            - 'after the load: no warning at "simplifyOnCompare=\"numbers\""'
+            - 'after the load: no warning at "expandOnCompare=\"true\""'
+            - 'after the load: unexpected warning doenet-w0071 at "<boolean simplifyOnCompare=\"numbers\">x+x=2x</boolean>"'
+            - 'after the load: unexpected warning doenet-w0071 at "<boolean expandOnCompare=\"true\">x+x=2x</boolean>"'
+    cells:
+        ref: "#5292"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "simplifyOnCompare=\"numbers\""'
+            - 'after the load: no warning at "expandOnCompare=\"true\""'
 ```
 
 ### boolean.case-insensitive: `caseInsensitiveMatch` ignores letter case
@@ -863,6 +892,30 @@ expect: { shows: "true|false|true|true|false|true false|true|true" }
 ```
 
 ```yaml case
+principle: [REFERENCES-1.5, COPIES-1.1]
+name: an unordered list compares in any order through an extend and a copy, and follows an unordered read from an input
+doenetML: |
+    <booleanInput name="u"/>
+    <setup><list name="l" type="number" unordered="$u">1 2</list><list name="le" extend="$l"/><list name="lc" copy="$l"/><list name="m" type="number" unordered>1 2</list><list name="me" extend="$m"/><list name="mw" extend="$m" unordered="$u"/><list name="mc" copy="$m" unordered="$u"/><list name="mwe" extend="$mw"/><list name="r">2 1</list></setup>
+    <p name="p"><boolean>$l = $r</boolean> <boolean>$le = $r</boolean> <boolean>$lc = $r</boolean></p><p name="q"><boolean>$m = $r</boolean> <boolean>$me = $r</boolean></p>
+    <p name="w"><boolean>$mw = $r</boolean> <boolean>$mc = $r</boolean> <boolean>$mwe = $r</boolean></p>
+expect: { showsOf: [{ name: p, shows: "false false false" }, { name: q, shows: "true true" }, { name: w, shows: "false false false" }] }
+steps:
+    - { do: setBoolean, name: u, value: true, expect: { showsOf: [{ name: p, shows: "true true true" }, { name: q, shows: "true true" }, { name: w, shows: "true true true" }] } }
+    - { do: setBoolean, name: u, value: false, expect: { showsOf: [{ name: p, shows: "false false false" }, { name: q, shows: "true true" }, { name: w, shows: "false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#5413"
+        reason: "an extend or a copy of an unordered list is compared in order"
+        fails:
+            - "after the load: q shows"
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): q shows"
+            - "after step 1 (setBoolean): w shows"
+            - "after step 2 (setBoolean): q shows"
+```
+
+```yaml case
 principle: [VALUES-2.3, VALUES-1.2]
 name: a blank entry from an index past the end counts, so a list holding one doesn't equal the list without it
 doenetML: |
@@ -883,12 +936,15 @@ expectedFailures:
             - 'after the load: no info at "$m[$five]"'
             - 'after the load: no info at "$t[$five]"'
     cells:
-        ref: "#1499"
-        reason: "an index past the end, decided by a value, has no info; the comparisons are right"
+        ref: "#5254"
+        reason: "an index a fixed value gives past a fixed end is a warning, as DIAGNOSTICS-2.2's case says, not this case's info; the comparisons are right"
         fails:
             - 'after the load: no info at "$n[$five]"'
             - 'after the load: no info at "$m[$five]"'
             - 'after the load: no info at "$t[$five]"'
+            - 'after the load: unexpected warning cells-no-entry at "$n[$five]"'
+            - 'after the load: unexpected warning cells-no-entry at "$m[$five]"'
+            - 'after the load: unexpected warning cells-no-entry at "$t[$five]"'
 ```
 
 ```yaml case
@@ -925,11 +981,6 @@ expect:
 expectedFailures:
     js:
         ref: "#1499"
-        reason: "no warning at an index the DoenetML fixes past the end"
-        fails:
-            - 'after the load: no warning at "$t[$five]"'
-    cells:
-        ref: "#5214"
         reason: "no warning at an index the DoenetML fixes past the end"
         fails:
             - 'after the load: no warning at "$t[$five]"'

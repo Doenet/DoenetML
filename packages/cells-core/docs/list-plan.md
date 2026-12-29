@@ -155,8 +155,8 @@ Each step leaves the suite passing.
    list whole, entry by entry through `SymKind::ListOf` where the entries
    come from elsewhere, any count where it is over a value (items 5, 7);
    bound to one value it sees a list of one (item 9). A press whose write
-   is dropped warns `doenet-w0223` (`TickOutcome::warnings`, the wasm's
-   `last_warnings`). An edit giving a point another dimension already
+   is dropped warns `doenet-w0223` (since step D a refusal, not a
+   diagnostic: `TickOutcome::refusals`, the wasm's `last_refusals_json`). An edit giving a point another dimension already
    snapped back (item 6).
    **Done** (2026-12-03), item 8: a list over a value with `maxNumber`
    reads it through `SymKind::ListAtMost`, which shows at most that many

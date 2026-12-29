@@ -44,8 +44,7 @@ attributes: it is shown even when x is hidden, and it has no label and no style 
 INHERITANCE-1.6, LISTS-1.4.
 
 **Status.** Known violations: #3180 (a point made from `$P.coords` drops the display settings),
-#2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index), #4419
-(the cells core ignores the display settings of a point or a vector given by a reference), #4451
+#2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index), #4451
 (`$m.value` of an unordered math is compared in any order), #5242 (the cells core: a number made
 from a `value` keeps its source's `renderAsMath`).
 
@@ -496,8 +495,7 @@ that names nothing is.
 **Related.** PROPERTIES-1.1, PROPERTIES-1.2, NAMES-1.3, LISTS-2.3, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2852 (a step that names nothing is a warning, or an info after an
-index from an input), #2674 (nor is an index past a fixed end an error), #4417 (the cells core
-refuses a property after a property).
+index from an input), #2674 (nor is an index past a fixed end an error).
 
 **Cases.**
 
@@ -839,7 +837,8 @@ name made for each entry, which no list of a tag's properties shows.
 
 **Related.** PROPERTIES-1.1, PROPERTIES-1.3, NAMES-1.3.
 
-**Status.** Known violation: #3446 (an entry name is read with no warning). Open: whether entry
+**Status.** Known violations: #3446 (an entry name is read with no warning), #5343 (the cells core:
+the error for one in another case suggests no name). Open: whether entry
 names become errors (#3284).
 
 **Cases.**
@@ -1030,6 +1029,32 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$m.x1"'
             - 'after the load: no warning at "$m.x4"'
+```
+
+```yaml case
+name: an entry's own name in another case is an error that suggests the property with an index
+doenetML: |
+    <graph><point name="P">(1,2)</point><polygon name="poly" vertices="(1,2) (3,4) (5,6)"/></graph><p name="p">$P.X1, $poly.Vertex2, $poly.VertexX2_1, $poly.VERTEX100000</p><p name="q">$P.xs[1], $poly.vertices[2], $poly.vertices[2][1]</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧, ⟦⟧, ⟦⟧, ⟦⟧" }, { name: q, shows: "1, (3, 4), 3" }]
+    diagnostics:
+        - { level: error, marks: $P.X1, quotes: ["`$P.xs[1]`"] }
+        - { level: error, marks: $poly.Vertex2, quotes: ["`$poly.vertices[2]`"] }
+        - { level: error, marks: $poly.VertexX2_1, quotes: ["`$poly.vertices[2][1]`"] }
+        - { level: error, marks: $poly.VERTEX100000, quotes: ["`$poly.vertices[100000]`"] }
+expectedFailures:
+    cells:
+        ref: "#5343"
+        reason: "the errors suggest no name"
+        fails:
+            - 'after the load: no error at "$P.X1"'
+            - 'after the load: no error at "$poly.Vertex2"'
+            - 'after the load: no error at "$poly.VertexX2_1"'
+            - 'after the load: no error at "$poly.VERTEX100000"'
+            - 'after the load: unexpected error doenet-e0106 at "$P.X1"'
+            - 'after the load: unexpected error doenet-e0106 at "$poly.Vertex2"'
+            - 'after the load: unexpected error doenet-e0106 at "$poly.VertexX2_1"'
+            - 'after the load: unexpected error doenet-e0106 at "$poly.VERTEX100000"'
 ```
 
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
@@ -1377,11 +1402,6 @@ expectedFailures:
         fails:
             - 'no info at "<section extend=\"$r[2].x\" name=\"c\"/>"'
             - 'no info at "$r[2].x.sectionNumber"'
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "length=\"$n\""'
 ```
 

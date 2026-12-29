@@ -82,15 +82,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 };
                 if let Some(inner) = inner('⟨', '⟩') {
                     ListPiece::Text(format!("({inner})"))
-                } else if inner('[', ']').is_some() || inner('{', '}').is_some() {
-                    ctx.warn(
-                        "doenet-i0053",
-                        &format!(
-                            "An entry of this list, {trimmed}, is an array, which isn't coordinates, so the vector it gives is blank. For coordinates, write a tuple in parentheses."
-                        ),
-                    );
-                    entries.push(None);
-                    continue;
                 } else {
                     piece.clone()
                 }
@@ -98,7 +89,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             other => other.clone(),
         };
         entries.extend(
-            ctx.point_entries(vec![piece], f64::INFINITY)?
+            super::list_points(ctx, vec![piece], f64::INFINITY)?
                 .into_iter()
                 .map(Some),
         );

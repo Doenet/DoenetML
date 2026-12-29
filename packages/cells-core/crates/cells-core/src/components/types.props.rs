@@ -993,7 +993,8 @@ impl ComponentType {
                 ("value", Is(Math)),
             ],
             MathValue => &[("value", Is(Math))],
-            OverValueMathList | OverValueNumberList | OverValuePointList | OverValueVectorList => &[("value", Is(Math))],
+            // `tails`: a vector list's entries' tails, unnamed (#4850).
+            OverValueMathList | OverValueNumberList | OverValuePointList | OverValueVectorList => &[("value", Is(Math)), ("tails", Is(Math))],
             OverValueTextList => &[("written", Is(Text))],
             OverValueBooleanList => &[("written", Is(Text)), ("trueWord", Is(Text))],
 
@@ -1383,6 +1384,8 @@ impl ComponentType {
                 ("normalize", Is(Boolean)),
             ],
             Function | Derivative => &[
+                // Its variables, one math each (#5184).
+                ("variables", ListOf(Math)),
                 // An interpolated function's pieces as one value, for a
                 // reader.
                 ("pieces", Code),

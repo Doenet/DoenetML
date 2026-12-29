@@ -226,7 +226,7 @@ fn auto_submit_reports_a_failed_rebuild_of_its_submission() {
     let tick = set(&mut doc, "b", "value", 1.0);
     assert_eq!(v(&doc, "a", "numSubmissions"), 1.0);
     assert!(tick.rebuild_error.is_some());
-    let failure = tick.rebuild_failure.expect("a diagnostic");
+    let failure = tick.refused_rebuild().expect("a diagnostic");
     assert_eq!(failure.code, "cells-too-large");
     let n = doc.resolve_path("n").unwrap();
     assert_eq!(failure.node, Some(doc.components.dast_node[n.index()]));

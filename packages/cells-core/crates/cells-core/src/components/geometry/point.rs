@@ -182,6 +182,30 @@ pub(super) fn warn_valueless_content(
 }
 
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180),
+    // unless a `<constrainTo>` places it: a blank coordinate is then where
+    // the point is on what it is constrained to (function.md).
+    let attrs = Attrs::of(ctx.record());
+    let placed = attrs
+        .constraints
+        .iter()
+        .any(|c| c.component_type == ComponentType::ConstrainTo);
+    if !placed {
+        super::info_if_position_from_input(ctx, Some("coords"));
+        // A coordinate read whole from a slider that gives only numbers
+        // is always one.
+        for (name, source) in [("x", &attrs.x), ("y", &attrs.y), ("z", &attrs.z)] {
+            let always_a_number = source.as_ref().is_some_and(|s| {
+                ctx.input_read_by(s).is_some()
+                    && ctx.input_may_leave_invalid(s, f64::is_finite).is_none()
+            });
+            if !always_a_number {
+                super::info_if_position_from_input(ctx, Some(name));
+            }
+        }
+        super::info_if_position_from_input(ctx, None);
+    }
+
     plan_as(ctx, ComponentType::Point, Vec::new())
 }
 
@@ -341,6 +365,15 @@ pub(super) fn plan_as(
                     && ctx.ref_elem_type(p) == Some(ComponentType::Math)
                     && !ctx.names_live_math(p)
                     && ctx.ref_content_one_number(p, Numbers::Lowered) =>
+            {
+                Some((p, 0))
+            }
+            // A number, written there or named whole: one coordinate, the
+            // number, as on the tag written alone (COPIES-1.10, #4969).
+            Some(p)
+                if any_dims
+                    && ctx.ref_kind(p) == Some(ValueKind::Number)
+                    && ctx.ref_prop_name(p).is_none() =>
             {
                 Some((p, 0))
             }
@@ -673,7 +706,7 @@ fn as_coordinate(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) 
 /// What written text isn't coordinates (LISTS-2.9: `( )` make a tuple):
 /// an array (`[5,6]`), a set (`{5,6}`) or an interval (`[5,6)`). Its
 /// kind, and the tuple of its entries to write instead, when it has any.
-pub(super) fn not_coordinates(text: &str) -> Option<(&'static str, Option<String>)> {
+pub(crate) fn not_coordinates(text: &str) -> Option<(&'static str, Option<String>)> {
     let t = text.trim();
     let (first, last) = (t.chars().next()?, t.chars().last()?);
     let kind = match (first, last) {
@@ -715,7 +748,7 @@ pub(super) fn warn_not_coordinates(
 }
 
 /// What `doenet-i0053` says, and its arguments.
-fn says_not_coordinates(
+pub(crate) fn says_not_coordinates(
     component_type: ComponentType,
     attribute: Option<&str>,
     text: &str,
@@ -1043,8 +1076,11 @@ fn constrain_near(
     // A constraint with nothing it can use (no object, or one that is no
     // object) is an error at it, and the point is made without it
     // (DIAGNOSTICS-2.5, #4240).
+    // One whose object is in error of its own is made without it, the
+    // error reported once, at its cause (DIAGNOSTICS-2.5, #5077).
     let dropped = |ctx: &mut PlanCtx<'_, '_>, c: &Member, error: Error| match error {
         Error::Internal(_) => Err(error),
+        Error::BoxedReferent(_) => Ok(()),
         error => {
             ctx.error_at_member(c, &error);
             Ok(())
@@ -1234,6 +1270,16 @@ impl Program {
             }
             ComponentType::ConstrainToGrid => {
                 let g = super::constrain_to_grid::Attrs::of(&c.record);
+                grid_infos(
+                    ctx,
+                    c.node,
+                    &[
+                        ("dx", &g.dx),
+                        ("dy", &g.dy),
+                        ("xOffset", &g.xoffset),
+                        ("yOffset", &g.yoffset),
+                    ],
+                );
                 self.code(code::GRID);
                 self.scalar(wiring, g.dx, 1.0);
                 self.scalar(wiring, g.dy, 1.0);
@@ -1242,6 +1288,18 @@ impl Program {
             }
             ComponentType::AttractToGrid => {
                 let g = super::attract_to_grid::Attrs::of(&c.record);
+                grid_infos(
+                    ctx,
+                    c.node,
+                    &[
+                        ("dx", &g.dx),
+                        ("dy", &g.dy),
+                        ("xOffset", &g.xoffset),
+                        ("yOffset", &g.yoffset),
+                        ("xThreshold", &g.xthreshold),
+                        ("yThreshold", &g.ythreshold),
+                    ],
+                );
                 self.code(code::ATTRACT_GRID);
                 self.scalar(wiring, g.dx, 1.0);
                 self.scalar(wiring, g.dy, 1.0);
@@ -1961,4 +2019,26 @@ pub(super) fn input_starts_one_coordinate(ctx: &mut PlanCtx<'_, '_>, p: RefId) -
         && ctx
             .input_start_text(p)
             .is_some_and(|t| !t.trim().is_empty() && !t.contains(','))
+}
+
+/// An info at each of a grid's settings a reader can clear, at the
+/// constraint `node`: the point isn't held to the grid meanwhile
+/// (point.md, DIAGNOSTICS-2.9, #5180).
+fn grid_infos(
+    ctx: &mut PlanCtx<'_, '_>,
+    node: crate::dast::NodeId,
+    named: &[(&str, &Option<Source>)],
+) {
+    for &(name, source) in named {
+        if let Some(source) = source {
+            super::info_at_if_reader_clears(
+                ctx,
+                node,
+                name,
+                source,
+                f64::is_finite,
+                "the point isn't held to the grid",
+            );
+        }
+    }
 }

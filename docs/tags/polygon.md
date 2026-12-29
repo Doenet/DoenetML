@@ -167,11 +167,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -289,11 +284,6 @@ expectedFailures:
             - "after the load: renders g1.pg: vertices"
             - "after the load: renders g2.pg: vertices"
             - "after the load: renders g3.pg: vertices"
-            - 'no info at "vertices=\"(1,2) ($mi,7) (3,-5)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "vertices=\"(1,2) ($mi,7) (3,-5)\""'
 ```
 
@@ -1275,4 +1265,9 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
             - 'no info at "<callAction name=\"flipR\" target=\"$r\" actionName=\"reflectPolygon\"><label>flip r</label></callAction>"'
+            - 'after step 1 (click): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 2 (click): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 3 (setBoolean): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 4 (click): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
+            - 'after step 5 (click): no info at "<callAction name=\"flipP\" target=\"$pg\" actionName=\"reflectPolygon\"><label>flip pg</label></callAction>"'
 ```

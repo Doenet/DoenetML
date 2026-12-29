@@ -244,9 +244,9 @@ variants-all-excluded = `variantsToExclude` excludes every variant of this { $co
     }, which leaves none. Every variant is included.
 
 # Translators: `numVariants` stays in English. $value is the number written,
-# as written; $numVariants is the number of variants there are instead, 1 or
-# 1000.
-variant-num-variants-limited = `numVariants` is { $value }, but a document has from 1 to 1000 variants, so it has { $numVariants }.
+# as written. An error: the number is read as if `numVariants` were not
+# written.
+variant-num-variants-limited = `numVariants` is { $value }, but a document has from 1 to 1000 variants, so it is read as not written.
 
 # Translators: `variantNames` stays in English. $names lists the names that
 # are not used, each already in backticks; $count is how many there are.
@@ -2372,6 +2372,18 @@ component-size-percentage-does-nothing = { $attribute ->
    *[other] The `{ $attribute }` attribute is `{ $value }`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.
 }
 
+# A percentage size past 100% (`150%`, `2em`), more than the space there is,
+# which can't be used: an error at the attribute, which is read as not
+# written. $attribute is an attribute name and $value what the author wrote;
+# both stay in English.
+component-size-past-all-the-space-unusable = The `{ $attribute }` attribute is `{ $value }`, more than all the space available, which can't be used: it is read as not written.
+
+# A percentage `height` on an expanded input (`50%`), which a page that grows to
+# fit its content gives nothing to be a share of: an error at the attribute,
+# which is read as not written. $attribute is `height` and $value what the
+# author wrote; both stay in English.
+component-size-percentage-height-unusable = The `{ $attribute }` attribute is `{ $value }`, a percentage, which can't be used: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is read as not written.
+
 ## Falling back to a default
 
 # The attribute had a default to fall back to, and the message names it: the
@@ -3508,6 +3520,12 @@ for-answer-not-an-answer = `forAnswer` names a `<{ $componentType }>`, not an `<
 # A `credit` written as text that is no number (`credit="abc"`), which
 # counts as 0. $value is what is written and $componentType the tag (`award`,
 # `choice`); both stay in English.
+# A `credit` written as a number below 0 or above 1 (`credit="2"`), which
+# counts as the nearer of 0 and 1. $value is what is written,
+# $componentType the tag (`award`, `choice`), both in English, and $credit
+# the credit it counts as (0 or 1).
+credit-out-of-range = The `credit` `{ $value }` is not from 0 to 1, so this `<{ $componentType }>` gives credit { $credit }. Write a number from 0 to 1.
+
 credit-not-a-number = The `credit` `{ $value }` is not a number, so this `<{ $componentType }>` gives no credit. Write a number from 0 to 1.
 
 # `aggregateScores="false"` on a container with `sectionWideCheckWork`, which
@@ -3895,6 +3913,9 @@ line-through-one-point-twice =
 parabola-through-points-above-one-another =
     Two points this `<parabola>` is given stand one above the other, so no parabola goes through them.
 
+parabola-through-points-may-stand-above-one-another =
+    A reader can set where this `<parabola>`'s points are: while two of them stand one above the other, no parabola goes through them, and it is blank.
+
 cobweb-polyline-point-invalid =
     The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
 
@@ -4135,16 +4156,46 @@ graph-bounds-cross =
        *[both] This `<graph>`'s `xMin` isn't less than its `xMax`, and its `yMin` isn't less than its `yMax`.
     }
 
+# $attribute is the attribute a position is read from, or "content" for
+# the element's content; $componentType is its tag.
+position-from-input =
+    { $attribute ->
+        [content] This `<{ $componentType }>`'s position is read from what a reader enters: while that isn't coordinates, it isn't drawn.
+       *[other] `{ $attribute }` is read from what a reader enters: while that isn't coordinates, this `<{ $componentType }>` isn't drawn.
+    }
+
+graph-bounds-may-cross =
+    { $axes ->
+        [x] A reader can set this `<graph>`'s `xMin` or `xMax`: while `xMin` is greater than `xMax`, the x-axis is drawn reversed, and while they are equal, the graph can't be drawn.
+        [y] A reader can set this `<graph>`'s `yMin` or `yMax`: while `yMin` is greater than `yMax`, the y-axis is drawn reversed, and while they are equal, the graph can't be drawn.
+       *[both] A reader can set this `<graph>`'s bounds: while a minimum is greater than its maximum, that axis is drawn reversed, and while they are equal, the graph can't be drawn.
+    }
+
+# An `anchor` read from what a reader enters (a math input's value), which
+# may be no point of the plane: while it is none, the anchor keeps none. An
+# info at load (DIAGNOSTICS-2.9). `anchor` is DoenetML and stays in English.
+anchor-may-be-no-point =
+    `anchor` is read from what a reader enters. While that is no point, the anchor keeps none.
+
+# $attribute of a <$componentType> is read from an input, which can hold
+# anything; while it holds no value the attribute takes, the component has
+# no values (a sequence is empty, a sampler draws nothing).
+parameter-empty-while-unusable =
+    `{ $attribute }` is read from what a reader enters. While that is no value it takes, this `<{ $componentType }>` has no values.
+
 # $attribute is read from an input, which can hold anything. $default is the
-# value used when $hasDefault is `true`; otherwise a style gives it.
+# value used when $hasDefault is `true`; `blank` when the result is a blank;
+# `unwritten` when it is read as not written; otherwise a style gives it.
 attribute-default-while-unusable =
     { $hasDefault ->
         [true] `{ $attribute }` is read from what a reader enters. While that is no value it takes, `{ $default }` is used.
+        [blank] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the result is a blank, `＿`.
+        [unwritten] `{ $attribute }` is read from what a reader enters. While that is no value it takes, it is read as not written.
        *[other] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the style's own is used.
     }
 
 choice-input-preselect-names-none =
-    `preselectChoice` names no choice, so nothing starts chosen.
+    `preselectChoice` names no choice, so it is read as not written and nothing starts chosen.
 
 # $text is the math as written. An operator with nothing on one side, such as
 # `2+`; `()` is how a blank is written on purpose.
@@ -4183,6 +4234,7 @@ function-iterates-none =
     { $reason ->
         [noCount] This `<functionIterates>` makes no iterates: it needs `numIterates`, how many to make.
         [noFunction] This `<functionIterates>` makes no iterates: it needs `function`, the function to iterate.
+        [readerSizes] The function or the initial value is read from what a reader enters. While the function's inputs, its outputs and the initial value's entries don't agree in number, the iterates are blank.
        *[initialValue] The iterates are blank: the function takes { $expected ->
             [one] { $expected } input
            *[other] { $expected } inputs
@@ -4361,3 +4413,30 @@ larger-than-can-be-built =
         [change] This change would make the document larger than can be built, so nothing was changed.
        *[load] This makes the document larger than can be built. Use fewer iterations, items or cases.
     }
+
+# $componentType is a tag name and $attribute one of its attributes; both
+# stay in English.
+attribute-needed-missing =
+    `<{ $componentType }>` can't work without `{ $attribute }`, so it is an error. Write the attribute.
+
+# $count is how many functions the region is given: 0 or 1.
+region-between-curves-needs-two-functions =
+    a `<regionBetweenCurves>` is between two functions, and this one has { $count }: nothing is drawn
+
+# $component is a tag name, such as `mean`; it stays in English.
+operator-items-may-be-none =
+    what `<{ $component }>` computes from is read from what a reader enters: while it holds no items, `<{ $component }>` is a blank
+
+region-boundary-values-written-empty =
+    `boundaryValues` is written empty, so the region is from 0 to 1, as if it weren't written.
+
+# $count is how many points the parabola is given; $withVertex is `true`
+# when it is also given a vertex, so it uses only the first point.
+parabola-given-too-many-points =
+    { $withVertex ->
+        [true] A `<parabola>` with a vertex goes through one more point, and this one is given { $count }: only the first is used.
+       *[false] A `<parabola>` goes through at most three points, and this one is given { $count }: only the first three are used.
+    }
+
+region-between-curves-function-ignored =
+    A `<regionBetweenCurves>` is between its first two functions, so this one is ignored.

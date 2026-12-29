@@ -27,8 +27,7 @@ are the code's. Each test's document is the case's, with a boolean input
 first, its several documents as the case's `load` steps; where a core fails a tag made from a
 reference in error, that part is a `load` step of its own, so the rest is checked on both. A tag
 made from a reference in error is a blank, with the error box after it (DIAGNOSTICS-2.7); the JavaScript core
-marks such an error at the tag and draws only the box (#3886, #2674), and the cells core draws only
-the box too (#4594). A value the document leaves to chance, a select's pick, is written `«a»`. Where a test pins a
+marks such an error at the tag and draws only the box (#3886, #2674). A value the document leaves to chance, a select's pick, is written `«a»`. Where a test pins a
 warning for a reference the DoenetML proves can never give anything, it is reversed on purpose:
 DIAGNOSTICS-2.7 makes it an error, which the case checks and the JavaScript core fails.
 

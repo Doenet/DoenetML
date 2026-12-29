@@ -35,7 +35,15 @@ pub(crate) enum Sel {
     /// the current core counts it); else as many as the referent has
     /// (#2989).
     Dims,
+    /// The text of every cell the reference names, joined with `, `, as a
+    /// `<text>` shows a list (LISTS-1.1, `SymKind::Join`): a sequence named
+    /// whole whose count only its referent's plan tells (`$f.variables`,
+    /// #5184).
+    Joined,
 }
+
+/// Why a [`Sel::Joined`] whose cells the link can't count is refused.
+pub(crate) const JOINED_UNCOUNTED: &str = "a list whose entries are known only as the document runs (the entries of a math from an input) is not shown in a <text> in this core";
 
 /// A value not given (yet): an attribute's default when it has no value
 /// of its own, an emptied input, an answer not submitted, an entry past a
@@ -300,6 +308,10 @@ impl Source {
     /// How many coordinates `p` gives ([`Sel::Dims`]).
     pub(crate) fn dims(p: RefId) -> Self {
         Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Dims)))
+    }
+    /// The text of every cell `p` names, joined ([`Sel::Joined`]).
+    pub(crate) fn joined(p: RefId) -> Self {
+        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Joined)))
     }
     pub(crate) fn item(p: RefId, i: usize, j: usize) -> Self {
         Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Item(byte(i), byte(j)))))

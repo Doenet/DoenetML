@@ -363,6 +363,20 @@ impl SourceReader<'_> {
         if let Some(then) = plan.then {
             return Typed::Is(crate::components::PropType::Is(then.role().ty()));
         }
+        // A prop of a made row an index into a list names, of the row's
+        // type (`$c[2].anchor`, #4176).
+        if let (Some(rp), Some(Step::Item(Collection::Items, _))) = (plan.prop, plan.steps.last())
+            && plan.entries.is_empty()
+            && let Some(ty) = rp.of.sel_type(rp.sel)
+            && [
+                crate::components::Role::MathValue,
+                crate::components::Role::Value,
+            ]
+            .iter()
+            .any(|&r| rp.of.plays(r))
+        {
+            return Typed::Is(ty);
+        }
         let mut t = t;
         for _ in 0..plan.hops {
             let Some((pt, _)) = self.outlined(t).parent else {

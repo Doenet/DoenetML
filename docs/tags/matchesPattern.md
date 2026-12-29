@@ -404,12 +404,31 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "parameters=\"2 x^2 y\"" quoting ["2","x^2"]'
             - 'after the load: unexpected warning doenet-w0017 at "parameters=\"2 x^2 y\""'
-    cells:
-        ref: "#5253"
-        reason: "two errors, one for each entry"
+```
+
+```yaml case
+name: an entry of parameters an input gives, which may not be a variable, is an info at load, and is no parameter while it isn't one
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="p" prefill="2"/><p name="q"><matchesPattern pattern="ax" parameters="$p">3x</matchesPattern></p>
+expect:
+    showsOf: [{ name: q, shows: "false" }]
+    diagnostics:
+        - { level: info, marks: 'parameters="$p"' }
+steps:
+    - { do: typeMath, name: p, value: "a", expect: { showsOf: [{ name: q, shows: "true" }] } }
+    - { do: typeMath, name: p, value: "2", expect: { showsOf: [{ name: q, shows: "false" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0017 at "parameters=\"2 x^2 y\""'
+            - 'after step 1 (typeMath): no info at "parameters=\"$p\""'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "parameters=\"$p\""'
 ```
 
 ### matchesPattern.blanks: a math with a blank in it matches only with `matchExpressionWithBlanks`

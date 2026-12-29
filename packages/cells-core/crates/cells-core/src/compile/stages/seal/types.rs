@@ -745,6 +745,8 @@ impl<'s, 'a> Types<'s, 'a> {
             }
             // A list's points are numbers; so is a count of coordinates.
             Arg::Ref(_, Sel::Item(..) | Sel::Dims) => PortType::Num,
+            // The cells' texts, joined.
+            Arg::Ref(_, Sel::Joined) => PortType::Text,
             // Port `k` of the element the path names: its type there.
             Arg::Ref(p, Sel::Port(k)) => {
                 let Target { at, .. } = self.walk(t, p);
@@ -1183,7 +1185,7 @@ impl<'s, 'a> Types<'s, 'a> {
             if !cells.types.is_empty() {
                 cells.types = vec![if then.number {
                     PortType::Math
-                } else if then.hide || then.entry_hide.is_some() {
+                } else if then.hide || then.entry_hide.is_some() || then.is_number {
                     // An entry's hide: true or false, as 1 or 0.
                     PortType::Num
                 } else {
@@ -1795,7 +1797,21 @@ impl<'s, 'a> Types<'s, 'a> {
                                     self.to_math_rows.insert((from, p), *component_type);
                                 }
                                 lands &= varies;
-                                elems.extend(items);
+                                // Gathered where none comes and goes, in
+                                // order: a constant index names one of them
+                                // (#4120, #4850).
+                                let one = match step {
+                                    Step::Item(_, index) if !varies => index
+                                        .constant_value()
+                                        .and_then(|k| usize::try_from(k).ok())
+                                        .filter(|&k| k >= 1)
+                                        .and_then(|k| items.get(k - 1).copied()),
+                                    _ => None,
+                                };
+                                match one {
+                                    Some(item) => elems.push(item),
+                                    None => elems.extend(items),
+                                }
                             }
                             (Step::Item(Collection::ListPoints, _), _) => {
                                 points = true;

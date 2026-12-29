@@ -36,6 +36,7 @@ enum SelKey {
     Item(u8, u8),
     Port(u16),
     Dims,
+    Joined,
 }
 
 impl From<Sel> for SelKey {
@@ -46,6 +47,7 @@ impl From<Sel> for SelKey {
             Sel::Item(i, j) => SelKey::Item(i, j),
             Sel::Port(k) => SelKey::Port(k),
             Sel::Dims => SelKey::Dims,
+            Sel::Joined => SelKey::Joined,
         }
     }
 }

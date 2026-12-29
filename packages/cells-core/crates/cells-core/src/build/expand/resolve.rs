@@ -97,6 +97,20 @@ impl<'c> Builder<'c> {
                 }
                 self.const_slot(targets.len() as f64)
             }
+            Arg::Ref(p, Sel::Joined) => {
+                let targets = self.resolve_ref(p, scope, None)?;
+                if targets.is_empty() || targets.len() > usize::from(u8::MAX) {
+                    return Err(Error::Unsupported(
+                        crate::compile::ir::JOINED_UNCOUNTED.into(),
+                    ));
+                }
+                let join = OpSpec::Sym(SymKind::Join {
+                    n: crate::limits::byte(targets.len()),
+                    kinds: 0,
+                    booleans: false,
+                });
+                self.op_slot(join, &targets, scope)
+            }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let items = self.resolve_items(p, scope)?;
                 match items.get(i as usize) {
@@ -843,6 +857,13 @@ impl<'c> Builder<'c> {
             }
             _ => return Ok(vec![missing]),
         };
+        // Whether a math or a number is a number (#4176).
+        if then.is_number {
+            let spec = OpSpec::Sym(SymKind::MathIs { numeric: false });
+            let s = self.op_slot(spec, &[expr, node, nan], scope);
+            self.derived.insert(s, crate::program::ValueType::Number);
+            return Ok(vec![s]);
+        }
         // A math's number, as a math (#3646).
         if then.number {
             let s = self.op_slot(OpSpec::Sym(SymKind::MathNumber), &[expr, node], scope);

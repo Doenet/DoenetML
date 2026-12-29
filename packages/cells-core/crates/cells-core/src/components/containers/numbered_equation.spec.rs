@@ -27,6 +27,7 @@ spec! {
                   <men name="x">x</men>
                   <repeat for="$s" name="r" indexName="i"><men name="eq">$i</men></repeat>
                   <men name="z">z</men>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "x.equationTag" = "1", "r[2].eq.equationTag" = "3", "z.equationTag" = "4" }
         request { "n.value" = 4 }
         expect { "r[4].eq.equationTag" = "5", "z.equationTag" = "6" }

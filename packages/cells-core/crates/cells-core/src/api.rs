@@ -43,7 +43,7 @@ pub struct LoadInput {
     pub source: String,
     /// The sources of external references, by URI (or cid), fetched by the
     /// consumer after a load listed them in
-    /// [`CallResult::unresolved_externals`].
+    /// [`Update::unresolved_externals`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "tsify", tsify(optional, type = "Record<string, string>"))]
     pub externals: BTreeMap<String, String>,
@@ -306,42 +306,50 @@ pub struct PropertyRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub struct CallResult {
-    /// False when the call was refused or failed; the diagnostics say why.
-    /// A fatal failure (a panic, a document that cannot go on) is returned
-    /// by every later call until the document is loaded again.
+pub struct Update {
+    /// False when the call failed: `failure` says why, and the document is
+    /// as it was. A fatal failure (a panic, a document that cannot go on)
+    /// is returned by every later call until the document is loaded again.
     pub ok: bool,
+    /// Why the call failed, when `ok` is false (step D).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub failure: Option<Failure>,
 
-    // Viewer-facing.
-    /// What changed in the tree; absent for a document made with
+    // Small state, whole, in every update (A17).
+    /// The document's credit as last submitted.
+    pub credit: DocumentCredit,
+    /// When to call `setTime` next, in ms; `null` for never.
+    #[cfg_attr(feature = "tsify", tsify(type = "number | null"))]
+    pub next_wake_at: Option<f64>,
+    /// The snapshot (`snapshot()`) is now out of date.
+    pub snapshot_changed: bool,
+
+    // Large state, deltas: absent means unchanged (A17).
+    /// What changed in the tree; never present for a document made with
     /// `render: false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub changes: Option<TreeChanges>,
-    /// What the host is asked to answer with a later call.
-    pub questions: Vec<HostQuestion>,
-
-    // Host-only.
-    /// The snapshot (`snapshot()`) is now out of date.
-    pub snapshot_changed: bool,
-    /// When to call `setTime` next, in ms; absent, never.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub next_wake_at: Option<f64>,
-    /// The document's credit, when it changed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub score: Option<f64>,
-    /// Each answer whose credit or submission changed.
+    pub tree: Option<TreeChanges>,
+    /// Each answer whose credit or submission changed, whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub answers: Option<Vec<AnswerChange>>,
-    /// The whole list, when it changed.
+
+    // Events of this call alone, always present.
+    /// What the host is asked to answer with a later call.
+    pub questions: Vec<HostQuestion>,
+    /// What this call refused, with why: a request, an action its target
+    /// doesn't allow now, a change past the size budget. Said once, here
+    /// alone; never kept (step D).
+    pub refused_requests: Vec<RefusedRequest>,
+
+    // From a load only (step D).
+    /// The document's diagnostics, on a call that compiles (a load, or one
+    /// that reloads) and on no other: a run makes none (ADR 0013).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub diagnostics: Option<Vec<DiagnosticRecord>>,
-    /// The requests the document refused, with why.
-    pub refused_requests: Vec<RefusedRequest>,
     /// A load's external references that the consumer must fetch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
@@ -370,24 +378,60 @@ pub enum HostQuestion {
     },
 }
 
-/// A requested change the document refused.
+/// What a call refused (step D): a requested change, or an action its
+/// target doesn't allow now, or a change whose rebuild asked for more than
+/// the core builds. Said once, in the update of the call that asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub struct RefusedRequest {
-    /// The component.
+    /// The component: the request's, the action's, or the input whose
+    /// change was refused.
     pub component: ComponentIdx,
-    /// The property.
-    pub property: String,
+    /// The property a request named; absent for an action's refusal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub property: Option<String>,
     /// The item of a list property the change named, from 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub index: Option<u32>,
     /// Why.
     pub reason: RefusalReason,
+    /// The stable name of the situation, as a diagnostic's (`doenet-w0223`,
+    /// `cells-action-refused`, `cells-too-large`), where a message goes
+    /// with the refusal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub code: Option<String>,
+    /// That message, an English sentence, for a renderer to show at the
+    /// component for as long as it likes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub message: Option<String>,
+    /// Where in the source the component was written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub position: Option<Position>,
 }
 
-/// Why a requested change was refused.
+/// Why a call failed (`ok: false`, step D): the core could not do it, and
+/// the document is as it was.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Failure {
+    /// The stable name of the failure.
+    pub code: String,
+    /// It as an English sentence.
+    pub message: String,
+    /// Where in the source, when it is at a component.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub position: Option<Position>,
+}
+
+/// Why a call refused what it was asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -403,6 +447,14 @@ pub enum RefusalReason {
     /// The value is not one the property takes: math text that does not
     /// parse, or a value of another type.
     InvalidValue,
+    /// A write its target can't take, so the action changed nothing
+    /// (`doenet-w0223`, ACTIONS-1.4).
+    ChangedNothing,
+    /// An action its target doesn't allow now (`cells-action-refused`).
+    NotAllowedNow,
+    /// A change whose rebuild asked for more than the core builds
+    /// (`cells-too-large`, #3042).
+    TooLarge,
 }
 
 /// An answer whose credit or submission a call changed: every field a
@@ -987,28 +1039,46 @@ mod tests {
                 ..Default::default()
             }),
         );
-        let result = CallResult {
+        let result = Update {
             ok: true,
-            changes: Some(TreeChanges { elements }),
+            failure: None,
+            credit: DocumentCredit {
+                credit_achieved: 0.5,
+            },
+            tree: Some(TreeChanges { elements }),
             questions: vec![HostQuestion::SolutionView { component: 2 }],
             snapshot_changed: true,
             next_wake_at: Some(1500.0),
-            score: None,
             answers: None,
             diagnostics: None,
-            refused_requests: vec![RefusedRequest {
-                component: 1,
-                property: "x".into(),
-                index: None,
-                reason: RefusalReason::FixLocation,
-            }],
+            refused_requests: vec![
+                RefusedRequest {
+                    component: 1,
+                    property: Some("x".into()),
+                    index: None,
+                    reason: RefusalReason::FixLocation,
+                    code: None,
+                    message: None,
+                    position: None,
+                },
+                RefusedRequest {
+                    component: 3,
+                    property: None,
+                    index: None,
+                    reason: RefusalReason::NotAllowedNow,
+                    code: Some("cells-action-refused".into()),
+                    message: Some("m".into()),
+                    position: None,
+                },
+            ],
             unresolved_externals: None,
             seed: None,
             anchor_salt: None,
         };
         let read = json!({
             "ok": true,
-            "changes": {
+            "credit": { "creditAchieved": 0.5 },
+            "tree": {
                 "elements": {
                     "1": { "element": {
                         "kind": "component",
@@ -1028,11 +1098,17 @@ mod tests {
             "snapshotChanged": true,
             "nextWakeAt": 1500.0,
             "refusedRequests": [
-                { "component": 1, "property": "x", "reason": "fixLocation" }
+                { "component": 1, "property": "x", "reason": "fixLocation" },
+                {
+                    "component": 3,
+                    "reason": "notAllowedNow",
+                    "code": "cells-action-refused",
+                    "message": "m",
+                },
             ],
         });
         assert_eq!(serde_json::to_value(&result).unwrap(), read);
-        assert_eq!(serde_json::from_value::<CallResult>(read).unwrap(), result);
+        assert_eq!(serde_json::from_value::<Update>(read).unwrap(), result);
     }
 
     /// A load given its seed and anchor salt, and the result that reports
@@ -1048,13 +1124,15 @@ mod tests {
         assert_eq!((input.seed, input.anchor_salt), (Some(7.0), Some(0.25)));
         let read = json!({
             "ok": true,
+            "credit": { "creditAchieved": 0.0 },
+            "nextWakeAt": null,
             "questions": [],
             "snapshotChanged": false,
             "refusedRequests": [],
             "seed": 7.0,
             "anchorSalt": 0.25,
         });
-        let result: CallResult = serde_json::from_value(read.clone()).unwrap();
+        let result: Update = serde_json::from_value(read.clone()).unwrap();
         assert_eq!((result.seed, result.anchor_salt), (Some(7.0), Some(0.25)));
         assert_eq!(serde_json::to_value(&result).unwrap(), read);
     }

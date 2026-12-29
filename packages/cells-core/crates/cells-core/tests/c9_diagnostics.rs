@@ -1,0 +1,100 @@
+//! Stream C9's native checks of diagnostics (#5253 and others), kept apart
+//! from tests/diagnostics.rs so concurrent additions don't collide.
+
+mod common;
+
+use cells_core::testing::test_utils::load;
+
+fn codes(src: &str) -> Vec<&'static str> {
+    load(src)
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect()
+}
+
+/// An attribute written twice on an unknown tag: only the unknown tag's
+/// error (#5253); on a known one the parser's warning stays.
+#[test]
+fn an_attribute_written_twice_on_an_unknown_tag_is_only_its_error() {
+    let unknown = codes(r#"<bogus a="1" a="2"/><p>b</p>"#);
+    assert!(!unknown.contains(&"doenet-w0201"), "{unknown:?}");
+    assert!(!unknown.is_empty());
+    let known = codes(r#"<p><number name="x" name="y">1</number></p>"#);
+    assert!(known.contains(&"doenet-w0201"), "{known:?}");
+}
+
+/// Several entries of `parameters` that are no variable: one error, naming
+/// each (#5253).
+#[test]
+fn several_bad_variables_are_one_error_naming_each() {
+    let doc =
+        load(r#"<matchesPattern pattern="yx" parameters="2 x^2 y">3x</matchesPattern>"#).unwrap();
+    let bad: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0017")
+        .collect();
+    assert_eq!(bad.len(), 1, "{bad:?}");
+    assert!(bad[0].message.contains("`2`") && bad[0].message.contains("`x^2`"));
+}
+
+/// A target of `true` among maths is the word, found as any other is
+/// (TYPES-2.6, #5253).
+#[test]
+fn true_is_found_among_maths_as_a_word() {
+    let doc = load(r#"<indexOf name="a" target="true">a true</indexOf><indexOf name="b" target="hello">a hello</indexOf><indexOf name="c" target="1">a 1</indexOf>"#).unwrap();
+    for n in ["a", "b", "c"] {
+        assert_eq!(doc.value(n, "value"), Some(2.0), "{n}");
+    }
+}
+
+/// A size the DoenetML fixes through a reference that is no size: a
+/// warning at it; one written so, an error (DIAGNOSTICS-2.2, #5253).
+#[test]
+fn a_size_fixed_through_a_reference_that_is_no_size_is_a_warning() {
+    let doc = load(r#"<setup><number name="neg">-20</number><number name="ok">20</number></setup><textInput name="a" width="$neg px"/><textInput name="b" width="-20px"/><textInput name="c" width="$ok px"/>"#).unwrap();
+    let found: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-bad-size")
+        .map(|d| d.kind)
+        .collect();
+    assert_eq!(
+        found,
+        [
+            cells_core::DiagnosticKind::Warning,
+            cells_core::DiagnosticKind::Error
+        ]
+    );
+}
+
+/// An index into a vector's value is its displacement's component, as into
+/// a point's value its coordinate (#5253).
+#[test]
+fn an_index_into_a_vectors_value_is_its_component() {
+    let doc = load(r#"<graph><vector name="v" displacement="(3,4)"/><vector name="w" tail="(1,1)" head="(3,4)"/></graph><p><number name="a">$v.value[2]</number> <number name="b">$w.value[2]</number></p>"#).unwrap();
+    let found: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(found.is_empty(), "{found:?}");
+    assert_eq!(doc.value("a", "value"), Some(4.0));
+    assert_eq!(doc.value("b", "value"), Some(3.0));
+}
+
+/// A conditional of one case in a `for` is no item while it shows nothing,
+/// and its value while it shows it (VALUES-2.5, #5253).
+#[test]
+fn a_conditional_showing_nothing_is_no_item_of_a_for() {
+    let mut doc = load(r#"<booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math>5</math></case></conditionalContent><conditionalContent name="ce"><case condition="$b"><math>5</math></case><else><math>7</math></else></conditionalContent></setup><p name="f"><repeat for="1 $cc 2" valueName="v">[$v]</repeat></p><p name="g"><repeat for="1 $ce 2" valueName="v">[$v]</repeat></p>"#).unwrap();
+    assert_eq!(common::text(&doc, "f"), "[1], [2]");
+    assert_eq!(common::text(&doc, "g"), "[1], [7], [2]");
+    common::set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "f"), "[1], [5], [2]");
+    assert_eq!(common::text(&doc, "g"), "[1], [5], [2]");
+}

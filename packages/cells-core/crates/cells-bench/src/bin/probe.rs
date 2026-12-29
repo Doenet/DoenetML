@@ -249,6 +249,23 @@ const UNIVERSAL: &[&str] = &["name", "extend", "copy", "copyWithState"];
 /// not probed, and counted apart, so they are not read as missing work.
 const DEFERRED: &[(&str, &str)] = &[("doenetML", "#4057")];
 
+/// Properties of a tag that are not part of 0.8, on purpose
+/// (`docs/removed-in-0.8.md`): `(tag, property, issue)`. A reference to one
+/// must be the error `doenet-e0106`, which the probe checks; it is counted
+/// apart, not as missing work.
+const REMOVED: &[(&str, &str, &str)] = &[
+    ("graph", "effectiveRenderer", "#4057"),
+    ("graph", "hasAuthorAnnotations", "#4057"),
+    ("graph", "prefigureXML", "#4057"),
+    ("chart", "effectiveRenderer", "#4057"),
+    ("chart", "hasAuthorAnnotations", "#4057"),
+    ("chart", "prefigureXML", "#4057"),
+    ("curve", "f", "#4057"),
+    ("curve", "fs", "#4057"),
+    ("equilibriumCurve", "f", "#4057"),
+    ("equilibriumCurve", "fs", "#4057"),
+];
+
 /// A missing property's kind.
 fn kind_of(prop: &Value) -> &'static str {
     let name = prop["name"].as_str().unwrap_or("");
@@ -308,6 +325,8 @@ struct TagReport {
     properties: usize,
     /// Its properties a maintainer deferred ([`DEFERRED`]), not probed.
     deferred: usize,
+    /// Its properties removed in 0.8 ([`REMOVED`]): each a loud error.
+    removed: usize,
     /// Missing properties by kind.
     missing: BTreeMap<&'static str, Vec<String>>,
     /// Properties whose reference failed otherwise: `name: code`.
@@ -391,11 +410,26 @@ fn main() {
         let empty = Vec::new();
         let props = e["properties"].as_array().unwrap_or(&empty);
         let is_deferred = |p: &Value| DEFERRED.iter().any(|(d, _)| Some(*d) == p["name"].as_str());
+        let is_removed = |p: &Value| {
+            REMOVED
+                .iter()
+                .any(|(t, n, _)| *t == tag && Some(*n) == p["name"].as_str())
+        };
         report.deferred = props.iter().filter(|p| is_deferred(p)).count();
-        report.properties = props.len() - report.deferred;
+        report.removed = props.iter().filter(|p| is_removed(p)).count();
+        report.properties = props.len() - report.deferred - report.removed;
         for p in props.iter().filter(|p| named && !is_deferred(p)) {
             let name = p["name"].as_str().unwrap_or("");
             let found = errors(&document(tag, &cx, true, "", &format!("<p>$x.{name}</p>")));
+            // A removed property is loud, or it is a fault the probe says.
+            if is_removed(p) {
+                if !found.iter().any(|(c, _)| c == "doenet-e0106") {
+                    report
+                        .property_errors
+                        .push(format!("{name}: removed in 0.8, but not an error"));
+                }
+                continue;
+            }
             if found.iter().any(|(c, _)| c == "doenet-e0106") {
                 report
                     .missing
@@ -477,6 +511,7 @@ fn write_reports(root: &str, tags: &BTreeMap<String, TagReport>, not_in_cells: &
         "unnamed_tags": unnamed,
         "deferred_properties": sum(&|t| t.deferred),
         "deferred": DEFERRED.iter().map(|(n, i)| format!("{n} ({i})")).collect::<Vec<_>>(),
+        "removed_properties": sum(&|t| t.removed),
         "missing_properties": missing,
         "missing_by_kind": by_kind,
         "property_errors": sum(&|t| t.property_errors.len()),
@@ -525,6 +560,11 @@ fn write_reports(root: &str, tags: &BTreeMap<String, TagReport>, not_in_cells: &
         "| properties deferred, not probed: {} | {} | | |",
         deferred.join(", "),
         sum(&|t| t.deferred)
+    );
+    let _ = writeln!(
+        md,
+        "| properties removed in 0.8, each an error (`removed-in-0.8.md`) | {} | | |",
+        sum(&|t| t.removed)
     );
     let _ = writeln!(
         md,

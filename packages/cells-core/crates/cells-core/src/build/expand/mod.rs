@@ -942,6 +942,7 @@ impl<'c> Builder<'c> {
                 operands: Default::default(),
                 operand_around: Default::default(),
                 entry_of: Default::default(),
+                prop_of: Default::default(),
                 row_of_entry: Default::default(),
                 entry_by_cell: Default::default(),
                 settings_by_cell: Default::default(),
@@ -1825,9 +1826,80 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        self.number_list_copies()?;
         self.take_targets(&without);
         self.aggregate_sources()?;
         self.hold_all()
+    }
+
+    /// A copy of a numbered equation of a type with a list (an
+    /// `<odeSystem>`), which `place_list_copy` made whole, numbered where
+    /// it is shown (me.number): its flag and tag are its plan's, and what
+    /// its referent computes from the referent's number (the LaTeX it tags)
+    /// is computed again from its own.
+    fn number_list_copies(&mut self) -> Result<()> {
+        for i in 0..self.instances.len() {
+            let inst = self.instances[i];
+            let c = self.compiled.plans;
+            let plan = c.templates[inst.template.index()].plan(inst.elem);
+            let comp = inst.comp;
+            let ty = self.components.component_type[comp.index()];
+            let referent = self.components.referent[comp.index()];
+            if plan.list != ListLen::AsReferent
+                || plan.extend.is_none()
+                || referent == CompIdx::NONE
+                || ty
+                    .aggregate_prop(
+                        crate::components::AggOp::Count,
+                        crate::components::Collection::Equations,
+                    )
+                    .is_none()
+                || self.components.component_type[referent.index()] != ty
+            {
+                continue;
+            }
+            let n = self
+                .slots()
+                .n_public(comp)
+                .min(self.slots().n_public(referent));
+            let (Some(number), Some(tag)) = (
+                ty.prop_index("equationNumber").filter(|&pi| pi < n),
+                ty.prop_index("equationTag").filter(|&pi| pi < n),
+            ) else {
+                continue;
+            };
+            for pi in [ty.prop_index("numbered"), Some(tag)].into_iter().flatten() {
+                if pi < n
+                    && !matches!(
+                        plan.props.get(pi),
+                        None | Some(Source::Flow(Flow::Alias(_)))
+                    )
+                {
+                    let source = self.plan_source(&plan.props[pi], inst, pi)?;
+                    let s = self.slot(comp, pi);
+                    self.set_source(s, source);
+                }
+            }
+            let (theirs, ours) = (self.slot(referent, number), self.slot(comp, number));
+            for pi in (0..n).filter(|&pi| pi != number && pi != tag) {
+                let from = self.slot(referent, pi);
+                let BuiltSource::Op(op, start, len) = &self.sources[from.index()] else {
+                    continue;
+                };
+                let inputs = &self.op_inputs[start.index()..start.index() + usize::from(*len)];
+                if !inputs.contains(&theirs) {
+                    continue;
+                }
+                let inputs: Vec<SlotId> = inputs
+                    .iter()
+                    .map(|&x| if x == theirs { ours } else { x })
+                    .collect();
+                let source = self.planned_source(**op, &inputs);
+                let s = self.slot(comp, pi);
+                self.set_source(s, source);
+            }
+        }
+        Ok(())
     }
 
     /// What each element's `Component` and `After` attributes name
@@ -2254,6 +2326,11 @@ impl<'c> Builder<'c> {
             if !rp.of.prop_is_integer(&rp.name()) {
                 self.components.settings_from.insert(idx, *owner);
             }
+            // One of the owner's own props, not one of a part of it
+            // (`$g.vertices[1].x`).
+            if rp.of == self.components.component_type[owner.index()] {
+                self.components.prop_of.insert(idx, rp.name());
+            }
             self.note_response_copy(idx, *owner, rp.sel);
             self.note_entry(idx, *owner, rp.sel, plan);
             if entries {
@@ -2490,7 +2567,22 @@ impl<'c> Builder<'c> {
                         1 => ValueType::Math,
                         _ => ValueType::Number,
                     },
-                    None => self.value_type(targets[0]),
+                    None => match self.value_type(targets[0]) {
+                        // A text its type declares, held as a constant
+                        // (the label of a point a list makes, which has
+                        // none: LISTS-1.4, #2984), is a text.
+                        ValueType::Number
+                            if prop.sel.parts().is_empty()
+                                && prop
+                                    .of
+                                    .prop_type(&prop.name())
+                                    .and_then(|t| t.held_as_text())
+                                    == Some(true) =>
+                        {
+                            ValueType::Text
+                        }
+                        held => held,
+                    },
                 };
                 // A number its type declares a math (a circle's radius, a
                 // list operator's entry) shows as a math of it, as the
@@ -3198,6 +3290,20 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        // An aggregate its plan keeps is left to the tree to wire
+        // (`fill_aggregate`), never the referent's alias: a copy of a
+        // numbered `<odeSystem>` takes its own number
+        // (`number_list_copies`).
+        let n = self.slots().n_public(referent).min(n_props);
+        for pi in 0..n {
+            let plan = &self.compiled.plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props[pi];
+            if matches!(plan, Source::Flow(Flow::Aggregate(_))) {
+                let s = self.slot(inst.comp, pi);
+                self.set_source(s, BuiltSource::Unset);
+            }
+        }
         if let Some(pi) = component_type.prop_index("expr")
             && pi < self.slots().n_public(referent)
         {
@@ -3338,7 +3444,9 @@ impl<'c> Builder<'c> {
         // the type it names, not the root's that stands in (#3811).
         self.place_early(referent)?;
         let rk = self.components.component_type[referent.index()];
-        if !rk.same_tag_as(component_type) {
+        // A list over a value made from its tag's list holds its entries
+        // (a copy of a list of points with pieces of its own, #4971).
+        if !rk.same_tag_as(component_type) && rk.over_value() != Some(component_type) {
             // What a pick shows, a number where another option holds a math:
             // of the type they join at (CHOICES-1.5).
             if matches!(

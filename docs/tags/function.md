@@ -17,8 +17,8 @@ draws, `[graph: curve]`; `renders` is what a function in a graph is drawn as (it
 the `x` range it is drawn over, its `extent`, and points it `passesThrough`); a reference check is
 a reference's exact `value`, written at the end of the document without changing it. An evaluation
 `$$f(2)` is no reference a check can read: the cases write it in a paragraph and check what that
-shows. A function written outside a graph draws its formula, which the cells core doesn't draw yet
-(#3645), so most cases put the function in a `<setup>` or a graph and check what a paragraph shows.
+shows. A function written outside a graph draws its formula; most cases put the function in a
+`<setup>` or a graph and check what a paragraph shows.
 
 ## Formula
 
@@ -184,7 +184,8 @@ is `x^2` wherever it is evaluated. `variables` names several, one per input, and
 takes that many arguments, in that order. A variable that isn't a symbol (`variables="2"`) is an
 error at `variables`, and the function is made as if it weren't written, its variable `x`
 (DIAGNOSTICS-2.8). So is an empty `variables=""`: a function has a variable, so an empty list isn't
-a value `variables` can have.
+a value `variables` can have. A variable a reference gives that isn't a symbol is a warning there, or an
+info at load where a reader can change it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the variable named by variables, and a symbol that isn't it is a constant
@@ -311,6 +312,27 @@ expect:
         - { ref: $f5.numInputs, value: 1 }
 ```
 
+```yaml case
+name: a variable written as a reference to a text that isn't one symbol is a warning at variables, and the variable is x
+principle: DIAGNOSTICS-2.1
+doenetML: |
+    <setup><text name="v">x y</text><function name="f" variables="$v">x+y</function></setup>
+    <p name="p">$$f(1)</p>
+expect: { showsOf: [{ name: p, shows: "y + 1" }], diagnostics: [{ level: warning, marks: 'variables="$v"' }] }
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "the function's variable is the text"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#5354"
+        reason: "no diagnostic, and a blank"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "variables=\"$v\""'
+```
+
 ### function.from-function: a function made from another is that function, in its variable unless one is written
 
 **Statement.** A function whose content is a reference to another function is that function: it has
@@ -416,19 +438,21 @@ expectedFailures:
 
 ### function.several-inputs: `numInputs` counts its inputs, and `domain` has one interval for each
 
-**Statement.** `numInputs` gives a function several inputs. Its variables are those
-`variables` names, in order; the rest have names of their own: `x`, then `x` and `y`, then
-`x`, `y` and `z`, and from four on `x_1`, `x_2`, …. With fewer named than `numInputs`, each one left
-is what it would be with none named, `numInputs="4" variables="x y z"` having the variables `x`, `y`,
-`z` and `x_4`, but for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With no `numInputs`, there are as many as `variables` names. `$f.numInputs` and
-`$f.variables` are the count and the names. An extend that writes `numInputs` has that many
-(REFERENCES-1.5), and so has a function made from another (function.from-function): it keeps the
-other's variables and their intervals, those added come after them, and those left out are
-constants. `domain` is then a list of intervals, one per input in order, and an evaluation at
-numbers is a blank when any of them is outside its interval; with a symbol for any input it is the
-formula (function.domain). A list with fewer intervals than
-inputs, or with an entry that isn't an interval, is an error at `domain`, and the function is defined
-everywhere (function.domain-invalid).
+**Statement.** `numInputs` gives a function several inputs. Its variables are those `variables`
+names, in order; the rest have names of their own: `x`, then `x` and `y`, then `x`, `y` and `z`, and
+from four on `x_1`, `x_2`, …. With fewer named than `numInputs`, each one left is what it would be
+with none named, `numInputs="4" variables="x y z"` having the variables `x`, `y`, `z` and `x_4`, but
+for a name already taken: `numInputs="2" variables="y"` has `y` and `x_2`. With no `numInputs`,
+there are as many as `variables` names. `$f.numInputs` and `$f.variables` are the count and the
+names. A count written as anything but a whole number from 1 is an error at `numInputs`, read as not
+written (DIAGNOSTICS-2.8). An extend that writes `numInputs` has that many (REFERENCES-1.5), and so
+has a function made from another (function.from-function): it keeps the other's variables and their
+intervals, those added come after them, and those left out are constants. `domain` is then a list of
+intervals, one per input in order, and an evaluation at numbers is a blank when any of them is
+outside its interval; with a symbol for any input it is the formula (function.domain). A list with
+fewer intervals than inputs, or with an entry that isn't an interval, is an error at `domain`, and
+the function is defined everywhere (function.domain-invalid); where a reader can change
+`numInputs`, so that there are too few, it is an info there, at load (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: the variables of one to four inputs, named or not
@@ -475,6 +499,62 @@ expectedFailures:
 ```
 
 ```yaml case
+name: numInputs from a number a reader can change follows it, and the function takes as many arguments
+principle: [ATTRIBUTES-1.2, LISTS-1.7]
+doenetML: |
+    <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/><setup><function name="f" numInputs="$n">x+y</function></setup>
+    <p name="p">$f.numInputs|$$f(1,2)|$$f(1)</p>
+expect: { showsOf: [{ name: p, shows: "2|3|＿" }], diagnostics: [{ level: info, marks: 'numInputs="$n"' }, { level: info, marks: "$$f(1,2)" }, { level: info, marks: "$$f(1)" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "3|＿|＿" }] } }
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "1|＿|y + 1" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "1|＿|y + 1" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'after the load: no info at "$$f(1,2)"'
+            - 'after step 2 (typeMath): no info at "$$f(1)"'
+            - 'after step 3 (reload): no info at "$$f(1)"'
+    cells:
+        ref: "#5383, #5180"
+        reason: "numInputs keeps its first value; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'no info at "$$f(1,2)"'
+            - 'no info at "$$f(1)"'
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): p shows"
+            - "after step 3 (reload): p shows"
+```
+
+```yaml case
+name: numInputs from the numOutputs of the function, of its extend or of another is that count
+principle: ATTRIBUTES-1.2
+doenetML: |
+    <setup>
+      <function name="f" numInputs="$f.numOutputs" variables="x y">(x+y, x-y)</function><function name="g" extend="$f"/>
+      <function name="h" numInputs="$k.numOutputs" variables="x y">(x+y, x-y)</function><function name="k" extend="$h"/>
+      <function name="v">(2x,2)</function><function name="j" numInputs="$v.numOutputs">x+y</function>
+    </setup>
+    <p name="p">$f.numInputs|$$f(3,1)|$$g(5,2)</p><p name="q">$k.numInputs|$$h(3,1)|$$k(5,2)</p><p name="r">$j.numInputs|$$j(1,2)</p>
+expect: { showsOf: [{ name: p, shows: "2|(4, 2)|(7, 3)" }, { name: q, shows: "2|(4, 2)|(7, 3)" }, { name: r, shows: "2|3" }] }
+expectedFailures:
+    cells:
+        ref: "#5383"
+        reason: "a numInputs computed from a value is refused"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after the load: r shows"
+            - 'after the load: unexpected error cells-banned at "<function name=\"f\" numInputs=\"$f.numOutputs\" variables=\"x y\">(x+y, x-y)</function>"'
+            - 'after the load: unexpected error cells-banned at "<function name=\"h\" numInputs=\"$k.numOutputs\" variables=\"x y\">(x+y, x-y)</function>"'
+            - 'after the load: unexpected error cells-banned at "<function name=\"j\" numInputs=\"$v.numOutputs\">x+y</function>"'
+```
+
+```yaml case
 principle: REFERENCES-1.5
 name: an extend's numInputs is its own
 doenetML: |
@@ -501,6 +581,38 @@ doenetML: |
     </setup>
     <p name="p">$$f(-4,2) $$f(3,2) $$f(0,3) $$f(2,1) $$f(-3,2) $$f(-4,w)|$$g(5,3,-3) $$g(4,3,-3) $$g(3,2,-1) $$g(3,2,-2)</p>
 expect: { showsOf: [{ name: p, shows: "＿ ＿ ＿ 3 -1 w - 4|＿ 4 ＿ 3" }] }
+```
+
+```yaml case
+name: a domain with too few intervals for a numInputs a reader can change is an info at it, at load, and the function is defined everywhere while there are too few
+principle: [function.domain-invalid, DIAGNOSTICS-2.9]
+doenetML: |
+    <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/><setup><function name="f" numInputs="$n" domain="(0,1)">x+y</function></setup>
+    <p name="p">$f.numInputs|$$f(9,9)|$$f(0.5)</p>
+expect: { showsOf: [{ name: p, shows: "2|18|＿" }], diagnostics: [{ level: info, marks: 'numInputs="$n"' }, { level: info, marks: 'domain="(0,1)"' }, { level: info, marks: "$$f(9,9)" }, { level: info, marks: "$$f(0.5)" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "1|＿|y + 0.5" }] } }
+    - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: p, shows: "2|18|＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "an info comes and goes with the value, instead of being there from the load"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'after step 1 (typeMath): no info at "domain=\"(0,1)\""'
+            - 'after the load: no info at "$$f(9,9)"'
+            - 'after step 2 (typeMath): no info at "$$f(9,9)"'
+            - 'after step 1 (typeMath): no info at "$$f(0.5)"'
+    cells:
+        ref: "#5383, #5180"
+        reason: "numInputs keeps its first value, so the domain is an error; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numInputs=\"$n\""'
+            - 'no info at "domain=\"(0,1)\""'
+            - 'no info at "$$f(9,9)"'
+            - 'no info at "$$f(0.5)"'
+            - 'unexpected error doenet-w0039 at "domain=\"(0,1)\""'
+            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -622,7 +734,9 @@ expectedFailures:
 **Statement.** A function whose formula is a tuple, `(x^2, x^3)`, or a vector, `⟨x^2, x^3⟩`, has an
 output for each of its entries, and `$f.numOutputs` counts them, whatever its number of inputs. Its
 value at an input is the tuple or the vector of the entries' values (function.evaluate). Writing
-`numOutputs` with that count changes nothing.
+`numOutputs` with that count changes nothing. Written as any other, it is an error at the attribute,
+read as not written (DIAGNOSTICS-2.8); from a value a reader can change, it is an info at load, and
+read as not written while it is another (DIAGNOSTICS-2.9).
 
 ```yaml case
 name: two and three outputs, of one input and of two
@@ -648,6 +762,76 @@ expect:
         - { ref: $fz, value: "(z^2, z^3)" }
         - { ref: $hz, value: "(z^2, z^3, z^4)" }
         - { ref: $kz, value: "(z^2 w^3, z^3 w^2)" }
+```
+
+```yaml case
+name: numOutputs from a number a reader can change is an info at load, and read as not written while it isn't the formula's count
+principle: [ATTRIBUTES-1.2, DIAGNOSTICS-2.9]
+doenetML: |
+    <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/><setup><function name="f" numOutputs="$n">(x, x+1)</function></setup>
+    <p name="p">$f.numOutputs</p>
+expect: { showsOf: [{ name: p, shows: "2" }], diagnostics: [{ level: info, marks: 'numOutputs="$n"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "2" }] } }
+expectedFailures:
+    js:
+        ref: "#3949, #5422"
+        reason: "no info at load where a reader could cause it, and the count is taken as it is"
+        fails:
+            - 'no info at "numOutputs=\"$n\""'
+            - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numOutputs=\"$n\""'
+```
+
+```yaml case
+name: a numInputs or a numOutputs the function can't have is an error at it, read as not written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <setup>
+      <function name="f" numInputs="0">x</function><function name="f1" numInputs="-1">x</function><function name="f2" numInputs="1.5">x</function>
+      <function name="g" numOutputs="3">(x,x^2)</function><function name="g1" numOutputs="1">(x,x^2)</function><function name="g2" numOutputs="2">x</function><function name="g0" numOutputs="0">x</function>
+      <function name="k" numInputs="1" numOutputs=" 2 ">(x,x^2)</function>
+    </setup>
+    <p name="p">$f.numInputs, $$f(2)|$f1.numInputs|$f2.numInputs|$k.numInputs</p><p name="q">$g.numOutputs|$$g(2)|$g1.numOutputs|$$g1(2)|$g2.numOutputs|$$g2(2)|$g0.numOutputs|$k.numOutputs</p>
+expect:
+    showsOf: [{ name: p, shows: "1, 2|1|1|1" }, { name: q, shows: "2|(2, 4)|2|(2, 4)|1|2|1|2" }]
+    diagnostics:
+        - { level: error, marks: 'numInputs="0"' }
+        - { level: error, marks: 'numInputs="-1"' }
+        - { level: error, marks: 'numInputs="1.5"' }
+        - { level: error, marks: 'numOutputs="3"' }
+        - { level: error, marks: 'numOutputs="1"' }
+        - { level: error, marks: 'numOutputs="2"' }
+        - { level: error, marks: 'numOutputs="0"' }
+expectedFailures:
+    js:
+        ref: "#5422"
+        reason: "each count is taken as written, with no error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "numInputs=\"0\""'
+            - 'after the load: no error at "numInputs=\"-1\""'
+            - 'after the load: no error at "numInputs=\"1.5\""'
+            - 'after the load: no error at "numOutputs=\"3\""'
+            - 'after the load: no error at "numOutputs=\"1\""'
+            - 'after the load: no error at "numOutputs=\"2\""'
+            - 'after the load: no error at "numOutputs=\"0\""'
+            - 'after the load: unexpected warning doenet-w0249 at "$$f(2)"'
+    cells:
+        ref: "#5422"
+        reason: "only a numInputs or a numOutputs below 1 is an error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - 'after the load: no error at "numInputs=\"1.5\""'
+            - 'after the load: no error at "numOutputs=\"3\""'
+            - 'after the load: no error at "numOutputs=\"1\""'
+            - 'after the load: no error at "numOutputs=\"2\""'
 ```
 
 ```yaml case
@@ -748,8 +932,9 @@ number gives a number (`$$f(2)` of `x^2+1` is `5`), a symbol a formula in it (`$
 `z^2+1`), and a function whose formula is a tuple gives a tuple. It is that value wherever it is
 written, in a paragraph, in a `<number>`, in a `<math>`. An argument that is a reference is
 computed again when it changes (VALUES-1.1). More arguments than the function has inputs is a
-blank, with a warning at the evaluation (LISTS-1.7). `$$f` with no arguments after it evaluates
-nothing: it is an error, not `$f` (NAMES-1.3).
+blank, with a warning at the evaluation (LISTS-1.7), and so are fewer: `$$f()` has none, too few for
+a function of one input or more. `$$f` with no parentheses after it evaluates nothing: it is an error, not `$f`
+(NAMES-1.3).
 
 ```yaml case
 name: a number, a symbol and an expression as the argument
@@ -827,6 +1012,33 @@ doenetML: |
     <p>$$f(3)|$$f(<math>3</math>)|$$f(<!-- c --><math>3</math>)</p>
     <p>$$g($$f(<math>3</math>), 1)|$$g(1, $$f(<math>3</math>))</p>
 expect: { shows: "9|9|9 10|10" }
+```
+
+```yaml case
+name: with no arguments between the parentheses an evaluation has too few, a blank with a warning, for a function of two inputs or of one
+principle: [LISTS-1.7, DIAGNOSTICS-2.1]
+doenetML: |
+    <setup><function name="f" variables="x y">x+y</function><function name="g">2x</function></setup>
+    <p name="p">$$f()|$$g()|$$g(1)</p>
+expect:
+    showsOf: [{ name: p, shows: "＿|＿|2" }]
+    diagnostics: [{ level: warning, marks: "$$f()" }, { level: warning, marks: "$$g()" }]
+expectedFailures:
+    js:
+        ref: "#2851"
+        reason: "a function of one input is given a blank, with no warning"
+        fails:
+            - "after the load: p shows"
+            - 'no warning at "$$g()"'
+    cells:
+        ref: "#5390"
+        reason: "a function of one input is evaluated at letters that aren't there, with no warning"
+        fails:
+            - 'after the load: p shows'
+            - 'no warning at "$$g()"'
+            - 'after the load: no warning at "$$f()"'
+            - 'after the load: unexpected error doenet-e0072 at "$$f()"'
+            - 'after the load: unexpected error doenet-e0072 at "$$g()"'
 ```
 
 ## Domain
@@ -917,11 +1129,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "domain=\"[0,$b]\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "domain=\"[0,$b]\""'
 ```
@@ -1139,11 +1346,22 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "domain=\"$i\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
+```
+
+```yaml case
+name: a domain closed by a brace is an error, and the function is defined everywhere
+doenetML: <function name="f" domain="[0,2}">x^2</function><p name="p">$$f(-1)</p>
+expect:
+    showsOf: [{ name: p, shows: "1" }]
+    diagnostics:
+        - { level: error, marks: 'domain="[0,2}"' }
+expectedFailures:
+    js:
+        ref: "#4292"
+        reason: "a warning, not an error"
         fails:
-            - 'no info at "domain=\"$i\""'
+            - 'after the load: no error at "domain=\"[0,2}\""'
+            - 'after the load: unexpected warning doenet-w0039 at "domain=\"[0,2}\""'
 ```
 
 ## Drawing
@@ -1927,6 +2145,24 @@ expectedFailures:
             - 'after the load: no error at "through=\"(,) (1,2)\""'
 ```
 
+```yaml case
+name: a through point whose coordinate an input gives is an info at load, and the function goes through it once it is a number
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="a" prefill="0"/><function name="f" through="($a,1) (2,3)"/><p name="p">$$f(5)</p>
+expect:
+    diagnostics:
+        - { level: info, marks: 'through="($a,1) (2,3)"' }
+steps:
+    - { do: typeMath, name: a, value: "1", expect: { showsOf: [{ name: p, shows: "9" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load, only one at the function while the coordinate isn't a number"
+        fails:
+            - 'no info at "through=\"($a,1) (2,3)\""'
+```
+
 ### function.same-x: two of its points at one `x` make it no function, a blank everywhere
 
 **Statement.** No function passes through two points with one `x`, whether both are in `through`,
@@ -2200,6 +2436,12 @@ steps:
     - { do: typeMath, name: a, value: "-1", expect: { showsOf: [{ name: p, shows: "( 2.5, 1 )|( 7.5, -1 )" }] } }
     - { do: typeMath, name: b, value: "9", expect: { showsOf: [{ name: p, shows: "( 2.5, 1 )|( 7.5, -1 )" }] } }
     - { do: typeMath, name: t, value: "5", expect: { showsOf: [{ name: p, shows: "( 1.25, 1 ), ( 6.25, 1 )|( 3.75, -1 ), ( 8.75, -1 )" }] } }
+expectedFailures:
+    cells:
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+        fails:
+            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
@@ -2267,6 +2509,12 @@ steps:
     - { do: drag, name: A, to: [3.6, 5.1], expect: { showsOf: [{ name: p, shows: "( -1, 7 ), ( 3.6, 5.1 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 ), ( 4.3, 5 )" }, { name: q, shows: "( -1, 7 ), ( 3.6, 5.1 )|( 3, 4 )" }] } }
     - { do: drag, name: A, to: [-9, 0], expect: { showsOf: [{ name: p, shows: "( -7, 7 ), ( -1, 7 ), ( 5, 6 )|( -5, 6 ), ( 3, 4 )" }] } }
     - { do: drag, name: M, to: [8, 6], expect: { showsOf: [{ name: p, shows: "( 5, 6 ), ( 7, 7 )|( 6, 5 ), ( 8, 6 )" }] } }
+expectedFailures:
+    cells:
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+        fails:
+            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
@@ -2373,6 +2621,20 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "$f.extrema[1][$n]"'
 ```
 
+```yaml case
+name: a function made from a function, and a piece of a piecewise function, seek extrema as far as the inner function's xScale says
+doenetML: |
+    <setup><function name="f"><function xScale="10">(x-500)^2</function></function><function name="g"><function xScale="10">-(x-500)^2</function></function><piecewiseFunction name="pw"><function domain="(-infinity,0)">x^2+1</function><function domain="[0,infinity)" xScale="10">(x-500)^2</function></piecewiseFunction><piecewiseFunction name="pw2"><function domain="(-infinity,0)">-x^2-1</function><function domain="[0,infinity)" xScale="10">-(x-500)^2</function></piecewiseFunction></setup>
+    <p name="p">$f.minima, $g.maxima, $pw.minima, $pw2.maxima</p>
+expect: { showsOf: [{ name: p, shows: "(500, 0), (500, 0), (500, 0), (500, 0)" }] }
+expectedFailures:
+    cells:
+        ref: "#5349"
+        reason: "no extrema: the inner function's `xScale` is lost"
+        fails:
+            - 'after the load: p shows'
+```
+
 ### function.global-extrema: `globalMinimum` and `globalMaximum` are where it is least and greatest on its domain
 
 **Statement.** On a domain with two ends, `$f.globalMaximum` is the point `(x, y)` where the
@@ -2464,6 +2726,12 @@ steps:
     - { do: typeMath, name: a, value: "-2", expect: { showsOf: [{ name: p, shows: "( -2, 6.99 )|( 7, 2 )" }, { name: q, shows: "( -2, 6.99 )|( 7, 2 )" }] } }
     - { do: typeMath, name: b, value: "4", expect: { showsOf: [{ name: p, shows: "( -2, 6.99 )|( 3, 4 )" }, { name: q, shows: "( -2, 6.99 )|( 3, 4 )" }] } }
     - { do: drag, name: A, to: [2, 2], expect: { showsOf: [{ name: p, shows: "( -1.5, 7 )|( 2, 2 )" }, { name: q, shows: "( -1.5, 7 )|( 2, 2 )" }] } }
+expectedFailures:
+    cells:
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+        fails:
+            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
@@ -2607,7 +2875,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
   A reference to an `<interval>` is stated (function.domain).
 - **`inf` written as an end of a domain**: not stated (open: needs a decision); the cases write
   `infinity`, `∞` or `oo`.
-- **An evaluation with no argument, `$$f()`**: not stated (open: needs a decision).
 - **A formula that doesn't parse** (`x^`), and `formula` written as an attribute: not stated yet.
 - **Dragging a function's curve**: not stated.
 - **A formula written with `through`, `minima` or the like** (`<function maxima="(5,4)">x^2</function>`):
@@ -2643,10 +2910,6 @@ expect: { showsOf: [{ name: p, shows: "2|3|-5 -8" }] }
 - **A `domain` with more intervals than the function has inputs**: not stated. The JavaScript core uses
   the first ones, with no diagnostic; on the cells core it is an error at `domain`, and the function
   is defined everywhere.
-- **A `numInputs` that isn't a whole number from 1**: not stated. `1.5` is 2 on both cores, with no
-  diagnostic. `0` gives the JavaScript core a function of no inputs, and is an error at the attribute on
-  the cells core.
-- **`numInputs` smaller than the number of `variables`, and a `numOutputs` that isn't the formula's**:
-  not stated. With `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the
-  cells core warns at each evaluation; `numOutputs="3"` on `(x,x^2)` adds a blank on the JavaScript
-  core and nothing on the cells core.
+- **`numInputs` smaller than the number of `variables`**: not stated. With
+  `numInputs="2" variables="x y z"` both cores give the function 2 inputs, and the cells core warns at
+  each evaluation.

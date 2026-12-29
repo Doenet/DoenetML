@@ -21,11 +21,11 @@
     ],
     "budgets": {
         "eager JavaScript": {
-            "maxBytes": 4916000,
-            "observedBytes": 4772771,
-            "maxBrotliBytes": 1139500,
-            "observedBrotliBytes": 1106246,
-            "note": "The viewer with React, the renderers most documents draw, MathJax's loader (not MathJax), and the cells core's bridge. Out of it: the editor, the input renderers (MathQuill, react-select), the graph and prefigure renderers, the rare renderers, the pretty-printer."
+            "maxBytes": 5068500,
+            "observedBytes": 4827100,
+            "maxBrotliBytes": 1174100,
+            "observedBrotliBytes": 1118100,
+            "note": "Raised to 5% over 4827.1 / 1118.1 kB, the cells exit checkpoint cut after #5173 (cells-exit, 2026-12-29 13:00 UTC; a local build with CI's toolchain), where it had reached 98.2% / 98.1% of the ceiling; the maintainer's call, relayed by the core orchestrator (budgets may rise until exit, they mustn't block work). To be revisited after exit. Before that: The viewer with React, the renderers most documents draw, MathJax's loader (not MathJax), and the cells core's bridge. Out of it: the editor, the input renderers (MathQuill, react-select), the graph and prefigure renderers, the rare renderers, the pretty-printer."
         },
         "style.css": {
             "maxBytes": 633600,

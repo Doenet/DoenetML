@@ -78,6 +78,11 @@ pub struct Inversion {
     /// keeps such a write only where the cell is a lowered math's value;
     /// a `<number>` takes no math.
     pub symbolic_leaves: Vec<CellIdx>,
+    /// A matrix input's grid asked for a matrix of another size, as (the
+    /// grid's cell, the matrix): the inversion writes the size alone, and
+    /// the document asks the grid for the matrix again after the rebuild
+    /// the size makes, when its boxes are there (#5249).
+    pub regrids: Vec<(CellIdx, f64)>,
 }
 
 /// Whether two values written to one essential cell are the same: equal
@@ -176,7 +181,7 @@ pub fn invert_requests(
                 cell: CellIdx::new(0),
                 value: f64::NAN,
             });
-        engine.push_group(g.clone(), origin, true);
+        engine.push_group(g.clone(), origin, true, true);
     }
     engine.run();
     engine.inversion
@@ -298,6 +303,55 @@ struct RequestEngine<'a> {
 }
 
 impl RequestEngine<'_> {
+    /// Whether `a` and `b`, two writes to `cell`, are one math whose
+    /// numbers differ by rounding alone (`(0.33, 1)` and
+    /// `(0.33000000000000007, 1)`, #4844): `cell` is a math an operator
+    /// reads, and each holds a handle. Asked only of writes that differ.
+    fn same_math(&mut self, cell: CellIdx, a: f64, b: f64) -> bool {
+        if a.is_nan() || b.is_nan() || a < 0.0 || b < 0.0 {
+            return false;
+        }
+        // Read as a math by an operator whose first input is one: a
+        // number read from it, or an entry of it.
+        let program = self.program;
+        let math = program.instrs.iter().any(|ins| match ins.op {
+            Op::Sym(_, _, s, start) => {
+                matches!(
+                    program.syms.get(s.index()).map(|sym| sym.kind),
+                    Some(
+                        SymKind::Evaluate
+                            | SymKind::Coordinate
+                            | SymKind::EntryNumber
+                            | SymKind::Entry
+                            | SymKind::CoordEntry
+                    )
+                ) && program.operands_at(start, 1).first() == Some(&cell)
+            }
+            _ => false,
+        });
+        let engine = &mut self.sym.engine;
+        // A value no stored expression's (one it holds is `len()` at most).
+        let held = |v: f64| v.fract() == 0.0 && (v as usize) <= engine.len();
+        if !math || !held(a) || !held(b) {
+            return false;
+        }
+        let (a, b) = (Handle::from_value(a), Handle::from_value(b));
+        match (engine.entries(a), engine.entries(b)) {
+            (Some(xs), Some(ys)) => {
+                xs.len() == ys.len()
+                    && xs.into_iter().zip(ys).all(|(x, y)| {
+                        let (x, y) = (engine.evaluate(x, None), engine.evaluate(y, None));
+                        x.is_finite() && same_write(x, y)
+                    })
+            }
+            (None, None) => {
+                let (x, y) = (engine.evaluate(a, None), engine.evaluate(b, None));
+                x.is_finite() && same_write(x, y)
+            }
+            _ => false,
+        }
+    }
+
     fn push(&mut self, cell: CellIdx, value: f64, origin: Request) {
         if self.program.holds.holds(cell, self.cells) {
             self.inversion.dropped.push(origin);
@@ -307,7 +361,7 @@ impl RequestEngine<'_> {
             if self.essentials.contains(&cell.index()) {
                 match self.write_index.get(&cell) {
                     Some(&i) => {
-                        let Some((_, earlier)) = self.inversion.writes.get_mut(i) else {
+                        let Some(&(_, before)) = self.inversion.writes.get(i) else {
                             return;
                         };
                         let rank = self.write_rank.get(i).copied().unwrap_or(u32::MAX);
@@ -316,9 +370,15 @@ impl RequestEngine<'_> {
                         // whichever ranks first where that was another
                         // entry (a vector's x, then its y).
                         let both = self.extends && (self.beside || self.rank == rank);
-                        if !both && !same_write(*earlier, value) {
+                        if !both
+                            && !same_write(before, value)
+                            && !self.same_math(cell, before, value)
+                        {
                             self.inversion.conflicting = true;
                         }
+                        let Some((_, earlier)) = self.inversion.writes.get_mut(i) else {
+                            return;
+                        };
                         // One drag or entry writing one value twice: the
                         // first write wins (INTERACTION-2.4), first by the
                         // request it descends from, for a point its first
@@ -435,7 +495,13 @@ impl RequestEngine<'_> {
     /// values (the vertices `$P` and `3$P` of a shape dragged whole, which
     /// one shift cannot move together) is dropped whole: whichever write
     /// came later would land it elsewhere than asked (ADR 0006).
-    fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request, top: bool) {
+    fn push_group(
+        &mut self,
+        mut pts: Vec<PointRequest>,
+        origin: Request,
+        top: bool,
+        first_wins: bool,
+    ) {
         // A point dragged alone whose coordinate is no number now, a
         // symbol (`(a, 2)`) or a blank, stays where it is, its other
         // coordinate too: a drag never leaves a value that isn't a number
@@ -496,7 +562,7 @@ impl RequestEngine<'_> {
                     .filter(|p| !at_rest(self.cells, p))
                     .collect();
                 if !moved.is_empty() && moved.len() < pts.len() {
-                    return self.push_group(moved, origin, top);
+                    return self.push_group(moved, origin, top, first_wins);
                 }
                 // A drag whose writes disagree takes what they give, the
                 // first write to a cell kept, with no shift
@@ -505,12 +571,15 @@ impl RequestEngine<'_> {
                 // points one vector instruction makes (a rigid polygon's)
                 // stays put, and a group an inverse makes (a centroid's,
                 // which must round-trip) is dropped (ADR 0006).
-                let by_vector = !top
+                let by_vector = !(top || first_wins)
                     || pts.iter().flat_map(|p| p.cells).any(|c| {
                         self.program
                             .producer_of(c)
                             .and_then(|i| self.program.instrs.get(i.index()))
-                            .is_some_and(|ins| matches!(ins.op, Op::Vec(..)))
+                            .is_some_and(|ins| {
+                                matches!(ins.op, Op::Vec(_, _, v, _)
+                                    if matches!(self.program.vecs.get(v.index()), Some(VecOp::Shape { .. })))
+                            })
                     });
                 if by_vector {
                     self.inversion.dropped.push(origin);
@@ -1672,39 +1741,51 @@ impl RequestEngine<'_> {
                     }
                 }
                 // A matrix input's grid (#4549): a desired matrix of its
-                // size writes each box whose entry changes; one of
-                // another size is refused.
+                // size writes each box whose entry changes. One of another
+                // size (a tuple a column) writes the size alone, and the
+                // document writes the matrix again once the rebuild has made
+                // the boxes (#5249, `Inversion::regrids`).
                 Op::Sym(n_in, _, s, start)
                     if self.program.syms[s.index()].kind == SymKind::Grid =>
                 {
                     let inputs = self.program.operands_at(start, n_in as usize);
-                    let [rows, cols, boxes @ ..] = inputs else {
+                    let [rows_cell, cols_cell, boxes @ ..] = inputs else {
                         unreachable!("a grid reads its size first")
                     };
-                    let [rows, cols] = [rows, cols].map(|c| self.cells[c.index()] as u32);
+                    let [rows, cols] = [rows_cell, cols_cell].map(|c| self.cells[c.index()] as u32);
                     let d = desired[0].expect("the first output is asked: checked above");
                     let want = (!d.is_nan())
                         .then(|| {
                             let h = Handle::from_value(d);
-                            self.sym.engine.matrix_entries(h, rows, cols)
+                            self.sym.engine.grid_entries(h, rows, cols)
                         })
                         .flatten();
-                    match want {
-                        Some(want) if want.len() == boxes.len() => {
-                            for (&w, &c) in want.iter().zip(boxes) {
-                                let now = self.cells[c.index()];
-                                let same = if now.is_nan() {
-                                    self.sym.engine.is_blank(w)
-                                } else {
-                                    self.sym.engine.equals_syntax(Handle::from_value(now), w)
-                                };
-                                if !same {
-                                    produced.write(c, w.to_value());
+                    let resized = (want.is_none() && !d.is_nan())
+                        .then(|| self.sym.engine.matrix_size(Handle::from_value(d)))
+                        .filter(|&size| size != (rows, cols));
+                    if let Some((r, c)) = resized {
+                        produced.write(*rows_cell, f64::from(r));
+                        produced.write(*cols_cell, f64::from(c));
+                        self.inversion.regrids.push((ins.out, d));
+                        true
+                    } else {
+                        match want {
+                            Some(want) if want.len() == boxes.len() => {
+                                for (&w, &c) in want.iter().zip(boxes) {
+                                    let now = self.cells[c.index()];
+                                    let same = if now.is_nan() {
+                                        self.sym.engine.is_blank(w)
+                                    } else {
+                                        self.sym.engine.equals_syntax(Handle::from_value(now), w)
+                                    };
+                                    if !same {
+                                        produced.write(c, w.to_value());
+                                    }
                                 }
+                                true
                             }
-                            true
+                            _ => false,
                         }
-                        _ => false,
                     }
                 }
                 // A number read as math (a sort's number operand among
@@ -1764,6 +1845,9 @@ impl RequestEngine<'_> {
                     } else if symbolic
                         && !d.is_nan()
                         && !self.sym.engine.is_the_blank(Handle::from_value(d))
+                        // A tuple, or arithmetic that gives one, is no
+                        // coordinate: refused (INTERACTION-1.6, #4857).
+                        && !self.sym.engine.gives_entries(Handle::from_value(d))
                     {
                         // A coordinate takes a math that is no number as a
                         // symbolic number (ADR 0139, #3441).
@@ -2569,12 +2653,19 @@ impl RequestEngine<'_> {
                         unreachable!("matched above")
                     };
                     let d = desired[0].expect("the first output is asked: checked above");
-                    let inputs = self.program.operands_at(start, 1 + usize::from(remembers));
+                    let inputs = self
+                        .program
+                        .operands_at(start, 1 + 2 * usize::from(remembers));
                     let cur = self.cells[inputs[0].index()];
                     // The largest grid it has had (ADR 0094), when it keeps one.
                     let memory = remembers
                         .then(|| self.cells[inputs[1].index()])
                         .filter(|m| !m.is_nan())
+                        .map(Handle::from_value);
+                    // What an entry the resize adds holds, when it keeps a grid (#5249).
+                    let default = remembers
+                        .then(|| self.cells[inputs[2].index()])
+                        .filter(|d| !d.is_nan())
                         .map(Handle::from_value);
                     let engine = &mut *self.sym.engine;
                     let h = if cur.is_nan() {
@@ -2587,7 +2678,7 @@ impl RequestEngine<'_> {
                         let (r, c) = if cols { (r, d as u32) } else { (d as u32, c) };
                         if remembers {
                             let merged = engine.remember_grid(memory, h);
-                            let resized = engine.resize_matrix_from(h, r, c, Some(merged));
+                            let resized = engine.resize_matrix_from(h, r, c, Some(merged), default);
                             produced.write(inputs[0], resized.to_value());
                             produced.write(inputs[1], merged.to_value());
                         } else {
@@ -2778,9 +2869,19 @@ impl RequestEngine<'_> {
                 self.rank += u32::from(by_entry);
             }
             self.builds_on = false;
+            // A rectangle's corners, or a corner and its center, and the
+            // points a circle goes through take the first write where
+            // theirs disagree, as the points a reader drags do
+            // (INTERACTION-2.4, #4845): no inverse need land them where
+            // asked.
+            let first_wins = matches!(ins.op, Op::Vec(_, _, v, _)
+            if matches!(
+                self.program.vecs.get(v.index()),
+                Some(VecOp::Pair { .. } | VecOp::CirclePoints { .. })
+            ));
             let groups = std::mem::take(&mut produced.groups);
             for g in groups {
-                self.push_group(g, origin, false);
+                self.push_group(g, origin, false, first_wins);
             }
         }
     }

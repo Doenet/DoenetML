@@ -72,6 +72,8 @@ spec! {
                     <circle name="c" center="$p" radius="$r"/>
                   </graph>
                   <point name="cc" extend="$c.center"/><mathInput name="ri" bindValueTo="$c.radius"/>"#;
+        // A value a reader clears is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "c.cx" = -3, "c.cy" = 5, "c.radius" = 3 }
         // Dragging the circle moves the point that defines its center.
         request { "c.cx" = 2, "c.cy" = 3 }

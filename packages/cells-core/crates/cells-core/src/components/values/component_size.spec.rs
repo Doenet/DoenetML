@@ -35,6 +35,8 @@ spec! {
     case "a width from a text follows it, a percent of the full width" {
         doenet r#"<textInput name="w" prefill="100%"/><graph name="g" width="$w"/>
                   <text name="s">$g.size</text>"#;
+        // A setting a reader can make unusable is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "s.value" = "full" }
         request { "w.value" = "20%" }
         expect { "s.value" = "small" }

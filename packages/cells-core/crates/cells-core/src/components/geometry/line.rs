@@ -182,6 +182,11 @@ fn plan_variables(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
 /// Plans a line from its equation, or its `through` points and a
 /// `slope`, `parallelTo` or `perpendicularTo`.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("through"));
+    super::info_if_position_from_input(ctx, Some("equation"));
+    super::info_if_position_from_input(ctx, None);
+
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, rise) = plan_as(ctx, ComponentType::Line, Vec::new())?;
@@ -260,6 +265,14 @@ pub(super) fn plan_as(
         }
     } else if through.len() >= 2 && attrs.slope.is_some() {
         ignore(ctx, "slope", "two points place the line", "through");
+    } else {
+        super::info_if_reader_clears(
+            ctx,
+            "slope",
+            attrs.slope.as_ref(),
+            |m| !m.is_nan(),
+            "the line is blank",
+        );
     }
     if through.len() > 2 {
         ctx.warn_at_attribute(
@@ -350,8 +363,10 @@ pub(super) fn plan_as(
                 let message =
                     format!("Invalid format for equation of line in variables {vx} and {vy}.");
                 let args = [("variable1", vx.to_string()), ("variable2", vy.to_string())];
+                // Written in `equation`, an error at it, read as not
+                // written (DIAGNOSTICS-2.8, #5234); as content, a warning.
                 if attrs.equation.is_some() {
-                    ctx.warn_at_attribute("equation", "doenet-w0004", &message, &args);
+                    ctx.error_at_attribute("equation", "doenet-w0004", &message, &args);
                 } else {
                     ctx.warn_with("doenet-w0004", &message, &args);
                 }

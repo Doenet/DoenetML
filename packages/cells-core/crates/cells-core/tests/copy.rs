@@ -1541,3 +1541,42 @@ fn a_repeat_made_from_a_lists_entry_is_an_error_at_the_repeat() {
         "{errors:?}"
     );
 }
+
+/// A copy of an extend of an entry by a literal index, of a collect or of
+/// a list of components, takes what is written on the component at that
+/// entry, as a copy of the entry itself does (COPIES-1.9,
+/// INHERITANCE-1.6, #3844).
+#[test]
+fn a_copy_of_an_extend_of_an_entry_takes_what_the_entrys_source_writes() {
+    let doc = load(
+        r#"<graph name="g"><vector name="v" headDraggable="false">(1,2)</vector></graph>
+<collect name="cv" componentType="vector" from="$g" />
+<list name="lv"><vector headDraggable="false" tailDraggable="false">(3,4)</vector></list>
+<graph><vector name="EV" extend="$cv[1]" /><vector name="UV" copy="$EV" />
+<vector name="L" extend="$lv[1]"/><vector name="M" copy="$L"/></graph>
+<p name="p">$EV.headDraggable $UV.headDraggable $UV.tailDraggable|$M.headDraggable $M.tailDraggable|$UV $M</p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "false false true|false false|(1, 2) (3, 4)"
+    );
+}
+
+/// A copy of an entry of a list of components is fixed as that component
+/// writes it, not as a group around the list sets it; an extend is fixed
+/// as the component is (INHERITANCE-1.7, #4995).
+#[test]
+fn a_copy_of_an_entry_is_not_fixed_by_the_group_around_its_list() {
+    let doc = load(
+        r#"<setup><group fixed><list type="boolean" name="gl"><boolean>true</boolean></list><list type="math" name="gm"><math>1</math></list></group><list name="wl" type="boolean"><boolean fixed>true</boolean></list></setup>
+<p><boolean name="e5" extend="$gl[1]"/> <boolean name="e6" copy="$gl[1]"/> <math name="m5" extend="$gm[1]"/> <math name="m6" copy="$gm[1]"/> <boolean name="w" copy="$wl[1]"/></p>
+<p name="p">$e5.fixed $e6.fixed $m5.fixed $m6.fixed $w.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "true false true false true"
+    );
+}

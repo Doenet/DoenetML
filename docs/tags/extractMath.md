@@ -62,12 +62,6 @@ expectedFailures:
         fails:
             - 'no info at "operandNumber=\"$nOperand\""'
             - 'no info at "argumentNumber=\"$nArgument\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "operandNumber=\"$nOperand\""'
-            - 'no info at "argumentNumber=\"$nArgument\""'
 ```
 
 ```yaml case
@@ -90,13 +84,6 @@ expect:
         - { level: error, marks: '<extractMath type="Operand">$expr</extractMath>' }
 expectedFailures:
     js:
-        ref: "#5235"
-        reason: "a blank, with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<extractMath type=\"Operand\">$expr</extractMath>"'
-            - 'after the load: unexpected warning doenet-w0058 at "<extractMath type=\"Operand\">$expr</extractMath>"'
-    cells:
         ref: "#5235"
         reason: "a blank, with a warning"
         fails:

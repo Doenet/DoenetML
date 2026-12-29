@@ -230,7 +230,8 @@ impl<'a> Outlining<'a> {
                 }
             }
             // A label in a text is its content (CORE-REQUESTS row 122), and
-            // so is one in a list of texts, an entry of its text (#3163).
+            // so is one in a list of texts, an entry of its text (#3163), or
+            // of booleans, where it is false with a warning (#4970).
             if list_of_texts(dast, n, 0)
                 || ComponentType::from_tag(dast.str(n)).is_some_and(|ty| {
                     ty.def().flags.joins_elements && ty.prop_index("label").is_none()
@@ -978,17 +979,23 @@ impl<'a> Outlining<'a> {
             .then(|| self.outlined(t).elems.get(name_scope.index()))
             .flatten()
             .map(|p| p.component_type);
-        let component_type = match parent {
+        // At an iteration's top, what the repeat's parent declares it (a
+        // `<row>` a matrix's repeat makes is the matrix's row, #5093).
+        let declared = match parent {
             Some(p) => p.child_type(tag),
-            None => ComponentType::from_tag(tag),
-        }
-        .ok_or_else(|| match crate::components::values::list::retired(tag) {
-            Some(written) => Error::RetiredTag {
-                tag: tag.to_string(),
-                written: written.to_string(),
-            },
-            None => Error::UnsupportedTag(tag.to_string()),
-        })?;
+            None => self
+                .repeat_parent(t)
+                .and_then(|p| p.child_type(tag))
+                .or_else(|| ComponentType::from_tag(tag)),
+        };
+        let component_type =
+            declared.ok_or_else(|| match crate::components::values::list::retired(tag) {
+                Some(written) => Error::RetiredTag {
+                    tag: tag.to_string(),
+                    written: written.to_string(),
+                },
+                None => Error::UnsupportedTag(tag.to_string()),
+            })?;
         // A `<document>` inside another is a transparent container, the
         // outer one the root (CORE-REQUESTS 54); refused when it writes a
         // language other than the one around it.
@@ -1838,7 +1845,7 @@ impl<'a> Outlining<'a> {
         let d = self.dast;
         let mut kids = Vec::with_capacity(nodes.len());
         // The tags left out here, as only their owner uses them.
-        let mut misplaced: Vec<&str> = Vec::new();
+        let mut misplaced: Vec<NodeId> = Vec::new();
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Element => {
@@ -1865,9 +1872,7 @@ impl<'a> Outlining<'a> {
                             mark_read(d, n);
                             continue;
                         }
-                        if !misplaced.contains(&tag) {
-                            misplaced.push(tag);
-                        }
+                        misplaced.push(n);
                         // Never made, so nothing of it is checked as made.
                         mark_read(d, n);
                         continue;
@@ -1996,7 +2001,7 @@ impl<'a> Outlining<'a> {
             }
         }
         if !misplaced.is_empty() {
-            self.warn_misplaced(t, owner, nodes, &misplaced);
+            self.warn_misplaced(t, owner, &misplaced);
         }
         kids
     }
@@ -2034,6 +2039,34 @@ impl<'a> Outlining<'a> {
                 && !matches!(self.dast.str(el.node), "list" | "sort" | "shuffle");
         }
         false
+    }
+
+    /// The type of the element a repeat whose iteration template is `t`
+    /// is written in, through repeats inside repeats: what declares the type
+    /// of a child written at an iteration's top (ADR 0055, #5093). None
+    /// for a template no repeat makes, or a repeat at the document's top.
+    fn repeat_parent(&self, t: TemplateId) -> Option<ComponentType> {
+        let mut t = t;
+        for _ in 0..32 {
+            let (pt, pe) = self.outlined(t).parent?;
+            let el = self.outlined(pt).elems.get(pe.index())?;
+            // Its body is set once its template is outlined.
+            if !matches!(
+                el.component_type.structure_kind(),
+                Some(StructureKind::Repeat { .. })
+            ) {
+                return None;
+            }
+            if el.name_scope != ROOT_SCOPE {
+                return self
+                    .outlined(pt)
+                    .elems
+                    .get(el.name_scope.index())
+                    .map(|p| p.component_type);
+            }
+            t = pt;
+        }
+        None
     }
 
     /// Whether a child of tag `tag` of `parent` is left out: its type is
@@ -2195,17 +2228,11 @@ impl<'a> Outlining<'a> {
             .is_some()
     }
 
-    /// `doenet-w0107` for children `tags` that only their owner uses, left
-    /// out of `owner`'s children: marked at the nearest parent that is not
-    /// looked through (a `<group>` puts its children in its parent's), or
-    /// at the first such child at the document's root.
-    fn warn_misplaced(
-        &mut self,
-        t: TemplateId,
-        owner: Option<ElemId>,
-        nodes: &[NodeId],
-        tags: &[&str],
-    ) {
+    /// `doenet-w0107` at each of children `misplaced`, tags only their
+    /// owner uses, left out of `owner`'s children: one at each tag, naming
+    /// the nearest parent that is not looked through (a `<group>` puts its
+    /// children in its parent's) (DIAGNOSTICS-2.1, #5232).
+    fn warn_misplaced(&mut self, t: TemplateId, owner: Option<ElemId>, misplaced: &[NodeId]) {
         let d = self.dast;
         let mut at = owner;
         while let Some(p) = at {
@@ -2218,34 +2245,24 @@ impl<'a> Outlining<'a> {
             }
             at = (el.name_scope != ROOT_SCOPE).then_some(el.name_scope);
         }
-        let node = at
+        let holder = at
             .map(|p| self.outlined(t).elems[p.index()].node)
-            .filter(|&n| n != NodeId::NONE)
-            .or_else(|| {
-                nodes
-                    .iter()
-                    .copied()
-                    .find(|&n| d.kind(n) == NodeKind::Element && tags.contains(&d.str(n)))
-            });
-        let Some(node) = node else {
-            return;
-        };
-        let parent = self.author_tag(node);
-        let children = tags
-            .iter()
-            .map(|t| format!("`<{t}>`"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        self.ar.warn_with(
-            node,
-            "doenet-w0107",
-            &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
-            Vec::from([
-                ("componentType", parent.to_string()),
-                ("children", children.clone()),
-                ("rowOfTabular", "false".to_string()),
-            ]),
-        );
+            .filter(|&n| n != NodeId::NONE);
+        for &node in misplaced {
+            let tag = d.str(node);
+            let parent = holder.map_or_else(|| self.author_tag(node), |h| self.author_tag(h));
+            let children = format!("`<{tag}>`");
+            self.ar.warn_with(
+                node,
+                "doenet-w0107",
+                &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
+                Vec::from([
+                    ("componentType", parent.to_string()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+            );
+        }
     }
 }
 
@@ -2386,16 +2403,17 @@ fn unknown_beside_what_is_read(d: &Dast, n: NodeId, c: NodeId) -> bool {
         })
 }
 
-/// Whether `n` is a `<list type="text">`, or one with no `type` of its
-/// own made from one by `extend` or `copy` (`<list extend="$t">`, #4974),
-/// named by one element of that name; `depth` the extends followed.
+/// Whether `n` is a `<list type="text">` or a `<list type="boolean">`
+/// (#4970), or one with no `type` of its own made from one by `extend` or
+/// `copy` (`<list extend="$t">`, #4974), named by one element of that
+/// name; `depth` the extends followed.
 fn list_of_texts(d: &Dast, n: NodeId, depth: usize) -> bool {
     if d.str(n) != "list" || depth > 8 {
         return false;
     }
     if let Some(a) = d.attr_peek(n, "type") {
         return matches!(d.attr_children(a), [t] if d.kind(*t) == NodeKind::Text
-            && d.str(*t).trim().eq_ignore_ascii_case("text"));
+            && ["text", "boolean"].iter().any(|w| d.str(*t).trim().eq_ignore_ascii_case(w)));
     }
     let Some(a) = d.attr_peek(n, "extend") else {
         return false;

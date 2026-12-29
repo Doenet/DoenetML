@@ -799,7 +799,77 @@ pub(crate) fn check_choices(
     picks.order_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     check_draw_indexes(g, k, c, &picks)?;
+    warn_value_indexes(g, k, c);
     Ok(picks)
+}
+
+/// The fewest a count `n` can be, as far as its definition shows: a
+/// constant's least, a sum's the sum of its terms', and 0 for a value a
+/// reader can change (entries written beside a list of a live length are
+/// there whatever its length).
+fn least_count(k: &mut Constants<'_, '_>, n: GraphNode, depth: u32) -> f64 {
+    if depth > 64 {
+        return 0.0;
+    }
+    if k.is_constant(n) {
+        return match k.range(n) {
+            Range::Span(lo, _) if lo.is_finite() => lo.max(0.0),
+            _ => 0.0,
+        };
+    }
+    let g = k.g;
+    match &g.defs[n.index()] {
+        Def::Alias(v) => least_count(k, *v, depth + 1),
+        Def::Op(op) if **op == GraphOp::Spec(OpSpec::Add) => {
+            let inputs = op.inputs().to_vec();
+            inputs
+                .into_iter()
+                .map(|i| least_count(k, i, depth + 1))
+                .sum()
+        }
+        _ => 0.0,
+    }
+}
+
+/// A warning at a reference whose index a value gives (`$l[$k]`), where
+/// the load fixes that value and the list's count, and the index is past
+/// the end: it names nothing, but where the load can't tell, a reference
+/// stays a warning, as one a tag between the brackets fixes (DIAGNOSTICS-2.2,
+/// DIAGNOSTICS-2.7, #4187, #5214).
+fn warn_value_indexes(g: &TemplateGraph, k: &mut Constants<'_, '_>, c: CompiledRef<'_>) {
+    // A reference read in several places warns once.
+    let mut warned: Vec<NodeId> = Vec::new();
+    for &(index, n, live, p) in &g.value_indexes {
+        if !k.is_constant(index) {
+            continue;
+        }
+        let count = match live {
+            None => n as f64,
+            Some(live) if k.is_constant(live) => match k.range(live).as_point() {
+                Some(count) => count.min(n as f64),
+                None => continue,
+            },
+            Some(_) => continue,
+        };
+        let Some(at) = k.range(index).as_point() else {
+            continue;
+        };
+        if !at.is_finite() || at.fract() != 0.0 || (1.0..=count).contains(&at) {
+            continue;
+        }
+        let node = c.plans.refs[p.index()].node;
+        if node.is_none()
+            || c.dast.kind(node) != crate::dast::NodeKind::Macro
+            || warned.contains(&node)
+        {
+            continue;
+        }
+        warned.push(node);
+        let error = Error::IndexPastEnd(c.dast.macro_written(node));
+        let mut w = Diagnostic::warning(error.code(), Some(node), error.to_string());
+        w.args = crate::compile::diagnostics::texts(error.args());
+        k.warnings.push(w);
+    }
 }
 
 /// A literal index past the most picks a select makes, or the most values
@@ -830,6 +900,24 @@ fn check_draw_indexes(
             && ["numToSelect", "numSamples"]
                 .iter()
                 .any(|a| c.dast.attr_peek(node, a).is_some());
+        // A count a reader can change (an input's, a value a button
+        // writes, or what reads one) may be below the index: an info at
+        // load, whatever the count is then (DIAGNOSTICS-2.9, #5180).
+        if !k.is_constant(live) && at as f64 > least_count(k, live, 0) {
+            let m = c.plans.refs[p.index()].node;
+            // An index the author wrote, not an entry a planner splices.
+            if !m.is_none() && c.dast.is_macro(m) && c.dast.macro_has_index(m) {
+                let written = c.dast.macro_written(m);
+                let message = format!(
+                    "'${written}' names nothing while what it indexes has fewer than {at}, and a reader can change how many it has: it shows a blank then"
+                );
+                let info = Diagnostic::info("doenet-i0054", Some(m), message);
+                if !k.warnings.contains(&info) {
+                    k.warnings.push(info);
+                }
+            }
+            continue;
+        }
         if drawn
             && k.is_constant(live)
             && let Range::Span(least, most) = k.range(live)

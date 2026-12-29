@@ -60,7 +60,15 @@ fn a_typed_list_of_several_repeats() {
             repeat("$n", number).replace("<repeatForSequence", r#"<repeatForSequence name="g""#)
         ))
         .unwrap();
-        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        // Any info is at a count a reader enters, or an index past it
+        // (DIAGNOSTICS-2.9).
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| ["cells-parameter-may-empty", "doenet-i0054"].contains(&d.code)),
+            "{:?}",
+            doc.diagnostics()
+        );
         for (n, shown) in [2.0, 0.0, 40.0].into_iter().zip(shown) {
             common::set(&mut doc, "n", "value", n);
             if !shown.is_empty() {
@@ -122,7 +130,15 @@ fn a_list_of_points_of_several_repeats() {
             <graph decorative><polyline name="s" vertices="$l"/></graph>"#,
         ))
         .unwrap();
-        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        // Any info is at a count a reader enters, or an index past it
+        // (DIAGNOSTICS-2.9).
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| ["cells-parameter-may-empty", "doenet-i0054"].contains(&d.code)),
+            "{:?}",
+            doc.diagnostics()
+        );
         for (n, shown) in [2.0, 0.0, 3.0].into_iter().zip(shown) {
             common::set(&mut doc, "n", "value", n);
             assert_eq!(text(&doc, "p"), shown, "{inner} {n}");
@@ -149,7 +165,14 @@ fn an_entry_of_a_list_of_repeats_of_points_is_dragged() {
         <p name="p">$l</p><p name="q">$b</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // Any info is at a count a reader enters (DIAGNOSTICS-2.9).
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code == "cells-parameter-may-empty"),
+        "{:?}",
+        doc.diagnostics()
+    );
     common::move_point(&mut doc, "D", 4.0, 7.0);
     assert_eq!(text(&doc, "q"), "(4, 7), (1, 2), (1, 2)");
     common::set(&mut doc, "n", "value", 0.0);
@@ -169,7 +192,15 @@ fn an_item_of_a_list_over_a_repeat_is_extended() {
             <list name="l" {list}</list><p name="p">$b|$D</p>"#,
         ))
         .unwrap();
-        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        // Any info is at a count a reader enters, or an index past it
+        // (DIAGNOSTICS-2.9).
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| ["cells-parameter-may-empty", "doenet-i0054"].contains(&d.code)),
+            "{:?}",
+            doc.diagnostics()
+        );
         common::move_point(&mut doc, "D", 4.0, 7.0);
         assert_eq!(text(&doc, "p"), "(1, 2), (4, 7)|(4, 7)");
         common::set(&mut doc, "n", "value", 1.0);

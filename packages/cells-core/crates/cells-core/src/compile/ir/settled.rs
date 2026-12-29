@@ -41,6 +41,11 @@ pub(in crate::compile) struct Clones {
     /// child itself: the extends between that child and the clone, the one
     /// nearest the clone first.
     pub(in crate::compile) ref_children_through: HashMap<(TemplateId, RefChildId), Vec<ElemId>>,
+    /// `$ref` children of a linked extend's clones that read a part of
+    /// the extend's referent by its name (`$s.title` in section `s`): they
+    /// see the extend's, through the linked copies' maps as well
+    /// (REFERENCES-1.8, #3163).
+    pub(in crate::compile) root_parts: crate::fx::HashSet<(TemplateId, RefChildId)>,
     /// Each repeat rebuilt in a copied container in place of a clone of
     /// it (COPIES-1.10), by (template, element): the container copy it
     /// belongs to.

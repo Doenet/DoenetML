@@ -42,9 +42,8 @@ inside, which is circular.
 **Related.** REPEATS-1.2, NAMES-1.4, NAMES-1.5, LISTS-1.1, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
-the repeat and an error at each `$v`), #4471 (the cells core: an `<evaluate>` in a repeat shows the
-function's formula), #5252 (the JavaScript core keeps the spaces at the
-ends of a `valueName` or an `indexName`).
+the repeat and an error at each `$v`), #5252 (the JavaScript core keeps the spaces at the ends of a
+`valueName` or an `indexName`).
 
 **Cases.**
 
@@ -179,11 +178,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -269,6 +263,32 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0104 at "$v"'
             - 'after the load: unexpected error doenet-e0104 at "$i"'
+```
+
+```yaml case
+name: a repeat's value and index of one name are an error at the attribute, in a case never shown too, and names that differ in letter case are two
+principle: [DIAGNOSTICS-1.1, NAMES-1.1]
+doenetML: |
+    <p name="p"><repeat for="a b" valueName="v" indexName="v"><text>$v</text></repeat></p>
+    <conditionalContent condition="false"><repeatForSequence length="2" valueName="j" indexName="j"><number>$j</number></repeatForSequence></conditionalContent>
+    <p name="q"><repeatForSequence from="5" to="6" valueName="Q" indexName="q"><number>$q</number></repeatForSequence></p>
+expect:
+    showsOf: [{ name: p, shows: "a, b ⟦⟧" }, { name: q, shows: "1, 2" }]
+    diagnostics:
+        - { level: error, marks: 'indexName="v"' }
+        - { level: error, marks: 'indexName="j"' }
+expectedFailures:
+    js:
+        ref: "#3189"
+        reason: "a warning at the repeat, then an error at each reference to the name"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "indexName=\"v\""'
+            - 'after the load: no error at "indexName=\"j\""'
+            - 'after the load: unexpected error doenet-e0105 at "$v"'
+            - 'after the load: unexpected error doenet-e0105 at "$j"'
+            - 'after the load: unexpected warning doenet-w0189 at "<repeat for=\"a b\" valueName=\"v\" indexName=\"v\"><text>$v</text></repeat>"'
+            - 'after the load: unexpected warning doenet-w0189 at "<repeatForSequence length=\"2\" valueName=\"j\" indexName=\"j\"><number>$j</number></repeatForSequence>"'
 ```
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
@@ -389,11 +409,6 @@ expectedFailures:
         fails:
             - 'no info at "<group extend=\"$r[2]\"/>"'
             - 'no info at "<group extend=\"$r[2].m\"/>"'
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "to=\"$n\""'
 ```
 
@@ -608,11 +623,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -671,11 +681,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -742,11 +747,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -784,11 +784,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -830,11 +825,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -871,12 +861,6 @@ expectedFailures:
         fails:
             - 'no info at "length=\"$n1\""'
             - 'no info at "length=\"$n2\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n1\""'
-            - 'no info at "length=\"$n2\""'
 ```
 
 ```yaml case
@@ -899,11 +883,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```
@@ -930,11 +909,6 @@ expectedFailures:
             - 'no info at "to=\"$n\""'
             - 'no info at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
             - 'no info at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -956,11 +930,6 @@ expectedFailures:
         fails:
             - 'no info at "<math extend=\"$r[1].A\" displayDigits=\"3\"/>"'
             - 'no info at "<math extend=\"$r[2].A\" displayDigits=\"3\"/>"'
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "to=\"$n\""'
 ```
 
@@ -1029,11 +998,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$b\""'
-    cells:
-        ref: "#4847, #3798"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change; no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$b\""'
 ```
@@ -1120,8 +1084,9 @@ item (`$r[:].P`) is not available: LISTS-2.3.
 **Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the iteration,
 names nothing, and its suggestion names nothing either; a property after a repeat in error adds a
 warning), #4391 (the JavaScript core: a `type` written on a repeat doesn't convert an item of
-another type, `e0081`), #3826 (the cells core: a `type` on a repeat converts wrongly or is refused),
-#5234 (both cores: a warning, or nothing, where the diagnostic is an error at the attribute).
+another type, `e0081`), #3826 (the cells core: an item of `for` that isn't of the `type` written is
+no error), #5234 (the JavaScript core: a warning, or nothing, where the diagnostic is an error at
+the attribute).
 
 **Cases.**
 

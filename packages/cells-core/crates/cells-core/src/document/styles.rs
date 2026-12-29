@@ -213,7 +213,10 @@ impl Document {
         let Restyled { reader, live, .. } = &self.restyled;
         let settled = match &self.loaded.style_source {
             Some(compiled) if !live.is_empty() => {
-                Some(crate::style::settle(&compiled.dast, live).0)
+                // What the compile found is all that is said: made anew
+                // from the reader's values, the tables say nothing (step D).
+                let mut quiet = crate::diagnostics::Sink::discarding();
+                Some(crate::style::settle(&compiled.dast, live, &mut quiet))
             }
             _ => None,
         };

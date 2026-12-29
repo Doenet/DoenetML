@@ -77,7 +77,11 @@ fn a_bad_value_marks_its_attribute() {
 fn a_bound_or_setting_from_an_input_has_an_info_and_keeps_its_default() {
     assert_eq!(
         marked(r#"<mathInput name="n" prefill="-3"/><graph xMin="$n"/>"#),
-        at("cells-setting-default", "xMin")
+        // and an info at the graph: the bounds may cross (graph.crossed-bounds).
+        vec![
+            ("cells-graph-bounds-may-cross", None),
+            ("cells-setting-default", Some("xMin".to_string())),
+        ]
     );
     assert_eq!(
         marked(r#"<textInput name="t" prefill="dense"/><graph grid="$t"/>"#),

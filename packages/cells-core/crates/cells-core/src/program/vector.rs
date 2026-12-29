@@ -387,6 +387,10 @@ pub enum VecOp {
     /// onto. A request writes `(x, y)`, and the point is attracted again
     /// where it lands.
     Attract,
+    /// As `Attract`, a point held in a region (`region_between_curves.rs`),
+    /// whose coordinate that is no number, which nothing holds, is kept as
+    /// it is, a symbolic number too (ADR 0139, #5247).
+    HeldIn,
     /// Inputs (px, py, m, L, t); outputs a segment's two ends, `P - t L
     /// dir(m)` and `P + (1 - t) L dir(m)`: `P` the point at `t` along it
     /// (an end, or a midpoint), `m` its slope and `L` its signed length
@@ -2635,7 +2639,7 @@ impl VecOp {
             VecOp::AngleAt { .. } => 6,
             VecOp::PolygonMeasures { n } => 2 * n as usize,
             VecOp::Turn => 5,
-            VecOp::Attract => 5,
+            VecOp::Attract | VecOp::HeldIn => 5,
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 5,
             VecOp::SegmentMeasures => 4,
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } => n as usize,
@@ -2678,7 +2682,7 @@ impl VecOp {
             VecOp::PolarSlope => 0b1100,
             VecOp::PolarDirection { .. } => 0b11100,
             VecOp::LinePointsFromCoeffs => 0b111,
-            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 0b11,
+            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract | VecOp::HeldIn => 0b11,
             VecOp::Constrain { axis, .. } => match axis {
                 1 => 0b01,
                 2 => 0b10,
@@ -2751,7 +2755,7 @@ impl VecOp {
             // A request lands on P as asked, whatever its attraction: Q,
             // computed from P (a point held in a region, as
             // `region_between_curves.rs` plans it), is no second path.
-            VecOp::Attract => 0b11,
+            VecOp::Attract | VecOp::HeldIn => 0b11,
             _ => u64::MAX,
         }
     }
@@ -2846,7 +2850,7 @@ impl VecOp {
             VecOp::CircleTwoPointsRadius => 2,
             VecOp::PolarSlope | VecOp::PolarDirection { .. } => 2,
             VecOp::LinePointsFromCoeffs => 4,
-            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 2,
+            VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract | VecOp::HeldIn => 2,
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 4,
             VecOp::SegmentMeasures => 2,
             VecOp::PolygonMeasures { .. } => 2,
@@ -2904,6 +2908,14 @@ impl VecOp {
         matches!(self, VecOp::Constrain { .. })
     }
 
+    /// Whether a coordinate that is no number, which nothing holds, is its
+    /// input as it is, a symbolic number too (ADR 0139): a point's
+    /// constraints, and a point held in a region
+    /// (regionBetweenCurveXAxis.constraint, #5247).
+    pub fn keeps_unheld(&self) -> bool {
+        matches!(self, VecOp::Constrain { .. } | VecOp::HeldIn)
+    }
+
     /// The input a `Choose` picks while its choice cell holds `choice`, by
     /// position among its inputs; none for any other operator, or a
     /// choice that picks no branch.
@@ -2952,7 +2964,7 @@ impl VecOp {
             // A point left where it is when what attracts it is missing,
             // a coordinate missing of its own kept (a point held in a
             // region, `region_between_curves.rs`).
-            VecOp::Attract => false,
+            VecOp::Attract | VecOp::HeldIn => false,
             // A blank in one coordinate is that one's, of both points
             // (VALUES-2.3, #4478).
             VecOp::Pair { .. } => false,
@@ -3190,7 +3202,7 @@ impl VecOp {
                 };
                 out[1] = fmath::hypot(dx, dy);
             }
-            VecOp::Attract => {
+            VecOp::Attract | VecOp::HeldIn => {
                 let (dx, dy) = (inp[0] - inp[2], inp[1] - inp[3]);
                 let near = dx * dx + dy * dy <= inp[4] * inp[4];
                 out[0] = if near { inp[2] } else { inp[0] };
@@ -3560,7 +3572,7 @@ impl VecOp {
                 out.write(inputs[1], y);
                 true
             }
-            VecOp::Attract => {
+            VecOp::Attract | VecOp::HeldIn => {
                 out.write(inputs[0], want(0));
                 out.write(inputs[1], want(1));
                 true
@@ -5084,6 +5096,7 @@ mod writes {
             VecOp::PolygonMeasures { n: 3 },
             VecOp::Turn,
             VecOp::Attract,
+            VecOp::HeldIn,
             VecOp::SegmentPolar {
                 slope_written: true,
             },
@@ -5344,7 +5357,8 @@ mod writes {
             | VecOp::PolarDirection { .. }
             | VecOp::ProjectCircle
             | VecOp::ProjectLine
-            | VecOp::Attract => points(1).collect(),
+            | VecOp::Attract
+            | VecOp::HeldIn => points(1).collect(),
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => points(2).collect(),
             VecOp::SegmentMeasures => vec![vec![0], vec![1]],
             VecOp::LinePointsFromCoeffs | VecOp::Pair { dim: 2, .. } => points(2).collect(),

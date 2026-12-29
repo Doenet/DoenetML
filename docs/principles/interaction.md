@@ -112,12 +112,13 @@ ACTIONS-1.2, REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3, COPIES-1.7.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
-#3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
-it, written to a `<boolean>`); #3633 (the JavaScript core keeps a check in a
-boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math);
-#3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
-following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
-input bound to a graph's bound, makes the bound `NaN`).
+#3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around it,
+written to a `<boolean>`); #3633 (the JavaScript core keeps a check in a boolean input bound to a
+type mix); #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end
+the following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into
+an input bound to a graph's bound, makes the bound `NaN`); #5299 (the cells core: no warning for an
+input bound to the radius of a circle that can never have one); #5337 (both cores: an entry in a
+text input bound to a math's `format` stays, with no warning at the input).
 
 **Cases.**
 
@@ -751,6 +752,72 @@ steps:
     - { do: typeMath, name: n, value: y, expect: { shows: "z [z] y [y]" } }
 ```
 
+```yaml case
+name: a math input bound to the radius of a circle through points with letters for coordinates can never write, a warning at it, and an entry snaps back
+principle: circle.point-not-a-point
+doenetML: |
+    <graph><circle name="c" through="(a,b) (c,d)"/></graph><mathInput name="mi">$c.radius</mathInput><mathInput name="free"/>
+expect:
+    shows: "[graph] [] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi">$c.radius</mathInput>' }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { shows: "[graph] [] []" } }
+    - { do: typeMath, name: free, value: "1", expect: { shows: "[graph] [] [1]" } }
+expectedFailures:
+    js:
+        ref: "#3178, #5297"
+        reason: "no warning at the input, and a warning at the circle"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+            - 'unexpected warning doenet-w0027 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0035 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+            - 'after step 2 (typeMath): unexpected warning doenet-w0035 at "<circle name=\"c\" through=\"(a,b) (c,d)\"/>"'
+    cells:
+        ref: "#5299"
+        reason: "no warning at the input"
+        fails:
+            - 'no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
+```
+
+```yaml case
+name: a text input bound to a math's format, which never takes a change, is a warning at the input, and an entry snaps back; one bound to a text takes it
+doenetML: |
+    <math name="m">sin(x)</math> <text name="t">a</text>
+    <p name="p"><textInput name="ti">$m.format</textInput> <textInput name="tb" bindValueTo="$m.format"/> <textInput name="tc">$t</textInput></p>
+expect:
+    showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }]
+    diagnostics:
+        - { level: warning, marks: '<textInput name="ti">$m.format</textInput>', quotes: ["$m.format"] }
+        - { level: warning, marks: '<textInput name="tb" bindValueTo="$m.format"/>', quotes: ["$m.format"] }
+steps:
+    - { do: typeText, name: ti, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }] } }
+    - { do: typeText, name: tb, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [a]" }] } }
+    - { do: typeText, name: tc, value: latex, expect: { showsOf: [{ name: m, shows: "\\sin(x)" }, { name: p, shows: "[text] [text] [latex]" }] } }
+expectedFailures:
+    js:
+        ref: "#5337"
+        reason: "no warning at the input, and an entry stays, which reads the math again as LaTeX"
+        fails:
+            - 'no warning at "<textInput name=\"ti\">$m.format</textInput>"'
+            - 'no warning at "<textInput name=\"tb\" bindValueTo=\"$m.format\"/>"'
+            - 'after step 1 (typeText): m shows'
+            - 'after step 2 (typeText): m shows'
+            - 'after step 3 (typeText): m shows'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+    cells:
+        ref: "#5337"
+        reason: "no warning at the input, and an entry stays"
+        fails:
+            - 'no warning at "<textInput name=\"ti\">$m.format</textInput>"'
+            - 'no warning at "<textInput name=\"tb\" bindValueTo=\"$m.format\"/>"'
+            - 'after step 1 (typeText): p shows'
+            - 'after step 2 (typeText): p shows'
+            - 'after step 3 (typeText): p shows'
+```
+
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
 
 **Rule.** An input the reader types into, a `<textInput>` or a `<mathInput>`, has two values. Its
@@ -797,13 +864,10 @@ check an answer or set off an action. An author who wants to follow each keystro
 
 **Related.** INTERACTION-1.1, SAVING-2.4, REFERENCES-1.3.
 
-**Status.** Known violations: #3612 (the cells core gives `valueChanged` and
-`immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
-#3631 (the JavaScript core marks an input a change is written back to through a
-binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
-value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3460 (the cells core: a bound math input has no edit); #4434 (the cells
-core: an edit comes back when its value returns to what the edit was typed over, and is entered
-while its case is withheld or at a reload).
+**Status.** Known violations: #3631 (the JavaScript core marks an input a change is written back to
+through a binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean
+input set to the value it has); #3697 (the JavaScript core marks a choice input given the choice it
+has).
 
 **Cases.**
 
@@ -1231,7 +1295,7 @@ expectedFailures:
             - "after step 3 (choose): shows"
     cells:
         ref: "#2995"
-        reason: "parked, feature work: a choice input bound to a list (values) is refused loudly (choice_input.rs `bound`, cells-unsupported), an error in its place; binding it needs a list write-back; valueChanged is 1 or 0 (#3696)"
+        reason: "parked, feature work: a choice input bound to a list (values) is refused loudly (choice_input.rs `bound`, cells-unsupported), an error in its place; binding it needs a list write-back"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
@@ -1928,8 +1992,12 @@ point turned 3D by a reader would leave its graph.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.7, ACTIONS-1.4, DIAGNOSTICS-2.2.
 
-**Status.** Known violations: #4120 (on both cores, an `<updateValue>` that would change a
-dimension both written is a warning when clicked, not an error at load).
+**Status.** Known violations: #4120 (an `<updateValue>` that would change a dimension both written
+is refused when clicked, not an error at load: on the JavaScript core, and on the cells core where
+the target isn't a point or a vector written with its coordinates, as an `xs`, a circle's or a
+rectangle's `center`, a point given by `x` and `y`, or a point of a line, a segment, a ray, a
+polygon or a polyline), #5322 (the cells core: a symbol such as `π` in a vector is a number in its
+head).
 
 **Cases.**
 
@@ -2069,11 +2137,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$m\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$m\""'
 ```
 
 ```yaml case
@@ -2192,11 +2255,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$P\" newValue=\"$mi\"/>"'
 ```
@@ -2735,18 +2793,6 @@ expectedFailures:
             - 'no error at "<updateValue name=\"upl\" target=\"$pl[2]\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"utail\" target=\"$V.tail\" newValue=\"(4,5,6)\"/>"'
             - 'no info at "<updateValue name=\"uPm\" target=\"$Pm\" newValue=\"(4,5,6)\"/>"'
-    cells:
-        ref: "#4120, #3480, #5179"
-        reason: "no error at load at some of the actions, and no info at load at the one a math decides; the math refuses a tuple of another size"
-        fails:
-            - 'after the load: b shows'
-            - 'after step 1 (click): b shows'
-            - 'after step 2 (click): b shows'
-            - 'after step 3 (click): b shows'
-            - 'no error at "<updateValue name=\"uPxy\" target=\"$Pxy\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"ul\" target=\"$l.points[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'no error at "<updateValue name=\"upoly\" target=\"$poly.vertices[2]\" newValue=\"(4,5,6)\"/>"'
-            - 'no info at "<updateValue name=\"uPm\" target=\"$Pm\" newValue=\"(4,5,6)\"/>"'
 ```
 
 ```yaml case
@@ -2804,14 +2850,6 @@ expectedFailures:
             - 'no error at "<updateValue name=\"uPe\" target=\"$Pe\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uW\" target=\"$W\" newValue=\"(4,5,6)\"/>"'
             - 'no error at "<updateValue name=\"uQ\" target=\"$P\" newValue=\"$Q\"/>"'
-            - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
-            - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
-            - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
-            - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#4120, #5179"
-        reason: "no error at load at an action on a point or vector given by another one, and no info at load at one an input decides"
-        fails:
             - 'after the load: no info at "<updateValue name=\"uPmi\" target=\"$Pmi\" newValue=\"(4,5,6)\"/>"'
             - 'after the load: no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
             - 'after step 1 (click): no info at "<updateValue name=\"uNv\" target=\"$P\" newValue=\"$nv\"/>"'
@@ -2884,8 +2922,6 @@ expectedFailures:
         fails:
             - 'no info at "<updateValue name=\"u4\" target=\"$l4\" newValue=\"(1,2,3) (5,6,7)\"/>" quoting ["entry 1"]'
             - 'no info at "<updateValue name=\"u6\" target=\"$l6\" newValue=\"$nvl\"/>" quoting ["entry 1"]'
-            - 'no info at "coords=\"$mi\""'
-            - 'no info at "coords=\"$mi2\""'
 ```
 
 ```yaml case
@@ -3008,17 +3044,6 @@ steps:
           showsOf:
               - { name: p, shows: "(x, 2 x) | (3,3) | (0,1) | 4" }
               - { name: q, shows: "(1, 2), (4, 5), (5, 7) | (3, 3), (1, 2, 3)" }
-expectedFailures:
-    cells:
-        ref: "#4857, #4850, #2989"
-        reason: "arithmetic typed is refused, and in a newValue left as written in a list; an input bound to an entry of the list, or to a point of one coordinate, takes nothing"
-        fails:
-            - 'after step 11 (click): q shows'
-            - 'after step 12 (typeMath): q shows'
-            - 'after step 13 (typeMath): q shows'
-            - 'after step 14 (typeMath): q shows'
-            - 'after step 15 (typeMath): p shows'
-            - 'after step 15 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -3279,10 +3304,10 @@ expectedFailures:
         ref: "#4850, #4120"
         reason: "an index into the collect is an error in an input and as a target"
         fails:
-            - "after the load: unexpected error cells-bad-math at \"<mathInput name=\\\"i1\\\">$l[1]</mathInput>\": cannot parse math 'l': a reference inside math names values of different shapes"
-            - "after the load: unexpected error cells-bad-math at \"<mathInput name=\\\"i2\\\">$l[2]</mathInput>\": cannot parse math 'l': a reference inside math names values of different shapes"
-            - "after the load: unexpected error cells-bad-math at \"<updateValue name=\\\"u1\\\" target=\\\"$l[1]\\\" newValue=\\\"(9,9)\\\"/>\": cannot parse math 'l': a reference inside math names values of different shapes"
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - 'after step 3 (typeMath): p shows "( 7, 8 ) ( 6, 6, 5 ) 2", expected "(7,8) (3,4,5) 2"'
+            - 'after step 4 (typeMath): p shows "( 7, 8 ) ( 6, 6, 5 ) 2", expected "(7,8) (6,6,6) 2"'
+            - 'after step 5 (click): p shows "( 9, 9 ) ( 6, 6, 5 ) 2", expected "(9,9) (6,6,6) 2"'
+            - 'after step 6 (drag): p shows "( -5, -6 ) ( 6, 6, 5 ) 2", expected "(-5,-6) (6,6,6) 2"'
 ```
 
 ```yaml case
@@ -3670,11 +3695,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
 ```
 
 ```yaml case
@@ -3739,11 +3759,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<updateValue name=\"u1Two\" target=\"$l[1]\" newValue=\"$nv\"/>"'
 ```
@@ -3997,7 +4012,19 @@ expectedFailures:
         reason: "a list whose entries come from elsewhere is an arity error as a target and in a list input; no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
-            - 'no info at "coords=\"$mPmi\""'
+            - 'after step 1 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 2 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 3 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 4 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 5 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 6 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 7 (typeMath): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 8 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 9 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 10 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 11 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 12 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
+            - 'after step 13 (click): no info at "<updateValue name=\"a4\" target=\"$l4\" newValue=\"(1,2,3) (5,6)\"/>" quoting ["entry 1"]'
 ```
 
 ```yaml case
@@ -4421,38 +4448,6 @@ expectedFailures:
             - 'after step 6 (typeMath): no error at "<updateValue name=\"w3\" target=\"$B\" newValue=\"(7,8,9)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"w20\" target=\"$B\" newValue=\"(6,6,0)\"/>"'
             - 'after step 6 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the actions; the inputs have a warning at load and take nothing"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after the load: no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 1 (click): b shows'
-            - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 4 (click): b shows'
-            - 'after step 4 (click): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 4 (click): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 4 (click): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
-            - 'after step 6 (typeMath): b shows'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"u3\" target=\"$A\" newValue=\"(7,8,9)\"/>"'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"u20\" target=\"$A\" newValue=\"(6,6,0)\"/>"'
-            - 'after step 6 (typeMath): no error at "<updateValue name=\"uL\" target=\"$L\" newValue=\"(7,8)\"/>"'
 ```
 
 ```yaml case
@@ -4554,15 +4549,6 @@ expectedFailures:
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$vl[1].tail\" newValue=\"(1,2,3)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Zero\" target=\"$vl[1].tail\" newValue=\"(2,2,0)\"/>"'
             - 'after step 5 (typeMath): no error at "<updateValue name=\"u3Three\" target=\"$vl[3].tail\" newValue=\"(1,1,1)\"/>"'
-    cells:
-        ref: "#4850"
-        reason: "the tail of an entry that is a reference to a vector isn't that vector's tail"
-        fails:
-            - 'after step 1 (click): p shows'
-            - 'after step 2 (click): p shows'
-            - 'after step 3 (click): p shows'
-            - 'after step 4 (typeMath): p shows'
-            - 'after step 5 (typeMath): p shows'
 ```
 
 ```yaml case
@@ -4686,24 +4672,6 @@ expectedFailures:
     js:
         ref: "#4120"
         reason: "an <updateValue> that would change a dimension, both written, is no error at load: the click is refused"
-        fails:
-            - 'after the load: b shows'
-            - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 1 (typeMath): b shows'
-            - 'after step 1 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 2 (typeMath): b shows'
-            - 'after step 2 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 3 (typeMath): b shows'
-            - 'after step 3 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 4 (typeMath): b shows'
-            - 'after step 4 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 5 (typeMath): b shows'
-            - 'after step 5 (typeMath): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-            - 'after step 6 (click): b shows'
-            - 'after step 6 (click): no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
-    cells:
-        ref: "#4120, #4850"
-        reason: "no error at load at the action; the inputs have a warning at load and take nothing"
         fails:
             - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1Three\" target=\"$c[1]\" newValue=\"(6,6,6)\"/>"'
@@ -5162,6 +5130,109 @@ steps:
               - { name: pv, shows: "(4, 6, 7) (3, 5, 7)" }
 ```
 
+```yaml case
+name: a vector of three components with a symbol for its third keeps it when it is dragged, alone or written in a list
+doenetML: |
+    <graph><vector name="w">(1,2,pi)</vector><vector name="u" tail="(0,0,a)" head="(1,2,pi)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="v">(1,2,pi)</vector> <vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="T" extend="$vl[2]"/></graph>
+    <p name="p">$w.tail $w.head | $v.tail $v.head</p><p name="q">$u.tail $u.head | $t.tail $t.head</p>
+expect:
+    showsOf: [{ name: p, shows: "(0, 0, 0) (1, 2, \\pi) | (0, 0, 0) (1, 2, \\pi)" }, { name: q, shows: "(0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }]
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (1, 2, \\pi)" }] } }
+    - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 0, 0) (5, 6, \\pi) | (0, 0, 0) (5, 6, \\pi)" }] } }
+    - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi)" }] } }
+    - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, \\pi) | (1, 1, a) (1, 2, \\pi)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5322"
+        reason: "the symbol is a number in the head"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): q shows"
+            - "after step 4 (drag): q shows"
+```
+
+```yaml case
+name: a vector of three components with symbols among them, written with its displacement, keeps them when an end is dragged, alone or written in a list
+principle: vector.drag
+doenetML: |
+    <graph><vector name="w" head="(1,2,pi)" displacement="(1,1,a)"/><vector name="u" tail="(0,0,a)" displacement="(1,2,pi)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="v" head="(1,2,pi)" displacement="(1,1,a)"/> <vector name="t" tail="(0,0,a)" displacement="(1,2,pi)"/></list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="T" extend="$vl[2]"/></graph>
+    <p name="p">$w.tail $w.head | $v.tail $v.head</p><p name="q">$u.tail $u.head | $t.tail $t.head</p>
+expect:
+    showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (1, 2, \\pi) | (0, 1, -a + \\pi) (1, 2, \\pi)" }, { name: q, shows: "(0, 0, a) (1, 2, a + \\pi) | (0, 0, a) (1, 2, a + \\pi)" }]
+steps:
+    - { do: drag, name: w, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (5, 6, \\pi) | (0, 1, -a + \\pi) (1, 2, \\pi)" }] } }
+    - { do: drag, name: V, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(0, 1, -a + \\pi) (5, 6, \\pi) | (0, 1, -a + \\pi) (5, 6, \\pi)" }] } }
+    - { do: drag, name: u, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (0, 0, a) (1, 2, a + \\pi)" }] } }
+    - { do: drag, name: T, part: tail, to: [1, 1], expect: { showsOf: [{ name: q, shows: "(1, 1, a) (1, 2, a + \\pi) | (1, 1, a) (1, 2, a + \\pi)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5322, #5326"
+        reason: "a symbol is a number in the head, and the end not dragged follows the other"
+        fails:
+            - "after the load: p shows"
+            - "after the load: q shows"
+            - "after step 1 (drag): p shows"
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): q shows"
+            - "after step 4 (drag): q shows"
+```
+
+```yaml case
+name: a vector of three components extending an entry written as text of a list of vectors keeps the third of each end, dragged by its tail, its head or whole
+doenetML: |
+    <graph><list name="vl" type="vector">(1,2,3) (4,5,6)</list></graph><graph><vector name="V" extend="$vl[1]"/><vector name="W" extend="$vl[2]"/></graph>
+    <p name="p">$vl | $vl[1].tail $vl[1].head | $vl[2].tail $vl[2].head</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2, 3), (4, 5, 6) | (0, 0, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] }
+steps:
+    - { do: drag, name: V, part: tail, to: [1, 1], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (4, 5, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (4, 5, 6)" }] } }
+    - { do: drag, name: W, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (1, 1, 0) (1, 2, 3) | (0, 0, 0) (7, 8, 6)" }] } }
+    - { do: drag, name: V, part: whole, to: [[2, 2], [2, 3]], expect: { showsOf: [{ name: p, shows: "(0, 1, 3), (7, 8, 6) | (2, 2, 0) (2, 3, 3) | (0, 0, 0) (7, 8, 6)" }] } }
+```
+
+```yaml case
+name: a point whose coordinates are a circle's center, set to three coordinates, is an error at load, whatever the circle's center comes from, and it stays
+principle: DIAGNOSTICS-2.2
+doenetML: |
+    <mathInput name="mc" prefill="(1,2)"/><graph><circle name="c" center="(1,2)"/><circle name="d" center="$mc"/><point name="Q" coords="$c.center"/><point name="R" coords="$d.center"/></graph>
+    <updateValue name="u" target="$Q" newValue="(4,5,6)"/><updateValue name="uR" target="$R" newValue="(4,5,6)"/><updateValue name="free" target="$Q" newValue="(4,5)"/>
+    <p name="p">$Q|$c.center|$R</p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2)|(1, 2)|(1, 2)" }]
+    diagnostics: &d
+        - { level: info, marks: 'center="$mc"' }
+        - { level: info, marks: 'coords="$d.center"' }
+        - { level: error, marks: '<updateValue name="u" target="$Q" newValue="(4,5,6)"/>' }
+        - { level: error, marks: '<updateValue name="uR" target="$R" newValue="(4,5,6)"/>' }
+steps:
+    - { do: click, name: free, expect: { showsOf: [{ name: p, shows: "(4, 5)|(4, 5)|(1, 2)" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#4120, #3949"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "center=\"$mc\""'
+            - 'no info at "coords=\"$d.center\""'
+            - 'no error at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+    cells:
+        ref: "#4120, #5180"
+        reason: "an <updateValue> that would change a dimension is no error at load: the click is refused; no info at load where a reader could cause it"
+        fails:
+            - 'no error at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'no error at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+            - 'after the load: unexpected info doenet-w0223 at "<updateValue name=\"free\" target=\"$Q\" newValue=\"(4,5)\"/>"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$Q\" newValue=\"(4,5,6)\"/>"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uR\" target=\"$R\" newValue=\"(4,5,6)\"/>"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"free\" target=\"$Q\" newValue=\"(4,5)\"/>"'
+```
+
 ### INTERACTION-1.2: a change travels back to what the author or reader set
 
 **Rule.** A change to a value computed from others is passed back, through each formula and
@@ -5237,11 +5308,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">($x,$y)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($x,$y)</point>"'
 ```
 
 ```yaml case
@@ -5264,12 +5330,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "coords=\"$c\""'
-            - 'no info at "coords=\"$d.immediateValue\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "coords=\"$c\""'
             - 'no info at "coords=\"$d.immediateValue\""'
@@ -5621,11 +5681,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
@@ -5680,13 +5735,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "x=\"$a^2\""'
-            - 'no info at "x=\"$a\""'
-            - 'no info at "y=\"$a*3\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "x=\"$a^2\""'
             - 'no info at "x=\"$a\""'
@@ -6177,11 +6225,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "head=\"($aFixed $original.head.x, $aFixed $original.head.y)\""'
 ```
 
 ```yaml case
@@ -6245,12 +6288,6 @@ expectedFailures:
             - "after step 1 (drag): p shows"
             - "after step 2 (drag): p shows"
             - "after step 2 (drag): c shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "x=\"2$c\""'
-            - 'no info at "<point name=\"P\">($a<math extend=\"$b\" fixed/>, -7)</point>"'
 ```
 
 ```yaml case
@@ -6299,11 +6336,6 @@ expectedFailures:
         fails:
             - 'no info at "x=\"2$f\""'
             - "after step 4 (drag): p shows"
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "x=\"2$f\""'
 ```
 
 ```yaml case
@@ -6499,11 +6531,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -6891,12 +6918,6 @@ expectedFailures:
         fails:
             - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
             - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($x^2,$y)</point>"'
-            - 'no info at "<point name=\"Q\">($a$b, -7)</point>"'
 ```
 
 ```yaml case
@@ -7081,15 +7102,15 @@ expectedFailures:
 
 **Rule.** When one drag or one entry writes the same value through two paths (a point `($a,$a)`, a
 square whose width and height are one value), the first write wins: for a point, its first
-coordinate's. The value takes it, during a drag and on release alike, and every place that reads it
-follows.
+coordinate's; for a square, its width's, however its size is written (rectangle.drag). The value
+takes it, during a drag and on release alike, and every place that reads it follows.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<number name="a">1</number><graph><point name="P">($a,$a)</point></graph>` | drag `P` to (3, 5): `3 [graph]` |
 | `<number name="a">1</number><math name="m">($a,$a)</math><mathInput name="mi">$m</mathInput>` | type `(3,5)` in `mi`: `3 (3,3) [(3,3)]` |
-| `<graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>` | drag the corner at (3, 3) to (5, 4): a square from (0, 0), of side 5 or 4 (rectangle.drag) |
+| `<graph><rectangle name="R" vertices="(0,0)" width="3" height="$R.width"/></graph>` | drag the corner at (3, 3) to (5, 4): a square from (0, 0), of side 5 (rectangle.drag) |
 
 **Exceptions.** A whole object whose points' writes disagree: INTERACTION-1.4.
 
@@ -7333,14 +7354,6 @@ steps:
               - { name: p, shows: "3 3 3 3 3 3 3 3" }
           renders:
               c8: { vertices: [[2.5, 3.5], [3.5, 3.5], [3.5, 4.5], [2.5, 4.5]] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "a rectangle with a center doesn't move"
-        fails:
-            - 'after step 7 (drag): p shows'
-            - 'after step 8 (drag): p shows'
-            - 'after step 8 (drag): renders c8: vertices is'
 ```
 
 ```yaml case
@@ -7531,14 +7544,6 @@ steps:
               - { name: p, shows: "3 3 -0.5 3 3" }
           renders:
               c5: { coords: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "a circle through two points doesn't move"
-        fails:
-            - 'after step 3 (drag): p shows'
-            - 'after step 4 (drag): p shows'
-            - 'after step 5 (drag): p shows'
 ```
 
 ```yaml case
@@ -7617,6 +7622,10 @@ it was.
 - **A drag never leaves a value that isn't a number**, whoever calls it: a move that would is
   refused. So a point with a coordinate that isn't a number, `(a, 2)`, stays where it is, its other
   coordinate too.
+- **A third coordinate doesn't hold a drag.** A graph ignores it, so a point whose third
+  coordinate is a symbol can be dragged, and so can a vector with such an end, by an end or whole.
+  Each keeps the symbol (INTERACTION-1.6): `(1, 2, a)` dragged to (3, 4) is `(3, 4, a)`. A symbol in
+  the first or the second coordinate still keeps it where it was.
 
 **Examples.**
 | Written | Result |
@@ -7627,6 +7636,7 @@ it was.
 | `<number name="x">1</number><graph><polygon name="pg" rigid vertices="($x,0) (2$x,0) (0,1)"/></graph>` | drag `pg` to (2, 0) (3, 0) (1, 1): `1 [graph]` |
 | `<graph><point name="A" fixed>(x,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph><p>$B</p>` | drag `s` to (1, 0) (2, 1): `[graph] (1,1)` |
 | `<graph><point name="P">(a,2)</point></graph><p>$P</p>` | drag `P` to (2, 3): `[graph] (a,2)` |
+| `<graph><vector name="v" tail="(0,0,a)" head="(1,2,pi)"/></graph><p>$v.tail $v.head</p>` | drag `v` whole to (2, 2) and (3, 4): `[graph] (2,2,a) (3,4,π)` |
 | `<number name="f" fixed>1</number><number name="g">2</number><graph><lineSegment name="s" endpoints="($f,$g) (3,$g)"/></graph>` | drag `s` to (4, 5) (6, 5): `1 5 [graph]`, the segment from (1, 5) to (3, 5) |
 
 **Exceptions.** What blocks a drag: INTERACTION-1.5.
@@ -7638,9 +7648,11 @@ directly.
 
 **Related.** INTERACTION-2.4, INTERACTION-1.5, INHERITANCE-1.3.
 
-**Status.** Known violations: #2832 (writes that disagree within one point), #4775 (both cores: a
-drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886 (the
-cells core refuses a drag of a shape with a coordinate that can't move).
+**Status.** Known violations: #2832 (writes that disagree within one point), #4775 (the JavaScript
+core: a drag moves a point with a coordinate that isn't a number, and the coordinate is lost), #4886
+(the cells core refuses a drag of a shape with a coordinate that can't move), #5407 (the JavaScript
+core: a vector whose third coordinate is a symbol stays where it was when it is dragged whole),
+#5415 (the cells core: so does one that extends an entry of a list).
 
 **Cases.**
 
@@ -8022,13 +8034,6 @@ steps:
               - { name: p, shows: "\\frac{1}{3} + 0 y" }
           renders:
               c: { vertices: [[0.3333333333333333, 1], [0.6666666666666666, 3], [5, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4846"
-        reason: "a vertex at x = 1/3 + 0y has no x"
-        fails:
-            - 'after step 5 (load): renders c: vertices is'
-            - 'after step 6 (drag): renders c: vertices is'
 ```
 
 ```yaml case
@@ -8307,15 +8312,6 @@ steps:
       expect:
           renders:
               rpg: { vertices: [[0, 1], [0.1, 3], [4.8, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "a shape reading a math written as a fraction, beside a vertex on a grid, doesn't move"
-        fails:
-            - 'after step 1 (drag): renders pl: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders rl: vertices is'
-            - 'after step 4 (drag): renders rpg: vertices is'
 ```
 
 ```yaml case
@@ -8472,15 +8468,6 @@ steps:
       expect:
           renders:
               rpg: { vertices: [[0.4, 1.3], [0.5, 3.3], [5.4, 5.3]] }
-expectedFailures:
-    cells:
-        ref: "#4844"
-        reason: "a shape reading a tuple written in LaTeX, beside a constrained vertex, doesn't move"
-        fails:
-            - 'after step 1 (drag): renders pl: vertices is'
-            - 'after step 2 (drag): renders pg: vertices is'
-            - 'after step 3 (drag): renders rl: vertices is'
-            - 'after step 4 (drag): renders rpg: vertices is'
 ```
 
 ```yaml case
@@ -9252,13 +9239,6 @@ steps:
               - { name: p, shows: "1 3" }
           renders:
               d: { vertices: [[3, 0], [6, 0], [6, 1], [3, 1]] }
-expectedFailures:
-    cells:
-        ref: "#4845"
-        reason: "the rectangle that isn't rigid doesn't move"
-        fails:
-            - 'after step 2 (drag): p shows'
-            - 'after step 2 (drag): renders d: vertices is'
 ```
 
 ```yaml case
@@ -9329,12 +9309,6 @@ expectedFailures:
         fails:
             - 'no info at "head=\"$mi\""'
             - 'no info at "displacement=\"$mi\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "head=\"$mi\""'
-            - 'no info at "displacement=\"$mi\""'
 ```
 
 ```yaml case
@@ -9396,6 +9370,44 @@ expectedFailures:
             - "after step 2 (drag): renders p: vertices"
             - "after step 3 (drag): renders c: center"
             - "after step 4 (drag): renders t: vertices"
+```
+
+```yaml case
+name: a whole vector with a symbol for a third coordinate of an end moves, alone or written in a list, and one with a symbol for a second doesn't
+doenetML: |
+    <graph><vector name="u" tail="(0,a)" head="(1,2)"/><vector name="v" tail="(0,0,a)" head="(1,2,pi)"/><vector name="free" tail="(0,0,1)" head="(1,2,3)"/></graph>
+    <graph><list name="vl" type="vector"><vector name="t" tail="(0,0,a)" head="(1,2,pi)"/></list></graph><graph><vector name="T" extend="$vl[1]"/></graph>
+    <p name="p">$u.tail $u.head | $v.tail $v.head | $t.tail $t.head | $free.tail $free.head</p>
+expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] }
+steps:
+    - { do: drag, name: u, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (0, 0, a) (1, 2, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: v, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (2, 2, a) (3, 4, \\pi) | (0, 0, a) (1, 2, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: T, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (2, 2, a) (3, 4, \\pi) | (2, 2, a) (3, 4, \\pi) | (0, 0, 1) (1, 2, 3)" }] } }
+    - { do: drag, name: free, part: whole, to: [[2, 2], [3, 4]], expect: { showsOf: [{ name: p, shows: "(0, a) (1, 2) | (2, 2, a) (3, 4, \\pi) | (2, 2, a) (3, 4, \\pi) | (2, 2, 1) (3, 4, 3)" }] } }
+expectedFailures:
+    js:
+        ref: "#5407"
+        reason: "a vector with a symbol for a third coordinate stays where it was"
+        fails:
+            - "after step 2 (drag): p shows"
+            - "after step 3 (drag): p shows"
+            - "after step 4 (drag): p shows"
+    cells:
+        ref: "#5415"
+        reason: "the vector extending an entry of the list stays where it was"
+        fails:
+            - "after step 3 (drag): p shows"
+            - "after step 4 (drag): p shows"
+```
+
+```yaml case
+name: a point with a symbol for its third coordinate is dragged and keeps the symbol
+principle: INTERACTION-1.6
+doenetML: <graph><point name="P">(1,2,a)</point></graph><p name="p">$P</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2, a)" }] }
+steps:
+    - { do: drag, name: P, to: [3, 4], expect: { showsOf: [{ name: p, shows: "(3, 4, a)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 4, a)" }] } }
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

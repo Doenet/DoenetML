@@ -95,12 +95,15 @@ fn a_count_a_student_sets_past_the_budget_is_refused() {
     assert!(messages(&doc, "cells-too-large").is_empty());
     let tick = set(&mut doc, "n", "value", 3000.0);
     assert!(!tick.rebuilt);
-    let error = tick.rebuild_error.expect("the rebuild is refused");
+    let error = tick
+        .rebuild_error
+        .as_deref()
+        .expect("the rebuild is refused");
     assert!(error.contains("makes the document larger"), "{error}");
     // A warning a renderer shows at the input whose change was refused
     // (#3042), not only a string.
-    let failure = tick.rebuild_failure.expect("a diagnostic");
-    assert_eq!(failure.kind, cells_core::DiagnosticKind::Warning);
+    let failure = tick.refused_rebuild().expect("a diagnostic");
+    assert_eq!(failure.reason, cells_core::RefusalReason::TooLarge);
     assert_eq!(failure.code, "cells-too-large");
     // Its catalog entry says that nothing changed, not that the document as
     // written is too large.
@@ -118,7 +121,7 @@ fn a_count_a_student_sets_past_the_budget_is_refused() {
     assert_eq!(failure.node, Some(doc.components.dast_node[n.index()]));
     assert_eq!(v(&doc, "n", "value"), 2.0, "the request is dropped");
     let tick = set(&mut doc, "n", "value", 3.0);
-    assert!(tick.rebuilt && tick.rebuild_error.is_none() && tick.rebuild_failure.is_none());
+    assert!(tick.rebuilt && tick.rebuild_error.is_none() && tick.rebuild_error.is_none());
     assert_eq!(v(&doc, "n", "value"), 3.0);
 }
 
@@ -140,7 +143,7 @@ fn a_count_a_follow_up_sets_past_the_budget_is_refused_at_the_input() {
         tick.rebuild_error.is_some(),
         "the follow-up's rebuild is refused"
     );
-    let failure = tick.rebuild_failure.expect("a diagnostic");
+    let failure = tick.refused_rebuild().expect("a diagnostic");
     assert_eq!(failure.code, "cells-too-large");
     let n = doc.resolve_path("n").unwrap();
     assert_eq!(failure.node, Some(doc.components.dast_node[n.index()]));
@@ -199,7 +202,7 @@ fn a_matrix_input_grown_past_its_boxes_keeps_its_size() {
     let before = common::text(&doc, "v");
     assert!(before.contains('1'), "{before}");
     let out = common::set_unchecked(&mut doc, "n", "value", 20.0);
-    let said = out.rebuild_failure.expect("the change is refused");
+    let said = out.refused_rebuild().expect("the change is refused");
     assert_eq!(said.code, "cells-too-large");
     assert!(said.message.contains("260 boxes"), "{}", said.message);
     assert_eq!(common::text(&doc, "v"), before);

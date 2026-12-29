@@ -111,3 +111,37 @@ fn a_value_in_a_list_of_points_is_an_entry_of_one_coordinate() {
         assert_eq!(text(&doc, "p"), want, "{body}");
     }
 }
+
+/// A list of points written whole beside one value, of one coordinate,
+/// is its entries and that value; a text, an angle, a group of one math
+/// and an input read as the one coordinate they give, and a boolean is a
+/// blank with a warning (LISTS-1.2, LISTS-2.4, #4971).
+#[test]
+fn a_list_of_points_beside_one_value_is_its_entries_and_that_value() {
+    let setup = r#"<setup><list name="l" type="point">(1,2) (5,6)</list><text name="rText">6</text><textInput name="ti" fixed prefill="12"/><point name="P">(1,2,3)</point></setup>"#;
+    for (piece, shows, codes) in [
+        ("<math>3</math>", "(1, 2), (5, 6), 3", &[][..]),
+        ("<text>6</text>", "(1, 2), (5, 6), 6", &[]),
+        ("<angle>7</angle>", "(1, 2), (5, 6), 7", &[]),
+        ("<group><math>10</math></group>", "(1, 2), (5, 6), 10", &[]),
+        ("$rText", "(1, 2), (5, 6), 6", &[]),
+        ("$ti", "(1, 2), (5, 6), 12", &[]),
+        ("$P", "(1, 2), (5, 6), (1, 2, 3)", &[]),
+        (
+            "<boolean>true</boolean>",
+            "(1, 2), (5, 6), ＿",
+            &["doenet-w0203"],
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{setup}<p name="w"><list type="point">$l {piece}</list></p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "w"), shows, "{piece}");
+        let said: Vec<_> = (doc.diagnostics().iter())
+            .map(|d| d.code)
+            .filter(|c| !c.starts_with("doenet-a"))
+            .collect();
+        assert_eq!(said, codes, "{piece}");
+    }
+}

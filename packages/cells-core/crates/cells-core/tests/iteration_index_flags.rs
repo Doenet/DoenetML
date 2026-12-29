@@ -50,3 +50,40 @@ fn fixed_around_the_repeat_is_handed_down_to_its_index() {
     );
     assert_eq!(drag(&held), (2, "(1, 1) (2, 1) (3, 1)".into()));
 }
+
+/// With `fixed="false"` on a repeat, its index takes a drag and its value,
+/// an entry of a fixed sequence, stays the entry at the iteration's place
+/// (INHERITANCE-2.3, #4847).
+#[test]
+fn a_dragged_index_leaves_the_value_at_its_place() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<setup><sequence name="q" from="1" to="3"/></setup>
+<graph><repeat name="a" for="$q" valueName="v" indexName="i" fixed="false"><point name="P">($i,$v)</point></repeat></graph>
+<p name="p">$q; $a[2].P</p>"#,
+    )
+    .unwrap();
+    let cells = [
+        doc.cell("a[2].P", "x").unwrap(),
+        doc.cell("a[2].P", "y").unwrap(),
+    ];
+    doc.request_points(&[cells_core::PointRequest {
+        cells,
+        values: [7.0, 8.0],
+    }]);
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1, 2, 3; (7, 2)"
+    );
+}
+
+/// An extend of a repeatForSequence's value is fixed, as an extend of a
+/// sequence's entry is; a copy of it isn't (INHERITANCE-2.3, #4999).
+#[test]
+fn an_extend_of_a_repeat_for_sequences_value_is_fixed() {
+    let doc = load(
+        r#"<p><repeatForSequence name="r" length="1" valueName="i"><number extend="$i" name="ei"/> <number copy="$i" name="ci"/></repeatForSequence></p>
+<p name="t">$r[1].ei.fixed $r[1].ci.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "true false");
+}

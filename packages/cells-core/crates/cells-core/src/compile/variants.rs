@@ -765,6 +765,7 @@ pub(in crate::compile) fn analyze(
                     // (variantControl.written-out).
                     a.out.diagnostics.push(crate::Diagnostic {
                         kind: crate::DiagnosticKind::Error,
+                        sealed: crate::diagnostics::Sealed,
                         level: None,
                         code: "doenet-e0088",
                         message: "A `<variantControl>` can't be made with `extend`, `copy` or `copyWithState`. A document's variants are decided before any reference in it can be read. Write the attributes on the `<variantControl>` itself.".to_string(),
@@ -950,6 +951,7 @@ impl<'a> Analysis<'a> {
         }
         self.out.diagnostics.push(crate::Diagnostic {
             kind: crate::DiagnosticKind::Info,
+            sealed: crate::diagnostics::Sealed,
             level: None,
             code: stop.code,
             message: format!(
@@ -1017,6 +1019,7 @@ impl<'a> Analysis<'a> {
                      args: &[(&'static str, String)]| {
             crate::Diagnostic {
                 kind: crate::DiagnosticKind::Error,
+                sealed: crate::diagnostics::Sealed,
                 level: None,
                 code,
                 message,
@@ -1115,13 +1118,14 @@ impl<'a> Analysis<'a> {
         out
     }
 
-    /// The warnings at what the `<variantControl>` at `n` writes that is
+    /// The diagnostics at what the `<variantControl>` at `n` writes that is
     /// changed or not used, its section's variants being `variants`
-    /// (#5059): a `numVariants` past 1 to 1000
-    /// (`variantControl.num-variants-limits`), names past the variants
-    /// there are (`variantControl.names`), and `seeds` where the variants
-    /// are unique or too few to follow (`variantControl.seeds`). Each is
-    /// decided from what is written alone, at compile.
+    /// (#5059): an error at a `numVariants` past 1 to 1000, read as not
+    /// written (`variantControl.num-variants-limits`), a warning at names
+    /// past the variants there are (`variantControl.names`), a warning at
+    /// `seeds` where the variants are unique, and an error where they are
+    /// too few to follow (`variantControl.seeds`). Each is decided from
+    /// what is written alone, at compile.
     fn limit_diagnostics(
         &self,
         n: NodeId,
@@ -1129,11 +1133,28 @@ impl<'a> Analysis<'a> {
         variants: &SectionVariants,
     ) -> Vec<crate::Diagnostic> {
         let d = self.rd.dast;
+        let said = |kind: crate::DiagnosticKind| {
+            move |attribute: &str,
+                  code: &'static str,
+                  message: String,
+                  args: Vec<(&'static str, String)>| crate::Diagnostic {
+                kind,
+                sealed: crate::diagnostics::Sealed,
+                level: None,
+                code,
+                message,
+                node: Some(n),
+                args: crate::diagnostics::texts(args),
+                attribute: Some(attribute.to_string()),
+            }
+        };
+        let error = said(crate::DiagnosticKind::Error);
         let warning = |attribute: &str,
                        code: &'static str,
                        message: String,
                        args: Vec<(&'static str, String)>| crate::Diagnostic {
             kind: crate::DiagnosticKind::Warning,
+            sealed: crate::diagnostics::Sealed,
             level: None,
             code,
             message,
@@ -1150,12 +1171,11 @@ impl<'a> Analysis<'a> {
                 && let Some(a) = d.attr_peek(n, "numVariants")
             {
                 let value = self.beside_refs(a).unwrap_or_default().trim().to_string();
-                let num = rounded.clamp(1.0, 1000.0);
-                out.push(warning(
+                out.push(error(
                     d.attr_name(a),
                     "doenet-w0273",
-                    format!("`numVariants` is {value}, but a document has from 1 to 1000 variants, so it has {num}."),
-                    vec![("value", value.clone()), ("numVariants", num.to_string())],
+                    format!("`numVariants` is {value}, but a document has from 1 to 1000 variants, so it is read as not written."),
+                    vec![("value", value.clone())],
                 ));
             }
         }
@@ -1199,7 +1219,7 @@ impl<'a> Analysis<'a> {
                 ));
             } else if given < needed && self.rd.attr_text(a).is_some() {
                 // With a reference among them, the error at it is enough.
-                out.push(warning(
+                out.push(error(
                     d.attr_name(a),
                     "doenet-w0276",
                     format!(
@@ -1328,6 +1348,7 @@ impl<'a> Analysis<'a> {
             }
             self.out.diagnostics.push(crate::Diagnostic {
                 kind: crate::DiagnosticKind::Error,
+                sealed: crate::diagnostics::Sealed,
                 level: None,
                 code,
                 message,
@@ -2390,10 +2411,13 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
     } else {
         specified_unique.len() as f64
     };
+    // One past 1 to 1000 is an error at it, read as not written (#5059).
     let num_specified = control
         .num_variants
         .filter(|v| v.is_finite())
-        .map_or(unwritten, |v| (v + 0.5).floor())
+        .map(|v| (v + 0.5).floor())
+        .filter(|v| (1.0..=1000.0).contains(v))
+        .unwrap_or(unwritten)
         .clamp(1.0, 1000.0) as usize;
     let mut names = specified_names.clone();
     if names.len() < num_specified {

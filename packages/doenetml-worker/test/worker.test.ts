@@ -1733,94 +1733,129 @@ describe("a solution that needs the host's permission", () => {
     });
 });
 
-describe("a failed rebuild, shown where the change was made", () => {
+// A renderer action the document can't take is a refused request, sent with
+// the action's response for the renderer to tell at the element (step D).
+describe("a renderer action the document can't take", () => {
+    it("is refused at its element, or at no element when there is none", async () => {
+        const worker = await start(`<p name="p">hello</p>`);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const p = (root.elements as any[]).find((e) => e?.name === "p");
+
+        const unknown = worker._cells.dispatch(
+            {
+                component: "p",
+                actionName: "flyAway",
+                componentIdx: p.data.id,
+                args: {},
+            },
+            () => true,
+        );
+        expect(unknown.response.refusedRequests).toEqual([
+            {
+                component: p.data.id,
+                code: "cells-action-unknown",
+                message: expect.stringContaining("flyAway"),
+                reason: "notAllowedNow",
+            },
+        ]);
+        expect(unknown.response.payload).toEqual({});
+
+        // An id the tree doesn't have: the renderer has no element to tell
+        // it after, so the prototype's note for it is never drawn.
+        const missing = worker._cells.dispatch(
+            {
+                component: "p",
+                actionName: "flyAway",
+                componentIdx: 99999,
+                args: {},
+            },
+            () => true,
+        );
+        expect(missing.response.refusedRequests).toEqual([
+            expect.objectContaining({
+                code: "cells-action-no-element",
+                reason: "notAllowedNow",
+            }),
+        ]);
+        expect(root.elements[99999]).toBeUndefined();
+    });
+});
+
+// A change whose rebuild asks past the size budget is refused (#3042): the
+// call's update says so in its `refusedRequests`, once, at the input, and
+// nothing of it enters the tree or the diagnostics (step D: no message
+// appears and disappears as values change).
+describe("a rebuild past the size budget, refused where the change was made", () => {
     const SOURCE = `<numberInput name="n" value="2"><label>n</label></numberInput>
 <repeatForSequence name="a" length="$n" maxNumber="1e9">
   <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
 </repeatForSequence>`;
 
-    it("warns at the input whose change asked past the size budget, and clears on the next good tick", async () => {
+    /** An `updateValue` of input `id` to `value`, through the session, which
+     * returns the call's update too. */
+    function setter(worker: any, id: number) {
+        return (value: number) =>
+            worker._cells.dispatch(
+                {
+                    component: "numberInput",
+                    actionName: "updateValue",
+                    componentIdx: id,
+                    args: { value },
+                },
+                () => true,
+            );
+    }
+
+    it("is a refused request at the input, in that update alone", async () => {
         const worker = await start(SOURCE);
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
         const input = (root.elements as any[]).find(
             (e) => e?.name === "numberInput",
         );
-        const set = (value: number) =>
-            worker.dispatchAction({
-                component: "numberInput",
-                actionName: "updateValue",
-                componentIdx: input.data.id,
-                args: { value },
-            });
+        const set = setter(worker, input.data.id);
 
-        const refused = await set(3000);
-        const boxes = Object.values(refused.payload).filter(
+        const refused = set(3000);
+        expect(refused.result.ok).toBe(true);
+        expect(refused.result.refusedRequests).toHaveLength(1);
+        const said = refused.result.refusedRequests[0];
+        expect(said).toMatchObject({
+            component: input.data.id,
+            reason: "tooLarge",
+            code: "cells-too-large",
+        });
+        expect(said.property).toBeUndefined();
+        expect(said.message).toMatch(/^A change was refused/);
+        expect(said.position.start.line).toBe(1);
+        // No error box enters the tree, and no diagnostic is kept.
+        const boxes = Object.values(refused.response.payload).filter(
             (u: any) => u.newFlatDastElement?.type === "error",
-        ) as any[];
-        expect(boxes).toHaveLength(1);
-        const box = boxes[0].newFlatDastElement;
-        expect(box.error_type).toBe("warning");
-        expect(box.message).toMatch(/^A change was refused/);
-        // Right after the input, in the element that holds it.
-        const owner = Object.values(refused.payload).find(
-            (u: any) => u.newChildren,
-        ) as any;
-        const ids = owner.newChildren.map((c: any) => c.id);
-        expect(ids[ids.indexOf(input.data.id) + 1]).toBe(box.data.id);
-        // And among the worker's diagnostics, at the input.
-        const diagnostics = await worker.diagnostics();
-        const failure = diagnostics.find((d) => d.code === "cells-too-large");
-        expect(failure).toMatchObject({ type: "warning" });
-        expect(failure!.position!.start.line).toBe(1);
-
-        // The next good tick takes the error box away.
-        const accepted = await set(3);
-        const after = Object.values(accepted.payload).find(
-            (u: any) => u.newChildren,
-        ) as any;
-        expect(after.newChildren.map((c: any) => c.id)).not.toContain(
-            box.data.id,
         );
+        expect(boxes).toHaveLength(0);
         expect(
             (await worker.diagnostics()).some(
                 (d) => d.code === "cells-too-large",
             ),
         ).toBe(false);
+        // The renderer is sent it with the action's response, to tell it
+        // at the input for a moment.
+        expect(refused.response.refusedRequests).toEqual([
+            {
+                component: input.data.id,
+                code: "cells-too-large",
+                message: said.message,
+                reason: "tooLarge",
+            },
+        ]);
+
+        // The next good tick refuses nothing.
+        const accepted = set(3);
+        expect(accepted.result.refusedRequests).toEqual([]);
+        expect(accepted.response.refusedRequests).toBeUndefined();
     });
 
-    // The core places the error box (DIAGNOSTICS-1.2), and takes it away
-    // when a change is accepted.
-    it("places the error box, and takes it away", async () => {
-        const worker = await start(SOURCE);
-        await worker.initialize({ flags: FLAGS });
-        const root = await worker.returnDast();
-        const input = (root.elements as any[]).find(
-            (e) => e?.name === "numberInput",
-        );
-        const set = (value: number) =>
-            worker.dispatchAction({
-                component: "numberInput",
-                actionName: "updateValue",
-                componentIdx: input.data.id,
-                args: { value },
-            });
-        const refused = await set(3000);
-        const errorBox = (
-            Object.values(refused.payload).find(
-                (u: any) => u.newFlatDastElement?.type === "error",
-            ) as any
-        ).newFlatDastElement;
-        const accepted = await set(3);
-        const after = Object.values(accepted.payload).find(
-            (u: any) => u.newChildren,
-        ) as any;
-        expect(after.newChildren.map((c: any) => c.id)).not.toContain(
-            errorBox.data.id,
-        );
-    });
-
-    it("follows the input of the repeat's iteration whose change was refused", async () => {
+    it("names the input of the repeat's iteration whose change was refused", async () => {
         const worker = await start(
             `<repeatForSequence name="r" length="3"><numberInput name="k" value="1"><label>k</label></numberInput>` +
                 `<repeatForSequence length="$k" maxNumber="1e9"><repeatForSequence length="$k" maxNumber="1e9"><number>1</number></repeatForSequence></repeatForSequence>` +
@@ -1832,27 +1867,12 @@ describe("a failed rebuild, shown where the change was made", () => {
             (e) => e?.name === "numberInput",
         );
         expect(inputs).toHaveLength(3);
-        const refused = await worker.dispatchAction({
-            component: "numberInput",
-            actionName: "updateValue",
-            componentIdx: inputs[1].data.id,
-            args: { value: 3000 },
-        });
-        const errorBox = (
-            Object.values(refused.payload).find(
-                (u: any) => u.newFlatDastElement?.type === "error",
-            ) as any
-        ).newFlatDastElement;
-        const owner = Object.values(refused.payload).find(
-            (u: any) => u.newChildren,
-        ) as any;
-        const ids = owner.newChildren.map((c: any) => c.id);
-        // After the second iteration's input, not the first's, which the
-        // same source wrote.
-        expect(ids[ids.indexOf(inputs[1].data.id) + 1]).toBe(errorBox.data.id);
-        expect(ids[ids.indexOf(inputs[0].data.id) + 1]).not.toBe(
-            errorBox.data.id,
-        );
+        const refused = setter(worker, inputs[1].data.id)(3000);
+        // The second iteration's input, not the first's, which the same
+        // source wrote.
+        expect(
+            refused.result.refusedRequests.map((r: any) => r.component),
+        ).toEqual([inputs[1].data.id]);
     });
 });
 
@@ -2018,6 +2038,16 @@ describe("the core API's calls", () => {
         expect(Object.keys(reply.changes!.elements).sort()).toEqual(
             Object.keys(flat.elements).sort(),
         );
+        await end(worker);
+    });
+
+    it("keeps no clock running for a document with nothing to wake for", async () => {
+        // Its updates' `nextWakeAt` is null (step D): the clock sleeps, and
+        // sets no timer that would wake it at once, again and again.
+        const { worker, reply } = await loaded(`<p>Hi <text>there</text></p>`);
+        expect(reply.ok).toBe(true);
+        expect(worker._cells.loadResult!.nextWakeAt).toBeNull();
+        expect(worker._wakeTimer).toBeNull();
         await end(worker);
     });
 

@@ -61,6 +61,12 @@ expect: { showsOf: [{ name: p, shows: "2 1 9 11" }] }
 steps:
     - { do: typeMath, name: b, value: "6", expect: { showsOf: [{ name: p, shows: "2 1 9 25" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "2 1 9 25" }] } }
+expectedFailures:
+    cells:
+        ref: "#5334 (decided 2026-12-29)"
+        reason: "the case omits DIAGNOSTICS-2.9's info at a domain a reader can leave empty"
+        fails:
+            - 'unexpected info cells-setting-default at "domain='
 ```
 
 ```yaml case
@@ -137,14 +143,6 @@ expect:
     renders:
         f: { label: two pieces, extent: [-5, 5], passesThrough: [[-4, -3], [0.5, null], [4, 4], [6, null]] }
         g: { extent: [-2, 3], passesThrough: [[-1, -3], [2, 2], [4, null]] }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "an extend with its own domain has no pieces"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders g: extent"
-            - "after the load: renders g: passesThrough"
 ```
 
 ### piecewiseFunction.variables: its variable is the one written, else its first piece's
@@ -231,13 +229,6 @@ expect:
     showsOf:
         - { name: p, shows: "-0.25 0 1 4 0.25|0 0.25 6.5 9" }
         - { name: q, shows: "( 2, 4 )|( -3, -0.333 )|( 1, 7 )|( 2, 4 )" }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "a piece that is an extend has no value, and the extrema are lost"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -265,12 +256,6 @@ expect:
         - { name: q, shows: "\\begin{cases} x^{2} & \\text{if } -1 < x \\le 1\\\\ 1 - \\frac{x^{2}}{4} & \\text{if } -4 < x \\le -1 \\text{ or }1 < x \\le 4\\\\ \\cos(\\pi x) & \\text{otherwise} \\end{cases}" }
     renders:
         f: { extent: [-5, 8], passesThrough: [[2, 0], [9, null]] }
-expectedFailures:
-    cells:
-        ref: "#5209"
-        reason: "shown as a blank"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case

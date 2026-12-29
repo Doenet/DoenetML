@@ -244,12 +244,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<cascadeMessage>inp</cascadeMessage>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>a <cascadeMessage>inp</cascadeMessage></p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cascadeMessage>inp</cascadeMessage>"'
-            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<p>a <cascadeMessage>inp</cascadeMessage></p>"'
 ```
 
 ```yaml case
@@ -265,12 +259,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cascadeMessage>lonely</cascadeMessage>"'
-            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<section><cascadeMessage>lonely</cascadeMessage><p>x</p></section>"'
 ```
 
 ```yaml case
@@ -286,12 +274,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<cascadeMessage>deep</cascadeMessage>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cascadeMessage>deep</cascadeMessage>"'
-            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<div name=\"d\"><cascadeMessage>deep</cascadeMessage></div>"'
 ```
 
 ```yaml case
@@ -359,12 +341,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<cascadeMessage>g</cascadeMessage>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>a <group><cascadeMessage>g</cascadeMessage></group></p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cascadeMessage>g</cascadeMessage>"'
-            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<p>a <group><cascadeMessage>g</cascadeMessage></group></p>"'
 ```
 
 ```yaml case
@@ -381,10 +357,4 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<cascadeMessage>own</cascadeMessage>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p2\"><cascadeMessage>own</cascadeMessage>second</p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<cascadeMessage>own</cascadeMessage>"'
-            - 'after the load: unexpected warning cells-misplaced-cascade-message at "<p name=\"p2\"><cascadeMessage>own</cascadeMessage>second</p>"'
 ```

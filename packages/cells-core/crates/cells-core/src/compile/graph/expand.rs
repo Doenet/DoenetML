@@ -920,7 +920,22 @@ impl<'c> Stamp<'c> {
         if let Some(own) = style(self, row) {
             let own = self.slot(row, own);
             let missing = self.missing();
-            if !matches!(self.g.defs[own.index()], Def::Alias(n) if n == missing) {
+            // None of its own: the missing value, or a style it takes
+            // that is unset (a numeric operator's, #4176), as the build
+            // reads it.
+            let mut at = own;
+            while let Def::Alias(n) = self.g.defs[at.index()]
+                && n != missing
+                && n != at
+            {
+                at = n;
+            }
+            let none = match self.g.defs[at.index()] {
+                Def::Alias(n) => n == missing,
+                Def::Const(k) => at != own && k.get().is_some_and(f64::is_nan),
+                _ => false,
+            };
+            if !none {
                 return;
             }
         }
@@ -962,7 +977,10 @@ impl<'c> Stamp<'c> {
         });
         let of = |kind, n| Def::op(GraphOp::Spec(OpSpec::Sym(kind)), vec![n]);
         let anchor = ty.anchor_props().unwrap_or([usize::MAX; 2]);
-        let row_anchor = self.component_type(row).anchor_props();
+        // A math value's anchor is none it was given (#4176): the origin.
+        let row_anchor = Some(self.component_type(row))
+            .filter(|&r| r != crate::components::Role::MathValue.ty())
+            .and_then(|r| r.anchor_props());
         for pi in 0..ty.prop_defs().len() {
             let def = if pi == expr {
                 match self.value_type(held) {

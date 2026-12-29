@@ -272,7 +272,7 @@ expect:
 ### shortDescription.last: of several short descriptions, the last is used
 
 **Statement.** A component uses one short description; when more than one is written, the last is
-used (REFERENCES-1.7).
+used, and each one before it has an info (REFERENCES-1.7).
 
 ```yaml case
 name: an image, an answer and a text input are named by their last short description
@@ -282,10 +282,22 @@ doenetML: |
     <answer name="a"><shortDescription>first</shortDescription><shortDescription>second</shortDescription>x</answer>
     <textInput name="ti"><shortDescription>first</shortDescription><shortDescription>second</shortDescription></textInput>
 expect:
+    diagnostics: [{ level: info, marks: "<shortDescription>first</shortDescription>" }, { level: info, marks: "<shortDescription>first</shortDescription>" }, { level: info, marks: "<shortDescription>first</shortDescription>" }]
     renders:
         i: { shortDescription: second }
         a: { shortDescription: second }
         ti: { shortDescription: second }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
 ```
 
 ```yaml case
@@ -293,8 +305,20 @@ name: a graph is named by its last short description
 principle: REFERENCES-1.7
 doenetML: <graph name="g"><shortDescription>first</shortDescription><shortDescription>second</shortDescription></graph>
 expect:
+    diagnostics: [{ level: info, marks: "<shortDescription>first</shortDescription>" }]
     renders:
         g: { shortDescription: second }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>first</shortDescription>"'
 ```
 
 ### shortDescription.empty: an empty short description names nothing
@@ -313,20 +337,44 @@ doenetML: |
     <textInput name="ti"><shortDescription>full</shortDescription><shortDescription/></textInput>
     <textInput name="free"><shortDescription>full</shortDescription></textInput>
 expect:
+    diagnostics: [{ level: info, marks: "<shortDescription>full</shortDescription>" }, { level: info, marks: "<shortDescription>full</shortDescription>" }, { level: info, marks: "<shortDescription>full</shortDescription>" }]
     renders:
         i: { shortDescription: "" }
         j: { shortDescription: "" }
         a: { shortDescription: "" }
         ti: { shortDescription: "" }
         free: { shortDescription: full }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
 ```
 
 ```yaml case
 name: an empty short description written last leaves a graph named by nothing
 doenetML: <graph name="g"><shortDescription>full</shortDescription><shortDescription/></graph>
 expect:
+    diagnostics: [{ level: info, marks: "<shortDescription>full</shortDescription>" }]
     renders:
         g: { shortDescription: "" }
+expectedFailures:
+    js:
+        ref: "#5443"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
+    cells:
+        ref: "#5444"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<shortDescription>full</shortDescription>"'
 ```
 
 ## Copies
@@ -555,12 +603,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<shortDescription>stray</shortDescription>"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>And <shortDescription>stray</shortDescription> here.</p>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<shortDescription>stray</shortDescription>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p>And <shortDescription>stray</shortDescription> here.</p>"'
 ```
 
 ```yaml case
@@ -656,6 +698,18 @@ expect:
     diagnostics:
         - { level: warning, marks: 'description="A tree"', code: doenet-w0120 }
     accessibility: []
+```
+
+```yaml case
+name: the description attribute of a math input and of a graph is their short description, with a deprecation warning that names the tag
+principle: DIAGNOSTICS-2.3
+doenetML: |
+    <mathInput name="mi" description="Enter a number"/><graph name="g" description="A graph"/>
+expect:
+    renders: { mi: { shortDescription: Enter a number }, g: { shortDescription: A graph } }
+    diagnostics:
+        - { level: warning, marks: 'description="Enter a number"', quotes: ['description', '<mathInput>', '<shortDescription>'] }
+        - { level: warning, marks: 'description="A graph"', quotes: ['description', '<graph>', '<shortDescription>'] }
 ```
 
 ### shortDescription.decorative: a graph, an image or a chart can be decorative

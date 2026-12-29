@@ -6,6 +6,7 @@
 //! that child.
 
 use super::*;
+use crate::components::MadeRowProp;
 
 /// Expand, rows: the entries of a list as components.
 impl<'c> Builder<'c> {
@@ -206,6 +207,7 @@ impl<'c> Builder<'c> {
             let Some(flags) = ops
                 .iter()
                 .map(|&of| {
+                    let of = self.flag_holder(of, name);
                     let ty = self.components.component_type[of.index()];
                     // One whose slots are not made yet (an iteration's) has
                     // none to read.
@@ -238,6 +240,48 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(chosen));
             }
         }
+    }
+
+    /// Whose flag `name` operand `of` has: its own, or, for a row a list
+    /// made for a reference (`$l[1]` in `<list>$l[1] $l[2]</list>`), that
+    /// of what the reference names, as a reference to that row's flag
+    /// plans it (`written_entry_ref`, #3844). The template graph finds the
+    /// same (`Stamp::flag_holder`).
+    fn flag_holder(&self, of: CompIdx, name: &str) -> CompIdx {
+        let mut of = of;
+        for _ in 0..8 {
+            if self.components.dast_node[of.index()] != NodeId::NONE
+                || self.components.component_type[of.index()]
+                    .prop_index(name)
+                    .is_none()
+            {
+                return of;
+            }
+            let next = if let Some(&(list, j)) = self.components.row_of_entry.get(&of) {
+                let s = self.components.child_start[list.index()] as usize;
+                let c = self.components.child_count[list.index()] as usize;
+                match self.components.child_list[s..s + c]
+                    .get(j as usize)
+                    .and_then(|e| e.as_comp())
+                {
+                    Some(row) => row,
+                    None => return of,
+                }
+            } else if let Some(&from) = self.components.settings_from.get(&of) {
+                from
+            } else {
+                return of;
+            };
+            if next == of
+                || (self.components.component_type[next.index()])
+                    .prop_index(name)
+                    .is_none()
+            {
+                return of;
+            }
+            of = next;
+        }
+        of
     }
 
     /// Piece `k` (0-based) of capped list `comp` is what reference `p`
@@ -438,7 +482,8 @@ impl<'c> Builder<'c> {
         let Some(row) = shape.entry_row() else {
             return;
         };
-        let as_math = self.components.component_type[comp.index()].row_as_math(row);
+        let list_ty = self.components.component_type[comp.index()];
+        let as_math = list_ty.row_as_math(row);
         let row = if as_math { Role::MathValue.ty() } else { row };
         let n = self.slots().n_public(comp);
         let scope = self.components.scope[comp.index()];
@@ -520,6 +565,11 @@ impl<'c> Builder<'c> {
                         BuiltSource::Const(0.0)
                     } else if let Some(v) = row.point_row_default(pi) {
                         BuiltSource::Const(v)
+                    } else if let Some(of) = row.made_row_prop(list_ty, pi) {
+                        match of {
+                            MadeRowProp::Of(lp) => BuiltSource::Alias(self.slot(comp, lp)),
+                            MadeRowProp::Const(v) => BuiltSource::Const(v),
+                        }
                     } else {
                         BuiltSource::Alias(self.missing_slot())
                     };

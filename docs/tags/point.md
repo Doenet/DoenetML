@@ -343,7 +343,10 @@ attributes override entirely, as in `<point x="3" y="4">(5,6)</point>`,
 `<point coords="(3,4)">(5,6)</point>` or `<point xs="3 4">(5,6)</point>`, isn't used, and gives a
 warning at the point (VALUES-2.6). A single value gives only the first coordinate, so `x` alone
 overrides it entirely: `<point x="3">5</point>` and `<point x="3"><math>5</math></point>` are the
-point of one dimension 3, with the warning.
+point of one dimension 3, with the warning. A `coords` or an `xs` that `x`, `y` and `z` override
+entirely isn't used either: `<point coords="(1,2)" x="3" y="4"/>` is (3, 4), with a warning at
+`coords`, the attribute ignored (DIAGNOSTICS-2.8), or an info there, at load, when a value that can
+change decides it (DIAGNOSTICS-2.2).
 
 ```yaml case
 name: x overrides the content's first coordinate
@@ -377,6 +380,45 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: coords or xs that x and y override entirely isn't used, with a warning at it, and one they override in part is
+doenetML: <point coords="(1,2)" x="3" y="4"/> <point xs="1 2" x="3" y="4"/> <point coords="(1,2,5)" x="3" y="4"/> <point coords="(1,2)" x="3"/>
+expect:
+    shows: "(3,4) (3,4) (3,4,5) (3,2)"
+    diagnostics:
+        - { level: warning, marks: 'coords="(1,2)"' }
+        - { level: warning, marks: 'xs="1 2"' }
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "coords=\"(1,2)\""'
+            - 'after the load: no warning at "xs=\"1 2\""'
+    cells:
+        ref: "#4071"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "coords=\"(1,2)\""'
+            - 'after the load: no warning at "xs=\"1 2\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: coords a reader can change, which x and y override entirely now, has an info at load, which stays when a coordinate of it is used
+doenetML: <mathInput name="mi" prefill="(1,2)"/><p name="p"><point coords="$mi" x="3" y="4"/></p>
+expect: { showsOf: [{ name: p, shows: "(3,4)" }], diagnostics: [{ level: info, marks: 'coords="$mi"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "(1,2,7)", expect: { showsOf: [{ name: p, shows: "(3,4,7)" }] } }
+expectedFailures:
+    js:
+        ref: "#4071"
+        reason: "no info"
+        fails:
+            - 'no info at "coords=\"$mi\""'
 ```
 
 ```yaml case
@@ -674,8 +716,10 @@ constraint. One with no object it can use, as written (`<constrainTo/>`, or one 
 can never act: it is an error at the constraint, and the point is drawn without it (DIAGNOSTICS-2.1,
 DIAGNOSTICS-2.5), as decided on #3250. One that a value leaves with no object for now (a `<repeat>`
 with no items yet) doesn't constrain until it has one, with an info at the constraint, at load
-(DIAGNOSTICS-2.9). A constraint in a list of points constrains each of them; anywhere else outside a
-point it does nothing, with a warning at the constraint (DIAGNOSTICS-2.1).
+(DIAGNOSTICS-2.9). A constraint in a list of points constrains each of them, applying to the
+coordinates of the list's points as one in a point does to its own: a `<point>` written in the list
+keeps those it was written with, or where a drag last left it. Anywhere else outside a point a
+constraint does nothing, with a warning at the constraint (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: constrained to a grid
@@ -1171,14 +1215,6 @@ expectedFailures:
             - 'no info at "dy=\"$dy\""'
             - 'no info at "xOffset=\"$xo\""'
             - 'no info at "yOffset=\"$yo\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "dx=\"$dx\""'
-            - 'no info at "dy=\"$dy\""'
-            - 'no info at "xOffset=\"$xo\""'
-            - 'no info at "yOffset=\"$yo\""'
 ```
 
 ```yaml case
@@ -1552,11 +1588,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "dx=\"$d\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "dx=\"$d\""'
 ```
 
 ```yaml case
@@ -1645,7 +1676,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -1673,14 +1703,6 @@ expect:
         - { level: warning, marks: <constrainTo>$P</constrainTo> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<constrainToGrid/>"'
-            - 'after the load: no warning at "<constrainTo>$P</constrainTo>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<graph><constrainToGrid/><point name=\"P\">(1.2,2.9)</point></graph>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a<constrainTo>$P</constrainTo></p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -1947,6 +1969,104 @@ steps:
       expect:
           renders:
               D: { coords: [3.4430487335085456, 2.744650346010859] }
+```
+
+```yaml case
+name: a constraint in a list of points holds each as it is dragged, a point written in it too
+doenetML: |
+    <graph><list name="pl" type="point"><constrainToGrid dx="2"/>(1.2,3.7) <point name="A">(4.6,2.1)</point></list></graph>
+    <graph><point name="E1" extend="$pl[1]"/><point name="E2" extend="$pl[2]"/></graph>
+    <p name="p">$pl | $pl.numItems</p>
+expect: { showsOf: [{ name: p, shows: "(2, 4), (4, 2) | 2" }] }
+steps:
+    - { do: drag, name: E1, to: [-3.2, 1.4], expect: { showsOf: [{ name: p, shows: "(-4, 1), (4, 2) | 2" }] } }
+    - { do: drag, name: E2, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(-4, 1), (6, -1) | 2" }] } }
+```
+
+```yaml case
+name: constraintUsed of an entry of a list says whether the list's constraint, or its point's own, applied to it
+doenetML: |
+    <list name="pl" type="point">(1,2) <point>(1.2,3.7)<constrainToGrid/></point></list><list name="pc" type="point">(1.2,2.7) <point>(8.1,4)</point><constrainToGrid/></list>
+    <p name="p">$pl[1].constraintUsed $pl[2].constraintUsed | $pc[1].constraintUsed $pc[2].constraintUsed</p>
+expect: { showsOf: [{ name: p, shows: "false true | true true" }] }
+expectedFailures:
+    cells:
+        ref: "#5309"
+        reason: "a blank for an entry written as text, and false where the list's constraint applied"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: a constraint in a list of points reads the graph the list is in, as in a point
+doenetML: |
+    <graph xMin="-10" xMax="10" yMin="-10" yMax="10"><list name="pl" type="point"><constrainToGraph/>(20,3) (1,2)</list><point name="P">(20,3)<constrainToGraph/></point></graph>
+    <graph xMin="0" xMax="100" yMin="0" yMax="1">
+      <list name="pl2" type="point"><attractTo threshold="0.05" relativeToGraphScales><point>(50,0.5)</point></attractTo>(53,0.5) (50,0.6)</list>
+      <point name="Q1">(53,0.5)<attractTo threshold="0.05" relativeToGraphScales><point>(50,0.5)</point></attractTo></point>
+    </graph>
+    <p name="p"><boolean>$pl[1] = $P</boolean> <boolean>$pl[1].x < 20</boolean> $pl[2] | $pl2 $Q1</p>
+expect: { showsOf: [{ name: p, shows: "true true (1, 2) | (50, 0.5), (50, 0.6) (50, 0.5)" }] }
+expectedFailures:
+    cells:
+        ref: "#5314"
+        reason: "an attractTo holding a point, in a list, is an internal error"
+        fails:
+            - "after the load: p shows"
+            - 'unexpected error cells-internal at "<list name=\"pl2\" type=\"point\"><attractTo threshold=\"0.05\" relativeToGraphScales><point>(50,0.5)</point></attractTo>(53,0.5) (50,0.6)</list>"'
+```
+
+```yaml case
+name: a point constrained to a list of points is at the nearest of them, and follows it; vectors of one dimension hold none
+doenetML: |
+    <graph><list name="pl" type="point">(1,2) <point name="A">(3,4)</point> (5,6)</list><polygon name="pg" vertices="$pl"/><point name="Q">(3.2,4.1)<constrainTo>$pl</constrainTo></point></graph>
+    <list name="vl" type="vector">(1) (2)</list><graph><point name="P">(3,4)<constrainTo>$vl</constrainTo></point></graph>
+    <p name="p">$Q | $pl | $pg.vertices | $P</p>
+expect: { showsOf: [{ name: p, shows: "(3, 4) | (1, 2), (3, 4), (5, 6) | (1, 2), (3, 4), (5, 6) | (3, 4)" }] }
+steps:
+    - { do: drag, name: pg, part: 2, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(5, 6) | (1, 2), (7, 8), (5, 6) | (1, 2), (7, 8), (5, 6) | (3, 4)" }] } }
+    - { do: drag, name: Q, to: [6.8, 8.3], expect: { showsOf: [{ name: p, shows: "(7, 8) | (1, 2), (7, 8), (5, 6) | (1, 2), (7, 8), (5, 6) | (3, 4)" }] } }
+```
+
+```yaml case
+name: an entry of a list with a constraint, by its index and extended, is where the constraint puts it, and a drag of the extend is constrained
+doenetML: |
+    <graph><list name="pl" type="point"><constrainToGrid/><point>(4.6,2.1)</point></list></graph><graph><point name="E" extend="$pl[1]"/></graph><p name="p">$pl | $pl[1] $pl[1].x | $E</p>
+expect: { showsOf: [{ name: p, shows: "(5, 2) | (5, 2) 5 | (5, 2)" }] }
+steps:
+    - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1) 7 | (7, -1)" }] } }
+expectedFailures:
+    cells:
+        ref: "#5332"
+        reason: "neither the entry by its index nor the extend is constrained"
+        fails:
+            - "after the load: p shows"
+            - "after step 1 (drag): p shows"
+```
+
+```yaml case
+name: a point written in a list with a constraint keeps the coordinates it was written with, which the constraint applies to again, until a drag of a point extending its entry writes where the entry was put
+doenetML: |
+    <mathInput name="d" prefill="1"/><graph name="g"><list name="pl" type="point"><constrainToGrid dx="$d" dy="1"/><point name="A">(4.6,2.1)</point></list></graph><graph><point name="E" extend="$pl[1]"/></graph>
+    <p name="p">$pl | $A</p>
+expect: { showsOf: [{ name: p, shows: "(5, 2) | (4.6, 2.1)" }], diagnostics: &d [{ level: info, marks: 'dx="$d"' }] }
+steps:
+    - { do: typeMath, name: d, value: "3", expect: { showsOf: [{ name: p, shows: "(6, 2) | (4.6, 2.1)" }], diagnostics: *d } }
+    - { do: typeMath, name: d, value: "1", expect: { showsOf: [{ name: p, shows: "(5, 2) | (4.6, 2.1)" }], diagnostics: *d } }
+    - { do: drag, name: E, to: [6.9, -0.6], expect: { showsOf: [{ name: p, shows: "(7, -1) | (7, -1)" }], diagnostics: *d } }
+    - { do: typeMath, name: d, value: "3", expect: { showsOf: [{ name: p, shows: "(6, -1) | (7, -1)" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "dx=\"$d\""'
+    cells:
+        ref: "#5332, #5180"
+        reason: "a drag through an extend writes the drop point, not where the constraint puts it; no info at load where a reader could cause it"
+        fails:
+            - 'after step 3 (drag): p shows'
+            - 'after step 4 (typeMath): p shows'
 ```
 
 ### point.attraction: an attraction moves a point only when it is near
@@ -2277,16 +2397,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "dx=\"$dx\""'
-            - 'no info at "dy=\"$dy\""'
-            - 'no info at "xOffset=\"$xo\""'
-            - 'no info at "yOffset=\"$yo\""'
-            - 'no info at "xThreshold=\"$xt\""'
-            - 'no info at "yThreshold=\"$yt\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "dx=\"$dx\""'
             - 'no info at "dy=\"$dy\""'

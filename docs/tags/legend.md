@@ -19,10 +19,11 @@ it is `boxed`, and its `entries`, one per label drawn, in order, each with its `
 **Statement.** A legend's `<label>`s are drawn in the order written, each beside a swatch in the
 style of an object in its graph. The objects are taken in the order they are written (wherever the
 legend is written in the graph), each standing for its style, and each label takes the next style
-that no earlier label has taken: objects of one style share one entry. Points are paired apart
-from the other objects: a point's style is a style of its own, drawn as a marker swatch in its
-marker's shape and color, and another object's as a line swatch in its line's color, width, dash
-and opacity. A label may hold math, drawn typeset, and references, which it follows.
+that no earlier label has taken: objects of one style share one entry. Points are paired apart from
+the other objects: a point's style is a style of its own, drawn as a marker swatch in its marker's
+shape and color (the entries of a list of points are points, taken one by one), and another object's
+as a line swatch in its line's color, width, dash and opacity. A label may hold math, drawn typeset,
+and references, which it follows.
 
 ```yaml case
 name: a line and a point, each its own entry
@@ -181,6 +182,15 @@ expect:
                   style: { lineColor: "#1f5dff", lineColorDarkMode: "#ffcc00", fillColor: "#c0d0ff", fillColorDarkMode: "#553300" }
 ```
 
+```yaml case
+name: a legend's labels go to the entries of a list of points one by one, as to points
+doenetML: |
+    <graph><list name="pl" type="point" styleNumber="2">(1,2) <point styleNumber="3">(3,4)</point></list><point>(5,6)</point>
+      <legend name="lg"><label>A</label><label>B</label><label>C</label></legend></graph>
+expect:
+    renders: { lg: { entries: [{ swatch: marker, label: A, style: { markerStyle: square } }, { swatch: marker, label: B, style: { markerStyle: triangle } }, { swatch: marker, label: C, style: { markerStyle: circle } }] } }
+```
+
 ### legend.hidden-objects: a hidden object keeps its label, and its entry isn't drawn
 
 **Statement.** Hiding an object changes only whether it is drawn (INHERITANCE-1.12), so the labels
@@ -297,7 +307,6 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<label>b</label>"'
-            - 'no info at "length=\"$n\""'
             - 'no info at "<label>a</label>"'
 ```
 
@@ -374,7 +383,6 @@ expectedFailures:
         ref: "#3798, #4081"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "length=\"$n\""'
             - 'no info at "<label>hi</label>"'
             - 'no info at "<label><m>\\int_a^b f(x) \\,dx</m> is it!</label>"'
             - 'no info at "<label>only this</label>"'
@@ -491,12 +499,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "forObject=\"$P\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the label"
-        fails:
-            - 'after the load: no error at "forObject=\"$P\""'
-            - 'after the load: unexpected warning cells-legend-label-unpaired at "<label forObject=\"$P\">elsewhere</label>"'
 ```
 
 ## Placement
@@ -563,11 +565,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "position=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case
@@ -602,11 +599,6 @@ expectedFailures:
         fails:
             - 'no info at "position=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<legend name=\"lg\" position=\"$ti\"><label>a</label></legend>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "position=\"$ti\""'
 ```
 
 ```yaml case
@@ -662,11 +654,6 @@ expect:
         - { level: warning, marks: '<point>(1,2)</point>' }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<point>(1,2)</point>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:

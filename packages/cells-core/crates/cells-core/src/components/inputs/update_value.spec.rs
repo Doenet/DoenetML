@@ -51,11 +51,13 @@ spec! {
         expect { "a.value" = 1 }
     }
 
-    case "past a maxNumber written, a fixed count can never act, and a live one is left to the click" {
+    // A live count is an info at load: a click past the maxNumber changes
+    // nothing (#5179).
+    case "past a maxNumber written, a fixed count can never act, and a live one is an info at load" {
         doenet r#"<list name="m" type="number" maxNumber="2">5 6</list>
                   <updateValue name="three" target="$m" newValue="7 8 9"/>
                   <updateValue name="more" target="$m" newValue="$m 9"/><updateValue name="one" target="$m" newValue="7"/>"#;
-        diagnostics["cells-action-never-acts"]
+        diagnostics["cells-action-never-acts", "doenet-w0223"]
         act("one", "updateValue")
         expect { "m.numItems" = 1 }
         act("more", "updateValue")
@@ -469,6 +471,8 @@ spec! {
                   <graph decorative="true"><point name="P">(1,2)</point></graph>
                   <updateValue name="u" target="$n" newValue="$t"/><updateValue name="v" target="$m" newValue="$t"/>
                   <updateValue name="w" target="$P.x" newValue="$t"/><p>$m</p>"#;
+        // A text may be no number: an info at the number's (#5179).
+        diagnostics["doenet-w0223"]
         act("u", "updateValue")
         expect { "n.value" = 1.0 }
         act_text("t", "updateImmediateValue", "4")

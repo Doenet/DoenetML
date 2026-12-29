@@ -142,6 +142,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         a.aspectRatio = None;
     }
     prefigure_warnings(ctx);
+    // A size, a width or a ratio read from what a reader enters can be
+    // none it reads: an info at it, at load, the graph drawn as if it
+    // weren't written meanwhile (graph.size, DIAGNOSTICS-2.9, #5180).
+    use crate::diagnostics::Meanwhile;
+    ctx.info_if_reader_decides(
+        "size",
+        Meanwhile::Default("medium"),
+        "`size` is read from what a reader enters: while that is no size, the graph is drawn medium",
+    );
+    ctx.info_if_reader_decides(
+        "width",
+        Meanwhile::Unwritten,
+        "`width` is read from what a reader enters: while that is no width, the graph is drawn as if it weren't written",
+    );
+    if let Some(ratio) = a.aspectRatio.as_ref()
+        && ctx
+            .input_may_leave_invalid(ratio, |r| r.is_finite() && r > 0.0)
+            .is_some()
+    {
+        ctx.info_at_attribute(
+            Some("aspectRatio"),
+            "cells-setting-default",
+            "`aspectRatio` is read from what a reader enters: while that is no positive number, the graph is drawn as if it weren't written",
+            &crate::diagnostics::meanwhile_args("aspectRatio", Meanwhile::Unwritten),
+        );
+    }
     let mut wiring = ElemWiring::of(ComponentType::Graph);
     let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, true)?;
     // A setting given, else shown: a value of its own where the document
@@ -195,6 +221,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         x_tick_scale: tick_scale(ctx, &mut wiring, a.xTickScaleFactor.as_deref())?,
         y_tick_scale: tick_scale(ctx, &mut wiring, a.yTickScaleFactor.as_deref())?,
     };
+    // Bounds a reader sets can come to be reversed or equal: an info at
+    // the graph, at load (graph.crossed-bounds, DIAGNOSTICS-2.9, #5180).
+    let reads = |ctx: &mut PlanCtx<'_, '_>, b: &Option<Source>| {
+        b.as_ref().is_some_and(|s| ctx.input_read_by(s).is_some())
+    };
+    let x_read = reads(ctx, &a.xmin) || reads(ctx, &a.xmax);
+    let y_read = reads(ctx, &a.ymin) || reads(ctx, &a.ymax);
+    if x_read || y_read {
+        let axes = match (x_read, y_read) {
+            (true, true) => "both",
+            (true, false) => "x",
+            _ => "y",
+        };
+        ctx.info_at_attribute(
+            None,
+            "cells-graph-bounds-may-cross",
+            "A reader can set this `<graph>`'s bounds: while a minimum is greater than its maximum, that axis is drawn reversed, and while they are equal, the graph can't be drawn.",
+            &[("axes", axes.to_string())],
+        );
+    }
     let given = [
         a.xmin.is_some(),
         a.xmax.is_some(),

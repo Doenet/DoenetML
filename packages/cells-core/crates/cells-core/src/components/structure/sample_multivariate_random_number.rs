@@ -238,6 +238,24 @@ fn unusable(
         literal(num_draws),
         categories.iter().map(literal).collect::<Option<Vec<f64>>>(),
     ) else {
+        // One read from what a reader enters may describe no population:
+        // the same words, an info at the tag, at the load and kept
+        // (DIAGNOSTICS-2.9, #5180).
+        if std::iter::once(num_draws)
+            .chain(categories)
+            .any(|s| ctx.input_read_by(s).is_some())
+        {
+            let cats = in_cats.clone().unwrap_or_else(|| "not set".into());
+            let draws = shown_draws.clone().unwrap_or_else(|| "not set".into());
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0135",
+                &format!(
+                    "Invalid numInCategories ({cats}) or numDraws ({draws}) for a multivariate hypergeometric random variable. numInCategories must list at least one category, each a non-negative whole number, and numDraws must be a non-negative whole number no larger than their total."
+                ),
+                &[("numInCategories", cats), ("numDraws", draws)],
+            );
+        }
         return None;
     };
     if sizes.is_empty() {

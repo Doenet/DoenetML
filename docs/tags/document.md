@@ -71,11 +71,4 @@ expect:
     shows: T b
     diagnostics:
         - { level: warning, marks: <shortDescription>Short</shortDescription> }
-expectedFailures:
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Short</shortDescription>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<document><title>T</title><shortDescription>Short</shortDescription><p>b</p></document>"'
 ```

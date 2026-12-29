@@ -1019,6 +1019,91 @@ expect:
     shows: "«a» «b» «c» «d» true"
 ```
 
+```yaml case
+name: a spread from an input is an info at load, and a resample draws a blank while it is negative and a number while it isn't
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="sd" prefill="-1"/><p name="p"><sampleRandomNumbers name="s" type="gaussian" standardDeviation="$sd"/></p>
+    <callAction name="r" target="$s" actionName="resample"/><p name="q"><isNumber>$s</isNumber></p>
+expect:
+    showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "false" }]
+    diagnostics:
+        - { level: info, marks: '<sampleRandomNumbers name="s" type="gaussian" standardDeviation="$sd"/>' }
+steps:
+    - { do: click, name: r, expect: { showsOf: [{ name: p, shows: "＿" }] } }
+    - { do: typeMath, name: sd, value: "1", expect: { showsOf: [{ name: q, shows: "true" }] } }
+    - { do: click, name: r, expect: { showsOf: [{ name: q, shows: "true" }] } }
+    - { do: typeMath, name: sd, value: "-2", expect: { showsOf: [{ name: p, shows: "＿" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "false" }] } }
+expectedFailures:
+    js:
+        ref: "#3074, #3949"
+        reason: "a blank draw shows NaN, and the info goes once the spread can be drawn from"
+        fails:
+            - 'after the load: p shows'
+            - 'after step 1 (click): p shows'
+            - 'after step 4 (typeMath): p shows'
+            - 'after step 5 (reload): p shows'
+            - 'after step 2 (typeMath): no info at "<sampleRandomNumbers name=\"s\" type=\"gaussian\" standardDeviation=\"$sd\"/>"'
+            - 'after step 3 (click): no info at "<sampleRandomNumbers name=\"s\" type=\"gaussian\" standardDeviation=\"$sd\"/>"'
+    cells:
+        ref: "#5180"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<sampleRandomNumbers name=\"s\" type=\"gaussian\" standardDeviation=\"$sd\"/>"'
+```
+
+```yaml case
+name: a poisson's mean and a binomial's probability from inputs are an info at load, and draw a blank while they can't be drawn from
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <mathInput name="m" prefill="3"/><mathInput name="k" prefill="0.5"/>
+    <p name="p"><sampleRandomNumbers type="poisson" mean="$m"/></p><p name="q"><sampleRandomNumbers type="binomial" numTrials="3" probability="$k"/></p>
+expect:
+    diagnostics:
+        - { level: info, marks: '<sampleRandomNumbers type="poisson" mean="$m"/>' }
+        - { level: info, marks: '<sampleRandomNumbers type="binomial" numTrials="3" probability="$k"/>' }
+steps:
+    - { do: typeMath, name: m, value: "-2", expect: { showsOf: [{ name: p, shows: "＿" }] } }
+    - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: q, shows: "＿" }] } }
+expectedFailures:
+    js:
+        ref: "#3074, #3949"
+        reason: "a blank draw shows NaN, and the info is there only while the value can't be drawn from"
+        fails:
+            - 'after the load: no info at "<sampleRandomNumbers type=\"poisson\" mean=\"$m\"/>"'
+            - 'after the load: no info at "<sampleRandomNumbers type=\"binomial\" numTrials=\"3\" probability=\"$k\"/>"'
+            - 'after step 1 (typeMath): no info at "<sampleRandomNumbers type=\"binomial\" numTrials=\"3\" probability=\"$k\"/>"'
+            - 'after step 1 (typeMath): p shows'
+            - 'after step 2 (typeMath): q shows'
+```
+
+```yaml case
+name: a type that names no distribution is an error at it, and the draw is a uniform's, as with no type
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <p name="p"><sampleRandomNumbers type="banana" from="3" to="3"/></p>
+expect:
+    showsOf: [{ name: p, shows: "3 ⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: 'type="banana"' }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info at the tag, with no error box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "type=\"banana\""'
+            - 'after the load: unexpected info doenet-i0048 at "<sampleRandomNumbers type=\"banana\" from=\"3\" to=\"3\"/>"'
+    cells:
+        ref: "#5293"
+        reason: "the sampler is refused, an error box in its place"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "type=\"banana\""'
+            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers type=\"banana\" from=\"3\" to=\"3\"/>"'
+```
+
 ### sampleRandomNumbers.draw-limit: a count distribution that would take more than ten million draws for one value is unusable
 
 **Statement.** A hypergeometric, binomial or poisson value is drawn one item, trial or event at a

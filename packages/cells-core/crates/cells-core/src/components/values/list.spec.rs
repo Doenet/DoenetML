@@ -86,6 +86,7 @@ spec! {
         doenet r#"<mathInput name="n" prefill="2"/>
                   <list type="boolean" name="b"><repeatForSequence length="$n" valueName="v"><boolean>$v > 1</boolean></repeatForSequence></list>
                   <list type="number" name="k"><repeatForSequence length="$n" valueName="v"><number>2$v</number></repeatForSequence></list>"#;
+        diagnostics["cells-parameter-may-empty", "cells-parameter-may-empty"]
         expect { "b.text" = "false, true", "k.text" = "2, 4" }
     }
 
@@ -93,7 +94,7 @@ spec! {
         doenet r#"<mathInput name="n" prefill="2"/>
                   <list type="number" name="k"><repeatForSequence length="$n" valueName="v"><number>2$v</number></repeatForSequence></list>
                   <text name="t">$k.text</text><number name="c">$k.numComponents</number>"#;
-        diagnostics["doenet-e0106", "doenet-e0106"]
+        diagnostics["cells-parameter-may-empty", "doenet-e0106", "doenet-e0106"]
     }
 
     // LISTS-2.3: a name after a list names its own property, and its

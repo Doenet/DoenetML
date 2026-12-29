@@ -1870,8 +1870,6 @@ expectedFailures:
 - **A copy's copied formula.** `spreadsheet.extend` has every formula in a copy see its cells; no
   case reads a formula copied from the source over the copy's own rows.
 - **An index into a range** (`$s.rangeB2C3[1][2]`): no statement yet.
-- **`addChildren` and `deleteChildren`**, the actions that add cells and rows to a spreadsheet, and
-  to its extend: no statement yet (#2701).
 - **A spreadsheet as content** (#2701): a list of spreadsheets is `type="content"`, and a
   `<shuffle>` mixes spreadsheets with `<p>`s: no case yet.
 - **A `<dataFrame>`** in a spreadsheet supplies its cells: it isn't a tag of the schema, and has no

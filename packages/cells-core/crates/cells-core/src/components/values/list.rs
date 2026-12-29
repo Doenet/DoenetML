@@ -505,10 +505,9 @@ fn is_read_as_entry(ty: ComponentType) -> bool {
 ///   blank with a warning (#3263).
 ///
 /// One with nothing to show (a `<circle>`, a `<p>`) is refused by each.
-/// `in_place` where it is written in the list, not named by a reference.
 /// `None` where it is read, or where its type is decided by what is in it
 /// (a `<sort>`), which the list reads as it plans.
-pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Option<Error> {
+pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     use crate::components::types::{StandsIn, TypeKind};
     let w = written.trim();
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
@@ -525,10 +524,6 @@ pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Opt
     let object = typing.kind == TypeKind::Object;
     let default = item.def().default_prop;
     let function = crate::components::types::is_a(item, ComponentType::Function);
-    // Notation shown as its math (an `<m>`) or content shown as its text
-    // (a `<label>`), written in place, this core's list still reads as no
-    // entry of a text or a boolean (#4970): refused, not a blank.
-    let unread_in_place = in_place && !object && shows.is_some();
     let read = match *t {
         "math" => {
             shows == Some(ComponentType::Math)
@@ -536,7 +531,6 @@ pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Opt
                 || object && shows == Some(ComponentType::Text)
         }
         "number" => false,
-        "text" if unread_in_place && shows != Some(ComponentType::Text) => false,
         "text" => {
             shows == Some(ComponentType::Text)
                 || !object && shows.is_some()
@@ -544,7 +538,6 @@ pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Opt
                     item.prop_type(p) == Some(crate::components::PropType::Is(ComponentType::Text))
                 })
         }
-        "boolean" if unread_in_place && shows == Some(ComponentType::Text) => false,
         "boolean" => shows.is_some() || function,
         _ => crate::components::values::boolean::valueless(item.tag()) && shows.is_some(),
     };
@@ -560,12 +553,43 @@ pub(crate) fn refuses(written: &str, item: ComponentType, in_place: bool) -> Opt
     })
 }
 
+/// Whether a component of type `ty` among a list of points or vectors is a
+/// point of one coordinate (LISTS-1.2, #4971): one value, a math or a
+/// number; as a piece of the list itself (`piece`), a text, a boolean (a
+/// blank, warned at), or an input of one or an `<angle>`, which is its
+/// value (REFERENCES-2.2), too. A math of several numbers (an interval, a
+/// matrix, a subset of the reals) is not one.
+pub(crate) fn one_coordinate(ty: ComponentType, piece: bool) -> bool {
+    use crate::compile::api::ValueKind;
+    let ty = match ty.typing().and_then(|t| t.stands_in) {
+        Some(crate::components::types::StandsIn::IsItsValue { ty, .. }) if piece => ty,
+        _ => ty,
+    };
+    if matches!(
+        ty,
+        ComponentType::Interval | ComponentType::Matrix | ComponentType::SubsetOfReals
+    ) {
+        return false;
+    }
+    match crate::components::PropType::Is(ty).value_kind() {
+        Some(ValueKind::Math | ValueKind::Number) => true,
+        Some(ValueKind::Text | ValueKind::Boolean) => piece,
+        _ => false,
+    }
+}
+
 /// The tag of the object list `own` holds where it reads an object or
 /// notation with no value (a `<line>`, an `<atom>`, an `<m>`) as a blank
 /// with a warning, as that tag does (#3263): `point`, `vector` or
 /// `interval`.
 pub(crate) fn blanks_valueless(own: ComponentType) -> Option<&'static str> {
-    let crate::components::TypeDecl::ListOf(entry) = own.type_decl() else {
+    use crate::components::TypeDecl;
+    // A list over a value is the list it presents (#4971).
+    let decl = match own.type_decl() {
+        TypeDecl::Presents(shown) => shown.type_decl(),
+        decl => decl,
+    };
+    let TypeDecl::ListOf(entry) = decl else {
         return None;
     };
     let tag = entry.tag();

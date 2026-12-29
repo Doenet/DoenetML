@@ -66,6 +66,7 @@ pub mod guide {}
 pub(crate) mod analysis;
 pub(crate) mod api;
 pub(crate) mod compare;
+pub(crate) mod diagnostics;
 pub(crate) mod graph;
 pub(crate) mod ir;
 mod read;
@@ -79,6 +80,38 @@ pub use stages::lint;
 pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::{constant_condition, constant_math};
 pub(crate) use stages::seal::keys;
+
+/// The reference element `n` is made from (`extend="$x"`, `copy="$x"`)
+/// where it is the attribute's one reference, else `n`: where a cycle
+/// through the element is marked (DIAGNOSTICS-2.5, #5233).
+fn extend_reference(dast: &crate::dast::Dast, n: NodeId) -> NodeId {
+    use crate::dast::NodeKind;
+    if dast.kind(n) != NodeKind::Element {
+        return n;
+    }
+    let one = |a| {
+        let mut refs = dast
+            .attr_children(a)
+            .iter()
+            .copied()
+            .filter(|&k| match dast.kind(k) {
+                NodeKind::Text => !dast.str(k).trim().is_empty(),
+                _ => true,
+            });
+        match (refs.next(), refs.next()) {
+            (Some(m), None) if dast.kind(m) == NodeKind::Macro => Some(m),
+            _ => None,
+        }
+    };
+    dast.attrs(n)
+        .find(|&a| {
+            ["extend", "copy"]
+                .iter()
+                .any(|k| dast.attr_name(a).eq_ignore_ascii_case(k))
+        })
+        .and_then(one)
+        .unwrap_or(n)
+}
 
 /// A failed compile, check or first build: the error, and the node of the
 /// element it is about when there is one. `compile` boxes that element and
@@ -224,9 +257,7 @@ pub(crate) fn compile(
     };
     // Styles are settled from the source alone, before anything is
     // planned (ADR 0084).
-    let (styles, style_diagnostics) = crate::style::settle(&dast, &Default::default());
-    list.extend(style_diagnostics);
-    list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
+    let styles = settle_styles(&dast, &mut list);
     let styles = Arc::new(styles);
     let mut dast = dast;
     if let Some(made) = dast.with_shown_items() {
@@ -280,11 +311,13 @@ pub(crate) fn compile(
     // check did not (ADR 0014). With them, the lint findings,
     // the boxes' errors and the planners' warnings, which the loop added.
     let _s = crate::trace::span("diagnostics");
-    list.extend(warnings);
+    extend_with_checks(&mut list, warnings);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     tell_at_originals(&dast, &mut list);
+    cycles_at_references(&dast, &mut list);
     quote_references(&dast, &mut list);
     say_what_is_refused(&dast, &mut list);
+    one_position_info_at_a_place(&dast, &mut list);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
@@ -304,8 +337,11 @@ pub(crate) fn compile(
         compiled: Arc::new(Compiled {
             dast,
             plans,
-            diagnostics: Arc::new(list),
-            site_diagnostics: Arc::new(sites),
+            diagnostics: diagnostics::Diagnostics::new(list),
+            site_diagnostics: sites
+                .into_iter()
+                .map(diagnostics::Diagnostics::new)
+                .collect(),
             styles,
         }),
     })
@@ -403,6 +439,22 @@ fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
     *list = told;
 }
 
+/// The check's warnings `found` added to `list`, the planners': an index
+/// that may name nothing has one info, the planners' where they gave
+/// one, which says why (DIAGNOSTICS-2.4).
+fn extend_with_checks(list: &mut Vec<Diagnostic>, found: Vec<Diagnostic>) {
+    const MAY_NAME_NOTHING: &str = "doenet-i0054";
+    let told: Vec<Option<NodeId>> = (list.iter())
+        .filter(|d| d.code == MAY_NAME_NOTHING)
+        .map(|d| d.node)
+        .collect();
+    list.extend(
+        found
+            .into_iter()
+            .filter(|w| w.code != MAY_NAME_NOTHING || !told.contains(&w.node)),
+    );
+}
+
 /// A graphical object's `styleNumber` given by a reference to a value the
 /// DoenetML gives as 0, which nothing writes: decided by the DoenetML, a
 /// warning at the attribute, the 0 read as if it weren't written (ADR
@@ -448,6 +500,19 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             list.push(d);
         }
     }
+}
+
+/// A cycle through an element made from a reference is marked at that
+/// reference, not at the element (DIAGNOSTICS-2.5, #5233), once.
+fn cycles_at_references(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    let is_cycle = |d: &Diagnostic| d.kind == Kind::Error && d.code == "doenet-e0005";
+    for d in list.iter_mut().filter(|d| is_cycle(d)) {
+        if let Some(n) = d.node.filter(|&n| n != NodeId::NONE) {
+            d.node = Some(extend_reference(dast, n));
+        }
+    }
+    let mut seen = HashSet::default();
+    list.retain(|d| !is_cycle(d) || d.node.is_none() || seen.insert((d.node, d.message.clone())));
 }
 
 /// An error or a warning at a reference names it as written, so an author
@@ -551,6 +616,25 @@ fn blanks_written_to_are_infos(dast: &Dast, list: &mut [Diagnostic], written: &H
     }
 }
 
+/// The styles of `dast`, settled from the source alone (ADR 0084), and what
+/// reading them finds into `list`: the same finding read off a table and
+/// the tables inheriting it is one diagnostic.
+fn settle_styles(dast: &Dast, list: &mut Vec<Diagnostic>) -> crate::style::StyleTables {
+    let mut found = diagnostics::Sink::new();
+    let styles = crate::style::settle(dast, &Default::default(), &mut found);
+    let mut seen = crate::fx::HashSet::default();
+    list.extend(
+        found
+            .into_found()
+            .into_iter()
+            .filter(|d| seen.insert((d.code, d.node, d.message.clone()))),
+    );
+    let mut found = diagnostics::Sink::new();
+    crate::style::prefigure_style_warnings(dast, &styles, &mut found);
+    list.extend(found.into_found());
+    styles
+}
+
 /// Every diagnostic of the document, from the DAST alone: the same list a
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
@@ -558,9 +642,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    let (styles, style_diagnostics) = crate::style::settle(dast, &Default::default());
-    list.extend(style_diagnostics);
-    list.extend(crate::style::prefigure_style_warnings(dast, &styles));
+    settle_styles(dast, &mut list);
     // As a load compiles it.
     let shown = dast.with_shown_items();
     let dast = shown.as_ref().unwrap_or(dast);
@@ -590,14 +672,53 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
                 .map(|found| (found.warnings, found.written_maths))
         },
     ) {
-        list.extend(warnings);
+        extend_with_checks(&mut list, warnings);
         blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
     tell_at_originals(dast, &mut list);
+    cycles_at_references(dast, &mut list);
     quote_references(dast, &mut list);
     say_what_is_refused(dast, &mut list);
+    one_position_info_at_a_place(dast, &mut list);
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// A position read from what a reader enters is said once at its place
+/// (DIAGNOSTICS-2.4): where another diagnostic is at the same element (an
+/// array that isn't coordinates, content `x` overrides, a tail of another
+/// dimension) or at a reference written there (an index past the end), it
+/// says what the reader could cause, and the position's info is left out
+/// (DIAGNOSTICS-2.9, #5180). An accessibility warning is about something
+/// else.
+fn one_position_info_at_a_place(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    const POSITION: &str = "cells-position-from-input";
+    let told =
+        |d: &Diagnostic| d.code != POSITION && d.kind != crate::DiagnosticKind::Accessibility;
+    let elements: crate::fx::HashSet<Option<NodeId>> =
+        list.iter().filter(|d| told(d)).map(|d| d.node).collect();
+    let mut places: crate::fx::HashSet<(Option<NodeId>, Option<String>)> =
+        crate::fx::HashSet::default();
+    // One at a reference written there (`$l[$i]` in its content, `$cc.x`
+    // in its `x`) is at the place too.
+    for d in list.iter().filter(|d| d.code == POSITION) {
+        let Some(n) = d.node else { continue };
+        let inside: Vec<NodeId> = match &d.attribute {
+            Some(name) => dast
+                .attr(n, name)
+                .map(|a| dast.attr_children(a).to_vec())
+                .unwrap_or_default(),
+            None => dast.children(n).to_vec(),
+        };
+        if elements.contains(&d.node)
+            || list
+                .iter()
+                .any(|o| told(o) && o.node.is_some_and(|m| inside.contains(&m)))
+        {
+            places.insert((d.node, d.attribute.clone()));
+        }
+    }
+    list.retain(|d| d.code != POSITION || !places.contains(&(d.node, d.attribute.clone())));
 }
 
 /// The input signature of `dast`, read off the template graph's
@@ -1582,6 +1703,29 @@ fn read_names(
         });
     if text_of_value {
         read.push(SHOWN_TEXT);
+    }
+    // A list of texts holding notation written in it (an `<m>`) reads its
+    // text, as one naming it does (#4970).
+    let notation_in_texts = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|l| {
+            element(l)
+                && match dast.str(l) {
+                    "textList" => true,
+                    "list" => dast.attr_peek(l, "type").is_some_and(|a| {
+                        matches!(dast.attr_children(a), &[k]
+                            if dast.kind(k) == crate::dast::NodeKind::Text
+                                && dast.str(k).trim().eq_ignore_ascii_case("text"))
+                    }),
+                    _ => false,
+                }
+                && dast
+                    .children(l)
+                    .iter()
+                    .any(|&c| element(c) && dast.str(c) == "m")
+        });
+    if notation_in_texts && let Some(&name) = all.iter().find(|&&a| a == "text") {
+        read.push(name);
     }
     // A label of one `<math>` or `<m>`, alone in it, is its LaTeX
     // (#4375).

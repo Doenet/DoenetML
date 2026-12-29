@@ -57,7 +57,9 @@ the forgiveness without hiding the mistake.
 **Status.** Holds; the fallback becomes an error in a later release (#2627). Known violations:
 #2647 (`<collect componentType="$t">` is matched only as the document runs, `<select type="Math">`
 isn't given its spelling, a `<collect>`'s passed-on attribute that no tag has is ignored silently,
-`sortByProp=" x "` isn't trimmed).
+`sortByProp=" x "` isn't trimmed), #5343 (the cells core: the error for a tag or a
+property in another case suggests no name), #5344 (the cells core: some names in another case are
+read with no warning, or taken for another name).
 
 **Cases.**
 
@@ -186,6 +188,231 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "name=\"a\""'
 ```
 
+```yaml case
+name: a tag in another case written with copy, extend or copyWithState, and a typed list tag, are unknown tags, each with a suggestion
+doenetML: |
+    <math name="m">x</math><list name="l">1 2</list><p name="p"><Math name="a" copy="$m"/> <maTh copyWithState="$m"/> a</p><p name="q"><mathlist/> <PointList/> <numberlist extend="$l"/> b</p><p name="r">[$a]</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧ ⟦⟧ a" }, { name: q, shows: "⟦⟧ ⟦⟧ ⟦⟧ b" }, { name: r, shows: "[＿]" }]
+    diagnostics:
+        - { level: error, marks: '<Math name="a" copy="$m"/>', quotes: ["`<math>`"] }
+        - { level: error, marks: '<maTh copyWithState="$m"/>', quotes: ["`<math>`"] }
+        - { level: error, marks: '<mathlist/>', quotes: ['`<list type="math">`'] }
+        - { level: error, marks: '<PointList/>', quotes: ['`<list type="point">`'] }
+        - { level: error, marks: '<numberlist extend="$l"/>', quotes: ["`<list>`"] }
+expectedFailures:
+    cells:
+        ref: "#5343"
+        reason: "the errors suggest no name"
+        fails:
+            - 'after the load: no error at "<Math name=\"a\" copy=\"$m\"/>"'
+            - 'after the load: no error at "<maTh copyWithState=\"$m\"/>"'
+            - 'after the load: no error at "<mathlist/>"'
+            - 'after the load: no error at "<PointList/>"'
+            - 'after the load: no error at "<numberlist extend=\"$l\"/>"'
+            - 'after the load: unexpected error doenet-e0002 at "<Math name=\"a\" copy=\"$m\"/>"'
+            - 'after the load: unexpected error doenet-e0002 at "<maTh copyWithState=\"$m\"/>"'
+            - 'after the load: unexpected error doenet-e0002 at "<mathlist/>"'
+            - 'after the load: unexpected error doenet-e0002 at "<PointList/>"'
+            - 'after the load: unexpected error doenet-e0002 at "<numberlist extend=\"$l\"/>"'
+```
+
+```yaml case
+name: a Label in another case in an answer is an unknown tag, not the answer's label nor an award
+doenetML: |
+    <setup><label name="l">hi</label></setup><p><answer><Label copy="$l"/><award><math>x</math></award></answer></p>
+expect:
+    accessibility: [{ level: 1, marks: "<answer" }]
+    diagnostics:
+        - { level: error, marks: '<Label copy="$l"/>' }
+```
+
+```yaml case
+name: a tag that is no component is the same error written alone, or with extend or copy
+doenetML: |
+    <math name="m">x</math><p name="p"><foo/> <foo extend="$m"/> <foo copy="$m"/> <foo Extend="$m"/> a</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ a" }]
+    diagnostics:
+        - { level: error, marks: '<foo/>', quotes: ["`<foo>`"] }
+        - { level: error, marks: '<foo extend="$m"/>', quotes: ["`<foo>`"] }
+        - { level: error, marks: '<foo copy="$m"/>', quotes: ["`<foo>`"] }
+        - { level: error, marks: '<foo Extend="$m"/>', quotes: ["`<foo>`"] }
+expectedFailures:
+    cells:
+        ref: "#5344"
+        reason: "a warning at `Extend`, beside the unknown tag's error"
+        fails:
+            - 'after the load: unexpected warning doenet-w0197 at "Extend=\"$m\""'
+```
+
+```yaml case
+name: a name, a link, a repeat's names and a condition in another case are applied, with a warning at each
+doenetML: |
+    <math Name="m">x+x</math><p name="p"><math Extend="$m" Simplify/> <math COPY="$m"/> <math CopyWithState="$m"/></p><p name="q"><repeat For="1 2" ValueName="v" IndexName="i">$v+$i</repeat></p><p name="r"><conditionalContent Condition="true">yes</conditionalContent></p><division type="section" Name="s"><title>T</title></division><p name="t">$s.title</p>
+expect:
+    showsOf: [{ name: p, shows: "2x x+x x+x" }, { name: q, shows: "1+1, 2+2" }, { name: r, shows: "yes" }, { name: t, shows: "T" }]
+    diagnostics:
+        - { level: warning, marks: 'Name="m"', quotes: ["`name`"] }
+        - { level: warning, marks: 'Extend="$m"', quotes: ["`extend`"] }
+        - { level: warning, marks: 'Simplify', quotes: ["`simplify`"] }
+        - { level: warning, marks: 'COPY="$m"', quotes: ["`copy`"] }
+        - { level: warning, marks: 'CopyWithState="$m"', quotes: ["`copyWithState`"] }
+        - { level: warning, marks: 'For="1 2"', quotes: ["`for`"] }
+        - { level: warning, marks: 'ValueName="v"', quotes: ["`valueName`"] }
+        - { level: warning, marks: 'IndexName="i"', quotes: ["`indexName`"] }
+        - { level: warning, marks: 'Condition="true"', quotes: ["`condition`"] }
+        - { level: warning, marks: 'Name="s"', quotes: ["`name`"] }
+```
+
+```yaml case
+name: attributes of a graph, an input, a select, a text and the document in another case are applied, with a warning at each that quotes both spellings
+doenetML: |
+    <document Name="d"><graph name="g" XMAX="7"/><mathInput Prefill="3"/><p name="q"><select NumToSelect="2" withReplacement><option><text>a</text></option></select></p><p name="r"><text Hide>a</text>b</p><p name="p">$g.xMax</p></document>
+expect:
+    shows: "[graph] [3] a, a b 7"
+    diagnostics:
+        - { level: warning, marks: 'Name="d"', quotes: ["`Name`", "`name`"] }
+        - { level: warning, marks: 'XMAX="7"', quotes: ["`XMAX`", "`xMax`"] }
+        - { level: warning, marks: 'Prefill="3"', quotes: ["`Prefill`", "`prefill`"] }
+        - { level: warning, marks: 'NumToSelect="2"', quotes: ["`NumToSelect`", "`numToSelect`"] }
+        - { level: warning, marks: 'Hide', quotes: ["`Hide`", "`hide`"] }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: one attribute written in two cases is an error at the one in another case, whichever comes first, and that one isn't read
+doenetML: |
+    <graph name="g" xMin="1" xmin="-3"/><graph name="h" xmin="-3" xMin="1"/><math name="m">x</math><p name="p">$g.xMin $h.xMin <math copy="$m" Copy="$g.xMin"/></p>
+expect:
+    showsOf: [{ name: p, shows: "1 1 x" }]
+    diagnostics:
+        - { level: error, marks: 'xmin="-3"', quotes: ["xMin"] }
+        - { level: error, marks: 'xmin="-3"', quotes: ["xMin"] }
+        - { level: error, marks: 'Copy="$g.xMin"', quotes: ["copy"] }
+expectedFailures:
+    cells:
+        ref: "#5344, #5094"
+        reason: "the value in another case is read where it comes first, the error is at the one that is read and names the other, and a copy written twice is an error at the whole tag"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "xmin=\"-3\""'
+            - 'after the load: no error at "Copy=\"$g.xMin\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "xMin=\"1\""'
+            - 'after the load: unexpected error cells-banned at "<math copy=\"$m\" Copy=\"$g.xMin\"/>"'
+```
+
+```yaml case
+name: a property in another case after a point, a graph, a repeat and a tag made from it names nothing, with a suggestion, and in its own case is read
+doenetML: |
+    <graph name="g"><point name="P">(1,2)</point></graph><setup><repeat name="r" for="1 2"><text>a</text></repeat><group name="h"><repeat for="1 2"><text>a</text></repeat></group></setup><p name="p">$P.X, $g.Fixed, $r.numitems, <math extend="$P.X"/></p><p name="s">$h.numitems, $h.numItems</p><p name="q">$P.x, $g.fixed, $r.numItems, <math extend="$P.x"/></p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧, ⟦⟧, ⟦⟧, ＿ ⟦⟧" }, { name: q, shows: "1, false, 2, 1" }, { name: s, shows: "⟦⟧, 2" }]
+    diagnostics:
+        - { level: error, marks: $P.X, quotes: ["`$P.x`"] }
+        - { level: error, marks: $g.Fixed, quotes: ["`$g.fixed`"] }
+        - { level: error, marks: $r.numitems, quotes: ["`$r.numItems`"] }
+        - { level: error, marks: $h.numitems }
+        - { level: error, marks: $P.X, quotes: ["`$P.x`"] }
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "a warning, with no box, after the repeat and the group holding one, and the error of the tag made from it is at the tag"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: s shows'
+            - 'after the load: no error at "$h.numitems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$h.numitems"'
+            - 'after the load: no error at "$r.numitems"'
+            - 'after the load: no error at "$P.X"'
+            - 'after the load: unexpected error doenet-e0106 at "<math extend=\"$P.X\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "$r.numitems"'
+    cells:
+        ref: "#5343"
+        reason: "the errors suggest no name"
+        fails:
+            - 'after the load: no error at "$P.X"'
+            - 'after the load: no error at "$g.Fixed"'
+            - 'after the load: unexpected error doenet-e0106 at "$P.X"'
+            - 'after the load: unexpected error doenet-e0106 at "$g.Fixed"'
+```
+
+```yaml case
+name: a module that declares one name in two cases takes each as written, and an extend can't be given a declared attribute in another case
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><math name="a">1</math><math name="A">2</math></moduleAttributes><math name="q">$a</math><math name="r">$A</math></module><module name="one"><moduleAttributes><math name="b">1</math></moduleAttributes><math name="qq">$b</math></module></setup>
+    <p name="p"><module copy="$mod" A="5" name="m2"/></p><p name="out"><module extend="$one" B="5"/></p>
+expect:
+    showsOf: [{ name: p, shows: "15" }, { name: out, shows: "⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: '<module extend="$one" B="5"/>' }
+expectedFailures:
+    cells:
+        ref: "#5344, #4991"
+        reason: "`A` sets `a`, with a warning, and the extend's attribute is one the module doesn't have, with the content beside it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: out shows'
+            - 'after the load: no error at "<module extend=\"$one\" B=\"5\"/>"'
+            - 'after the load: unexpected warning doenet-w0197 at "A=\"5\""'
+            - 'after the load: unexpected error doenet-e0004 at "B=\"5\""'
+```
+
+```yaml case
+name: a module's own attributes in another case are applied, with a warning at each
+doenetML: |
+    <setup><module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module></setup>
+    <p name="p"><module Copy="$mod" a="5" Name="m2"/>, $m2.q, <module copy="$mod" Hide/>b</p>
+expect:
+    showsOf: [{ name: p, shows: "5, 5, b" }]
+    diagnostics:
+        - { level: warning, marks: 'Copy="$mod"', quotes: ["`copy`"] }
+        - { level: warning, marks: 'Name="m2"', quotes: ["`name`"] }
+        - { level: warning, marks: 'Hide', quotes: ["`hide`"] }
+```
+
+```yaml case
+name: an attribute a collect passes on, in another case, is applied, with a warning
+doenetML: |
+    <setup><group name="g"><math>1.2345</math></group></setup><p name="p"><collect componentType="Math" DisplayDigits="2" from="$g"/></p><p name="q">a<collect componentType="math" Hide from="$g"/></p>
+expect:
+    showsOf: [{ name: p, shows: "1.2" }, { name: q, shows: "a" }]
+    diagnostics:
+        - { level: warning, marks: 'componentType="Math"', quotes: ['componentType="math"'] }
+        - { level: warning, marks: 'DisplayDigits="2"', quotes: ["`displayDigits`"] }
+        - { level: warning, marks: 'Hide', quotes: ["`hide`"] }
+expectedFailures:
+    cells:
+        ref: "#5344"
+        reason: "applied, with no warning"
+        fails:
+            - 'after the load: no warning at "DisplayDigits=\"2\""'
+            - 'after the load: no warning at "Hide"'
+```
+
+```yaml case
+name: the bounds and the label of a subset of the reals input, in another case, are applied, with a warning at each
+principle: NAMES-2.2
+doenetML: |
+    <subsetOfRealsInput name="s" xmin="-3" XMAX="7" xlabel="t"/><p name="p">$s.xMin, $s.xMax, $s.xLabel</p>
+expect:
+    showsOf: [{ name: p, shows: "-3, 7, t" }]
+    diagnostics:
+        - { level: warning, marks: 'xmin="-3"', quotes: ["`xMin`"] }
+        - { level: warning, marks: 'XMAX="7"', quotes: ["`xMax`"] }
+        - { level: warning, marks: 'xlabel="t"', quotes: ["`xLabel`"] }
+expectedFailures:
+    cells:
+        ref: "#5344"
+        reason: "the bounds are applied with no warning, and the label isn't read"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no warning at "xmin=\"-3\""'
+            - 'after the load: no warning at "XMAX=\"7\""'
+            - 'after the load: no warning at "xlabel=\"t\""'
+            - 'after the load: unexpected error doenet-e0106 at "$s.xLabel"'
+```
+
 ### NAMES-2.2: a name made of several words is camelCase
 
 **Rule.** Every tag, attribute and property name made of several words is written in camelCase, as
@@ -205,7 +432,8 @@ name follows.
 
 **Related.** NAMES-1.1.
 
-**Status.** Holds.
+**Status.** Holds. Known violations: #5343 and #5344 (the cells core: the error for an all-lowercase
+property suggests no name, and some are read).
 
 **Cases.**
 
@@ -221,6 +449,100 @@ doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yintercept</p>
 expect:
     diagnostics:
         - { level: error, marks: $l.yintercept, code: doenet-e0106 }
+```
+
+```yaml case
+name: camelCase attributes set what the tag's camelCase properties read, on tabulars, side by sides, graphical objects, constraints and functions
+doenetML: |
+    <graph><regularPolygon name="rp" numVertices="4" circumRadius="3"/><regularPolygon name="rq" numVertices="4" inRadius="2"/><pegboard name="pb" xOffset="0.5"/><slopeField name="sf" yOffset="0.5">x</slopeField><point><constrainToGrid name="c" zOffset="0.5"/></point><point><attractToGrid name="a" xThreshold="0.1" yThreshold="0.2" zThreshold="0.3" yOffset="0.4"/></point></graph>
+    <tabular name="t" hAlign="end"><column name="co" hAlign="center"/><row name="r" vAlign="top"><cell name="ce" hAlign="start">a</cell></row></tabular><sideBySide name="s" vAligns="top bottom"><p>a</p><p>b</p></sideBySide><sideBySide name="s2" vAlign="bottom"><p>a</p><p>b</p></sideBySide>
+    <setup><function name="f" xScale="4">x^2</function><derivative name="d" yScale="5">x^2</derivative><line name="l">y = 2x + 2</line><odeSystem name="o"><rightHandSide>x</rightHandSide></odeSystem></setup>
+    <p name="p">$rp.circumRadius, $rq.inRadius, $pb.xOffset, $sf.yOffset, $c.zOffset, $a.xThreshold, $a.yThreshold, $a.zThreshold, $a.yOffset</p><p name="q">$t.hAlign, $co.hAlign, $r.vAlign, $ce.hAlign, $s.vAligns, $s2.vAligns</p><p name="u">$f.xScale, $d.yScale, $l.coeffVar1, $l.coeffVar2, $l.xIntercept, $l.yIntercept, $o.rightHandSide, $o.rightHandSides</p>
+expect:
+    showsOf: [{ name: p, shows: "3, 2, 0.5, 0.5, 0.5, 0.1, 0.2, 0.3, 0.4" }, { name: q, shows: "end, center, top, start, top, bottom, bottom, bottom" }, { name: u, shows: "4, 5, -2, 1, -1, 2, x, x" }]
+```
+
+```yaml case
+name: an all-lowercase spelling of a compound attribute is applied, with a warning at each, for one release
+doenetML: |
+    <graph><regularPolygon name="rp" numVertices="4" circumradius="3"/><regularPolygon name="rq" numVertices="4" inradius="2"/><pegboard name="pb" xoffset="0.5"/><slopeField name="sf" yoffset="0.5">x</slopeField><point><constrainToGrid name="c" zoffset="0.5"/></point><point><attractToGrid name="a" xthreshold="0.1" ythreshold="0.2" zthreshold="0.3"/></point></graph>
+    <tabular name="t" halign="end"><column name="co" halign="center"/><row name="r" valign="top"><cell name="ce" halign="start">a</cell></row></tabular><sideBySide name="s" valigns="top bottom"><p>a</p><p>b</p></sideBySide><sideBySide name="s2" valign="bottom"><p>a</p><p>b</p></sideBySide>
+    <setup><function name="f" xscale="4">x^2</function><derivative name="d" yscale="5">x^2</derivative></setup>
+    <p name="p">$rp.circumRadius, $rq.inRadius, $pb.xOffset, $sf.yOffset, $c.zOffset, $a.xThreshold, $a.yThreshold, $a.zThreshold</p><p name="q">$t.hAlign, $co.hAlign, $r.vAlign, $ce.hAlign, $s.vAligns, $s2.vAligns</p><p name="u">$f.xScale, $d.yScale</p>
+expect:
+    showsOf: [{ name: p, shows: "3, 2, 0.5, 0.5, 0.5, 0.1, 0.2, 0.3" }, { name: q, shows: "end, center, top, start, top, bottom, bottom, bottom" }, { name: u, shows: "4, 5" }]
+    diagnostics:
+        - { level: warning, marks: 'circumradius="3"', quotes: ["`circumRadius`"] }
+        - { level: warning, marks: 'inradius="2"', quotes: ["`inRadius`"] }
+        - { level: warning, marks: 'xoffset="0.5"', quotes: ["`xOffset`"] }
+        - { level: warning, marks: 'yoffset="0.5"', quotes: ["`yOffset`"] }
+        - { level: warning, marks: 'zoffset="0.5"', quotes: ["`zOffset`"] }
+        - { level: warning, marks: 'xthreshold="0.1"', quotes: ["`xThreshold`"] }
+        - { level: warning, marks: 'ythreshold="0.2"', quotes: ["`yThreshold`"] }
+        - { level: warning, marks: 'zthreshold="0.3"', quotes: ["`zThreshold`"] }
+        - { level: warning, marks: 'halign="end"', quotes: ["`hAlign`"] }
+        - { level: warning, marks: 'halign="center"', quotes: ["`hAlign`"] }
+        - { level: warning, marks: 'valign="top"', quotes: ["`vAlign`"] }
+        - { level: warning, marks: 'halign="start"', quotes: ["`hAlign`"] }
+        - { level: warning, marks: 'valigns="top bottom"', quotes: ["`vAligns`"] }
+        - { level: warning, marks: 'valign="bottom"', quotes: ["`vAlign`"] }
+        - { level: warning, marks: 'xscale="4"', quotes: ["`xScale`"] }
+        - { level: warning, marks: 'yscale="5"', quotes: ["`yScale`"] }
+```
+
+```yaml case
+name: an all-lowercase spelling of a compound property, or of an entry's name, is an error that suggests the camelCase one
+doenetML: |
+    <graph><regularPolygon name="rp" numVertices="4" circumRadius="3"/><pegboard name="pb"/><point><attractToGrid name="a"/></point></graph><tabular><row name="r"><cell name="ce">a</cell></row></tabular><sideBySide name="s"><p>a</p><p>b</p></sideBySide><setup><function name="f">x^2</function><line name="l">y = 2x + 1</line><odeSystem name="o"><rightHandSide>x</rightHandSide></odeSystem></setup>
+    <p name="p">$rp.circumradius $rp.inradius $pb.xoffset $a.ythreshold $r.valign $ce.halign $s.valigns $s.valign2 $f.xscale $l.xintercept $l.coeffvar1 $o.righthandside $o.righthandside1 $o.RHS1</p><p name="q">$o.rightHandSides[1] $o.rhss[1]</p>
+expect:
+    showsOf: [{ name: p, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }, { name: q, shows: "x x" }]
+    diagnostics:
+        - { level: error, marks: $rp.circumradius, quotes: ["`$rp.circumRadius`"] }
+        - { level: error, marks: $rp.inradius, quotes: ["`$rp.inRadius`"] }
+        - { level: error, marks: $pb.xoffset, quotes: ["`$pb.xOffset`"] }
+        - { level: error, marks: $a.ythreshold, quotes: ["`$a.yThreshold`"] }
+        - { level: error, marks: $r.valign, quotes: ["`$r.vAlign`"] }
+        - { level: error, marks: $ce.halign, quotes: ["`$ce.hAlign`"] }
+        - { level: error, marks: $s.valigns, quotes: ["`$s.vAligns`"] }
+        - { level: error, marks: $s.valign2, quotes: ["`$s.vAligns[2]`"] }
+        - { level: error, marks: $f.xscale, quotes: ["`$f.xScale`"] }
+        - { level: error, marks: $l.xintercept, quotes: ["`$l.xIntercept`"] }
+        - { level: error, marks: $l.coeffvar1, quotes: ["`$l.coeffVar1`"] }
+        - { level: error, marks: $o.righthandside, quotes: ["`$o.rightHandSide`"] }
+        - { level: error, marks: $o.righthandside1, quotes: ["`$o.rightHandSides[1]`"] }
+        - { level: error, marks: $o.RHS1, quotes: ["`$o.rhss[1]`"] }
+expectedFailures:
+    cells:
+        ref: "#5343, #5344"
+        reason: "the errors suggest no name, and three of the spellings are read"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$rp.circumradius"'
+            - 'after the load: no error at "$rp.inradius"'
+            - 'after the load: no error at "$pb.xoffset"'
+            - 'after the load: no error at "$a.ythreshold"'
+            - 'after the load: no error at "$r.valign"'
+            - 'after the load: no error at "$ce.halign"'
+            - 'after the load: no error at "$s.valigns"'
+            - 'after the load: no error at "$s.valign2"'
+            - 'after the load: no error at "$f.xscale"'
+            - 'after the load: no error at "$l.xintercept"'
+            - 'after the load: no error at "$l.coeffvar1"'
+            - 'after the load: no error at "$o.righthandside"'
+            - 'after the load: no error at "$o.righthandside1"'
+            - 'after the load: no error at "$o.RHS1"'
+            - 'after the load: unexpected error doenet-e0106 at "$pb.xoffset"'
+            - 'after the load: unexpected error doenet-e0106 at "$a.ythreshold"'
+            - 'after the load: unexpected error doenet-e0106 at "$r.valign"'
+            - 'after the load: unexpected error doenet-e0106 at "$ce.halign"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.valigns"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.valign2"'
+            - 'after the load: unexpected error doenet-e0106 at "$f.xscale"'
+            - 'after the load: unexpected error doenet-e0106 at "$l.xintercept"'
+            - 'after the load: unexpected error doenet-e0106 at "$o.righthandside"'
+            - 'after the load: unexpected error doenet-e0106 at "$o.righthandside1"'
+            - 'after the load: unexpected error doenet-e0106 at "$o.RHS1"'
 ```
 
 ---
@@ -483,15 +805,11 @@ CHOICES-1.8, DIAGNOSTICS-2.7.
 error), #1499 (an index past the end of a list whose length can change is silent), #2853 (an
 action's target with an index after a property, an index then a property, a vector's value), #2854
 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
-matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
-the iteration, not by its value), #4546 (an index after an entry of a list of points is a silent
-blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response
-is refused), #4572 (a `<callAction>` that moves a point, named through an extend or a copy too, is a
-warning, `w0102`), #4895 (a child whose name is also a property's isn't found by a bare reference
-through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates nothing as
-`$s`), #5118 (the cells core makes it a blank with no diagnostic, or an error that doesn't quote
-it), #5252 and #5253 (`$$n(2)` of a number in the JavaScript core, and `$$$t` in both, are read as
-something else, not an error).
+matrix, not a vector), #4895 (a child whose name is also a property's isn't found by a bare
+reference through an extend or a copy), #5117 (the JavaScript core reads `$$s` that evaluates
+nothing as `$s`), #5118 (the cells core makes it a blank with no diagnostic, or an error that
+doesn't quote it), #5252 and #5253 (`$$n(2)` of a number in the JavaScript core, and `$$$t` in both,
+are read as something else, not an error).
 
 **Cases.**
 
@@ -593,12 +911,6 @@ expectedFailures:
         fails:
             - 'no info at "$l[round($s+3)]"'
             - 'no info at "$l[2*$s+1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[round($s+3)]"'
-            - 'no info at "$l[2*$s+1]"'
 ```
 
 ```yaml case
@@ -615,12 +927,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'after the load: no info at "$mi[2]"'
-            - 'after the load: no info at "$mi.value[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$mi[2]"'
             - 'after the load: no info at "$mi.value[2]"'
@@ -887,7 +1193,6 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): p shows'
             - 'after step 9 (typeMath): p shows'
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -922,12 +1227,6 @@ expectedFailures:
     js:
         ref: "#1499, #3949"
         reason: "no info: an index past an end that can change is silent; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$r[1][2]"'
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#4642, #5180, #3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$r[1][2]"'
             - 'no info at "length=\"$n\""'
@@ -1012,11 +1311,6 @@ expectedFailures:
     js:
         ref: "#1499"
         reason: "no info where an input makes the index past the end"
-        fails:
-            - 'no info at "$l[<number>$i</number>]"'
-    cells:
-        ref: "#4187, #5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$l[<number>$i</number>]"'
 ```
@@ -1115,11 +1409,6 @@ expectedFailures:
         fails:
             - 'after step 1 (choose): no info at "$l[$ci.selectedIndex]"'
             - 'after step 1 (choose): no info at "$l[$ci.selectedIndices[1]]"'
-    cells:
-        ref: "#4923, #5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[$ci.selectedIndices[1]]"'
 ```
 
 ```yaml case
@@ -1252,12 +1541,6 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$x[1]"'
             - 'after the load: no info at "$x.value[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "$x[1]"'
-            - 'after the load: no info at "$x.value[2]"'
 ```
 
 ```yaml case
@@ -1272,16 +1555,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'after the load: no info at "$xm[2][1]"'
-            - 'after the load: no info at "$mi[2][1]"'
-            - 'after the load: no info at "$xm.value[2][1]"'
-            - 'after the load: no info at "$mi.value[2][1]"'
-            - 'after the load: no info at "$xm.immediateValue[2][1]"'
-            - 'after the load: no info at "$mi.matrix[2][1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$xm[2][1]"'
             - 'after the load: no info at "$mi[2][1]"'
@@ -1306,12 +1579,6 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: q shows'
-            - 'after the load: no info at "$xm[2]"'
-            - 'after the load: no info at "$xm.immediateValue[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'after the load: no info at "$xm[2]"'
             - 'after the load: no info at "$xm.immediateValue[2]"'
 ```
@@ -1423,13 +1690,6 @@ expectedFailures:
             - 'no info at "$mi[2][1]"'
             - 'no info at "$mi[1][2]"'
             - 'no info at "$mi[2][2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[2][1]"'
-            - 'no info at "$mi[1][2]"'
-            - 'no info at "$mi[2][2]"'
 ```
 
 ```yaml case
@@ -1462,15 +1722,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "$xm[2]"'
-            - 'no info at "$xm[1][1]"'
-            - 'no info at "$xm[1][2]"'
-            - 'no info at "$xm[2][1]"'
-            - 'no info at "$xm[2][2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "$xm[2]"'
             - 'no info at "$xm[1][1]"'
@@ -1821,12 +2072,6 @@ expectedFailures:
         fails:
             - 'no info at "$m[2]"'
             - 'no info at "$a[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$m[2]"'
-            - 'no info at "$a[2]"'
 ```
 
 ```yaml case
@@ -1916,12 +2161,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$l[$mi]"'
-            - 'no info at "$l[$i]"'
-            - 'no info at "$l[$i-1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$l[$i]"'
             - 'no info at "$l[$i-1]"'
 ```
@@ -2326,6 +2565,43 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0181 at "$$r[3](2)"'
 ```
 
+```yaml case
+name: an index into a math that is one number is an error where the DoenetML fixes the math, bare or on a tag, and an info at load where an input gives it, a blank while it is one number
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1]
+doenetML: |
+    <mathInput name="a" prefill="5"/><setup><math name="m">5</math><math name="k">$a</math></setup>
+    <p name="p">[$m[2]]</p><p name="q">[<math extend="$m[2]"/>]</p><p name="r">[$k[2]]</p><p name="s">[<math extend="$k[2]"/>|<math extend="$a[2]"/>]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[⟦⟧]" }
+        - { name: q, shows: "[＿ ⟦⟧]" }
+        - { name: r, shows: "[＿]" }
+        - { name: s, shows: "[＿|＿]" }
+    diagnostics:
+        - { level: error, marks: '$m[2]' }
+        - { level: error, marks: '$m[2]' }
+        - { level: info, marks: '$k[2]' }
+        - { level: info, marks: '<math extend="$k[2]"/>' }
+        - { level: info, marks: '<math extend="$a[2]"/>' }
+steps:
+    - { do: typeMath, name: a, value: "(1,2)", expect: { showsOf: [{ name: r, shows: "[2]" }, { name: s, shows: "[2|2]" }] } }
+    - { do: typeMath, name: a, value: "7", expect: { showsOf: [{ name: r, shows: "[＿]" }, { name: s, shows: "[＿|＿]" }] } }
+    - { do: reload, expect: { showsOf: [{ name: r, shows: "[＿]" }, { name: s, shows: "[＿|＿]" }] } }
+expectedFailures:
+    js:
+        ref: "#2674, #3886, #3949"
+        reason: "a warning, or on a tag one at the tag, with no box, where the DoenetML fixes the math, and an info that comes and goes with the value where an input gives it"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'no error at "$m[2]"'
+            - 'unexpected warning doenet-w0100 at "$m[2]"'
+            - 'unexpected warning doenet-w0100 at "<math extend=\"$m[2]\"/>"'
+            - 'after step 1 (typeMath): no info at "$k[2]"'
+            - 'after step 1 (typeMath): no info at "<math extend=\"$k[2]\"/>"'
+            - 'after step 1 (typeMath): no info at "<math extend=\"$a[2]\"/>"'
+```
+
 ## Names in copies and other documents
 
 ### NAMES-1.4: names inside a copy, an extend or an iteration are reached through its name
@@ -2533,11 +2809,6 @@ expectedFailures:
             - 'no info at "$r[3].dd.h"'
             - 'no info at "$s[3].d.h"'
             - 'no info at "$s[3].dd.h"'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -3138,15 +3409,14 @@ module made with `extend` or `copy` that holds a reference to itself), #5147 (th
 one error of two for a point held to a line through it), #5129, #5130, #5132, #5134, #5137 and #5149
 (the cells core: another error, a warning, an error at the tag or none, for some cycles), #5131 and
 #5136 (the cells core: false cycles, through a name in another branch and an index from a fixed
-number), #5143 (the cells core: a `copyWithState` of itself, or a `copy` of the group it is in,
-never finishes loading), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber`
-or a display setting read in its own content is a cycle), #5177 (the cells core: a slider's
-`initialValue` that reads its value is no error), #5186 (the JavaScript core: a label that reads its
+number), #4793 (the JavaScript core: a component's `hide`, `fixed` or `styleNumber` or a display
+setting read in its own content is a cycle), #5186 (the JavaScript core: a label that reads its
 object in an `<em>`, or a paragraph that shows an extend of the object, is a cycle), #5188 (both
 cores: a reference to a `<setup>` in it, a `<controlVectors>`'s `hide` and an index into a
 `<collect>` in what it gathers from aren't one error at the reference), #5189 (the cells core: a
 math in an `<evaluate>` that reads it is a cycle), #5233 (both cores: a cycle through an `extend` or
-a copy is marked at the tag, not at the reference).
+a copy is marked at the tag, not at the reference), #5414 (the cells core: a repeat made from a name
+in a copy that is a cycle is a second error).
 
 **Cases.**
 
@@ -3193,12 +3463,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$z"'
             - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" extend=\"$z\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "the error is at the tag, not at the reference in its extend"
-        fails:
-            - 'after the load: no error at "$z"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" extend=\"$z\"/>"'
 ```
 
 ```yaml case
@@ -3215,6 +3479,91 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$c"'
             - 'after the load: unexpected error doenet-e0005 at "<list name=\"c\" copy=\"$c\"/>"'
+```
+
+```yaml case
+name: a list extending itself, and two lists extending or copying each other, are an error at each reference, and the rest renders
+principle: DIAGNOSTICS-2.5
+doenetML: <list name="a" extend="$a"/><list name="b" extend="$c"/><list name="c" extend="$b"/><list name="d" copy="$e"/><list name="e" copy="$d"/><p>rest</p>
+expect:
+    shows: "⟦⟧⟦⟧⟦⟧⟦⟧⟦⟧rest"
+    diagnostics: [{ level: error, marks: $a }, { level: error, marks: $c }, { level: error, marks: $b }, { level: error, marks: $e }, { level: error, marks: $d }]
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "each error is at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$a"'
+            - 'after the load: no error at "$c"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$e"'
+            - 'after the load: no error at "$d"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"a\" extend=\"$a\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"b\" extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"c\" extend=\"$b\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"d\" copy=\"$e\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"e\" copy=\"$d\"/>"'
+```
+
+```yaml case
+name: a math written with copyWithState of itself or of a math reading it, or made from the group it is in, is an error at each reference, and the rest renders
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
+doenetML: |
+    <math name="z" copyWithState="$z"/><math name="a" copyWithState="$b"/><math name="b">$a</math>
+    <group name="g"><math copy="$g"/></group><group name="h"><math copyWithState="$h"/></group><group name="k"><math extend="$k"/></group>
+    <p name="p">rest</p>
+expect:
+    showsOf: [{ name: p, shows: rest }]
+    diagnostics: [{ level: error, marks: $z }, { level: error, marks: $b }, { level: error, marks: $a }, { level: error, marks: $g }, { level: error, marks: $h }, { level: error, marks: $k }]
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "each error is at the tag, not at the reference, but the one at a bare reference"
+        fails:
+            - 'after the load: no error at "$z"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$g"'
+            - 'after the load: no error at "$h"'
+            - 'after the load: no error at "$k"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" copyWithState=\"$z\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\" copyWithState=\"$b\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math copy=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
+    cells:
+        ref: "#5233"
+        reason: "each error is at the tag, not at the reference, and the math that reads the copy is a blank with none"
+        fails:
+            - 'after the load: no error at "$z"'
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$a"'
+            - 'after the load: no error at "$h"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"z\" copyWithState=\"$z\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\" copyWithState=\"$b\"/>"'
+            - 'after the load: unexpected error doenet-e0005 at "<math copyWithState=\"$h\"/>"'
+```
+
+```yaml case
+name: a section holding a copy of itself is one error at the copy's reference, and a repeat made from a name reached through the copy reports nothing more
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
+doenetML: |
+    <section name="S"><text>t</text><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat><section name="T" copy="$S"/></section>
+    <repeat extend="$T.r"/><p name="p">rest</p>
+expect:
+    showsOf: [{ name: p, shows: rest }]
+    diagnostics: [{ level: error, marks: $S }]
+expectedFailures:
+    js:
+        ref: "#5233"
+        reason: "the error is at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$S"'
+            - 'after the load: unexpected error doenet-e0005 at "<section name=\"T\" copy=\"$S\"/>"'
+    cells:
+        ref: "#5233, #5414"
+        reason: "the error is at the tag, not at the reference; the repeat is a second error"
+        fails:
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$T.r\"/>"'
 ```
 
 ```yaml case
@@ -3559,13 +3908,6 @@ expectedFailures:
             - 'no info at "$s[4]"'
             - 'no info at "$t[4]"'
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$s[4]"'
-            - 'no info at "$t[4]"'
-            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -3599,13 +3941,6 @@ expectedFailures:
             - 'no info at "$l[4]"'
             - 'no info at "$t[4]"'
             - 'no info at "length=\"$k\""'
-    cells:
-        ref: "#5180, #3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$l[4]"'
-            - 'no info at "$t[4]"'
-            - 'no info at "length=\"$k\""'
 ```
 
 ```yaml case
@@ -3623,11 +3958,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($mi, 4)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($mi, 4)</point>"'
 ```
@@ -3778,16 +4108,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$a\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$c\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$b\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "the error is at the tag, not at the reference in its extend"
-        fails:
-            - 'after the load: no error at "$a"'
-            - 'after the load: no error at "$c"'
-            - 'after the load: no error at "$b"'
-            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$a\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$c\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<list extend=\"$b\"/>"'
 ```
 
 ```yaml case
@@ -3850,12 +4170,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$h"'
             - 'after the load: unexpected error doenet-e0005 at "<point extend=\"$h\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "the error is at the tag, not at the reference in its extend"
-        fails:
-            - 'after the load: no error at "$h"'
-            - 'after the load: unexpected error doenet-e0005 at "<point extend=\"$h\"/>"'
 ```
 
 ```yaml case
@@ -3873,14 +4187,6 @@ expectedFailures:
             - 'after the load: no error at "$k"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$l\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
-    cells:
-        ref: "#5013, #5233"
-        reason: "one error of several, at a tag, not one at each reference"
-        fails:
-            - 'after the load: no error at "$l"'
-            - 'after the load: no error at "$k"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$l\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k\"/>"'
 ```
 
 ```yaml case
@@ -3891,12 +4197,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "⟦⟧" }, { name: q, shows: after }], diagnostics: [{ level: error, marks: $s, code: doenet-e0005 }] }
 expectedFailures:
     js:
-        ref: "#5233"
-        reason: "the error is at the tag, not at the reference in its extend"
-        fails:
-            - 'after the load: no error at "$s"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$s\"/>"'
-    cells:
         ref: "#5233"
         reason: "the error is at the tag, not at the reference in its extend"
         fails:
@@ -3981,10 +4281,8 @@ expectedFailures:
         ref: "#5013, #5233"
         reason: "another error, or one of several, at a tag or a conditional, not at each reference"
         fails:
-            - 'after the load: no error at "$Y"'
             - 'after the load: no error at "$W"'
             - 'after the load: unexpected error doenet-e0065 at "<text extend=\"$W\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"c\" extend=\"$Y\"/>"'
 ```
 
 ```yaml case
@@ -4003,12 +4301,6 @@ expectedFailures:
         fails:
             - "after the load: x shows"
             - "after the load: y shows"
-            - 'after the load: no error at "$Y"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"c\" extend=\"$Y\"/>"'
-    cells:
-        ref: "#5013, #5233"
-        reason: "another error, or one of several, at a tag or a conditional, not at each reference"
-        fails:
             - 'after the load: no error at "$Y"'
             - 'after the load: unexpected error doenet-e0005 at "<math name=\"c\" extend=\"$Y\"/>"'
 ```
@@ -4041,18 +4333,6 @@ expectedFailures:
             - 'no error at "$c1"'
             - 'unexpected error doenet-e0005 at "<math extend=\"$c2\"/>"'
             - 'unexpected error doenet-e0005 at "<math extend=\"$c1\"/>"'
-    cells:
-        ref: "#5013, #5233"
-        reason: "another error, or one of several, at a tag or a conditional, not at each reference"
-        fails:
-            - 'no error at "$c2"'
-            - 'no error at "$c1"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c2\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c1\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<math extend=\"$c2\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0005 at "<math extend=\"$c1\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<math extend=\"$c2\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0005 at "<math extend=\"$c1\"/>"'
 ```
 
 ```yaml case
@@ -4064,16 +4344,6 @@ expectedFailures:
     js:
         ref: "#5233"
         reason: "the error is at the tag, not at the reference in its extend"
-        fails:
-            - 'after the load: no error at "$k2"'
-            - 'after the load: no error at "$k3"'
-            - 'after the load: no error at "$k1"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k2\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k3\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$k1\"/>"'
-    cells:
-        ref: "#5013, #5233"
-        reason: "one error of several, at a tag, not one at each reference"
         fails:
             - 'after the load: no error at "$k2"'
             - 'after the load: no error at "$k3"'
@@ -4140,30 +4410,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d2\" name=\"d3\" />"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d3\" name=\"d4\" />"'
             - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d4\" name=\"d1\" />"'
-    cells:
-        ref: "#5013, #5233"
-        reason: "one error of several, at a tag, not one at each reference"
-        fails:
-            - 'after the load: no error at "$a1"'
-            - 'after the load: no error at "$b1"'
-            - 'after the load: no error at "$b2"'
-            - 'after the load: no error at "$c1"'
-            - 'after the load: no error at "$c2"'
-            - 'after the load: no error at "$c3"'
-            - 'after the load: no error at "$d1"'
-            - 'after the load: no error at "$d2"'
-            - 'after the load: no error at "$d3"'
-            - 'after the load: no error at "$d4"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$a1\" name=\"a1\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$b1\" name=\"b2\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c1\" name=\"c2\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d1\" name=\"d2\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$b2\" name=\"b1\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c2\" name=\"c3\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$c3\" name=\"c1\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d2\" name=\"d3\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d3\" name=\"d4\" />"'
-            - 'after the load: unexpected error doenet-e0005 at "<math extend=\"$d4\" name=\"d1\" />"'
 ```
 
 ```yaml case
@@ -4216,17 +4462,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x2\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x3\"/>"'
             - 'after the load: unexpected error doenet-e0005 at "<text extend=\"$x1\"/>"'
-    cells:
-        ref: "#5233"
-        reason: "the cycle's error is at the tag that extends, not at the reference in its extend"
-        fails:
-            - 'no error at "$v1"'
-            - 'no error at "$w2"'
-            - 'no error at "$w1"'
-            - 'no error at "$x2"'
-            - 'no error at "$x3"'
-            - 'no error at "$x1"'
-            - 'unexpected error doenet-e0005 at "<text extend='
 ```
 
 ```yaml case
@@ -4720,11 +4955,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -5333,14 +5563,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$P"'
             - 'after the load: no error at "$Q"'
-    cells:
-        ref: "#5137"
-        reason: "another error, at the constrainTo and the attractTo, not at the reference in them"
-        fails:
-            - 'after the load: no error at "$l"'
-            - 'after the load: no error at "$g"'
-            - 'after the load: unexpected error cells-boxed-referent at "<constrainTo>$l</constrainTo>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<attractTo>$g</attractTo>"'
 ```
 
 ```yaml case
@@ -5595,6 +5817,16 @@ expectedFailures:
         reason: "no error, and the reference shows a math"
         fails:
             - 'after the load: no error at "$ps[1]"'
+```
+
+```yaml case
+name: a reference in an iteration to an iteration an input picks, which may be its own, is an error at the reference, and the rest renders
+doenetML: |
+    <mathInput name="n" prefill="2"/><repeatForSequence name="r" length="2" valueName="v"><conditionalContent><case condition="$v=1"><text>one</text></case><else><p name="q">hi [$r[$n]]</p></else></conditionalContent></repeatForSequence><p name="p">after</p>
+expect:
+    showsOf: [{ name: p, shows: "after" }]
+    diagnostics:
+        - { level: error, marks: '$r[$n]' }
 ```
 
 ## Tier 3

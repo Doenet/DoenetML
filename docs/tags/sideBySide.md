@@ -97,26 +97,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s7\"><p>g</p><men>z</men></sideBySide>"'
             - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s8\"><p>h</p><md><mrow>u</mrow></md></sideBySide>"'
             - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"s9\"><p>i</p><mdn><mrow>w</mrow></mdn></sideBySide>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<answer name=\"an\">x</answer>"'
-            - 'after the load: no warning at "<mathInput name=\"mi\"/>"'
-            - 'after the load: no warning at "<math>x+1</math>"'
-            - 'after the load: no warning at "<text>hi</text>"'
-            - 'after the load: no warning at "<me>y</me>"'
-            - 'after the load: no warning at "<men>z</men>"'
-            - 'after the load: no warning at "<md><mrow>u</mrow></md>"'
-            - 'after the load: no warning at "<mdn><mrow>w</mrow></mdn>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s1\"><p>a</p><answer name=\"an\">x</answer></sideBySide>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s2\"><p>b</p><mathInput name=\"mi\"/></sideBySide>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s3\"><p>c</p><math>x+1</math></sideBySide>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s4\"><p>d</p><text>hi</text></sideBySide>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s6\"><p>f</p><me>y</me></sideBySide>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s7\"><p>g</p><men>z</men></sideBySide>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s8\"><p>h</p><md><mrow>u</mrow></md></sideBySide>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"s9\"><p>i</p><mdn><mrow>w</mrow></mdn></sideBySide>"'
 ```
 
 ```yaml case
@@ -153,12 +133,6 @@ expectedFailures:
         fails:
             - 'no warning at "<choiceInput name=\"ci\"><choice>3</choice><choice>4</choice></choiceInput>"'
             - 'unexpected warning doenet-w0107 at "<sideBySide name=\"sc\"><choiceInput name=\"ci\"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'no warning at "<choiceInput name=\"ci\"><choice>3</choice><choice>4</choice></choiceInput>"'
-            - 'unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"sc\"><choiceInput name=\"ci\"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>"'
 ```
 
 ```yaml case
@@ -201,15 +175,6 @@ expectedFailures:
             - 'after the load: no warning at "<text>hi</text>"'
             - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"u1\"><p>a</p><answer name=\"an\">x</answer><p>b</p><p>c</p></sideBySide>"'
             - 'after the load: unexpected warning doenet-w0107 at "<sideBySide name=\"u3\"><p>g</p><math>x+1</math><text>hi</text><p>h</p></sideBySide>"'
-    cells:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<answer name=\"an\">x</answer>"'
-            - 'after the load: no warning at "<math>x+1</math>"'
-            - 'after the load: no warning at "<text>hi</text>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"u1\"><p>a</p><answer name=\"an\">x</answer><p>b</p><p>c</p></sideBySide>"'
-            - 'after the load: unexpected warning cells-side-by-side-not-a-block at "<sideBySide name=\"u3\"><p>g</p><math>x+1</math><text>hi</text><p>h</p></sideBySide>"'
 ```
 
 ### sideBySide.widths: the panels share the width equally, unless widths, margins and vAligns say otherwise

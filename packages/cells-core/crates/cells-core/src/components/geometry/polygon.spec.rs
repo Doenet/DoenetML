@@ -50,6 +50,7 @@ spec! {
                     <repeat name="r" for="$s" valueName="v"><point x="$v" y="2$v"/></repeat>
                     <polygon name="p" vertices="$r"/>
                   </graph>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "p.numVertices" = 3, "p[3].y" = 6 }
         request { "n.value" = 2 }
         expect { "p.numVertices" = 2 }

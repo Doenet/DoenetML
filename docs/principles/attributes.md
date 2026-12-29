@@ -76,17 +76,15 @@ the entry left out (matchesPattern.parameter-warnings, mathInput.function-names)
 
 **Related.** ATTRIBUTES-2.1, DIAGNOSTICS-2.8, NAMES-1.1, TYPES-2.5.
 
-**Status.** Known violations: #3072 (text that isn't a valid value is read as `NaN` or the
-default, silently or with a warning or info at the whole tag), #2825 (no error box after a tag with
-an attribute in error),
-#5062 (`numVariants="2+2"` on a `<variantControl>` is ignored), #5074 (`numToSelect="1+1"` is read, with an
-info that it isn't a whole number), #5114, #5115 (one bad entry of a list
-attribute is a warning: on the JavaScript core in `parameters`, `variables` and a math input's
-function names, on the cells core in the function names), #5096 (the cells core
-doesn't compute an expression with no reference in a boolean attribute: it is false), #5065 (an
-attribute written with no value is read as one written empty: on the JavaScript core an error at
-the whole tag, unless it is a boolean or a keyword; on the cells core silently empty, or read as not
-written with a warning).
+**Status.** Known violations: #3072 (text that isn't a valid value is read as `NaN` or the default,
+silently or with a warning or info at the whole tag), #2825 (no error box after a tag with an
+attribute in error), #5062 (`numVariants="2+2"` on a `<variantControl>` is ignored), #5074
+(`numToSelect="1+1"` is read, with an info that it isn't a whole number), #5085 (the cells core
+refuses it), #5114, #5115 (one bad entry of a list attribute is a warning: on the JavaScript core in
+`parameters`, `variables` and a math input's function names, on the cells core in the function
+names), #5065 (an attribute written with no value is read as one written empty: on the JavaScript
+core an error at the whole tag, unless it is a boolean or a keyword; on the cells core silently
+empty, or read as not written with a warning).
 
 **Cases.**
 
@@ -94,6 +92,20 @@ written with a warning).
 name: a number attribute written as text is read as math
 doenetML: <number displayDigits="2+2">1.23456</number>
 expect: { shows: "1.235" }
+```
+
+```yaml case
+name: a selection's numToSelect written as a sum is read as math
+doenetML: |
+    <variantControl uniqueVariants="false"/><p>[<selectFromSequence to="3" numToSelect="1+2" sort/>|<selectPrimeNumbers to="6" numToSelect="1+2" sort/>|<select numToSelect="1+1" type="text">u u</select>]</p>
+expect: { shows: "[1, 2, 3|2, 3, 5|u, u]" }
+expectedFailures:
+    cells:
+        ref: "#5085"
+        reason: "it is refused where the selection isn't a select"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"1+2\""'
 ```
 
 ```yaml case
@@ -334,16 +346,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0072 at "<list type>1 2</list>"'
             - 'after the load: unexpected error doenet-e0072 at "<matchesPattern pattern=\"x\" parameters>x</matchesPattern>"'
             - 'after the load: unexpected error doenet-e0072 at "<sideBySide name=\"sbs\" widths><p>a</p><p>b</p></sideBySide>"'
-    cells:
-        ref: "#5065"
-        reason: "read as written empty, with no diagnostic"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: s shows'
-            - 'after the load: no error at "prefill"'
-            - 'after the load: no error at "parameters"'
-            - 'after the load: ti shows "[true]", expected "[]"'
-            - 'after the load: p shows "[true]", expected "[]"'
 ```
 
 ```yaml case
@@ -495,13 +497,21 @@ steps:
 ### ATTRIBUTES-1.2: an attribute that is exactly one reference reads as that reference
 
 **Rule.** An attribute whose whole value is one reference (`hide="$b"`, `xMin="$n"`) is the value
-of what it references, read as the attribute's type, and follows it as it changes.
+of what it references, read as the attribute's type, and follows it as it changes. **So does a
+count:** `numInputs`, `numOutputs`, `numRows`, `numColumns`, `numIterates`, `numSides`,
+`numVertices` and `maxNumber` are values like any other, and `numRows="$n"` gives the matrix more or
+fewer rows as `n` changes. The attributes read when the document loads instead, before any
+reference, are those of TYPES-2.5 and of a `<variantControl>`, the `styleNumber` of a
+`<styleDefinition>` (styleDefinition.style-number) and a `<choiceInput>`'s `inline`
+(REFERENCES-1.11), all written literally, and a selection's parameters, which take only a reference
+the load can read (CHOICES-2.6).
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<booleanInput name="b"/><p hide="$b">a</p>` | shows `[false] a`; checking `b` shows `[true]` |
 | `<number name="n">-3</number><graph name="g" xMin="$n"/><p>$g.xMin</p>` | shows `-3 [graph] -3` |
+| `<mathInput name="n" prefill="2"/><p><list maxNumber="$n">1 2 3 4</list></p>` | shows `[2] 1, 2`. Type `3`: `[3] 1, 2, 3` |
 
 **Exceptions.**
 - An attribute that names a type, a tag or a property, or decides whether a value is one value or
@@ -511,7 +521,11 @@ of what it references, read as the attribute's type, and follows it as it change
 
 **Related.** ATTRIBUTES-2.2, ATTRIBUTES-1.3, REFERENCES-2.2, TYPES-2.5.
 
-**Status.** Holds.
+**Status.** Known violations, all of the cells core: #5383 (a function's `numInputs` or `numOutputs`
+read from an input is refused, and a `numInputs` read from a number a reader changes keeps its first
+value), #5412 (so does a list's `maxNumber`), #2965 (a `<matrix>`'s size that follows a value is
+refused), #3832 (and so is a `<collect>`'s `maxNumber`), #3010 (and so is a reference in some
+attributes, as a curve's `splineForm` or an image's `width`).
 
 **Cases.**
 
@@ -536,6 +550,38 @@ expect: { shows: "c" }
 name: a number attribute that is one reference is its value
 doenetML: <number name="n">-3</number><graph name="g" xMin="$n"/><p>$g.xMin</p>
 expect: { shows: "-3 [graph] -3" }
+```
+
+```yaml case
+name: a count that is one reference to a number a reader can change follows it
+doenetML: |
+    <number name="n">2</number><mathInput name="mi" bindValueTo="$n"/>
+    <setup><function name="f">2x</function><functionIterates name="it" function="$f" initialValue="1" numIterates="$n"/></setup>
+    <graph><regularPolygon name="s" numSides="$n"/><regularPolygon name="v" numVertices="$n"/></graph><matrixInput name="m" numRows="$n" numColumns="1"/>
+    <p name="p">$it.iterates|$s.numSides|$v.numVertices|$m.numRows</p><p name="q"><list maxNumber="$n">1 2 3 4</list></p>
+expect: { showsOf: [{ name: p, shows: "2, 4|2|2|2" }, { name: q, shows: "1, 2" }], diagnostics: [{ level: info, marks: 'numIterates="$n"' }, { level: info, marks: 'numSides="$n"' }, { level: info, marks: 'numVertices="$n"' }, { level: info, marks: 'numRows="$n"' }, { level: info, marks: 'maxNumber="$n"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "2, 4, 8|3|3|3" }, { name: q, shows: "1, 2, 3" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
+            - 'no info at "numSides=\"$n\""'
+            - 'no info at "numVertices=\"$n\""'
+            - 'no info at "numRows=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
+    cells:
+        ref: "#5412, #5180"
+        reason: "the list keeps its first count; no info at load where a reader could cause it"
+        fails:
+            - 'no info at "numIterates=\"$n\""'
+            - 'no info at "numSides=\"$n\""'
+            - 'no info at "numVertices=\"$n\""'
+            - 'no info at "numRows=\"$n\""'
+            - 'no info at "maxNumber=\"$n\""'
+            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -655,8 +701,7 @@ of the attribute's type would be, and is recomputed whenever a reference changes
 
 **Related.** ATTRIBUTES-1.2, ATTRIBUTES-2.3, VALUES-1.1.
 
-**Status.** Known violations: #3010 (the cells core refuses an expression in a point's `hide`, and
-a reference in a sideBySide's `widths`, an error with a box).
+**Status.** Known violation: #5356 (the cells core: a `hide` compares an unordered math in order).
 
 **Cases.**
 
@@ -709,11 +754,101 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point>($a, 2$a)</point>"'
+```
+
+```yaml case
+name: a point written in a repeat with its value reads its own iteration's, and a drag changes only the coordinate written as text, kept while the iteration is gone and through a reload
+principle: [INTERACTION-1.2, REPEATS-1.2, SAVING-2.1]
+doenetML: |
+    <mathInput name="mi" prefill="2"/>
+    <repeatForSequence name="r" from="1" to="$mi" valueName="i"><graph><point name="P">($i, 0)</point></graph></repeatForSequence>
+    <p name="p">$r[1].P|$r[2].P|$r[3].P</p>
+expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 0)|＿" }], diagnostics: &d [{ level: info, marks: 'to="$mi"' }, { level: info, marks: "$r[1].P" }, { level: info, marks: "$r[2].P" }, { level: info, marks: "$r[3].P" }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 0)|(3, 0)" }], diagnostics: *d } }
+    - { do: drag, name: "r[3].P", to: [7, 8], expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 0)|(3, 8)" }], diagnostics: *d } }
+    - { do: drag, name: "r[2].P", to: [5, 6], expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 6)|(3, 8)" }], diagnostics: *d } }
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "(1, 0)|＿|＿" }], diagnostics: *d } }
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 6)|(3, 8)" }], diagnostics: *d } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(1, 0)|(2, 6)|(3, 8)" }], diagnostics: *d } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "to=\"$mi\""'
+            - 'no info at "$r[1].P"'
+            - 'no info at "$r[2].P"'
+            - 'no info at "$r[3].P"'
+```
+
+```yaml case
+name: a hide, a case's condition and a feedback's condition written with references are true and false as the same words in a boolean are, a comparison of blanks false and an unordered math in any order
+principle: [VALUES-1.2]
+doenetML: |
+    <booleanInput name="bi"/><mathInput name="mi" prefill="1"/><textInput name="ti" prefill="x"/><setup><math name="e"/><math name="u" unordered>(1, 2)</math><number name="n">$mi</number></setup>
+    <p name="p1" hide="$e + 1 = 1 + $e">one</p><p name="p2" hide="$u = (2, 1) and $n > 1">two</p><p name="p3" hide="$ti = y">three</p><p name="p4" hide="not $bi">four</p>
+    <conditionalContent><case condition="$n > 2"><p>big</p></case><else><p>small</p></else></conditionalContent><feedback condition="$mi > 2"><p>more</p></feedback>
+expect: { shows: "[false][1][x]onetwothreesmall" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { shows: "[false][3][x]onethreebigmore" } }
+    - { do: typeText, name: ti, value: "y", expect: { shows: "[false][3][y]onebigmore" } }
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[true][3][y]onefourbigmore" } }
+    - { do: reload, expect: { shows: "[true][3][y]onefourbigmore" } }
+expectedFailures:
+    cells:
+        ref: "#5356"
+        reason: "the hide compares the unordered math in order"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeText): shows"
+            - "after step 3 (setBoolean): shows"
+            - "after step 4 (reload): shows"
+```
+
+```yaml case
+name: a line's equation and a curve's parMin and parMax written with a reference follow it, through a reload
+principle: SAVING-2.1
+doenetML: |
+    <mathInput name="mi" prefill="1"/><setup><number name="a">$mi</number></setup>
+    <graph><line name="l" equation="y = $a x + 1"/><curve name="c" parMin="$a - 4" parMax="2 $a">(t, t^2)</curve></graph>
+    <p name="p">$l.equation|$l.slope|$c.parMin|$c.parMax</p>
+expect: { showsOf: [{ name: p, shows: "y = 1 x + 1|1|-3|2" }], diagnostics: [{ level: info, marks: 'equation="y = $a x + 1"' }, { level: info, marks: 'parMin="$a - 4"' }, { level: info, marks: 'parMax="2 $a"' }] }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "y = 3 x + 1|3|-1|6" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "y = 3 x + 1|3|-1|6" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "equation=\"y = $a x + 1\""'
+            - 'no info at "parMin=\"$a - 4\""'
+            - 'no info at "parMax=\"2 $a\""'
     cells:
         ref: "#5180"
         reason: "no info at load where a reader could cause it"
         fails:
-            - 'no info at "<point>($a, 2$a)</point>"'
+            - 'no info at "parMin=\"$a - 4\""'
+            - 'no info at "parMax=\"2 $a\""'
+```
+
+```yaml case
+name: a label's anchor and a vector written with coordinates of a point follow it
+doenetML: |
+    <mathInput name="a" prefill="2"/><graph><point name="P">(4, 6)</point><label name="l" anchor="($P.x/2, $a)">x</label><vector name="v">($a, $P.y)</vector></graph>
+    <p name="p">$l.anchor|$v</p>
+expect: { showsOf: [{ name: p, shows: "(2, 2)|(2, 6)" }], diagnostics: [{ level: info, marks: 'anchor="($P.x/2, $a)"' }, { level: info, marks: '<vector name="v">($a, $P.y)</vector>' }] }
+steps:
+    - { do: drag, name: P, to: [8, 1], expect: { showsOf: [{ name: p, shows: "(4, 2)|(2, 1)" }] } }
+    - { do: typeMath, name: a, value: "5", expect: { showsOf: [{ name: p, shows: "(4, 5)|(5, 1)" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "anchor=\"($P.x/2, $a)\""'
+            - 'no info at "<vector name=\"v\">($a, $P.y)</vector>"'
 ```
 
 ### ATTRIBUTES-2.3: a change to an attribute written as an expression goes back through it as for a value of its type
@@ -901,6 +1036,102 @@ expect:
     diagnostics: []
 ```
 
+```yaml case
+name: a drag of a point, its extend or a vector, or of a point written from its coordinates, changes the number one coordinate reads and the text of the others, each from where the last drag left it, through a reload
+principle: [INTERACTION-1.2, SAVING-2.1]
+doenetML: |
+    <setup><number name="a">1</number><number name="b">1</number></setup>
+    <graph><point name="P">($a, 0)</point><point name="Q" extend="$P"/></graph><graph><vector name="v">($b, 2)</vector><point name="R">($v.y, $b)</point></graph>
+    <p name="p">$P|$Q|$a|$v|$R|$b</p>
+expect: { showsOf: [{ name: p, shows: "(1, 0)|(1, 0)|1|(1, 2)|(2, 1)|1" }] }
+steps:
+    - { do: drag, name: P, to: [3, 7], expect: { showsOf: [{ name: p, shows: "(3, 7)|(3, 7)|3|(1, 2)|(2, 1)|1" }] } }
+    - { do: drag, name: Q, to: [6, 5], expect: { showsOf: [{ name: p, shows: "(6, 5)|(6, 5)|6|(1, 2)|(2, 1)|1" }] } }
+    - { do: drag, name: v, to: [4, 5], expect: { showsOf: [{ name: p, shows: "(6, 5)|(6, 5)|6|(4, 5)|(5, 4)|4" }] } }
+    - { do: drag, name: R, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(6, 5)|(6, 5)|6|(8, 7)|(7, 8)|8" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(6, 5)|(6, 5)|6|(8, 7)|(7, 8)|8" }] } }
+```
+
+```yaml case
+name: an action on a point of three coordinates, one of them a reference, changes the number it reads and the others' text, and one on a point written from those reaches them
+principle: [INTERACTION-1.2, SAVING-2.1]
+doenetML: |
+    <setup><number name="a">1</number><point name="P">($a, 2, 3)</point><point name="Q">($P.y, $P.z, 0)</point></setup>
+    <updateValue name="u" target="$P" newValue="(7,8,9)"/><updateValue name="v" target="$Q" newValue="(4,5,6)"/>
+    <p name="p">$P|$Q|$a</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2, 3)|(2, 3, 0)|1" }] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(7, 8, 9)|(8, 9, 0)|7" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "(7, 4, 5)|(4, 5, 6)|7" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(7, 4, 5)|(4, 5, 6)|7" }] } }
+```
+
+```yaml case
+name: points whose coordinates read each other's extends pass a drag around, and each number is where it was dropped
+principle: INTERACTION-1.2
+doenetML: |
+    <graph><point name="A">($Be.y, 2)</point><point name="B">($Ae.y, 1)</point></graph><graph><point name="Ae" extend="$A"/><point name="Be" extend="$B"/></graph>
+    <p name="p">$A|$B|$Ae|$Be</p>
+expect: { showsOf: [{ name: p, shows: "(1, 2)|(2, 1)|(1, 2)|(2, 1)" }] }
+steps:
+    - { do: drag, name: A, to: [-4, 9], expect: { showsOf: [{ name: p, shows: "(-4, 9)|(9, -4)|(-4, 9)|(9, -4)" }] } }
+    - { do: drag, name: Be, to: [3, 5], expect: { showsOf: [{ name: p, shows: "(5, 3)|(3, 5)|(5, 3)|(3, 5)" }] } }
+```
+
+```yaml case
+name: a coordinate written from the least or the greatest of a list isn't moved by a drag
+principle: INTERACTION-1.2
+doenetML: |
+    <setup><list name="l" type="number">3 8 5</list><max name="m">$l</max><min name="n">$l</min></setup>
+    <graph><point name="P">($n, $m - 1)</point><point name="free">(0, 0)</point></graph><p name="p">$P|$l|$free</p>
+expect: { showsOf: [{ name: p, shows: "(3, 7)|3, 8, 5|(0, 0)" }] }
+steps:
+    - { do: drag, name: P, to: [6, 2], expect: { showsOf: [{ name: p, shows: "(3, 7)|3, 8, 5|(0, 0)" }] } }
+    - { do: drag, name: free, to: [6, 2], expect: { showsOf: [{ name: p, shows: "(3, 7)|3, 8, 5|(6, 2)" }] } }
+```
+
+```yaml case
+name: in a section, its copy and its extend, a point written with a reference outside reads and writes it, and a coordinate written as text is the copy's own
+principle: [COPIES-1.1, SAVING-2.1]
+doenetML: |
+    <setup><number name="a">1</number></setup><section name="s"><graph><point name="P">($a, 0)</point></graph></section><section name="s2" copy="$s"/><section name="s3" extend="$s"/>
+    <graph><point name="C" copy="$s.P"/></graph><p name="p">$a|$s.P|$s2.P|$s3.P|$C</p>
+expect: { showsOf: [{ name: p, shows: "1|(1, 0)|(1, 0)|(1, 0)|(1, 0)" }] }
+steps:
+    - { do: drag, name: s.P, to: [3, 7], expect: { showsOf: [{ name: p, shows: "3|(3, 7)|(3, 0)|(3, 7)|(3, 0)" }] } }
+    - { do: drag, name: s3.P, to: [4, 8], expect: { showsOf: [{ name: p, shows: "4|(4, 8)|(4, 0)|(4, 8)|(4, 0)" }] } }
+    - { do: drag, name: C, to: [5, 9], expect: { showsOf: [{ name: p, shows: "5|(5, 8)|(5, 0)|(5, 8)|(5, 9)" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "5|(5, 8)|(5, 0)|(5, 8)|(5, 9)" }] } }
+```
+
+```yaml case
+name: a drag of a vertex, an endpoint or a head written with references changes what they read, and the text beside it
+principle: [INTERACTION-1.2, SAVING-2.1]
+doenetML: |
+    <setup><number name="a">2</number><number name="b">3</number><number name="c">1</number><number name="d">4</number></setup>
+    <graph><polygon name="pg" vertices="($a, 1) (3, $b) (0, 0)"/><lineSegment name="s" endpoints="($c, 2) (4, $d)"/><vector name="v" head="($c, 3)" tail="(0, $d)"/></graph>
+    <p name="p">$pg.vertices|$s.endpoints|$v.tail $v.head|$a $b $c $d</p>
+expect: { showsOf: [{ name: p, shows: "(2, 1), (3, 3), (0, 0)|(1, 2), (4, 4)|(0, 4) (1, 3)|2 3 1 4" }] }
+steps:
+    - { do: drag, name: pg, part: 2, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(2, 1), (5, 6), (0, 0)|(1, 2), (4, 4)|(0, 4) (1, 3)|2 6 1 4" }] } }
+    - { do: drag, name: s, part: 1, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(2, 1), (5, 6), (0, 0)|(5, 6), (4, 4)|(0, 4) (5, 3)|2 6 5 4" }] } }
+    - { do: drag, name: v, to: [7, 8], expect: { showsOf: [{ name: p, shows: "(2, 1), (5, 6), (0, 0)|(7, 6), (4, 4)|(0, 4) (7, 8)|2 6 7 4" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(2, 1), (5, 6), (0, 0)|(7, 6), (4, 4)|(0, 4) (7, 8)|2 6 7 4" }] } }
+```
+
+```yaml case
+name: a line dragged whole changes what its points read, and the text beside it
+principle: [INTERACTION-1.2, SAVING-2.1]
+doenetML: |
+    <setup><number name="a">1</number><number name="b">2</number></setup>
+    <graph><line name="l" through="($a, 0) (2, $b)"/><circle name="c" through="($a, 1) (3, $b) (0, 0)"/></graph>
+    <p name="p">$l.points|$c.throughPoints|$a $b</p>
+expect: { showsOf: [{ name: p, shows: "(1, 0), (2, 2)|(1, 1), (3, 2), (0, 0)|1 2" }] }
+steps:
+    - { do: drag, name: l, to: [[3, 1], [4, 3]], expect: { showsOf: [{ name: p, shows: "(3, 1), (4, 3)|(3, 1), (3, 3), (0, 0)|3 3" }] } }
+    - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 1), (4, 3)|(3, 1), (3, 3), (0, 0)|3 3" }] } }
+```
+
 ### ATTRIBUTES-2.4: a change to a reference's attribute lands on whoever supplied the value
 
 **Rule.** A change to an attribute of a reference (an `extend`, `$x`) lands where the value came
@@ -932,7 +1163,8 @@ and every reference that reads it agrees.
 
 **Related.** ATTRIBUTES-2.1, ATTRIBUTES-2.2, INHERITANCE-1.6, INHERITANCE-1.7, COPIES-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #4998 (the cells core: a `fixed` changed through a tag made from a
+list's entry written as a tag is taken).
 
 **Cases.**
 
@@ -1123,6 +1355,27 @@ steps:
     - { do: setBoolean, name: i3, value: true, expect: { showsOf: [{ name: v3, shows: "false false" }, { name: i3, shows: "[false]" }] } }
     - { do: setBoolean, name: i4, value: false, expect: { showsOf: [{ name: v4, shows: "false true" }, { name: i4, shows: "[true]" }] } }
     - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+```
+
+```yaml case
+name: a change to the fixed of a tag made from a list's entry written as a math is refused, there and at the entry
+doenetML: |
+    <list type="math" name="l"><math>1</math> <math>2</math></list> <math extend="$l[2]" name="e"/> <booleanInput name="i" bindValueTo="$e.fixed"/> <booleanInput name="j" bindValueTo="$l[2].fixed"/>
+    <p name="p">$l[2].fixed $e.fixed</p><booleanInput name="free"/>
+expect: { showsOf: [{ name: p, shows: "false false" }] }
+steps:
+    - { do: setBoolean, name: i, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: i, shows: "[false]" }] } }
+    - { do: setBoolean, name: j, value: true, expect: { showsOf: [{ name: p, shows: "false false" }, { name: j, shows: "[false]" }] } }
+    - { do: setBoolean, name: free, value: true, expect: { showsOf: [{ name: free, shows: "[true]" }] } }
+expectedFailures:
+    cells:
+        ref: "#4998"
+        reason: "the change is taken, at the entry too"
+        fails:
+            - "after step 1 (setBoolean): p shows"
+            - "after step 1 (setBoolean): i shows"
+            - "after step 2 (setBoolean): p shows"
+            - "after step 2 (setBoolean): j shows"
 ```
 
 ```yaml case

@@ -264,15 +264,15 @@ fn an_update_value_chooses_the_choice_with_its_text() {
     let out = doc.act(uv, "updateValue", &[]);
     assert!(v(&doc, "ci", "selectedIndex").is_nan());
     assert!(
-        out.warnings.iter().any(|d| d.code == "doenet-w0223"),
+        out.refusals.iter().any(|d| d.code == "doenet-w0223"),
         "{:?}",
-        out.warnings
+        out.refusals
     );
     let c = doc.typed_text("c");
     set(&mut doc, "t", "value", c);
     let out = doc.act(uv, "updateValue", &[]);
     assert_eq!(v(&doc, "ci", "selectedIndex"), 2.0);
-    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    assert!(out.refusals.is_empty(), "{:?}", out.refusals);
     let ub = doc.resolve_path("ub").unwrap();
     doc.act(ub, "updateValue", &[]);
     assert_eq!(v(&doc, "ci", "selectedIndex"), 1.0);

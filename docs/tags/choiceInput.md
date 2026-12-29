@@ -767,14 +767,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (choose): shows"
             - 'no error at "preselectChoice=\"5\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
-            - 'no error at "preselectChoice=\"5\""'
-            - 'unexpected warning cells-preselect-no-choice at "preselectChoice=\"5\""'
 ```
 
 ```yaml case
@@ -1199,6 +1191,9 @@ expectedFailures:
         reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after step 2 (typeText): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
+            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case
@@ -1372,11 +1367,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -1430,11 +1420,6 @@ expectedFailures:
         fails:
             - 'no info at "labelPosition=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<choiceInput name=\"ci\" inline labelPosition=\"$ti\"><label>L</label><choice>a</choice></choiceInput>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ## The choices

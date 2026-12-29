@@ -116,6 +116,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Bound to a `<math>` the build lowers to numbers (`$n+1`): that math as
     // written, which an entry is written through (INTERACTION-1.3).
     let mut lowered = None;
+    // Bound to a point: the tuple of its coordinates, inside math.
+    let mut point = None;
     let mut written = None;
     let value: Wire = match (&attrs.children.value, &attrs.bindValueTo) {
         _ if element => {
@@ -129,9 +131,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
             let p = *p;
             lowered = lowered_text(ctx, p)?;
-            match lowered {
-                Some(_) => Wire::absent(),
-                None => bound_value(ctx, p)?,
+            point = point_math(ctx, p)?;
+            match (&lowered, &point) {
+                (None, None) => bound_value(ctx, p)?,
+                _ => Wire::absent(),
             }
         }
         // Given by its prefill where one is written, so an extend writing
@@ -147,7 +150,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     follows_reference = Some(*p);
                     String::new()
                 }
-                Some(ChildValue::Text { text, .. }) => text.clone(),
+                // As a `<text>` reads what is written: each run of spaces
+                // one space (VALUES-2.10).
+                Some(ChildValue::Text { text, .. }) => {
+                    crate::components::values::text::one_space_each(text)
+                        .unwrap_or_else(|| text.clone())
+                }
                 Some(ChildValue::Blank) | None => String::new(),
                 Some(_) => {
                     follows_joined = attrs.prefill.clone();
@@ -216,6 +224,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     if let Some((spec, math, mut args)) = lowered {
         args[0] = Arg::Own(wiring.hidden(math));
+        wiring.replace(at.value, Source::op(spec, args));
+    }
+    // A point's text, as a math's, which an entry is read back into as
+    // math: a tuple of its dimension writes each coordinate, anything else
+    // is refused and the point kept (COPIES-1.10, #4979; ADR 0076 §4,
+    // amended).
+    if let Some(tuple) = point {
+        let tuple = Arg::Own(wiring.hidden(tuple));
+        let mut args = vec![tuple, tuple];
+        args.extend(
+            (2..crate::components::derived::MATH_SHOWN.len()).map(|_| Arg::Const(NO_VALUE)),
+        );
+        let spec = OpSpec::Sym(crate::program::SymKind::MathText {
+            latex: false,
+            number: false,
+            rounded: false,
+            plain: false,
+        });
         wiring.replace(at.value, Source::op(spec, args));
     }
     if let Some(written) = written {
@@ -327,21 +353,20 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
     let Some(text) = written else {
         return default;
     };
+    // As if not written: an extend's, a copy's or a copyWithState's is
+    // its source's (REFERENCES-1.5, #5092), else the default.
+    let unwritten = |ctx: &mut PlanCtx<'_, '_>, default: String| {
+        ctx.extend_attr_text(name)
+            .and_then(|source| read_size(&source))
+            .filter(|&(v, unit)| unit != "%" || (name == "height") != expanded && v <= 100.0)
+            .map_or(default, |(v, unit)| format!("{}{unit}", number_text(v)))
+    };
     let Some((v, unit)) = read_size(text) else {
         ctx.error_not_boxing(&Error::BadSize {
             attr: name.into(),
             text: text.into(),
         });
-        // An extend's, a copy's or a copyWithState's is its source's
-        // (REFERENCES-1.5, #5092), else the default.
-        return ctx
-            .extend_attr_text(name)
-            .and_then(|source| read_size(&source))
-            .filter(|&(_, unit)| unit != "%" || (name == "height") != expanded)
-            .map_or(default, |(v, unit)| match unit {
-                "%" if v > 100.0 => "100%".into(),
-                _ => format!("{}{unit}", number_text(v)),
-            });
+        return unwritten(ctx, default);
     };
     if name == "height" && !expanded {
         height_ignored(ctx);
@@ -349,36 +374,47 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
     // A percentage height, or a percentage width on a one-line input, is
     // a share of nothing fixed: it does nothing, a warning, and is ignored
     // (textInput.size).
-    if unit == "%" && (name == "height") == expanded {
-        ctx.warn_at_attribute(
+    // A percentage height can't be used: the page grows to fit what it
+    // holds, so there is nothing for it to be a share of. An error at it,
+    // read as not written (textInput.size, #5234).
+    if unit == "%" && name == "height" && expanded {
+        ctx.error_at_attribute(
             name,
-            "doenet-w0269",
-            &if name == "height" {
-                format!(
-                    "The `height` attribute is `{}`, a percentage, which does nothing: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is ignored.",
-                    text.trim()
-                )
-            } else {
-                format!(
-                    "The `{name}` attribute is `{}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.",
-                    text.trim()
-                )
-            },
-            &[("attribute", name.into()), ("value", text.trim().into())],
-        );
-        return default;
-    }
-    if unit == "%" && v > 100.0 {
-        ctx.warn_at_attribute(
-            name,
-            "doenet-w0220",
+            "doenet-e0110",
             &format!(
-                "The `{name}` attribute is `{}`, more than all the space available, so it is read as `100%`.",
+                "The `{name}` attribute is `{}`, a percentage, which can't be used: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is read as not written.",
                 text.trim()
             ),
             &[("attribute", name.into()), ("value", text.trim().into())],
         );
-        return "100%".into();
+        return unwritten(ctx, default);
+    }
+    // A percentage width on a one-line input does nothing: its line closes
+    // around the input. A warning, and it is ignored.
+    if unit == "%" && name == "width" && !expanded {
+        ctx.warn_at_attribute(
+            name,
+            "doenet-w0269",
+            &format!(
+                "The `{name}` attribute is `{}`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.",
+                text.trim()
+            ),
+            &[("attribute", name.into()), ("value", text.trim().into())],
+        );
+        return default;
+    }
+    // More than all the space available: an error, read as not written.
+    if unit == "%" && v > 100.0 {
+        ctx.error_at_attribute(
+            name,
+            "doenet-e0109",
+            &format!(
+                "The `{name}` attribute is `{}`, more than all the space available, which can't be used: it is read as not written.",
+                text.trim()
+            ),
+            &[("attribute", name.into()), ("value", text.trim().into())],
+        );
+        return unwritten(ctx, default);
     }
     format!("{}{unit}", number_text(v))
 }
@@ -418,6 +454,23 @@ fn size_of_reference(
 ) -> Result<Source> {
     if name == "height" && !expanded {
         height_ignored(ctx);
+    }
+    // One the DoenetML fixes through its references (`width="$neg px"` of
+    // a number written as -20) that is no size: a warning at it, and the
+    // default is used (DIAGNOSTICS-2.2, #5253).
+    if let Some(fixed) = ctx.attr_fixed_text(name)
+        && read_size(&fixed).is_none()
+    {
+        let error = Error::BadSize {
+            attr: name.into(),
+            text: fixed.trim().into(),
+        };
+        ctx.warn_at_attribute(
+            name,
+            "cells-bad-size",
+            &error.to_string(),
+            &[("attribute", name.into()), ("value", fixed.trim().into())],
+        );
     }
     let text = crate::components::values::text::text_of_children(ctx, wiring, written, None)?;
     let text = wiring.hidden_wire(text);
@@ -530,6 +583,22 @@ fn lowered_text(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<(OpSpec, S
         plain: false,
     });
     Ok(Some((spec, math, args)))
+}
+
+/// The tuple of the coordinates of the point named whole by `p`, inside
+/// math (ADR 0089), as a math input bound to it holds it. None for any
+/// other referent.
+fn point_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Source>> {
+    let q = bound(ctx, p)?;
+    if ctx.ref_prop_name(q).is_some()
+        || ctx.entry_kind(&ListEntry::Ref(q)) != Some(ValueKind::Point)
+    {
+        return Ok(None);
+    }
+    let reference = Source::reference(q);
+    Ok(ctx
+        .operand_expr(&reference)
+        .map(|id| Source::Flow(Flow::MathHandle(id, crate::program::Post::None))))
 }
 
 /// The input's value bound by reference `p` ([`bound`]): a number, an

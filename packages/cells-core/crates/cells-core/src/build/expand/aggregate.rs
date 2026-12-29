@@ -531,7 +531,11 @@ impl<'c> Builder<'c> {
             } else if let Some(k) = anchor.iter().position(|&a| a == pi) {
                 // Where it is drawn in a graph: where its value is, else
                 // the origin, as a math written there with none is.
-                match row_type.anchor_props() {
+                // A math value's is none it was given (#4176).
+                match Some(row_type)
+                    .filter(|&r| r != Role::MathValue.ty())
+                    .and_then(|r| r.anchor_props())
+                {
                     Some(at) => BuiltSource::Alias(self.slot(row, at[k])),
                     None => BuiltSource::Const(0.0),
                 }
@@ -579,7 +583,30 @@ impl<'c> Builder<'c> {
         if let Some(own) = style(self, row) {
             let own = self.slot(row, own);
             let missing = self.missing_slot();
-            if !matches!(self.sources[own.index()], BuiltSource::Alias(s) if s == missing) {
+            // None of its own: the missing value, or a style it takes
+            // that is unset (a numeric operator's, #4176).
+            let mut at = own;
+            while let BuiltSource::Alias(s) = self.sources[at.index()]
+                && s != missing
+                && s != at
+            {
+                at = s;
+            }
+            let none = match self.sources[at.index()] {
+                BuiltSource::Alias(s) => s == missing,
+                BuiltSource::Const(v) => at != own && v.is_nan(),
+                // Not stamped yet: the operator's, stamped after its
+                // results are gathered.
+                BuiltSource::Unset => {
+                    at != own && at.index() < self.slot_comp.len() && {
+                        let of = self.slot_comp[at.index()];
+                        (self.components.component_type.get(of.index()))
+                            .is_some_and(|ty| ty.computes_entries())
+                    }
+                }
+                _ => false,
+            };
+            if !none {
                 return;
             }
         }

@@ -677,6 +677,28 @@ fn marked(
     failure
 }
 
+/// What is written in the element children of `node` that have no row of
+/// their own, sugar it was made from (a conditional content's `condition`,
+/// a point's `<constrainTo>`, #5137): their attributes and content, and
+/// so on down through such children.
+fn sugar_written(
+    d: &crate::dast::Dast,
+    rows: &crate::fx::HashSet<NodeId>,
+    node: NodeId,
+) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut todo: Vec<NodeId> = d.children(node).to_vec();
+    while let Some(k) = todo.pop() {
+        if d.kind(k) != crate::dast::NodeKind::Element || rows.contains(&k) {
+            continue;
+        }
+        out.extend(d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied()));
+        out.extend(d.children(k).iter().copied());
+        todo.extend(d.children(k).iter().copied());
+    }
+    out
+}
+
 /// The references written on the loop of `members` (NAMES-1.7,
 /// DIAGNOSTICS-2.4): those written directly in a member element's
 /// attributes or content whose path names another member element, in
@@ -853,12 +875,7 @@ fn loop_references(
             .flat_map(|a| d.attr_children(a).iter().copied())
             .chain(d.children(node).iter().copied())
             .chain(given)
-            .chain(
-                d.children(node)
-                    .iter()
-                    .filter(|&&k| d.kind(k) == crate::dast::NodeKind::Element && !rows.contains(&k))
-                    .flat_map(|&k| d.attrs(k).flat_map(|a| d.attr_children(a).iter().copied())),
-            )
+            .chain(sugar_written(d, &rows, node))
             .collect();
         // A reference that makes the element (`extend`, `copy`) is
         // marked at the element, the tag it makes (DIAGNOSTICS-2.5, #5013).

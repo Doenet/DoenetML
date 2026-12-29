@@ -138,11 +138,6 @@ expectedFailures:
         fails:
             - "after the load: renders g1.pg: vertices"
             - 'no info at "vertices=\"(1,2) (-1,5) ($mi,7) (3,-5) (-4,-3)\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "vertices=\"(1,2) (-1,5) ($mi,7) (3,-5) (-4,-3)\""'
 ```
 
 ## Properties
@@ -740,11 +735,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```

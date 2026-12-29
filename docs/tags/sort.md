@@ -134,11 +134,6 @@ expectedFailures:
         reason: "no warning at an index the DoenetML fixes past the end"
         fails:
             - 'after the load: no warning at "$l[$five]"'
-    cells:
-        ref: "#5214"
-        reason: "no warning at an index the DoenetML fixes past the end"
-        fails:
-            - 'after the load: no warning at "$l[$five]"'
 ```
 
 ```yaml case
@@ -234,11 +229,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "coords=\"$cs\""'
-    cells:
-        ref: "#3444, #5180"
-        reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box; no info at load where a reader could cause it"
-        fails:
-            - 'no info at "coords=\"$cs\""'
 ```
 
 ```yaml case
@@ -260,6 +250,82 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "sortByProp=\"nope\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"nope\""'
+```
+
+```yaml case
+name: a sortByProp that names no property of the items is an error at it, on points, numbers and a sortIndices, and the items keep the order written, the box after them
+doenetML: |
+    <p name="p"><sort sortByProp="height"><point>(3,1)</point> <point>(1,2)</point></sort></p><p name="q"><sort sortByProp="x" type="number">3 1 2</sort></p><p name="r"><sortIndices sortByProp="height"><point>(3,2)</point> <point>(1,1)</point></sortIndices></p><p name="s"><sort sortByProp="value">c a b</sort></p>
+expect:
+    showsOf: [{ name: p, shows: "(3, 1), (1, 2) ⟦⟧" }, { name: q, shows: "3, 1, 2 ⟦⟧" }, { name: r, shows: "1, 2 ⟦⟧" }, { name: s, shows: "a, b, c" }]
+    diagnostics:
+        - { level: error, marks: 'sortByProp="height"', quotes: ["height"] }
+        - { level: error, marks: 'sortByProp="x"', quotes: ["x"] }
+        - { level: error, marks: 'sortByProp="height"', quotes: ["height"] }
+expectedFailures:
+    js:
+        ref: "#4503"
+        reason: "a warning, with no box"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: q shows'
+            - 'after the load: r shows'
+            - 'after the load: no error at "sortByProp=\"height\""'
+            - 'after the load: no error at "sortByProp=\"x\""'
+            - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"height\""'
+            - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"x\""'
+```
+
+```yaml case
+name: a sortByProp in another case is applied, on points, texts and a sortIndices, with a warning at it
+principle: NAMES-1.1
+doenetML: |
+    <p name="p"><sort sortByProp="X"><point>(3,1)</point> <point>(1,2)</point></sort></p><p name="q"><sort sortByProp="Y"><point>(3,2)</point> <point>(1,1)</point></sort></p><p name="r"><sort sortByProp="Value">c a b</sort></p><p name="s"><sortIndices sortByProp="Y"><point>(3,2)</point> <point>(1,1)</point></sortIndices></p>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2), (3, 1)" }, { name: q, shows: "(1, 1), (3, 2)" }, { name: r, shows: "a, b, c" }, { name: s, shows: "2, 1" }]
+    diagnostics:
+        - { level: warning, marks: 'sortByProp="X"', quotes: ['sortByProp="x"'] }
+        - { level: warning, marks: 'sortByProp="Y"', quotes: ['sortByProp="y"'] }
+        - { level: warning, marks: 'sortByProp="Value"', quotes: ['sortByProp="value"'] }
+        - { level: warning, marks: 'sortByProp="Y"', quotes: ['sortByProp="y"'] }
+expectedFailures:
+    cells:
+        ref: "#5344"
+        reason: "applied, with no warning"
+        fails:
+            - 'after the load: no warning at "sortByProp=\"X\""'
+            - 'after the load: no warning at "sortByProp=\"Y\""'
+            - 'after the load: no warning at "sortByProp=\"Value\""'
+```
+
+```yaml case
+name: a sort of points and a text is that error alone, though its sortByProp is in another case
+principle: LISTS-2.5
+doenetML: |
+    <p><sort sortByProp="X"><point>(3,1)</point> <point>(1,2)</point> <text>a</text></sort></p>
+expect:
+    diagnostics:
+        - { level: error, marks: '<sort sortByProp="X"><point>(3,1)</point> <point>(1,2)</point> <text>a</text></sort>' }
+```
+
+```yaml case
+name: lists of points and of vectors sort as their points and vectors do, and text beside them is read as a point
+doenetML: |
+    <list name="pl" type="point">(3,1) (1,2) (2,0)</list>
+    <list name="vl" type="vector"><vector tail="(5,6)" head="(7,9)"/><vector tail="(1,1)" head="(2,0)"/><vector tail="(3,0)" head="(3,5)"/></list>
+    <p name="a"><sort>$pl</sort> | <sort sortByComponent="2">$pl</sort> | <sort sortByProp="y">$pl</sort> | <sort>$pl (0,5) <point>(2.5,1)</point></sort> | <sortIndices>$pl</sortIndices></p>
+    <p name="b"><sort>$vl</sort></p><p name="c"><sort sortVectorsBy="tail">$vl</sort> | <sort sortVectorsBy="tail" sortByComponent="2">$vl</sort></p>
+expect:
+    showsOf:
+        - { name: a, shows: "(1, 2), (2, 0), (3, 1) | (2, 0), (3, 1), (1, 2) | (2, 0), (3, 1), (1, 2) | (0, 5), (1, 2), (2, 0), (2.5, 1), (3, 1) | 2, 3, 1" }
+        - { name: b, shows: "(0, 5), (1, -1), (2, 3)" }
+        - { name: c, shows: "(1, -1), (0, 5), (2, 3) | (0, 5), (1, -1), (2, 3)" }
+expectedFailures:
+    cells:
+        ref: "#5315"
+        reason: "a list of vectors is sorted by displacement"
+        fails:
+            - "after the load: c shows"
 ```
 
 ## As the document runs
@@ -301,11 +367,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "length=\"$n\""'
 ```
@@ -417,11 +478,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
 ```

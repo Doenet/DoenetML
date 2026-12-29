@@ -193,11 +193,10 @@ and the fields of an extended or copied answer with content of its own name noth
 JavaScript core: before the first submission, the record of one response shows nothing, and a
 boolean response `false`), #4383 (the JavaScript core: an input named also by
 `referencesAreResponses`, or read twice by the awards, counts twice), #4482 (the JavaScript core: an
-input's name is no error when the response is its entry), #2991 (the cells core: no `numResponses`),
-#3886 (the JavaScript core: an error in the reference of an `extend` is marked at the tag), #5234
-(both cores: a warning, or nothing, where the diagnostic is an error at the attribute). Open: #3192.
-`numResponses`, a boolean response before a submission, and an input as one response: decided on
-#3250.
+input's name is no error when the response is its entry), #3886 (the JavaScript core: an error in
+the reference of an `extend` is marked at the tag), #5234 (both cores: a warning, or nothing, where
+the diagnostic is an error at the attribute). Open: #3192. `numResponses`, a boolean response before
+a submission, and an input as one response: decided on #3250.
 
 **Cases.**
 
@@ -344,12 +343,6 @@ steps:
               - { level: error, marks: 'forAnswer="$m"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "forAnswer=\"$m\""'
-            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
-    cells:
         ref: "#5234"
         reason: "a warning, with no error box"
         fails:
@@ -534,11 +527,6 @@ expectedFailures:
             - 'no error at "$a.currentResponses.mi"'
             - 'no error at "$a.submittedResponses.mi"'
             - 'no error at "$b.currentResponses.mi"'
-            - 'no info at "$mi[1]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$mi[1]"'
 ```
 
@@ -1071,11 +1059,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1232,12 +1215,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -1256,11 +1233,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "type=\"Math\""'
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1352,18 +1324,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0078 at "type=\"bad\""'
             - 'unexpected warning doenet-w0078 at "type=\"banana\""'
             - 'unexpected info doenet-i0051 at "<answer name=\"b\" type=\"bad\"><shortDescription>bad type</shortDescription>x</answer>"'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 4 (submit): shows"
-            - 'no error at "type=\"bogus\""'
-            - 'no error at "type=\"bad\""'
-            - 'no error at "type=\"banana\""'
-            - 'unexpected warning doenet-w0078 at "type=\"bogus\""'
-            - 'unexpected warning doenet-w0078 at "type=\"bad\""'
-            - 'unexpected warning doenet-w0078 at "type=\"banana\""'
 ```
 
 ```yaml case
@@ -1498,7 +1458,7 @@ steps:
     - { do: typeText, name: c, value: hi, expect: { diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }] } }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1", diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <math>x</math> }, { level: warning, marks: <math>y</math> }, { level: warning, marks: <math>y</math> }] } }
 expectedFailures:
-    js: &runFails
+    js:
         ref: "#5232"
         reason: "the warning is at the answer that holds the misplaced math, not at it"
         fails:
@@ -1507,7 +1467,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0107 at "<answer><textInput/> <award><text>hello</text></award> <math>x</math></answer>"'
             - 'unexpected warning doenet-w0107 at "<answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer>"'
             - 'unexpected warning doenet-w0107 at "<answer name=\"c\"><text>hello</text><award><text>hi</text></award><math>y</math></answer>"'
-    cells: *runFails
 ```
 
 ```yaml case
@@ -1663,12 +1622,6 @@ expect:
         - { level: warning, marks: <when>true</when> }
 expectedFailures:
     js:
-        ref: "#5232"
-        reason: "the warning is at the tag that holds the misplaced one, not at it"
-        fails:
-            - 'after the load: no warning at "<when>true</when>"'
-            - 'after the load: unexpected warning doenet-w0107 at "<p><when>true</when></p>"'
-    cells:
         ref: "#5232"
         reason: "the warning is at the tag that holds the misplaced one, not at it"
         fails:
@@ -2470,10 +2423,10 @@ earns nothing.
 
 **Related.** ANSWERS-1.3, ANSWERS-1.8, VALUES-1.3.
 
-**Status.** Known violations: #2830 (membership and containment still read a lone value as a set
-of one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`,
-`numSignErrorsMatched` makes `x = x` false), #3757 (under `matchByExactPositions` a set is
-compared in order, on both cores).
+**Status.** Known violations: #2830 (membership and containment still read a lone value as a set of
+one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`, `numSignErrorsMatched`
+makes `x = x` false), #3757 (the JavaScript core: under `matchByExactPositions` a set is compared in
+order).
 
 **Cases.**
 
@@ -4308,7 +4261,7 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Status.** Known violations: #4383 (the JavaScript core: a component the awards read twice, or
 `<considerAsResponses>` names twice, is two responses), #4454 (and in a repeat's first iteration it
-counts one response, not two), #4338 (the cells core doesn't record a reference to a whole
+counts one response, not two), #5411 (the cells core doesn't record a reference to a whole
 `<group>` as a response).
 
 **Cases.**
@@ -4939,6 +4892,41 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
             - "after step 1 (submit): p shows"
             - 'after step 1 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
+```
+
+```yaml case
+name: a referencesAreResponses written with no $ is an error at it, and the answer works as if it weren't written
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <mathInput name="n1"/> <mathInput name="n2"/> <answer name="a"><award referencesAreResponses="n1 n2"><when>$n1+$n2=3</when></award></answer> <p name="p">$a.creditAchieved</p>
+expect:
+    shows: "[] [] [answer] ⟦⟧ 0"
+    diagnostics:
+        - { level: error, marks: 'referencesAreResponses="n1 n2"' }
+steps:
+    - { do: typeMath, name: n1, value: "1", expect: {} }
+    - { do: typeMath, name: n2, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1" }] } }
+expectedFailures:
+    js:
+        ref: "#5234"
+        reason: "a warning, with no error box"
+        fails:
+            - 'after the load: shows'
+            - 'no error at "referencesAreResponses=\"n1 n2\""'
+            - 'unexpected warning doenet-w0077 at "referencesAreResponses=\"n1 n2\""'
+    cells:
+        ref: "#5234"
+        reason: "the answer is refused, an error box in its place"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "referencesAreResponses=\"n1 n2\""'
+            - 'after step 1 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
+            - 'after step 2 (typeMath): no error at "referencesAreResponses=\"n1 n2\""'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"n1 n2\"><when>$n1+$n2=3</when></award></answer>"'
+            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied

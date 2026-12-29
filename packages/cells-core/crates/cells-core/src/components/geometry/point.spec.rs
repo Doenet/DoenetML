@@ -156,6 +156,7 @@ spec! {
     case "a repeat in a constraint whose count follows a value" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
                   <mathInput name="n" prefill="0"/>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "P.y" = 2.9 }
         request { "n.value" = 2 }
         expect { "P.y" = 2 }
@@ -386,6 +387,8 @@ spec! {
     case "a grid's parameters may be bound" {
         doenet r#"<mathInput name="dx" prefill="3"/>
                   <graph><point name="P" xs="4 1.2"><constrainToGrid dx="$dx"/></point></graph>"#;
+        // A setting a reader can clear is an info at load (DIAGNOSTICS-2.9).
+        diagnostics ["cells-setting-default"]
         expect { "P.coords" = (3, 1) }
         request { "dx.value" = 5 }
         expect { "P.coords" = (5, 1) }
@@ -671,6 +674,8 @@ spec! {
         doenet r#"<textInput name="ti" prefill="(5,6)"/><point name="P" coords="$ti"/><point name="Q">$ti</point>
                   <choiceInput name="c" preselectChoice="2"><label>c</label><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
                   <point name="R" coords="$c.selectedValue"/>"#;
+        // A position read from what a reader enters (DIAGNOSTICS-2.9).
+        diagnostics ["cells-position-from-input", "cells-position-from-input", "cells-position-from-input"]
         expect { "P.x" = 5, "P.y" = 6, "Q.x" = 5, "Q.y" = 6, "R.x" = 3, "R.y" = 4 }
         request { "ti.value" = "(7,8)" }
         expect { "P.x" = 7, "P.y" = 8, "Q.y" = 8 }
@@ -700,7 +705,7 @@ spec! {
                   <vector name="v">$m</vector>
                   <point name="E" xs="$l"/><point name="F" xs="$l 7"/><point name="G" xs="$m"/><vector name="H" xs="$l"/><point name="I" xs="$F.xs"/>
                   <math name="t">($A, $B, $C, $D, $v)</math>"#;
-        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        diagnostics["cells-parameter-may-empty", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
         expect { "t.expr" = "(＿, ＿, ＿, ＿, ＿)", "A.numDimensions" = 1, "B.numDimensions" = 1, "v.numDimensions" = 1,
                  "E.coords" = (4, 5), "F.coords" = (4, 5, 7), "G.z" = 3, "H.displacement" = (4, 5), "I.coords" = (4, 5, 7) }
         request { "E.x" = 9 }
@@ -726,6 +731,6 @@ spec! {
 
     case "refused: a list in xs whose count follows a value" {
         doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><sequence name="s" to="$n"/><point name="P" xs="$s"/>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["cells-parameter-may-empty", "cells-unsupported"]
     }
 }

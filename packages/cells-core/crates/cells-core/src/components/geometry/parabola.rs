@@ -17,9 +17,9 @@ component! {
     /// vertex moves the points onto the parabola asked for.
     tags: ["parabola"],
     // Its coefficients, equation and vertex are its location, which
-    // `fixLocation` holds (INHERITANCE-2.1, #4959).
-    flags: [copyable, located],
-    renders: InGraph,
+    // `fixLocation` holds (INHERITANCE-2.1, #4959). Outside a graph it is
+    // drawn as its equation, as a line is (REFERENCES-1.3, #5247).
+    flags: [copyable, located, value_in_text],
     props {
         a: by_planner,
         b: by_planner,
@@ -102,20 +102,13 @@ component! {
     planner: Plan(plan),
 }
 
-/// The warnings of the current core.
-const VERTEX_AND_POINTS: (&str, &str) = (
-    "doenet-w0049",
-    "Haven't implemented parabola with vertex through more than 1 point.",
-);
-const TOO_MANY_POINTS: (&str, &str) = (
-    "doenet-w0050",
-    "Haven't implemented parabola through more than 3 points.",
-);
-
 /// Plans the coefficients and vertex from `through` and `vertex`, and the
 /// curve's samples over the x-range of the graph it sits in, else
 /// [-10, 10].
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("vertex"));
+
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let through = attrs.through;
@@ -130,20 +123,74 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect(),
     );
     let through_ports: Vec<[Port; 2]> = wiring.items().collect();
-    let vertex = super::in_plane(ctx, "vertex", attrs.vertex)?;
-    let unsupported = match (&vertex, through.len()) {
-        (Some(_), n) if n > 1 => Some(VERTEX_AND_POINTS),
-        (None, n) if n > 3 => Some(TOO_MANY_POINTS),
-        _ => None,
+    // A `vertex` that isn't a point is an error at it, and the parabola is
+    // made as if it weren't written (DIAGNOSTICS-2.8, #5234).
+    let vertex = match attrs.vertex {
+        Some(PointAttr::NotAPoint(error)) => {
+            ctx.error_not_boxing(&crate::error::Error::AtAttr {
+                attr: "vertex".into(),
+                error: Box::new(error),
+            });
+            None
+        }
+        // Three coordinates are a point in space, its third dropped.
+        Some(PointAttr::OtherDims(coords, error)) if coords.len() != 3 => {
+            ctx.error_not_boxing(&crate::error::Error::AtAttr {
+                attr: "vertex".into(),
+                error: Box::new(error),
+            });
+            None
+        }
+        given => super::in_plane(ctx, "vertex", given)?,
     };
+    // A parabola is fixed by three points, or by its vertex and one: past
+    // that, the first are used, and the rest are a warning at `through`
+    // (parabola.vertex, DIAGNOSTICS-2.1, #5247). They stay its through
+    // points, which a reader can still name and move.
+    let most = if vertex.is_some() { 1 } else { 3 };
+    if through.len() > most {
+        let message = if vertex.is_some() {
+            format!(
+                "A `<parabola>` with a vertex goes through one more point, and this one is given {}: only the first is used.",
+                through.len()
+            )
+        } else {
+            format!(
+                "A `<parabola>` goes through at most three points, and this one is given {}: only the first three are used.",
+                through.len()
+            )
+        };
+        ctx.warn_at_attribute(
+            "through",
+            "cells-parabola-too-many-points",
+            &message,
+            &[
+                ("count", through.len().to_string()),
+                ("withVertex", vertex.is_some().to_string()),
+            ],
+        );
+    }
+    let used = through.len().min(most);
     // Written points above one another, or a point above the vertex, lie
     // on no parabola: a warning at `through`, and the values are blank
-    // (VALUES-1.2, DIAGNOSTICS-2.1, #5121). Points that can change are
-    // blank at run time, with no diagnostic (ADR 0013).
-    if unsupported.is_none() {
+    // (VALUES-1.2, DIAGNOSTICS-2.1, #5121). Points whose coordinates a
+    // reader enters can come to be so: an info at `through`, at load
+    // (parabola.no-parabola, DIAGNOSTICS-2.9, #5180). Points only free
+    // drags move have no diagnostic.
+    if vertex.iter().count() + used > 1
+        && (ctx.attr_reads_an_input("through") || ctx.attr_reads_an_input("vertex"))
+    {
+        ctx.info_at_attribute(
+            Some("through"),
+            "cells-parabola-may-be-above",
+            "A reader can set where this `<parabola>`'s points are: while two of them stand one above the other, no parabola goes through them, and it is blank.",
+            &[],
+        );
+    }
+    {
         let written: Option<Vec<[f64; 2]>> = vertex
             .iter()
-            .chain(&through)
+            .chain(&through[..used])
             .map(GivenPoint::literal)
             .collect();
         let above = |p: &[f64; 2], q: &[f64; 2]| p[0] == q[0] && p[1] != q[1];
@@ -161,10 +208,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             );
         }
     }
-    let [a, b, c, vertex_x, vertex_y] = if let Some((code, message)) = unsupported {
-        let w = ctx.warn(code, message);
-        std::array::from_fn(|_| Wire::undefined(w))
-    } else {
+    let [a, b, c, vertex_x, vertex_y] = {
         let mut args = vec![wiring.param(param::A, 1.0)];
         match &vertex {
             Some(v) => args.extend(wiring.hidden_point_of(v, attr::vertex, 0)),
@@ -174,11 +218,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             None => {}
         }
-        for p in &through_ports {
+        for p in &through_ports[..used] {
             args.extend(*p);
         }
         let op = VecOp::Parabola {
-            through: byte(through.len()),
+            through: byte(used),
             vertex: vertex.is_some(),
         };
         ElemWiring::vector([at.a, at.b, at.c, at.vertexX, at.vertexY], op, args)

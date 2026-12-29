@@ -75,15 +75,6 @@ expectedFailures:
             - 'after the load: no warning at "through=\"(1,2) (5,5)\""'
             - 'after the load: unexpected warning doenet-w0050 at "<parabola name=\"q\" through=\"(0,0) (1,1) (2,4) (3,0)\"/>"'
             - 'after the load: unexpected warning doenet-w0049 at "<parabola name=\"r\" vertex=\"(0,0)\" through=\"(1,2) (5,5)\"/>"'
-    cells:
-        ref: "#5247"
-        reason: "the coefficients are NaN, with a warning at the parabola"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "through=\"(0,0) (1,1) (2,4) (3,0)\""'
-            - 'after the load: no warning at "through=\"(1,2) (5,5)\""'
-            - 'after the load: unexpected warning doenet-w0050 at "<parabola name=\"q\" through=\"(0,0) (1,1) (2,4) (3,0)\"/>"'
-            - 'after the load: unexpected warning doenet-w0049 at "<parabola name=\"r\" vertex=\"(0,0)\" through=\"(1,2) (5,5)\"/>"'
 ```
 
 ```yaml case
@@ -99,12 +90,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "through=\"3\""'
             - 'after the load: no error at "vertex=\"3\""'
-    cells:
-        ref: "#5234"
-        reason: "the error for vertex is at the parabola"
-        fails:
-            - 'after the load: no error at "vertex=\"3\""'
-            - 'after the load: unexpected error cells-bad-math at "<parabola name=\"r\" vertex=\"3\"/>"'
 ```
 
 ### parabola.vertex: a vertex alone, or a vertex and one point
@@ -173,13 +158,6 @@ expectedFailures:
         reason: "a parabola made from a blank point is NaN, and no info at load says a reader could make the point blank"
         fails:
             - "after the load: o shows"
-            - 'no info at "through=\"$V (3,4)\""'
-            - 'no info at "x=\"$mi\""'
-            - 'no info at "vertex=\"$V\""'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "through=\"$V (3,4)\""'
             - 'no info at "x=\"$mi\""'
             - 'no info at "vertex=\"$V\""'
@@ -396,11 +374,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected warning doenet-w0107 at "<p name=\"p\">a <parabola name=\"q\" through=\"(1,2)\"/> b $q c $q.equation</p>"'
-    cells:
-        ref: "#5247"
-        reason: "nothing is shown for it"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Changing it

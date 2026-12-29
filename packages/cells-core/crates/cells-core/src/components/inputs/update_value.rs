@@ -105,6 +105,48 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             vec![],
         ));
     }
+    // A target a value can hide: an info at load, there for good, since
+    // the click while it is hidden changes nothing (#5179, ACTIONS-1.5).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_may_be_hidden(*p)
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        ctx.info_at_attribute(
+            None,
+            "doenet-i0060",
+            &format!(
+                "this <updateValue> does nothing while its target, `{reference}`, is not shown, which a value that can change decides"
+            ),
+            &[
+                ("componentType", "updateValue".to_string()),
+                ("reference", reference.clone()),
+            ],
+        );
+    }
+    // An entry past the end of a list written in it, which a click may
+    // grow: an info at load, as nothing changes until it is there (#5179,
+    // DIAGNOSTICS-2.9).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some((k, count)) = ctx.ref_entry_past_end(*p)
+    {
+        let reference = ctx
+            .attr_ref_written("target")
+            .unwrap_or_else(|| ctx.ref_shown(*p));
+        let s = if count == 1 { "y" } else { "ies" };
+        ctx.info_at_attribute(
+            None,
+            "doenet-w0043",
+            &format!(
+                "this <updateValue> changes nothing until its target, `{reference}`, is there: the list has {count} entr{s} at load, and only a change to it adds entry {k}"
+            ),
+            &[
+                ("source", "updateValue".to_string()),
+                ("reference", reference.clone()),
+            ],
+        );
+    }
     // A wrapper of one (a group, a pick, a case) as a target is its
     // component (ACTIONS-1.6, LISTS-2.4).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
@@ -269,6 +311,43 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         ("expected", takes.to_string()),
                     ],
                 ));
+            }
+        }
+        // A count a value decides, given to a list that takes a count the
+        // DoenetML fixes (its entries from elsewhere) or at most a
+        // `maxNumber` written: an info at load, there for good, as a click
+        // with another count changes nothing (#5179, ACTIONS-1.4).
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && let Some(v) = attrs.newValue.as_ref()
+            && fixed_count(ctx, Some(v))?.is_none()
+            && count_may_change(ctx, v)?
+        {
+            let list = ctx.ref_written(*p);
+            let items = ctx.ref_written_items(*p).filter(|_| whole);
+            let why = if whole && items.is_none() {
+                (ctx.ref_written_text(*p, "maxNumber"))
+                    .and_then(|max| max.trim().parse::<f64>().ok())
+                    .map(|max| {
+                        format!(
+                            "the `maxNumber` of `{list}` is {max}, and a value that can change decides how many entries its newValue has"
+                        )
+                    })
+            } else {
+                items
+                    .or_else(|| ctx.reference_entries(*p).map(|entries| entries.len()))
+                    .map(|takes| {
+                        format!(
+                            "`{list}` takes {takes} entries, one for each it reads from elsewhere, and a value that can change decides how many its newValue has"
+                        )
+                    })
+            };
+            if let Some(why) = why {
+                ctx.info_at_attribute(
+                    None,
+                    "doenet-w0223",
+                    &format!("this <updateValue> may change nothing: {why}"),
+                    &[("target", list)],
+                );
             }
         }
         // An entry from elsewhere keeps its dimension: a new value whose
@@ -479,6 +558,63 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => {}
         }
     }
+    // A new value a reader decides that the target may not hold, or a
+    // target whose dimension a value decides given a tuple: an info at
+    // load, there for good, since a click with one it can't hold changes
+    // nothing (#5179, ACTIONS-1.4, INTERACTION-1.6).
+    if attrs.r#type.is_none()
+        && let Some(v) = attrs.newValue.as_ref()
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+    {
+        let p = *p;
+        let input = match &v.value {
+            ChildValue::Reference(q) if ctx.ref_prop_is_none(*q) => ctx
+                .reference_type(*q)
+                .ok()
+                .flatten()
+                .filter(|t| matches!(t, ComponentType::MathInput | ComponentType::TextInput)),
+            _ => None,
+        };
+        let why = match (kind, input) {
+            // A coordinate takes a text as a math does (INTERACTION-1.1).
+            (Some(ValueKind::Number), Some(ComponentType::TextInput))
+                if ctx.ref_prop_is_none(p)
+                    && ctx.reference_type(p).ok().flatten() == Some(ComponentType::Number) =>
+            {
+                Some(
+                    "what a reader enters in its newValue may be no number, which its number target can't hold",
+                )
+            }
+            (Some(ValueKind::Point), Some(ComponentType::MathInput))
+                if ctx.ref_decided_dims(p).is_some() =>
+            {
+                Some(
+                    "what a reader enters in its newValue may have another dimension than its target, which keeps its own",
+                )
+            }
+            (Some(ValueKind::Point), _)
+                if ctx.ref_decided_dims(p).is_none()
+                    && ctx.dims_from_a_value(p)
+                    && ctx
+                        .literal_text(&v.nodes)
+                        .and_then(|t| crate::compile::tuple_dims(&t))
+                        .is_some() =>
+            {
+                Some(
+                    "its target's dimension is a value's that can change, and while it is another than its newValue's it keeps it",
+                )
+            }
+            _ => None,
+        };
+        if let Some(why) = why {
+            ctx.info_at_attribute(
+                None,
+                "doenet-w0223",
+                &format!("this <updateValue> may change nothing: {why}"),
+                &[],
+            );
+        }
+    }
     // A written `type` that disagrees with the target's is an error at
     // it, and ignored: the target's is used. A number and a math agree
     // (`doenet-e0096`, ACTIONS-1.3).
@@ -676,6 +812,19 @@ fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<O
             }
             Some(n)
         }
+    })
+}
+
+/// Whether a value that can change decides how many entries `newValue`
+/// has: it reads a list that an action resizes (#5179).
+fn count_may_change(ctx: &mut PlanCtx<'_, '_>, v: &ValueChildren) -> Result<bool> {
+    Ok(match &v.value {
+        ChildValue::Reference(p) => ctx.ref_count_may_change(*p),
+        ChildValue::Math => ctx
+            .list_pieces(&v.nodes)?
+            .into_iter()
+            .any(|piece| matches!(piece, ListPiece::Reference(p) if ctx.ref_count_may_change(p))),
+        _ => false,
     })
 }
 
@@ -1028,6 +1177,15 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         return requests;
     }
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
+        // A list of points written whole: each entry's arithmetic on
+        // tuples as the tuple it gives (INTERACTION-1.6, #4857).
+        (true, true)
+            if let (Some(new), Some(like)) = (view.math(at.newValue), view.math(at.targetExpr))
+                && let Some(e) = crate::sym::engine::list_tuple_arithmetic(new, like) =>
+        {
+            view.request_math(at.targetExpr, e);
+            return Vec::new();
+        }
         (true, true) => at.targetExpr,
         // A point of one coordinate (`$Q.xs`, #2989) holds a number, no
         // math: a number given is that coordinate.

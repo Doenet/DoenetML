@@ -79,16 +79,16 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 **Related.** ACTIONS-1.5, ACTIONS-2.1, ACTIONS-2.2, DIAGNOSTICS-2.5, SAVING-1.1, INTERACTION-1.5,
 INTERACTION-1.8.
 
-**Status.** Known violations: #4114 (neither core warns at a `triggerWith` or
-`triggerWhenObjectsClicked` that a `triggerWhen` beside it overrides); #3014 (the cells core fires
-on an edit not entered, and more than once for an entry); #3632 (the JavaScript core fires when a
-boolean input is set to the value it has); #3726 (both cores fire when a choice input is given the
+**Status.** Known violations: #4114 (the JavaScript core gives no warning at a `triggerWith` or
+`triggerWhenObjectsClicked` that a `triggerWhen` beside it overrides); #3632 (the JavaScript core
+fires when a boolean input is set to the value it has); #3726 (and when a choice input is given the
 choice it has); #3940 (the JavaScript core doesn't run what is chained to an action whose target
 isn't shown); #3942 (the JavaScript core fires an action in a repeat iteration that isn't shown, and
-what is chained to it); #3941 (the cells core warns, instead of the info, at an action whose target
-isn't shown); #4120 (the JavaScript core: an action whose target the DoenetML never shows is a
-button, not an error at load); #4017 (the cells core: a name declared in a case is an unknown
-reference outside it), #3202 (the JavaScript core: a number takes an entry it can't hold as `NaN`).
+what is chained to it); #4120 (an action whose target the DoenetML never shows is a button, not an
+error at load: on the JavaScript core, and on the cells core where the target is named in the case);
+#4017 (the cells core: a name declared in a case is an unknown reference outside it), #3202 (the
+JavaScript core: a number takes an entry it can't hold as `NaN`), #5291 (the cells core: an
+`<updateValue>` of a conditional that shows nothing changes the math in the case not shown).
 
 **Cases.**
 
@@ -322,11 +322,6 @@ expectedFailures:
         reason: "an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/>"'
 ```
 
 ```yaml case
@@ -363,11 +358,6 @@ expectedFailures:
         reason: "what is chained to the action doesn't run when its target isn't shown: m stays 1; an info comes and goes with the value, instead of being there from the load"
         fails:
             - 'after step 3 (click): m shows'
-            - 'no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "<updateValue name=\"uv\" target=\"$r[2].n\" newValue=\"$r[2].n+1\"/>"'
 ```
 
@@ -939,6 +929,38 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
 ```
 
+```yaml case
+name: an updateValue and an animation whose target is a conditional whose one case an input shows have an info each at load, and a click changes the math only while it is shown
+principle: DIAGNOSTICS-2.9
+doenetML: |
+    <booleanInput name="b"/><p name="p">[<conditionalContent name="cc"><case condition="$b"><math>1</math></case></conditionalContent>]</p>
+    <updateValue name="uv" target="$cc" newValue="2"/><animateFromSequence target="$cc" from="1" to="3"/>
+expect:
+    showsOf: [{ name: p, shows: "[]" }]
+    diagnostics:
+        - { level: info, marks: '<updateValue name="uv" target="$cc" newValue="2"/>' }
+        - { level: info, marks: '<animateFromSequence target="$cc" from="1" to="3"/>' }
+steps:
+    - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "[]" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "[1]" }] } }
+    - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "[2]" }] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load, only one at the updateValue once it is clicked"
+        fails:
+            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
+            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
+            - 'no info at "<animateFromSequence target=\"$cc\" from=\"1\" to=\"3\"/>"'
+    cells:
+        ref: "#5179, #5291"
+        reason: "no info at load, and the click changes the math in the case not shown"
+        fails:
+            - 'no info at "<updateValue name=\"uv\" target=\"$cc\" newValue=\"2\"/>"'
+            - 'no info at "<animateFromSequence target=\"$cc\" from=\"1\" to=\"3\"/>"'
+            - 'after step 2 (setBoolean): p shows'
+```
+
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
 
 **Rule.** `newValue` is computed at the moment the action acts, from the values then, and written to
@@ -972,8 +994,9 @@ SAVING-2.1.
 
 **Status.** Known violations: #4120 (an `<updateValue>` whose target can never take a change is a
 button, not an error at load: the JavaScript core's click changes nothing, and the cells core warns,
-`w0223`, at load), #4139 (the JavaScript core gives no info where a `fixed` a value decides could
-refuse a click), #4101 (the cells core's is a warning, not an info).
+`w0223`, at load, where the target is an operator such as a `<sum>` or a `<min>`), #4139 (the
+JavaScript core gives no info where a `fixed` a value decides could refuse a click), #4101 (the
+cells core's info names neither the target nor why it takes no change, DIAGNOSTICS-2.3).
 
 **Cases.**
 
@@ -1058,11 +1081,6 @@ expectedFailures:
             - 'after step 3 (click): shows'
             - 'no error at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"um\" target=\"$m\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -1149,6 +1167,24 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"uv\"'
 ```
 
+```yaml case
+name: a target that is a group holding one paragraph has no value either, an error at load, an error box in place of the action
+principle: LISTS-2.4
+doenetML: |
+    <group name="g"><p>hi</p></group><updateValue name="uv" target="$g" newValue="1"/>
+expect:
+    shows: "hi ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '<updateValue name="uv" target="$g" newValue="1"/>' }
+expectedFailures:
+    js:
+        ref: "#4120"
+        reason: "no error at load, so no error box"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "<updateValue name=\"uv\" target=\"$g\" newValue=\"1\"/>"'
+```
+
 ### ACTIONS-1.3: `newValue` is read as the target's type
 
 **Rule.** An `<updateValue>` sets its target to `newValue`, read as the target's type. The type is
@@ -1211,14 +1247,12 @@ DIAGNOSTICS-1.2.
 
 **Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
-errors show no error box), #4120 (a literal `newValue` the target can't hold is a warning at load,
-`w0203`, not an error, and the `<updateValue>` a button; one reference of a type the target can't
-hold is the same on the JavaScript core, and on the cells core has no diagnostic, and sets a
-`<boolean>` from a number or a text), #3190 (the JavaScript core: a `newValue` from a value that can
-change that the target can't hold isn't refused: a `<number>` shows `NaN`), #3949 (the
-JavaScript core) and #5179 (the cells core: the info of a click that could be refused is given when it is
-refused, not at load), #2647 (a `type` in
-another case is applied with no warning).
+errors show no error box), #4120 (the JavaScript core: a literal `newValue` the target can't hold is
+a warning at load, `w0203`, not an error, and the `<updateValue>` a button; one reference of a type
+the target can't hold is the same), #3190 (the JavaScript core: a `newValue` from a value that can
+change that the target can't hold isn't refused: a `<number>` shows `NaN`), #3949 (the JavaScript
+core) and #5179 (the cells core: the info of a click that could be refused is given when it is
+refused, not at load), #2647 (a `type` in another case is applied with no warning).
 
 **Cases.**
 
@@ -1577,11 +1611,6 @@ expectedFailures:
             - 'after step 1 (click): shows'
             - 'after step 2 (typeText): shows'
             - 'no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -1902,6 +1931,9 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
   error box in its place, naming the references and how to add entries. When a value decides either
   count, it is an info at load (DIAGNOSTICS-2.9). To add to such a list, write a list of its own in
   it, `<list name="l">$a $b <list name="l2"/></list>`, and set that one, `$l2`.
+- **The `xs` of a point or a vector** is such a list: `target="$P.xs" newValue="3 4"` moves the point
+  to (3, 4), and `newValue="(3,4)"`, one entry, a tuple, can't be applied to a list of two. A tuple
+  goes to `$P` or `$P.coords` (`updateValue.coordinates`).
 - **A list whose whole content is one list** (`<list>$l</list>`, an extend of `l`, or a wrapper
   showing one list) passes the write to that list, whose own rule decides.
 - **A `<sequence>`, `<collect>`, `<sort>`, `<shuffle>` or `fixed` list** takes no write: its entries
@@ -1942,11 +1974,12 @@ list. A point's or vector's dimension: INTERACTION-1.6. A list's own actions: AC
 **Related.** ACTIONS-1.2, ACTIONS-1.3, ACTIONS-1.5, LISTS-1.2, LISTS-1.6, LISTS-2.3, LISTS-2.5,
 SAVING-2.1.
 
-**Status.** Known violations: #4120 (a `<sort>`, `<sequence>` or fixed target is a warning, not an
-error: the JavaScript core's only when clicked; the cells core's at load for a sort or a sequence,
-and for a shuffle or a fixed list only when clicked, #4108), #4112 (the JavaScript core: a count or a
-`maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #2674 (a name after a
-collection in a target is a warning, `w0200`, with no error box).
+**Status.** Known violations: #4120 (the JavaScript core: a `<sort>`, `<sequence>` or fixed target
+is a warning when clicked, not an error at load), #4112 (the JavaScript core: a count or a
+`maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #5419 (both cores:
+a point's or a vector's `xs` takes a tuple, and refuses a list, but for one written with commas on
+the cells core), #2674 (a name after a collection in
+a target is a warning, `w0200`, with no error box).
 
 **Cases.**
 
@@ -2074,11 +2107,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
 ```
@@ -2318,11 +2346,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "an info comes and goes with the value, instead of being there from the load"
-        fails:
-            - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
-    cells:
-        ref: "#5179"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
 ```
@@ -3143,11 +3166,11 @@ container, and the checks on the children added: INTERACTION-1.5.
 DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2690 (no `value`, and no list actions: `deleteChildren` takes
-`number` or `numbers`, which the converter, #2457, will rewrite); #3934 (an
-action the target's tag doesn't have is a button with a warning, given at the click by the
-JavaScript core and at load by the cells core, not an error at load, and what is chained to it
-runs); #4120 (a `<callAction>` of an action its target refuses as written, as
-`reflectPolygon` with `allowReflection="false"`, is a button whose click changes nothing).
+`number` or `numbers`, which the converter, #2457, will rewrite); #3934 (the JavaScript core: an
+action the target's tag doesn't have is a button with a warning, given at the click, not an error at
+load, and what is chained to it runs); #4120 (the JavaScript core: a `<callAction>` of an action its
+target refuses as written, as `reflectPolygon` with `allowReflection="false"`, is a button whose
+click changes nothing).
 
 **Cases.**
 
@@ -3405,11 +3428,10 @@ author to the component they meant.
 **Related.** ACTIONS-1.2, ACTIONS-1.4, LISTS-2.3, LISTS-2.4, DIAGNOSTICS-2.1.
 
 **Status.** Known violations: #4120 (the JavaScript core: a wrapper of several is a warning,
-`w0195`, with no error box; neither core reports an `<updateValue>` with no `target`); #4096 (the
-cells core refuses a wrapper of one as a target); #3045 (the cells core's error at a wrapper of
-several doesn't quote the target); #4571 (the JavaScript core: a `<callAction>` target that names a
-property is a warning, `w0211`, with no error box); #4573 (the cells core's error at it quotes an
-empty `target`); #4572 (the cells core: a `<callAction>` that moves a point is a warning, `w0102`).
+`w0195`, with no error box, and an `<updateValue>` with no `target` isn't reported); #3045 (the
+cells core's error at a `<conditionalContent>` that shows several doesn't quote the target); #4571
+(the JavaScript core: a `<callAction>` target that names a property is a warning, `w0211`, with no
+error box).
 
 **Cases.**
 
@@ -3663,11 +3685,24 @@ expect:
         - { name: p2, shows: "1" }
         - { name: p3, shows: "1" }
         - { name: p4, shows: "2" }
+    diagnostics:
+        - { level: info, marks: '<updateValue name="uv4" target="$cc" newValue="5"/>' }
 steps:
     - { do: click, name: uv1, expect: { showsOf: [ { name: p1, shows: "[7]" } ] } }
     - { do: click, name: uv2, expect: { showsOf: [ { name: p2, shows: "9" } ] } }
     - { do: click, name: uv3, expect: { showsOf: [ { name: p3, shows: "6" } ] } }
     - { do: click, name: uv4, expect: { showsOf: [ { name: p4, shows: "5" } ] } }
+expectedFailures:
+    js:
+        ref: "#3949"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"uv4\" target=\"$cc\" newValue=\"5\"/>"'
+    cells:
+        ref: "#5179"
+        reason: "no info at load where a reader could cause it"
+        fails:
+            - 'no info at "<updateValue name=\"uv4\" target=\"$cc\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -3802,6 +3837,128 @@ doenetML: <group name="g"><list name="l" type="number">1 2</list></group><update
 expect: { shows: "1, 2" }
 steps:
     - { do: click, name: uv, expect: { shows: "1, 2, 3" } }
+```
+
+```yaml case
+name: an index past the coordinates of a list's entry in a target is an error where it is written, a warning where a number the DoenetML fixes gives it, and an info at load where an input gives it or the entry
+principle: [DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9]
+doenetML: |
+    <setup><number name="n">5</number></setup><mathInput name="i" prefill="1"/><p name="p"><list name="l" type="math">(1,2) 2</list></p>
+    <mathInput name="m"/><p name="q"><list name="k" type="math">$m 2</list></p>
+    <updateValue name="a" target="$l[1][5]" newValue="7"/><updateValue name="b" target="$l[1][$n]" newValue="7"/><updateValue name="c" target="$l[1][$i]" newValue="7"/><updateValue name="d" target="$k[1][5]" newValue="7"/>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2), 2" }]
+    diagnostics:
+        - { level: error, marks: '$l[1][5]' }
+        - { level: warning, marks: '$l[1][$n]' }
+        - { level: info, marks: '$l[1][$i]' }
+        - { level: info, marks: '$k[1][5]' }
+steps:
+    - { do: click, name: a, expect: { showsOf: [{ name: p, shows: "(1, 2), 2" }] } }
+    - { do: click, name: b, expect: { showsOf: [{ name: p, shows: "(1, 2), 2" }] } }
+    - { do: click, name: c, expect: { showsOf: [{ name: p, shows: "(7, 2), 2" }] } }
+    - { do: click, name: d, expect: { showsOf: [{ name: q, shows: "＿, 2" }] } }
+expectedFailures:
+    js:
+        ref: "#2674, #1499, #3949"
+        reason: "no diagnostic at load, only an info at the action once it is clicked"
+        fails:
+            - 'no error at "$l[1][5]"'
+            - 'no warning at "$l[1][$n]"'
+            - 'no info at "$l[1][$i]"'
+            - 'no info at "$k[1][5]"'
+            - 'after step 1 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0043 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0043 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"a\" target=\"$l[1][5]\" newValue=\"7\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"b\" target=\"$l[1][$n]\" newValue=\"7\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0043 at "<updateValue name=\"d\" target=\"$k[1][5]\" newValue=\"7\"/>"'
+    cells:
+        ref: "#5214, #5180"
+        reason: "no diagnostic at load where a number gives the index or an input the entry, only an info at the action once it is clicked"
+        fails:
+            - 'no warning at "$l[1][$n]"'
+            - 'no info at "$k[1][5]"'
+```
+
+```yaml case
+name: a target whose property is in another case is an error at the reference, and a click changes nothing
+principle: NAMES-1.1
+doenetML: |
+    <p name="p"><number name="n">1</number></p><graph><point name="P">(1,2)</point></graph><updateValue name="u" target="$n.Value" newValue="5"/><updateValue name="v" target="$n.value" newValue="6"/><animateFromSequence target="$n.Value" from="1" to="3"/><updateValue target="$P.X1" newValue="5"/>
+expect:
+    showsOf: [{ name: p, shows: "1" }]
+    diagnostics:
+        - { level: error, marks: '$n.Value', quotes: ["`$n.value`"] }
+        - { level: error, marks: '$n.Value', quotes: ["`$n.value`"] }
+        - { level: error, marks: '$P.X1', quotes: ["`$P.xs[1]`"] }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "1" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "6" }] } }
+expectedFailures:
+    js:
+        ref: "#2674, #3949"
+        reason: "no error at load, only a warning at the updateValue once it is clicked"
+        fails:
+            - 'no error at "$n.Value"'
+            - 'no error at "$P.X1"'
+            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$n.Value\" newValue=\"5\"/>"'
+    cells:
+        ref: "#5343"
+        reason: "the errors suggest no name"
+        fails:
+            - 'no error at "$n.Value"'
+            - 'no error at "$P.X1"'
+            - 'unexpected error doenet-e0106 at "$n.Value"'
+            - 'unexpected error doenet-e0106 at "$P.X1"'
+```
+
+```yaml case
+name: a target with an index into what has no entries, a missing property with indices, in an updateValue, an extend of one and an animation, is an error at each reference written, and a click changes nothing
+principle: DIAGNOSTICS-2.7
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph><p name="p">$P</p><number name="n">2</number><number name="m">1</number><p name="q">$m</p><updateValue name="free" target="$m" newValue="7"/>
+    <updateValue name="u" target="$P.styleDescription[1]" newValue="x"/> <updateValue name="u2" extend="$u"/> <updateValue name="v" target="$P.foo[$n][3]" newValue="x"/> <animateFromSequence target="$P.styleDescription[2]" from="1" to="3" animationOn/>
+expect:
+    showsOf: [{ name: p, shows: "(1, 2)" }]
+    diagnostics:
+        - { level: error, marks: '$P.styleDescription[1]' }
+        - { level: error, marks: '$P.foo[$n][3]', quotes: ["foo"] }
+        - { level: error, marks: '$P.styleDescription[2]' }
+steps:
+    - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "(1, 2)" }] } }
+    - { do: click, name: v, expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "1" }] } }
+    - { do: click, name: free, expect: { showsOf: [{ name: p, shows: "(1, 2)" }, { name: q, shows: "7" }] } }
+expectedFailures:
+    js:
+        ref: "#2674, #3949"
+        reason: "no error at load, only warnings at the animation, and at each updateValue once it is clicked"
+        fails:
+            - 'no error at "$P.styleDescription[1]"'
+            - 'no error at "$P.foo[$n][3]"'
+            - 'no error at "$P.styleDescription[2]"'
+            - 'unexpected warning doenet-w0100 at "<animateFromSequence target=\"$P.styleDescription[2]\" from=\"1\" to=\"3\" animationOn/>"'
+            - 'unexpected warning doenet-w0044 at "<animateFromSequence target=\"$P.styleDescription[2]\" from=\"1\" to=\"3\" animationOn/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u\" target=\"$P.styleDescription[1]\" newValue=\"x\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0100 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"u2\" extend=\"$u\"/>"'
+            - 'after step 3 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
+            - 'after step 4 (click): unexpected warning doenet-w0044 at "<updateValue name=\"v\" target=\"$P.foo[$n][3]\" newValue=\"x\"/>"'
 ```
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before

@@ -49,7 +49,8 @@ mod walk;
 pub(crate) use cycles::{CycleFindings, check_component_orders, check_cycles};
 pub(crate) use define::define;
 pub(crate) use eval::{Constants, check_choices, check_sizes};
-pub(crate) use refuse::{refuse_warnings, written_maths};
+pub(in crate::compile) use refuse::refuse_warnings;
+pub(crate) use refuse::written_maths;
 pub(crate) use signature::sign;
 
 crate::index::index_type! {
@@ -459,6 +460,11 @@ pub(crate) struct TemplateGraph {
     /// length by, with the list and the node of its length: held so too
     /// where a selection draws the list.
     pub(crate) list_indexes: Vec<(Comp, GraphNode, i64, RefId)>,
+    /// Each index a value gives (`$l[$k]`) into the entries a list has,
+    /// with how many it has and the node of its length where that can
+    /// change: past the end, where the load fixes the index, a warning
+    /// (DIAGNOSTICS-2.2, #5214).
+    pub(crate) value_indexes: Vec<(GraphNode, usize, Option<GraphNode>, RefId)>,
     /// The operators lowered from the author's math, in the order lowered,
     /// which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -709,6 +715,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         failure: None,
         context: NodeId::NONE,
         walking: RefId::NONE,
+        last_index: None,
         next_elem: false,
         next_pick: false,
         next_option: None,
@@ -842,6 +849,9 @@ pub(super) struct Stamp<'c> {
     pub(super) context: NodeId,
     /// The plan being walked, which a failure shows.
     pub(super) walking: RefId,
+    /// The index node an entry of a list was last chosen by, with how
+    /// many entries it chose among.
+    pub(super) last_index: Option<(GraphNode, usize)>,
     /// Whether the step after the one being walked names an element: a
     /// pick of a select of one option then enters that option (#3894).
     pub(super) next_elem: bool,
@@ -2209,6 +2219,24 @@ impl<'c> Stamp<'c> {
                 let n = self.constant(nodes.len() as f64);
                 (Some(n), label)
             }
+            Arg::Ref(p, Sel::Joined) => {
+                let (nodes, label) = self.resolve_ref(p, t, None);
+                if nodes.is_empty() || nodes.len() > usize::from(u8::MAX) {
+                    // Entries the link can't count (a math's from an
+                    // input): refused, not a blank.
+                    self.fail(Error::Unsupported(JOINED_UNCOUNTED.into()));
+                    (None, label)
+                } else {
+                    let nodes: Vec<GraphNode> =
+                        nodes.into_iter().map(|n| self.or_missing(n)).collect();
+                    let join = OpSpec::Sym(SymKind::Join {
+                        n: crate::limits::byte(nodes.len()),
+                        kinds: 0,
+                        booleans: false,
+                    });
+                    (Some(self.op(t, join, nodes)), label)
+                }
+            }
             Arg::Ref(p, Sel::Item(i, j)) => {
                 let (items, label) = self.resolve_items(p, t);
                 let node = items.get(i as usize).and_then(|item| item[j as usize]);
@@ -2423,7 +2451,9 @@ impl<'c> Stamp<'c> {
             self.component_type(referent),
             self.c.plans.templates[t.index()].row(e).component_type,
         );
-        if !rk.same_tag_as(own) {
+        // A list over a value made from its tag's list holds its entries
+        // (a copy of a list of points with pieces of its own, #4971).
+        if !rk.same_tag_as(own) && rk.over_value() != Some(own) {
             // What a copied container holds is boxed at the container.
             if self.context.is_none()
                 && let Some(n) = cycles::written_around(self.c, &self.g, Comp::Elem(t, e))

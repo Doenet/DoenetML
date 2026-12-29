@@ -877,6 +877,17 @@ pub enum Error {
         /// Its target as written (`$l`), when it writes one.
         target: Option<String>,
     },
+    /// A tag written without an attribute it can't work without
+    /// (DIAGNOSTICS-2.1, #5235): an error at the tag, boxing it.
+    #[error("<{tag}> needs `{attr}`: {why}")]
+    MissingAttribute {
+        /// The tag.
+        tag: String,
+        /// The attribute it needs.
+        attr: String,
+        /// What it can't do without it.
+        why: String,
+    },
     /// An action the DoenetML shows can never act, for the reason given
     /// (#4120, ACTIONS-1.3, ACTIONS-1.6): an error at load, boxing it.
     #[error("this <{tag}> can never act: {why}")]

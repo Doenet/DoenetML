@@ -98,10 +98,11 @@ fn an_entry_from_a_reference_or_a_typed_list_has_its_sources_hide() {
 
 #[test]
 fn an_entry_whose_hide_the_sort_does_not_read_is_refused() {
-    // A repeat's items, a collection's, a bare input's value, an indexed
-    // reference, and a typed list of elements and text.
+    // A group around a repeat (a list of lists), a collection's items, a
+    // bare input's value, an indexed reference, and a typed list of
+    // elements and text.
     refused(
-        r#"<p><sort name="s"><repeatForSequence length="1" hide><number>1</number></repeatForSequence><number>2</number></sort></p><p name="p">$s[1].hide</p>"#,
+        r#"<p><sort name="s"><group hide><repeatForSequence length="1"><number>1</number></repeatForSequence></group><number>2</number></sort></p><p name="p">$s[1].hide</p>"#,
     );
     refused(
         r#"<setup><section name="c"><number hide>1</number><number>2</number></section></setup><p><sort name="s"><collect from="$c" componentType="number"/></sort></p><p name="p">$s[1].hide</p>"#,
@@ -337,5 +338,59 @@ fn a_modules_own_attribute_name_declares_nothing() {
             r#"<setup><module name="m"><moduleAttributes><text name="disabled">d</text></moduleAttributes><p>[$disabled]</p></module></setup><module copy="$m" disabled="x"/>"#
         ),
         "[d]"
+    );
+}
+
+/// An iteration's component among a sort's or a shuffle's operands is
+/// hidden where the repeat is, its own `hide` its own; the entry the run
+/// puts first is read as such (LISTS-2.4, #4178).
+#[test]
+fn an_entry_from_a_hidden_repeat_is_hidden_and_has_its_own_hide() {
+    let doc = |tag: &str, body: &str| {
+        shown(&format!(
+            r#"<p><{tag} name="m">{body}</{tag}></p><p name="p">$m[1]|$m[2]|$m[1].hide $m[1].hidden $m[2].hide $m[2].hidden</p>"#
+        ))
+    };
+    let hidden_repeat = r#"<repeatForSequence length="2" hide valueName="v"><number>$v-5</number></repeatForSequence><number>2</number>"#;
+    assert_eq!(doc("sort", hidden_repeat), "-4|-3|false true false true");
+    let own = r#"<repeatForSequence length="1"><number hide>1</number></repeatForSequence><number>2</number>"#;
+    assert_eq!(doc("sort", own), "1|2|true true false false");
+    // A shuffle's entries are its operands in the order drawn: each
+    // entry's hides are the operand's it shows.
+    let s = doc(
+        "shuffle",
+        r#"<repeatForSequence length="1" hide><number>1</number></repeatForSequence><number>2</number>"#,
+    );
+    assert!(
+        ["1|2|false true false false", "2|1|false false false true"].contains(&s.as_str()),
+        "{s}"
+    );
+}
+
+/// An entry a collect in a typed list gives, where its source says what
+/// it gathers, is that component: shown by a reference, of no hide of its
+/// own, and hidden where the collect is (INHERITANCE-2.4, #2982). One
+/// whose component writes its own `hide` stays refused.
+#[test]
+fn an_entry_from_a_collect_in_a_list_is_hidden_where_the_collect_is() {
+    let doc = |list: &str| {
+        shown(&format!(
+            r#"<setup><section name="s"><text>q</text></section></setup><p>{list}</p><p name="p">$m[1]|$m[2]|$m|$m[1].hide $m[1].hidden $m[2].hide $m[2].hidden</p>"#
+        ))
+    };
+    assert_eq!(
+        doc(r#"<textList name="m"><collect hide componentType="text" from="$s"/> r</textList>"#),
+        "q|r|r|false true false false"
+    );
+    assert_eq!(
+        doc(r#"<textList name="m"><collect componentType="text" from="$s"/> r</textList>"#),
+        "q|r|q, r|false false false false"
+    );
+    assert_eq!(
+        doc(r#"<textList name="m" hide><collect componentType="text" from="$s"/> r</textList>"#),
+        "q|r||false true false true"
+    );
+    refused(
+        r#"<setup><section name="s"><text hide>q</text></section></setup><p><textList name="m"><collect componentType="text" from="$s"/> r</textList></p><p name="p">$m[1].hide</p>"#,
     );
 }

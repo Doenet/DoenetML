@@ -228,6 +228,15 @@ impl<'a> Planning<'a> {
         for (code, message, args) in self.rd.answer_type_diagnostics(t, e, el) {
             self.ar
                 .warn_at_attr_with(el, "type", code, &message, args.into_iter().collect());
+            // A type that names no type is an error at it, and the input or
+            // content decides (DIAGNOSTICS-2.8, #5234).
+            if code == "doenet-w0078"
+                && let Some(w) = (self.ar.warnings.iter_mut())
+                    .rev()
+                    .find(|w| w.code == code && w.node == Some(el))
+            {
+                w.kind = crate::diagnostics::Kind::Error;
+            }
         }
         let credited = self.rd.num_awards_credited(el)?;
         let text_child = self.rd.answer_text_child(t, e, el);
@@ -911,28 +920,7 @@ impl<'a> Planning<'a> {
     /// one's submissions, so only `copy` writes it again (ANSWERS-2.2).
     /// None for one written or copied.
     pub(super) fn made_by_reference(&self, node: NodeId, owner: &str) -> Option<Error> {
-        let d = self.rd.dast;
-        let (how, a) = d.attrs(node).find_map(|a| {
-            let name = d.attr_name(a);
-            ["extend", "copyWithState"]
-                .into_iter()
-                .find(|how| name.eq_ignore_ascii_case(how))
-                .map(|how| (how, a))
-        })?;
-        let written: String = d
-            .attr_children(a)
-            .iter()
-            .map(|&m| match d.kind(m) {
-                NodeKind::Macro => format!("${}", d.macro_display(m)),
-                _ => d.str(m).to_string(),
-            })
-            .collect();
-        Some(Error::ExtendAwardOrChoice {
-            tag: d.str(node).to_string(),
-            owner: owner.to_string(),
-            how: how.to_string(),
-            written: written.trim().to_string(),
-        })
+        award_or_choice_by_reference(self.rd.dast, node, owner)
     }
 
     /// A warning at `at` when its content `nodes` writes an operator with
@@ -1996,16 +1984,20 @@ impl<'a> Planning<'a> {
                 .map(|c| format!("`{c}`"))
                 .collect::<Vec<_>>()
                 .join(", ");
-            self.ar.warn_at_attribute(
-                el,
-                "feedbackCodes",
+            // An error at the attribute; the other codes are read
+            // (DIAGNOSTICS-2.8, #5234).
+            let mut error = Diagnostic::warning(
                 "cells-unknown-feedback-code",
-                &format!(
+                Some(el),
+                format!(
                     "No feedback is defined for the code{} {codes}: define it with a `<feedbackDefinition>`, or use a built-in code.",
                     if unknown.len() == 1 { "" } else { "s" },
                 ),
-                [("codes", codes.clone())].into(),
             );
+            error.kind = crate::diagnostics::Kind::Error;
+            error.attribute = Some("feedbackCodes".to_string());
+            error.args = crate::diagnostics::texts(vec![("codes", codes.clone())]);
+            self.ar.report(error);
         }
         texts
     }
@@ -4218,7 +4210,7 @@ impl<'a> Planning<'a> {
                     .find(|&el| d.attr_peek(el, "credit").is_some())
                     .unwrap_or(NodeId::NONE);
                 let tag = d.str(at).to_string();
-                let warning = crate::diagnostics::credit_not_a_number(at, tag, value);
+                let warning = crate::diagnostics::credit_not_a_number_written(at, tag, value);
                 self.ar.warnings.push(warning);
                 Source::given(0.0)
             }
@@ -4227,6 +4219,7 @@ impl<'a> Planning<'a> {
                 let v = (self.rd).plan_value(&mut self.ar, t, a, "credit", nodes, None)?;
                 if let Some(&at) = els.iter().find(|&&el| d.attr_peek(el, "credit").is_some()) {
                     self.rd.warn_credit_of_blank(&mut self.ar, t, at, &v);
+                    crate::compile::diagnostics::credit_out_of_range(&mut self.ar, d, at);
                 }
                 v
             }
@@ -5786,4 +5779,64 @@ fn is_math_there(name: &str) -> bool {
         || name
             .strip_prefix('x')
             .is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The error of an `<award>` or a `<choice>` at `node` made with `extend`
+/// or `copyWithState`, inside an `<owner>` (ANSWERS-2.2); None for one
+/// written or copied.
+pub(in crate::compile) fn award_or_choice_by_reference(
+    d: &crate::dast::Dast,
+    node: NodeId,
+    owner: &str,
+) -> Option<Error> {
+    let (how, a) = d.attrs(node).find_map(|a| {
+        let name = d.attr_name(a);
+        ["extend", "copyWithState"]
+            .into_iter()
+            .find(|how| name.eq_ignore_ascii_case(how))
+            .map(|how| (how, a))
+    })?;
+    let written: String = d
+        .attr_children(a)
+        .iter()
+        .map(|&m| match d.kind(m) {
+            NodeKind::Macro => format!("${}", d.macro_display(m)),
+            _ => d.str(m).to_string(),
+        })
+        .collect();
+    Some(Error::ExtendAwardOrChoice {
+        tag: d.str(node).to_string(),
+        owner: owner.to_string(),
+        how: how.to_string(),
+        written: written.trim().to_string(),
+    })
+}
+
+/// `error`, a choice input's own at `input`, with the error of each choice
+/// written in it made by reference, each at that choice (ANSWERS-2.2,
+/// DIAGNOSTICS-2.3): boxing the input hides none of them.
+pub(in crate::compile) fn with_choices_by_reference(
+    d: &crate::dast::Dast,
+    input: NodeId,
+    error: Error,
+) -> Error {
+    if input == NodeId::NONE {
+        return error;
+    }
+    let mut list = vec![error];
+    list.extend(
+        (d.children(input).iter().copied())
+            .filter(|&k| d.kind(k) == NodeKind::Element && d.str(k).eq_ignore_ascii_case("choice"))
+            .filter_map(|k| {
+                let error = award_or_choice_by_reference(d, k, "choiceInput")?;
+                Some(Error::AtNode {
+                    mark: k,
+                    error: Box::new(error),
+                })
+            }),
+    );
+    match list.len() {
+        1 => list.pop().expect("one"),
+        _ => Error::Several(list),
+    }
 }

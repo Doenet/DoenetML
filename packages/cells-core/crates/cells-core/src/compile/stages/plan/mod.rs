@@ -30,6 +30,7 @@ use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
 // part of planning, which `api` re-exports to the components.
 pub(crate) use crate::compile::read::Numbers;
+pub(in crate::compile) use answer::with_choices_by_reference;
 pub(crate) use condition::constant_condition;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
@@ -113,6 +114,9 @@ struct Planning<'a> {
     /// Whether a reference names an `anchor`, which is then planned outside
     /// a graph too.
     anchor_named: bool,
+    /// How deep `referent_flag` is in the references a list's entries are
+    /// (`written_entry_reference`), which it bounds.
+    entry_flag_depth: u8,
     /// Whether any element writes `styleNumber`: where none does, every
     /// style number is its type's default (ADR 0126).
     style_written: bool,
@@ -266,7 +270,9 @@ impl<'a> Planning<'a> {
                 crate::components::has_own_display_defaults(ty)
                     || ty.def().flags.shows_rounded_digits
             });
-        let anchor_named = rd.dast.mentions_part("anchor");
+        // A site reading an anchor reads it too (`$n.anchor`, ADR 0120): an
+        // anchor planned outside a graph is shown nowhere.
+        let anchor_named = rd.dast.mentions_part_or_site("anchor");
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
             style_written,
@@ -280,6 +286,7 @@ impl<'a> Planning<'a> {
             digits_said,
             settings_said,
             anchor_named,
+            entry_flag_depth: 0,
             rd: Rows::new(rd),
             parsed,
             tables,
@@ -333,6 +340,15 @@ impl<'a> Planning<'a> {
         for t in 0..self.tables.len() {
             let n = self.rd.elem_count(TemplateId::from_index(t));
             self.tables[t].plans = vec![ElemPlan::default(); n];
+        }
+        // A tag boxed before it is planned still has what its settings
+        // can't be reported, beside the error that boxes it (#3072).
+        for t in TemplateId::below(self.tables.len()) {
+            for e in ElemId::below(self.rd.elem_count(t)) {
+                if self.tables[t.index()].is_box(e) {
+                    self.report_point_settings(t, e);
+                }
+            }
         }
         {
             let _s = crate::trace::span("elements");
@@ -449,7 +465,8 @@ impl<'a> Planning<'a> {
             .map(|((ft, from), maps)| {
                 let owner = self.rd.ref_children(ft)[from.index()].owner;
                 let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
-                (ft, owner, remap::Remap::new(*self.rd, maps, false))
+                let root_part = self.clones.root_parts.contains(&(t, id));
+                (ft, owner, remap::Remap::new(*self.rd, maps, root_part))
             });
         let (pt, owner) = origin.as_ref().map_or((t, owner), |(ft, o, _)| (*ft, *o));
         let scope = match owner {
@@ -1391,7 +1408,10 @@ impl<'a> Planning<'a> {
     /// Plans element `e`, and what holds it beside its plans, or the error
     /// that boxes it.
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
-        self.plan_elem_inner(t, e)?;
+        if let Err(error) = self.plan_elem_inner(t, e) {
+            self.report_point_settings(t, e);
+            return Err(error);
+        }
         self.boolean_never_missing(t, e);
         self.plan_anchor(t, e)?;
         self.hide_condition(t, e)?;
@@ -2003,8 +2023,9 @@ impl<'a> Planning<'a> {
     /// An element of an owned type (`flags: [owned]`): planned already by
     /// what owns it (an award by its answer), or, standing free, placed
     /// where no parent uses it. That does nothing, so it is a warning
-    /// (`doenet-w0107`) at the parent that holds it, past the groups,
-    /// repeats and choices that put it there (DIAGNOSTICS-2.1). With no
+    /// (`doenet-w0107`) at it, naming the parent that holds it past the
+    /// groups, repeats and choices that put it there (DIAGNOSTICS-2.1,
+    /// #5232). With no
     /// parent but the document, it is refused.
     fn plan_owned(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         if !self.tables[t.index()].plans[e.index()].props.is_empty() {
@@ -2086,8 +2107,10 @@ impl<'a> Planning<'a> {
             None => "only what owns it makes it".to_string(),
         };
         if !held {
+            // Marked at the tag itself, once for each (#5232).
+            let own = self.rd.own_row(t, e).node;
             self.ar.warn_with(
-                row.node,
+                if own == NodeId::NONE { row.node } else { own },
                 "doenet-w0107",
                 &format!("`<{tag}>` does nothing inside `<{parent_tag}>`: {used_by}"),
                 Vec::from([
@@ -2381,6 +2404,9 @@ impl<'a> Planning<'a> {
             )
         })?;
         match text.trim().parse::<f64>() {
+            // Written as 0, which can't be used: lint's error at it, and
+            // read as not written (DIAGNOSTICS-2.8, #5234).
+            Ok(0.0) => Ok(crate::compile::ir::NO_VALUE),
             Ok(v) if !v.is_nan() => Ok(v),
             _ => Err(Error::BadValue {
                 attr: "maxNumber".into(),
@@ -2440,8 +2466,10 @@ impl<'a> Planning<'a> {
                         self.check_label_for(t, node, p);
                     }
                 } else if label_for {
-                    self.ar.warn(
+                    crate::compile::diagnostics::error_at_attr(
+                        &mut self.ar,
                         node,
+                        "for",
                         "doenet-w0022",
                         "The `for` attribute on `<label>` must resolve to exactly one component.",
                     );
@@ -2481,10 +2509,12 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
-    /// A warning at `<label>` `node` whose `for` is `p` when what it names
-    /// takes no label from it (#4128): an answer whose inputs are written
-    /// in it (`doenet-w0024`: name the input), or anything that is neither
-    /// an input nor an answer (`doenet-w0026`). A `for` in a graph is
+    /// A diagnostic at `<label>` `node` whose `for` is `p` when what it
+    /// names takes no label from it (#4128): an answer whose inputs are
+    /// written in it (`doenet-w0024`: name the input), an error at `for`
+    /// for one and a warning for several, or
+    /// anything that is neither an input nor an answer, an error at `for`
+    /// (`doenet-w0026`, #5234). A `for` in a graph is
     /// linted apart (`doenet-w0021`); one naming nothing is its
     /// reference's error.
     fn check_label_for(&mut self, t: TemplateId, node: NodeId, p: RefId) {
@@ -2496,19 +2526,31 @@ impl<'a> Planning<'a> {
         };
         let row = self.rd.referent_row(rt, re);
         let ty = row.component_type;
-        if ty.is_input() || ty.plays(Role::Refused) {
+        if crate::components::containers::label::takes_a_label_for(ty) || ty.plays(Role::Refused) {
             return;
         }
         if ty.def().machinery == Some(crate::components::Machinery::Answer) {
             // An input written in it, not the one it makes itself.
-            let written = row.children.iter().any(|c| match *c {
-                Child::Elem(x) => {
-                    let child = self.rd.referent_row(rt, x);
-                    child.component_type.is_input() && child.node != NodeId::NONE
-                }
-                _ => false,
-            });
-            if written {
+            let written = (row.children.iter())
+                .filter(|c| match **c {
+                    Child::Elem(x) => {
+                        let child = self.rd.referent_row(rt, x);
+                        child.component_type.is_input() && child.node != NodeId::NONE
+                    }
+                    _ => false,
+                })
+                .count();
+            // One written input: the `for` can't be used, an error at it
+            // (#5234); several, it names none of them, a warning.
+            if written == 1 {
+                crate::compile::diagnostics::error_at_attr(
+                    &mut self.ar,
+                    node,
+                    "for",
+                    "doenet-w0024",
+                    "The `for` attribute on `<label>` references an `<answer>` with explicitly authored inputs; reference the input directly.",
+                );
+            } else if written > 1 {
                 self.ar.warn(
                     node,
                     "doenet-w0024",
@@ -2517,8 +2559,10 @@ impl<'a> Planning<'a> {
             }
             return;
         }
-        self.ar.warn(
+        crate::compile::diagnostics::error_at_attr(
+            &mut self.ar,
             node,
+            "for",
             "doenet-w0026",
             "The `for` attribute on `<label>` must reference an input or an answer.",
         );

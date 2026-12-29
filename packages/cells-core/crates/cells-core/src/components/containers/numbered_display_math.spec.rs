@@ -23,6 +23,7 @@ spec! {
                   <setup><sequence name="s" length="$n"/></setup>
                   <mdn><repeat for="$s" name="r" valueName="v"><mrow name="eq">x = $v</mrow></repeat></mdn>
                   <men name="z">z</men>"#;
+        diagnostics["cells-parameter-may-empty"]
         expect { "r[2].eq.equationTag" = "2", "z.equationTag" = "3" }
         request { "n.value" = 3 }
         expect { "r[3].eq.equationTag" = "3", "z.equationTag" = "4" }

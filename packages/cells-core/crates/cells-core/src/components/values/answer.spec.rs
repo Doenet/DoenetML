@@ -382,6 +382,7 @@ spec! {
         request { "ci.selectedIndex" = 2 }
         act("c", "submitAnswer")
         expect { "c.credit" = 0 }
+        diagnostics["doenet-e0111", "doenet-e0111", "doenet-e0111", "doenet-e0111"]
     }
 
     // `allowedErrorInNumbers` is relative unless `allowedErrorIsAbsolute`.

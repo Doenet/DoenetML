@@ -45,11 +45,12 @@ fn bare_it_is_the_list_of_what_is_chosen() {
         &[
             ("a $ci b", "a ＿ b", "a cat, monkey b"),
             ("a $ci.selectedValues b", "a  b", "a cat, monkey b"),
-            ("<text>a $ci b</text>", "a  b", "a cat, monkey b"),
+            // Spaces that meet in a text are one (VALUES-2.10).
+            ("<text>a $ci b</text>", "a b", "a cat, monkey b"),
             ("<text>$ci</text>", "", "cat, monkey"),
             (
                 "<text>a $ci.selectedValues b</text>",
-                "a  b",
+                "a b",
                 "a cat, monkey b",
             ),
             ("<text>$ci.selectedValues</text>", "", "cat, monkey"),

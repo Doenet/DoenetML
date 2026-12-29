@@ -385,7 +385,7 @@ impl Outlining<'_> {
             .ok()
             .and_then(|p| {
                 let plan = &self.ar.refs[p.index()];
-                if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
+                if plan.names_nothing() {
                     return None;
                 }
                 // One element, written, reached through no cell's index.
@@ -396,6 +396,26 @@ impl Outlining<'_> {
                 }) && matches!(plan.steps.last(), Some(Step::Elem(_)));
                 if !plain {
                     return None;
+                }
+                // A value's prop or entry in a case of a conditional named
+                // whole: an element of its type extending it, as
+                // `<math extend="$m.value"/>` would be (#4896).
+                if plan.prop.is_some() || !plan.entries.is_empty() {
+                    if indexed || inputs {
+                        return None;
+                    }
+                    let crate::compile::read::Typed::Is(crate::components::PropType::Is(ty)) =
+                        self.rd().ref_type(&self.ar, t, p)
+                    else {
+                        return None;
+                    };
+                    let prop = plan.prop;
+                    return (crate::components::PropType::Is(ty).value_kind().is_some()
+                        && ty.copyable()
+                        && !ty.container()
+                        && !ty.symbolic()
+                        && ty.def().machinery.is_none())
+                    .then_some((p, ty, prop));
                 }
                 let (Some(_), Some((rt, r))) = self.rd().ref_target(&self.ar, t, p).ok()? else {
                     return None;
@@ -409,7 +429,8 @@ impl Outlining<'_> {
                     ExtendAs::Prop(name) => RefProp::named(of, name),
                     _ => return None,
                 };
-                (el.node != NodeId::NONE
+                // Written, or made by an extend (a module's, #4896).
+                ((el.node != NodeId::NONE || el.extend.is_some())
                     && inputs <= of.is_input()
                     // A list read whole is no one value of its case.
                     && (indexed

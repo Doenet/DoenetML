@@ -115,6 +115,9 @@ const _: () = assert!(
 /// Plans a polyline as a polygon, then its length: the sum over its edges
 /// of `sqrt(dx^2 + dy^2)`, 0 with no vertex or one (#4140).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    // A position read from what a reader enters (DIAGNOSTICS-2.9, #5180).
+    super::info_if_position_from_input(ctx, Some("vertices"));
+
     let mut wiring = plan_vertices(ctx, ComponentType::Polyline, &[])?;
     let vertices: Vec<[Port; 2]> = wiring.items().collect();
     // In space its length, over pairs here, is blank (ADR 0137).

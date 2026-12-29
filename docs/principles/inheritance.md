@@ -1824,9 +1824,8 @@ author never has to ask which tags can be hidden.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2, PROPERTIES-1.1, LISTS-1.5, LISTS-2.7,
 SAVING-1.1, SAVING-2.4, CHOICES-1.1, DIAGNOSTICS-1.2.
 
-**Status.** Known violations: #3944 (on the cells core, `$P.coords` of a hidden point is hidden
-with it), #3947 (on the JavaScript core, a hidden container's `text` leaves out what is hidden only
-through it).
+**Status.** Known violation: #3947 (on the JavaScript core, a hidden container's `text` leaves out
+what is hidden only through it).
 
 **Cases.**
 
@@ -2116,9 +2115,8 @@ reference or copy of a component with no `styleNumber` written takes the source'
 the container it sits in), #3221 (the JavaScript core: `maxNumAttempts` and `disableAfterCorrect`
 don't pass from a container to the answers inside), #3313 (in the JavaScript core, a copy whose
 `styleNumber` becomes 0 through a reference takes style 1, not its source's, and is drawn in it),
-#4198 (on the cells core, `<styleDefinition styleNumber="0">` is no error, and restyles style 1),
-#4819 (both cores: a write to a `styleNumber` taken from the graph goes to the graph; the JavaScript
-core: a 0 is taken), #2825 (no error box after a tag with an attribute in error).
+#4819 (the JavaScript core: a write to a `styleNumber` taken from the graph goes to the graph, and a
+0 is taken), #2825 (no error box after a tag with an attribute in error).
 
 **Cases.**
 
@@ -2267,11 +2265,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2327,11 +2320,6 @@ expect:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
 expectedFailures:
     js:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#2825"
         reason: "no error box after a tag with an attribute in error"
         fails:
@@ -2996,11 +2984,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "length=\"$n\""'
 ```
 
 ```yaml case
@@ -3178,10 +3161,7 @@ colored: INHERITANCE-1.5.
 **Related.** INHERITANCE-1.5, INHERITANCE-2.4.
 
 **Status.** Known violations: #3314 (a negative `styleNumber` is no error, and the object is drawn
-in the default style, not the one it would have with none written), #3292 (on the cells core, a
-`styleNumber` from a reference, written on the object or on a group around it, is read as not
-written), #3080 (on the cells core, a color or an opacity written on an object is an error at the
-whole tag, not at the attribute).
+in the default style, not the one it would have with none written).
 
 **Cases.**
 
@@ -4121,12 +4101,6 @@ expectedFailures:
             - 'no info at "$s[4]"'
             - 'no info at "from=\"$from\""'
             - 'no info at "step=\"$step\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "from=\"$from\""'
-            - 'no info at "step=\"$step\""'
 ```
 
 ```yaml case
@@ -4472,13 +4446,6 @@ steps:
               - { name: p, shows: "1, 2, 3; 1, 7, 3" }
           renders:
               e[2].P: { coords: [2, 8] }
-expectedFailures:
-    cells:
-        ref: "#4847"
-        reason: "fixed=\"false\" is ignored: the value or index takes no change"
-        fails:
-            - 'after step 1 (drag): renders a[2].P: coords is'
-            - 'after step 2 (drag): renders b[2].P: coords is'
 ```
 
 ```yaml case
@@ -4592,7 +4559,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#5164"
-        reason: "an input bound to a sequence value plus another under fixed=\"false\" has a warning the case doesn't list: the values match"
+        reason: "the values match; the core keeps on purpose the cells-request-lands-nowhere warning at an input whose change can never land, which the case doesn't list (spec question #5164, parked in #4057)"
         fails:
             - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
             - 'after step 1 (drag): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\" bindValueTo=\"$r4[2]\"/>"'
@@ -4735,15 +4702,6 @@ steps:
       expect:
           renders:
               P7: { coords: [7, 8] }
-expectedFailures:
-    cells:
-        ref: "#4849, #3892, #3799"
-        reason: "a point written as `($a)` of two picks is an arity error; fixed=\"false\" is ignored"
-        fails:
-            - "after the load: unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - "after step 1 (drag): unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - "after step 2 (drag): unexpected error cells-arity-mismatch at \"<point name=\\\"P3\\\">($a3)</point>\": prop 'x' of <point> expects 1 cell(s) but the reference supplies 2"
-            - 'after step 3 (drag): Error: no drag for a <_error>'
 ```
 
 ```yaml case
@@ -4774,12 +4732,6 @@ doenetML: |
     <p name="q">$ce.fixed</p>
     <p name="t">$r[1].ei.fixed</p>
 expect: { showsOf: [{ name: p, shows: "true false false|false" }, { name: q, shows: "false" }, { name: t, shows: "true" }] }
-expectedFailures:
-    cells:
-        ref: "#4999, #3803"
-        reason: "an extend of a repeat's value isn't fixed"
-        fails:
-            - 'after the load: t shows'
 ```
 
 ### INHERITANCE-1.15: a reader's style overrides win over the author's palette and style definitions, and a change to them shows at once
@@ -4825,9 +4777,8 @@ don't follow a reader's remapping, so the distinctions a reader needs stay in th
 
 **Related.** INHERITANCE-1.5, INHERITANCE-1.11, INHERITANCE-1.13, INHERITANCE-1.14.
 
-**Status.** Known violations: #2929 (the cells core takes no reader's style overrides). Decided
-in #3250: a style attribute written on one object wins over the reader's value for that key, and a
-reader's values for style 0 are ignored.
+**Status.** Holds. Decided in #3250: a style attribute written on one object wins over the reader's
+value for that key, and a reader's values for style 0 are ignored.
 
 **Cases.**
 
@@ -6361,12 +6312,6 @@ steps:
       references:
         - { ref: $UK, value: "(9,9)" }
         - { ref: $K, value: "(9,9)" }
-expectedFailures:
-    cells:
-        ref: "#3844"
-        reason: "a copy of a vector's entry doesn't take the headDraggable written on its source"
-        fails:
-            - "after the load: renders UV: headMovable"
 ```
 
 ```yaml case
@@ -6698,9 +6643,9 @@ takes that value's settings: VALUES-2.1.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
 `<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
-`functionSymbols` don't apply to a text it reads); #4657 and #4658 (in a list, the usual default digits win
-over what a value brings: a tag's own digits on both cores, and its source's written setting on
-the cells core, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
+`functionSymbols` don't apply to a text it reads); #4657 and #4658 (in a list, the usual default
+digits win over what a value brings: a tag's own digits on both cores, and its source's written
+setting on the cells core, LISTS-1.5); #4283 (the JavaScript core: an extend of a list overrides an
 entry's own display settings, LISTS-1.5).
 
 **Cases.**
@@ -6923,7 +6868,9 @@ with several children is refused: INTERACTION-2.2.
 
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
-**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`); #4376 (the cells core refuses `hide` on a label, and draws a label of an empty math as its delimiters); #4375 (the cells core: the value of a label that holds math).
+**Status.** Known violations: #2537 (a `<label for>` inside an extend labels the source's input);
+#3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef`
+is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
 
 **Cases.**
 
@@ -7178,12 +7125,6 @@ name: a copy of a property, and the entries of a property, have no label
 principle: LISTS-1.4
 doenetML: <graph><line name="l" labelIsName through="(0,0) (1,1)"/><point name="P" copy="$l.points[1]"/><list name="ps" extend="$l.points"/></graph><p name="p">[$P.label] [$ps[1].label]</p>
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { l: { label: l }, P: { label: "" } } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a point's label isn't a property of an entry of a list"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

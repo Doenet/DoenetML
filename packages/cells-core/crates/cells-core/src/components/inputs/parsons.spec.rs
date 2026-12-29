@@ -103,11 +103,21 @@ spec! {
         expect { "p.solutionIndents" = [1.0, 0.0], "p.solutionOrder" = [2.0, 1.0] }
     }
 
-    case "maxIndent given, and one that is no integer of at least 1" {
+    // Rounded, 0 for no indenting (#5244); a negative one an error, read
+    // as not written: one more than the largest indent (#5234).
+    case "maxIndent given is rounded, 0 is none, and a negative one is not written" {
         doenet r#"<parsons name="p" maxIndent="4" shuffle="false"><block>a</block><block>b</block></parsons>
 <parsons name="q" maxIndent="0" shuffle="false"><block>a</block><block>b</block></parsons>
-<parsons name="r" maxIndent="2.5" shuffle="false"><block>a</block><block>b</block></parsons>"#;
-        expect { "p.maxIndent" = 4, "q.maxIndent" = 1, "r.maxIndent" = 1 }
+<parsons name="r" maxIndent="2.5" shuffle="false"><block>a</block><block>b</block></parsons>
+<parsons name="s" maxIndent="-1" shuffle="false"><block>a</block><block>b</block></parsons>"#;
+        diagnostics["cells-bad-attribute-value"]
+        expect { "p.maxIndent" = 4, "q.maxIndent" = 0, "r.maxIndent" = 3, "s.maxIndent" = 1 }
+    }
+
+    case "an indent past maxIndent is an error at it, read as 0" {
+        doenet r#"<parsons name="p" maxIndent="1" shuffle="false"><block>o</block><block name="b" indent="2">q</block></parsons>"#;
+        diagnostics["doenet-w0257"]
+        expect { "b.indent" = 0 }
     }
 
     case "order only when no block gives an indent" {

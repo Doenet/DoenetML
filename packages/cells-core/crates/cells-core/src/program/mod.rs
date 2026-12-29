@@ -1179,9 +1179,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 let x = engine.evaluate(h, None);
                 if x.is_nan() && !engine.is_the_blank(h) {
                     // Simplified, as the current core simplifies each
-                    // coordinate (`Point.js`).
+                    // coordinate (`Point.js`): `1/3 + 0y` is 1/3 (#4846).
                     let h = engine.simplify(h);
-                    engine.symbolic_number(h)
+                    let x = engine.evaluate(h, None);
+                    if x.is_nan() {
+                        engine.symbolic_number(h)
+                    } else {
+                        x
+                    }
                 } else {
                     x
                 }
@@ -1462,7 +1467,21 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             // piece is that function's pieces, searched as they are.
             let mut of = of;
             let one = 1 + DOMAIN_CELLS;
-            if of != Pieces::Numeric
+            if of == Pieces::Nested {
+                // A piece that is a piecewise function: its pieces, each
+                // cut to that piece's domain (#5209).
+                let mut flat = vals[..one].to_vec();
+                for p in vals[one..].as_chunks::<{ PIECE_CELLS + 1 }>().0 {
+                    let (piece, nested) = p.split_at(PIECE_CELLS);
+                    if nested[0] != 0.0 {
+                        flat_pieces(engine, piece, &mut flat);
+                    } else {
+                        flat.extend_from_slice(piece);
+                    }
+                }
+                vals = flat;
+                of = Pieces::Piecewise;
+            } else if of != Pieces::Numeric
                 && vals.len() == one + PIECE_CELLS
                 && let Some(h) = handle(vals[one])
                 && let Some(pieces) = spline_pieces(engine, h, vals[one + 1])
@@ -2253,6 +2272,14 @@ fn run_text(
                     _ => joined.push_str(&format_number(x)),
                 }
             }
+            if let SymKind::JoinWith {
+                sep: texts::Sep::Spaced,
+                ..
+            } = kind
+                && let Some(spaced) = crate::components::values::text::one_space_each(&joined)
+            {
+                joined = spaced;
+            }
             out[0] = match texts.as_deref_mut() {
                 Some(t) => t.intern(&joined),
                 None => f64::NAN,
@@ -2967,13 +2994,13 @@ fn run_text(
             };
         }
         SymKind::TextLength => {
-            // Of the value a reader sees: trimmed, each run of spaces and
-            // line breaks one space (VALUES-2.10), none for a missing text.
-            // Counted as characters a reader sees (graphemes, an emoji with
-            // its skin tone one), as a text's `characters` are.
+            // Of the value a reader sees: each run of spaces and line breaks
+            // one space, a run at an end included (VALUES-2.10), none for a
+            // missing text. Counted as characters a reader sees (graphemes,
+            // an emoji with its skin tone one), as a text's `characters` are.
             let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-            let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            out[0] = text_ops::graphemes(&collapsed).len() as f64;
+            let collapsed = crate::components::values::text::one_space_each(text);
+            out[0] = text_ops::graphemes(collapsed.as_deref().unwrap_or(text)).len() as f64;
         }
         SymKind::MathText {
             latex,
@@ -3181,6 +3208,42 @@ pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]
             out[i] = y;
         }
     }
+}
+
+/// The piece `p` ([`PIECE_CELLS`]) of a piecewise function onto `out`:
+/// where its expression is pieces (it is a piecewise function, or one made
+/// from one), those, each cut to its domain, and so on down.
+fn flat_pieces(engine: &mut Engine, p: &[f64], out: &mut Vec<f64>) {
+    match handle(p[0]).and_then(|h| spline_pieces(engine, h, p[1])) {
+        Some(sub) => {
+            for q in sub.as_chunks::<PIECE_CELLS>().0 {
+                let mut cut = [0.0; PIECE_CELLS];
+                cut[..2].copy_from_slice(&q[..2]);
+                cut[2..].copy_from_slice(&domain_within(&q[2..], &p[2..]));
+                flat_pieces(engine, &cut, out);
+            }
+        }
+        None => out.extend_from_slice(p),
+    }
+}
+
+/// The part of the piece domain `d` within the piece domain `within`
+/// ([`in_domain`]'s cells): no domain where either is none.
+fn domain_within(d: &[f64], within: &[f64]) -> [f64; DOMAIN_CELLS] {
+    if d[..2].iter().chain(&within[..2]).any(|v| v.is_nan()) {
+        return [f64::NAN; DOMAIN_CELLS];
+    }
+    let end = |a: (f64, f64), b: (f64, f64), lo: bool| {
+        let first = if lo { a.0 > b.0 } else { a.0 < b.0 };
+        match (first, a.0 == b.0) {
+            (_, true) => (a.0, if a.1 != 0.0 && b.1 != 0.0 { 1.0 } else { 0.0 }),
+            (true, false) => a,
+            (false, false) => b,
+        }
+    };
+    let (lo, lo_closed) = end((d[0], d[2]), (within[0], within[2]), true);
+    let (hi, hi_closed) = end((d[1], d[3]), (within[1], within[3]), false);
+    [lo, hi, lo_closed, hi_closed]
 }
 
 /// The pieces an interpolated function's `pieces` value `h` holds (ADR

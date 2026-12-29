@@ -3226,6 +3226,34 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "allowedErrorInNumbers=\"0.5\""'
 ```
 
+```yaml case
+name: simplifyOnCompare or expandOnCompare on an award, and both on an answer of two awards, are a warning at each without symbolicEquality, and have none with it
+principle: DIAGNOSTICS-2.8
+doenetML: |
+    <answer><label>a</label><award simplifyOnCompare>x</award></answer>
+    <answer><label>d</label><award expandOnCompare>x</award></answer>
+    <answer><label>e</label><award symbolicEquality expandOnCompare simplifyOnCompare>x</award></answer>
+    <answer expandOnCompare simplifyOnCompare="full"><label>b</label><award>x</award><award credit="0.5">y</award></answer>
+    <answer symbolicEquality expandOnCompare simplifyOnCompare="full"><label>c</label><award>x</award><award credit="0.5">y</award></answer>
+expect:
+    diagnostics:
+        - { level: warning, marks: 'simplifyOnCompare' }
+        - { level: warning, marks: 'expandOnCompare' }
+        - { level: warning, marks: 'expandOnCompare' }
+        - { level: warning, marks: 'simplifyOnCompare="full"' }
+expectedFailures:
+    js:
+        ref: "#3752"
+        reason: "the warning is at the whole tag, one for both settings"
+        fails:
+            - 'after the load: no warning at "simplifyOnCompare"'
+            - 'after the load: no warning at "expandOnCompare"'
+            - 'after the load: no warning at "simplifyOnCompare=\"full\""'
+            - 'after the load: unexpected warning doenet-w0071 at "<award simplifyOnCompare>x</award>"'
+            - 'after the load: unexpected warning doenet-w0071 at "<award expandOnCompare>x</award>"'
+            - 'after the load: unexpected warning doenet-w0071 at "<answer expandOnCompare simplifyOnCompare=\"full\"><label>b</label><award>x</award><award credit=\"0.5\">y</award></answer>"'
+```
+
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
 
 **Statement.** With `matchPartial`, written on the answer, an award or the award's `<when>`
@@ -4284,11 +4312,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "to=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "to=\"$n\""'
 ```
 
 ```yaml case
@@ -4328,12 +4351,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "to=\"$n\""'
-            - 'no info at "to=\"$m\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "to=\"$n\""'
             - 'no info at "to=\"$m\""'
@@ -4783,7 +4800,7 @@ when the answer is submitted, from the responses then (ANSWERS-1.1). A credit be
 one above 1 as 1, and one that is blank or isn't a number as 0. A credit written as what is never a
 number (`credit="y"`), or as a number below 0 or above 1 (`credit="2"`), is an error at the
 attribute, though it still counts so, as an exception to DIAGNOSTICS-2.8, and one a reference fixes
-as such (a blank written on purpose, `()`) a warning there; one that isn't a number because of a
+as such (`credit="$n"` with `n` fixed at 2, or a blank written on purpose, `()`) a warning there; one that isn't a number because of a
 value that can change, such as a formula of a response, is an info there, at load (DIAGNOSTICS-2.2,
 DIAGNOSTICS-2.9).
 
@@ -4887,16 +4904,44 @@ expectedFailures:
             - 'no error at "credit=\"2\""'
             - 'no error at "credit=\"-1\""'
             - 'unexpected warning doenet-w0271 at "credit=\"y\""'
-    cells:
-        ref: "#5234, #5284"
-        reason: "a warning at the credit that is no number, none at those out of range, and no error box"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a credit from a reference that nothing can change and that isn't a credit is a warning at it, and counts as 0 or 1
+doenetML: |
+    <setup><number name="n" fixed>2</number><number name="k">-1</number><math name="z" fixed>y</math><number name="h" fixed>0.5</number></setup>
+    <answer name="a"><award credit="$n"><when>true</when></award></answer>
+    <answer name="b"><award credit="$k"><when>true</when></award></answer>
+    <answer name="c"><award credit="$z"><when>true</when></award></answer>
+    <answer name="d"><award credit="$h"><when>true</when></award></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect:
+    shows: "[answer] [answer] [answer] [answer] 0 0 0 0"
+    diagnostics:
+        - { level: warning, marks: 'credit="$n"' }
+        - { level: warning, marks: 'credit="$k"' }
+        - { level: warning, marks: 'credit="$z"' }
+steps:
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 0 0 0.5" }] } }
+expectedFailures:
+    js:
+        ref: "#5410"
+        reason: "no warning"
         fails:
-            - "after the load: shows"
-            - "after step 3 (submit): shows"
-            - 'no error at "credit=\"y\""'
-            - 'no error at "credit=\"2\""'
-            - 'no error at "credit=\"-1\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"y\""'
+            - 'no warning at "credit=\"$n\""'
+            - 'no warning at "credit=\"$k\""'
+            - 'no warning at "credit=\"$z\""'
+    cells:
+        ref: "#5410"
+        reason: "no warning"
+        fails:
+            - 'no warning at "credit=\"$n\""'
+            - 'no warning at "credit=\"$k\""'
+            - 'no warning at "credit=\"$z\""'
 ```
 
 ```yaml case
@@ -5317,6 +5362,24 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3x^2] [answer] 0", references: [{ ref: $a.submittedResponse, value: 3x^2 }] } }
 ```
 
+```yaml case
+principle: ANSWERS-1.2
+name: a list of points and a list of vectors are a response each, and a reference to the responses in a graph draws their points and vectors
+doenetML: |
+    <graph><list name="pl" type="point">(1,2) (3,4)</list><list name="vl" type="vector">(5,6)</list></graph>
+    <answer name="a"><award referencesAreResponses="$pl $vl"><when>$pl = (1,2), (3,4) and $vl = (5,6)</when></award></answer>
+    <p name="p">$a.numResponses</p><graph name="g">$a.currentResponses</graph>
+expect:
+    shows: "[graph: point, point, vector] [answer] 2 [graph: point, point, vector]"
+expectedFailures:
+    cells:
+        ref: "#5323"
+        reason: "the answer is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award referencesAreResponses=\"$pl $vl\"><when>$pl = (1,2), (3,4) and $vl = (5,6)</when></award></answer>"'
+```
+
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
 
 **Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the
@@ -5528,11 +5591,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'after the load: no info at "$mi[$v]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'after the load: no info at "$mi[$v]"'
 ```
@@ -5778,14 +5836,6 @@ steps:
               - { level: error, marks: 'forAnswer="$m"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 3 (submit): shows"
-            - 'no error at "forAnswer=\"$m\""'
-            - 'unexpected warning doenet-w0270 at "forAnswer=\"$m\""'
-    cells:
         ref: "#5234"
         reason: "a warning, with no error box"
         fails:
@@ -6087,12 +6137,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$s[1]"'
-            - 'no info at "from=\"$f\""'
-            - 'no info at "length=\"$n\""'
-    cells:
-        ref: "#3798"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "from=\"$f\""'
             - 'no info at "length=\"$n\""'
 ```
@@ -6454,15 +6498,6 @@ expect:
         - { level: error, marks: 'credit="-1"' }
 expectedFailures:
     js:
-        ref: "#5234, #5284"
-        reason: "a warning at the credit that is no number, none at those out of range, and no error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "credit=\"abc\""'
-            - 'after the load: no error at "credit=\"2\""'
-            - 'after the load: no error at "credit=\"-1\""'
-            - 'after the load: unexpected warning doenet-w0271 at "credit=\"abc\""'
-    cells:
         ref: "#5234, #5284"
         reason: "a warning at the credit that is no number, none at those out of range, and no error box"
         fails:
@@ -6923,18 +6958,6 @@ expectedFailures:
             - "after step 10 (submit): shows"
             - 'no error at "credit=\"2\""'
             - 'no error at "credit=\"-1\""'
-    cells:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 10 (submit): shows"
-            - 'no error at "credit=\"2\""'
-            - 'no error at "credit=\"-1\""'
 ```
 
 ```yaml case
@@ -7343,14 +7366,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 2 (submit): shows"
             - 'no error at "credit=\"abc\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - 'no error at "credit=\"abc\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7481,11 +7496,6 @@ expectedFailures:
         reason: "no error at a credit out of range"
         fails:
             - 'no error at "credit=\"2\""'
-    cells:
-        ref: "#5284"
-        reason: "no error at a credit out of range"
-        fails:
-            - 'no error at "credit=\"2\""'
 ```
 
 ```yaml case
@@ -7515,12 +7525,6 @@ steps:
               - { level: error, marks: 'credit="abc"' }
 expectedFailures:
     js:
-        ref: "#5234"
-        reason: "a warning, with no error box"
-        fails:
-            - 'no error at "credit=\"abc\""'
-            - 'unexpected warning doenet-w0271 at "credit=\"abc\""'
-    cells:
         ref: "#5234"
         reason: "a warning, with no error box"
         fails:

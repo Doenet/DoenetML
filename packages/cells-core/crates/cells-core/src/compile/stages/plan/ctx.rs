@@ -280,6 +280,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     hide: false,
                     entry_hide: None,
                     words: None,
+                    is_number: false,
                 }),
             ),
             None => {
@@ -305,6 +306,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 hide: false,
                                 entry_hide: None,
                                 words: None,
+                                is_number: false,
                             }),
                         ),
                         None => return,
@@ -621,6 +623,19 @@ impl<'a> PlanCtx<'_, 'a> {
         wiring: &mut ElemWiring,
         show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
+        self.content_joined_by(v, wiring, show, crate::program::texts::Sep::Empty)
+    }
+
+    /// [`Self::content_joined`], its parts joined by `sep`: a `<text>`'s
+    /// by [`Sep::Spaced`](crate::program::texts::Sep::Spaced), where
+    /// spaces that meet are one (VALUES-2.10).
+    pub(crate) fn content_joined_by(
+        &mut self,
+        v: &ValueChildren,
+        wiring: &mut ElemWiring,
+        show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        sep: crate::program::texts::Sep,
+    ) -> Result<Option<Source>> {
         let scope = self.scope_for(&v.nodes);
         let copied =
             (self.referents.iter()).any(|b| v.nodes.first().is_some_and(|n| b.subtree.contains(n)));
@@ -680,7 +695,7 @@ impl<'a> PlanCtx<'_, 'a> {
             };
             parts.push(wiring.hidden(source));
         }
-        Ok(self.joined_parts(parts))
+        Ok(self.joined_parts_by(parts, sep))
     }
 
     /// Whether reference `p` names a group of several written with text
@@ -728,6 +743,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `parts`, hidden ports, joined with no separator; the empty text
     /// for none, None for more than a join takes.
     fn joined_parts(&mut self, parts: Vec<Port>) -> Option<Source> {
+        self.joined_parts_by(parts, crate::program::texts::Sep::Empty)
+    }
+
+    /// [`Self::joined_parts`], joined by `sep`.
+    fn joined_parts_by(
+        &mut self,
+        parts: Vec<Port>,
+        sep: crate::program::texts::Sep,
+    ) -> Option<Source> {
         if parts.len() > usize::from(u8::MAX) {
             return None;
         }
@@ -739,7 +763,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let join = SymKind::JoinWith {
             n: byte(parts.len()),
             kinds: 0,
-            sep: crate::program::texts::Sep::Empty,
+            sep,
         };
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
@@ -1947,6 +1971,13 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(format!("$${}", d.macro_written(m)))
     }
 
+    /// Whether the element is the `<evaluate>` a function macro (`$$f(2)`)
+    /// stands for, not one written as a tag.
+    pub(crate) fn written_as_call(&self) -> bool {
+        let n = self.node();
+        n != NodeId::NONE && self.p.rd.dast.is_from_function_macro(n)
+    }
+
     /// Reference `p` to an element child that is notation a math reads as
     /// math (an `<m>`, #3163), as one to its `math`; None for any other.
     pub(crate) fn notation_math(&mut self, p: RefId) -> Option<RefId> {
@@ -1982,7 +2013,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let named = |name: StrId| name != StrId::NONE && names.contains(&Some(name));
         let d = self.p.rd.dast;
         names.iter().flatten().any(|&name| name != StrId::NONE)
-            && (0..d.len()).map(NodeId::from_index).any(|n| {
+            && (0..d.len() as u32).map(NodeId::new).any(|n| {
                 d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if named(*part))
             })
     }
@@ -2188,6 +2219,30 @@ impl<'a> PlanCtx<'_, 'a> {
                 .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
         );
         self.p.ar.warn_with_args(node, code, message, all)
+    }
+
+    /// [`Self::warn_listing`] as an error at the element, which is built
+    /// with no value where the cause is (DIAGNOSTICS-2.8, #5234).
+    pub(crate) fn error_listing(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return;
+        }
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.kind = crate::diagnostics::Kind::Error;
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.args.extend(
+            lists
+                .into_iter()
+                .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
+        );
+        self.p.ar.report(d);
     }
 
     /// That the element's content isn't used, its attributes giving all it
@@ -2482,7 +2537,10 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut first = true;
         for entry in entries {
             let pieces: Vec<Vec<Token>> = match entry[..] {
-                [Token::Cell(p)] if self.p.rd.names_a_list(&self.p.ar, self.t, p) => {
+                [Token::Cell(p)]
+                    if self.p.rd.names_a_list(&self.p.ar, self.t, p)
+                        || self.p.rd.draws_several_written(&self.p.ar, self.t, p) =>
+                {
                     let refs = self.fixed_entries(p)?;
                     // An entry whose value is a list (a `<convertSetToList>`
                     // in it) is no one coordinate: refused, rather than a
@@ -2949,6 +3007,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.count_shown(self.t, p)
     }
 
+    /// Whether the conditional reference `p` names bare gives different
+    /// numbers of values as its cases are shown ([`Planning::counts_vary`]).
+    pub(crate) fn counts_vary(&mut self, p: RefId) -> bool {
+        self.p.counts_vary(self.t, p)
+    }
+
     /// Whether reference `p` reads what a conditional with no `<else>`
     /// shows, missing while no case is.
     pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
@@ -3077,14 +3141,22 @@ impl<'a> PlanCtx<'_, 'a> {
     /// point).
     pub(crate) fn reference_type(&mut self, p: RefId) -> Result<Option<ComponentType>> {
         match self.p.rd.plan_elem_target(&self.p.ar, self.t, p) {
-            Some(_) => self.p.rd.referent_type(
-                &self.p.ar,
-                self.p.boxes.visible(&self.p.tables),
-                &mut self.p.planned.reads,
-                self.t,
-                self.e,
-                p,
-            ),
+            // Recorded as read unless it names a box already: an element
+            // that passes that error on is boxed by it, and one that makes
+            // itself without what names it (a point's constraint) is not
+            // boxed for it after (DIAGNOSTICS-2.5, #5077).
+            Some(_) => {
+                let read = self.p.rd.read_referent(
+                    &self.p.ar,
+                    self.p.boxes.visible(&self.p.tables),
+                    self.t,
+                    p,
+                );
+                if !matches!(read, Err(Error::BoxedReferent(_))) {
+                    crate::compile::read::record_read(&mut self.p.planned.reads, self.t, self.e, p);
+                }
+                read
+            }
             None => Ok(self
                 .p
                 .rd
@@ -3288,6 +3360,18 @@ impl<'a> PlanCtx<'_, 'a> {
         node != NodeId::NONE && (nodes.iter()).all(|n| self.p.rd.dast.children(node).contains(n))
     }
 
+    /// Whether the element's children as written are spaces or line
+    /// breaks alone, one at least (`<text>   </text>`, VALUES-2.10).
+    pub(crate) fn writes_only_spaces(&self) -> bool {
+        let node = self.node();
+        let d = self.p.rd.dast;
+        node != NodeId::NONE
+            && !d.children(node).is_empty()
+            && d.children(node).iter().all(|&c| {
+                d.kind(c) == NodeKind::Text && !d.str(c).is_empty() && d.str(c).trim().is_empty()
+            })
+    }
+
     /// The element's own children as written, blanks left out: what a
     /// container's value props read as its content (a `<cell>`'s `text`,
     /// `math`). None written for a clone.
@@ -3398,6 +3482,29 @@ impl<'a> PlanCtx<'_, 'a> {
         depth == 0 && comma
     }
 
+    /// The live count (`numItems`) of the element of its own type that
+    /// this one, writing no `attr` of its own, extends or copies: a count
+    /// its referent reads from a value, which this one's record holds as
+    /// the error reading it met (a `copyWithState` of a sampler whose
+    /// count a conditional gives, #3011).
+    pub(crate) fn copied_live_count(&self, attr: &str) -> Option<Source> {
+        if self.written_attr_nodes(attr).is_some() {
+            return None;
+        }
+        let x = self.elem().extend?;
+        let plan = &self.p.ar.refs[x.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let ty = self.elem().component_type;
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, x)?;
+        if self.p.rd.referent_row(rt, re).component_type != ty {
+            return None;
+        }
+        Some(Source::port_of(x, ty.prop_index("numItems")?))
+    }
+
+    /// The nodes of attribute `name` as written on the element itself.
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -3450,6 +3557,143 @@ impl<'a> PlanCtx<'_, 'a> {
         let no_else = def.reactive && def.conditions.iter().all(Option::is_some);
         (no_else && matches!(plan.steps.last(), Some(Step::Elem(_))))
             .then(|| self.p.ar.push_ref(plan))
+    }
+
+    /// The reference attribute `name` of the element holds, as written
+    /// (`$r[2].n`), for a message: None when it holds none.
+    pub(crate) fn attr_ref_written(&self, name: &str) -> Option<String> {
+        let d = self.p.rd.dast;
+        let a = d.attr_peek(self.node(), name)?;
+        d.attr_children(a)
+            .iter()
+            .find(|&&n| d.kind(n) == NodeKind::Macro)
+            .map(|&n| format!("${}", d.macro_written(n)))
+    }
+
+    /// Whether reference `p` names an element whole, with no property.
+    pub(crate) fn ref_prop_is_none(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].prop.is_none()
+    }
+
+    /// Whether the point or vector reference `p` names takes its
+    /// coordinates from a value that can change (`coords="$mi"` of a
+    /// `<mathInput>`, or of a `<math>`): its dimension is that value's
+    /// (#5179).
+    pub(crate) fn dims_from_a_value(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (rd, node) = (&self.p.rd, row.node);
+        if node == NodeId::NONE {
+            return false;
+        }
+        let d = rd.dast;
+        ["coords", "displacement", "head", "tail"]
+            .iter()
+            .any(|name| {
+                d.attr_peek(node, name).is_some_and(|a| {
+                    (d.attr_children(a).iter()).any(|&n| d.kind(n) == NodeKind::Macro)
+                })
+            })
+    }
+
+    /// The entry `[k]` reference `p` names of a list written in it, as text,
+    /// with fewer entries at load than `k`, and how many it has (#5179): an
+    /// entry that is not there until the list grows. None for any other.
+    pub(crate) fn ref_entry_past_end(&self, p: RefId) -> Option<(i64, usize)> {
+        let plan = &self.p.ar.refs[p.index()];
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let [Step::Elem(e), Step::Iter(index)] = &plan.steps[..] else {
+            return None;
+        };
+        let k = index.constant_value()?;
+        let t = rd.template_up(self.t, plan.hops);
+        let node = rd.referent_row(t, *e).node;
+        if node == NodeId::NONE || d.str(node) != "list" {
+            return None;
+        }
+        let mut text = String::new();
+        for &c in d.children(node) {
+            match d.kind(c) {
+                NodeKind::Text => text.push_str(d.str(c)),
+                _ => return None,
+            }
+        }
+        // Entries at depth zero, white space between them.
+        let (mut count, mut depth, mut inside) = (0usize, 0i32, false);
+        for ch in text.chars() {
+            match ch {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => {}
+            }
+            let space = ch.is_whitespace() && depth == 0;
+            if !space && !inside {
+                count += 1;
+            }
+            inside = !space;
+        }
+        (k > count as i64).then_some((k, count))
+    }
+
+    /// Whether what reference `p` names may not be shown at some time, as
+    /// a value that can change decides (#5179, ACTIONS-1.5): it is in a
+    /// conditional with no else whose condition reads a value, or in an
+    /// iteration `[k]` of a repeat whose length a value gives, or past the
+    /// length written. An action on it does nothing meanwhile.
+    pub(crate) fn ref_may_be_hidden(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let literal = |a: Option<AttrId>| a.is_some_and(|a| rd.attr_text(a).is_some());
+        let number = |node: NodeId, name: &str| {
+            d.attr_peek(node, name)
+                .and_then(|a| rd.attr_text(a))
+                .and_then(|t| t.trim().parse::<f64>().ok())
+        };
+        let mut t = Some(rd.template_up(self.t, plan.hops));
+        let mut prev: Option<ElemId> = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => prev = Some(*e),
+                Step::Iface(cid, _) => {
+                    let def = rd.choice(*cid);
+                    let no_else = def.conditions.iter().all(Option::is_some);
+                    if def.reactive && no_else && !def.conditions.iter().all(|&c| literal(c)) {
+                        return true;
+                    }
+                    return false;
+                }
+                Step::Iter(index) => {
+                    let (Some(tt), Some(r), Some(k)) = (t, prev, index.constant_value()) else {
+                        return false;
+                    };
+                    let node = rd.referent_row(tt, r).node;
+                    if node == NodeId::NONE {
+                        return false;
+                    }
+                    // A length a value gives; a sequence's ends and a
+                    // repeat's `for` are taken as the DoenetML's count.
+                    if !matches!(d.str(node), "repeat" | "repeatForSequence")
+                        || d.attr_peek(node, "length").is_none()
+                    {
+                        return false;
+                    }
+                    let count = number(node, "length");
+                    if count.is_none_or(|n| (k as f64) > n) {
+                        return true;
+                    }
+                    // Into the repeat's template: a later step is not followed.
+                    t = None;
+                }
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// How many inputs the function reference `p` names takes, where its
@@ -3725,12 +3969,24 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `prefillLatex` or `value` as written, empty when it writes none.
     /// None where that is not known at compile: one bound to a value
     /// (`bindValueTo`), one written nowhere, or one `p` doesn't name.
-    pub(crate) fn input_start_text(&self, p: RefId) -> Option<String> {
+    pub(crate) fn input_start_text(&mut self, p: RefId) -> Option<String> {
+        let ty = self.reference_type(p).ok().flatten();
         let rd = &self.p.rd;
         let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
         let node = rd.referent_row(t, e).node;
         if node == NodeId::NONE || rd.dast.attr_peek(node, "bindValueTo").is_some() {
             return None;
+        }
+        // A slider starts at its initialValue, else its first value.
+        let written = |name: &str| {
+            rd.dast
+                .attr_peek(node, name)
+                .map(|a| rd.attr_text(a).unwrap_or_else(|| "$".into()))
+        };
+        if let Some(start) =
+            ty.and_then(|ty| crate::components::inputs::slider::start_text(ty, written))
+        {
+            return Some(start);
         }
         match ["prefill", "prefillLatex", "value"]
             .iter()
@@ -3744,8 +4000,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The text the element that `p` names writes: an input's prefill,
     /// else its content, where that is text alone.
     pub(crate) fn text_written_at(&self, p: RefId) -> Option<String> {
+        self.text_written_at_from(self.t, p)
+    }
+
+    /// [`Self::text_written_at`], with `p` read from template `from`.
+    fn text_written_at_from(&self, from: TemplateId, p: RefId) -> Option<String> {
         let rd = &self.p.rd;
-        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (t, e) = rd.static_target(&self.p.ar, from, p)?;
         let node = rd.referent_row(t, e).node;
         if node == NodeId::NONE {
             return None;
@@ -5012,6 +5273,9 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Some(dims) = self.ref_written_dims(p) {
             return Some(dims);
         }
+        if let Some(dims) = self.planned_dims(p) {
+            return Some(dims);
+        }
         let mut plan = self.p.ar.refs[p.index()].clone();
         if depth > 8 || plan.hops != 0 {
             return None;
@@ -5041,10 +5305,9 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let d = self.p.rd.dast;
-        if !d.children(node).is_empty()
-            || ["xs", "x", "y", "z", "head", "tail"]
-                .iter()
-                .any(|a| d.attr_peek(node, a).is_some())
+        if ["xs", "x", "y", "z", "head", "tail"]
+            .iter()
+            .any(|a| d.attr_peek(node, a).is_some())
         {
             return None;
         }
@@ -5052,12 +5315,32 @@ impl<'a> PlanCtx<'_, 'a> {
             .iter()
             .filter_map(|a| d.attr_peek(node, a))
             .collect();
+        // Its content one reference alone (`<vector>$vl[1]</vector>`): that
+        // reference's (#4120, #4850).
+        let kids: Vec<NodeId> = (d.children(node).iter().copied())
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+            .collect();
+        if !d.children(node).is_empty() {
+            let ([m], [], None) = (&kids[..], &given[..], extend) else {
+                return None;
+            };
+            if d.kind(*m) != NodeKind::Macro {
+                return None;
+            }
+            let scope = self.p.rd.child_scope(self.t, x);
+            let r = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, *m).ok()?;
+            return self.decided_dims(r, depth + 1);
+        }
         match (&given[..], extend) {
             // `coords="$P"`: one reference alone.
             ([a], _) => {
                 let &[m] = d.attr_children(*a) else {
                     return None;
                 };
+                // A tuple written (`displacement="(1,2,0)"`): its count.
+                if d.kind(m) == NodeKind::Text {
+                    return crate::compile::tuple_dims(d.str(m));
+                }
                 if d.kind(m) != NodeKind::Macro {
                     return None;
                 }
@@ -5067,6 +5350,42 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             // `extend="$P"`, read from this template only.
             ([], Some(r)) if r != p => self.decided_dims(r, depth + 1),
+            _ => None,
+        }
+    }
+
+    /// The dimension the plan of what `p` names fixes as a constant: a
+    /// point's written with `x` and `y` (`<point x="1" y="2"/>`), or one
+    /// of a shape's points (`$l.points[2]`, `$poly.vertices[2]`), whose
+    /// shape plans its `numDimensions` (#4120, INTERACTION-1.6). None where
+    /// a value decides it, or its element is not planned yet.
+    fn planned_dims(&mut self, p: RefId) -> Option<usize> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if plan.hops != 0 || !plan.entries.is_empty() || self.dims_from_a_value(p) {
+            return None;
+        }
+        if let Some(rp) = &plan.prop {
+            let point = match rp.sel {
+                PropSel::At(PropAt::Item(_)) => true,
+                PropSel::Parts { list, .. } => !list,
+                _ => false,
+            };
+            if !point {
+                return None;
+            }
+        }
+        plan.prop = None;
+        let q = self.p.ar.push_ref(plan);
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, q)?;
+        let row = self.p.rd.referent_row(rt, re);
+        let k = row.component_type.prop_index("numDimensions")?;
+        match self.p.tables[rt.index()]
+            .plans
+            .get(re.index())?
+            .props
+            .get(k)?
+        {
+            Source::Leaf(Leaf::Const(v)) if *v >= 1.0 => Some(*v as usize),
             _ => None,
         }
     }
@@ -5168,7 +5487,109 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         plan.prop = None;
+        let hops = plan.hops;
         let q = self.p.ar.push_ref(plan);
+        let row = self.ref_written_row(q)?;
+        // An entry of a `<collect>` of a list's points or vectors, gathering
+        // nothing else: that list's entry (#4120, #4850).
+        if row.component_type.gathers_components() {
+            let (node, scope) = (row.node, row.name_scope);
+            let d = self.p.rd.dast;
+            let gathers = d.attr_peek(node, "componentType").map(|a| {
+                self.p
+                    .rd
+                    .attr_text(a)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_ascii_lowercase()
+            })?;
+            if node == NodeId::NONE
+                || !d.children(node).is_empty()
+                || !d
+                    .attrs(node)
+                    .all(|a| matches!(d.attr_name(a), "name" | "componentType" | "from"))
+            {
+                return None;
+            }
+            let &[m] = d.attr_children(d.attr_peek(node, "from")?) else {
+                return None;
+            };
+            if d.kind(m) != NodeKind::Macro {
+                return None;
+            }
+            let t = self.p.rd.template_up(self.t, hops);
+            let r = self.p.rd.plan_ref(&mut self.p.ar, t, scope, m).ok()?;
+            if self.p.ar.refs[r.index()].hops != 0 {
+                return None;
+            }
+            let list = self.ref_written_row(r)?.component_type;
+            let item = match list.tag() {
+                "vectorList" => Some("vector"),
+                "pointList" => Some("point"),
+                _ => None,
+            };
+            if let Some(item) = item {
+                return (gathers == item).then(|| self.list_entry_dims(r, k))?;
+            }
+            // Of an element's points or vectors, none in a repeat or a
+            // case: the `k`th it holds, in order.
+            let (rt, re) = self.p.rd.static_target(&self.p.ar, t, r)?;
+            let mut found = Vec::new();
+            if !self.gathered_in_order(rt, re, &gathers, &mut found) {
+                return None;
+            }
+            let &(gt, ge) = found.get(k as usize - 1)?;
+            let row = self.p.rd.referent_row(gt, ge);
+            let planned = row
+                .component_type
+                .prop_index("numDimensions")
+                .and_then(|n| {
+                    match self.p.tables[gt.index()]
+                        .plans
+                        .get(ge.index())?
+                        .props
+                        .get(n)?
+                    {
+                        Source::Leaf(Leaf::Const(v)) if *v >= 1.0 => Some(*v as usize),
+                        _ => None,
+                    }
+                });
+            return planned.or_else(|| self.p.rd.written_dims(gt, ge));
+        }
+        self.list_entry_dims(q, k)
+    }
+
+    /// The elements of tag `tag` under element `e` of template `t`, in
+    /// order, into `found`, as a collect gathers them; false where one may
+    /// come or go (a repeat, a case, another collect) or the walk is deep.
+    fn gathered_in_order(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        tag: &str,
+        found: &mut Vec<(TemplateId, ElemId)>,
+    ) -> bool {
+        let row = self.p.rd.referent_row(t, e);
+        if !matches!(row.body, Body::Plain) || found.len() > 64 {
+            return false;
+        }
+        for child in &row.children {
+            let Child::Elem(k) = child else {
+                continue;
+            };
+            let kid = self.p.rd.referent_row(t, *k);
+            if kid.component_type.tag().eq_ignore_ascii_case(tag) {
+                found.push((t, *k));
+            } else if !self.gathered_in_order(t, *k, tag, found) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The count of coordinates of entry `k` (1-based) of the list of points
+    /// or vectors `q` names, written as pieces of text or decided at the load.
+    fn list_entry_dims(&mut self, q: RefId, k: i64) -> Option<usize> {
         let row = self.ref_written_row(q)?;
         if !(row.component_type.lists_points()
             || matches!(row.component_type.tag(), "pointList" | "vectorList"))
@@ -5248,6 +5669,59 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             _ => None,
         }
+    }
+
+    /// Whether the list that bare reference `p` names has a count that
+    /// something in the document can change: its entries are its own (no
+    /// reference written in it), and an `<updateValue>` sets it, or an
+    /// input is bound to it, by its name (#5179). (An input's list is left
+    /// to the info about its entries' dimensions.) Names are
+    /// matched as written, which may count a list of the same name
+    /// elsewhere: an info too many, never one too few.
+    pub(crate) fn ref_count_may_change(&self, p: RefId) -> bool {
+        let Some(row) = self.ref_written_row(p) else {
+            return false;
+        };
+        let (node, d) = (row.node, self.p.rd.dast);
+        if node == NodeId::NONE {
+            return false;
+        }
+        if !d.str(node).eq_ignore_ascii_case("list")
+            || d.children(node)
+                .iter()
+                .any(|&k| d.kind(k) != NodeKind::Text)
+        {
+            return false;
+        }
+        let Some(name) = d
+            .attr_peek(node, "name")
+            .and_then(|a| match d.attr_children(a) {
+                [k] if d.kind(*k) == NodeKind::Text => Some(d.str(*k).trim()),
+                _ => None,
+            })
+        else {
+            return false;
+        };
+        (0..d.len() as u32).map(NodeId::new).any(|n| {
+            if d.kind(n) != NodeKind::Element {
+                return false;
+            }
+            let attr = match d.str(n) {
+                t if t.eq_ignore_ascii_case("updateValue") => "target",
+                t if t.eq_ignore_ascii_case("mathInput") || t.eq_ignore_ascii_case("textInput") => {
+                    "bindValueTo"
+                }
+                _ => return false,
+            };
+            d.attr_peek(n, attr)
+                .is_some_and(|a| match d.attr_children(a) {
+                    [m] if d.is_macro(*m) && !d.macro_has_index(*m) => d
+                        .macro_path(*m)
+                        .last()
+                        .is_some_and(|&last| d.strings.get(last).trim() == name),
+                    _ => false,
+                })
+        })
     }
 
     /// The tag written for the element reference `p` names by a path of
@@ -5457,6 +5931,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             hide: false,
                             entry_hide: Some(EntryHide::Own),
                             words: None,
+                            is_number: false,
                         });
                         self.p.ar.push_ref(one)
                     })
@@ -6837,8 +7312,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The node of the element `p` names, where it is written with content
     /// of its own and takes nothing of another's.
     fn node_of_its_own(&self, p: RefId) -> Option<NodeId> {
+        self.node_of_its_own_from(self.t, p)
+    }
+
+    /// [`Self::node_of_its_own`], with `p` read from template `from`.
+    fn node_of_its_own_from(&self, from: TemplateId, p: RefId) -> Option<NodeId> {
         let rd = &self.p.rd;
-        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let (t, e) = rd.static_target(&self.p.ar, from, p)?;
         let row = rd.referent_row(t, e);
         let own = row.node != NodeId::NONE
             && row.extend.is_none()
@@ -6849,14 +7329,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The text of the math that `p` names starts as, where it is written
     /// in the element there and nothing else gives it: empty for none.
     pub(crate) fn starts_as(&self, p: RefId) -> Option<String> {
-        self.starts_as_within(p, 8)
+        self.starts_as_within(self.t, p, 8)
     }
 
     /// [`Self::starts_as`], through at most `hops` maths written as one
     /// reference to another (`<math name="m">$mi</math>`), each of which
     /// starts as what it names does (#4957).
-    fn starts_as_within(&self, p: RefId, hops: u8) -> Option<String> {
-        let node = self.node_of_its_own(p)?;
+    /// `p` is read from template `from`, where it is planned.
+    fn starts_as_within(&self, from: TemplateId, p: RefId, hops: u8) -> Option<String> {
+        let node = self.node_of_its_own_from(from, p)?;
         let d = self.p.rd.dast;
         let blank = d.attr_peek(node, "prefill").is_none()
             && d.attr_peek(node, "prefillLatex").is_none()
@@ -6864,7 +7345,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if blank {
             return Some(String::new());
         }
-        if let Some(text) = self.text_written_at(p) {
+        if let Some(text) = self.text_written_at_from(from, p) {
             return Some(text);
         }
         let mut inside = d
@@ -6874,25 +7355,63 @@ impl<'a> PlanCtx<'_, 'a> {
         let (Some(&lone), None) = (inside.next(), inside.next()) else {
             return None;
         };
-        let names_a_math = self
-            .p
-            .rd
-            .static_target(&self.p.ar, self.t, p)
-            .is_some_and(|(t, e)| {
-                crate::components::values::math::is_math(
-                    self.p.rd.referent_row(t, e).component_type,
-                )
-            });
-        if hops == 0 || !names_a_math || !d.is_macro(lone) {
+        let (mt, me) = self.p.rd.static_target(&self.p.ar, from, p)?;
+        let math = self.p.rd.referent_row(mt, me);
+        if hops == 0
+            || !crate::components::values::math::is_math(math.component_type)
+            || !d.is_macro(lone)
+        {
             return None;
         }
-        let q = (0..self.p.ar.refs.len())
-            .map(RefId::from_index)
-            .find(|q| self.p.ar.refs[q.index()].node == lone)?;
+        // The reference written in that math, as its own template plans
+        // it: a math cloned into several templates (a setup's group, read
+        // in each case) has a plan of it in each (#5300).
+        let planned = math.children.iter().find_map(|c| match *c {
+            Child::Macro(id) if self.p.rd.ref_children(mt)[id.index()].node == lone => {
+                match self.p.tables[mt.index()].ref_child_plans.get(id.index()) {
+                    Some(&RefChildPlan::Ref(q)) => Some(q),
+                    _ => None,
+                }
+            }
+            _ => None,
+        });
+        // Not planned there yet: a plan of the node that names rows that
+        // template has, read from it.
+        let q = planned.or_else(|| {
+            (0..self.p.ar.refs.len())
+                .map(RefId::from_index)
+                .find(|q| self.p.ar.refs[q.index()].node == lone && self.fits(mt, *q))
+        })?;
         let r = &self.p.ar.refs[q.index()];
         let whole =
             r.entries.is_empty() && r.prop.is_none_or(|rp| rp.of.default_sel() == Some(rp.sel));
-        whole.then(|| self.starts_as_within(q, hops - 1)).flatten()
+        whole
+            .then(|| self.starts_as_within(mt, q, hops - 1))
+            .flatten()
+    }
+
+    /// Whether every element plan `q` names by its steps, read from template
+    /// `from`, is a row of the template it is read in: a plan of a node
+    /// cloned into several templates may be another's.
+    fn fits(&self, from: TemplateId, q: RefId) -> bool {
+        let rd = &self.p.rd;
+        let plan = &self.p.ar.refs[q.index()];
+        let mut at = from;
+        for _ in 0..plan.hops {
+            match rd.template_parent(at) {
+                Some((pt, _)) => at = pt,
+                None => return false,
+            }
+        }
+        for step in &plan.steps {
+            match *step {
+                Step::Elem(x) if x.index() >= rd.elem_count(at) => return false,
+                Step::Elem(_) => {}
+                // Past an element step into another template: not followed.
+                _ => break,
+            }
+        }
+        true
     }
 
     /// Whether the choice input `p` names, and no property of it, starts
@@ -7164,6 +7683,28 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::constant(crate::program::MISSING))
     }
 
+    /// Whether reference `p` names whole a sequence of values whose count
+    /// no record tells, only its referent's plan (`$f.variables`,
+    /// `$m.entries`): a `<text>` joins its cells as the link finds them
+    /// (`Sel::Joined`, #5184).
+    pub(crate) fn names_a_whole_sequence(&self, p: RefId) -> bool {
+        let plan = &self.p.ar.refs[p.index()];
+        let Some(rp) = plan.prop else {
+            return false;
+        };
+        matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && matches!(
+                self.p.rd.ref_type(&self.p.ar, self.t, p),
+                Typed::Is(crate::components::PropType::ListOf(ty))
+                    if matches!(
+                        crate::components::PropType::Is(ty).value_kind(),
+                        Some(ValueKind::Math | ValueKind::Number | ValueKind::Text | ValueKind::Boolean)
+                    )
+            )
+    }
+
     /// Why reference `p`, read where one value is, is none: it names a list
     /// (LISTS-1.7, #4458). None for anything else.
     pub(crate) fn list_as_one_value(&self, p: RefId) -> Option<String> {
@@ -7266,6 +7807,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
+    /// An error with code `code` at the element's attribute `attr`, which
+    /// is then read as not written: its box follows the element
+    /// (DIAGNOSTICS-2.1, DIAGNOSTICS-2.8, #5234).
+    pub(crate) fn error_at_attribute(
+        &mut self,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return;
+        }
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.kind = crate::diagnostics::Kind::Error;
+        d.args = crate::diagnostics::texts(args.to_vec());
+        d.attribute = Some(attr.to_string());
+        self.p.ar.report(d);
+    }
+
     /// A warning with code `code` at the element, whatever its code's
     /// prefix: the current core's `doenet-i…` reported as a warning where
     /// the DoenetML decides it (DIAGNOSTICS-2.2; an array written as a
@@ -7292,15 +7854,30 @@ impl<'a> PlanCtx<'_, 'a> {
         message: &str,
         args: &[(&'static str, String)],
     ) {
-        let mut d = Diagnostic::info(code, Some(self.node()), message.into());
+        let node = self.node();
+        self.info_at_attribute_of(node, attr, code, message, args);
+    }
+
+    /// [`Self::info_at_attribute`] about node `node`'s attribute: a member
+    /// the element plans, as a point plans its constraints (ADR 0080).
+    pub(crate) fn info_at_attribute_of(
+        &mut self,
+        node: NodeId,
+        attr: Option<&str>,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+    ) {
+        let mut d = Diagnostic::info(code, Some(node), message.into());
         d.args = crate::diagnostics::texts(args.to_vec());
         d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
 
     /// The input a value `source` reads directly, by a reference written
-    /// in the attribute (`xMin="$n"` of a `<mathInput name="n">`), as the
-    /// reference shows it: what a reader enters reaches it as entered.
+    /// in the attribute (`xMin="$n"` of a `<mathInput name="n">`, or in an
+    /// expression there, `to="$n+3"`), as the reference shows it: what a
+    /// reader enters reaches it as entered.
     pub(crate) fn input_read_by(&mut self, source: &Source) -> Option<String> {
         let refs: Vec<RefId> = match source {
             Source::Flow(Flow::Alias(Arg::Ref(p, _))) => vec![*p],
@@ -7311,12 +7888,157 @@ impl<'a> PlanCtx<'_, 'a> {
                     _ => None,
                 })
                 .collect(),
+            Source::Flow(Flow::Math(id)) => {
+                let mut refs = Vec::new();
+                self.p.ar.arena.cell_leaves(*id, &mut refs);
+                refs
+            }
             _ => Vec::new(),
         };
         refs.into_iter().find_map(|p| {
-            let ty = self.reference_type(p).ok().flatten()?;
-            ty.is_input().then(|| self.ref_shown(p))
+            // An input named whole, or a value of it a reader sets
+            // (`$mi.immediateValue`).
+            let reads = match self.p.ar.refs[p.index()].prop {
+                Some(prop) => {
+                    prop.of.is_input() && READER_SET.contains(&&*prop.of.sel_name(prop.sel))
+                }
+                None => self.reference_type(p).ok().flatten()?.is_input(),
+            };
+            reads.then(|| self.ref_shown(p))
         })
+    }
+
+    /// The text attribute `name` holds for good, through references to
+    /// elements that write literal text ([`SourceReader::fixed_text`](crate::compile::read::SourceReader::fixed_text)): known at
+    /// compile, as the DoenetML fixes it (DIAGNOSTICS-2.2).
+    pub(crate) fn attr_fixed_text(&self, name: &str) -> Option<String> {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let a = rd.dast.attr(node, name)?;
+        rd.fixed_text(self.t, scope, rd.dast.attr_children(a))
+    }
+
+    /// Whether the element's attribute `name`, as written, reads an input
+    /// by any chain of references: what a reader enters decides it
+    /// (DIAGNOSTICS-2.9, #5180).
+    pub(crate) fn attr_reads_an_input(&self, name: &str) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        rd.dast
+            .attr(node, name)
+            .is_some_and(|a| rd.reads_an_input(self.t, scope, rd.dast.attr_children(a)))
+    }
+
+    /// Whether the element's own content, as written, reads an input by
+    /// any chain of references (`<mean><sequence length="$n"/></mean>`):
+    /// what a reader enters decides it (DIAGNOSTICS-2.2, #4235).
+    pub(crate) fn content_reads_an_input(&self) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        rd.reads_an_input(self.t, scope, rd.dast.children(node))
+    }
+
+    /// Whether a position written at the element's attribute `attr`, or
+    /// in its content with none, reads an input by any chain of
+    /// references (`<point>($x,2)</point>`, `through="$A $C"`), a value a
+    /// repeat or a sequence gives not followed (DIAGNOSTICS-2.9, #5180).
+    pub(crate) fn position_reads_an_input(&self, attr: Option<&str>) -> bool {
+        let node = self.node();
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return false;
+        }
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        let d = rd.dast;
+        let nodes: Vec<NodeId> = match attr {
+            Some(name) => match d.attr(node, name) {
+                Some(a) => d.attr_children(a).to_vec(),
+                None => return false,
+            },
+            // Its value's text and references, not the tags beside it (a
+            // `<label>`, a constraint, a case of them).
+            None => d
+                .children(node)
+                .iter()
+                .copied()
+                .filter(|&n| {
+                    matches!(
+                        d.kind(n),
+                        crate::dast::NodeKind::Text | crate::dast::NodeKind::Macro
+                    )
+                })
+                .collect(),
+        };
+        rd.values_read_an_input(self.t, scope, &nodes)
+    }
+
+    /// [`Self::info_at_attribute`] at attribute `name` where what a reader
+    /// enters decides it ([`Self::attr_reads_an_input`]): an info at load,
+    /// there for good, of what is used while it is no value the attribute
+    /// takes (`cells-setting-default`, DIAGNOSTICS-2.9, #5180).
+    pub(crate) fn info_if_reader_decides(
+        &mut self,
+        name: &str,
+        meanwhile: crate::diagnostics::Meanwhile<'_>,
+        message: &str,
+    ) {
+        if self.attr_reads_an_input(name) {
+            self.info_at_attribute(
+                Some(name),
+                "cells-setting-default",
+                message,
+                &crate::diagnostics::meanwhile_args(name, meanwhile),
+            );
+        }
+    }
+
+    /// The input a value `source` reads ([`Self::input_read_by`]) where a
+    /// reader could make it a value `valid` refuses; None where the
+    /// DoenetML shows none can: a `<slider>` named whole, whose literal
+    /// `from`, `to` and `step` give only values `valid` takes
+    /// (DIAGNOSTICS-2.9).
+    pub(crate) fn input_may_leave_invalid(
+        &mut self,
+        source: &Source,
+        valid: impl Fn(f64) -> bool,
+    ) -> Option<String> {
+        let input = self.input_read_by(source)?;
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return Some(input);
+        };
+        let rd = &self.p.rd;
+        let Some((t, e)) = rd.static_target(&self.p.ar, self.t, *p) else {
+            return Some(input);
+        };
+        let node = rd.referent_row(t, e).node;
+        let Some(ty) = self.reference_type(*p).ok().flatten() else {
+            return Some(input);
+        };
+        if node == NodeId::NONE {
+            return Some(input);
+        }
+        let rd = &self.p.rd;
+        let written = |name: &str| {
+            rd.dast
+                .attr_peek(node, name)
+                .map(|a| rd.attr_text(a).unwrap_or_else(|| "$".into()))
+        };
+        match crate::components::inputs::slider::values_taken(ty, written) {
+            Some(values) if values.iter().all(|&v| valid(v)) => None,
+            _ => Some(input),
+        }
     }
 
     /// [`Self::warn_at_attribute`], with arguments that are lists (a
@@ -8922,3 +9644,15 @@ pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefPro
         _ => Some(shown),
     }
 }
+
+/// The props of an input whose values a reader sets, by entering or
+/// choosing (DIAGNOSTICS-2.9): what reads one reads what a reader enters.
+const READER_SET: &[&str] = &[
+    "value",
+    "immediateValue",
+    "values",
+    "selectedValue",
+    "selectedValues",
+    "selectedIndex",
+    "selectedIndices",
+];

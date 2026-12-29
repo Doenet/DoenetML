@@ -42,7 +42,10 @@ fn messages(doc: &Document) -> Vec<String> {
 
 /// Whether something is wrong with it, but for what its inputs lack.
 fn refused(doc: &Document) -> bool {
-    (messages(doc).iter()).any(|m| !m.starts_with("For accessibility"))
+    // Not the info at a count a reader enters (DIAGNOSTICS-2.9).
+    (messages(doc).iter()).any(|m| {
+        !m.starts_with("For accessibility") && !m.contains("is read from what a reader enters")
+    })
 }
 
 #[test]

@@ -1,4 +1,5 @@
 import * as Comlink from "comlink";
+import { type RefusalNote, refusalNotes } from "../../refusal-notes";
 import { cidFromText } from "@doenet/utils";
 import { createLoggingAsyncThunk } from "../../hooks";
 import type {
@@ -428,6 +429,11 @@ export const coreThunks = {
                         ),
                     );
                 }
+                // What it refused, told at the element for a moment, and
+                // kept nowhere (the cells worker's response; ADR 0120 step D).
+                const refused = (updates as { refusedRequests?: RefusalNote[] })
+                    .refusedRequests;
+                if (refused?.length) refusalNotes(instance).show(refused);
             } catch (e) {
                 enterErrorState(dispatch, instance);
                 console.warn("Error while dispatching action", e);

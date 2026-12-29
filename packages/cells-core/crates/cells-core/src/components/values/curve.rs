@@ -36,6 +36,9 @@ component! {
     // is its one child, its formula (ADR 0118).
     extend_value: Children,
     default_prop: expr,
+    // Its variables, one entry each, as the current core's `variables`
+    // (#5184).
+    sequence: [variables],
     props {
         // Rendered: a renderer writes it in math notation (`<me>$f</me>`).
         expr: children { expr_of: expr, rendered },
@@ -213,8 +216,11 @@ impl Variable {
 /// The variables `vars` as one math cell: the one's port `one`, or a
 /// tuple of them.
 fn variables_expr(ctx: &mut PlanCtx<'_, '_>, vars: &[Variable], one: Port) -> Wire {
-    if vars.len() <= 1 {
-        return Wire::own(one);
+    match vars {
+        [] => return Wire::own(one),
+        // The one written (`derivVariable="y"`), not the first variable.
+        [v] => return v.wire.clone(),
+        _ => {}
     }
     let ids: Vec<ExprId> = vars.iter().map(|v| v.id).collect();
     let id = ctx.operator_expr(&ids, |texts| format!("({})", texts.join(", ")));
@@ -341,6 +347,8 @@ fn variables_reading(
     input: &mut Option<String>,
 ) -> Result<Vec<Option<Variable>>> {
     let mut out = Vec::new();
+    // The entries that are no variable, named in one error (#5253).
+    let mut bad: Vec<String> = Vec::new();
     for entry in ctx.list_entries(pieces, f64::INFINITY)? {
         match entry {
             // A comma separates variables as a space does (`x, y`, `x,y`),
@@ -351,10 +359,7 @@ fn variables_reading(
                     if is_variable_name(&text) {
                         out.push(Some(Variable::symbol(ctx, &text)));
                     } else {
-                        ctx.error_not_boxing(&Error::BadVariable {
-                            attr: name.to_string(),
-                            text,
-                        });
+                        bad.push(text);
                         out.push(None);
                     }
                 }
@@ -378,6 +383,12 @@ fn variables_reading(
                 }));
             }
         }
+    }
+    if !bad.is_empty() {
+        ctx.error_not_boxing(&Error::BadVariable {
+            attr: name.to_string(),
+            text: bad.join("`, `"),
+        });
     }
     Ok(out)
 }
@@ -530,6 +541,17 @@ pub(crate) fn plan_domains(
     let Some(nodes) = nodes else {
         return Ok((whole(), false));
     };
+    // One a reader changes (`[0, $b]`, `$i` of an interval from an input)
+    // is an info at load, there for good: while it is no interval, the
+    // function is defined on the whole line (DIAGNOSTICS-2.9, #5180).
+    let line = "(-infinity, infinity)";
+    ctx.info_if_reader_decides(
+        "domain",
+        crate::diagnostics::Meanwhile::Default(line),
+        &format!(
+            "`domain` is read from what a reader enters: while that is no interval, the function is defined on {line}"
+        ),
+    );
     if let Some(domains) = referenced_domains(ctx, wiring, nodes, n)? {
         return Ok((domains, true));
     }
@@ -976,6 +998,9 @@ fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Resul
 /// they would capture (ADR 0088).
 fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    // A point it goes through read from what a reader enters
+    // (DIAGNOSTICS-2.9, #5180).
+    crate::components::geometry::info_if_position_from_input(ctx, Some("through"));
     // A derivative's attributes are no `<function>`'s: made without them,
     // as ones nothing reads (`types::ONE_TAGS_ATTRS`, which keeps them
     // out of its export).
@@ -1090,7 +1115,6 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     let attrs = Attrs::of(ctx.record());
     let nodes = attrs.children.clone().unwrap_or_default();
     let at = Props::PORTS;
-    let mut wiring = ElemWiring::of(component_type);
     let mt = ctx.math_text(&nodes)?;
     let is_function = differentiated == Differentiated::No;
     let xscale =
@@ -1100,6 +1124,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     // Given by points it passes through, maxima, minima or extrema: a
     // spline (ADR 0061).
     if is_function && is_interpolated(&attrs) {
+        let wiring = ElemWiring::with_list(component_type, 1);
         return plan_interpolated(ctx, wiring, attrs, xscale, yscale);
     }
     let domain_ports = [
@@ -1146,13 +1171,6 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         at.expr
     };
-    let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
-    let search = if numerically {
-        Pieces::Piecewise
-    } else {
-        Pieces::One
-    };
-    let extrema = plan_extrema(&mut wiring, at.xscale, f, search);
     // A derivative's variables of differentiation as written, and the
     // function it is of, if any (else of its formula).
     let deriv = if is_function {
@@ -1178,6 +1196,17 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         1
     };
+    // Its `variables`, one entry each (#5184): as many as it takes where
+    // it is no curve, below, else its one variable.
+    let several = (is_function || of_formula) && (n > 1 || m > 1);
+    let mut wiring = ElemWiring::with_list(component_type, if several { n } else { 1 });
+    let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
+    let search = if numerically {
+        Pieces::Piecewise
+    } else {
+        Pieces::One
+    };
+    let extrema = plan_extrema(&mut wiring, at.xscale, f, search);
     // What a derivative differentiates by, as its `derivVariables` reads.
     let mut deriv_expr = if is_function {
         Wire::absent()
@@ -1214,7 +1243,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     } else {
         None
     };
-    if (is_function || formula_derivative.is_some()) && (n > 1 || m > 1) {
+    if several {
         // Not a curve: a function of several variables, or one returning
         // a tuple, is its formula in its variables, evaluated symbolically
         // or numerically by the one instruction its evaluations read
@@ -1251,6 +1280,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             }
         };
         let variables = variables_expr(ctx, &vars, at.variable);
+        wiring.set_sequence("variables", vars.iter().map(|v| v.wire.clone()).collect());
         wiring.set_planned(Planned {
             expr,
             variable: vars.remove(0).wire,
@@ -1291,7 +1321,10 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let wrote_variable = written.iter().any(Option::is_some);
         // Its children one function (`<function>$f</function>`): in that
         // function's variable and on its domain, unless it writes its own.
-        let of = referenced_function(ctx, &nodes)?.map(|(_, parts)| parts);
+        let (of_expr, of) = match referenced_function(ctx, &nodes)? {
+            Some((expr, parts)) => (Some(expr), Some(parts)),
+            None => (None, None),
+        };
         let var = n_variables(ctx, written, 1).remove(0);
         let (domain, has_domain) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
         let parts = match of {
@@ -1315,8 +1348,13 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         let expr = if nodes.is_empty() {
             Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)))
         } else if numerically {
-            // Of a function evaluated numerically: no formula either.
-            Wire::missing()
+            // Of a function evaluated numerically: its formula, in its own
+            // variable, which for a piecewise function is its cases and for
+            // an interpolated one none (#5209).
+            match of_expr {
+                Some(expr) if !wrote_variable => Wire::from(expr),
+                _ => Wire::missing(),
+            }
         } else if applying.is_some() {
             unapplied()
         } else {
@@ -1417,6 +1455,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         };
     }
     let [knots, coefficients] = spline;
+    wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {
         expr,
         variable: parts.variable,
@@ -1831,6 +1870,7 @@ fn plan_interpolated(
     // its pieces, whatever its `symbolic` says.
     let mut ev = Evaluates::of(&attrs, false, at.pieces, 1, 1);
     ev.symbolic = Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 });
+    wiring.set_sequence("variables", vec![Wire::own(at.variable)]);
     wiring.set_planned(Planned {
         expr: Source::constant(crate::program::MISSING).into(),
         variable: var.wire,

@@ -777,11 +777,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "$mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[2]"'
 ```
 
 ```yaml case
@@ -803,12 +798,6 @@ expectedFailures:
         reason: "`.x` of a scalar is the whole scalar; no info at load where a reader could cause it"
         fails:
             - 'after step 2 (typeMath): shows'
-            - 'no info at "$mi.x"'
-            - 'no info at "$mi.y"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$mi.x"'
             - 'no info at "$mi.y"'
 ```
@@ -843,11 +832,6 @@ expectedFailures:
         fails:
             - 'no info at "$mi.vector[$i]"'
             - 'no info at "$mi.matrix[$i]"'
-            - 'no info at "$mi.z"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
             - 'no info at "$mi.z"'
 ```
 
@@ -1221,11 +1205,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "<point name=\"P\">($b2, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "<point name=\"P\">($b2, 1)</point>"'
 ```
 
 ```yaml case
@@ -1239,11 +1218,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($a, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($a, 1)</point>"'
 ```
@@ -1372,11 +1346,6 @@ expectedFailures:
     js:
         ref: "#3949"
         reason: "no info: a reader could leave something missing, and nothing says so at load"
-        fails:
-            - 'no info at "<point name=\"P\">($a, 1)</point>"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
         fails:
             - 'no info at "<point name=\"P\">($a, 1)</point>"'
 ```
@@ -1720,12 +1689,6 @@ expectedFailures:
         fails:
             - 'no info at "$mi[1]"'
             - 'no info at "$mi[2]"'
-    cells:
-        ref: "#5180"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "$mi[1]"'
-            - 'no info at "$mi[2]"'
 ```
 
 ```yaml case
@@ -1947,7 +1910,8 @@ are typed (`erf`), `removedFunctionNames` removes built-in ones (`min`), and `re
 replaces the whole list, the other two then unused. A name is two or more letters: an entry that
 isn't one is left out, with an error at the attribute that quotes it, as one bad entry of any
 list attribute is (ATTRIBUTES-1.1), and an error box after the input; an attribute that isn't used
-gives none. They change how the editor formats what is typed, not how an entry is read: `erf(x)`
+gives none. The three are written literally (TYPES-2.5): a reference in one, alone or among other
+names, is an error at the attribute, which is read as not written. They change how the editor formats what is typed, not how an entry is read: `erf(x)`
 is read the same with or without `erf` as a name. How the editor formats it isn't checked here: the
 input sends the names to its editor, which a case doesn't read.
 
@@ -1986,6 +1950,35 @@ expectedFailures:
             - 'after the load: no error at "resetFunctionNames=\"abc a x1\"" quoting ["a","x1"]'
             - 'after the load: unexpected warning doenet-w0082 at "additionalFunctionNames=\"erf e f1\""'
             - 'after the load: unexpected warning doenet-w0082 at "resetFunctionNames=\"abc a x1\""'
+```
+
+```yaml case
+principle: TYPES-2.5
+name: function names written with a reference, alone or beside a name, are an error at the attribute
+doenetML: |
+    <setup><text name="t">erf</text></setup><mathInput additionalFunctionNames="$t"/> <mathInput removedFunctionNames="$t"/> <mathInput resetFunctionNames="$t"/> <mathInput additionalFunctionNames="abc $t"/>
+expect:
+    shows: "[]⟦⟧ []⟦⟧ []⟦⟧ []⟦⟧"
+    diagnostics:
+        - { level: error, marks: 'additionalFunctionNames="$t"' }
+        - { level: error, marks: 'removedFunctionNames="$t"' }
+        - { level: error, marks: 'resetFunctionNames="$t"' }
+        - { level: error, marks: 'additionalFunctionNames="abc $t"' }
+expectedFailures:
+    js:
+        ref: "#5408"
+        reason: "no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "additionalFunctionNames=\"$t\""'
+            - 'after the load: no error at "removedFunctionNames=\"$t\""'
+            - 'after the load: no error at "resetFunctionNames=\"$t\""'
+            - 'after the load: no error at "additionalFunctionNames=\"abc $t\""'
+    cells:
+        ref: "#5408"
+        reason: "the errors are there, but the input isn't made"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2104,11 +2097,6 @@ expectedFailures:
             - "after the load: renders b: minWidth"
             - 'after the load: no error at "minWidth=\"abc\""'
             - 'after the load: no error at "minWidth=\"-5\""'
-    cells:
-        ref: "#2825"
-        reason: "no error box after a tag with an attribute in error"
-        fails:
-            - "after the load: shows"
 ```
 
 ### mathInput.label-position: `labelPosition` places the label before or after the box, before it by default
@@ -2169,11 +2157,6 @@ expectedFailures:
         reason: "no info: a reader could leave something missing, and nothing says so at load"
         fails:
             - 'no info at "labelPosition=\"$ti\""'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```
 
 ```yaml case
@@ -2227,9 +2210,4 @@ expectedFailures:
         fails:
             - 'no info at "labelPosition=\"$ti\""'
             - 'unexpected info doenet-i0048 at "<mathInput name=\"mi\" labelPosition=\"$ti\"><label>L</label></mathInput>"'
-    cells:
-        ref: "#4210"
-        reason: "no info at load where a reader could cause it"
-        fails:
-            - 'no info at "labelPosition=\"$ti\""'
 ```

@@ -151,12 +151,6 @@ expectedFailures:
         reason: "no error at the attribute"
         fails:
             - 'after the load: no error at "prefill=\"(1,2\""'
-    cells:
-        ref: "#5234"
-        reason: "a warning at the attribute, with no error box"
-        fails:
-            - 'after the load: no error at "prefill=\"(1,2\""'
-            - 'after the load: unexpected warning cells-bad-math at "prefill=\"(1,2\""'
 ```
 
 ## Its size
@@ -666,10 +660,7 @@ expectedFailures:
         reason: "a resize of a matrix input bound to another one changes nothing"
         fails:
             - 'after the load: unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - "after step 1 (click): p shows"
             - 'after step 1 (click): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"v\" target=\"$b.numColumns\" newValue=\"2\"/>"'
-            - "after step 2 (reload): p shows"
             - 'after step 2 (reload): unexpected warning cells-repeat-count-reads-iterations at "<matrixInput name=\"b\" bindValueTo=\"$a\"/>"'
 ```
 
@@ -682,12 +673,6 @@ expect: { showsOf: [{ name: p, shows: "(a,b)" }] }
 steps:
     - { do: click, name: u, expect: { showsOf: [{ name: p, shows: "(a,b,0)" }] } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p2, shows: "(a,b,＿)" }] } }
-expectedFailures:
-    cells:
-        ref: "#5249"
-        reason: "the new entry is a blank"
-        fails:
-            - "after step 1 (click): p shows"
 ```
 
 ### matrixInput.bound-fixed-size: bound to a vector or a matrix, it has no size controls
@@ -1078,14 +1063,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "\\begin{bmatrix} 5 & 6 & 7 \\end{bmatrix}|1|3" }
-expectedFailures:
-    cells:
-        ref: "#4939"
-        reason: "an updateValue of a matrix input changes nothing"
-        fails:
-            - "after step 1 (click): p shows"
-            - "after step 2 (reload): p shows"
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u\\\" target=\\\"$mi\\\" newValue=\\\"$N\\\"/>\""
 ```
 
 ```yaml case
@@ -1141,12 +1118,6 @@ expectedFailures:
         reason: "the update changes nothing"
         fails:
             - "after step 1 (click): p shows"
-    cells:
-        ref: "#5249"
-        reason: "the update changes nothing"
-        fails:
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u\" target=\"$m\" newValue=\"(9,8,7)\"/>"'
 ```
 
 ```yaml case
@@ -1156,12 +1127,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "2 1" }] }
 steps:
     - { do: typeMath, name: mi, value: '\begin{bmatrix}3 & 4 & 5\end{bmatrix}', expect: { showsOf: [{ name: p, shows: "1 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#5249"
-        reason: "the entry changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1198,6 +1163,7 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
             - 'after step 2 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
             - 'after step 3 (typeMath): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
+            - 'after step 4 (click): no info at "<updateValue name=\"u2\" target=\"$m2\" newValue=\"$n\"/>"'
 ```
 
 ## Errors
