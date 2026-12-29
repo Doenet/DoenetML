@@ -270,7 +270,9 @@ impl<'a> Planning<'a> {
                 crate::components::has_own_display_defaults(ty)
                     || ty.def().flags.shows_rounded_digits
             });
-        let anchor_named = rd.dast.mentions_part("anchor");
+        // A site reading an anchor reads it too (`$n.anchor`, ADR 0120): an
+        // anchor planned outside a graph is shown nowhere.
+        let anchor_named = rd.dast.mentions_part_or_site("anchor");
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
             style_written,

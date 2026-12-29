@@ -11821,13 +11821,6 @@ expect:
         - { ref: "$nlFixed[1].fixed", value: true }
         - { ref: "$nlFixed[2].fixed", value: true }
         - { ref: "$n.fixed", value: false }
-expectedFailures:
-    cells:
-        ref: "#3508"
-        reason: "a number's anchor, read as a point, has no coordinates (`$n.anchor` too)"
-        fails:
-            - 'after the load: $nl[1].anchor is'
-            - 'after the load: $nlFixed[1].anchor is'
 ```
 
 ```yaml case

@@ -769,6 +769,13 @@ impl Dast {
         self.path[..end].iter().any(|&p| self.is_named(p, name))
     }
 
+    /// [`Self::mentions_part`], a site's reference too: for a part whose
+    /// value is planned only where a reference may read it, and whose
+    /// planning changes nothing the document shows or saves (`anchor`).
+    pub fn mentions_part_or_site(&self, name: &str) -> bool {
+        self.path.iter().any(|&p| self.is_named(p, name))
+    }
+
     /// A macro's path parts joined by `.`, without the `$` or indices: for
     /// messages. An element written where a value is read (ADR 0113) is
     /// shown as its tag, `<boolean>`.
