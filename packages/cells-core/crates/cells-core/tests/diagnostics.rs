@@ -1442,3 +1442,19 @@ fn a_module_attribute_reaching_a_kept_select_is_a_warning_and_the_count_stays() 
         }
     }
 }
+
+/// A `copyWithState` of a select that writes `numToSelect` or
+/// `withReplacement` would pick again: an error at it, and a copy takes
+/// them (COPIES-1.3, #4941).
+#[test]
+fn a_copy_with_state_of_a_select_cannot_give_what_decides_its_picks() {
+    let doc = load(
+        r#"<p><select name="s" type="text" numToSelect="2">a b c</select></p>
+           <p name="p"><select copyWithState="$s" numToSelect="3"/>|<select copyWithState="$s" withReplacement/></p>
+           <p name="c"><select copy="$s" numToSelect="3"/></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0068", "doenet-e0068"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("c").unwrap()).len(), 3);
+}

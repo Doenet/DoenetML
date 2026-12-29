@@ -2121,16 +2121,6 @@ expect:
         - { level: error, marks: '<select copyWithState="$s" numToSelect="2"/>', quotes: [numToSelect] }
         - { level: error, marks: '<select copyWithState="$s" numToSelect="$n"/>', quotes: [numToSelect] }
         - { level: error, marks: '<select copyWithState="$s1" withReplacement/>', quotes: [withReplacement] }
-expectedFailures:
-    cells:
-        ref: "#4941"
-        reason: "a copyWithState of a select takes numToSelect and withReplacement with no error and shows the source's picks"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"3\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"2\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s\" numToSelect=\"$n\"/>"'
-            - 'after the load: no error at "<select copyWithState=\"$s1\" withReplacement/>"'
 ```
 
 ```yaml case
