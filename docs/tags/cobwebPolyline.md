@@ -424,7 +424,8 @@ expectedFailures:
 that one is: the second, the fourth and so on belong at the function's value above or below it,
 `(x, f(x))`, and the third, the fifth and so on on the diagonal beside it, `(y, y)`. A vertex nearer
 than `attractThreshold`, 0.5 unless written, to where it belongs is there; any other stays where
-the reader placed it.
+the reader placed it. When where it belongs changes, how near it is goes by where the reader placed
+it, not by where it was drawn.
 
 ```yaml case
 principle: INTERACTION-2.3
@@ -468,6 +469,19 @@ expect:
 steps:
     - { do: drag, name: a, part: 2, to: [4, 2.6], expect: { renders: { a: { vertices: [[4, 0], [4, 2.6]] } } } }
     - { do: drag, name: a, part: 2, to: [4, 2.4], expect: { renders: { a: { vertices: [[4, 0], [4, 2]] } } } }
+```
+
+```yaml case
+name: a vertex near enough is where the reader placed it once it belongs elsewhere
+doenetML: |
+    <setup><function name="f">x/2</function></setup>
+    <graph><point name="P">(4,0)</point><cobwebPolyline name="a" function="$f" initialPoint="$P" numPoints="2"/></graph>
+expect:
+    renders: { a: { vertices: [[4, 0], [0, 0]] } }
+steps:
+    - { do: drag, name: a, part: 2, to: [4, 2.4], expect: { renders: { a: { vertices: [[4, 0], [4, 2]] } } } }
+    - { do: drag, name: P, to: [10, 0], expect: { renders: { a: { vertices: [[10, 0], [4, 2.4]] } } } }
+    - { do: drag, name: P, to: [4, 0], expect: { renders: { a: { vertices: [[4, 0], [4, 2]] } } } }
 ```
 
 ### cobwebPolyline.lock: with `lockToSolution` every vertex is where it belongs

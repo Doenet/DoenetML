@@ -226,6 +226,7 @@ name: one in a paragraph draws nothing, with a warning
 doenetML: |
     <p><equilibriumCurve>x^2</equilibriumCurve></p>
 expect:
+    shows: ""
     diagnostics: [{ level: warning, marks: '<equilibriumCurve>x^2</equilibriumCurve>' }]
 expectedFailures:
     js:
