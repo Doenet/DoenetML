@@ -302,7 +302,23 @@ pub(crate) fn written_variables(
     } else {
         ("variables", attrs.variables.clone())
     };
-    variables_of(ctx, name, pieces)
+    let mut input = None;
+    let out = variables_reading(ctx, name, pieces, &mut input)?;
+    // Variables a reader enters may be other than the formula's, or
+    // another number of them: an info at load, whatever they are then
+    // (DIAGNOSTICS-2.9, #5180).
+    if let Some(reference) = input {
+        let message = format!(
+            "`{name}` is read from `{reference}`, which a reader enters: if they enter other variables than the formula's, or another number of them, what the function gives changes, or is a blank"
+        );
+        ctx.info_at_attribute(
+            Some(name),
+            "doenet-i0068",
+            &message,
+            &[("attribute", name.to_string()), ("reference", reference)],
+        );
+    }
+    Ok(out)
 }
 
 /// The variables the attribute `name`'s entries `pieces` write, as a
@@ -312,6 +328,17 @@ pub(crate) fn variables_of(
     ctx: &mut PlanCtx<'_, '_>,
     name: &str,
     pieces: Vec<ListPiece>,
+) -> Result<Vec<Option<Variable>>> {
+    variables_reading(ctx, name, pieces, &mut None)
+}
+
+/// [`variables_of`], with `input` set to the first input a variable is a
+/// reference to, as the reference shows it.
+fn variables_reading(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &str,
+    pieces: Vec<ListPiece>,
+    input: &mut Option<String>,
 ) -> Result<Vec<Option<Variable>>> {
     let mut out = Vec::new();
     for entry in ctx.list_entries(pieces, f64::INFINITY)? {
@@ -333,6 +360,16 @@ pub(crate) fn variables_of(
                 }
             }
             entry => {
+                if input.is_none()
+                    && let ListEntry::Ref(q) = &entry
+                    && ctx
+                        .reference_type(*q)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|ty| ty.is_input())
+                {
+                    *input = Some(ctx.ref_shown(*q));
+                }
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 out.push(Some(Variable {
                     wire: Source::sym_expr(id, Post::None).into(),

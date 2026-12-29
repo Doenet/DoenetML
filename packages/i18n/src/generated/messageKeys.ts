@@ -489,6 +489,7 @@ export type MessageKey =
     | "string-not-valid-component-to-arrange"
     | "invalid-type-defaulting-to-number"
     | "invalid-variable-value"
+    | "function-variables-from-input"
     | "variant-index-must-be-number"
     | "variant-index-must-be-integer"
     | "variant-name-unknown"
@@ -1529,6 +1530,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "string-not-valid-component-to-arrange",
     "invalid-type-defaulting-to-number",
     "invalid-variable-value",
+    "function-variables-from-input",
     "variant-index-must-be-number",
     "variant-index-must-be-integer",
     "variant-name-unknown",
