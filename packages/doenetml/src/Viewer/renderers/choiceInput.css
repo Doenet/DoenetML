@@ -1,7 +1,7 @@
 /* CUSTOM STYLING FOR RADIO BUTTON */
 
 /*
- * Customize the label (the container). A flex row, so the marker is centred on
+ * Customize the label (the container). A flex row, so the marker is centered on
  * the choice's line (#401) whatever the line's height: a tall line from math
  * or an inline image keeps its marker in the middle, not at the top.
  */
@@ -132,7 +132,7 @@
 /* CUSTOM STYLING FOR CHECKBOX */
 
 /*
- * Customize the label (the container). A flex row, so the marker is centred on
+ * Customize the label (the container). A flex row, so the marker is centered on
  * the choice's line (#401), as for the radio button above.
  */
 .doenet-viewer .checkbox-container {
