@@ -2875,6 +2875,19 @@ impl Outlining<'_> {
                         component_type: component_type.tag().into(),
                     });
                 }
+                // A shape that is one of this tag's kind, its points the same
+                // list (`<polygon extend="$rectangle"/>`, REFERENCES-2.2,
+                // #5109): a copy of it, so its vertices, a drag of it and
+                // its settings are its source's.
+                ExtendAs::Copy
+                    if crate::components::types::is_a(rt, component_type)
+                        && rt != component_type
+                        && same_points(rt, component_type) =>
+                {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = rt;
+                    el.planned_as = rt;
+                }
                 ExtendAs::Copy => {}
                 // A tuple as coords, of any number of entries, or a value
                 // that may be one: the math whole (#5010).
@@ -4356,5 +4369,14 @@ mod tests {
             assert!(tpl.elems[e.index()].extend.is_some(), "{name}");
             assert_eq!(tpl.plan(e).extend.is_some(), copy, "{name}");
         }
+    }
+}
+
+/// Whether types `a` and `b` hold their points as one list of the same
+/// names (a rectangle's and a polygon's `vertices`).
+fn same_points(a: ComponentType, b: ComponentType) -> bool {
+    match (&a.def().list, &b.def().list) {
+        (Some(x), Some(y)) => x.names == y.names && x.item == y.item,
+        _ => false,
     }
 }

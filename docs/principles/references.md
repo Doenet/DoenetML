@@ -7443,14 +7443,6 @@ expectedFailures:
             - 'after step 3 (reload): unexpected warning doenet-w0107 at "<polygon name=\"pr\" extend=\"$r\"/>"'
             - 'after step 3 (reload): unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
             - 'after step 3 (reload): unexpected warning doenet-w0107 at "<polygon name=\"pp\" extend=\"$rp\"/>"'
-    cells:
-        ref: "#5109"
-        reason: "a polygon made from a rectangle or a triangle is refused, an error at the polygon"
-        fails:
-            - "after the load: renders"
-            - 'after the load: unexpected error doenet-e0065 at "<polygon name=\"pr\" extend=\"$r\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<polygon name=\"pt\" extend=\"$t\"/>"'
-            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case
@@ -7481,13 +7473,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
             - "after step 1 (drag): renders"
             - 'after step 1 (drag): unexpected warning doenet-w0107 at "<polygon name=\"pt\" extend=\"$t\"/>"'
-    cells:
-        ref: "#5109"
-        reason: "a polygon made from a rectangle or a triangle is refused, an error at the polygon"
-        fails:
-            - "after the load: renders"
-            - 'after the load: unexpected error doenet-e0065 at "<polygon name=\"pt\" extend=\"$t\"/>"'
-            - "after step 1 (drag): Error: a <_error> has no part 2 to drag"
 ```
 
 ```yaml case

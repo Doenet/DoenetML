@@ -1097,17 +1097,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
             - 'after step 2 (setBoolean): unexpected warning doenet-w0107 at "<polygon extend=\"$s\" name=\"r\"/>"'
-    cells:
-        ref: "#5109"
-        reason: "a polygon made from a rectangle or a triangle is refused, an error at the polygon"
-        fails:
-            - "after the load: v shows"
-            - 'after the load: unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
-            - "after step 1 (setBoolean): v shows"
-            - "after step 1 (setBoolean): i shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
-            - "after step 2 (setBoolean): v shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<polygon extend=\"$s\" name=\"r\"/>"'
 ```
 
 ```yaml case
