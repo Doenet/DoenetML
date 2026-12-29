@@ -1542,15 +1542,10 @@ expectedFailures:
         ref: "#4616, #4624, #1965, #5234"
         reason: "no warning at the tag, or none at all, for a piece that doesn't parse, and no error at an attribute"
         fails:
-            - 'after the load: i1 shows'
-            - 'after step 1 (reload): i1 shows'
             - 'after the load: c4 shows'
             - 'after step 1 (reload): c4 shows'
             - 'after the load: c5 shows'
             - 'after step 1 (reload): c5 shows'
-            - 'after the load: s1 shows'
-            - 'after step 1 (reload): s1 shows'
-            - 'no error at "target=\"x²\""'
             - 'no warning at "<indexOf target=\"y ＿\">x² y</indexOf>"'
             - 'no warning at "<tally>x² ＿ x</tally>"'
             - 'no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
@@ -1566,11 +1561,6 @@ expectedFailures:
             - 'no info at "<tally categories=\"＿ ＿\">＿</tally>"'
             - 'no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'no info at "<tally categories=\"x²\">＿ $e</tally>"'
-            - 'unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after the load: unexpected error cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
-            - 'after the load: unexpected error cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
-            - 'after step 1 (reload): unexpected error cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
-            - 'after step 1 (reload): unexpected error cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
 ```
 
 ---

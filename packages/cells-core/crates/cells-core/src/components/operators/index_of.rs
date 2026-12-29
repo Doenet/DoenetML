@@ -562,7 +562,16 @@ fn target_port(
         .then(|| ctx.written_attr_text("target"))
         .flatten()
         .filter(|t| t.trim().parse::<f64>().is_err() && !t.trim().is_empty());
-    if written_word.is_some()
+    // Only where the target is read otherwise than written (`true` as 1),
+    // and the word is math: one that doesn't parse is an error at the
+    // attribute, as before (TYPES-2.6).
+    if let Some(word) = written_word
+        && ctx
+            .source_text(&target)
+            .is_some_and(|s| s.trim() != word.trim())
+        && crate::sym::Engine::new()
+            .parse_tree::<crate::compile::api::RefId>(word.trim())
+            .is_ok()
         && let Some(nodes) = ctx.written_attr_nodes("target")
     {
         let id = ctx.lenient_math(&nodes)?;

@@ -997,6 +997,26 @@ impl Arenas {
         }
     }
 
+    /// [`Self::error_at`], about attribute `attr` of the element at `node`:
+    /// a viewer marks the attribute, not the element.
+    pub(in crate::compile) fn error_at_attribute(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        error: &Error,
+    ) {
+        let mut d = Diagnostic::error(at_written(node), error);
+        d.attribute = Some(attr.to_string());
+        if !self.warnings.iter().any(|w| {
+            w.node == d.node
+                && w.code == d.code
+                && w.message == d.message
+                && w.attribute == d.attribute
+        }) {
+            self.warnings.push(d);
+        }
+    }
+
     /// An error about `node` that boxes nothing: what it names is built
     /// all the same, holding the blank where the cause is (DIAGNOSTICS-2.5), and
     /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported

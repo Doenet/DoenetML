@@ -2277,7 +2277,21 @@ impl Reader<'_> {
                 } else {
                     self.plan_scalar(ar, t, scope, d.attr_children(a))
                 };
-                let mut v = blank_on_bad_math(ar, r)?;
+                let mut v = match r {
+                    // What an `<indexOf>` or a `<searchSorted>` looks for,
+                    // written so it doesn't parse: an error at it, and the
+                    // blank (TYPES-2.6, DIAGNOSTICS-2.2).
+                    // One written as the blank, `＿`, is the blank, with none.
+                    Err(error @ Error::BadMath { .. }) if decl.name == "target" => {
+                        let blank = matches!(&error, Error::BadMath { text, .. }
+                            if text.chars().all(|c| c == '＿' || c.is_whitespace()));
+                        if !blank {
+                            ar.error_at_attribute(node, d.attr_name(a), &error);
+                        }
+                        Source::constant(crate::program::MISSING)
+                    }
+                    r => blank_on_bad_math(ar, r)?,
+                };
                 // A coordinate keeps the exact number it is written as
                 // (`x="1/2"`, ADR 0141).
                 // One written as a symbol (`x="2a"`) is its math.

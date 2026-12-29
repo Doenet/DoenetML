@@ -108,3 +108,21 @@ fn a_list_of_points_in_cells_keeps_a_blank_for_each_cell_with_none() {
     assert_eq!(common::text(&doc, "c"), "(1, 2), (5, 6), ＿, (7, 8)");
     assert_eq!(common::text(&doc, "q"), "4 7");
 }
+
+/// A target that doesn't parse is an error at the attribute, the target
+/// the blank (TYPES-2.6, DIAGNOSTICS-2.2).
+#[test]
+fn a_target_that_does_not_parse_is_an_error_at_it() {
+    let doc = load(r#"<p name="i"><indexOf target="x²">＿ y</indexOf></p><p name="s"><searchSorted target="x²">1 ＿ ＿</searchSorted></p><p name="b"><indexOf target="＿">＿ y</indexOf></p>"#).unwrap();
+    let found: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-bad-math")
+        .map(|d| (d.kind, d.attribute.as_deref()))
+        .collect();
+    let at_target = (cells_core::DiagnosticKind::Error, Some("target"));
+    assert_eq!(found, [at_target, at_target]);
+    assert_eq!(common::text(&doc, "i"), "0");
+    assert_eq!(common::text(&doc, "s"), "0");
+    assert_eq!(common::text(&doc, "b"), "0");
+}
