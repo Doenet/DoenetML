@@ -4,7 +4,6 @@
  * fails for a recorded reason is a known failure naming its issue
  * (`knownFailure` in `./prototype.js`).
  */
-import { knownFailure } from "./prototype";
 import { toMathJaxString } from "../../../src/util/mathDisplay";
 
 /**
@@ -343,16 +342,12 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         );
     });
 
-    knownFailure(
-        "CORE-REQUESTS row 256",
-        "an unstyled legend is sent style 1's selectedStyle, so its labels are drawn #92b4ff in dark mode, not the page's white (the JavaScript core gives it style 0; spec question #5306)",
-        "a boxed legend follows the dark-mode background",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("a boxed legend follows the dark-mode background", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <graph>
         <function name="f">x^2</function>
         <legend boxed><label forObject="$f">canvas background</label></legend>
@@ -369,61 +364,60 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
             backgroundColorDarkMode="#00007f" />
     </setup>
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-            cy.get(".jxgbox svg [fill='#ffff00'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-            cy.get(".jxgbox svg [stroke='#949494']").should("exist");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+        cy.get(".jxgbox svg [fill='#ffff00'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+        cy.get(".jxgbox svg [stroke='#949494']").should("exist");
 
-            cy.setDarkMode("dark");
+        cy.setDarkMode("dark");
 
-            // Both the canvas fallback and an authored background follow the
-            // theme, as does the box's border.
-            cy.get(".jxgbox svg [fill='#121212'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-            cy.get(".jxgbox svg [fill='#00007f'][fill-opacity='1']").should(
-                "have.length",
-                1,
-            );
-            cy.get(".jxgbox svg [stroke='#6b6b6b']").should("exist");
-            cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
-                "not.exist",
-            );
+        // Both the canvas fallback and an authored background follow the
+        // theme, as does the box's border.
+        cy.get(".jxgbox svg [fill='#121212'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+        cy.get(".jxgbox svg [fill='#00007f'][fill-opacity='1']").should(
+            "have.length",
+            1,
+        );
+        cy.get(".jxgbox svg [stroke='#6b6b6b']").should("exist");
+        cy.get(".jxgbox svg [fill='white'][fill-opacity='1']").should(
+            "not.exist",
+        );
 
-            // JSXGraph paints a label a fixed color rather than letting it
-            // inherit one, so a label left alone stays black over the dark box it
-            // now sits on. Both labels take the theme's text color instead.
-            cy.contains(".jxgbox .JXGtext", "canvas background").should(
-                "have.css",
-                "color",
-                "rgb(255, 255, 255)",
-            );
-            cy.contains(".jxgbox .JXGtext", "authored background").should(
-                "have.css",
-                "color",
-                "rgb(255, 255, 255)",
-            );
+        // JSXGraph paints a label a fixed color rather than letting it
+        // inherit one, so a label left alone stays black over the dark box it
+        // now sits on. Both labels take the theme's text color instead.
+        cy.contains(".jxgbox .JXGtext", "canvas background").should(
+            "have.css",
+            "color",
+            "rgb(255, 255, 255)",
+        );
+        cy.contains(".jxgbox .JXGtext", "authored background").should(
+            "have.css",
+            "color",
+            "rgb(255, 255, 255)",
+        );
 
-            cy.setDarkMode("light");
+        cy.setDarkMode("light");
 
-            cy.contains(".jxgbox .JXGtext", "canvas background").should(
-                "have.css",
-                "color",
-                "rgb(0, 0, 0)",
-            );
-        },
-    );
+        cy.contains(".jxgbox .JXGtext", "canvas background").should(
+            "have.css",
+            "color",
+            "rgb(0, 0, 0)",
+        );
+    });
 
     it("a legend keeps every label on one row", () => {
         cy.window().then(async (win) => {
