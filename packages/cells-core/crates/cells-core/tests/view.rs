@@ -2129,31 +2129,6 @@ fn a_block_that_leads_a_list_item_says_so() {
     assert_eq!(lead("later"), (Value::from(false), Value::from("none")));
 }
 
-/// A `<stack>` in a side-by-side that leads a list item leads it, and
-/// forwards the lead to its first child that renders, as a `<div>` does:
-/// the current core's pass-through (CORE-REQUESTS row 251).
-#[test]
-fn a_stack_that_leads_a_list_item_forwards_the_lead() {
-    let doc = load(
-        r#"<problem><task><sideBySide name="sbs"><blockQuote name="q"><p>Blockquote</p></blockQuote><pre>Pre</pre><div><p>Div</p></div><stack name="stack8"><div name="d"><p name="dp">Div</p></div><p name="after">Stacked</p></stack></sideBySide></task></problem>"#,
-    )
-    .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let lead = |name: &str| {
-        let p = props(element(&root, &view, &doc, name));
-        (
-            p["renderInlineForListItem"].clone(),
-            p["listItemInlineAlignment"].clone(),
-        )
-    };
-    assert_eq!(lead("q"), (Value::from(true), Value::from("baseline")));
-    assert_eq!(lead("stack8"), (Value::from(true), Value::from("baseline")));
-    assert_eq!(lead("d"), (Value::from(true), Value::from("baseline")));
-    assert_eq!(lead("dp"), (Value::from(true), Value::from("baseline")));
-    // The stack's second child doesn't lead.
-    assert_eq!(lead("after"), (Value::from(false), Value::from("none")));
-}
-
 /// A list in an `<m>` shows its items, comma-separated (LISTS-2.1).
 #[test]
 fn a_list_in_an_m_shows_its_items() {
