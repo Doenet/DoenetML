@@ -67,10 +67,6 @@ tagSpecific/clickTarget.test.ts
 tagSpecific/compositesInTypedContainers.test.ts
 tagSpecific/containerWordsLocale.test.ts
 tagSpecific/contentWordsLocale.test.ts
-tagSpecific/curve.bezier.test.ts
-tagSpecific/curve.function.test.ts
-tagSpecific/curve.parametrized.test.ts
-tagSpecific/curve.test.ts
 tagSpecific/endpoint.test.ts
 tagSpecific/expressionAttributes.test.ts
 tagSpecific/functionAndListLeftovers.test.ts

@@ -386,7 +386,7 @@ function drag(
     componentIdx: number,
     componentType: string,
     to: number[] | number[][],
-    part: DragPart | number | undefined,
+    part: DragPart | number | [number, number] | undefined,
     path?: number[][],
 ) => HeadlessAction[] {
     const released = dragReleased(pointAction);
@@ -427,9 +427,12 @@ function dragReleased(
     componentIdx: number,
     componentType: string,
     to: number[] | number[][],
-    part: DragPart | number | undefined,
+    part: DragPart | number | [number, number] | undefined,
 ) => HeadlessAction[] {
     return (componentIdx, componentType, to, part) => {
+        if (componentType === "curve") {
+            return curveDrag(componentIdx, to, part);
+        }
         const numbered =
             componentType in VERTEX_DRAGS || componentType === "lineSegment";
         if (
@@ -534,6 +537,47 @@ function dragReleased(
         if (!actionName) throw Error(`no drag for a <${componentType}>`);
         return [{ componentIdx, actionName, args }];
     };
+}
+
+/** A drag of a curve through points, released: of one of those points, by
+ * its number from 1, or of a control of one, `[point, side]`, the side 1
+ * toward the previous point and 2 toward the next. The renderer
+ * (`curve.tsx`) sends a control's drag as the vector from its point to where
+ * its handle is let go, `to`. The curve itself has no handle. */
+function curveDrag(
+    componentIdx: number,
+    to: number[] | number[][],
+    part: DragPart | number | [number, number] | undefined,
+): HeadlessAction[] {
+    if (!isPoint(to)) {
+        throw Error(
+            "a curve's point is dragged to a point, [x, y], and a control of it until its vector is [x, y]",
+        );
+    }
+    if (typeof part === "number") {
+        return [
+            {
+                componentIdx,
+                actionName: "moveThroughPoint",
+                args: { throughPoint: to, throughPointInd: part - 1 },
+            },
+        ];
+    }
+    if (Array.isArray(part)) {
+        return [
+            {
+                componentIdx,
+                actionName: "moveControlVector",
+                args: {
+                    controlVector: to,
+                    controlVectorInds: [part[0] - 1, part[1] - 1],
+                },
+            },
+        ];
+    }
+    throw Error(
+        "a <curve> is dragged by a part: the number of a point it goes through, or [point, side], a control of one",
+    );
 }
 
 /** Whether `to` is one point, `[x, y]` (or `[x, y, z]`), of numbers. */
@@ -753,7 +797,7 @@ const DRIVERS: Record<
             componentIdx: number,
             componentType: string,
             to: number[] | number[][],
-            part: DragPart | number | undefined,
+            part: DragPart | number | [number, number] | undefined,
             path?: number[][],
         ): HeadlessAction[];
         navigate(
@@ -1345,6 +1389,39 @@ async function checkVertex(
     }
 }
 
+/** Throws unless the curve `componentIdx` is drawn with the handle `part`
+ * names (`curveDrag`): a point it goes through, or a control of one that a
+ * reader can drag (`controlHandles`). A curve not drawn isn't checked. */
+async function checkCurveHandle(
+    core: HeadlessCore,
+    componentIdx: number,
+    part: DragPart | number | [number, number] | undefined,
+): Promise<void> {
+    const element = elementInGraph(await core.getFlatDast(), componentIdx);
+    if (!element) return;
+    const drawn = describeDrawn(element);
+    if (!("handles" in drawn)) return;
+    const { handles } = drawn;
+    if (!handles) {
+        throw Error("a curve that isn't drawn through points has none to drag");
+    }
+    const point = Array.isArray(part) ? part[0] : part;
+    if (typeof point === "number" && point > handles.length) {
+        throw Error(
+            `a curve drawn through ${handles.length} points has no point ${point} to drag`,
+        );
+    }
+    if (Array.isArray(part)) {
+        const side = part[1] === 1 ? "previous" : "next";
+        const handle = handles[part[0] - 1];
+        if (handle !== "both" && handle !== side) {
+            throw Error(
+                `point ${part[0]} of the curve is drawn with no handle for its control toward the ${side} point (its handles: ${handle})`,
+            );
+        }
+    }
+}
+
 /** The steps that type into, set or choose in an input: on an `<answer>`, they act
  * on the answer's own input (`answersOwnInput`). */
 const TYPED_INTO = new Set<string>([
@@ -1520,6 +1597,9 @@ export async function takeStep(
     }
     if (checkDrag && step.do === "drag" && typeof step.part === "number") {
         await checkVertex(core, idx, step.part);
+    }
+    if (checkDrag && step.do === "drag" && componentType === "curve") {
+        await checkCurveHandle(core, idx, step.part);
     }
     if (step.do === "open" || step.do === "close") {
         await checkDisclosable(core, idx, step.do, step.name);

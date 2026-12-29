@@ -640,22 +640,24 @@ as every attribute is (PROPERTIES-2.1). The cases, on points, are under those pr
 ### point.constraints: a constraint written in a point holds it where the constraint says
 
 **Statement.** A point takes constraints as children: `<constrainToGrid/>`, `<constrainTo>` an
-object (a line, a point, a segment, a circle, a function's graph, the sides of a polygon or a
-polyline), `<constrainToGraph/>`, `<constrainToInterior>` an object that has an inside (a polygon, a
-circle). The point shows its coordinates as the constraints put them, and `$P.constraintUsed` is
-`true`. `<constrainTo>` puts the point at the nearest point of the object, and with several objects
-in it, the nearest of them. `<constrainToInterior>` leaves a point inside the object where it is,
-and puts one outside at the nearest point of the object's edge. `<constrainToGraph/>` holds the
-point inside the graph's bounds, a `buffer` (0.01 by default) of the graph's width or height in from
-each edge: in a graph from -10 to 10, no farther right than 9.8. Several constraints apply in the
-order written, each to where the one before put the point. A constraint's attributes may come from
-other values, and when they change the point moves at once. When the object a point is constrained
-to moves, the constraint applies again to the point's own coordinates, where it was written or where
-a drag last left it (point.drag-constrained), not to where it was drawn before the object moved. A
-grid's coordinate with a blank spacing or offset isn't constrained, and one a reader can clear has
-an info at it, at load (DIAGNOSTICS-2.9). A constraint made for two dimensions leaves a point of one
-where it is. Where a drag of a constrained point comes to rest is point.drag-constrained; a value an
-action or an input writes to the point is constrained the same way.
+object (a line, a point, a segment, a circle, a function's graph, a curve of any kind
+(curve.constraint-target), the sides of a polygon or a polyline), `<constrainToGraph/>`,
+`<constrainToInterior>` an object that has an inside (a polygon, a circle). The point shows its
+coordinates as the constraints put them, and `$P.constraintUsed` is `true`. `<constrainTo>` puts the
+point at the nearest point of the object (at a function's graph, the point of it at the same `x`,
+function.constrain-to), and with several objects in it, the nearest of them. `<constrainToInterior>`
+leaves a point inside the object where it is, and puts one outside at the nearest point of the
+object's edge. `<constrainToGraph/>` holds the point inside the graph's bounds, a `buffer` (0.01 by
+default) of the graph's width or height in from each edge: in a graph from -10 to 10, no farther
+right than 9.8. Several constraints apply in the order written, each to where the one before put the
+point. A constraint's attributes may come from other values, and when they change the point moves at
+once. When the object a point is constrained to moves, the constraint applies again to the point's
+own coordinates, where it was written or where a drag last left it (point.drag-constrained), not to
+where it was drawn before the object moved. A grid's coordinate with a blank spacing or offset isn't
+constrained, and one a reader can clear has an info at it, at load (DIAGNOSTICS-2.9). A constraint
+made for two dimensions leaves a point of one where it is. Where a drag of a constrained point comes
+to rest is point.drag-constrained; a value an action or an input writes to the point is constrained
+the same way.
 
 A constraint's object is a reference to one, or one written inside the constraint, which is its
 object and isn't drawn. The nearest point is measured in the graph's coordinates, or, with

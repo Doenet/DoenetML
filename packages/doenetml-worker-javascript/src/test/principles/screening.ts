@@ -677,7 +677,8 @@ export function checkScreeningRecord(
                 problems.push(
                     `${where(row)}: no test starts on ${base}:${row.line}`,
                 );
-            } else if (test.name !== row.name) {
+            } else if (test.name.trim() !== row.name) {
+                // (spaces at a name's ends can't be written in a table's cell)
                 problems.push(
                     `${where(row)}: the test on ${base}:${row.line} is "${test.name}"`,
                 );

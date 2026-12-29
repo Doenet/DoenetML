@@ -213,6 +213,21 @@ describe("The screening check (fixtures)", () => {
         ).toMatch(/the test on thing.test.ts:3 is "plain"/);
     });
 
+    it("lists a test whose name has a space at an end without it", () => {
+        const spaced = {
+            ...context,
+            readTestFile: (file: string) =>
+                context.readTestFile(file)?.replace('"plain"', '"plain "'),
+        };
+        expect(
+            checkScreeningRecord(
+                [...header, ...Object.values(good)].join("\n"),
+                recordFile,
+                spaced,
+            ),
+        ).eqls([]);
+    });
+
     it("fails a row whose tags aren't the test's", () => {
         expect(
             problems({
